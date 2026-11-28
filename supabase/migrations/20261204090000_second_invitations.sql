@@ -9,6 +9,10 @@
 -- class and the person answers an invitation first.
 --
 -- Function-only migration. No table, column, constraint or trigger changes.
+-- An invitation record whose metadata says "not_sent": true is a held record
+-- (the API writes one for a person who must accept when invitations are off,
+-- so the person shows in Students). The accept function refuses it. The marker
+-- lives only in invitation metadata, so there is nothing to undo.
 --
 -- New function:
 --   public.accept_account_invitation_for_person(text, uuid)
@@ -52,6 +56,13 @@ BEGIN
   WHERE token_hash = p_token_hash
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'INVITATION_NOT_FOUND'; END IF;
+
+  -- A record kept only so the person shows in the inviting account's list
+  -- (invitations switched off at import). Nobody has its link, and it can
+  -- never be accepted; sending an invitation later issues a new record.
+  IF COALESCE(v_invitation.metadata ->> 'not_sent', '') = 'true' THEN
+    RAISE EXCEPTION 'INVITATION_NOT_FOUND';
+  END IF;
 
   SELECT * INTO v_person
   FROM public.user_profiles

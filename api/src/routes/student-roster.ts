@@ -7,7 +7,7 @@ import {
   profileResolutionMiddleware,
   requireMembershipRole,
 } from '../middleware/auth'
-import { createAccountInvitation } from '../lib/account-invitations'
+import { createAccountInvitation, holdStudentInvitation, isHeldInvitation } from '../lib/account-invitations'
 import { syncSignInHint } from '../lib/account-hint'
 import { sendStudentInvitation } from '../emails/send-student-invitation'
 import { tutorStudentIds, tutorTeaching, type SearchCaller } from '../lib/global-search'
@@ -316,14 +316,18 @@ async function loadCourseLinks(accountId: string, ids: string[]) {
   return { courses, nextLesson }
 }
 
-/** When each pending student was last sent an invitation ("3 days ago"). */
+/**
+ * When each pending student was last sent an invitation ("3 days ago"). A held
+ * record (never emailed) is not a send: the date and the one-hour resend wait
+ * stay empty, as for a person who was never invited.
+ */
 async function loadInvitedAt(accountId: string, ids: string[]) {
   const map = new Map<string, string>()
   for (const chunk of chunks(ids)) {
-    const rows = rethrow(await supabase.from('account_invitations').select('student_profile_id, created_at')
+    const rows = rethrow(await supabase.from('account_invitations').select('student_profile_id, created_at, metadata')
       .eq('school_id', accountId).eq('role', 'student').in('student_profile_id', chunk)
-      .order('created_at', { ascending: false })) as Array<{ student_profile_id: string; created_at: string }> | null
-    for (const row of rows || []) if (!map.has(row.student_profile_id)) map.set(row.student_profile_id, row.created_at)
+      .order('created_at', { ascending: false })) as Array<{ student_profile_id: string; created_at: string; metadata: Record<string, unknown> | null }> | null
+    for (const row of rows || []) if (!isHeldInvitation(row) && !map.has(row.student_profile_id)) map.set(row.student_profile_id, row.created_at)
   }
   return map
 }
@@ -466,25 +470,31 @@ async function invitationContext(c: any, needInvitations: boolean): Promise<Crea
   }
 }
 
-async function sendInvitation(ctx: CreateContext, student: { id: string; email: string; first_name: string | null; last_name: string | null; phone?: string | null; timezone?: string | null }, courseName: string | null) {
+type InvitedStudent = { id: string; email: string; first_name: string | null; last_name: string | null; phone?: string | null; timezone?: string | null }
+
+function invitationMetadata(ctx: CreateContext, student: InvitedStudent, courseName: string | null) {
+  return {
+    first_name: student.first_name || '',
+    last_name: student.last_name || '',
+    // What this account typed. A person who has not accepted yet is shown and
+    // edited from this alone (loadWaiting), never from their own profile.
+    phone: student.phone || '',
+    timezone: student.timezone || '',
+    school_name: ctx.schoolName,
+    programme_name: courseName || 'your centre',
+    invited_by_name: ctx.actorName,
+    app_url: ctx.frontendUrl,
+  }
+}
+
+async function sendInvitation(ctx: CreateContext, student: InvitedStudent, courseName: string | null) {
   const durable = await createAccountInvitation({
     schoolId: ctx.accountId,
     invitedBy: ctx.actorId,
     role: 'student',
     email: student.email,
     studentProfileId: student.id,
-    metadata: {
-      first_name: student.first_name || '',
-      last_name: student.last_name || '',
-      // What this account typed. A person who has not accepted yet is shown and
-      // edited from this alone (loadWaiting), never from their own profile.
-      phone: student.phone || '',
-      timezone: student.timezone || '',
-      school_name: ctx.schoolName,
-      programme_name: courseName || 'your centre',
-      invited_by_name: ctx.actorName,
-      app_url: ctx.frontendUrl,
-    },
+    metadata: invitationMetadata(ctx, student, courseName),
   })
   await sendStudentInvitation({
     to: student.email,
@@ -575,6 +585,19 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
   }
   if (input.recording_consent) {
     await saveDetails(ctx.accountId, id, { recording_consent: true, recording_consent_by: ctx.actorId, recording_consent_at: new Date().toISOString() })
+  }
+  if (!options.invite && input.email && needsAcceptance) {
+    // Invitations are off. A new person is listed from their own profile; a person who
+    // has to accept has none here, so a record that is never emailed keeps them in the
+    // list as "Invited" (no date), exactly like a new person. Sending later issues a new
+    // record. If this fails the add fails, so nobody is staged and then left invisible.
+    await holdStudentInvitation({
+      schoolId: ctx.accountId,
+      invitedBy: ctx.actorId,
+      email: input.email,
+      studentProfileId: id,
+      metadata: invitationMetadata(ctx, { id, email: input.email, first_name: input.first_name, last_name: input.last_name, phone: input.phone, timezone: input.timezone }, options.courseName),
+    })
   }
   let invited = false
   let invitationFailed = false

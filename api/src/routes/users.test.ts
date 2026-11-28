@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   updateUserById: vi.fn(),
   getUserById: vi.fn(),
   createAccountInvitation: vi.fn(),
+  holdStudentInvitation: vi.fn(),
   sendStudentInvitation: vi.fn(),
   user: { id: 'admin-1', school_id: 'school-1', role: 'admin' } as any,
   account: { id: 'school-1', role: 'admin' } as any,
@@ -41,7 +42,7 @@ function configureImportQueries() {
 }
 
 vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc, auth: { admin: { updateUserById: mocks.updateUserById, getUserById: mocks.getUserById } } } }))
-vi.mock('../lib/account-invitations', () => ({ createAccountInvitation: mocks.createAccountInvitation }))
+vi.mock('../lib/account-invitations', () => ({ createAccountInvitation: mocks.createAccountInvitation, holdStudentInvitation: mocks.holdStudentInvitation }))
 vi.mock('../emails/send-student-invitation', () => ({ sendStudentInvitation: mocks.sendStudentInvitation }))
 vi.mock('../storage/r2', () => ({ publicFileUrl: (key: string) => `https://media.test/${key}` }))
 vi.mock('../middleware/auth', () => ({
@@ -207,6 +208,58 @@ describe('student import access and validation', () => {
     expect(existing.body).toEqual(fresh.body)
     expect(existing.body.data).toMatchObject({ created: 1, enrolled: 0, pending: 1, invited: 1, skipped: 0, errors: [] })
     expect(JSON.stringify(existing.body)).not.toMatch(/needs_acceptance|has_account|already use|another account/i)
+  })
+
+  describe('invitations switched off', () => {
+    const fresh = { row: 1, ok: true, student_profile_id: STUDENT_ID, created: true, enrolled: false, pending: true, onboarding_status: 'not_invited', first_name: 'Ada', last_name: 'Okafor' }
+    const existing = { row: 1, ok: true, student_profile_id: STUDENT_ID, created: false, enrolled: false, pending: true, needs_acceptance: true, onboarding_status: 'active' }
+    const run = async (staged: Record<string, unknown>) => {
+      configureImportQueries()
+      mocks.holdStudentInvitation.mockClear()
+      mocks.createAccountInvitation.mockClear()
+      mocks.sendStudentInvitation.mockClear()
+      mocks.rpc.mockResolvedValue({ data: [staged], error: null })
+      const response = await usersRouter.request('/students/import', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ send_invitations: false, students: [{ first_name: 'Ada', last_name: 'Okafor', email: 'person@example.test', phone: '+2348012345678', programme_id: PROGRAMME_ID }] }),
+      })
+      return { status: response.status, body: await response.json() as any }
+    }
+
+    it('returns the same summary for a new person and for one who must accept, and sends nothing', async () => {
+      const first = await run(fresh)
+      const second = await run(existing)
+      expect(second.status).toBe(first.status)
+      expect(second.body).toEqual(first.body)
+      expect(second.body.data).toEqual({ created: 1, enrolled: 0, pending: 1, invited: 0, invitation_failed: 0, skipped: 0, errors: [] })
+      expect(mocks.sendStudentInvitation).not.toHaveBeenCalled()
+      expect(mocks.createAccountInvitation).not.toHaveBeenCalled()
+    })
+
+    it('keeps a record only for the person who must accept, so they show in Students', async () => {
+      await run(fresh)
+      expect(mocks.holdStudentInvitation).not.toHaveBeenCalled()
+      await run(existing)
+      expect(mocks.holdStudentInvitation).toHaveBeenCalledTimes(1)
+      expect(mocks.holdStudentInvitation).toHaveBeenCalledWith(expect.objectContaining({
+        schoolId: 'school-1', invitedBy: 'admin-1', email: 'person@example.test', studentProfileId: STUDENT_ID,
+        metadata: expect.objectContaining({ first_name: 'Ada', last_name: 'Okafor', phone: '+2348012345678' }),
+      }))
+    })
+
+    it('reports the row as skipped, with the usual wording, when the record cannot be written', async () => {
+      mocks.holdStudentInvitation.mockRejectedValueOnce(new Error('database down'))
+      configureImportQueries()
+      mocks.rpc.mockResolvedValue({ data: [existing], error: null })
+      const response = await usersRouter.request('/students/import', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ send_invitations: false, students: [{ first_name: 'Ada', last_name: 'Okafor', email: 'person@example.test', programme_id: PROGRAMME_ID }] }),
+      })
+      const body = await response.json() as any
+      expect(response.status).toBe(201)
+      expect(body.data).toMatchObject({ created: 0, skipped: 1, errors: [{ row: 1, errors: ['Could not add student'] }] })
+      expect(JSON.stringify(body)).not.toContain('database down')
+    })
   })
 
   it('commits valid rows while returning bounded errors for a partial import', async () => {

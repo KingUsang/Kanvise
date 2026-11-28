@@ -3,7 +3,7 @@
 -- `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(105);
+SELECT plan(110);
 
 -- Accounts: A to E are active, F is switched off.
 INSERT INTO public.schools (id, name, slug, account_type, is_active) VALUES
@@ -554,6 +554,35 @@ $$, $$ VALUES
   ('00000000-0000-4000-8000-0000000e5a02'::uuid, 'revoked'::text)
 $$, 'Sam stays active in A and is revoked in B');
 SELECT is((SELECT onboarding_status FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000e5b20'), 'active', 'Sam stays active after the removal');
+
+-- ---------------------------------------------------------------------------
+-- 9b. A held record (not_sent) keeps a waiting person in the list and can
+-- never be accepted. Dana (joined in D and E) is held by C.
+-- ---------------------------------------------------------------------------
+SELECT public.issue_account_invitation(
+  '00000000-0000-4000-8000-0000000e5a03', '00000000-0000-4000-8000-0000000e5b03',
+  'student', 'dana@example.invalid', 'si-dana-c-held', now() + interval '7 days',
+  '00000000-0000-4000-8000-0000000e5b30', '{"first_name": "Dana", "last_name": "Typed", "not_sent": true}'::jsonb
+);
+SELECT is(
+  (SELECT status FROM public.account_invitations WHERE token_hash = 'si-dana-c-held'),
+  'pending', 'the held record is a pending invitation for Dana in C'
+);
+SELECT throws_ok($$
+  SELECT public.accept_account_invitation_for_person('si-dana-c-held', '00000000-0000-4000-8000-0000000e5b30')
+$$, 'P0001', 'INVITATION_NOT_FOUND', 'a held record cannot be accepted, even by the right person');
+SELECT is(
+  (SELECT count(*)::int FROM public.account_memberships WHERE school_id = '00000000-0000-4000-8000-0000000e5a03' AND person_id = '00000000-0000-4000-8000-0000000e5b30'),
+  0, 'the refused held record wrote no membership'
+);
+SELECT is(
+  public.cancel_student_invitation('00000000-0000-4000-8000-0000000e5a03', '00000000-0000-4000-8000-0000000e5b30') ->> 'status',
+  'waiting', 'removing a person who is only held reports waiting'
+);
+SELECT is(
+  (SELECT status FROM public.account_invitations WHERE token_hash = 'si-dana-c-held'),
+  'revoked', 'removing the person revokes the held record'
+);
 
 -- ---------------------------------------------------------------------------
 -- 10. Nothing leaked between accounts.

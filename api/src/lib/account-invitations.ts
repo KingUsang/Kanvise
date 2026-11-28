@@ -96,6 +96,35 @@ export async function createAccountInvitation(input: {
   }
 }
 
+/**
+ * A student invitation record that is never emailed. A person who has to accept
+ * (they already use another account) must still show in Students when the
+ * inviter switched invitations off, the same as a new person does. The record
+ * is marked `not_sent` in its metadata, its link is generated and thrown away
+ * (nobody can open it, and the accept function refuses it), and sending later
+ * issues a new record. `isHeldInvitation` is how readers tell it apart.
+ */
+export async function holdStudentInvitation(input: {
+  schoolId: string
+  invitedBy: string
+  email: string
+  studentProfileId: string
+  metadata?: Record<string, unknown>
+}) {
+  await createAccountInvitation({
+    schoolId: input.schoolId,
+    invitedBy: input.invitedBy,
+    role: 'student',
+    email: input.email,
+    studentProfileId: input.studentProfileId,
+    metadata: { ...(input.metadata || {}), not_sent: true },
+  })
+}
+
+export function isHeldInvitation(invitation: { metadata?: Record<string, unknown> | null }) {
+  return invitation.metadata?.not_sent === true
+}
+
 export async function consumeAccountInvitation(token: string, email: string, authUserId: string) {
   const { data, error } = await (supabase as any).rpc('consume_account_invitation', {
     p_token_hash: invitationTokenHash(token),

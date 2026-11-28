@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   recorded: [] as Array<{ table: string; calls: Array<{ method: string; args: unknown[] }> }>,
   rows: {} as Record<string, (calls: Array<{ method: string; args: unknown[] }>) => unknown>,
   invitation: vi.fn(),
+  hold: vi.fn(),
   email: vi.fn(),
   teaching: vi.fn(),
   teachingIds: vi.fn(),
@@ -38,7 +39,11 @@ vi.mock('../middleware/auth', () => ({
     await next()
   },
 }))
-vi.mock('../lib/account-invitations', () => ({ createAccountInvitation: mocks.invitation }))
+vi.mock('../lib/account-invitations', async () => ({
+  ...(await vi.importActual<typeof import('../lib/account-invitations')>('../lib/account-invitations')),
+  createAccountInvitation: mocks.invitation,
+  holdStudentInvitation: mocks.hold,
+}))
 vi.mock('../emails/send-student-invitation', () => ({ sendStudentInvitation: mocks.email }))
 vi.mock('../lib/account-hint', () => ({ syncSignInHint: mocks.hint }))
 vi.mock('../lib/global-search', () => ({ tutorTeaching: mocks.teaching, tutorStudentIds: mocks.teachingIds }))
@@ -111,6 +116,7 @@ describe('student roster API', () => {
     mocks.from.mockImplementation((table: string) => builder(table))
     mocks.rpc.mockResolvedValue({ data: null, error: null })
     mocks.invitation.mockResolvedValue({ token: 'tok', expiresAt: '2026-12-08T00:00:00Z' })
+    mocks.hold.mockResolvedValue(undefined)
     mocks.email.mockResolvedValue(undefined)
     mocks.teaching.mockResolvedValue({ subjectIds: ['s1'], programmeIds: [COURSE_ID], subProgrammeIds: [] })
     mocks.teachingIds.mockResolvedValue([STUDENT_A])
@@ -769,6 +775,164 @@ describe('student roster API', () => {
       const { status } = await request(base, { method: 'POST', body: { first_name: 'Wendy', last_name: 'Typed', email: 'wendy@example.com' } })
       expect(status).toBe(503)
       expect(mocks.invitation).not.toHaveBeenCalled()
+    })
+  })
+
+  /*
+   * Invitations switched off. A person who has to accept must still be listed,
+   * and must look exactly like a new person added the same way: the same
+   * answers when adding, the same row in Students (Invited, no date), the same
+   * Resend. Only a record that is never emailed (held) makes that possible.
+   */
+  describe('invitations switched off: the same answer and the same list row for everyone', () => {
+    const newPerson = { row: 1, ok: true, student_profile_id: STUDENT_C, created: true, enrolled: false, pending: true, onboarding_status: 'not_invited', first_name: 'Wendy', last_name: 'Typed' }
+    const joinedElsewhere = { row: 1, ok: true, student_profile_id: WAITING, created: false, enrolled: false, pending: true, needs_acceptance: true, onboarding_status: 'active' }
+    const payload = { first_name: 'Wendy', last_name: 'Typed', email: 'wendy@example.com', phone: '+2348011111111', timezone: 'Africa/Lagos' }
+
+    async function importOne(result: Record<string, unknown>) {
+      mocks.rpc.mockResolvedValue({ data: [result], error: null })
+      mocks.rows.user_profiles = () => []
+      mocks.hold.mockClear()
+      mocks.invitation.mockClear()
+      mocks.email.mockClear()
+      const out = await request('/import', { method: 'POST', body: { rows: [payload], send_invitations: false } })
+      return { ...out, held: mocks.hold.mock.calls.map((call) => call[0] as any), sent: mocks.invitation.mock.calls.length, emails: mocks.email.mock.calls.length }
+    }
+
+    it('answers a list import with the same summary, and sends nothing, for a new person and for one who must accept', async () => {
+      const fresh = await importOne(newPerson)
+      const existing = await importOne(joinedElsewhere)
+      expect(existing.status).toBe(fresh.status)
+      expect(existing.status).toBe(201)
+      expect(existing.body).toEqual(fresh.body)
+      expect(existing.body.data).toEqual({ added: 1, skipped: 0, invited: 0, invitation_failed: 0, skipped_rows: [] })
+      expect(existing.sent).toBe(0)
+      expect(fresh.sent).toBe(0)
+      expect(existing.emails).toBe(0)
+      expect(fresh.emails).toBe(0)
+      expect(JSON.stringify(existing.body)).not.toMatch(/needs_acceptance|has_account|already use|another account|held|not_sent/i)
+    })
+
+    it('keeps a record for the person who must accept, with what this account typed, and none for a new person', async () => {
+      const fresh = await importOne(newPerson)
+      expect(fresh.held).toEqual([])
+      mocks.recorded = []
+      const existing = await importOne(joinedElsewhere)
+      expect(existing.held).toEqual([expect.objectContaining({
+        schoolId: 'account-1', invitedBy: ADMIN_ID, email: 'wendy@example.com', studentProfileId: WAITING,
+        metadata: expect.objectContaining({ first_name: 'Wendy', last_name: 'Typed', phone: '+2348011111111', timezone: 'Africa/Lagos' }),
+      })])
+      // The record is only held: no link is sent and the shared profile is not written.
+      expect(wrote('user_profiles', 'update')).toHaveLength(0)
+    })
+
+    it('does not keep a record when invitations are on, and does not hold a person who is already a member', async () => {
+      mocks.rpc.mockResolvedValue({ data: [joinedElsewhere], error: null })
+      mocks.rows.user_profiles = () => []
+      await request('/import', { method: 'POST', body: { rows: [payload], send_invitations: true } })
+      expect(mocks.hold).not.toHaveBeenCalled()
+      const member = await importOne({ row: 1, ok: true, student_profile_id: WAITING, created: false, enrolled: true, pending: false, onboarding_status: 'active' })
+      expect(member.held).toEqual([])
+    })
+
+    it('fails the add instead of leaving a staged person nobody can see', async () => {
+      mocks.hold.mockRejectedValue(new Error('database down'))
+      mocks.rpc.mockResolvedValue({ data: [joinedElsewhere], error: null })
+      mocks.rows.user_profiles = () => []
+      const { status, body } = await request('/import', { method: 'POST', body: { rows: [payload], send_invitations: false } })
+      expect(status).toBe(201)
+      expect(body.data).toMatchObject({ added: 0, skipped: 1, skipped_rows: [{ row: 1, reason: 'Could not add this student' }] })
+    })
+
+    describe('the Students list', () => {
+      beforeEach(() => {
+        // Wendy is new (a profile here, never invited). Winnie must accept: only a held record shows her.
+        mocks.rows.user_profiles = (c) => {
+          const ids = c.find((call) => call.method === 'in' && call.args[0] === 'id')?.args[1] as string[] | undefined
+          const select = c.find((call) => call.method === 'select')?.args[0]
+          if (ids?.includes(WAITING)) return select === 'id' ? [{ id: WAITING }] : [person(WAITING, { school_id: 'account-2', first_name: 'Winnie', last_name: 'RealProfile', email: 'winnie@example.com' })]
+          const joinedOnly = c.some((call) => call.method === 'eq' && call.args[0] === 'onboarding_status' && call.args[1] === 'active')
+          if (joinedOnly) return []
+          const wendy = person(STUDENT_C, { first_name: 'Wendy', last_name: 'Typed', email: 'wendy@example.com', onboarding_status: 'not_invited', created_at: '2026-11-05T10:00:00Z' })
+          return ids ? [wendy].filter((row) => ids.includes(row.id)) : [wendy]
+        }
+        mocks.rows.account_invitations = () => [{
+          student_profile_id: WAITING, email: 'winnie@example.com', status: 'pending', created_at: '2026-11-05T10:00:00Z',
+          metadata: { first_name: 'Winnie', last_name: 'Typed', phone: '', timezone: '', not_sent: true },
+        }]
+      })
+
+      it('lists both with the same keys, the same status and no invitation date', async () => {
+        const { status, body } = await request(base)
+        expect(status).toBe(200)
+        const wendy = body.data.find((row: any) => row.id === STUDENT_C)
+        const winnie = body.data.find((row: any) => row.id === WAITING)
+        expect(winnie).toBeDefined()
+        expect(Object.keys(winnie).sort()).toEqual(Object.keys(wendy).sort())
+        expect(winnie).toMatchObject({ first_name: 'Winnie', last_name: 'Typed', email: 'winnie@example.com', status: 'invited', invited_at: null })
+        expect(wendy).toMatchObject({ status: 'invited', invited_at: null })
+        expect(body.pagination.total).toBe(2)
+        expect(JSON.stringify(body)).not.toMatch(/RealProfile|not_sent|held/)
+      })
+
+      it('shows both under the Invited filter', async () => {
+        const { body } = await request('/?status=invited')
+        expect(body.data.map((row: any) => row.id).sort()).toEqual([STUDENT_C, WAITING].sort())
+      })
+
+      it('opens both student pages with the same keys and no invitation date', async () => {
+        const wendy = await request(`/${STUDENT_C}`)
+        const winnie = await request(`/${WAITING}`)
+        expect(winnie.status).toBe(wendy.status)
+        expect(Object.keys(winnie.body.data).sort()).toEqual(Object.keys(wendy.body.data).sort())
+        expect(winnie.body.data).toMatchObject({ status: 'invited', invited_at: null })
+        expect(wendy.body.data).toMatchObject({ status: 'invited', invited_at: null })
+      })
+
+      it('lets the admin send the invitation straight away, as for a new person, and the new record is not held', async () => {
+        const winnie = await request(`/${WAITING}/resend-invite`, { method: 'POST' })
+        const wendy = await request(`/${STUDENT_C}/resend-invite`, { method: 'POST' })
+        expect(winnie.status).toBe(200)
+        expect(wendy.status).toBe(200)
+        expect(Object.keys(winnie.body.data).sort()).toEqual(Object.keys(wendy.body.data).sort())
+        expect(mocks.invitation).toHaveBeenCalledTimes(2)
+        for (const [input] of mocks.invitation.mock.calls) expect((input as any).metadata).not.toHaveProperty('not_sent')
+        expect(mocks.email).toHaveBeenCalledTimes(2)
+      })
+
+      it('removes a held person by cancelling this account\'s record', async () => {
+        mocks.rpc.mockResolvedValue({ data: { found: true, cancelled: true, status: 'waiting' }, error: null })
+        const { status, body } = await request(`/${WAITING}`, { method: 'DELETE' })
+        expect(status).toBe(200)
+        expect(body).toEqual({ message: 'Student removed' })
+        expect(mocks.rpc).toHaveBeenCalledWith('cancel_student_invitation', { p_school_id: 'account-1', p_student_id: WAITING })
+      })
+
+      it('keeps the held marker when the admin edits the typed name', async () => {
+        const { status } = await request(`/${WAITING}`, { method: 'PATCH', body: { first_name: 'Winifred' } })
+        expect(status).toBe(200)
+        expect((wrote('account_invitations', 'update')[0].args[0] as any).metadata).toMatchObject({ first_name: 'Winifred', not_sent: true })
+      })
+    })
+
+    it('counts a sent invitation as the last send but a held record as none', async () => {
+      mocks.rows.account_invitations = () => [
+        { student_profile_id: WAITING, email: 'winnie@example.com', status: 'pending', created_at: new Date().toISOString(), metadata: { not_sent: true } },
+      ]
+      mocks.rows.user_profiles = (c) => {
+        const ids = c.find((call) => call.method === 'in' && call.args[0] === 'id')?.args[1] as string[] | undefined
+        const select = c.find((call) => call.method === 'select')?.args[0]
+        if (ids?.includes(WAITING)) return select === 'id' ? [{ id: WAITING }] : []
+        return []
+      }
+      // A record created a second ago would block a resend for an hour if it counted as a send.
+      const held = await request(`/${WAITING}/resend-invite`, { method: 'POST' })
+      expect(held.status).toBe(200)
+      mocks.rows.account_invitations = () => [
+        { student_profile_id: WAITING, email: 'winnie@example.com', status: 'pending', created_at: new Date().toISOString(), metadata: { first_name: 'Winnie' } },
+      ]
+      const sent = await request(`/${WAITING}/resend-invite`, { method: 'POST' })
+      expect(sent.status).toBe(429)
     })
   })
 

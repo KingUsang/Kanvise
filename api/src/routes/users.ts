@@ -3,7 +3,7 @@ import { z } from "zod";
 import { supabase } from "../lib/supabase";
 import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireMembershipRole } from "../middleware/auth";
 import { publicFileUrl } from "../storage/r2";
-import { createAccountInvitation } from '../lib/account-invitations'
+import { createAccountInvitation, holdStudentInvitation } from '../lib/account-invitations';
 import { syncSignInHint } from '../lib/account-hint'
 import { sendStudentInvitation } from '../emails/send-student-invitation'
 
@@ -148,6 +148,25 @@ usersRouter.post('/students/import', enforceAdmin, async (c) => {
         summary.skipped += 1;
         summary.errors.push({ row: row.row, errors: [NON_ENUMERATING_IMPORT_ERROR] });
         continue;
+      }
+      // Invitations are off: a person who has to accept still needs a record so they
+      // show in Students like a new person does. It is never emailed (see
+      // holdStudentInvitation). If it cannot be written the row is reported as skipped.
+      if (!sendInvitations && row.email && result.needs_acceptance) {
+        try {
+          await holdStudentInvitation({
+            schoolId: account.id,
+            invitedBy: admin.id,
+            email: row.email,
+            studentProfileId: result.student_profile_id,
+            metadata: { first_name: row.first_name || '', last_name: row.last_name || '', phone: row.phone || '' },
+          });
+        } catch (error: any) {
+          console.error('[users/import] Waiting record failed', { row: row.row, message: error instanceof Error ? error.message : 'unknown' });
+          summary.skipped += 1;
+          summary.errors.push({ row: row.row, errors: [NON_ENUMERATING_IMPORT_ERROR] });
+          continue;
+        }
       }
       // Counts students added to this account, the same for a person with or
       // without a sign-in elsewhere.
