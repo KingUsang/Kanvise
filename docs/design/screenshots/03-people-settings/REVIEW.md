@@ -27,7 +27,7 @@ No real staging login was reachable from the sandbox, so every shot comes from t
 | Dialog close button | Shows a focus ring in the shots because dialogs focus the close button first. | Expected. Same primitive as step 1. |
 | Student pages in the production build | React hydration warning (#418) in the browser console for the Me page and the welcome page. The page renders the same text after hydration. Not seen on staff pages. | Not fixed. Probably times or dates formatted from the browser's timezone. Open for the next pass; the preview pages are the only place it was seen. |
 
-Checked and fine: page titles 24/30px bold, 4px spacing rhythm, orange only on the active nav bar, indigo primary buttons, destructive buttons in red (Remove and reassign), no horizontal scroll at 360 or 768 on any shot, bottom bar never covers content.
+Checked and fine: page titles 24/30px bold, 4px spacing rhythm, orange only on the active nav bar, indigo primary buttons, destructive buttons in red (Remove and reassign), no horizontal scroll at 360 px on any of the 83 pages (768 and 1280 were checked by eye), bottom bar never covers content.
 
 ## Wording
 
