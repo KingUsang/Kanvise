@@ -89,7 +89,7 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${checked ? 'border-dashboard-primary bg-dashboard-primary' : 'border-dashboard-outline-strong bg-dashboard-surface-hover'}`}
+      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] disabled:opacity-50 ${checked ? 'border-dashboard-primary bg-dashboard-primary' : 'border-dashboard-outline-strong bg-dashboard-surface-hover'}`}
     >
       <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
     </button>
