@@ -36,7 +36,7 @@ function SubjectsRow({ subjects, save, highlight }: { subjects: string[]; save: 
             {shown.map((subject) => (
               <li key={subject} className="inline-flex items-center gap-1 rounded-full border border-dashboard-outline px-3 py-1 text-sm">
                 {subject}
-                <button type="button" aria-label={`Remove ${subject}`} onClick={() => void change(shown.filter((other) => other !== subject))} className="inline-flex size-6 items-center justify-center rounded-full hover:bg-dashboard-surface-hover"><X aria-hidden="true" className="size-3.5" /></button>
+                <button type="button" aria-label={`Remove ${subject}`} onClick={() => void change(shown.filter((other) => other !== subject))} className="relative inline-flex size-6 items-center justify-center rounded-full before:absolute before:-inset-3 before:content-[''] hover:bg-dashboard-surface-hover"><X aria-hidden="true" className="size-3.5" /></button>
               </li>
             ))}
           </ul>

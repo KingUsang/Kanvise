@@ -221,7 +221,7 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
                             {entry?.problems.map((message) => <Badge key={message} tone="danger">{problemLabel(message)}</Badge>)}
                             {entry && !entry.problems.length && entry.duplicate ? <Badge>Already a student</Badge> : null}
                             {entry && !entry.problems.length && !entry.duplicate ? <Badge tone="success">Ready</Badge> : null}
-                            {entry?.problems.length ? <button type="button" onClick={() => setFixing(index)} className="inline-flex min-h-8 items-center gap-1 font-semibold text-dashboard-primary underline underline-offset-2"><Pencil aria-hidden="true" className="size-3.5" />Fix<span className="sr-only"> row {index + 2}</span></button> : null}
+                            {entry?.problems.length ? <button type="button" onClick={() => setFixing(index)} className="inline-flex min-h-11 min-w-11 items-center gap-1 font-semibold text-dashboard-primary underline underline-offset-2"><Pencil aria-hidden="true" className="size-3.5" />Fix<span className="sr-only"> row {index + 2}</span></button> : null}
                           </span>
                         </td>
                       </>

@@ -53,7 +53,7 @@ export function SettingsCard({ id, title, details, children }: { id: string; tit
       <header className="flex items-start justify-between gap-3 border-b border-dashboard-outline px-5 py-4 sm:px-6">
         <h2 id={`${detailsId}-title`} className="text-dashboard-section-title font-semibold text-dashboard-foreground">{title}</h2>
         {details ? (
-          <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((value) => !value)} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:bg-dashboard-surface-hover">
+          <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((value) => !value)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:bg-dashboard-surface-hover">
             {open ? 'Hide details' : 'Show details'}<ChevronDown aria-hidden="true" className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
           </button>
         ) : null}

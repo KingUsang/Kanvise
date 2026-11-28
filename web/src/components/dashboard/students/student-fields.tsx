@@ -87,7 +87,7 @@ export function TimezoneInput({ value, onChange, id, ...aria }: { value: string;
     <span className="relative block">
       <input id={id} {...aria} list={listId} className={`${fieldControlClassName} pr-10`} autoComplete="off" value={value} onChange={(event) => onChange(event.target.value)} />
       {value ? (
-        <button type="button" aria-label="Clear timezone" onClick={() => onChange('')} className="absolute right-1 top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-dashboard-muted hover:bg-dashboard-surface-subtle">
+        <button type="button" aria-label="Clear timezone" onClick={() => onChange('')} className="absolute right-1 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-dashboard-muted hover:bg-dashboard-surface-subtle">
           <X aria-hidden="true" className="size-4" />
         </button>
       ) : null}

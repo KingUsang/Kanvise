@@ -49,7 +49,7 @@ function SectionTitle({ children, action }: { children: ReactNode; action?: Reac
   )
 }
 
-const linkButton = 'inline-flex min-h-11 items-center text-sm font-semibold text-dashboard-primary underline underline-offset-2'
+const linkButton = 'inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-dashboard-primary underline underline-offset-2'
 
 /**
  * Student page (STU-05), Summary tab. Cards for later build steps (Latest
@@ -120,7 +120,7 @@ export function StudentPageView({ state, actions, resendBlockedUntil }: {
       ) : null}
 
       <TabPanel idPrefix="student" id="summary" active={tab === 'summary'}>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="space-y-4">
             <Card>
               <SectionTitle action={manage ? <button type="button" className={linkButton} onClick={actions.onEditGoal}>Edit<span className="sr-only"> goal</span></button> : undefined}>Goal</SectionTitle>
@@ -136,7 +136,7 @@ export function StudentPageView({ state, actions, resendBlockedUntil }: {
                   {student.courses.map((course) => (
                     <li key={course.id} className="flex items-center gap-3 py-2">
                       <CourseSwatch color={courseColorFor(course.id)} size="md" />
-                      <Link href={`/dashboard/classes/${course.id}`} className="min-w-0 flex-1 truncate font-semibold text-dashboard-foreground hover:underline">{course.name}</Link>
+                      <Link href={`/dashboard/classes/${course.id}`} className="flex min-h-11 min-w-0 flex-1 items-center font-semibold text-dashboard-foreground hover:underline"><span className="truncate">{course.name}</span></Link>
                       {manage ? (
                         <Menu
                           label={`Actions for ${course.name}`}

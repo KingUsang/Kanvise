@@ -42,7 +42,7 @@ export function StudentSetPassword({ email, fullName, onFullName, password, onPa
       <label className="block text-sm font-medium text-[#302c39]">Password
         <span className="relative mt-2 block">
           <input required autoComplete="new-password" type={shown ? 'text' : 'password'} value={password} onChange={(event) => onPassword(event.target.value)} className={`${authInputClass} pr-12`} />
-          <button type="button" onClick={() => setShown((value) => !value)} aria-label={shown ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7]">
+          <button type="button" onClick={() => setShown((value) => !value)} aria-label={shown ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7]">
             {shown ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </span>
