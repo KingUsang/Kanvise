@@ -1,0 +1,128 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import Link from 'next/link'
+import { ErrorState, PageLoadingState } from '@/components/dashboard/async-states'
+import { StudentHomeView } from '@/components/student/student-home-view'
+import { StudentSetPassword, StudentWelcome } from '@/components/student/student-invitation-flow'
+import { StudentMeView, type StudentMeViewProps } from '@/components/student/student-me-view'
+import { StudentNotificationsView } from '@/components/student/student-notifications-view'
+import { StudentShellFrame } from '@/components/student/student-shell-frame'
+import { AuthHeading, authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { AuthMethodDivider } from '@/components/auth/google-auth-button'
+import type { StudentNotification } from '@/lib/student-app-api'
+import { studentExpiredMessage, studentInvitationLine, studentInvitationTitle } from '@/lib/student-invitation'
+
+const NOW = new Date('2026-12-02T13:00:00Z')
+const noop = () => undefined
+const resolved = () => Promise.resolve()
+
+const PROFILE = { id: 'casey', kanvise_user_id: 'KV-1', first_name: 'Casey', last_name: 'Davis', email: 'casey.davis@example.com', bio: null, timezone: 'Africa/Lagos', profile_photo_url: null }
+
+const NOTIFICATIONS: StudentNotification[] = [
+  { id: 'n1', type: 'class_cancelled', title: 'Your lesson on Mon was cancelled.', body: 'Physics with Michael', is_read: false, created_at: '2026-12-02T12:40:00Z' },
+  { id: 'n2', type: 'live_class_reminder', title: 'Your lesson starts in 30 minutes.', body: 'Algebra with Michael', is_read: false, created_at: '2026-12-02T08:30:00Z' },
+  { id: 'n3', type: 'mock_published', title: 'New quiz: Simultaneous equations check.', body: '', is_read: true, created_at: '2026-12-01T15:00:00Z' },
+  { id: 'n4', type: 'submission_graded', title: 'Your homework was marked: 8/10.', body: 'Simultaneous equations worksheet', is_read: true, created_at: '2026-11-28T10:00:00Z' },
+]
+
+function Card({ children }: { children: ReactNode }) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
+      <section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12">
+        {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
+        <span className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/kanvise_logo_small_blue.png" alt="" className="h-11 w-11 object-contain" /></span>
+        {children}
+      </section>
+    </main>
+  )
+}
+
+function Invitation({ state }: { state: string }) {
+  if (state === 'sa-01-welcome') return <Card><StudentWelcome firstName="Casey" tutor="Michael" onContinue={noop} /></Card>
+  if (state === 'sa-01-expired') {
+    return <Card><div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{studentExpiredMessage('Michael')}</p><Link href="/auth/login" className={`${authPrimaryButtonClass} mt-7`}>Back to sign in</Link></div></Card>
+  }
+  if (state === 'sa-01-password' || state === 'sa-01-password-error') {
+    return (
+      <Card>
+        <StudentSetPassword
+          email="casey.davis@example.com"
+          fullName="Casey Davis"
+          onFullName={noop}
+          password={state === 'sa-01-password-error' ? 'Secret123' : ''}
+          onPassword={noop}
+          error={state === 'sa-01-password-error' ? "We couldn't finish accepting this invitation right now. Try again." : undefined}
+          saving={false}
+          valid={state === 'sa-01-password-error'}
+          onSubmit={(event) => event.preventDefault()}
+        />
+      </Card>
+    )
+  }
+  return (
+    <Card>
+      <div className="mx-auto max-w-[430px]">
+        <div className="text-center [&_p]:mx-auto"><AuthHeading title={studentInvitationTitle('Michael')} description={<>{studentInvitationLine('Michael')} Continue with <span className="font-medium text-[#302c39]">casey.davis@example.com</span>.</>} /></div>
+        <span className="flex min-h-12 w-full items-center justify-center rounded-xl border border-[#d7d5df] text-sm font-medium">Continue with Google</span>
+        <AuthMethodDivider />
+        <span className={authPrimaryButtonClass}>Continue with email</span>
+      </div>
+    </Card>
+  )
+}
+
+function meProps(state: string): StudentMeViewProps {
+  const base: StudentMeViewProps = {
+    profile: PROFILE,
+    email: PROFILE.email,
+    onSaveProfile: resolved,
+    onPhoto: resolved,
+    onChangeEmail: resolved,
+    onChangePassword: resolved,
+    switches: { push: true, email_reminders: true },
+    onSwitch: resolved,
+    device: { state: 'disabled', working: false, onToggle: noop },
+    tutors: [{ id: 'm1', school_id: 's1', name: 'Chen Maths' }],
+    selectedTutor: null,
+    onSelectTutor: noop,
+    install: null,
+    onSignOut: noop,
+  }
+  if (state === 'sa-10-me-tutors') return { ...base, tutors: [...base.tutors, { id: 'm2', school_id: 's2', name: 'Bright Minds Academy' }], selectedTutor: 's1' }
+  if (state === 'sa-10-me-install') return { ...base, install: { ios: false, onInstall: noop } }
+  if (state === 'sa-10-me-iphone') return { ...base, install: { ios: true, onInstall: noop } }
+  if (state === 'sa-10-me-device-on') return { ...base, device: { state: 'enabled', working: false, onToggle: noop } }
+  if (state === 'sa-10-me-device-blocked') return { ...base, device: { state: 'blocked', working: false, onToggle: noop } }
+  return base
+}
+
+/** Student app states (09), one URL per state ID, for screenshots and tests. */
+export function StudentPreview({ state }: { state: string }) {
+  if (state.startsWith('sa-01')) return <Invitation state={state} />
+
+  let pathname = '/dashboard/student'
+  let content: ReactNode
+  let unread = 2
+  if (state.startsWith('sa-09')) {
+    pathname = '/dashboard/student/notifications'
+    content = state === 'sa-09-empty' ? <StudentNotificationsView items={[]} />
+      : state === 'sa-09-loading' ? <StudentNotificationsView items={[]} loading />
+        : state === 'sa-09-error' ? <StudentNotificationsView items={[]} error onRetry={noop} />
+          : <StudentNotificationsView items={NOTIFICATIONS} now={NOW} />
+    if (state !== 'sa-09-list') unread = 0
+  } else if (state.startsWith('sa-10')) {
+    pathname = '/dashboard/student/me'
+    content = <StudentMeView {...meProps(state)} />
+    unread = 0
+  } else if (state === 'sa-03-home-loading') {
+    content = <div className="mx-auto max-w-3xl px-dashboard-gutter py-6"><PageLoadingState label="Loading Home" /></div>
+  } else if (state === 'sa-03-home-error') {
+    content = <div className="mx-auto max-w-3xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Home." onRetry={noop} /></div>
+  } else {
+    const reminder = state === 'sa-03-home-answered' ? null : { onTurnOn: noop, onNotNow: noop }
+    content = <StudentHomeView firstName="Casey" tutor="Michael" today={NOW} timeZone="Africa/Lagos" reminder={reminder} />
+    if (state === 'sa-03-home-answered') unread = 0
+  }
+  return <StudentShellFrame accountName="Chen Maths" personName="Casey Davis" unread={unread} pathname={pathname}>{content}</StudentShellFrame>
+}

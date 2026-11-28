@@ -77,7 +77,7 @@ export function ChangeEmailDialog({ open, email, onClose, onSend }: {
 }
 
 /** CFG-S: Sign-in and security. Two-step sign-in comes later. */
-export function SecuritySection({ email, pendingEmail, onChangeEmail, onChangePassword, onSignOutOthers, highlight }: {
+export function SecuritySection({ email, pendingEmail, onChangeEmail, onChangePassword, onSignOutOthers, highlight, hideDevices = false }: {
   email: string
   /** Set after Send link: the new address the link went to. */
   pendingEmail?: string | null
@@ -85,6 +85,8 @@ export function SecuritySection({ email, pendingEmail, onChangeEmail, onChangePa
   onChangePassword: (current: string, next: string) => Promise<void>
   onSignOutOthers: () => Promise<unknown>
   highlight?: string | null
+  /** Students (09 SA-10) get Email and Password only. */
+  hideDevices?: boolean
 }) {
   const [changing, setChanging] = useState(false)
   const [current, setCurrent] = useState('')
@@ -148,12 +150,12 @@ export function SecuritySection({ email, pendingEmail, onChangeEmail, onChangePa
           </div>
         </form>
       </SettingsCard>
-      <SettingsCard id="devices" title="Signed-in devices" details="Use this if you signed in on a computer or phone you no longer have.">
+      {hideDevices ? null : <SettingsCard id="devices" title="Signed-in devices" details="Use this if you signed in on a computer or phone you no longer have.">
         <SettingRow id="devices" title="Sign out everywhere else" line="Signs you out of Kanvise on every other phone and computer. You stay signed in here." highlight={highlight === 'devices'}>
           <RowStatusMark status={signOut.status} />
           <Button variant="outline" disabled={signOut.status === 'saving'} onClick={() => void signOut.change(undefined)}>Sign out everywhere else</Button>
         </SettingRow>
-      </SettingsCard>
+      </SettingsCard>}
       <ChangeEmailDialog open={changing} email={email} onClose={() => setChanging(false)} onSend={async (input) => { await onChangeEmail(input); setChanging(false) }} />
     </div>
   )
