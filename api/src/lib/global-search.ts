@@ -7,14 +7,14 @@ import { supabase } from './supabase'
  *
  * | Group    | Who                | Opens                        |
  * |----------|--------------------|------------------------------|
- * | Students | admins             | /dashboard/students          |
+ * | Students | admins; tutors     | /dashboard/students          |
  * | Tutors   | agency admins      | /dashboard/tutors            |
  * | Courses  | admins, tutors     | /dashboard/classes/{id}      |
  * | Lessons  | admins, tutors     | /dashboard/schedule/{id}     |
  *
- * Tutors only find the Courses they teach and their own Lessons. The
- * Students and Tutors pages take no filter yet, so their results open the
- * list.
+ * Tutors only find the Courses they teach, the Students on those Courses
+ * and their own Lessons. The Students and Tutors pages take no filter yet, so
+ * their results open the list.
  */
 
 export const SEARCH_MIN_LENGTH = 2
@@ -91,27 +91,38 @@ type MembershipRow = { person: PersonRow | PersonRow[] | null }
  * membership. Separate parameterised filters keep typed text out of PostgREST
  * `or()` strings.
  */
-async function searchPeople(accountId: string, role: 'student' | 'tutor', term: string) {
+async function searchPeople(accountId: string, role: 'student' | 'tutor', term: string, onlyPersonIds?: string[]) {
+  if (onlyPersonIds && !onlyPersonIds.length) return []
   const pattern = containsPattern(term)
-  const base = () => supabase.from('account_memberships')
-    .select('person:user_profiles!account_memberships_person_id_fkey!inner(id, first_name, last_name, email, created_at)')
-    .eq('school_id', accountId)
-    .eq('role', role === 'student' ? 'learner' : 'tutor')
-    .eq('status', 'active')
-    .eq('person.is_active', true)
-    .order('joined_at', { ascending: false })
-    .limit(SEARCH_GROUP_LIMIT)
-  const queries = [
-    base().ilike('person.first_name', pattern),
-    base().ilike('person.last_name', pattern),
-    base().ilike('person.email', pattern),
-  ]
-  const space = term.indexOf(' ')
-  if (space > 0) {
-    queries.push(base()
-      .ilike('person.first_name', containsPattern(term.slice(0, space)))
-      .ilike('person.last_name', containsPattern(term.slice(space + 1))))
+  const base = (personIds?: string[]) => {
+    const query = supabase.from('account_memberships')
+      .select('person:user_profiles!account_memberships_person_id_fkey!inner(id, first_name, last_name, email, created_at)')
+      .eq('school_id', accountId)
+      .eq('role', role === 'student' ? 'learner' : 'tutor')
+      .eq('status', 'active')
+      .eq('person.is_active', true)
+      .order('joined_at', { ascending: false })
+      .limit(SEARCH_GROUP_LIMIT)
+    return personIds ? query.in('person_id', personIds) : query
   }
+  // A long id list is sent in chunks so the request URL stays short.
+  const idChunks: Array<string[] | undefined> = []
+  if (onlyPersonIds) for (let offset = 0; offset < onlyPersonIds.length; offset += 100) idChunks.push(onlyPersonIds.slice(offset, offset + 100))
+  else idChunks.push(undefined)
+  const space = term.indexOf(' ')
+  const queries = idChunks.flatMap((personIds) => {
+    const chunkQueries = [
+      base(personIds).ilike('person.first_name', pattern),
+      base(personIds).ilike('person.last_name', pattern),
+      base(personIds).ilike('person.email', pattern),
+    ]
+    if (space > 0) {
+      chunkQueries.push(base(personIds)
+        .ilike('person.first_name', containsPattern(term.slice(0, space)))
+        .ilike('person.last_name', containsPattern(term.slice(space + 1))))
+    }
+    return chunkQueries
+  })
   const results = await Promise.all(queries)
   const seen = new Map<string, PersonRow>()
   for (const result of results) {
@@ -124,7 +135,11 @@ async function searchPeople(accountId: string, role: 'student' | 'tutor', term: 
 }
 
 async function searchStudents(caller: SearchCaller, term: string): Promise<SearchResult[]> {
-  const rows = await searchPeople(caller.accountId, 'student', term)
+  // Admins and independent owners find every student in the account. An agency
+  // tutor finds only the students on the courses they teach (D-35, OQ-18).
+  const teaching = await tutorTeaching(caller)
+  const own = teaching ? await tutorStudentIds(caller, teaching) : undefined
+  const rows = await searchPeople(caller.accountId, 'student', term, own)
   return rows.map((row) => ({
     id: row.id,
     type: 'student',
@@ -145,19 +160,24 @@ async function searchTutors(caller: SearchCaller, term: string): Promise<SearchR
   }))
 }
 
+type Teaching = { subjectIds: string[]; programmeIds: string[]; subProgrammeIds: string[] }
+
 /**
- * The Course containers (programmes) a tutor teaches in: the same rule as
- * GET /classes, which shows a tutor only Courses with a subject assigned to
- * them. Returns null for admins, who see every Course in the account.
+ * What a tutor teaches: the subjects assigned to them, and the Course
+ * containers (programmes) and sub-programmes those subjects sit in. Courses
+ * follow GET /classes, which shows a tutor only Courses with a subject
+ * assigned to them. Returns null for admins, who see every Course in the
+ * account.
  */
-async function tutorCourseIds(caller: SearchCaller) {
+async function tutorTeaching(caller: SearchCaller): Promise<Teaching | null> {
   if (caller.role !== 'tutor') return null
+  const none = { subjectIds: [], programmeIds: [], subProgrammeIds: [] }
   const assignments = rethrow(await supabase.from('tutor_course_assignments')
     .select('course_id')
     .eq('school_id', caller.accountId)
     .eq('tutor_id', caller.personId)) as Array<{ course_id: string }> | null
   const subjectIds = [...new Set((assignments || []).map((row) => row.course_id))]
-  if (!subjectIds.length) return []
+  if (!subjectIds.length) return none
   const subjects = rethrow(await supabase.from('courses')
     .select('id, programme_id, sub_programme_id')
     .eq('school_id', caller.accountId)
@@ -175,7 +195,32 @@ async function tutorCourseIds(caller: SearchCaller) {
       .in('id', [...subProgrammeIds])) as Array<{ programme_id: string | null }> | null
     for (const parent of parents || []) if (parent.programme_id) ids.add(parent.programme_id)
   }
-  return [...ids]
+  return { subjectIds, programmeIds: [...ids], subProgrammeIds: [...subProgrammeIds] }
+}
+
+async function tutorCourseIds(caller: SearchCaller) {
+  const teaching = await tutorTeaching(caller)
+  return teaching ? teaching.programmeIds : null
+}
+
+/**
+ * The people enrolled on what a tutor teaches ("the students on your
+ * courses", 06 STU-01): an enrolment in one of their subjects, in the Course
+ * or sub-programme the subject sits in. Same relationship as
+ * courseAccessEnrolmentFilter.
+ */
+async function tutorStudentIds(caller: SearchCaller, teaching: Teaching) {
+  const filters = [
+    ...teaching.subjectIds.map((id) => `course_id.eq.${id}`),
+    ...teaching.programmeIds.map((id) => `programme_id.eq.${id}`),
+    ...teaching.subProgrammeIds.map((id) => `sub_programme_id.eq.${id}`),
+  ]
+  if (!filters.length) return []
+  const rows = rethrow(await supabase.from('enrolments')
+    .select('student_id')
+    .eq('school_id', caller.accountId)
+    .or(filters.join(','))) as Array<{ student_id: string }> | null
+  return [...new Set((rows || []).map((row) => row.student_id))]
 }
 
 async function searchCourses(caller: SearchCaller, term: string): Promise<SearchResult[]> {
@@ -271,7 +316,7 @@ async function accountIsAgency(accountId: string) {
 export async function globalSearch(caller: SearchCaller, term: string, now = new Date()): Promise<SearchGroup[]> {
   const isAdmin = caller.role === 'admin'
   const [students, tutors, courses, lessons] = await Promise.all([
-    isAdmin ? searchStudents(caller, term) : Promise.resolve([]),
+    searchStudents(caller, term),
     isAdmin ? accountIsAgency(caller.accountId).then((agency) => (agency ? searchTutors(caller, term) : [])) : Promise.resolve([]),
     searchCourses(caller, term),
     searchLessons(caller, term, now),
