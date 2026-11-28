@@ -186,6 +186,29 @@ describe('student import access and validation', () => {
     expect(mocks.sendStudentInvitation).toHaveBeenCalledTimes(1)
   })
 
+  it('returns the same summary for a person with a sign-in elsewhere and a new person, with no needs_acceptance anywhere', async () => {
+    vi.stubEnv('FRONTEND_URL', 'https://app.test')
+    mocks.sendStudentInvitation.mockResolvedValue(undefined)
+    const run = async (staged: Record<string, unknown>) => {
+      configureImportQueries()
+      mocks.rpc.mockResolvedValue({ data: [staged], error: null })
+      const response = await usersRouter.request('/students/import', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ students: [{ first_name: 'Ada', last_name: 'Okafor', email: 'person@example.test', programme_id: PROGRAMME_ID }] }),
+      })
+      return { status: response.status, body: await response.json() as any }
+    }
+    const fresh = await run({ row: 1, ok: true, student_profile_id: STUDENT_ID, created: true, enrolled: false, pending: true, onboarding_status: 'not_invited', first_name: 'Ada', last_name: 'Okafor' })
+    const existing = await run({ row: 1, ok: true, student_profile_id: STUDENT_ID, created: false, enrolled: false, pending: true, needs_acceptance: true, onboarding_status: 'active' })
+
+    expect(existing.status).toBe(fresh.status)
+    expect(Object.keys(existing.body).sort()).toEqual(Object.keys(fresh.body).sort())
+    expect(Object.keys(existing.body.data).sort()).toEqual(Object.keys(fresh.body.data).sort())
+    expect(existing.body).toEqual(fresh.body)
+    expect(existing.body.data).toMatchObject({ created: 1, enrolled: 0, pending: 1, invited: 1, skipped: 0, errors: [] })
+    expect(JSON.stringify(existing.body)).not.toMatch(/needs_acceptance|has_account|already use|another account/i)
+  })
+
   it('commits valid rows while returning bounded errors for a partial import', async () => {
     configureImportQueries()
     mocks.rpc.mockResolvedValue({ data: [

@@ -1,18 +1,17 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { AuthAlert, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { Button } from '@/components/ui/button'
 import { KaviLine, KaviMark } from '@/components/onboarding/kavi-line'
 import { PASSWORD_REQUIREMENTS } from '@/lib/password-policy'
-import { STUDENT_SIGN_IN_LINK, STUDENT_SIGN_IN_PROMPT, studentWelcomeLine } from '@/lib/student-invitation'
+import { studentWelcomeLine } from '@/lib/student-invitation'
 
 /**
  * SA-01 "Set your password": the name and email come from the invitation, so
- * the student only chooses a password. The sign-in line is for a student who
- * already has a Kanvise account (for example from a second tutor).
+ * the student only chooses a password. Someone who needs to sign in instead
+ * gets the sign-in screen from /invite, not a link here.
  */
 export function StudentSetPassword({ email, fullName, onFullName, password, onPassword, error, saving, valid, onSubmit }: {
   email: string
@@ -52,7 +51,6 @@ export function StudentSetPassword({ email, fullName, onFullName, password, onPa
         {saving ? <><Loader2 className="animate-spin" size={18} />Creating account…</> : <>Create account<ArrowRight size={16} /></>}
       </button>
     </form>
-    <p className="mt-6 text-center text-sm text-[#625e6e]">{STUDENT_SIGN_IN_PROMPT} <Link href="/auth/login" className="font-semibold text-[#2e2877] underline underline-offset-2">{STUDENT_SIGN_IN_LINK}</Link></p>
   </>
 }
 

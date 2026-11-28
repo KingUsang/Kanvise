@@ -111,16 +111,19 @@ async function applyInvitedTutorSetup(
   }
 }
 
-type PersonLookup = { ok: true; hasAccount: boolean } | { ok: false }
+type PersonLookup = { ok: true; needsSignIn: boolean } | { ok: false }
 
 /**
- * Whether a person with a finished Kanvise profile already uses this
- * invitation's email: a sign-in exists, the profile is active and, for a
- * student, the invitation was already accepted once. Only ever answered for a
- * valid, email-bound invitation token. The email match is case-insensitive and
- * escapes `%`, `_` and `\` so the address matches literally.
+ * Whether the invited person must sign in to accept instead of setting a new
+ * password: a finished profile with a sign-in exists for this invitation's
+ * email (the profile is active and, for a student, the invitation was already
+ * accepted once). The answer only ever goes back for a valid, email-bound
+ * invitation token, which only the invited address receives, and only to choose
+ * controls on that person's own invitation page. No inviter-facing route
+ * returns it. The email match is case-insensitive and escapes `%`, `_` and `\`
+ * so the address matches literally.
  */
-async function invitedPersonHasAccount(email: string): Promise<PersonLookup> {
+async function invitedPersonNeedsSignIn(email: string): Promise<PersonLookup> {
   try {
     const exact = email.trim().replace(/[\\%_]/g, (char) => `\\${char}`)
     const { data, error } = await supabase.from('user_profiles')
@@ -128,11 +131,11 @@ async function invitedPersonHasAccount(email: string): Promise<PersonLookup> {
       .ilike('email', exact)
       .limit(5)
     if (error) throw error
-    const hasAccount = (data || []).some((profile: any) =>
+    const needsSignIn = (data || []).some((profile: any) =>
       Boolean(profile.supabase_auth_id) && profile.is_active === true && (profile.role !== 'student' || profile.onboarding_status === 'active'))
-    return { ok: true, hasAccount }
+    return { ok: true, needsSignIn }
   } catch (error) {
-    console.error('[auth/invitation] Account lookup failed', { message: error instanceof Error ? error.message : 'unknown' })
+    console.error('[auth/invitation] Sign-in lookup failed', { message: error instanceof Error ? error.message : 'unknown' })
     return { ok: false }
   }
 }
@@ -152,10 +155,10 @@ authRouter.post('/invitation/preview', async (c) => {
 
   const status = accountInvitationStatus(invitation)
   const school = Array.isArray(invitation.school) ? invitation.school[0] : invitation.school
-  const person = await invitedPersonHasAccount(String(invitation.email))
+  const person = await invitedPersonNeedsSignIn(String(invitation.email))
   if (!person.ok) return c.json(INVITATION_LOOKUP_UNAVAILABLE, 503)
   return c.json({ data: {
-    has_account: person.hasAccount,
+    sign_in_required: person.needsSignIn,
     role: invitation.role,
     email: invitation.email,
     school_name: school?.name || 'your tutoring agency',
@@ -202,11 +205,11 @@ authRouter.post('/invitation/start', async (c) => {
     return c.json({ error: 'This invitation has expired', code: 'INVITATION_EXPIRED' }, 410)
   }
 
-  // Someone who already has a Kanvise sign-in accepts by signing in. A magic
-  // link would send them through the new-person form and replace their password.
-  const person = await invitedPersonHasAccount(String(invitation.email))
+  // Someone who must sign in accepts by signing in. A magic link would send
+  // them through the new-person form and replace their password.
+  const person = await invitedPersonNeedsSignIn(String(invitation.email))
   if (!person.ok) return c.json(INVITATION_LOOKUP_UNAVAILABLE, 503)
-  if (person.hasAccount) return c.json({ error: 'Sign in to accept this invitation.', code: 'INVITATION_SIGN_IN_REQUIRED' }, 409)
+  if (person.needsSignIn) return c.json({ error: 'Sign in to accept this invitation.', code: 'INVITATION_SIGN_IN_REQUIRED' }, 409)
 
   const frontendUrl = process.env.FRONTEND_URL?.replace(/\/$/, '')
   if (!frontendUrl) return c.json({ error: 'Invitations are temporarily unavailable' }, 503)

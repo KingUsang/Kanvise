@@ -29,10 +29,10 @@ describe('StudentSetPassword (SA-01)', () => {
     expect(field.type).toBe('password')
   })
 
-  it('offers Sign in instead for a student who already uses Kanvise', () => {
-    render(<StudentSetPassword {...props} />)
-    expect(screen.getByText(/Already use Kanvise\?/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Sign in instead.' })).toHaveAttribute('href', '/auth/login')
+  it('says nothing about whether the student already uses Kanvise and offers no other sign-in', () => {
+    const { container } = render(<StudentSetPassword {...props} />)
+    expect(container.textContent).not.toMatch(/already use|already have|existing/i)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('creates the account from the form and shows an error line', () => {

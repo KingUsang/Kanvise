@@ -1,21 +1,20 @@
 "use client"
 
 import { Suspense, useEffect, useMemo, useState } from "react"
-import Link from "next/link"
 import { ArrowRight, Loader2 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
 import { AuthAlert, AuthHeading, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { InviteFrame, Recovery, invitationStatusMessage, roleLabel } from '@/components/auth/invite-frame'
-import { ExistingAccountInvitation, existingAccountTitle, type InvitationViewer } from '@/components/auth/existing-account-invitation'
-import { inviterFirstName, STUDENT_SIGN_IN_PROMPT, studentExpiredMessage, studentInvitationLine, type StudentInviteMetadata } from '@/lib/student-invitation'
+import { SignInInvitation, signInInvitationTitle, type InvitationViewer } from '@/components/auth/sign-in-invitation'
+import { inviterFirstName, studentExpiredMessage, studentInvitationLine, type StudentInviteMetadata } from '@/lib/student-invitation'
 import { loginHref } from '@/lib/auth-continuation'
 import { clearActiveAccountId, setActiveAccountId } from '@/lib/account-preference'
 import { appForMembershipRole, appHome } from '@/lib/account-cookie'
 import { rememberAccountSwitch } from '@/lib/shell-preferences'
 
-type Invitation = { role: 'tutor' | 'student' | 'admin'; email: string; school_name: string; status: string; expires_at: string; metadata?: StudentInviteMetadata; has_account?: boolean }
+type Invitation = { role: 'tutor' | 'student' | 'admin'; email: string; school_name: string; status: string; expires_at: string; metadata?: StudentInviteMetadata; sign_in_required?: boolean }
 const INVITATION_TRACE_KEY = 'kanvise.invitation.trace'
 
 function traceInvitation(event: string, details: Record<string, unknown> = {}) {
@@ -42,7 +41,7 @@ function InviteContent() {
   const [retryCount, setRetryCount] = useState(0)
   const [declining, setDeclining] = useState(false)
   const [declined, setDeclined] = useState(false)
-  // Only used when the invited email already has a sign-in (has_account).
+  // Only used when the invitation needs a sign-in (sign_in_required).
   const [viewer, setViewer] = useState<InvitationViewer>({ kind: 'signed-out' })
   const [accepting, setAccepting] = useState(false)
   const [conflict, setConflict] = useState(false)
@@ -81,10 +80,10 @@ function InviteContent() {
           return
         }
       }
-      // A person who already has a sign-in accepts while signed in as the invited
-      // email; who is looking at the page decides which screen they get.
+      // A person who must sign in accepts while signed in as the invited email;
+      // who is looking at the page decides which screen they get.
       let nextViewer: InvitationViewer = { kind: 'signed-out' }
-      if (body.data.has_account === true && body.data.status === 'pending') {
+      if (body.data.sign_in_required === true && body.data.status === 'pending') {
         const { data } = await supabase.auth.getUser()
         const signedInEmail = data.user?.email
         if (signedInEmail) nextViewer = signedInEmail.toLowerCase() === String(body.data.email).toLowerCase() ? { kind: 'match' } : { kind: 'other', email: signedInEmail }
@@ -106,8 +105,8 @@ function InviteContent() {
       traceInvitation('start response', { status: response.status })
       if (!response.ok || !body?.data?.action_url) {
         if (body?.code === 'INVITATION_SIGN_IN_REQUIRED') {
-          // The email has a sign-in after all: switch to the sign-in screen instead of the new-person form.
-          setInvitation(current => current ? { ...current, has_account: true } : current)
+          // This link needs a sign-in after all: switch to the sign-in screen instead of the new-person form.
+          setInvitation(current => current ? { ...current, sign_in_required: true } : current)
           setViewer({ kind: 'signed-out' })
           setStarting(false)
           return
@@ -199,7 +198,7 @@ function InviteContent() {
   }
 
   const returnHref = loginHref({ redirect: `/invite?token=${encodeURIComponent(token)}` })
-  const existingAccount = Boolean(invitation?.has_account)
+  const signInRequired = Boolean(invitation?.sign_in_required)
   const staff = invitation ? invitation.role !== 'student' : false
   const unavailable = declined || (invitation && invitation.status !== 'pending')
   return <InviteFrame invitation={invitation} unavailable={Boolean(unavailable)}>
@@ -207,13 +206,12 @@ function InviteContent() {
         : error && !invitation ? <Recovery message={error} canRetry={canRetry} onRetry={() => { setError(''); setCanRetry(false); setLoading(true); setRetryCount(value => value + 1) }} />
         : declined ? <Recovery message="You've declined this invitation." noAction />
         : unavailable && invitation ? <Recovery message={invitationStatusMessage(invitation.status, invitation)} />
-        : invitation && existingAccount ? <ExistingAccountInvitation invitation={invitation} viewer={viewer} signInHref={returnHref} accepting={accepting} declining={declining} error={error} conflict={conflict} onAccept={() => void acceptInvitation()} onDecline={() => void declineInvitation()} onSignOut={() => void signOutAndContinue()} />
+        : invitation && signInRequired ? <SignInInvitation invitation={invitation} viewer={viewer} signInHref={returnHref} accepting={accepting} declining={declining} error={error} conflict={conflict} onAccept={() => void acceptInvitation()} onDecline={() => void declineInvitation()} onSignOut={() => void signOutAndContinue()} />
         : invitation ? <>
-          <div className="text-center [&_p]:mx-auto"><AuthHeading title={existingAccountTitle(invitation)} description={<>{invitation.role === 'student' ? <>{studentInvitationLine(inviterFirstName(invitation.metadata))}{' '}</> : null}Continue with <span className="font-medium text-[#302c39]">{invitation.email}</span>.</>}/></div>
+          <div className="text-center [&_p]:mx-auto"><AuthHeading title={signInInvitationTitle(invitation)} description={<>{invitation.role === 'student' ? <>{studentInvitationLine(inviterFirstName(invitation.metadata))}{' '}</> : null}Continue with <span className="font-medium text-[#302c39]">{invitation.email}</span>.</>}/></div>
           <div className="mb-6 rounded-xl border border-[#dedbea] bg-[#faf9ff] p-4 lg:hidden"><p className="font-medium text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</p>{invitation.metadata?.programme_name ? <p className="mt-1 text-sm text-[#625e6e]">{invitation.school_name}</p> : null}<p className="mt-3 text-sm text-[#625e6e]">Joining as {roleLabel(invitation.role)}</p></div>
           {error && <AuthAlert>{error}</AuthAlert>}
           <GoogleAuthButton href={`/api/auth/google?intent=invitation&invitation_token=${encodeURIComponent(token)}`} label="Continue with Google"/><AuthMethodDivider/><button onClick={() => void continueInvitation()} disabled={starting} className={authPrimaryButtonClass}>{starting ? <><Loader2 className="animate-spin" size={18}/>Preparing…</> : <>Continue with email<ArrowRight size={16}/></>}</button>
-          <p className="mt-5 text-center text-sm text-[#625e6e]">{STUDENT_SIGN_IN_PROMPT} <Link href={returnHref} className="font-medium text-[#2e2877] underline underline-offset-2">Sign in</Link></p>
           {staff ? <p className="mt-3 text-center"><button type="button" onClick={() => void declineInvitation()} disabled={declining} className="text-sm font-medium text-[#625e6e] underline underline-offset-2 hover:text-[#302c39] disabled:opacity-60">{declining ? 'Declining…' : 'Decline'}</button></p> : null}
         </> : null}
   </InviteFrame>

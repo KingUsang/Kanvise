@@ -15,7 +15,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }))
 
 const schoolId = '44444444-4444-4444-8444-444444444444'
-const base = { has_account: true, email: 'nia@example.com', school_name: 'Science Students Academy', status: 'pending', expires_at: '2099-01-01T00:00:00.000Z' }
+const base = { sign_in_required: true, email: 'nia@example.com', school_name: 'Science Students Academy', status: 'pending', expires_at: '2099-01-01T00:00:00.000Z' }
 const signedInAs = (email: string | null) => mocks.getUser.mockResolvedValue({ data: { user: email ? { email } : null } })
 
 type Handler = (url: string, init?: RequestInit) => { status?: number; body: unknown }
@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign: mocks.assign } as unknown as Location)
 })
 
-describe('invitation for a person who already has a sign-in (AU-07)', () => {
+describe('invitation for a person who must sign in to answer (AU-07)', () => {
   it.each([
     ['tutor', 'Science Students Academy invited you to teach on Kanvise.'],
     ['admin', 'Science Students Academy invited you to join the team.'],
@@ -50,7 +50,7 @@ describe('invitation for a person who already has a sign-in (AU-07)', () => {
     const fetchMock = api({ ...base, role })
     render(<InvitePage />)
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
-    expect(screen.getByText(/You keep your sign-in\. Science Students Academy is added to your account switcher\./)).toBeInTheDocument()
+    expect(screen.getByText('Accept to join Science Students Academy.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument()
     expect(screen.getByText("Didn't expect this? Decline, or ignore this page. Nothing changes unless you answer.")).toBeInTheDocument()
@@ -180,23 +180,62 @@ describe('invitation for a person who already has a sign-in (AU-07)', () => {
   })
 })
 
-describe('invitation for a person with no sign-in yet', () => {
-  it('keeps the new-person path and adds a quiet Sign in link with the same return', async () => {
+describe('invitation for a person who sets a password', () => {
+  it('keeps the new-person path and says nothing about other accounts or signing in', async () => {
     signedInAs(null)
-    api({ ...base, has_account: false, role: 'tutor' })
-    render(<InvitePage />)
+    api({ ...base, sign_in_required: false, role: 'tutor' })
+    const { container } = render(<InvitePage />)
     expect(await screen.findByRole('button', { name: /Continue with email/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Continue with Google' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', `/auth/login?redirect=${encodeURIComponent('/invite?token=valid-invitation-token')}`)
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/already use|already have|another account|existing/i)
   })
 
   it('switches to Sign in to accept when start answers INVITATION_SIGN_IN_REQUIRED', async () => {
     signedInAs(null)
-    api({ ...base, has_account: false, role: 'tutor' }, { '/auth/invitation/start': () => ({ status: 409, body: { code: 'INVITATION_SIGN_IN_REQUIRED' } }) })
+    api({ ...base, sign_in_required: false, role: 'tutor' }, { '/auth/invitation/start': () => ({ status: 409, body: { code: 'INVITATION_SIGN_IN_REQUIRED' } }) })
     render(<InvitePage />)
     fireEvent.click(await screen.findByRole('button', { name: /Continue with email/ }))
     expect(await screen.findByRole('link', { name: /Sign in to accept/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Continue with email/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('invitation text never says whether the person uses Kanvise, and never offers a new account', () => {
+  const forbidden = /already use|already have (a|an) (account|sign)|uses Kanvise|existing (account|password|sign)|another account|start your|create your own|own account/i
+
+  it.each([
+    ['tutor', true], ['admin', true], ['student', true],
+    ['tutor', false], ['admin', false], ['student', false],
+  ] as const)('a %s invitation with sign_in_required=%s shows no such wording', async (role, signInRequired) => {
+    signedInAs(null)
+    api({ ...base, sign_in_required: signInRequired, role, metadata: { invited_by_name: 'Michael Chen' } })
+    const { container } = render(<InvitePage />)
+    await waitFor(() => expect(container.textContent).toMatch(/invited you/))
+    expect(container.textContent).not.toMatch(forbidden)
+    expect(screen.queryByRole('link', { name: /start|create/i })).not.toBeInTheDocument()
+    if (signInRequired) {
+      expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Continue with email/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /Sign in to accept/ })).toBeInTheDocument()
+    }
+  })
+
+  it('the signed-in screens show no such wording either', async () => {
+    signedInAs('nia@example.com')
+    api({ ...base, role: 'student' })
+    const { container } = render(<InvitePage />)
+    await screen.findByRole('button', { name: 'Accept invitation' })
+    expect(container.textContent).not.toMatch(forbidden)
+  })
+
+  it('the sign-in-required message from start is neutral', async () => {
+    signedInAs(null)
+    api({ ...base, sign_in_required: false, role: 'tutor' }, { '/auth/invitation/start': () => ({ status: 409, body: { error: 'Sign in to accept this invitation.', code: 'INVITATION_SIGN_IN_REQUIRED' } }) })
+    const { container } = render(<InvitePage />)
+    fireEvent.click(await screen.findByRole('button', { name: /Continue with email/ }))
+    await screen.findByRole('link', { name: /Sign in to accept/ })
+    expect(container.textContent).not.toMatch(forbidden)
   })
 })

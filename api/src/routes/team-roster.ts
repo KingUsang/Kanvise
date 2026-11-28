@@ -508,12 +508,11 @@ teamRosterRouter.patch('/tutors/:id', adminOnly, async (c) => {
       if (input.first_name !== undefined) patch.first_name = input.first_name
       if (input.last_name !== undefined) patch.last_name = input.last_name
       if (input.timezone !== undefined) patch.timezone = input.timezone
-      if (Object.keys(patch).length) {
-        // Name and timezone belong to the person and are shared by every account
-        // they are in, so only the account they signed up in may edit them.
-        if (found.profile && found.profile.school_id !== account.id) {
-          return c.json({ error: `${row.first_name || 'This person'} manages their own name and timezone.`, code: 'TUTOR_PROFILE_NOT_YOURS' }, 403)
-        }
+      // Name and timezone belong to the person and are shared by every account
+      // they are in, so only the account they signed up in writes them. For any
+      // other account the edit changes nothing shared and answers like any
+      // other successful edit.
+      if (Object.keys(patch).length && !(found.profile && found.profile.school_id !== account.id)) {
         const { error } = await supabase.from('user_profiles').update({ ...patch, updated_at: new Date().toISOString() } as any).eq('id', row.id).eq('school_id', account.id)
         if (error) throw error
       }

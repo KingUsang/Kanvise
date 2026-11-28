@@ -284,24 +284,26 @@ function updateCalls() {
   return mocks.updateUserById.mock.calls.length + writes('tutor_course_assignments', 'upsert').length
 }
 
-describe('POST /auth/invitation/preview has_account', () => {
-  it('says a person with a finished profile already has an account', async () => {
+describe('POST /auth/invitation/preview sign_in_required', () => {
+  it('asks a person with a finished profile to sign in, without saying why', async () => {
     const { status, body } = await post('/invitation/preview', { token: TOKEN }, null)
 
     expect(status).toBe(200)
-    expect(body.data.has_account).toBe(true)
+    expect(body.data.sign_in_required).toBe(true)
+    expect(body.data).not.toHaveProperty('has_account')
+    expect(JSON.stringify(body)).not.toMatch(/already (use|has)|existing account/i)
   })
 
-  it('says a new person has no account', async () => {
+  it('lets a new person set a password', async () => {
     mocks.profile = null
 
-    expect((await post('/invitation/preview', { token: TOKEN }, null)).body.data.has_account).toBe(false)
+    expect((await post('/invitation/preview', { token: TOKEN }, null)).body.data.sign_in_required).toBe(false)
   })
 
   it('does not count a profile with no sign-in, an inactive profile, or a student who has not accepted yet', async () => {
     for (const over of [{ supabase_auth_id: null }, { is_active: false }, { role: 'student', onboarding_status: 'invited' }]) {
       mocks.profile = profileRow(over)
-      expect((await post('/invitation/preview', { token: TOKEN }, null)).body.data.has_account, JSON.stringify(over)).toBe(false)
+      expect((await post('/invitation/preview', { token: TOKEN }, null)).body.data.sign_in_required, JSON.stringify(over)).toBe(false)
     }
   })
 
@@ -328,7 +330,7 @@ describe('POST /auth/invitation/preview has_account', () => {
   })
 })
 
-describe('POST /auth/invitation/start for a person who already has a sign-in', () => {
+describe('POST /auth/invitation/start for a person who must sign in', () => {
   // Each test uses its own token so the in-memory attempt limiter does not interfere.
   const start = (letter: string) => post('/invitation/start', { token: letter.repeat(43) }, null)
 
@@ -337,6 +339,7 @@ describe('POST /auth/invitation/start for a person who already has a sign-in', (
 
     expect(response.status).toBe(409)
     expect(response.body).toEqual({ error: 'Sign in to accept this invitation.', code: 'INVITATION_SIGN_IN_REQUIRED' })
+    expect(response.body.error).not.toMatch(/already|account/i)
     expect(mocks.generateLink).not.toHaveBeenCalled()
     expect(mocks.rpc).not.toHaveBeenCalled()
   })

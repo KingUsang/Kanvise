@@ -271,7 +271,7 @@ settingsRouter.get('/data/students/:id/preview', adminOnly, async (c) => {
     const { data: elsewhere, error: elsewhereError } = await db.from('account_memberships')
       .select('id').eq('person_id', student.id).neq('school_id', account.id).in('status', ['active', 'suspended']).limit(1)
     if (elsewhereError) throw elsewhereError
-    return c.json({ data: { student: { id: student.id, name: nameOf(student) }, counts, blocked: (elsewhere || []).length > 0 ? 'other_accounts' : null } })
+    return c.json({ data: { student: { id: student.id, name: nameOf(student) }, counts, blocked: (elsewhere || []).length > 0 ? 'not_deletable' : null } })
   } catch (error) {
     return unavailable(c, error, 'student_preview')
   }
@@ -321,7 +321,8 @@ settingsRouter.post('/data/students/:id/delete', adminOnly, async (c) => {
   })
   if (error || !data?.found) return saveFailed(c, error, 'student_delete')
   if (data.blocked === 'other_accounts') {
-    return c.json({ error: `${student.first_name || 'This student'} is also a student in another account. Their data can't be deleted from here. Remove them from your students instead.`, code: 'STUDENT_IN_OTHER_ACCOUNTS' }, 409)
+    // Says only that this cannot be done here, never why: the reason is about the person's other accounts.
+    return c.json({ error: `${student.first_name || 'This student'}'s data can't be deleted from here. Remove them from your students instead.`, code: 'STUDENT_NOT_DELETABLE' }, 409)
   }
   if (data.supabase_auth_id) {
     const { error: authError } = await supabase.auth.admin.deleteUser(data.supabase_auth_id)

@@ -6,14 +6,15 @@ import { AuthAlert, AuthHeading, authPrimaryButtonClass } from '@/components/aut
 import { inviterFirstName, studentInvitationTitle, type StudentInviteMetadata } from '@/lib/student-invitation'
 
 /*
- * The invitation screen for a person who already has a Kanvise sign-in
- * (21 AU-07, 09 SA-01, 19 TM-11). They keep their sign-in and accept or
- * decline; the page never shows the new-password form to them. The component
- * only draws the states. /invite decides which one applies and does the work,
- * and the design preview renders each state with fixed data.
+ * The invitation screen for a person who must sign in to answer (21 AU-07,
+ * 09 SA-01, 19 TM-11). They accept or decline once signed in; the page never
+ * shows the new-password form to them, and it never says why a sign-in is
+ * needed. The component only draws the states. /invite decides which one
+ * applies and does the work, and the design preview renders each state with
+ * fixed data.
  */
 
-export type ExistingAccountInvitationData = {
+export type SignInInvitationData = {
   role: 'tutor' | 'student' | 'admin'
   email: string
   school_name: string
@@ -27,23 +28,23 @@ export type InvitationViewer =
   | { kind: 'other'; email: string }
 
 /** Title for each role: staff get the AU-07 wording, students the SA-01 wording. */
-export function existingAccountTitle(invitation: Pick<ExistingAccountInvitationData, 'role' | 'school_name' | 'metadata'>) {
+export function signInInvitationTitle(invitation: Pick<SignInInvitationData, 'role' | 'school_name' | 'metadata'>) {
   if (invitation.role === 'student') return studentInvitationTitle(inviterFirstName(invitation.metadata))
   return invitation.role === 'admin'
     ? `${invitation.school_name} invited you to join the team.`
     : `${invitation.school_name} invited you to teach on Kanvise.`
 }
 
-/** The one explanatory line under the title. "Account switcher" is the one place the account word appears (00 13a). */
-export function existingAccountLine(invitation: Pick<ExistingAccountInvitationData, 'role' | 'school_name' | 'metadata'>) {
+/** The one explanatory line under the title. It says what accepting does and nothing about the person's other accounts (00 13a). */
+export function signInInvitationLine(invitation: Pick<SignInInvitationData, 'role' | 'school_name' | 'metadata'>) {
   if (invitation.role === 'student') {
-    return `Your lessons with ${inviterFirstName(invitation.metadata)} will sit next to your others. You keep your sign-in.`
+    return `Accept to see your lessons with ${inviterFirstName(invitation.metadata)}.`
   }
-  return `You keep your sign-in. ${invitation.school_name} is added to your account switcher.`
+  return `Accept to join ${invitation.school_name}.`
 }
 
 /** A staff member who is already a student of that agency (INVITATION_ROLE_CONFLICT) cannot take a second role. */
-export function roleConflictMessage(invitation: Pick<ExistingAccountInvitationData, 'role' | 'school_name'>) {
+export function roleConflictMessage(invitation: Pick<SignInInvitationData, 'role' | 'school_name'>) {
   return invitation.role === 'student'
     ? `You already work with ${invitation.school_name}. Ask them to send this invitation to a different email.`
     : `You're already a student of ${invitation.school_name}. Ask them to use another email for teaching.`
@@ -52,11 +53,11 @@ export function roleConflictMessage(invitation: Pick<ExistingAccountInvitationDa
 const quietButton = 'inline-flex min-h-11 items-center justify-center px-3 text-sm font-medium text-[#625e6e] underline underline-offset-2 hover:text-[#302c39] disabled:opacity-60'
 const secondaryButton = 'flex min-h-12 w-full items-center justify-center rounded-xl border border-[#c9c6d7] bg-white px-5 text-sm font-semibold text-[#302c39] transition hover:bg-[#f7f6fb] focus:outline-none focus:ring-4 focus:ring-[#2e2877]/15 disabled:cursor-not-allowed disabled:opacity-60'
 
-export function ExistingAccountInvitation({
+export function SignInInvitation({
   invitation, viewer, signInHref, accepting = false, declining = false, error = '', conflict = false,
   onAccept, onDecline, onSignOut,
 }: {
-  invitation: ExistingAccountInvitationData
+  invitation: SignInInvitationData
   viewer: InvitationViewer
   /** Sign-in page that returns to this invitation. */
   signInHref: string
@@ -81,9 +82,9 @@ export function ExistingAccountInvitation({
 
   const busy = accepting || declining
   return <>
-    <div className="text-center [&_p]:mx-auto"><AuthHeading title={existingAccountTitle(invitation)} description={viewer.kind === 'signed-out'
-      ? <>Sign in as <span className="font-medium text-[#302c39]">{invitation.email}</span> to accept. {existingAccountLine(invitation)}</>
-      : existingAccountLine(invitation)} /></div>
+    <div className="text-center [&_p]:mx-auto"><AuthHeading title={signInInvitationTitle(invitation)} description={viewer.kind === 'signed-out'
+      ? <>Sign in as <span className="font-medium text-[#302c39]">{invitation.email}</span> to accept. {signInInvitationLine(invitation)}</>
+      : signInInvitationLine(invitation)} /></div>
     {conflict ? <AuthAlert>{roleConflictMessage(invitation)}</AuthAlert> : error ? <AuthAlert>{error}</AuthAlert> : null}
     {viewer.kind === 'signed-out'
       ? <Link href={signInHref} className={authPrimaryButtonClass}>Sign in to accept<ArrowRight size={16} /></Link>

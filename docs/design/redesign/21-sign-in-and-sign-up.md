@@ -69,7 +69,7 @@ Session runs out → 01 SH-14b → back to the same page
 
 From the emailed link (19 TM-11, 18 NTF-104, NTF-105).
 - Title **Science Students Academy invited you to teach on Kanvise.** (or **to join
-  the team**). A person who already uses Kanvise signs in first, then sees
+  the team**). A person who has to sign in to answer signs in first, then sees
   **Accept** and **Decline**. A new person chooses a password (8+ characters) and
   presses **Accept and create account**; **Decline** is a quiet link under it.
 - After **Accept**: a tutor goes to ONB-10, an admin to the dashboard.

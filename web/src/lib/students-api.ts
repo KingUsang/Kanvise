@@ -81,20 +81,6 @@ export function duplicateStudentOf(error: unknown): { studentId: string; name: s
   return details?.student_id ? { studentId: details.student_id, name: details.name || '' } : null
 }
 
-/** The student's profile is kept by another account, so only that account can change it (calm note, not an error). */
-export function studentProfileNotYours(error: unknown) {
-  return error instanceof ApiRequestError && error.code === 'STUDENT_PROFILE_NOT_YOURS'
-}
-
-/**
- * Add-student success text. When the API says the person already uses Kanvise
- * (needs_acceptance) and an invitation went out, they must accept it.
- */
-export function addStudentSuccessMessage(result: { invited: boolean; needs_acceptance?: boolean }, firstName: string) {
-  if (result.needs_acceptance === true && result.invited) return `${firstName.trim() || 'This person'} already uses Kanvise. We've sent an invitation they can accept.`
-  return 'Student added.'
-}
-
 const send = <T,>(path: string, fallback: string, init?: RequestInit) => apiRequest<T>(`${base()}${path}`, fallback, init)
 
 function query(filters: Partial<StudentFilters>) {
@@ -128,7 +114,7 @@ function payload(values: Partial<StudentFormValues>) {
 }
 
 export async function createStudent(values: StudentFormValues) {
-  return (await send<{ data: { id: string; invited: boolean; created?: boolean; needs_acceptance?: boolean } }>('', "We couldn't add this student. Try again.", json('POST', payload(values)))).data
+  return (await send<{ data: { id: string; invited: boolean; created?: boolean; invitation_failed?: boolean } }>('', "We couldn't add this student. Try again.", json('POST', payload(values)))).data
 }
 
 export async function updateStudent(id: string, values: Partial<Pick<StudentFormValues, 'first_name' | 'last_name' | 'email' | 'phone' | 'timezone'>> & { goal?: string | null }) {

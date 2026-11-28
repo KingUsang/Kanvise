@@ -7,7 +7,7 @@ import { AlertDialog, ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { ApiRequestError } from '@/lib/api-request'
 import { emptyStudentForm, phoneToSend, validateStudentForm, type StudentFormErrors } from '@/lib/student-form'
-import { duplicateStudentOf, studentProfileNotYours, updateStudent, type StudentDetail, type StudentFormValues } from '@/lib/students-api'
+import { duplicateStudentOf, updateStudent, type StudentDetail, type StudentFormValues } from '@/lib/students-api'
 import { StudentFields } from './student-fields'
 
 /** Edit student (STU-07). Course and the consent checkbox are left out: consent has its own buttons. */
@@ -24,10 +24,9 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
   const [values, setValues] = useState<StudentFormValues>(start)
   const [errors, setErrors] = useState<StudentFormErrors>({})
   const [failure, setFailure] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   useEffect(() => {
-    if (open) { setValues(start()); setErrors({}); setFailure(null); setNotice(null) }
+    if (open) { setValues(start()); setErrors({}); setFailure(null) }
     // Reset only when the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -35,13 +34,11 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
   const first = student.first_name || 'them'
   const joined = student.status === 'joined'
   const adding = !student.email && values.email.trim() !== '' && !errors.email
-  const changing = Boolean(student.email) && !joined && values.email.trim().toLowerCase() !== student.email?.toLowerCase() && values.email.trim() !== ''
 
   async function save() {
     const found = validateStudentForm(values)
     setErrors(found)
     setFailure(null)
-    setNotice(null)
     if (Object.keys(found).length) return
     setPending(true)
     try {
@@ -53,8 +50,7 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
       onClose()
     } catch (error) {
       const dup = duplicateStudentOf(error)
-      if (studentProfileNotYours(error)) setNotice(error instanceof ApiRequestError ? error.message : null)
-      else setFailure(dup ? `${dup.name} is already a student.` : error instanceof ApiRequestError ? error.message : "We couldn't save these changes. Try again.")
+      setFailure(dup ? `${dup.name} is already a student.` : error instanceof ApiRequestError ? error.message : "We couldn't save these changes. Try again.")
     } finally {
       setPending(false)
     }
@@ -70,16 +66,15 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
       footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button variant="primary" pending={pending} onClick={() => void save()}>Save changes</Button></>}
     >
       <form onSubmit={(event) => { event.preventDefault(); void save() }} noValidate className="space-y-4">
-        {notice ? <Alert tone="info">{notice}</Alert> : null}
         {failure ? <Alert>{failure}</Alert> : null}
         <StudentFields
           values={values}
           errors={errors}
           onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
           emailAutoFocus={focusEmail}
-          emailLocked={joined ? `${first} signs in with this email. They can change it in their own settings.` : undefined}
+          emailLocked={joined ? `${first} signs in with this email. They can change it in their own settings.` : student.email ? `To use a different email, remove ${first} and add them again.` : undefined}
         />
-        {adding || changing ? <p className="text-sm text-dashboard-muted">We&apos;ll email {first} an invite to set a password and sign in. Lesson emails reach them once they accept.</p> : null}
+        {adding ? <p className="text-sm text-dashboard-muted">We&apos;ll email {first} an invite to set a password and sign in. Lesson emails reach them once they accept.</p> : null}
         <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Save changes</button>
       </form>
     </ModalDialog>

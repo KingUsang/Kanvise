@@ -149,7 +149,9 @@ usersRouter.post('/students/import', enforceAdmin, async (c) => {
         summary.errors.push({ row: row.row, errors: [NON_ENUMERATING_IMPORT_ERROR] });
         continue;
       }
-      if (result.created) summary.created += 1;
+      // Counts students added to this account, the same for a person with or
+      // without a sign-in elsewhere.
+      if (result.created || result.needs_acceptance) summary.created += 1;
       if (result.enrolled) summary.enrolled += 1;
       if (result.pending) summary.pending += 1;
 

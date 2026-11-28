@@ -106,6 +106,10 @@ async function visibleStudentIds(caller: SearchCaller): Promise<string[] | null>
   return teaching ? tutorStudentIds(caller, teaching) : []
 }
 
+function typedText(value: unknown) {
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
 type WaitingInvitation = {
   student_profile_id: string
   email: string
@@ -166,8 +170,8 @@ async function loadWaiting(accountId: string, onlyIds: string[] | null, skip: Se
       first_name: String(row.metadata?.first_name || ''),
       last_name: String(row.metadata?.last_name || ''),
       email: row.email,
-      phone: null,
-      timezone: null,
+      phone: typedText(row.metadata?.phone),
+      timezone: typedText(row.metadata?.timezone),
       onboarding_status: 'invited',
       created_at: row.created_at,
       waiting: true,
@@ -462,7 +466,7 @@ async function invitationContext(c: any, needInvitations: boolean): Promise<Crea
   }
 }
 
-async function sendInvitation(ctx: CreateContext, student: { id: string; email: string; first_name: string | null; last_name: string | null }, courseName: string | null) {
+async function sendInvitation(ctx: CreateContext, student: { id: string; email: string; first_name: string | null; last_name: string | null; phone?: string | null; timezone?: string | null }, courseName: string | null) {
   const durable = await createAccountInvitation({
     schoolId: ctx.accountId,
     invitedBy: ctx.actorId,
@@ -472,6 +476,10 @@ async function sendInvitation(ctx: CreateContext, student: { id: string; email: 
     metadata: {
       first_name: student.first_name || '',
       last_name: student.last_name || '',
+      // What this account typed. A person who has not accepted yet is shown and
+      // edited from this alone (loadWaiting), never from their own profile.
+      phone: student.phone || '',
+      timezone: student.timezone || '',
       school_name: ctx.schoolName,
       programme_name: courseName || 'your centre',
       invited_by_name: ctx.actorName,
@@ -503,7 +511,9 @@ async function saveDetails(accountId: string, studentId: string, patch: Record<s
   if (error) throw error
 }
 
-type Created = { id: string; created: boolean; invited: boolean; invitation_failed: boolean; needs_acceptance: boolean }
+// The same keys and value types for every person: nothing here may tell the
+// account whether the person already has a sign-in.
+type Created = { id: string; created: boolean; invited: boolean; invitation_failed: boolean }
 
 /**
  * Add one student: a profile (new, or the person's existing one when the email
@@ -512,7 +522,7 @@ type Created = { id: string; created: boolean; invited: boolean; invitation_fail
  */
 async function createStudent(ctx: CreateContext, input: StudentInput, options: { courseId: string | null; courseName: string | null; invite: boolean }): Promise<Created> {
   let id: string
-  let created = false
+  let profileCreated = false
   let onboarding = 'not_invited'
   let needsAcceptance = false
   if (input.email) {
@@ -524,10 +534,11 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
     const result = Array.isArray(data) ? data[0] : null
     if (error || !result?.ok || !result.student_profile_id) throw error || new Error('Roster import failed')
     id = result.student_profile_id
-    created = Boolean(result.created)
+    profileCreated = Boolean(result.created)
     onboarding = result.onboarding_status || 'not_invited'
     // A person who already joined another account is never attached silently:
-    // they get an invitation and the course waits until they accept.
+    // they get an invitation and the course waits until they accept. This stays
+    // inside the function; the response is the same either way.
     needsAcceptance = result.needs_acceptance === true
   } else {
     const sequence = await db.rpc('increment_user_sequence', { p_role: 'student' })
@@ -548,7 +559,7 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
     }).select('id').single()
     if (inserted.error || !inserted.data) throw inserted.error || new Error('Could not add student')
     id = inserted.data.id
-    created = true
+    profileCreated = true
     if (options.courseId) {
       // A student with no email never accepts an invitation, so the course is
       // theirs straight away instead of waiting as a pending target.
@@ -558,7 +569,7 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
       if (error) throw error
     }
   }
-  if (created && input.timezone) {
+  if (profileCreated && input.timezone) {
     const { error } = await supabase.from('user_profiles').update({ timezone: input.timezone }).eq('id', id)
     if (error) throw error
   }
@@ -569,14 +580,16 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
   let invitationFailed = false
   if (options.invite && input.email && (onboarding !== 'active' || needsAcceptance)) {
     try {
-      await sendInvitation(ctx, { id, email: input.email, first_name: input.first_name, last_name: input.last_name }, options.courseName)
+      await sendInvitation(ctx, { id, email: input.email, first_name: input.first_name, last_name: input.last_name, phone: input.phone, timezone: input.timezone }, options.courseName)
       invited = true
     } catch (error) {
       console.error('[student-roster] Invitation delivery failed', { message: error instanceof Error ? error.message : 'unknown' })
       invitationFailed = true
     }
   }
-  return { id, created, invited, invitation_failed: invitationFailed, needs_acceptance: needsAcceptance }
+  // A student record was added for this account, whether or not the person's
+  // profile existed before. Duplicates are rejected before this function runs.
+  return { id, created: true, invited, invitation_failed: invitationFailed }
 }
 
 const createBodySchema = z.object({
@@ -802,10 +815,6 @@ studentRosterRouter.patch('/:id', adminOnly, async (c) => {
     const account = c.get('account') as AccountContext
     let invited = false
     if (touchesProfile) {
-      // The profile row is shared by every account the student belongs to, so only the home account edits it.
-      if (person.school_id !== account.id) {
-        return c.json({ error: `${person.first_name || 'This student'} belongs to another account, so only their goal can be changed here.`, code: 'STUDENT_PROFILE_NOT_YOURS' }, 403)
-      }
       const input = normaliseStudentInput({
         first_name: 'first_name' in body ? body.first_name : person.first_name,
         last_name: 'last_name' in body ? body.last_name : person.last_name,
@@ -819,39 +828,66 @@ studentRosterRouter.patch('/:id', adminOnly, async (c) => {
       if (emailChanged && person.onboarding_status === 'active') {
         return c.json({ error: `${person.first_name || 'This student'} signs in with this email and changes it in their own settings.`, code: 'EMAIL_LOCKED' }, 409)
       }
+      // The same answer for every student who has an address and has not joined
+      // yet, so the reply never depends on who the person is elsewhere.
+      if (emailChanged && person.email) {
+        return c.json({ error: 'Remove them and add them again to use a different email.', code: 'VALIDATION_ERROR' }, 400)
+      }
       if (emailChanged || nameChanged(person, input)) {
         const index = buildDuplicateIndex((await loadPeople(account.id, null)).filter((other) => other.id !== person.id))
         const duplicateOf = index.find(input)
         if (duplicateOf) return c.json({ error: `${fullName(input)} is already a student`, code: 'DUPLICATE_STUDENT', details: { student_id: duplicateOf, name: fullName(input) } }, 409)
       }
-      const { error } = await supabase.from('user_profiles').update({
-        first_name: input.first_name, last_name: input.last_name, email: input.email, phone: input.phone, timezone: input.timezone,
-        updated_at: new Date().toISOString(),
-      }).eq('id', person.id)
-      if (error) {
-        if ((error as any).code === '23505') return c.json({ error: "That email doesn't look right.", code: 'EMAIL_IN_USE' }, 409)
-        throw error
-      }
-      if (emailChanged && input.email) {
-        const ctx = await invitationContext(c, true)
-        if ('error' in ctx) return ctx.error
-        try {
-          await sendInvitation(ctx, { id: person.id, email: input.email, first_name: input.first_name, last_name: input.last_name }, null)
-          invited = true
-        } catch (inviteError) {
-          console.error('[student-roster] edit invitation failed', { message: inviteError instanceof Error ? inviteError.message : 'unknown' })
+      if (person.waiting) {
+        // Only what this account typed into its own invitation changes.
+        await saveWaitingDetails(account.id, person.id, input)
+      } else if (person.school_id === account.id) {
+        const { error } = await supabase.from('user_profiles').update({
+          first_name: input.first_name, last_name: input.last_name, email: input.email, phone: input.phone, timezone: input.timezone,
+          updated_at: new Date().toISOString(),
+        }).eq('id', person.id)
+        if (error) {
+          if ((error as any).code === '23505') return c.json({ error: "That email doesn't look right.", code: 'EMAIL_IN_USE' }, 409)
+          throw error
+        }
+        if (emailChanged && input.email) {
+          const ctx = await invitationContext(c, true)
+          if ('error' in ctx) return ctx.error
+          try {
+            await sendInvitation(ctx, { id: person.id, email: input.email, first_name: input.first_name, last_name: input.last_name, phone: input.phone, timezone: input.timezone }, null)
+            invited = true
+          } catch (inviteError) {
+            console.error('[student-roster] edit invitation failed', { message: inviteError instanceof Error ? inviteError.message : 'unknown' })
+          }
         }
       }
+      // A student whose profile belongs to another account is never written
+      // here: the shared row is theirs. The reply is the same as for any edit.
     }
     if ('goal' in body) await saveDetails(account.id, person.id, { goal: parsed.data.goal || null })
     // A waiting person's profile is never read for this account's pages.
-    const [fresh] = person.waiting ? [person] : await loadPeople(account.id, [person.id])
+    const [fresh] = person.waiting ? await loadWaiting(account.id, [person.id], new Set()) : await loadPeople(account.id, [person.id])
     return c.json({ data: await studentPayload(c, fresh || person), invited })
   } catch (error) {
     console.error('[student-roster] edit failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
     return c.json({ error: "We couldn't save these changes. Try again.", code: 'STUDENT_UPDATE_FAILED' }, 503)
   }
 })
+
+// Name, phone and timezone typed for a person who has not accepted yet live
+// in this account's invitation, so an edit rewrites that record and nothing
+// of the person's own profile.
+async function saveWaitingDetails(accountId: string, studentId: string, input: StudentInput) {
+  const rows = (rethrow(await db.from('account_invitations').select('id, metadata')
+    .eq('school_id', accountId).eq('role', 'student').eq('student_profile_id', studentId).in('status', ['pending', 'expired'])) as Array<{ id: string; metadata: Record<string, unknown> | null }> | null) || []
+  for (const row of rows) {
+    const { error } = await db.from('account_invitations').update({
+      metadata: { ...(row.metadata || {}), first_name: input.first_name, last_name: input.last_name, phone: input.phone || '', timezone: input.timezone || '' },
+      updated_at: new Date().toISOString(),
+    }).eq('id', row.id)
+    if (error) throw error
+  }
+}
 
 function nameChanged(person: Person, input: StudentInput) {
   return (person.first_name || '') !== input.first_name || (person.last_name || '') !== input.last_name
@@ -906,7 +942,7 @@ studentRosterRouter.post('/:id/resend-invite', adminOnly, async (c) => {
     }
     const ctx = await invitationContext(c, true)
     if ('error' in ctx) return ctx.error
-    const expiresAt = await sendInvitation(ctx, { id: person.id, email: person.email, first_name: person.first_name, last_name: person.last_name }, null)
+    const expiresAt = await sendInvitation(ctx, { id: person.id, email: person.email, first_name: person.first_name, last_name: person.last_name, phone: person.phone, timezone: person.timezone }, null)
     return c.json({ data: { email: person.email, expires_at: expiresAt } })
   } catch (error) {
     console.error('[student-roster] resend failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })

@@ -182,11 +182,11 @@ describe('settings API', () => {
       expect(preview.body.data.counts).toMatchObject({ notes: 3, homework: 3 })
     })
 
-    it('tells the preview when the student belongs to another account', async () => {
+    it('tells the preview when the data cannot be deleted from here, without naming why', async () => {
       expect((await request(`/data/students/${STUDENT}/preview`)).body.data.blocked).toBeNull()
       mocks.rows.account_memberships = () => [{ id: 'other' }]
       const preview = await request(`/data/students/${STUDENT}/preview`)
-      expect(preview.body.data.blocked).toBe('other_accounts')
+      expect(preview.body.data.blocked).toBe('not_deletable')
       const calls = mocks.recorded.filter((entry) => entry.table === 'account_memberships').flatMap((entry) => entry.calls)
       expect(calls).toContainEqual({ method: 'neq', args: ['school_id', 'account-1'] })
       expect(calls).toContainEqual({ method: 'in', args: ['status', ['active', 'suspended']] })
@@ -206,10 +206,11 @@ describe('settings API', () => {
       expect(mocks.deleteUser).toHaveBeenCalledWith('auth-1')
     })
 
-    it('does not delete a student who is active in another account', async () => {
+    it('does not delete a student whose data is kept elsewhere, and does not say so', async () => {
       mocks.rpc.mockResolvedValue({ data: { found: true, blocked: 'other_accounts' }, error: null })
       const blocked = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
-      expect(blocked).toMatchObject({ status: 409, body: { code: 'STUDENT_IN_OTHER_ACCOUNTS' } })
+      expect(blocked).toMatchObject({ status: 409, body: { code: 'STUDENT_NOT_DELETABLE' } })
+      expect(JSON.stringify(blocked.body)).not.toMatch(/another account|other account|already use/i)
       expect(mocks.deleteUser).not.toHaveBeenCalled()
     })
 

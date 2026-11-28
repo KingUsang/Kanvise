@@ -36,8 +36,9 @@ Home ─┬─ Lessons (SA-04) → lesson (SA-05) → classroom (spec 07)
   homework and what Michael says after each lesson." Button **Accept invitation**.
 - The link opens **Set your password** with the student's name and email
   already filled in: **Password** (8+ characters, a show/hide eye), **Create
-  account**. A line: **Already use Kanvise? Sign in instead.** for students
-  invited by a second tutor.
+  account**. There is no sign-in line here: a student who must sign in to
+  accept sees **Sign in to accept** on the invitation page instead (21 AU-07),
+  and nothing says whether they have used Kanvise before.
 - On success: a one-screen welcome, typed in line by line as in onboarding (a
   fixed script, not an AI call): **Hi Casey, I'm Kavi. This is where your
   lessons with Michael live.** with **Let's go**, then Home.

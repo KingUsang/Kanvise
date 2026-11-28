@@ -47,7 +47,7 @@ function AddTeamMemberForm({ open, agencyName, onClose, onAdded }: Props) {
     >
       <form onSubmit={(event) => { event.preventDefault(); void submit() }} noValidate className="space-y-4">
         {failure ? <Alert>{failure}</Alert> : null}
-        <NameAndEmailFields values={values} errors={errors} onChange={(patch) => setValues((current) => ({ ...current, ...patch }))} autoFocus />
+        <NameAndEmailFields values={values} errors={errors} onChange={(patch) => setValues((current) => ({ ...current, ...patch }))} autoFocus agencyName={agencyName} />
         <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Add team member</button>
       </form>
     </ModalDialog>

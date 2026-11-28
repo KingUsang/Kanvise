@@ -10,10 +10,10 @@ afterEach(cleanup)
 
 /** Every state ID this fix defines has a URL that renders, with the screen's own words. */
 const states: Array<[string, string, RegExp]> = [
-  ['tutor', 'au-07-existing-tutor', /Science Students Academy invited you to teach on Kanvise\./],
-  ['admin', 'au-07-existing-team', /Science Students Academy invited you to join the team\./],
-  ['student', 'au-07-existing-student', /Michael has invited you to Kanvise\./],
-  ['tutor', 'au-07-signed-out-has-account', /Sign in to accept/],
+  ['tutor', 'au-07-signed-in-tutor', /Science Students Academy invited you to teach on Kanvise\./],
+  ['admin', 'au-07-signed-in-team', /Science Students Academy invited you to join the team\./],
+  ['student', 'au-07-signed-in-student', /Michael has invited you to Kanvise\./],
+  ['tutor', 'au-07-signed-out-sign-in', /Sign in to accept/],
   ['student', 'au-07-signed-out-student', /Sign in to accept/],
   ['tutor', 'au-07-wrong-account', /This invitation is for a different email\./],
   ['tutor', 'au-07-accepting', /Accepting…/],
@@ -34,17 +34,17 @@ describe('design preview: invitation for a person with a sign-in', () => {
   })
 
   it('offers Accept and Decline to staff and only Accept invitation to a student', () => {
-    render(<InvitePreview role="tutor" state="au-07-existing-tutor" />)
+    render(<InvitePreview role="tutor" state="au-07-signed-in-tutor" />)
     expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument()
     cleanup()
-    render(<InvitePreview role="student" state="au-07-existing-student" />)
+    render(<InvitePreview role="student" state="au-07-signed-in-student" />)
     expect(screen.getByRole('button', { name: 'Accept invitation' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
   })
 
   it('signed out: Sign in to accept, no password form and no email sign-up button', () => {
-    render(<InvitePreview role="tutor" state="au-07-signed-out-has-account" />)
+    render(<InvitePreview role="tutor" state="au-07-signed-out-sign-in" />)
     expect(screen.getByRole('link', { name: /Sign in to accept/ })).toHaveAttribute('href', expect.stringContaining('/auth/login?redirect='))
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Continue with email/ })).not.toBeInTheDocument()

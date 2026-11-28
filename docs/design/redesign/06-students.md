@@ -326,7 +326,10 @@ the Lesson recording card, so it is never changed by accident). **Save
 changes**. Adding an email to a student who had none shows Bobbin's line:
 **We'll email Casey an invite to set a password and sign in. Lesson emails
 reach them once they accept.** Changing an email on a joined student shows:
-**Casey will need to confirm the new email.**
+**Casey will need to confirm the new email.** An address that is already set on
+a student who has not joined yet is locked for every student alike: **To use a
+different email, remove Casey and add them again.** Editing a student never
+tells the account anything about the person's other accounts.
 
 ## STU-08 · Resend invite
 

@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AccountSwitcher, type AccountMembership } from '@/components/account/account-switcher'
-import { ExistingAccountInvitation, type ExistingAccountInvitationData, type InvitationViewer } from '@/components/auth/existing-account-invitation'
+import { SignInInvitation, type SignInInvitationData, type InvitationViewer } from '@/components/auth/sign-in-invitation'
 import { InviteFrame, Recovery, invitationStatusMessage } from '@/components/auth/invite-frame'
 import { StudentHomeView } from '@/components/student/student-home-view'
 import { StudentShellFrame } from '@/components/student/student-shell-frame'
@@ -21,8 +21,8 @@ const noSubscribe = () => () => undefined
 
 const AGENCY = 'Science Students Academy'
 
-/** The invitation each role sees, as /invite/preview would return it for a person who already has a sign-in. */
-const INVITATIONS: Record<'tutor' | 'admin' | 'student', ExistingAccountInvitationData & { status: string }> = {
+/** The invitation each role sees, as /invite/preview would return it when the person must sign in to answer. */
+const INVITATIONS: Record<'tutor' | 'admin' | 'student', SignInInvitationData & { status: string }> = {
   tutor: { role: 'tutor', email: 'michael.chen@example.com', school_name: AGENCY, status: 'pending' },
   admin: { role: 'admin', email: 'chidi.okafor@example.com', school_name: AGENCY, status: 'pending' },
   student: { role: 'student', email: 'casey.davis@example.com', school_name: 'Chen Maths', status: 'pending', metadata: { first_name: 'Casey', last_name: 'Davis', invited_by_name: 'Michael Chen' } },
@@ -32,17 +32,17 @@ const MATCH: InvitationViewer = { kind: 'match' }
 const SIGNED_OUT: InvitationViewer = { kind: 'signed-out' }
 
 function inviteRole(role: string, state: string): 'tutor' | 'admin' | 'student' {
-  if (state === 'au-07-existing-team') return 'admin'
-  if (state === 'au-07-existing-student' || state === 'au-07-signed-out-student') return 'student'
+  if (state === 'au-07-signed-in-team') return 'admin'
+  if (state === 'au-07-signed-in-student' || state === 'au-07-signed-out-student') return 'student'
   return role === 'admin' ? 'admin' : role === 'student' ? 'student' : 'tutor'
 }
 
-/** AU-07 and SA-01 for a person who already has a sign-in. */
+/** AU-07 and SA-01 for a person who must sign in to answer. */
 function InvitationStates({ role, state }: { role: string; state: string }) {
   const invitation = INVITATIONS[inviteRole(role, state)]
   const href = '/auth/login?redirect=%2Finvite%3Ftoken%3Dpreview'
   const draw = (viewer: InvitationViewer, extra: { accepting?: boolean; error?: string; conflict?: boolean } = {}) => (
-    <ExistingAccountInvitation invitation={invitation} viewer={viewer} signInHref={href} onAccept={noop} onDecline={noop} onSignOut={noop} {...extra} />
+    <SignInInvitation invitation={invitation} viewer={viewer} signInHref={href} onAccept={noop} onDecline={noop} onSignOut={noop} {...extra} />
   )
   const problem = (message: string, options: { noAction?: boolean } = {}) => (
     <InviteFrame invitation={invitation} unavailable><Recovery message={message} {...options} /></InviteFrame>
@@ -53,7 +53,7 @@ function InvitationStates({ role, state }: { role: string; state: string }) {
   if (state === 'au-07-already-accepted') return problem(invitationStatusMessage('accepted', invitation))
 
   let content
-  if (state === 'au-07-signed-out-has-account' || state === 'au-07-signed-out-student') content = draw(SIGNED_OUT)
+  if (state === 'au-07-signed-out-sign-in' || state === 'au-07-signed-out-student') content = draw(SIGNED_OUT)
   else if (state === 'au-07-wrong-account') content = draw({ kind: 'other', email: 'alex.thompson@example.com' })
   else if (state === 'au-07-accepting') content = draw(MATCH, { accepting: true })
   else if (state === 'au-07-accept-error') content = draw(MATCH, { error: 'We could not accept this invitation right now. Try again.' })
@@ -106,8 +106,9 @@ const studentRow = (over: Partial<StudentListRow>): StudentListRow => ({
   courses: [COURSES[0]], next_lesson_at: '2026-12-03T09:00:00Z', recording_consent: true, ...over,
 })
 /**
- * The second invitation of a person who already joined another account shows as Invited, with the name and
- * email this account typed (never the person's own profile), until they accept.
+ * A person who has not accepted yet shows as Invited, with the name and email this account typed (never the
+ * person's own profile), exactly like every other invited student. Nothing in the row or its dialogs tells
+ * the account anything about the person.
  */
 const WAITING_ROWS: StudentListRow[] = [
   studentRow({}),
@@ -136,5 +137,5 @@ export function InvitePreview({ role, state }: { role: string; state: string }) 
   if (state === 'sh-07-two-accounts') return <TwoAccounts role={role} />
   if (state === 'stu-01-waiting') return <WaitingStudent role={role === 'independent' ? 'independent' : 'admin'} />
   if (state === 'stu-04-check-phone') return <PeoplePreview role={role === 'independent' ? 'independent' : 'admin'} state="stu-04-check" />
-  return <InvitationStates role={role} state="au-07-existing-tutor" />
+  return <InvitationStates role={role} state="au-07-signed-in-tutor" />
 }

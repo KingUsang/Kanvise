@@ -437,11 +437,17 @@ describe('tutors and team API', () => {
     })
   })
   describe('a person who belongs to more than one account', () => {
-    it('refuses to edit the name or timezone of a tutor whose home is another account', async () => {
-      const { status, body } = await request(`/tutors/${TUTOR_2}`, { method: 'PATCH', body: { first_name: 'Samuel', timezone: 'Africa/Lagos' } })
-      expect(status).toBe(403)
-      expect(body.code).toBe('TUTOR_PROFILE_NOT_YOURS')
+    it('never writes the name or timezone of a tutor whose home is another account, and answers like any other edit', async () => {
+      const other = await request(`/tutors/${TUTOR_2}`, { method: 'PATCH', body: { first_name: 'Samuel', timezone: 'Africa/Lagos' } })
+      expect(other.status).toBe(200)
+      expect(JSON.stringify(other.body)).not.toMatch(/another account|manages their own|NOT_YOURS/i)
       expect(wrote('user_profiles', 'update')).toHaveLength(0)
+      // The same request for a tutor this account owns has the same status and the same keys.
+      const own = await request(`/tutors/${TUTOR}`, { method: 'PATCH', body: { first_name: 'Priyanka', timezone: 'Africa/Lagos' } })
+      expect(own.status).toBe(other.status)
+      expect(Object.keys(own.body).sort()).toEqual(Object.keys(other.body).sort())
+      expect(Object.keys(own.body.data).sort()).toEqual(Object.keys(other.body.data).sort())
+      expect(wrote('user_profiles', 'update')).toHaveLength(1)
     })
 
     it('removes a tutor whose home is another account and points the sign-in hint at their remaining account', async () => {
@@ -492,6 +498,35 @@ describe('tutors and team API', () => {
       const { status, body } = await request('/tutors', { method: 'POST', body: { last_name: 'Shah', email: 'priya@example.com' } })
       expect(status).toBe(409)
       expect(body.code).toBe('ALREADY_IN_AGENCY')
+    })
+
+    it('answers a tutor invite the same way for a person with a sign-in elsewhere and a new person', async () => {
+      const base = mocks.rows.user_profiles
+      mocks.rows.user_profiles = (calls) => (filterValue(calls, 'ilike', 'email') === 'visitor@example.com'
+        ? [profile('00000000-0000-4000-8000-0000000000aa', { role: 'admin', school_id: 'account-9', email: 'visitor@example.com' })]
+        : base(calls))
+      const existing = await request('/tutors', { method: 'POST', body: { first_name: 'Vi', last_name: 'Visitor', email: 'visitor@example.com' } })
+      const fresh = await request('/tutors', { method: 'POST', body: { first_name: 'Vi', last_name: 'Visitor', email: 'brand.new@example.com' } })
+      expect(existing.status).toBe(fresh.status)
+      expect(existing.status).toBe(201)
+      expect(Object.keys(existing.body).sort()).toEqual(Object.keys(fresh.body).sort())
+      expect(Object.keys(existing.body.data).sort()).toEqual(Object.keys(fresh.body.data).sort())
+      expect({ ...existing.body.data, expires_at: 'x' }).toEqual({ ...fresh.body.data, expires_at: 'x' })
+      expect(JSON.stringify(existing.body)).not.toMatch(/already use|another account|has_account|needs_acceptance/i)
+    })
+
+    it('answers a team invite the same way for a person with a sign-in elsewhere and a new person', async () => {
+      const base = mocks.rows.user_profiles
+      mocks.rows.user_profiles = (calls) => (filterValue(calls, 'ilike', 'email') === 'visitor@example.com'
+        ? [profile('00000000-0000-4000-8000-0000000000aa', { role: 'admin', school_id: 'account-9', email: 'visitor@example.com' })]
+        : base(calls))
+      const existing = await request('/team', { method: 'POST', body: { first_name: 'Vi', last_name: 'Visitor', email: 'visitor@example.com' } })
+      const fresh = await request('/team', { method: 'POST', body: { first_name: 'Vi', last_name: 'Visitor', email: 'brand.new@example.com' } })
+      expect(existing.status).toBe(fresh.status)
+      expect(existing.status).toBe(201)
+      expect(Object.keys(existing.body.data).sort()).toEqual(Object.keys(fresh.body.data).sort())
+      expect({ ...existing.body.data, expires_at: 'x' }).toEqual({ ...fresh.body.data, expires_at: 'x' })
+      expect(mocks.email).toHaveBeenCalledTimes(2)
     })
 
     it('invites a person who has a profile but no membership here', async () => {
