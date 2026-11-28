@@ -24,7 +24,7 @@ const cases: Array<{
   {
     event: 'student_invitation',
     input: { inviteUrl: 'https://kanvise.com/invite?token=abc', invitedByName: 'Ada Okafor', schoolName: 'Bright Minds', programmeName: 'WAEC Physics', expiresAt: '2026-07-27T12:00:00Z' },
-    expected: ['Ada Okafor', 'Bright Minds', 'WAEC Physics', 'reopen this same link'],
+    expected: ['Ada Okafor has invited you to Kanvise.', 'your lessons, homework and what Ada Okafor says after each lesson', 'Accept invitation', 'reopen this same link'],
     link: 'https://kanvise.com/invite?token=abc',
   },
   {
