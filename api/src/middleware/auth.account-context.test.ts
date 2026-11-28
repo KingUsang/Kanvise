@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from } }))
 
-import { ACCOUNT_CONTEXT_HEADER, accountContextMiddleware } from './auth'
+import { ACCOUNT_CONTEXT_HEADER, VIEW_HEADER, accountContextMiddleware, resolveRequestedView } from './auth'
 
 function query(result: any) {
   const value: any = {
@@ -55,7 +55,7 @@ describe('account request context', () => {
 
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({
-      account: { id: ACCOUNT_A, membershipId: 'membership-admin', role: 'admin' },
+      account: { id: ACCOUNT_A, membershipId: 'membership-admin', role: 'admin', membershipRole: 'admin', canTeach: false },
     })
     // The lookup is for any role: no role filter, only the person and active status.
     expect(lookup.eq.mock.calls).toEqual([['person_id', 'person-1'], ['status', 'active'], ['school.is_active', true]])
@@ -145,7 +145,7 @@ describe('account request context', () => {
 
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({
-      account: { id: 'account-1', membershipId: 'membership-1', role: 'learner' },
+      account: { id: 'account-1', membershipId: 'membership-1', role: 'learner', membershipRole: 'learner', canTeach: false },
     })
     expect(mocks.from).toHaveBeenNthCalledWith(1, 'account_memberships')
     expect(mocks.from).toHaveBeenNthCalledWith(2, 'schools')
@@ -188,5 +188,68 @@ describe('account request context', () => {
     expect(second.status).toBe(200)
     await expect(first.json()).resolves.toMatchObject({ account: { id: '11111111-1111-4111-8111-111111111111' } })
     await expect(second.json()).resolves.toMatchObject({ account: { id: '22222222-2222-4222-8222-222222222222' } })
+  })
+})
+
+describe('Switch role: the requested view can only narrow', () => {
+  const header = { [ACCOUNT_CONTEXT_HEADER]: ACCOUNT_A }
+
+  function membership(role: string, canTeach: boolean) {
+    mocks.from.mockImplementation((table: string) => table === 'account_memberships'
+      ? query({ data: { id: 'm-1', school_id: ACCOUNT_A, role, status: 'active', can_teach: canTeach }, error: null })
+      : query({ data: { id: ACCOUNT_A }, error: null }))
+  }
+
+  it('acts as the membership role when no view is requested', async () => {
+    vi.clearAllMocks()
+    membership('admin', true)
+    const response = await app().request('/settings', { headers: header })
+    await expect(response.json()).resolves.toMatchObject({ account: { role: 'admin', membershipRole: 'admin', canTeach: true } })
+  })
+
+  it('lets an admin who teaches narrow to the tutor view, which then carries the tutor role', async () => {
+    vi.clearAllMocks()
+    membership('admin', true)
+    const response = await app().request('/settings', { headers: { ...header, [VIEW_HEADER]: 'tutor' } })
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toMatchObject({ account: { role: 'tutor', membershipRole: 'admin', canTeach: true } })
+  })
+
+  it('refuses the tutor view to an admin whose can_teach is off', async () => {
+    vi.clearAllMocks()
+    membership('admin', false)
+    const response = await app().request('/settings', { headers: { ...header, [VIEW_HEADER]: 'tutor' } })
+    expect(response.status).toBe(403)
+    await expect(response.json()).resolves.toMatchObject({ code: 'VIEW_NOT_AVAILABLE' })
+  })
+
+  it('refuses the admin view to a tutor, so a client cannot widen its authority', async () => {
+    vi.clearAllMocks()
+    membership('tutor', false)
+    const response = await app({ id: 'person-1', role: 'tutor' }).request('/settings', { headers: { ...header, [VIEW_HEADER]: 'admin' } })
+    expect(response.status).toBe(403)
+    await expect(response.json()).resolves.toMatchObject({ code: 'VIEW_NOT_AVAILABLE' })
+  })
+
+  it('never turns on can_teach for a tutor membership, even if the row says so', async () => {
+    vi.clearAllMocks()
+    membership('tutor', true)
+    const response = await app({ id: 'person-1', role: 'tutor' }).request('/settings', { headers: header })
+    await expect(response.json()).resolves.toMatchObject({ account: { role: 'tutor', canTeach: false } })
+  })
+
+  it('refuses any staff view to a learner', async () => {
+    vi.clearAllMocks()
+    membership('learner', false)
+    for (const view of ['admin', 'tutor']) {
+      const response = await app({ id: 'person-1', role: 'student' }).request('/settings', { headers: { ...header, [VIEW_HEADER]: view } })
+      expect(response.status).toBe(403)
+    }
+  })
+
+  it('rejects an unknown view', () => {
+    expect(resolveRequestedView('owner', 'admin', true)).toMatchObject({ ok: false, status: 400, code: 'VIEW_INVALID' })
+    expect(resolveRequestedView('tutor', 'admin', true)).toEqual({ ok: true, role: 'tutor' })
+    expect(resolveRequestedView('admin', 'admin', false)).toEqual({ ok: true, role: 'admin' })
   })
 })

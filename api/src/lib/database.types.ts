@@ -45,6 +45,7 @@ isOneToOne: false
                   ]
                 },account_memberships: {
         Row: {
+          can_teach: boolean
           created_at: string
           id: string
           joined_at: string
@@ -57,6 +58,7 @@ isOneToOne: false
           updated_at: string
         }
         Insert: {
+          can_teach?: boolean
           created_at?: string
           id?: string
           joined_at?: string
@@ -69,6 +71,7 @@ isOneToOne: false
           updated_at?: string
         }
         Update: {
+          can_teach?: boolean
           created_at?: string
           id?: string
           joined_at?: string

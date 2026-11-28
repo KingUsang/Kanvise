@@ -710,6 +710,11 @@ dashboardRouter.get("/capabilities", async (c) => {
   if (!schoolId)
     return c.json({ error: "User does not belong to a school" }, 400);
 
+  // user.role is the verified active view (X-Kanvise-View narrows the
+  // membership role, never widens it), so the tutor view reports no admin
+  // capability. can_teach comes from the membership, not the client.
+  const account = c.get("account") as AccountContext | undefined;
+  const canTeach = account?.canTeach === true;
   const isAdmin = user.role === "admin";
   let isTutor = user.role === "tutor";
   if (isAdmin) {
@@ -751,6 +756,14 @@ dashboardRouter.get("/capabilities", async (c) => {
       profile_id: user.id,
       is_admin: isAdmin,
       is_tutor: isTutor,
+      // Switch role (19 TM-10, 20 DM-01): the view this request acts in and
+      // the views the person may ask for.
+      can_teach: canTeach,
+      active_view: user.role === "admin" || user.role === "tutor" ? user.role : "student",
+      available_views:
+        account?.membershipRole === "admin"
+          ? canTeach ? ["admin", "tutor"] : ["admin"]
+          : account?.membershipRole === "tutor" ? ["tutor"] : [],
       organisation_type:
         school?.account_type === "independent" ? "independent" : "centre",
       // The app shell's account card and user card (01-app-shell SH-02).
