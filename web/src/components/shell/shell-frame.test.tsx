@@ -281,10 +281,55 @@ describe('ShellFrame', () => {
     expect(shellActions.switchAccount).toHaveBeenCalledWith(expect.objectContaining({ id: 'a-2' }))
   })
 
-  it('shows a plain account card without a switcher for one account', () => {
+  it('always shows the chevron and opens the switcher for tutors and admins, even with one account (SH-02)', () => {
     renderShell({ data: tutorData() })
-    expect(sidebar().queryByRole('button', { name: /switch tutoring account/i })).toBeNull()
+    const card = sidebar().getByRole('button', { name: /switch tutoring account/i })
+    expect(card.querySelector('svg')).not.toBeNull()
     expect(sidebar().getByText('Tutoring agency')).toBeInTheDocument()
+    expect(sidebar().getByText('Tutor · Science Students Academy')).toBeInTheDocument()
+    fireEvent.click(card)
+    const menu = within(screen.getByRole('menu', { name: 'Switch tutoring account' }))
+    expect(menu.getAllByRole('menuitem')).toHaveLength(1)
+    expect(menu.getByText('(current)')).toBeInTheDocument()
+  })
+
+  it('puts Create another account at the bottom of the switcher (SH-07)', () => {
+    const createAccount = vi.fn()
+    renderShell({ data: adminData(), shellActions: actions({ createAccount }) })
+    fireEvent.click(sidebar().getByRole('button', { name: /switch tutoring account/i }))
+    const items = within(screen.getByRole('menu', { name: 'Switch tutoring account' })).getAllByRole('menuitem')
+    expect(items.map((item) => item.textContent)).toEqual(expect.arrayContaining(['Create another account']))
+    expect(items[items.length - 1]).toHaveTextContent('Create another account')
+    fireEvent.click(items[items.length - 1])
+    expect(createAccount).toHaveBeenCalled()
+  })
+
+  it('leaves Create another account out when it is not offered', () => {
+    renderShell({ data: adminData() })
+    fireEvent.click(sidebar().getByRole('button', { name: /switch tutoring account/i }))
+    expect(screen.queryByRole('menuitem', { name: 'Create another account' })).toBeNull()
+  })
+
+  it('shows Switch role in the account menu only for someone who holds both roles, with the active one ticked (SH-06)', () => {
+    const switchRole = vi.fn(async () => undefined)
+    renderShell({ data: adminData({ roles: { active: 'admin', available: ['admin', 'tutor'] } }), shellActions: actions({ switchRole }) })
+    fireEvent.click(sidebar().getByRole('button', { name: /Chidi Okafor/ }))
+    const menu = within(screen.getByRole('menu', { name: 'Account menu' }))
+    expect(menu.getByText('Switch role')).toBeInTheDocument()
+    expect(menu.getByRole('menuitem', { name: /Admin/ })).toHaveTextContent('(current)')
+    expect(menu.getByRole('menuitem', { name: 'Tutor' })).not.toHaveTextContent('(current)')
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Tutor' }))
+    expect(switchRole).toHaveBeenCalledWith('tutor')
+  })
+
+  it('hides Switch role for someone with one role', () => {
+    renderShell({ data: adminData({ roles: { active: 'admin', available: ['admin'] } }), shellActions: actions({ switchRole: vi.fn(async () => undefined) }) })
+    fireEvent.click(sidebar().getByRole('button', { name: /Chidi Okafor/ }))
+    expect(screen.queryByText('Switch role')).toBeNull()
+  })
+
+  it('shows the active role on the user card for someone who holds both (SH-02)', () => {
+    renderShell({ data: adminData({ capabilities: { isAdmin: false, isTutor: true, organisationType: 'centre' }, roles: { active: 'tutor', available: ['admin', 'tutor'] } }) })
     expect(sidebar().getByText('Tutor · Science Students Academy')).toBeInTheDocument()
   })
 

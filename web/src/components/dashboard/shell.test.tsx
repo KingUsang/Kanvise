@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,7 +12,7 @@ vi.mock('@/lib/dashboard-session', () => ({ useDashboardSession: () => mocks.ses
 vi.mock('@/components/account/account-switcher', () => ({
   AccountSwitcherError: class extends Error {},
   switchAccountOnServer: vi.fn(),
-  useAccountMemberships: () => ({ data: [], selected: null }),
+  useAccountMemberships: () => ({ data: [], selected: { school_id: '11111111-1111-4111-8111-111111111111', school: { name: 'Science Students Academy' } } }),
 }))
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => ({ auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }) } }),
@@ -24,11 +24,12 @@ vi.mock('@/lib/authenticated-fetch', () => ({
 
 import { DashboardShell } from './shell'
 
-function sessionFor(capabilities: Record<string, unknown>) {
+function sessionFor(capabilities: Record<string, unknown>, view: { canTeach: boolean; active: 'admin' | 'tutor'; available: Array<'admin' | 'tutor'> } = { canTeach: false, active: 'tutor', available: ['tutor'] }) {
   return {
     data: {
       token: 't',
       capabilities,
+      view,
       user: { id: 'p-1', first_name: 'Michael', last_name: 'Chen', email: 'michael@example.com', photo_url: null },
       account: { name: 'Science Students Academy', logo_url: null },
     },
@@ -105,5 +106,56 @@ describe('DashboardShell', () => {
     expect(sidebar.getAllByRole('link').filter((link) => link.getAttribute('href') !== '/dashboard').map((link) => link.textContent)).toEqual(['Set up tutoring agency'])
     const bar = within(screen.getByRole('navigation', { name: 'Bottom bar' }))
     expect(bar.getAllByRole('link').map((link) => link.textContent)).toEqual(['Set up tutoring agency'])
+  })
+})
+
+describe('DashboardShell roles (SH-06)', () => {
+  const account = '11111111-1111-4111-8111-111111111111'
+  const location = window.location
+  const assign = vi.fn()
+  beforeEach(() => {
+    mocks.pathname = '/dashboard'
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    assign.mockClear()
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...location, assign, pathname: '/dashboard/tutors', search: '' } })
+  })
+  afterEach(() => {
+    cleanup()
+    Object.defineProperty(window, 'location', { configurable: true, value: location })
+  })
+
+  it('switches to the Tutor view, remembers it on this device and reloads', async () => {
+    mocks.session = sessionFor({ isAdmin: true, isTutor: true, organisationType: 'centre' }, { canTeach: true, active: 'admin', available: ['admin', 'tutor'] })
+    renderShell('admin')
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Sidebar' })).getByRole('button', { name: /Michael Chen/ }))
+    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Tutor' })) })
+    expect(window.localStorage.getItem(`kanvise:view:v1:${account}`)).toBe('tutor')
+    expect(window.sessionStorage.getItem('kanvise:role-switched:v1')).toBe('tutor')
+    expect(assign).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('shows the toast once after the reload', () => {
+    window.sessionStorage.setItem('kanvise:role-switched:v1', 'tutor')
+    mocks.session = sessionFor({ isAdmin: false, isTutor: true, organisationType: 'centre' }, { canTeach: true, active: 'tutor', available: ['admin', 'tutor'] })
+    renderShell('admin')
+    expect(window.sessionStorage.getItem('kanvise:role-switched:v1')).toBeNull()
+  })
+
+  it('opens a link that needs the other role by switching to it', async () => {
+    mocks.pathname = '/dashboard/tutors'
+    mocks.session = sessionFor({ isAdmin: false, isTutor: true, organisationType: 'centre' }, { canTeach: true, active: 'tutor', available: ['admin', 'tutor'] })
+    renderShell('admin')
+    await act(async () => undefined)
+    expect(window.localStorage.getItem(`kanvise:view:v1:${account}`)).toBeNull()
+    expect(assign).toHaveBeenCalledWith('/dashboard/tutors')
+  })
+
+  it('shows Not available when the person holds neither role the page needs', () => {
+    mocks.pathname = '/dashboard/tutors'
+    mocks.session = sessionFor({ isAdmin: false, isTutor: true, organisationType: 'centre' }, { canTeach: false, active: 'tutor', available: ['tutor'] })
+    renderShell()
+    expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveTextContent('This page is for admins')
+    expect(assign).not.toHaveBeenCalled()
   })
 })

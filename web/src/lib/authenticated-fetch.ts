@@ -4,6 +4,7 @@ import { getCurrentAccessToken, refreshAccessToken } from './auth-session'
 import { ACCOUNT_CONTEXT_HEADER, getActiveAccountId } from './account-preference'
 import { ACCOUNT_PICKER_PATH, ACCOUNT_SELECTION_REQUIRED, accountPickerHref } from './account-cookie'
 import { createClient } from './supabase/client'
+import { clearStoredView, getStoredView, VIEW_HEADER, viewHeadersFor } from './view-preference'
 
 const refreshes = new WeakMap<SupabaseClient, Promise<string | null>>()
 
@@ -78,6 +79,8 @@ export async function authenticatedFetch(
 ) {
   const suppliedToken = typeof accessTokenOrInit === 'string' ? accessTokenOrInit : undefined
   const init = typeof accessTokenOrInit === 'string' ? maybeInit : (accessTokenOrInit ?? {})
+  // Set when the API said the remembered view is no longer held (Stop teaching), so the retry uses the default.
+  let skipView = false
   const request = async (token: string) => {
     // Normalise then replace the header. A few older callers supplied the
     // server-rendered token themselves; leaving that lower-cased header in
@@ -85,8 +88,10 @@ export async function authenticatedFetch(
     const headers = Object.fromEntries(new Headers(init.headers).entries())
     delete headers.authorization
     delete headers[ACCOUNT_CONTEXT_HEADER.toLowerCase()]
+    delete headers[VIEW_HEADER.toLowerCase()]
     const activeAccountId = getActiveAccountId()
     if (activeAccountId) headers[ACCOUNT_CONTEXT_HEADER] = activeAccountId
+    if (!skipView) Object.assign(headers, viewHeadersFor(activeAccountId))
     try {
       const response = await fetch(input, {
         ...init,
@@ -117,11 +122,22 @@ export async function authenticatedFetch(
 
   const accessToken = suppliedToken ?? await getCurrentAccessToken(supabase)
   if (!accessToken) return sessionEndedResponse()
-  let response = await request(accessToken)
+  let currentToken = accessToken
+  let response = await request(currentToken)
   if (await isExpiredAccessTokenResponse(response)) {
     const freshToken = await refreshOnce(supabase)
     if (!freshToken) return sessionEndedResponse()
-    response = await request(freshToken)
+    currentToken = freshToken
+    response = await request(currentToken)
+  }
+  // The remembered Tutor view is gone (for example the admin stopped teaching): forget it and retry once.
+  if (response.status === 403 && getActiveAccountId() && getStoredView(getActiveAccountId())) {
+    const body = await response.clone().json().catch(() => null)
+    if (body?.code === 'VIEW_NOT_AVAILABLE') {
+      clearStoredView(getActiveAccountId())
+      skipView = true
+      response = await request(currentToken)
+    }
   }
   await openAccountPickerIfRequired(response)
   return response

@@ -1,10 +1,13 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { buildOnboardingPayload, DEFAULTS_PAYLOAD, type OnboardingAnswers } from '@/lib/onboarding-script'
-import { onboardingQueryKeys, saveOnboarding } from '@/lib/onboarding-api'
+import { setActiveAccountId } from '@/lib/account-preference'
+import { createAnotherAccount, onboardingQueryKeys, saveOnboarding } from '@/lib/onboarding-api'
+import { rememberAccountSwitch } from '@/lib/shell-preferences'
 import { OnboardingChat } from './onboarding-chat'
 import { OnboardingForm } from './onboarding-form'
 
@@ -17,7 +20,7 @@ type Save = 'idle' | 'saving' | 'failed'
  * answers and opens /setup straight away (ONB-08). Skip setup applies the
  * ONB-09 defaults.
  */
-export function OnboardingExperience({ firstName }: { firstName: string }) {
+export function OnboardingExperience({ firstName, another = false }: { firstName: string; /** ONB-12: a second account for a signed-in person. */ another?: boolean }) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [mode, setMode] = useState<'chat' | 'form'>('chat')
@@ -28,6 +31,15 @@ export function OnboardingExperience({ firstName }: { firstName: string }) {
     lastPayload.current = payload
     setSave('saving')
     try {
+      if (another) {
+        // ONB-12: the account is created now, with the answers. Reload into it so nothing from the other account stays in memory.
+        const created = await createAnotherAccount(payload)
+        setActiveAccountId(created.id)
+        rememberAccountSwitch(created.name)
+        queryClient.clear()
+        window.location.assign(SETUP_PATH)
+        return
+      }
       await saveOnboarding(payload)
       await queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.state })
       await queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup })
@@ -48,14 +60,18 @@ export function OnboardingExperience({ firstName }: { firstName: string }) {
           <img src="/kanvise_logo.jpeg" alt="" className="size-7 rounded-md object-cover" />
           <span className="text-lg font-bold tracking-tight text-dashboard-primary">Kanvise</span>
         </span>
-        <button type="button" disabled={save === 'saving'} onClick={useDefaults} className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-muted underline underline-offset-2 hover:text-dashboard-foreground disabled:opacity-60">
-          Skip setup
-        </button>
+        <span className="flex items-center gap-4">
+          {another ? <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-muted hover:text-dashboard-foreground">Cancel</Link> : null}
+          <button type="button" disabled={save === 'saving'} onClick={useDefaults} className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-muted underline underline-offset-2 hover:text-dashboard-foreground disabled:opacity-60">
+            Skip setup
+          </button>
+        </span>
       </header>
       <main id="main-content" className="mx-auto w-full max-w-[560px] px-4 pb-16 pt-6">
         {mode === 'chat' ? (
           <OnboardingChat
               firstName={firstName}
+              skipHello={another}
               saving={save === 'saving'}
               saveError={save === 'failed'}
               onSubmit={submit}

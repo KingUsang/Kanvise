@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react'
 const SIDEBAR_COLLAPSED_KEY = 'kanvise:sidebar-collapsed:v1'
 const WHATS_NEW_READ_PREFIX = 'kanvise:whats-new-read:v1:'
 const ACCOUNT_SWITCHED_KEY = 'kanvise:account-switched:v1'
+const ROLE_SWITCHED_KEY = 'kanvise:role-switched:v1'
 const CHANGED_EVENT = 'kanvise:shell-preferences-changed'
 
 function read(storage: 'local' | 'session', key: string) {
@@ -83,4 +84,16 @@ export function takeAccountSwitch() {
   const name = read('session', ACCOUNT_SWITCHED_KEY)
   if (name !== null) write('session', ACCOUNT_SWITCHED_KEY, null)
   return name
+}
+
+/** Remembers the role switched to across the reload that Switch role does (SH-06). */
+export function rememberRoleSwitch(view: 'admin' | 'tutor') {
+  write('session', ROLE_SWITCHED_KEY, view)
+}
+
+/** Returns the role once, then forgets it. */
+export function takeRoleSwitch(): 'admin' | 'tutor' | null {
+  const view = read('session', ROLE_SWITCHED_KEY)
+  if (view !== null) write('session', ROLE_SWITCHED_KEY, null)
+  return view === 'admin' || view === 'tutor' ? view : null
 }

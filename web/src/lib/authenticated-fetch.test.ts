@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { accountScopedFetch, authenticatedFetch } from './authenticated-fetch'
 import { clearActiveAccountId, setActiveAccountId } from './account-preference'
+import { getStoredView, setStoredView } from './view-preference'
 
 function pickerSupabase() {
   return { auth: { refreshSession: vi.fn() } } as unknown as Parameters<typeof authenticatedFetch>[0]
@@ -189,4 +190,40 @@ describe('authenticatedFetch', () => {
     expect(assign).toHaveBeenCalledWith('/account/select?redirect=%2Fclass%2Fclass-1')
   })
 
+})
+
+
+describe('authenticatedFetch working view (SH-06)', () => {
+  const account = '11111111-1111-4111-8111-111111111111'
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    clearActiveAccountId()
+    setActiveAccountId(account)
+    setStoredView(account, 'admin')
+  })
+
+  it('sends no view header by default', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }))
+    await authenticatedFetch(pickerSupabase(), '/dashboard/capabilities', 'token')
+    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).not.toHaveProperty('X-Kanvise-View')
+  })
+
+  it('sends the remembered Tutor view with the account header', async () => {
+    setStoredView(account, 'tutor')
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }))
+    await authenticatedFetch(pickerSupabase(), '/dashboard/capabilities', 'token')
+    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toMatchObject({ 'X-Kanvise-View': 'tutor', 'X-Kanvise-Account-Id': account })
+  })
+
+  it('forgets a remembered view the API no longer allows and retries without it', async () => {
+    setStoredView(account, 'tutor')
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'VIEW_NOT_AVAILABLE' }), { status: 403 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    const response = await authenticatedFetch(pickerSupabase(), '/dashboard/capabilities', 'token')
+    expect(response.status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect((fetchMock.mock.calls[1][1] as RequestInit).headers).not.toHaveProperty('X-Kanvise-View')
+    expect(getStoredView(account)).toBeNull()
+  })
 })

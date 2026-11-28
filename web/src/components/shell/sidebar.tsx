@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Check, ChevronRight, ChevronsUpDown, CircleHelp, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Check, ChevronRight, ChevronsUpDown, CircleHelp, PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react'
 import {
   getDashboardNavGroups,
   isActiveNavHref,
@@ -15,7 +15,7 @@ import { SetupProgress } from '@/components/dashboard/setup/setup-view'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Tooltip } from '@/components/ui/tooltip'
 import { navIcons } from './nav-icons'
-import { PersonHeader, accountMenuItems, helpMenuItems } from './shell-menus'
+import { PersonHeader, accountMenuItems, helpMenuItems, type RoleSwitch } from './shell-menus'
 import type { ShellAccount, ShellData, ShellLinks, ShellOverlay } from './types'
 
 function cx(...classes: Array<string | false | null | undefined>) {
@@ -60,11 +60,12 @@ function AccountMark({ account }: { account: ShellAccount }) {
   return <span className="flex size-5 items-center justify-center rounded bg-dashboard-entity-lesson-tint text-[11px] font-semibold text-dashboard-entity-lesson">{account.name.trim()[0]?.toUpperCase() ?? '?'}</span>
 }
 
-function AccountCard({ data, r, defaultOpen, onSwitch }: {
+function AccountCard({ data, r, defaultOpen, onSwitch, onCreateAccount }: {
   data: ShellData
   r: RailClasses
   defaultOpen: boolean
   onSwitch: (account: ShellAccount) => void
+  onCreateAccount?: () => void
 }) {
   if (data.loading && !data.account) {
     return <Skeleton className={cx('h-14 w-full rounded-dashboard-panel', r.hideInRail)} />
@@ -85,10 +86,15 @@ function AccountCard({ data, r, defaultOpen, onSwitch }: {
     </>
   )
   const card = cx('flex min-h-14 w-full min-w-0 items-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-3 py-2', r.centreInRail, r.plainInRail)
-  if (data.accounts.length < 2) return <div className={card}>{body}</div>
+  // Tutors and admins always get the chevron and the switcher, even with one account (SH-02, SH-07).
+  if (!data.capabilities.isAdmin && !data.capabilities.isTutor) return <div className={card}>{body}</div>
 
   const currentId = data.account.id
-  const items: MenuItem[] = data.accounts.map((account) => ({
+  // With one account the list has one row: the current account.
+  const rows: ShellAccount[] = data.accounts.length > 0
+    ? data.accounts
+    : [{ id: currentId ?? 'current', name: data.account.name, logoUrl: data.account.logoUrl, role: data.capabilities.isAdmin ? 'admin' : 'tutor' }]
+  const accountItems: MenuItem[] = rows.map((account) => ({
     label: account.name,
     icon: <AccountMark account={account} />,
     detail: (
@@ -101,6 +107,9 @@ function AccountCard({ data, r, defaultOpen, onSwitch }: {
     ),
     onSelect: account.id === currentId ? undefined : () => onSwitch(account),
   }))
+  const items: MenuItem[] = onCreateAccount
+    ? [...accountItems, { type: 'separator' }, { label: 'Create another account', icon: <Plus className="size-4" />, onSelect: onCreateAccount }]
+    : accountItems
   return (
     <Menu
       label="Switch tutoring account"
@@ -214,6 +223,10 @@ export type SidebarContentProps = {
   searchSlot?: ReactNode | ((rail: { srInRail: string; hideInRail: string; centreInRail: string; tooltips: boolean }) => ReactNode)
   onNavigate?: () => void
   onSwitchAccount: (account: ShellAccount) => void
+  /** Create another account (SH-07). Hidden when not given. */
+  onCreateAccount?: () => void
+  /** Switch role group of the account menu (SH-06). Hidden unless the person holds both roles. */
+  roleSwitch?: RoleSwitch
   onOpenWhatsNew: () => void
   onOpenFeedback?: () => void
   onSignOut: () => void
@@ -237,6 +250,8 @@ export function SidebarContent({
   searchSlot,
   onNavigate,
   onSwitchAccount,
+  onCreateAccount,
+  roleSwitch,
   onOpenWhatsNew,
   onOpenFeedback,
   onSignOut,
@@ -250,7 +265,7 @@ export function SidebarContent({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={cx('space-y-3', variant === 'sidebar' ? cx('px-3 pb-2', r.padInRail) : 'pb-2')}>
-        <AccountCard data={data} r={r} defaultOpen={initialOverlay === 'switcher'} onSwitch={onSwitchAccount} />
+        <AccountCard data={data} r={r} defaultOpen={initialOverlay === 'switcher'} onSwitch={onSwitchAccount} onCreateAccount={onCreateAccount} />
         {variant === 'sidebar'
           ? (typeof searchSlot === 'function' ? searchSlot({ srInRail: r.srInRail, hideInRail: r.hideInRail, centreInRail: r.centreInRail, tooltips }) : searchSlot)
           : null}
@@ -299,7 +314,7 @@ export function SidebarContent({
           placement="top-start"
           defaultOpen={initialOverlay === 'account-menu'}
           header={<PersonHeader name={data.person.name} email={data.person.email} />}
-          items={accountMenuItems({ onSignOut, signingOut })}
+          items={accountMenuItems({ onSignOut, signingOut, roles: roleSwitch })}
           triggerClassName={cx('flex min-h-12 w-full min-w-11 items-center gap-3 rounded-dashboard-control px-2 py-1.5 text-left hover:bg-dashboard-surface-hover', focusRing, r.centreInRail)}
           trigger={
             <>

@@ -17,6 +17,8 @@ export type DashboardSession = {
     email: string;
     photo_url: string | null;
   };
+  /** The roles held in the selected account and the one in use (SH-06). */
+  view: { canTeach: boolean; active: "admin" | "tutor"; available: Array<"admin" | "tutor"> };
   /** The selected account, for the shell's account card (SH-02). */
   account: { name: string | null; logo_url: string | null };
 };
@@ -71,6 +73,13 @@ export function useDashboardSession(enabled = true) {
             typeof data.profile_photo_url === "string"
               ? data.profile_photo_url
               : null,
+        },
+        view: {
+          canTeach: data.can_teach === true,
+          active: data.active_view === "tutor" ? "tutor" : "admin",
+          available: Array.isArray(data.available_views)
+            ? data.available_views.filter((view: unknown): view is "admin" | "tutor" => view === "admin" || view === "tutor")
+            : [],
         },
         account: {
           name: typeof data.account_name === "string" ? data.account_name : null,
