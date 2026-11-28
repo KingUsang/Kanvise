@@ -69,7 +69,7 @@ export const dashboardNavGroupLabels: Record<DashboardNavGroupId, string | null>
  * | Question banks | /dashboard/question-banks | transitional, WORK, shared (retires in step 7) |
  * | Recordings | HIDDEN (step 5)          |                                                  |
  * | Resources  | /dashboard/notes         | tutor access, as today                           |
- * | Settings   | /dashboard/settings      | access as today (admins)                         |
+ * | Settings   | /dashboard/settings      | shared: admins see every section, agency tutors only PERSONAL (12) |
  * | Payments   | /dashboard/payments      | transitional, ACCOUNT, admins (payments on hold) |
  * | Timetable  | /dashboard/timetable     | transitional, agency admins (merges into Calendar in step 4) |
  *
@@ -89,7 +89,7 @@ export const dashboardNavItems: DashboardNavItem[] = [
   // transitional: question banks retire in step 7 (14-old-flows-inventory)
   { label: 'Question banks', href: '/dashboard/question-banks', icon: 'questionBanks', group: 'work', access: 'shared', keywords: ['question banks', 'questions'] },
   { label: 'Resources', href: '/dashboard/notes', icon: 'resources', group: 'library', access: 'tutor', keywords: ['resources', 'notes', 'materials'] },
-  { label: 'Settings', href: '/dashboard/settings', icon: 'settings', group: 'account', access: 'admin', keywords: ['settings', 'branding'] },
+  { label: 'Settings', href: '/dashboard/settings', icon: 'settings', group: 'account', access: 'shared', keywords: ['settings', 'profile', 'password', 'timezone'] },
   { label: 'Payments', href: '/dashboard/payments', icon: 'payments', group: 'account', access: 'admin', keywords: ['payments', 'payouts'] },
 ]
 

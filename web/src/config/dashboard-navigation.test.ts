@@ -43,12 +43,13 @@ describe('dashboard navigation groups (SH-02)', () => {
     ])
   })
 
-  it('gives an agency tutor the read-only Students list but no Account group', () => {
+  it('gives an agency tutor the read-only Students list and Settings, which shows them only the PERSONAL group', () => {
     expect(groups(agencyTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Courses']],
       ['People', ['Students']],
       ['Work', ['Homework', 'Quizzes', 'Question banks']],
       ['Library', ['Resources']],
+      ['Account', ['Settings']],
     ])
   })
 
