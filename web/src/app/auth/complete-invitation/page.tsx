@@ -9,7 +9,7 @@ import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "@/lib/password-polic
 import { AuthAlert, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { passwordUpdateErrorMessage } from '@/lib/auth-error-message'
 
-type Invitation = { role: 'tutor' | 'student'; email: string; school_name: string; status: string; metadata?: { first_name?: string; last_name?: string; programme_name?: string } }
+type Invitation = { role: 'tutor' | 'student' | 'admin'; email: string; school_name: string; status: string; metadata?: { first_name?: string; last_name?: string; programme_name?: string } }
 
 function CompleteInvitationContent() {
   const token = useSearchParams().get('token') || ''
@@ -64,9 +64,10 @@ function CompleteInvitationContent() {
       }
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) throw new Error('session_unavailable')
-      const endpoint = invitation.role === 'tutor' ? '/auth/profile/init' : '/auth/profile/activate'
-      const body = invitation.role === 'tutor'
-        ? { flow: 'tutor', first_name: firstName.trim(), last_name: lastName.trim(), account_invitation_token: token }
+      const staff = invitation.role !== 'student'
+      const endpoint = staff ? '/auth/profile/init' : '/auth/profile/activate'
+      const body = staff
+        ? { flow: invitation.role === 'admin' ? 'team' : 'tutor', first_name: firstName.trim(), last_name: lastName.trim(), account_invitation_token: token }
         : { first_name: firstName.trim(), last_name: lastName.trim(), account_invitation_token: token }
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) })
       if (!response.ok) throw new Error('invitation_completion_failed')

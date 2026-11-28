@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import InvitePage from './page'
 
@@ -52,5 +52,56 @@ describe('canonical invitation page', () => {
     expect(screen.getByText(/isn't valid/i)).toBeInTheDocument()
     expect(screen.queryByText(/database implementation detail/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+  })
+})
+
+describe('tutor and team invitation page (AU-07)', () => {
+  const respond = (data: Record<string, unknown>) => vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ data }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+  const base = { email: 'nia@example.com', school_name: 'Science Students Academy', status: 'pending', expires_at: '2099-01-01T00:00:00.000Z' }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getUser.mockResolvedValue({ data: { user: null } })
+  })
+
+  it('invites a tutor to teach and a team member to join the team', async () => {
+    respond({ ...base, role: 'tutor' })
+    const { unmount } = render(<InvitePage />)
+    expect(await screen.findByRole('heading', { name: 'Science Students Academy invited you to teach on Kanvise.' })).toBeInTheDocument()
+    unmount()
+    respond({ ...base, role: 'admin' })
+    render(<InvitePage />)
+    expect(await screen.findByRole('heading', { name: 'Science Students Academy invited you to join the team.' })).toBeInTheDocument()
+    expect(screen.getAllByText('Team member').length).toBeGreaterThan(0)
+  })
+
+  it('declines with a quiet link and then says so, with no further actions', async () => {
+    const fetchMock = vi.fn(async (url: string) => new Response(JSON.stringify({ data: String(url).includes('/decline') ? { status: 'declined' } : { ...base, role: 'tutor' } }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<InvitePage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Decline' }))
+    expect(await screen.findByText("You've declined this invitation.")).toBeInTheDocument()
+    const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/auth/invitation/decline')) as unknown as [string, { body: string }]
+    expect(JSON.parse(call[1].body)).toEqual({ token: 'valid-invitation-token' })
+    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
+  })
+
+  it('does not offer Decline on a student invitation', async () => {
+    respond({ ...base, role: 'student' })
+    render(<InvitePage />)
+    expect(await screen.findByRole('heading', { name: 'Accept your invitation' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['expired', 'This invite has expired. Ask Science Students Academy to send a new one.'],
+    ['revoked', 'This invitation was withdrawn.'],
+    ['accepted', 'This invitation has already been accepted.'],
+    ['declined', "You've declined this invitation."],
+  ])('shows the %s link problem', async (status, message) => {
+    respond({ ...base, role: 'tutor', status })
+    render(<InvitePage />)
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    if (status === 'accepted') expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
   })
 })

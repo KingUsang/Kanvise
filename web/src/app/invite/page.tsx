@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client"
 import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
 import { AuthAlert, AuthHeading, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 
-type Invitation = { role: 'tutor' | 'student'; email: string; school_name: string; status: string; expires_at: string; metadata?: { programme_name?: string } }
+type Invitation = { role: 'tutor' | 'student' | 'admin'; email: string; school_name: string; status: string; expires_at: string; metadata?: { programme_name?: string } }
 const INVITATION_TRACE_KEY = 'kanvise.invitation.trace'
 
 function traceInvitation(event: string, details: Record<string, unknown> = {}) {
@@ -33,6 +33,8 @@ function InviteContent() {
   const [error, setError] = useState('')
   const [canRetry, setCanRetry] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
+  const [declining, setDeclining] = useState(false)
+  const [declined, setDeclined] = useState(false)
 
   useEffect(() => {
     try {
@@ -103,25 +105,47 @@ function InviteContent() {
     }
   }
 
-  const unavailable = invitation && invitation.status !== 'pending'
+  // Decline is final for this link (19 TM-11, 21 AU-07). Students do not get it here.
+  async function declineInvitation() {
+    if (!token || declining) return
+    setDeclining(true); setError('')
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/invitation/decline`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+      })
+      const body = await response.json().catch(() => null)
+      if (!response.ok) throw new Error('We could not decline this invitation right now. Try again.')
+      if (body?.data?.status === 'declined') setDeclined(true)
+      else setInvitation(current => current ? { ...current, status: body?.data?.status || 'revoked' } : current)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'We could not decline this invitation right now. Try again.')
+    } finally {
+      setDeclining(false)
+    }
+  }
+
+  const staff = invitation ? invitation.role !== 'student' : false
+  const unavailable = declined || (invitation && invitation.status !== 'pending')
   return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
     <section className={`grid w-full overflow-hidden rounded-[20px] border border-[#e1e0e6] bg-white sm:rounded-[24px] ${invitation && !unavailable ? 'max-w-[1040px] lg:grid-cols-[.9fr_1.1fr]' : 'max-w-[500px]'}`}>
       {invitation && !unavailable ? <aside className="hidden border-r border-[#dedbec] bg-[#f4f3fa] p-10 lg:flex lg:flex-col lg:justify-center">
         <p className="text-sm font-medium text-[#625e6e]">You’re invited to</p>
         <h2 className="mt-2 text-2xl font-semibold tracking-[-.025em] text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</h2>
         {invitation.metadata?.programme_name ? <p className="mt-2 text-sm text-[#625e6e]">{invitation.school_name}</p> : null}
-        <dl className="mt-8 space-y-5 border-t border-[#dedbec] pt-6 text-sm"><div><dt className="text-[#777382]">Joining as</dt><dd className="mt-1 font-medium capitalize text-[#302c39]">{invitation.role}</dd></div><div><dt className="text-[#777382]">Invited email</dt><dd className="mt-1 break-words font-medium text-[#302c39]">{invitation.email}</dd></div></dl>
+        <dl className="mt-8 space-y-5 border-t border-[#dedbec] pt-6 text-sm"><div><dt className="text-[#777382]">Joining as</dt><dd className="mt-1 font-medium text-[#302c39]">{roleLabel(invitation.role)}</dd></div><div><dt className="text-[#777382]">Invited email</dt><dd className="mt-1 break-words font-medium text-[#302c39]">{invitation.email}</dd></div></dl>
       </aside> : null}
       <div className="px-5 py-8 sm:px-10 sm:py-11 lg:px-12"><Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/kanvise_logo_small_blue.png" alt="" className="h-11 w-11 object-contain" /></Link>
       <div className="mx-auto max-w-[430px]">
       {loading ? <div className="flex min-h-64 items-center justify-center gap-3"><Loader2 className="animate-spin" />Opening your invitation…</div>
         : error && !invitation ? <Recovery message={error} canRetry={canRetry} onRetry={() => { setError(''); setCanRetry(false); setLoading(true); setRetryCount(value => value + 1) }} />
-        : unavailable ? <Recovery message={invitationStatusMessage(invitation.status)} />
+        : declined ? <Recovery message="You've declined this invitation." noAction />
+        : unavailable && invitation ? <Recovery message={invitationStatusMessage(invitation.status, invitation)} />
         : invitation ? <>
-          <div className="text-center [&_p]:mx-auto"><AuthHeading title={invitation.role === 'student' ? 'Accept your invitation' : `Join ${invitation.school_name}`} description={<>Continue with <span className="font-medium text-[#302c39]">{invitation.email}</span>.</>}/></div>
-          <div className="mb-6 rounded-xl border border-[#dedbea] bg-[#faf9ff] p-4 lg:hidden"><p className="font-medium text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</p>{invitation.metadata?.programme_name ? <p className="mt-1 text-sm text-[#625e6e]">{invitation.school_name}</p> : null}<p className="mt-3 text-sm capitalize text-[#625e6e]">Joining as {invitation.role}</p></div>
+          <div className="text-center [&_p]:mx-auto"><AuthHeading title={invitationTitle(invitation)} description={<>Continue with <span className="font-medium text-[#302c39]">{invitation.email}</span>.</>}/></div>
+          <div className="mb-6 rounded-xl border border-[#dedbea] bg-[#faf9ff] p-4 lg:hidden"><p className="font-medium text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</p>{invitation.metadata?.programme_name ? <p className="mt-1 text-sm text-[#625e6e]">{invitation.school_name}</p> : null}<p className="mt-3 text-sm text-[#625e6e]">Joining as {roleLabel(invitation.role)}</p></div>
           {error && <AuthAlert>{error}</AuthAlert>}
           <GoogleAuthButton href={`/api/auth/google?intent=invitation&invitation_token=${encodeURIComponent(token)}`} label="Continue with Google"/><AuthMethodDivider/><button onClick={() => void continueInvitation()} disabled={starting} className={authPrimaryButtonClass}>{starting ? <><Loader2 className="animate-spin" size={18}/>Preparing…</> : <>Continue with email<ArrowRight size={16}/></>}</button>
+          {staff ? <p className="mt-5 text-center"><button type="button" onClick={() => void declineInvitation()} disabled={declining} className="text-sm font-medium text-[#625e6e] underline underline-offset-2 hover:text-[#302c39] disabled:opacity-60">{declining ? 'Declining…' : 'Decline'}</button></p> : null}
         </> : null}
       </div>
       </div>
@@ -129,14 +153,30 @@ function InviteContent() {
   </main>
 }
 
-function invitationStatusMessage(status: string) {
-  if (status === 'accepted') return "You've already accepted this invitation. Sign in with the invited account to continue."
-  if (status === 'expired') return 'This invitation has expired. Ask the person who invited you to send another.'
-  if (status === 'revoked' || status === 'cancelled') return 'This invitation is no longer available. Contact the person who sent it if you still need access.'
+function roleLabel(role: Invitation['role']) {
+  return role === 'admin' ? 'Team member' : role === 'tutor' ? 'Tutor' : 'Student'
+}
+
+/** AU-07 title for tutors and team members; students keep their own wording until 09 SA-01. */
+function invitationTitle(invitation: Pick<Invitation, 'role' | 'school_name'>) {
+  if (invitation.role === 'student') return 'Accept your invitation'
+  return invitation.role === 'admin'
+    ? `${invitation.school_name} invited you to join the team.`
+    : `${invitation.school_name} invited you to teach on Kanvise.`
+}
+
+/** Link problems (AU-07): expired, withdrawn, already accepted. */
+function invitationStatusMessage(status: string, invitation?: Pick<Invitation, 'role' | 'school_name'>) {
+  const staff = Boolean(invitation && invitation.role !== 'student')
+  if (status === 'accepted') return staff ? 'This invitation has already been accepted.' : "You've already accepted this invitation. Sign in with the invited account to continue."
+  if (status === 'expired') return staff ? `This invite has expired. Ask ${invitation?.school_name} to send a new one.` : 'This invitation has expired. Ask the person who invited you to send another.'
+  if (status === 'declined') return "You've declined this invitation."
+  if (status === 'revoked' || status === 'cancelled') return staff ? 'This invitation was withdrawn.' : 'This invitation is no longer available. Contact the person who sent it if you still need access.'
   return 'This invitation is no longer pending. Ask the person who invited you to check it.'
 }
 
-function Recovery({ message, canRetry = false, onRetry }: { message: string; canRetry?: boolean; onRetry?: () => void }) {
+function Recovery({ message, canRetry = false, onRetry, noAction = false }: { message: string; canRetry?: boolean; onRetry?: () => void; noAction?: boolean }) {
+  if (noAction) return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation declined</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p></div>
   return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p>{canRetry && onRetry ? <button type="button" onClick={onRetry} className={`${authPrimaryButtonClass} mt-7`}>Try again<ArrowRight size={16}/></button> : <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-6 text-sm font-semibold text-white">Sign in<ArrowRight size={16}/></Link>}</div>
 }
 
