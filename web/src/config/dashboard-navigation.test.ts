@@ -43,9 +43,10 @@ describe('dashboard navigation groups (SH-02)', () => {
     ])
   })
 
-  it('keeps today\'s tutor access: no People or Account group for an agency tutor', () => {
+  it('gives an agency tutor the read-only Students list but no Account group', () => {
     expect(groups(agencyTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Courses']],
+      ['People', ['Students']],
       ['Work', ['Homework', 'Quizzes', 'Question banks']],
       ['Library', ['Resources']],
     ])
@@ -104,8 +105,9 @@ describe('phone bottom bar (R-02)', () => {
     expect(getBottomBarTabs(agencyAdmin).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'Students', 'More'])
   })
 
-  it('shows Today, Calendar and More to an agency tutor', () => {
-    expect(getBottomBarTabs(agencyTutor).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'More'])
+  it('shows Today, Calendar, Students and More to an agency tutor (R-02)', () => {
+    expect(getBottomBarTabs(agencyTutor).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'Students', 'More'])
+    expect(getBottomBarTabs(independentTutor).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'Students', 'More'])
   })
 
   it('never shows Lessons, Setup, Team or Recordings', () => {
@@ -138,7 +140,9 @@ describe('route access keeps today\'s rules', () => {
 
   it('refuses admin pages to tutors and names the reason', () => {
     expect(canAccessDashboardPath('/dashboard/tutors', agencyTutor)).toBe(false)
-    expect(canAccessDashboardPath('/dashboard/students', agencyTutor)).toBe(false)
+    expect(canAccessDashboardPath('/dashboard/students', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/students/abc', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/students', { isAdmin: false, isTutor: false })).toBe(false)
     expect(deniedReason('/dashboard/tutors', agencyTutor)).toBe('admin')
     expect(deniedReason('/dashboard/tutors', independentTutor)).toBe('unavailable')
     expect(deniedReason('/dashboard/assignments', agencyAdmin)).toBe('unavailable')

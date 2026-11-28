@@ -105,8 +105,8 @@ function sampleGroups(role: PreviewOptions['role']): SearchGroup[] {
   const groups: SearchGroup[] = [
     {
       type: 'student', label: 'Students', results: [
-        { id: 's1', type: 'student', name: 'Ada Okonkwo', detail: 'ada.okonkwo@example.com', href: '/dashboard/students' },
-        { id: 's2', type: 'student', name: 'Adaeze Nwosu', detail: 'No email', href: '/dashboard/students' },
+        { id: 's1', type: 'student', name: 'Ada Okonkwo', detail: 'ada.okonkwo@example.com', href: '/dashboard/students/s1' },
+        { id: 's2', type: 'student', name: 'Adaeze Nwosu', detail: 'No email', href: '/dashboard/students/s2' },
       ],
     },
     { type: 'tutor', label: 'Tutors', results: [{ id: 't1', type: 'tutor', name: 'Adam Bello', detail: 'adam.bello@example.com', href: '/dashboard/tutors' }] },

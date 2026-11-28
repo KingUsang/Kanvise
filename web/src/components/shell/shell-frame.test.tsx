@@ -136,10 +136,10 @@ describe('ShellFrame', () => {
     expect(bar.getByRole('link', { name: 'Today' }).querySelector('[data-location-bar]')).not.toBeNull()
   })
 
-  it('shows Today, Calendar and More to an agency tutor', () => {
+  it('shows Today, Calendar, Students and More to an agency tutor', () => {
     renderShell({ data: tutorData() })
     const bar = within(screen.getByRole('navigation', { name: 'Bottom bar' }))
-    expect(bar.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Today', 'Calendar', 'More'])
+    expect(bar.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Today', 'Calendar', 'Students', 'More'])
   })
 
   it('opens More as a sheet with every visible group, the account card and the user card', () => {

@@ -99,10 +99,10 @@ describe('search palette (SH-05, SH-12)', () => {
     )
   })
 
-  it('hides Students and Tutors from an agency tutor', () => {
+  it('shows Students but hides Tutors from an agency tutor', () => {
     setup({ capabilities: agencyTutor })
     fireEvent.click(screen.getByRole('button', { name: /Search/ }))
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Courses', 'Homework', 'Quizzes', 'Resources'])
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Students', 'Courses', 'Homework', 'Quizzes', 'Resources'])
   })
 
   it('opens a browse type with Enter', () => {

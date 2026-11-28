@@ -38,7 +38,7 @@ export type SetupRowDefinition = {
 }
 
 const addStudents: SetupRowDefinition = {
-  id: 'add_students', title: 'Add your students', time: '2 mins', ships: 3, href: '/dashboard/students',
+  id: 'add_students', title: 'Add your students', time: '2 mins', ships: 3, href: '/dashboard/students?add=one',
   reason: 'Students are the people you teach. They get their lessons, homework and summaries in Kanvise.',
   button: 'Add students',
 }

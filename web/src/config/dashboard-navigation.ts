@@ -61,7 +61,7 @@ export const dashboardNavGroupLabels: Record<DashboardNavGroupId, string | null>
  * | Calendar   | /dashboard/schedule      | shared                                           |
  * | Lessons    | HIDDEN (step 4)          | no lessons list yet                              |
  * | Courses    | /dashboard/classes       | shared (replaced in step 4)                      |
- * | Students   | /dashboard/students      | admins only, as today (tutor list in step 3)     |
+ * | Students   | /dashboard/students      | shared: admins see all, agency tutors their own (06) |
  * | Tutors     | /dashboard/tutors        | agency admins only, as today                     |
  * | Team       | HIDDEN (step 3)          |                                                  |
  * | Homework   | /dashboard/assignments   | tutor access, as today                           |
@@ -81,7 +81,7 @@ export const dashboardNavItems: DashboardNavItem[] = [
   { label: 'Calendar', href: '/dashboard/schedule', icon: 'calendar', group: 'top', access: 'shared', keywords: ['schedule', 'calendar', 'lessons'] },
   { label: 'Timetable', href: '/dashboard/timetable', icon: 'timetable', group: 'top', access: 'admin', agencyOnly: true, keywords: ['timetable', 'recurring', 'weekly'] },
   { label: 'Courses', href: '/dashboard/classes', icon: 'courses', group: 'top', access: 'shared', keywords: ['courses', 'subjects'] },
-  { label: 'Students', href: '/dashboard/students', icon: 'students', group: 'people', access: 'admin', keywords: ['students', 'enrolments', 'invitations'] },
+  { label: 'Students', href: '/dashboard/students', icon: 'students', group: 'people', access: 'shared', keywords: ['students', 'enrolments', 'invitations'] },
   { label: 'Tutors', href: '/dashboard/tutors', icon: 'tutors', group: 'people', access: 'admin', agencyOnly: true, keywords: ['tutors', 'invites'] },
   { label: 'Homework', href: '/dashboard/assignments', icon: 'homework', group: 'work', access: 'tutor', keywords: ['homework', 'submissions', 'marking'] },
   { label: 'Quizzes', href: '/dashboard/mocks', icon: 'quizzes', group: 'work', access: 'shared', keywords: ['quizzes', 'tests', 'marking'], badge: 'ungradedQuizzes' },
@@ -156,8 +156,8 @@ export function getDashboardNavGroups(capabilities: DashboardCapabilities): Dash
 export type BottomBarTab = { area: BottomBarArea; label: string; href?: string; icon: DashboardNavIcon | 'more' }
 
 /**
- * Phone bottom bar (R-02): Today, Calendar, Students (when the person sees
- * the Students item), More. Lessons is hidden until build step 4.
+ * Phone bottom bar (R-02): Today, Calendar, Students (admins, independent
+ * tutors and agency tutors), More. Lessons is hidden until build step 4.
  */
 export function getBottomBarTabs(capabilities: DashboardCapabilities): BottomBarTab[] {
   if (capabilities.setupRequired) return [{ area: 'today', label: setupNavItem.label, href: setupNavItem.href, icon: 'setup' }]
