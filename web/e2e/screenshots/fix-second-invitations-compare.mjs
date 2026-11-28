@@ -29,10 +29,12 @@ const viewports = [['mobile', 360], ['tablet', 768], ['desktop', 1280]]
 
 /** [output name, title, Bobbin file for a viewport name, Kanvise file stem (width added)] */
 const pairs = [
-  ['invite-tutor', 'Invitation for a tutor who already has a sign-in (AU-07; Bobbin: existing account)', (v) => auth(v, 'existing-account'), 'tutor-au-07-existing-tutor'],
-  ['invite-team', 'Invitation to join the team, person already has a sign-in (TM-11)', (v) => auth(v, 'existing-account'), 'admin-au-07-existing-team'],
-  ['invite-student', 'Invitation for a student who already has a sign-in (SA-01; Bobbin has no student version)', (v) => auth(v, 'existing-account'), 'student-au-07-existing-student'],
-  ['invite-signed-out', 'Signed out, the email already has a sign-in (Bobbin has no counterpart; nearest is the existing account screen)', (v) => auth(v, 'existing-account'), 'tutor-au-07-signed-out-has-account'],
+  ['invite-tutor', 'Invitation for a tutor, signed in as the invited email (AU-07; Bobbin: existing account)', (v) => auth(v, 'existing-account'), 'tutor-au-07-signed-in-tutor'],
+  ['invite-team', 'Invitation to join the team, signed in as the invited email (TM-11; Bobbin: existing account)', (v) => auth(v, 'existing-account'), 'admin-au-07-signed-in-team'],
+  ['invite-student', 'Invitation for a student, signed in as the invited email (SA-01; Bobbin has no student version of this state)', (v) => auth(v, 'existing-account'), 'student-au-07-signed-in-student'],
+  ['invite-signed-out', 'Signed out, the invitation needs a sign-in (Bobbin has no counterpart; nearest is the existing account screen)', (v) => auth(v, 'existing-account'), 'tutor-au-07-signed-out-sign-in'],
+  ['invite-new-person', 'Invitation for a person who sets a password on the next page (Bobbin: password required)', (v) => auth(v, 'password-required'), 'tutor-au-07-new-person'],
+  ['invite-invalid-link', 'Invitation link that is not valid (Bobbin: invalid link)', (v) => auth(v, 'invalid-link'), 'tutor-au-07-invalid-link'],
   ['invite-declined', 'Invitation declined', (v) => auth(v, 'declined'), 'tutor-au-07-declined'],
   ['invite-expired', 'Invitation expired', (v) => auth(v, 'expired'), 'tutor-au-07-expired'],
   ['invite-withdrawn', 'Invitation withdrawn', (v) => auth(v, 'withdrawn'), 'tutor-au-07-withdrawn'],
