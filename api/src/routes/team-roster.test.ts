@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   rpc: vi.fn(),
   updateAuth: vi.fn(),
+  getAuth: vi.fn(),
   user: { id: '', first_name: 'Michael', last_name: 'Chen' } as any,
   account: { id: 'account-1', membershipId: 'm-1', role: 'admin' } as any,
   recorded: [] as Array<{ table: string; calls: Call[] }>,
@@ -27,7 +28,7 @@ const mocks = vi.hoisted(() => ({
   invitesLastHour: 0,
 }))
 
-vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc, auth: { admin: { updateUserById: mocks.updateAuth } } } }))
+vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc, auth: { admin: { updateUserById: mocks.updateAuth, getUserById: mocks.getAuth } } } }))
 vi.mock('../middleware/auth', () => ({
   jwtVerificationMiddleware: async (_c: any, next: () => Promise<void>) => { await next() },
   profileResolutionMiddleware: async (c: any, next: () => Promise<void>) => { c.set('user', mocks.user); await next() },
@@ -46,7 +47,7 @@ vi.mock('../emails/send-tutor-invitation', () => ({ sendTutorInvitation: mocks.e
 import { teamRosterRouter } from './team-roster'
 
 const profile = (id: string, over: Record<string, unknown> = {}) => ({
-  id, kanvise_user_id: `KNV-${id.slice(-1)}`, first_name: 'Priya', last_name: 'Shah', email: `p${id.slice(-1)}@example.com`,
+  id, school_id: 'account-1', kanvise_user_id: `KNV-${id.slice(-1)}`, first_name: 'Priya', last_name: 'Shah', email: `p${id.slice(-1)}@example.com`,
   timezone: null, role: 'tutor', is_active: true, created_at: '2026-11-01T10:00:00Z', ...over,
 })
 const member = (person_id: string, role: string, over: Record<string, unknown> = {}) => ({ person_id, role, status: 'active', can_teach: false, ...over })
@@ -118,7 +119,8 @@ describe('tutors and team API', () => {
           profile(ADMIN, { role: 'admin', first_name: 'Michael', last_name: 'Chen', email: 'michael@example.com' }),
           profile(ADMIN_2, { role: 'admin', first_name: 'Ada', last_name: 'Obi', email: 'ada@example.com' }),
           profile(TUTOR, { first_name: 'Priya', last_name: 'Shah', email: 'priya@example.com' }),
-          profile(TUTOR_2, { first_name: 'Sam', last_name: 'Lee', email: 'sam@example.com' }),
+          // Sam signed up in another agency (his home account) and is also a tutor here.
+          profile(TUTOR_2, { school_id: 'account-9', first_name: 'Sam', last_name: 'Lee', email: 'sam@example.com' }),
           profile(GONE, { first_name: 'Old', last_name: 'Tutor', email: 'old@example.com', is_active: true }),
           profile(STUDENT, { role: 'student', first_name: 'Casey', last_name: 'Davis', email: 'casey@example.com' }),
         ]
@@ -141,6 +143,7 @@ describe('tutors and team API', () => {
     mocks.from.mockImplementation((table: string) => builder(table))
     mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: 'auth-1' }, error: null })
     mocks.updateAuth.mockResolvedValue({ error: null })
+    mocks.getAuth.mockResolvedValue({ data: { user: { app_metadata: { school_id: 'account-1', role: 'tutor' } } }, error: null })
     mocks.invitation.mockResolvedValue({ invitation: { id: INVITE }, token: 'tok', expiresAt: '2026-12-09T00:00:00Z' })
     mocks.email.mockResolvedValue({ id: 'email-1' })
   })
@@ -290,7 +293,8 @@ describe('tutors and team API', () => {
       expect(wrote('tutor_course_assignments', 'delete')).toHaveLength(1)
       expect(wrote('live_classes', 'update')[0].args[0]).toEqual({ tutor_id: TUTOR_2 })
       expect(mocks.rpc).toHaveBeenCalledWith('remove_user_from_school', { p_target_user_id: TUTOR, p_school_id: 'account-1' })
-      expect(mocks.updateAuth).toHaveBeenCalledWith('auth-1', { app_metadata: { school_id: null } })
+      // The person has no other account here, so the sign-in hint clears and the other app_metadata keys stay.
+      expect(mocks.updateAuth).toHaveBeenCalledWith('auth-1', { app_metadata: { school_id: null, role: 'tutor' } })
     })
 
     it('does not accept the removed tutor, or someone outside the agency, as the new tutor', async () => {
@@ -430,6 +434,75 @@ describe('tutors and team API', () => {
       const update = mocks.recorded.filter((entry) => entry.table === 'account_memberships').flatMap((entry) => entry.calls)
       expect(update).toContainEqual({ method: 'eq', args: ['person_id', ADMIN] })
       expect(mocks.invitation).not.toHaveBeenCalled()
+    })
+  })
+  describe('a person who belongs to more than one account', () => {
+    it('refuses to edit the name or timezone of a tutor whose home is another account', async () => {
+      const { status, body } = await request(`/tutors/${TUTOR_2}`, { method: 'PATCH', body: { first_name: 'Samuel', timezone: 'Africa/Lagos' } })
+      expect(status).toBe(403)
+      expect(body.code).toBe('TUTOR_PROFILE_NOT_YOURS')
+      expect(wrote('user_profiles', 'update')).toHaveLength(0)
+    })
+
+    it('removes a tutor whose home is another account and points the sign-in hint at their remaining account', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: 'auth-sam', remaining_school_id: 'account-9' }, error: null })
+      mocks.getAuth.mockResolvedValue({ data: { user: { app_metadata: { school_id: 'account-1', kanvise_role: 'tutor' } } }, error: null })
+      const { status, body } = await request(`/tutors/${TUTOR_2}/remove`, { method: 'POST', body: { reassign: { } } })
+      // Sam teaches Algebra 1 here, so a new tutor is asked for first.
+      expect(status).toBe(409)
+      expect(body.code).toBe('REASSIGN_REQUIRED')
+      const moved = await request(`/tutors/${TUTOR_2}/remove`, { method: 'POST', body: { reassign: { [COURSE]: TUTOR } } })
+      expect(moved.status).toBe(200)
+      expect(mocks.rpc).toHaveBeenCalledWith('remove_user_from_school', { p_target_user_id: TUTOR_2, p_school_id: 'account-1' })
+      expect(mocks.updateAuth).toHaveBeenCalledWith('auth-sam', { app_metadata: { school_id: 'account-9', kanvise_role: 'tutor' } })
+    })
+
+    it('answers success and leaves the sign-in hint alone when the removal result names no sign-in', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: null, remaining_school_id: null }, error: null })
+      const { status } = await request(`/tutors/${TUTOR_2}/remove`, { method: 'POST', body: { reassign: { [COURSE]: TUTOR } } })
+      expect(status).toBe(200)
+      expect(mocks.updateAuth).not.toHaveBeenCalled()
+    })
+
+    it('still answers success when the sign-in hint cannot be updated', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: 'auth-1', remaining_school_id: null }, error: null })
+      mocks.updateAuth.mockResolvedValue({ error: { message: 'Auth unavailable' } })
+      const { status } = await request(`/tutors/${TUTOR}/remove`, { method: 'POST', body: { reassign: { [COURSE]: TUTOR_2 } } })
+      expect(status).toBe(200)
+    })
+
+    it('decides "is a student here" from the learner membership, not the profile role', async () => {
+      // Casey's profile says tutor (their sign-up account) but they are a student in this agency.
+      const base = mocks.rows.user_profiles
+      mocks.rows.user_profiles = (calls) => (filterValue(calls, 'ilike', 'email') === 'casey@example.com'
+        ? [profile(STUDENT, { role: 'tutor', school_id: 'account-9', first_name: 'Casey', last_name: 'Davis', email: 'casey@example.com' })]
+        : base(calls))
+      const asTutor = await request('/tutors', { method: 'POST', body: { last_name: 'Davis', email: 'casey@example.com' } })
+      expect(asTutor).toMatchObject({ status: 409, body: { code: 'EMAIL_IS_STUDENT' } })
+      const asAdmin = await request('/team', { method: 'POST', body: { last_name: 'Davis', email: 'casey@example.com' } })
+      expect(asAdmin).toMatchObject({ status: 409, body: { code: 'EMAIL_IS_STUDENT' } })
+      expect(mocks.invitation).not.toHaveBeenCalled()
+    })
+
+    it('treats a person whose profile says student but who is a tutor here as already in the agency', async () => {
+      const base = mocks.rows.user_profiles
+      mocks.rows.user_profiles = (calls) => (filterValue(calls, 'ilike', 'email') === 'priya@example.com'
+        ? [profile(TUTOR, { role: 'student', school_id: 'account-9', first_name: 'Priya', last_name: 'Shah', email: 'priya@example.com' })]
+        : base(calls))
+      const { status, body } = await request('/tutors', { method: 'POST', body: { last_name: 'Shah', email: 'priya@example.com' } })
+      expect(status).toBe(409)
+      expect(body.code).toBe('ALREADY_IN_AGENCY')
+    })
+
+    it('invites a person who has a profile but no membership here', async () => {
+      const base = mocks.rows.user_profiles
+      mocks.rows.user_profiles = (calls) => (filterValue(calls, 'ilike', 'email') === 'visitor@example.com'
+        ? [profile('00000000-0000-4000-8000-0000000000aa', { role: 'admin', school_id: 'account-9', email: 'visitor@example.com' })]
+        : base(calls))
+      const { status, body } = await request('/tutors', { method: 'POST', body: { last_name: 'Visitor', email: 'visitor@example.com' } })
+      expect(status).toBe(201)
+      expect(body.data.invited).toBe(true)
+      expect(mocks.invitation).toHaveBeenCalledWith(expect.objectContaining({ role: 'tutor', email: 'visitor@example.com', schoolId: 'account-1' }))
     })
   })
 })

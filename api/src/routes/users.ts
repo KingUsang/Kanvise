@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireMembershipRole } from "../middleware/auth";
 import { publicFileUrl } from "../storage/r2";
 import { createAccountInvitation } from '../lib/account-invitations'
+import { syncSignInHint } from '../lib/account-hint'
 import { sendStudentInvitation } from '../emails/send-student-invitation'
 
 type Variables = {
@@ -51,7 +52,7 @@ const INVALID_PAGE = { error: 'Invalid page request', code: 'VALIDATION_ERROR' }
 
 type RosterResult = {
   row: number; ok: boolean; student_profile_id?: string; created?: boolean; enrolled?: boolean;
-  pending?: boolean; onboarding_status?: string; first_name?: string; last_name?: string;
+  pending?: boolean; needs_acceptance?: boolean; onboarding_status?: string; first_name?: string; last_name?: string;
 };
 
 // POST /users/students/import: stage the roster and class targets in one
@@ -152,7 +153,8 @@ usersRouter.post('/students/import', enforceAdmin, async (c) => {
       if (result.enrolled) summary.enrolled += 1;
       if (result.pending) summary.pending += 1;
 
-      if (sendInvitations && row.email && result.onboarding_status !== 'active') {
+      // A joined person of another account is invited, not attached: they accept first.
+      if (sendInvitations && row.email && (result.onboarding_status !== 'active' || result.needs_acceptance)) {
         try {
           const programmeName = programmeNames.get(row.programme_id) || 'your centre';
           const durable = await createAccountInvitation({
@@ -469,11 +471,9 @@ usersRouter.delete("/:id", enforceAdmin, async (c) => {
       return c.json({ error: "User not found in this school", code: "USER_NOT_FOUND" }, 404);
     }
 
-    if (removal.supabase_auth_id) {
-      const { error: authError } = await supabase.auth.admin.updateUserById(removal.supabase_auth_id, { app_metadata: { school_id: null } });
-      if (authError) {
-        return c.json({ error: 'User removed, but session cleanup is pending', code: 'AUTH_PROJECTION_SYNC_FAILED' }, 503);
-      }
+    // The sign-in hint moves to the person's earliest remaining account, or clears when there is none.
+    if (removal.supabase_auth_id && !(await syncSignInHint('users', removal.supabase_auth_id, removal.remaining_school_id ?? null))) {
+      return c.json({ error: 'User removed, but session cleanup is pending', code: 'AUTH_PROJECTION_SYNC_FAILED' }, 503);
     }
 
     return c.json({ message: "User removed from school" });

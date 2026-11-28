@@ -8,6 +8,7 @@ import {
   requireMembershipRole,
 } from '../middleware/auth'
 import { createAccountInvitation } from '../lib/account-invitations'
+import { syncSignInHint } from '../lib/account-hint'
 import { sendStudentInvitation } from '../emails/send-student-invitation'
 import { tutorStudentIds, tutorTeaching, type SearchCaller } from '../lib/global-search'
 import {
@@ -50,7 +51,7 @@ const IMPORT_CHECK_ROWS = 500
 const IMPORT_BATCH_ROWS = 50
 const PAGE_SIZE = 25
 const RESEND_COOLDOWN_MS = 60 * 60 * 1000
-const PROFILE_COLUMNS = 'id, school_id, kanvise_user_id, first_name, last_name, email, phone, timezone, onboarding_status, created_at'
+const PROFILE_COLUMNS = 'id, school_id, kanvise_user_id, first_name, last_name, email, phone, timezone, onboarding_status, created_at, role'
 
 type Person = {
   id: string
@@ -63,6 +64,8 @@ type Person = {
   timezone: string | null
   onboarding_status: string | null
   created_at: string
+  /** True for a person who has a sign-in elsewhere and has not accepted this account's invitation yet. */
+  waiting?: boolean
 }
 type Details = {
   student_id: string
@@ -103,14 +106,94 @@ async function visibleStudentIds(caller: SearchCaller): Promise<string[] | null>
   return teaching ? tutorStudentIds(caller, teaching) : []
 }
 
-/** Every active student in the account, newest first. Capped at MAX_ROWS. */
+type WaitingInvitation = {
+  student_profile_id: string
+  email: string
+  status: string
+  created_at: string
+  metadata: Record<string, unknown> | null
+}
+
+/**
+ * People who were invited here but have not accepted yet, and who already have
+ * a Kanvise sign-in elsewhere: one row per pending or expired student
+ * invitation. The row is built only from what this account typed into the
+ * invitation (name, email, date). The person's profile is never read for its
+ * data, so the inviting account sees nothing the person has not shared. The
+ * profile is checked only for "joined and active" with an id-only read.
+ * Anyone with an active learner membership here is a member, not waiting.
+ */
+async function loadWaiting(accountId: string, onlyIds: string[] | null, skip: Set<string>): Promise<Person[]> {
+  const invitations: WaitingInvitation[] = []
+  const wanted = (rows: unknown) => {
+    for (const row of (rows || []) as WaitingInvitation[]) {
+      if (row.student_profile_id && !skip.has(row.student_profile_id)) invitations.push(row)
+    }
+  }
+  const select = 'student_profile_id, email, status, created_at, metadata'
+  if (onlyIds) {
+    for (const ids of chunks(onlyIds)) {
+      wanted(rethrow(await db.from('account_invitations').select(select)
+        .eq('school_id', accountId).eq('role', 'student').in('status', ['pending', 'expired']).in('student_profile_id', ids)
+        .order('created_at', { ascending: false })))
+    }
+  } else {
+    wanted(rethrow(await db.from('account_invitations').select(select)
+      .eq('school_id', accountId).eq('role', 'student').in('status', ['pending', 'expired'])
+      .order('created_at', { ascending: false }).limit(MAX_ROWS)))
+  }
+  // The newest invitation per person is the one that counts.
+  const newest = new Map<string, WaitingInvitation>()
+  for (const row of invitations) if (!newest.has(row.student_profile_id)) newest.set(row.student_profile_id, row)
+  if (!newest.size) return []
+
+  const joined = new Set<string>()
+  for (const ids of chunks([...newest.keys()])) {
+    for (const row of (rethrow(await supabase.from('user_profiles').select('id')
+      .eq('is_active', true).eq('onboarding_status', 'active').in('id', ids)) as Array<{ id: string }> | null) || []) joined.add(row.id)
+  }
+  const members = new Set<string>()
+  for (const ids of chunks([...joined])) {
+    for (const row of (rethrow(await supabase.from('account_memberships').select('person_id')
+      .eq('school_id', accountId).eq('role', 'learner').eq('status', 'active').in('person_id', ids)) as Array<{ person_id: string }> | null) || []) members.add(row.person_id)
+  }
+  return [...newest.values()]
+    .filter((row) => joined.has(row.student_profile_id) && !members.has(row.student_profile_id))
+    .map((row) => ({
+      id: row.student_profile_id,
+      school_id: null,
+      kanvise_user_id: '',
+      first_name: String(row.metadata?.first_name || ''),
+      last_name: String(row.metadata?.last_name || ''),
+      email: row.email,
+      phone: null,
+      timezone: null,
+      onboarding_status: 'invited',
+      created_at: row.created_at,
+      waiting: true,
+    }))
+}
+
+/**
+ * Every active student in the account, newest first. Capped at MAX_ROWS. With
+ * no id list (the admin view) it also returns the people who are waiting to
+ * accept an invitation from this account.
+ */
 async function loadPeople(accountId: string, onlyIds: string[] | null): Promise<Person[]> {
   const found = new Map<string, Person>()
   const take = (rows: unknown) => { for (const row of (rows || []) as Person[]) found.set(row.id, row) }
   if (onlyIds) {
     for (const ids of chunks(onlyIds)) {
-      take(rethrow(await supabase.from('user_profiles').select(PROFILE_COLUMNS)
-        .eq('role', 'student').eq('is_active', true).in('id', ids)))
+      const rows = (rethrow(await supabase.from('user_profiles').select(PROFILE_COLUMNS)
+        .eq('is_active', true).in('id', ids)) as Array<Person & { role?: string }> | null) || []
+      // A tutor or admin is a student here only through an active learner membership.
+      const staff = rows.filter((row) => row.role !== 'student').map((row) => row.id)
+      const learners = new Set<string>()
+      if (staff.length) {
+        for (const row of (rethrow(await supabase.from('account_memberships').select('person_id')
+          .eq('school_id', accountId).eq('role', 'learner').eq('status', 'active').in('person_id', staff)) as Array<{ person_id: string }> | null) || []) learners.add(row.person_id)
+      }
+      take(rows.filter((row) => row.role === 'student' || learners.has(row.id)))
     }
   } else {
     for (let from = 0; from < MAX_ROWS; from += 1000) {
@@ -125,8 +208,9 @@ async function loadPeople(accountId: string, onlyIds: string[] | null): Promise<
       .eq('school_id', accountId).eq('role', 'learner').eq('status', 'active').limit(MAX_ROWS)) as Array<{ person_id: string }> | null
     const missing = (memberships || []).map((row) => row.person_id).filter((id) => !found.has(id))
     for (const ids of chunks(missing)) {
-      take(rethrow(await supabase.from('user_profiles').select(PROFILE_COLUMNS).eq('role', 'student').eq('is_active', true).in('id', ids)))
+      take(rethrow(await supabase.from('user_profiles').select(PROFILE_COLUMNS).eq('is_active', true).in('id', ids)))
     }
+    for (const row of await loadWaiting(accountId, null, new Set(found.keys()))) found.set(row.id, row)
   }
   return [...found.values()].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
 }
@@ -430,6 +514,7 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
   let id: string
   let created = false
   let onboarding = 'not_invited'
+  let needsAcceptance = false
   if (input.email) {
     const { data, error } = await db.rpc('import_roster_students', {
       p_school_id: ctx.accountId,
@@ -441,6 +526,9 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
     id = result.student_profile_id
     created = Boolean(result.created)
     onboarding = result.onboarding_status || 'not_invited'
+    // A person who already joined another account is never attached silently:
+    // they get an invitation and the course waits until they accept.
+    needsAcceptance = result.needs_acceptance === true
   } else {
     const sequence = await db.rpc('increment_user_sequence', { p_role: 'student' })
     const next = sequence.data
@@ -479,7 +567,7 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
   }
   let invited = false
   let invitationFailed = false
-  if (options.invite && input.email && onboarding !== 'active') {
+  if (options.invite && input.email && (onboarding !== 'active' || needsAcceptance)) {
     try {
       await sendInvitation(ctx, { id, email: input.email, first_name: input.first_name, last_name: input.last_name }, options.courseName)
       invited = true
@@ -627,6 +715,11 @@ async function findStudent(c: any, id: string): Promise<{ person: Person } | { e
   const caller = callerOf(c)
   const allowed = await visibleStudentIds(caller)
   if (allowed && !allowed.includes(id)) return { error: c.json({ error: 'Student not found', code: 'NOT_FOUND' }, 404) }
+  if (!allowed) {
+    // Someone invited here who has not accepted yet is built from the invitation only.
+    const [waiting] = await loadWaiting(caller.accountId, [id], new Set())
+    if (waiting) return { person: waiting }
+  }
   const [person] = await loadPeople(caller.accountId, [id])
   if (!person) return { error: c.json({ error: 'Student not found', code: 'NOT_FOUND' }, 404) }
   if (!allowed && person.school_id !== caller.accountId) {
@@ -751,7 +844,8 @@ studentRosterRouter.patch('/:id', adminOnly, async (c) => {
       }
     }
     if ('goal' in body) await saveDetails(account.id, person.id, { goal: parsed.data.goal || null })
-    const [fresh] = await loadPeople(account.id, [person.id])
+    // A waiting person's profile is never read for this account's pages.
+    const [fresh] = person.waiting ? [person] : await loadPeople(account.id, [person.id])
     return c.json({ data: await studentPayload(c, fresh || person), invited })
   } catch (error) {
     console.error('[student-roster] edit failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
@@ -826,8 +920,16 @@ studentRosterRouter.delete('/:id', adminOnly, async (c) => {
     const found = await findStudent(c, c.req.param('id') as string)
     if ('error' in found) return found.error
     const account = c.get('account') as AccountContext
+    if (found.person.waiting) {
+      // Not a member here yet: withdraw this account's invitation and waiting courses.
+      // The person's profile and their other accounts are left alone.
+      const { data, error } = await db.rpc('cancel_student_invitation', { p_school_id: account.id, p_student_id: found.person.id })
+      if (error || !data?.found) throw error || new Error('Invitation not found')
+      return c.json({ message: 'Student removed' })
+    }
     const { data, error } = await db.rpc('remove_user_from_school', { p_target_user_id: found.person.id, p_school_id: account.id })
     if (error) throw error
+    if (data?.found) await syncSignInHint('student-roster', data.supabase_auth_id, data.remaining_school_id ?? null)
     if (!data?.found) {
       // A person who joined from another account has no profile link to this
       // one; revoke their membership here instead.

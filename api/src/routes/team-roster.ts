@@ -9,6 +9,7 @@ import {
 } from '../middleware/auth'
 import { accountInvitationStatus, createAccountInvitation } from '../lib/account-invitations'
 import { sendTutorInvitation } from '../emails/send-tutor-invitation'
+import { syncSignInHint } from '../lib/account-hint'
 import type { AccountContext, TenantVariables } from '../types'
 
 /*
@@ -32,12 +33,13 @@ const adminOnly = requireMembershipRole('admin')
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const INVITE_LIMIT_PER_HOUR = 50
 const RESEND_COOLDOWN_MS = 60 * 60 * 1000
-const PROFILE_COLUMNS = 'id, kanvise_user_id, first_name, last_name, email, timezone, role, is_active, created_at'
+const PROFILE_COLUMNS = 'id, school_id, kanvise_user_id, first_name, last_name, email, timezone, role, is_active, created_at'
 
 const db = supabase as any
 
 type Profile = {
   id: string
+  school_id: string | null
   kanvise_user_id: string
   first_name: string | null
   last_name: string | null
@@ -382,13 +384,11 @@ async function holderOf(accountId: string, email: string) {
   const exact = email.trim().replace(/[\\%_]/g, (char) => `\\${char}`)
   const profiles = (rethrow(await supabase.from('user_profiles').select(PROFILE_COLUMNS).ilike('email', exact).limit(5)) as Profile[] | null) || []
   for (const profile of profiles) {
-    if (profile.role === 'student') {
-      const learner = (rethrow(await supabase.from('account_memberships').select('person_id, role, status, can_teach')
-        .eq('school_id', accountId).eq('person_id', profile.id).eq('role', 'learner').eq('status', 'active')) as Membership[] | null) || []
-      return learner.length ? { kind: 'student' as const, profile } : null
-    }
+    // The role in this account comes from the membership, not from the profile:
+    // a person can be a student here and a tutor in another account.
     const [membership] = (rethrow(await supabase.from('account_memberships').select('person_id, role, status, can_teach')
       .eq('school_id', accountId).eq('person_id', profile.id).eq('status', 'active')) as Membership[] | null) || []
+    if (membership?.role === 'learner') return { kind: 'student' as const, profile }
     if (membership?.role === 'admin') return { kind: 'admin' as const, profile, membership }
     if (membership?.role === 'tutor') return { kind: 'tutor' as const, profile, membership }
   }
@@ -509,6 +509,11 @@ teamRosterRouter.patch('/tutors/:id', adminOnly, async (c) => {
       if (input.last_name !== undefined) patch.last_name = input.last_name
       if (input.timezone !== undefined) patch.timezone = input.timezone
       if (Object.keys(patch).length) {
+        // Name and timezone belong to the person and are shared by every account
+        // they are in, so only the account they signed up in may edit them.
+        if (found.profile && found.profile.school_id !== account.id) {
+          return c.json({ error: `${row.first_name || 'This person'} manages their own name and timezone.`, code: 'TUTOR_PROFILE_NOT_YOURS' }, 403)
+        }
         const { error } = await supabase.from('user_profiles').update({ ...patch, updated_at: new Date().toISOString() } as any).eq('id', row.id).eq('school_id', account.id)
         if (error) throw error
       }
@@ -667,10 +672,8 @@ async function removePerson(c: any, kind: 'tutors' | 'team') {
     const { data: removal, error: removalError } = await db.rpc('remove_user_from_school', { p_target_user_id: row.id, p_school_id: account.id })
     if (removalError) throw removalError
     if (!removal?.found) return c.json({ error: 'Not found in your agency', code: 'NOT_FOUND' }, 404)
-    if (removal.supabase_auth_id) {
-      const { error } = await supabase.auth.admin.updateUserById(removal.supabase_auth_id, { app_metadata: { school_id: null } })
-      if (error) console.error('[team-roster] Session cleanup pending', { message: error.message })
-    }
+    // The sign-in hint moves to the person's earliest remaining account, or clears when there is none.
+    await syncSignInHint('team-roster', removal.supabase_auth_id, removal.remaining_school_id ?? null)
     return c.json({ data: { removed: true, stopped_teaching: false, moved } })
   } catch (error) {
     return failed(c, error, 'remove this person')

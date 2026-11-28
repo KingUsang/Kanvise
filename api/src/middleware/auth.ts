@@ -96,6 +96,7 @@ export const tenantMiddleware = async (c: Context, next: Next) => {
   const user = c.get('user')
   const allowedWithoutSchool = [
     'POST /auth/profile/init',
+    'POST /auth/invitation/accept',
     'POST /schools',
     'GET /auth/me',
     'PATCH /auth/me'

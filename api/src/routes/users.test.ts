@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   rpc: vi.fn(),
   updateUserById: vi.fn(),
+  getUserById: vi.fn(),
   createAccountInvitation: vi.fn(),
   sendStudentInvitation: vi.fn(),
   user: { id: 'admin-1', school_id: 'school-1', role: 'admin' } as any,
@@ -39,7 +40,7 @@ function configureImportQueries() {
   })
 }
 
-vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc, auth: { admin: { updateUserById: mocks.updateUserById } } } }))
+vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc, auth: { admin: { updateUserById: mocks.updateUserById, getUserById: mocks.getUserById } } } }))
 vi.mock('../lib/account-invitations', () => ({ createAccountInvitation: mocks.createAccountInvitation }))
 vi.mock('../emails/send-student-invitation', () => ({ sendStudentInvitation: mocks.sendStudentInvitation }))
 vi.mock('../storage/r2', () => ({ publicFileUrl: (key: string) => `https://media.test/${key}` }))
@@ -165,6 +166,24 @@ describe('student import access and validation', () => {
       p_rows: [{ row: 1, first_name: 'Ada', last_name: 'Okafor', email: 'person@example.test', phone: null, programme_id: PROGRAMME_ID }],
     })
     expect(mocks.createAccountInvitation).not.toHaveBeenCalled()
+  })
+
+  it('invites a joined person of another account instead of attaching them', async () => {
+    vi.stubEnv('FRONTEND_URL', 'https://app.test')
+    configureImportQueries()
+    mocks.rpc.mockResolvedValue({ data: [{ row: 1, ok: true, student_profile_id: STUDENT_ID, created: false, enrolled: false, pending: true, needs_acceptance: true, onboarding_status: 'active' }], error: null })
+    mocks.sendStudentInvitation.mockResolvedValue(undefined)
+
+    const response = await usersRouter.request('/students/import', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ students: [{ first_name: 'Ada', last_name: 'Okafor', email: 'joined@example.test', programme_id: PROGRAMME_ID }] }),
+    })
+
+    expect(response.status).toBe(201)
+    const body = await response.json() as any
+    expect(body.data).toMatchObject({ enrolled: 0, pending: 1, invited: 1, skipped: 0 })
+    expect(mocks.createAccountInvitation).toHaveBeenCalledWith(expect.objectContaining({ schoolId: 'school-1', role: 'student', studentProfileId: STUDENT_ID, email: 'joined@example.test' }))
+    expect(mocks.sendStudentInvitation).toHaveBeenCalledTimes(1)
   })
 
   it('commits valid rows while returning bounded errors for a partial import', async () => {
@@ -362,6 +381,7 @@ describe('student import access and validation', () => {
     ['Tutor', TUTOR_ID, 'auth-tutor-1'],
   ])('removes a %s through the account-scoped atomic workflow', async (_role, targetId, authId) => {
     mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: authId }, error: null })
+    mocks.getUserById.mockResolvedValue({ data: { user: { app_metadata: { school_id: 'school-1', kanvise_role: 'tutor' } } }, error: null })
     mocks.updateUserById.mockResolvedValue({ error: null })
 
     const response = await usersRouter.request(`/${targetId}`, { method: 'DELETE' })
@@ -369,7 +389,18 @@ describe('student import access and validation', () => {
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({ message: 'User removed from school' })
     expect(mocks.rpc).toHaveBeenCalledWith('remove_user_from_school', { p_target_user_id: targetId, p_school_id: 'school-1' })
-    expect(mocks.updateUserById).toHaveBeenCalledWith(authId, { app_metadata: { school_id: null } })
+    expect(mocks.updateUserById).toHaveBeenCalledWith(authId, { app_metadata: { school_id: null, kanvise_role: 'tutor' } })
+  })
+
+  it('moves the sign-in hint to the earliest remaining account instead of clearing it', async () => {
+    mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: 'auth-tutor-1', remaining_school_id: 'school-2' }, error: null })
+    mocks.getUserById.mockResolvedValue({ data: { user: { app_metadata: { school_id: 'school-1' } } }, error: null })
+    mocks.updateUserById.mockResolvedValue({ error: null })
+
+    const response = await usersRouter.request(`/${TUTOR_ID}`, { method: 'DELETE' })
+
+    expect(response.status).toBe(200)
+    expect(mocks.updateUserById).toHaveBeenCalledWith('auth-tutor-1', { app_metadata: { school_id: 'school-2' } })
   })
 
   it('denies self-removal before invoking the workflow', async () => {
@@ -411,6 +442,7 @@ describe('student import access and validation', () => {
 
   it('surfaces Auth projection failure as recoverable post-commit residue', async () => {
     mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: 'auth-student-1' }, error: null })
+    mocks.getUserById.mockResolvedValue({ data: { user: { app_metadata: { school_id: 'school-1' } } }, error: null })
     mocks.updateUserById.mockResolvedValue({ error: { message: 'Auth unavailable' } })
 
     const response = await usersRouter.request(`/${STUDENT_ID}`, { method: 'DELETE' })
