@@ -12,7 +12,7 @@ vi.mock('../lib/supabase', () => ({
   supabase: {
     from: (table: string) => {
       const builder: any = {}
-      for (const op of ['select', 'eq', 'gte', 'lte', 'gt', 'in', 'order', 'limit']) {
+      for (const op of ['select', 'eq', 'neq', 'gte', 'lte', 'gt', 'in', 'order', 'limit']) {
         builder[op] = vi.fn((...args: any[]) => {
           mocks.filters.push({ table, op, args })
           return builder
@@ -69,6 +69,7 @@ function setup(opts: {
     tutor_course_assignments: { data: opts.teaches ? { id: 'a-1' } : null, error: null },
     live_classes: { data: opts.lessons ?? [], error: null },
     user_profiles: { data: [{ id: 'tutor-1', first_name: 'Michael', last_name: 'Chen' }], error: null },
+    account_invitations: { data: [], error: null },
   }
 }
 
@@ -146,6 +147,38 @@ describe('GET /dashboard/overview', () => {
     mocks.user = { id: 's-1', school_id: 'legacy', role: 'student' }
     mocks.account = { id: 'account-1', membershipId: 'm-2', role: 'learner' }
     expect((await get()).status).toBe(403)
+  })
+
+  describe('Needs attention: Students not joined yet (DB-05)', () => {
+    const waiting = (id: string, email: string | null = `${id}@example.com`) => ({ id, email, onboarding_status: 'invited' })
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+
+    it('counts invited students for an independent tutor and dates the longest wait', async () => {
+      setup({ role: 'admin', accountType: 'independent', teaches: true })
+      mocks.tables.user_profiles = { data: [waiting('s-1'), waiting('s-2'), waiting('s-3', null)], error: null }
+      mocks.tables.account_invitations = { data: [
+        { student_profile_id: 's-1', created_at: daysAgo(9) }, { student_profile_id: 's-1', created_at: daysAgo(3) },
+        { student_profile_id: 's-2', created_at: daysAgo(1) },
+      ], error: null }
+      const body = (await (await get('?mine=1')).json()).data
+      expect(body.needs_attention.students_not_joined.count).toBe(2)
+      expect(Date.parse(body.needs_attention.students_not_joined.oldest_invited_at)).toBeCloseTo(Date.parse(daysAgo(3)), -4)
+      expect(mocks.filters.some((f) => f.table === 'user_profiles' && f.op === 'eq' && f.args[0] === 'school_id' && f.args[1] === 'account-1')).toBe(true)
+    })
+
+    it('shows an agency admin the row at zero, quietly', async () => {
+      setup({ role: 'admin' })
+      mocks.tables.user_profiles = { data: [], error: null }
+      const body = (await (await get()).json()).data
+      expect(body.needs_attention.students_not_joined).toEqual({ count: 0, oldest_invited_at: null })
+    })
+
+    it('does not give an agency tutor the row or read other people', async () => {
+      setup({ role: 'tutor' })
+      const body = (await (await get()).json()).data
+      expect(body.needs_attention).toBeNull()
+      expect(mocks.filters.some((f) => f.table === 'account_invitations')).toBe(false)
+    })
   })
 
   it('returns a generic error when a source fails', async () => {

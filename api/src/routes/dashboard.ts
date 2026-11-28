@@ -16,7 +16,7 @@ import {
 } from "../lib/student-mock-audience";
 import { buildStudentProgress } from "../domain/student-progress";
 import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/reporting-period";
-import { DEFAULT_CLASSROOM_OPENS_MINUTES, lessonDisplayStatus } from "../lib/dashboard-overview";
+import { DEFAULT_CLASSROOM_OPENS_MINUTES, lessonDisplayStatus, summariseUnjoinedStudents } from "../lib/dashboard-overview";
 
 export const dashboardRouter = new Hono<{ Variables: Variables }>();
 
@@ -1139,10 +1139,39 @@ dashboardRouter.get("/overview", async (c) => {
     tutor_name: scopeAll ? (tutorNames.get(lesson.tutor_id) ?? null) : null,
   });
 
+  // DB-05 rows. Only "Students not joined yet" exists so far; the other rows
+  // belong to later steps. Independent tutors and agency admins see it.
+  let needsAttention: { students_not_joined: ReturnType<typeof summariseUnjoinedStudents> } | null = null;
+  if (view === "independent" || view === "agency_admin") {
+    const { data: unjoined, error: unjoinedError } = await supabase
+      .from("user_profiles")
+      .select("id, email, onboarding_status")
+      .eq("school_id", schoolId)
+      .eq("role", "student")
+      .eq("is_active", true)
+      .neq("onboarding_status", "active")
+      .limit(1000);
+    if (unjoinedError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+    const waitingIds = (unjoined || []).filter((student: any) => student.email).map((student: any) => student.id as string);
+    let invitations: Array<{ student_profile_id: string | null; created_at: string }> = [];
+    if (waitingIds.length) {
+      const { data: invited, error: invitedError } = await supabase
+        .from("account_invitations")
+        .select("student_profile_id, created_at")
+        .eq("school_id", schoolId)
+        .eq("role", "student")
+        .in("student_profile_id", waitingIds.slice(0, 500));
+      if (invitedError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+      invitations = invited || [];
+    }
+    needsAttention = { students_not_joined: summariseUnjoinedStudents((unjoined || []) as any[], invitations) };
+  }
+
   const weekShaped = weekLessons.map(shape);
   return c.json({
     data: {
       view,
+      needs_attention: needsAttention,
       teaches,
       scope: scopeAll ? "all" : "own",
       timezone,

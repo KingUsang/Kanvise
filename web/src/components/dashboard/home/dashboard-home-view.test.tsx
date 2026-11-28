@@ -180,3 +180,30 @@ describe('loading', () => {
     expect(screen.getByRole('status', { name: 'Loading your dashboard' })).toHaveAttribute('aria-busy', 'true')
   })
 })
+
+describe('Needs attention: Students not joined yet (DB-05)', () => {
+  const unjoined = (count: number, oldest: string | null) => ({ students_not_joined: { count, oldest_invited_at: oldest } })
+
+  it('names the count and when they were invited, and opens the Invited list', () => {
+    renderView(overview({ view: 'independent', needs_attention: unjoined(1, '2026-11-24T10:00:00Z') }))
+    const row = screen.getByRole('link', { name: /1 student hasn't joined yet/ })
+    expect(row).toHaveAttribute('href', '/dashboard/students?status=invited')
+    expect(within(row).getByText('Invited 3 days ago')).toBeInTheDocument()
+  })
+
+  it('says how many when several have not joined', () => {
+    renderView(overview({ view: 'agency_admin', needs_attention: unjoined(4, '2026-11-20T10:00:00Z') }))
+    expect(screen.getByRole('link', { name: /4 students haven't joined yet/ })).toBeInTheDocument()
+  })
+
+  it('stays visible but quiet at zero', () => {
+    renderView(overview({ view: 'independent', needs_attention: unjoined(0, null) }))
+    const row = screen.getByRole('link', { name: /0 students not joined yet/ })
+    expect(within(row).getByText('all caught up')).toBeInTheDocument()
+  })
+
+  it('is not drawn for an agency tutor', () => {
+    renderView(overview({ needs_attention: null }))
+    expect(screen.queryByText('Needs attention')).not.toBeInTheDocument()
+  })
+})

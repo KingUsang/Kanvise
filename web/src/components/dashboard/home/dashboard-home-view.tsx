@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, UserRoundCheck } from 'lucide-react'
 import { Panel } from '@/components/ui/card'
 import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
@@ -18,14 +18,16 @@ import {
   localHour,
   pluralLessons,
   pluralStudents,
+  studentsNotJoinedDetail,
+  studentsNotJoinedLabel,
   weekdayName,
   weekRangeLabel,
   type DashboardOverview,
   type OverviewLesson,
 } from '@/lib/dashboard-overview'
 
-// Links to screens from later steps (Schedule lesson, Needs attention,
-// Suggestions, Join, Live now, Sample course banner, lesson pages) are not
+// Links to screens from later steps (Schedule lesson, the other Needs attention
+// rows, Suggestions, Join, Live now, Sample course banner, lesson pages) are not
 // rendered at all until those steps ship (HANDOFF, hidden-links table).
 
 function LessonSecondLine({ lesson, showTutor }: { lesson: OverviewLesson; showTutor: boolean }) {
@@ -199,6 +201,35 @@ function WeekPanel({ overview, timezone, showTutor, onWeekChange }: {
   )
 }
 
+/**
+ * Needs attention (DB-05). Only the "Students not joined yet" row exists so
+ * far; the other rows link to screens from later steps and are not drawn. A row
+ * with nothing to do stays visible but quiet: grey icon, 0 and "all caught up".
+ */
+function NeedsAttentionPanel({ unjoined, now }: { unjoined: { count: number; oldest_invited_at: string | null }; now: Date }) {
+  const quiet = unjoined.count === 0
+  return (
+    <Panel aria-labelledby="dashboard-attention" title={<span id="dashboard-attention">Needs attention</span>}>
+      <ul>
+        <li>
+          <Link href="/dashboard/students?status=invited" className="flex min-h-11 items-center gap-3 rounded-dashboard-control focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+            <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full ${quiet ? 'bg-dashboard-surface-subtle text-dashboard-muted' : 'bg-dashboard-entity-student-tint text-dashboard-entity-student'}`}>
+              <UserRoundCheck className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={`block truncate font-semibold ${quiet ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>
+                {studentsNotJoinedLabel(unjoined.count)}
+              </span>
+              <span className="block truncate text-dashboard-small text-dashboard-muted">{studentsNotJoinedDetail(unjoined.count, unjoined.oldest_invited_at, now)}</span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-dashboard-muted" />
+          </Link>
+        </li>
+      </ul>
+    </Panel>
+  )
+}
+
 export function DashboardHomeView({ overview, firstName, now, mineOnly, onMineOnlyChange, onWeekChange }: {
   overview: DashboardOverview
   firstName: string
@@ -228,6 +259,7 @@ export function DashboardHomeView({ overview, firstName, now, mineOnly, onMineOn
         description={formatDateLine(now, timezone)}
       />
       <TodayPanel overview={overview} timezone={timezone} showTutor={showTutor} toggle={toggle} />
+      {overview.needs_attention ? <NeedsAttentionPanel unjoined={overview.needs_attention.students_not_joined} now={now} /> : null}
       <WeekPanel key={overview.week.offset} overview={overview} timezone={timezone} showTutor={showTutor} onWeekChange={onWeekChange} />
     </div>
   )
