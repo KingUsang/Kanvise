@@ -45,12 +45,12 @@ export function SettingsView({ isAdmin, section, onSelect, query, onQuery, onPic
       <div className="mt-4 flex flex-wrap items-center gap-2 md:justify-end">
         <div className="relative min-w-0 flex-1 md:max-w-64 md:flex-none">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
-          <input type="search" aria-label="Find a setting" placeholder="Find a setting" value={query} onChange={(event) => onQuery(event.target.value)} className={`${fieldControlClassName} min-h-11 pl-9 sm:min-h-10`} autoComplete="off" />
+          <input type="search" aria-label="Find a setting" placeholder="Find a setting" value={query} onChange={(event) => onQuery(event.target.value)} className={`${fieldControlClassName} min-h-11 pl-9`} autoComplete="off" />
         </div>
         <div className={section === null ? 'max-md:hidden' : ''}>
           <Menu
             label="Jump to"
-            trigger={<span className="text-sm font-semibold">Jump to ▾</span>}
+            trigger={<span className="whitespace-nowrap text-sm font-semibold">Jump to ▾</span>}
             triggerVariant="outline"
             items={cards.map((card) => ({ label: card.label, onSelect: () => onJump(card.id) }))}
           />
