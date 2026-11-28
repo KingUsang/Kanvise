@@ -43,7 +43,7 @@ test('records Emeka taking the Physics mock on mobile', async ({ browser }, test
   page.setDefaultTimeout(30_000)
   const video = page.video()!
   await page.goto('/dashboard/student/mocks', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('button', { name: 'Open account menu' })).toHaveText(/E/, { timeout: 20_000 })
+  await expect(page.getByRole('link', { name: 'Open Me' })).toHaveText(/E/, { timeout: 20_000 })
   await page.getByRole('button', { name: /^Available/ }).click()
   let card = page.locator('article', { hasText: "Today's Physics Mock" })
   const available = await card.getByRole('link', { name: 'View instructions' }).isVisible({ timeout: 3_000 }).catch(() => false)
