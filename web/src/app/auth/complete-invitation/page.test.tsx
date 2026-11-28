@@ -43,10 +43,10 @@ describe('complete invitation for a student (SA-01)', () => {
 
     expect(await screen.findByText("Hi Casey, I'm Kavi. This is where your lessons with Michael live.")).toBeInTheDocument()
     expect(auth.updateUser).toHaveBeenCalledWith({ password: 'Secret123', data: { first_name: 'Casey', last_name: 'Davis' } })
-    const activate = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/auth/profile/activate'))!
-    expect(JSON.parse((activate[1] as RequestInit).body as string)).toEqual({ first_name: 'Casey', last_name: 'Davis', account_invitation_token: 'student-token' })
+    const activate = (fetchMock.mock.calls as unknown as Array<[string, RequestInit]>).find(([url]) => String(url).endsWith('/auth/profile/activate'))!
+    expect(JSON.parse(activate[1].body as string)).toEqual({ first_name: 'Casey', last_name: 'Davis', account_invitation_token: 'student-token' })
     expect(assign).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: "Let's go" }))
+    fireEvent.click(await screen.findByRole('button', { name: "Let's go" }))
     expect(assign).toHaveBeenCalledWith('/dashboard/student')
   })
 

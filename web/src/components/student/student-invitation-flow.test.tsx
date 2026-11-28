@@ -45,11 +45,11 @@ describe('StudentSetPassword (SA-01)', () => {
 })
 
 describe('StudentWelcome (SA-01)', () => {
-  it('says the fixed Kavi line and goes on with Let\'s go', () => {
+  it('says the fixed Kavi line and goes on with Let\'s go', async () => {
     const onContinue = vi.fn()
     render(<StudentWelcome firstName="Casey" tutor="Michael" onContinue={onContinue} />)
     expect(screen.getByText("Hi Casey, I'm Kavi. This is where your lessons with Michael live.")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: "Let's go" }))
+    fireEvent.click(await screen.findByRole('button', { name: "Let's go" }))
     expect(onContinue).toHaveBeenCalledOnce()
   })
 })

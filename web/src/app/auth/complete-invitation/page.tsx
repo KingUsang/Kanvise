@@ -53,6 +53,9 @@ function CompleteInvitationContent() {
     return () => { live = false }
   }, [supabase, token])
 
+  // A full page load, so the new student role is read from the refreshed session.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  const goHome = () => window.location.assign('/dashboard/student')
   const { firstName, lastName } = splitFullName(fullName)
   const isStudent = invitation?.role === 'student'
   const valid = firstName && lastName && meetsPasswordPolicy(password) && (isStudent || password === confirmation)
@@ -83,6 +86,8 @@ function CompleteInvitationContent() {
         return
       }
       if (invitation.role === 'student') { setWelcome({ firstName: firstName.trim(), tutor: inviterFirstName(invitation.metadata) }); setSaving(false); return }
+      // A full page load, so the refreshed session's role is used.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign('/dashboard')
     } catch (reason) {
       setError(reason instanceof Error && reason.message === 'session_unavailable'
@@ -94,7 +99,7 @@ function CompleteInvitationContent() {
 
   return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8"><section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12"><Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/kanvise_logo_small_blue.png" alt="" className="h-11 w-11 object-contain" /></Link>
     {loading ? <div className="flex justify-center gap-3 py-16"><Loader2 className="animate-spin"/>Checking invitation…</div>
-      : welcome ? <StudentWelcome firstName={welcome.firstName} tutor={welcome.tutor} onContinue={() => window.location.assign('/dashboard/student')} />
+      : welcome ? <StudentWelcome firstName={welcome.firstName} tutor={welcome.tutor} onContinue={goHome} />
       : !invitation ? <div className="py-6 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mt-3 text-sm leading-6 text-[#625e6e]">{error}</p><Link href={token ? `/invite?token=${encodeURIComponent(token)}` : '/auth/login'} className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#994704] px-6 text-sm font-semibold text-white">{token ? 'Return to invitation' : 'Back to sign in'}</Link></div>
       : isStudent ? <StudentSetPassword email={invitation.email} fullName={fullName} onFullName={setFullName} password={password} onPassword={setPassword} error={error} saving={saving} valid={Boolean(valid)} onSubmit={complete} />
       : <><header className="mb-7 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Complete your account creation</h1><p className="mt-3 text-sm leading-6 text-[#625e6e]">Create your password to join {invitation.school_name}.</p></header>{error && <AuthAlert>{error}</AuthAlert>}<form onSubmit={complete} className="space-y-5"><Field label="Full name" value={fullName} onChange={setFullName}/><PasswordField label="Create password" value={password} onChange={setPassword} visible={showPassword} onToggle={() => setShowPassword(value => !value)}/><p className="-mt-3 text-xs leading-5 text-[#716d78]">{PASSWORD_REQUIREMENTS}</p><PasswordField label="Confirm password" value={confirmation} onChange={setConfirmation} visible={showConfirmation} onToggle={() => setShowConfirmation(value => !value)}/>{confirmation && password !== confirmation && <p className="text-sm text-[#a33a2b]">Passwords do not match.</p>}<button disabled={!valid || saving} className={authPrimaryButtonClass}>{saving ? <><Loader2 className="animate-spin" size={18}/>Completing account…</> : <>Complete account<ArrowRight size={16}/></>}</button></form></>}
