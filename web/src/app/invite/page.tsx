@@ -7,8 +7,9 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
 import { AuthAlert, AuthHeading, authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { inviterFirstName, studentExpiredMessage, studentInvitationLine, studentInvitationTitle, type StudentInviteMetadata } from '@/lib/student-invitation'
 
-type Invitation = { role: 'tutor' | 'student' | 'admin'; email: string; school_name: string; status: string; expires_at: string; metadata?: { programme_name?: string } }
+type Invitation = { role: 'tutor' | 'student' | 'admin'; email: string; school_name: string; status: string; expires_at: string; metadata?: StudentInviteMetadata }
 const INVITATION_TRACE_KEY = 'kanvise.invitation.trace'
 
 function traceInvitation(event: string, details: Record<string, unknown> = {}) {
@@ -87,7 +88,7 @@ function InviteContent() {
       traceInvitation('start response', { status: response.status })
       if (!response.ok || !body?.data?.action_url) {
         if (body?.code === 'INVITATION_RATE_LIMITED') throw new Error('Too many attempts were made. Wait a few minutes and try again.')
-        if (body?.code === 'INVITATION_EXPIRED') throw new Error('This invitation has expired. Ask the person who invited you to send another.')
+        if (body?.code === 'INVITATION_EXPIRED') throw new Error(invitation?.role === 'student' ? studentExpiredMessage(inviterFirstName(invitation.metadata)) : 'This invitation has expired. Ask the person who invited you to send another.')
         throw new Error('We could not start this invitation right now. Try again.')
       }
       const actionUrl = new URL(body.data.action_url)
@@ -141,7 +142,7 @@ function InviteContent() {
         : declined ? <Recovery message="You've declined this invitation." noAction />
         : unavailable && invitation ? <Recovery message={invitationStatusMessage(invitation.status, invitation)} />
         : invitation ? <>
-          <div className="text-center [&_p]:mx-auto"><AuthHeading title={invitationTitle(invitation)} description={<>Continue with <span className="font-medium text-[#302c39]">{invitation.email}</span>.</>}/></div>
+          <div className="text-center [&_p]:mx-auto"><AuthHeading title={invitationTitle(invitation)} description={<>{invitation.role === 'student' ? <>{studentInvitationLine(inviterFirstName(invitation.metadata))}{' '}</> : null}Continue with <span className="font-medium text-[#302c39]">{invitation.email}</span>.</>}/></div>
           <div className="mb-6 rounded-xl border border-[#dedbea] bg-[#faf9ff] p-4 lg:hidden"><p className="font-medium text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</p>{invitation.metadata?.programme_name ? <p className="mt-1 text-sm text-[#625e6e]">{invitation.school_name}</p> : null}<p className="mt-3 text-sm text-[#625e6e]">Joining as {roleLabel(invitation.role)}</p></div>
           {error && <AuthAlert>{error}</AuthAlert>}
           <GoogleAuthButton href={`/api/auth/google?intent=invitation&invitation_token=${encodeURIComponent(token)}`} label="Continue with Google"/><AuthMethodDivider/><button onClick={() => void continueInvitation()} disabled={starting} className={authPrimaryButtonClass}>{starting ? <><Loader2 className="animate-spin" size={18}/>Preparing…</> : <>Continue with email<ArrowRight size={16}/></>}</button>
@@ -157,16 +158,17 @@ function roleLabel(role: Invitation['role']) {
   return role === 'admin' ? 'Team member' : role === 'tutor' ? 'Tutor' : 'Student'
 }
 
-/** AU-07 title for tutors and team members; students keep their own wording until 09 SA-01. */
-function invitationTitle(invitation: Pick<Invitation, 'role' | 'school_name'>) {
-  if (invitation.role === 'student') return 'Accept your invitation'
+/** AU-07 title for tutors and team members; students get the 09 SA-01 wording. */
+function invitationTitle(invitation: Pick<Invitation, 'role' | 'school_name' | 'metadata'>) {
+  if (invitation.role === 'student') return studentInvitationTitle(inviterFirstName(invitation.metadata))
   return invitation.role === 'admin'
     ? `${invitation.school_name} invited you to join the team.`
     : `${invitation.school_name} invited you to teach on Kanvise.`
 }
 
 /** Link problems (AU-07): expired, withdrawn, already accepted. */
-function invitationStatusMessage(status: string, invitation?: Pick<Invitation, 'role' | 'school_name'>) {
+function invitationStatusMessage(status: string, invitation?: Pick<Invitation, 'role' | 'school_name' | 'metadata'>) {
+  if (status === 'expired' && invitation?.role === 'student') return studentExpiredMessage(inviterFirstName(invitation.metadata))
   const staff = Boolean(invitation && invitation.role !== 'student')
   if (status === 'accepted') return staff ? 'This invitation has already been accepted.' : "You've already accepted this invitation. Sign in with the invited account to continue."
   if (status === 'expired') return staff ? `This invite has expired. Ask ${invitation?.school_name} to send a new one.` : 'This invitation has expired. Ask the person who invited you to send another.'

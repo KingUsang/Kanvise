@@ -27,12 +27,13 @@ describe('canonical invitation page', () => {
       school_name: 'Bright Future Tutorials',
       status: 'pending',
       expires_at: '2099-01-01T00:00:00.000Z',
-      metadata: { programme_name: 'WAEC Mathematics' },
+      metadata: { programme_name: 'WAEC Mathematics', invited_by_name: 'Michael Chen' },
     } }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
 
     render(<InvitePage />)
 
-    expect(await screen.findByRole('heading', { name: 'Accept your invitation' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Michael has invited you to Kanvise.' })).toBeInTheDocument()
+    expect(screen.getByText(/You'll see your lessons, homework and what Michael says after each lesson\./)).toBeInTheDocument()
     expect(screen.getAllByText('WAEC Mathematics').length).toBeGreaterThan(0)
     expect(screen.getAllByText('learner@example.com').length).toBeGreaterThan(0)
     expect(screen.queryByText('Independent tutor')).not.toBeInTheDocument()
@@ -87,9 +88,9 @@ describe('tutor and team invitation page (AU-07)', () => {
   })
 
   it('does not offer Decline on a student invitation', async () => {
-    respond({ ...base, role: 'student' })
+    respond({ ...base, role: 'student', metadata: { invited_by_name: 'Michael Chen' } })
     render(<InvitePage />)
-    expect(await screen.findByRole('heading', { name: 'Accept your invitation' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Michael has invited you to Kanvise.' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument()
   })
 
@@ -103,5 +104,22 @@ describe('tutor and team invitation page (AU-07)', () => {
     render(<InvitePage />)
     expect(await screen.findByText(message)).toBeInTheDocument()
     if (status === 'accepted') expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+  })
+})
+
+describe('student invitation page (SA-01)', () => {
+  const respond = (data: Record<string, unknown>) => vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ data }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+  const base = { role: 'student', email: 'casey@example.com', school_name: 'Chen Maths', expires_at: '2099-01-01T00:00:00.000Z', metadata: { invited_by_name: 'Michael Chen' } }
+
+  it('says the invitation has expired and who to ask', async () => {
+    respond({ ...base, status: 'expired' })
+    render(<InvitePage />)
+    expect(await screen.findByText('This invitation has expired. Ask Michael to send a new one.')).toBeInTheDocument()
+  })
+
+  it('falls back to "your tutor" when the invitation has no real inviter name', async () => {
+    respond({ ...base, status: 'expired', metadata: {} })
+    render(<InvitePage />)
+    expect(await screen.findByText('This invitation has expired. Ask your tutor to send a new one.')).toBeInTheDocument()
   })
 })
