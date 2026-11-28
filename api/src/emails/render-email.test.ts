@@ -121,6 +121,11 @@ describe('initial email templates', () => {
     }, logoUrl)).rejects.toThrow('dashboardUrl must be an absolute HTTP(S) URL')
   })
 
+  it('subjects the student invitation with the person who invited them (09 SA-01)', () => {
+    const input = cases.find((item) => item.event === 'student_invitation')!.input
+    expect(emailSubjects.student_invitation(input as never)).toBe('Ada Okafor has invited you to Kanvise')
+  })
+
   it('removes control characters from centrally generated subjects', () => {
     expect(emailSubjects.welcome({ firstName: 'Ada\r\nBcc: attacker@example.com', dashboardUrl: 'https://kanvise.com' }))
       .toBe('Welcome to Kanvise, Ada Bcc: attacker@example.com')

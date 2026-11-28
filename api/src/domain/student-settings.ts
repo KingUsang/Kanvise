@@ -1,3 +1,5 @@
+import { isTimezone } from '../lib/account-settings'
+
 export function validateStudentProfileUpdate(body: Record<string, unknown>) {
   const errors: string[] = []
   const updates: Record<string, string | null> = {}
@@ -12,6 +14,11 @@ export function validateStudentProfileUpdate(body: Record<string, unknown>) {
     const value = typeof body.bio === 'string' ? body.bio.trim() : ''
     if (value.length > 500) errors.push('Bio cannot exceed 500 characters')
     else updates.bio = value || null
+  }
+  if (body.timezone !== undefined) {
+    const value = typeof body.timezone === 'string' ? body.timezone.trim() : ''
+    if (value && !isTimezone(value)) errors.push('Choose a timezone from the list')
+    else updates.timezone = value || null
   }
   return { errors, updates }
 }

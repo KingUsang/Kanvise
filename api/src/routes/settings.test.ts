@@ -146,6 +146,18 @@ describe('settings API', () => {
       expect(taken).toEqual({ status: fresh.status, body: fresh.body })
     })
 
+    it('lets a student change their own email: same answer for a taken address, notice to the old address, link back to Me', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'm-2', role: 'learner' }
+      const fresh = await request('/email-change', { method: 'POST', body })
+      expect(fresh).toMatchObject({ status: 200, body: { data: { requested: true } } })
+      expect(mocks.updateUser).toHaveBeenCalledWith({ email: 'new@example.com' }, { emailRedirectTo: 'https://app.example.com/dashboard/student/me?email=confirmed' })
+      expect(mocks.notice).toHaveBeenCalledWith(expect.objectContaining({ oldEmail: 'old@example.com' }))
+      mocks.updateUser.mockResolvedValue({ data: {}, error: { code: 'email_exists', message: 'already been registered' } })
+      const taken = await request('/email-change', { method: 'POST', body: { ...body, new_email: 'taken@example.com' } })
+      expect(taken).toEqual({ status: fresh.status, body: fresh.body })
+      expect(mocks.notice).toHaveBeenCalledTimes(2)
+    })
+
     it('refuses the current address and a malformed one', async () => {
       expect((await request('/email-change', { method: 'POST', body: { ...body, new_email: 'OLD@example.com' } })).body.code).toBe('SAME_EMAIL')
       expect((await request('/email-change', { method: 'POST', body: { ...body, new_email: 'nope' } })).status).toBe(400)

@@ -10,4 +10,9 @@ describe('student profile updates', () => {
     const result = validateStudentProfileUpdate({ last_name: ' ', bio: 'x'.repeat(501) })
     expect(result.errors).toHaveLength(2)
   })
+  it('accepts a real timezone, clears an empty one and rejects an unknown one', () => {
+    expect(validateStudentProfileUpdate({ timezone: 'Africa/Lagos' }).updates).toEqual({ timezone: 'Africa/Lagos' })
+    expect(validateStudentProfileUpdate({ timezone: '' }).updates).toEqual({ timezone: null })
+    expect(validateStudentProfileUpdate({ timezone: 'Mars/Base' }).errors).toHaveLength(1)
+  })
 })

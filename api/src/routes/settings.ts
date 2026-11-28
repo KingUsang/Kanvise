@@ -31,6 +31,8 @@ export const settingsRouter = new Hono<{ Variables: TenantVariables }>()
 settingsRouter.use('*', jwtVerificationMiddleware, profileResolutionMiddleware, accountContextMiddleware)
 
 const staff = requireMembershipRole('admin', 'tutor')
+// Students change their own email from Me (09 SA-10) the same way (06 STU-07).
+const anyone = requireMembershipRole('admin', 'tutor', 'learner')
 const adminOnly = requireMembershipRole('admin')
 const db = supabase as any
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -142,8 +144,9 @@ function isEmailTaken(error: { code?: string; message?: string; status?: number 
  * until the new one is confirmed. Needs "Secure email change" off in Supabase
  * (supabase/config.toml), so the old address gets only Kanvise's own notice.
  */
-settingsRouter.post('/email-change', staff, async (c) => {
+settingsRouter.post('/email-change', anyone, async (c) => {
   const user = c.get('user')
+  const isStudent = (c.get('account') as AccountContext).role === 'learner'
   const parsed = emailChangeSchema.safeParse(await c.req.json().catch(() => null))
   if (!parsed.success) return c.json({ error: 'Enter a valid email address.', code: 'VALIDATION_ERROR' }, 400)
   const profile = await db.from('user_profiles').select('email').eq('id', user.id).maybeSingle()
@@ -168,7 +171,7 @@ settingsRouter.post('/email-change', staff, async (c) => {
     const frontend = (process.env.FRONTEND_URL || '').replace(/\/$/, '')
     const changed = await person.auth.updateUser(
       { email: parsed.data.new_email },
-      { emailRedirectTo: `${frontend}/dashboard/settings?section=security&email=confirmed` },
+      { emailRedirectTo: isStudent ? `${frontend}/dashboard/student/me?email=confirmed` : `${frontend}/dashboard/settings?section=security&email=confirmed` },
     )
     if (changed.error && !isEmailTaken(changed.error)) {
       console.error('settings.email_change_failed', { code: changed.error.code })
