@@ -151,7 +151,7 @@ export function AccountSwitcher({ compact = false, onlyWithSeveral = false }: { 
 
   return (
     <div className="relative">
-      <button type="button" aria-label="Choose tutoring account" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(value => !value)} className={`flex min-h-10 max-w-64 items-center gap-2 rounded-xl border border-[#ded9d4] bg-white px-3 text-left text-sm text-[#2e2877] hover:bg-[#f8f6f3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e2877] ${compact ? 'max-w-48' : ''}`}>
+      <button type="button" aria-label="Choose tutoring account" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(value => !value)} className={`flex min-h-11 max-w-64 items-center gap-2 rounded-xl border border-[#ded9d4] bg-white px-3 text-left text-sm text-[#2e2877] hover:bg-[#f8f6f3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e2877] ${compact ? 'max-w-48' : ''}`}>
         {isLoading ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : null}
         <span className="min-w-0 flex-1 truncate font-semibold">{currentName}</span><ChevronDown size={16} aria-hidden="true" />
       </button>

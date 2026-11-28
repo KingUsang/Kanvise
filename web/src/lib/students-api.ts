@@ -87,12 +87,11 @@ export function studentProfileNotYours(error: unknown) {
 }
 
 /**
- * Add-student success text. When the person already existed (created is false) and an
- * invitation went out, they already use Kanvise and must accept it. The API does not
- * return needs_acceptance, so this relies on created being false.
+ * Add-student success text. When the API says the person already uses Kanvise
+ * (needs_acceptance) and an invitation went out, they must accept it.
  */
-export function addStudentSuccessMessage(result: { invited: boolean; created?: boolean }, firstName: string) {
-  if (result.created === false && result.invited) return `${firstName.trim() || 'This person'} already uses Kanvise. We've sent an invitation they can accept.`
+export function addStudentSuccessMessage(result: { invited: boolean; needs_acceptance?: boolean }, firstName: string) {
+  if (result.needs_acceptance === true && result.invited) return `${firstName.trim() || 'This person'} already uses Kanvise. We've sent an invitation they can accept.`
   return 'Student added.'
 }
 
@@ -129,7 +128,7 @@ function payload(values: Partial<StudentFormValues>) {
 }
 
 export async function createStudent(values: StudentFormValues) {
-  return (await send<{ data: { id: string; invited: boolean; created?: boolean } }>('', "We couldn't add this student. Try again.", json('POST', payload(values)))).data
+  return (await send<{ data: { id: string; invited: boolean; created?: boolean; needs_acceptance?: boolean } }>('', "We couldn't add this student. Try again.", json('POST', payload(values)))).data
 }
 
 export async function updateStudent(id: string, values: Partial<Pick<StudentFormValues, 'first_name' | 'last_name' | 'email' | 'phone' | 'timezone'>> & { goal?: string | null }) {

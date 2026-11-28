@@ -503,7 +503,7 @@ async function saveDetails(accountId: string, studentId: string, patch: Record<s
   if (error) throw error
 }
 
-type Created = { id: string; created: boolean; invited: boolean; invitation_failed: boolean }
+type Created = { id: string; created: boolean; invited: boolean; invitation_failed: boolean; needs_acceptance: boolean }
 
 /**
  * Add one student: a profile (new, or the person's existing one when the email
@@ -576,7 +576,7 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
       invitationFailed = true
     }
   }
-  return { id, created, invited, invitation_failed: invitationFailed }
+  return { id, created, invited, invitation_failed: invitationFailed, needs_acceptance: needsAcceptance }
 }
 
 const createBodySchema = z.object({

@@ -197,7 +197,7 @@ describe('student roster API', () => {
       mocks.rows.user_profiles = () => []
       const { status, body } = await request(base, { method: 'POST', body: { first_name: 'Sam', last_name: 'Ng', email: 'Sam@Example.com', course_id: COURSE_ID, timezone: 'Europe/London' } })
       expect(status).toBe(201)
-      expect(body.data).toMatchObject({ id: STUDENT_C, created: true, invited: true })
+      expect(body.data).toMatchObject({ id: STUDENT_C, created: true, invited: true, needs_acceptance: false })
       expect(mocks.rpc).toHaveBeenCalledWith('import_roster_students', expect.objectContaining({
         p_school_id: 'account-1',
         p_rows: [expect.objectContaining({ email: 'sam@example.com', programme_id: COURSE_ID })],
@@ -644,7 +644,7 @@ describe('student roster API', () => {
       mocks.rpc.mockResolvedValue({ data: [{ row: 1, ok: true, student_profile_id: WAITING, created: false, enrolled: false, pending: true, needs_acceptance: true, onboarding_status: 'active' }], error: null })
       const { status, body } = await request(base, { method: 'POST', body: { first_name: 'Wendy', last_name: 'Typed', email: 'wendy@example.com', course_id: COURSE_ID } })
       expect(status).toBe(201)
-      expect(body.data).toEqual({ id: WAITING, created: false, invited: true, invitation_failed: false })
+      expect(body.data).toEqual({ id: WAITING, created: false, invited: true, invitation_failed: false, needs_acceptance: true })
       expect(mocks.invitation).toHaveBeenCalledWith(expect.objectContaining({ role: 'student', email: 'wendy@example.com', studentProfileId: WAITING, schoolId: 'account-1' }))
       expect(mocks.email).toHaveBeenCalledTimes(1)
       expect(wrote('enrolments', 'insert')).toHaveLength(0)
@@ -654,6 +654,7 @@ describe('student roster API', () => {
       mocks.rpc.mockResolvedValue({ data: [{ row: 1, ok: true, student_profile_id: WAITING, created: false, enrolled: true, pending: false, onboarding_status: 'active' }], error: null })
       const { body } = await request(base, { method: 'POST', body: { first_name: 'Wendy', last_name: 'Typed', email: 'wendy@example.com' } })
       expect(body.data.invited).toBe(false)
+      expect(body.data.needs_acceptance).toBe(false)
       expect(mocks.invitation).not.toHaveBeenCalled()
     })
 

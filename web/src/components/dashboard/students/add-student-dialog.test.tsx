@@ -103,11 +103,19 @@ describe('Add student: One student (STU-03)', () => {
   })
 
   it('says a person who already uses Kanvise was sent an invitation they can accept', async () => {
-    mocks.createStudent.mockResolvedValue({ id: 's-10', invited: true, created: false })
+    mocks.createStudent.mockResolvedValue({ id: 's-10', invited: true, created: false, needs_acceptance: true })
     setup()
     fireEvent.change(field('First name (optional)'), { target: { value: 'Casey' } })
     fireEvent.click(screen.getAllByRole('button', { name: 'Add student' }).at(-1) as HTMLElement)
     await waitFor(() => expect(mocks.success).toHaveBeenCalledWith("Casey already uses Kanvise. We've sent an invitation they can accept."))
+  })
+
+  it('does not say "already uses Kanvise" when the API does not report needs_acceptance', async () => {
+    mocks.createStudent.mockResolvedValue({ id: 's-11', invited: true, created: false, needs_acceptance: false })
+    setup()
+    fireEvent.change(field('First name (optional)'), { target: { value: 'Casey' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add student' }).at(-1) as HTMLElement)
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Student added.'))
   })
 
   it('names the duplicate for an independent tutor and links to their page', async () => {
