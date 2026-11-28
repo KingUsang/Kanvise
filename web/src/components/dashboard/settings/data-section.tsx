@@ -124,10 +124,11 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
       size="lg"
       title={`Delete ${first}'s data`}
       subtitle="This can't be undone."
-      footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button variant="danger" pending={pending} disabled={!matches || !preview} onClick={() => void remove()}>Delete data</Button></>}
+      footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button variant="danger" pending={pending} disabled={!matches || !preview || Boolean(preview.blocked)} onClick={() => void remove()}>Delete data</Button></>}
     >
       <div className="space-y-4 text-sm">
         {failure ? <Alert>{failure}</Alert> : null}
+        {preview?.blocked ? <Alert>{first} is also a student in another account, so their data can&apos;t be deleted from here. Remove them from your students instead.</Alert> : null}
         {loadFailed ? <Alert>We couldn&apos;t load what would be deleted. Close this and try again.</Alert> : null}
         <section aria-labelledby="deleted-heading">
           <h3 id="deleted-heading" className="font-semibold">Deleted straight away</h3>

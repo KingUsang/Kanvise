@@ -44,7 +44,7 @@ function builder(table: string) {
     then: (resolve: (v: any) => void, reject: (e: unknown) => void) => Promise.resolve(result()).then(resolve, reject),
     maybeSingle: async () => { const data = result().data as any; return { data: Array.isArray(data) ? data[0] ?? null : data, error: null } },
   }
-  for (const method of ['select', 'eq', 'or', 'order', 'limit', 'insert', 'update']) {
+  for (const method of ['select', 'eq', 'neq', 'in', 'or', 'order', 'limit', 'insert', 'update']) {
     value[method] = (...args: unknown[]) => { record.calls.push({ method, args }); return value }
   }
   return value
@@ -180,6 +180,16 @@ describe('settings API', () => {
       const preview = await request(`/data/students/${STUDENT}/preview`)
       expect(preview.body.data.student.name).toBe('Casey Lee')
       expect(preview.body.data.counts).toMatchObject({ notes: 3, homework: 3 })
+    })
+
+    it('tells the preview when the student belongs to another account', async () => {
+      expect((await request(`/data/students/${STUDENT}/preview`)).body.data.blocked).toBeNull()
+      mocks.rows.account_memberships = () => [{ id: 'other' }]
+      const preview = await request(`/data/students/${STUDENT}/preview`)
+      expect(preview.body.data.blocked).toBe('other_accounts')
+      const calls = mocks.recorded.filter((entry) => entry.table === 'account_memberships').flatMap((entry) => entry.calls)
+      expect(calls).toContainEqual({ method: 'neq', args: ['school_id', 'account-1'] })
+      expect(calls).toContainEqual({ method: 'in', args: ['status', ['active', 'suspended']] })
     })
 
     it('needs the student\'s name typed before it deletes anything', async () => {

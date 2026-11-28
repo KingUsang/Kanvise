@@ -1,7 +1,7 @@
 -- Account settings and student data deletion (12 CFG-L, CFG-A, CFG-D; 06 STU-11). Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(20);
+SELECT plan(25);
 
 INSERT INTO public.schools (id, name, slug, account_type)
 VALUES ('00000000-0000-4000-8000-0000000e5a01', 'Settings test academy', 'settings-test-academy', 'centre');
@@ -43,6 +43,14 @@ SELECT is((public.erase_student_data('00000000-0000-4000-8000-0000000e5a01', '00
   '00000000-0000-4000-8000-0000000e5a10') ->> 'blocked'), 'other_accounts', 'a student active in another account is not erased');
 SELECT is((SELECT count(*)::int FROM public.student_notes WHERE student_id = '00000000-0000-4000-8000-0000000e5a20'), 2, 'blocked erasure deletes nothing');
 SELECT is((SELECT first_name FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000e5a20'), 'Casey', 'blocked erasure leaves the profile');
+-- A student paused in another account is not erased either.
+UPDATE public.account_memberships SET status = 'suspended', revoked_at = now()
+WHERE person_id = '00000000-0000-4000-8000-0000000e5a20' AND school_id = '00000000-0000-4000-8000-0000000e5a03';
+SELECT is((public.erase_student_data('00000000-0000-4000-8000-0000000e5a01', '00000000-0000-4000-8000-0000000e5a20',
+  '00000000-0000-4000-8000-0000000e5a10') ->> 'blocked'), 'other_accounts', 'a student paused in another account is not erased');
+-- Centre memberships of another account survive an erasure here.
+INSERT INTO public.student_centre_memberships (student_id, school_id, source)
+VALUES ('00000000-0000-4000-8000-0000000e5a20', '00000000-0000-4000-8000-0000000e5a03', 'manual');
 UPDATE public.account_memberships SET status = 'revoked', revoked_at = now()
 WHERE person_id = '00000000-0000-4000-8000-0000000e5a20' AND school_id = '00000000-0000-4000-8000-0000000e5a03';
 -- A leftover row in the second account is kept when the first account erases.
@@ -51,6 +59,7 @@ SELECT is((public.erase_student_data('00000000-0000-4000-8000-0000000e5a01', '00
 SELECT is((SELECT count(*)::int FROM public.student_notes WHERE student_id = '00000000-0000-4000-8000-0000000e5a20' AND school_id = '00000000-0000-4000-8000-0000000e5a01'), 0, 'notes are deleted');
 SELECT is((SELECT count(*)::int FROM public.student_notes WHERE student_id = '00000000-0000-4000-8000-0000000e5a20' AND school_id = '00000000-0000-4000-8000-0000000e5a03'), 1, 'notes held by another account are kept');
 SELECT is((SELECT count(*)::int FROM public.student_details WHERE student_id = '00000000-0000-4000-8000-0000000e5a20'), 0, 'details are deleted');
+SELECT is((SELECT status FROM public.student_centre_memberships WHERE student_id = '00000000-0000-4000-8000-0000000e5a20' AND school_id = '00000000-0000-4000-8000-0000000e5a03'), 'active', 'a centre membership of another account is kept');
 SELECT results_eq($$
   SELECT first_name, last_name, phone, supabase_auth_id, school_id FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000e5a20'
 $$, $$ VALUES ('Deleted'::text, 'student'::text, NULL::text, NULL::uuid, NULL::uuid) $$, 'the profile is blanked and shows as Deleted student');
@@ -66,6 +75,15 @@ UPDATE auth.users SET email = 'Set-Sync-New@example.invalid' WHERE id = '0000000
 SELECT is((SELECT email FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000e5a30'), 'set-sync-new@example.invalid', 'a confirmed email change reaches the profile');
 UPDATE auth.users SET email = 'set-sync-third@example.invalid' WHERE id = '00000000-0000-4000-8000-0000000e5a31';
 SELECT is((SELECT email FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000e5a30'), 'set-sync-third@example.invalid', 'a second change reaches the profile too');
+
+-- An address already held by another profile does not fail the auth change.
+INSERT INTO public.user_profiles (id, school_id, role, kanvise_user_id, first_name, last_name, email)
+VALUES ('00000000-0000-4000-8000-0000000e5a40', '00000000-0000-4000-8000-0000000e5a01', 'student', 'SET-TAKEN', 'Tia', 'Taken', 'set-taken@example.invalid');
+SELECT lives_ok($$
+  UPDATE auth.users SET email = 'Set-Taken@example.invalid' WHERE id = '00000000-0000-4000-8000-0000000e5a31'
+$$, 'an email change to an address a roster profile holds still commits');
+SELECT is((SELECT email FROM auth.users WHERE id = '00000000-0000-4000-8000-0000000e5a31'), 'Set-Taken@example.invalid', 'the sign-in email changed');
+SELECT is((SELECT email FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000e5a30'), 'set-sync-third@example.invalid', 'the profile keeps its old address');
 
 SELECT * FROM finish();
 ROLLBACK;

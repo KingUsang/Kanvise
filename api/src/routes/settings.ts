@@ -267,7 +267,11 @@ settingsRouter.get('/data/students/:id/preview', adminOnly, async (c) => {
     for (const entry of STUDENT_TABLES) {
       counts[entry.label] = await countRows(entry.table, entry.column, student.id, account.id)
     }
-    return c.json({ data: { student: { id: student.id, name: nameOf(student) }, counts } })
+    // The same rule erase_student_data applies, so the dialog can say so before anything is typed.
+    const { data: elsewhere, error: elsewhereError } = await db.from('account_memberships')
+      .select('id').eq('person_id', student.id).neq('school_id', account.id).in('status', ['active', 'suspended']).limit(1)
+    if (elsewhereError) throw elsewhereError
+    return c.json({ data: { student: { id: student.id, name: nameOf(student) }, counts, blocked: (elsewhere || []).length > 0 ? 'other_accounts' : null } })
   } catch (error) {
     return unavailable(c, error, 'student_preview')
   }

@@ -60,7 +60,8 @@ GRANT ALL ON public.student_data_deletions TO service_role;
 -- row stays so attendance and other group records keep working, and shows as
 -- "Deleted student". Tables that a later release drops are skipped. A student
 -- can belong to more than one account, and the sign-in and profile are shared,
--- so the function does nothing when the student is active in another account
+-- so the function does nothing when the student is active or paused (suspended) in another
+-- account (an account_memberships row has no invited status)
 -- ('blocked' = 'other_accounts'). Tables that carry school_id are only cleared
 -- for p_school_id.
 CREATE OR REPLACE FUNCTION public.erase_student_data(
@@ -115,7 +116,7 @@ BEGIN
     FROM public.account_memberships AS membership
     WHERE membership.person_id = p_student_id
       AND membership.school_id <> p_school_id
-      AND membership.status = 'active'
+      AND membership.status IN ('active', 'suspended')
   ) THEN
     RETURN pg_catalog.jsonb_build_object('found', true, 'blocked', 'other_accounts');
   END IF;
@@ -124,10 +125,10 @@ BEGIN
     IF pg_catalog.to_regclass('public.' || pg_catalog.quote_ident(owned[i][1])) IS NOT NULL THEN
       SELECT EXISTS (
         SELECT 1
-        FROM information_schema.columns AS col
-        WHERE col.table_schema = 'public'
-          AND col.table_name = owned[i][1]
-          AND col.column_name = 'school_id'
+        FROM pg_catalog.pg_attribute AS col
+        WHERE col.attrelid = pg_catalog.to_regclass('public.' || pg_catalog.quote_ident(owned[i][1]))
+          AND col.attname = 'school_id'
+          AND NOT col.attisdropped
       ) INTO scoped;
       IF scoped THEN
         EXECUTE pg_catalog.format('DELETE FROM public.%I WHERE %I = $1 AND school_id = $2', owned[i][1], owned[i][2])
@@ -146,6 +147,7 @@ BEGIN
       revoked_at = pg_catalog.now(),
       updated_at = pg_catalog.now()
   WHERE student_id = p_student_id
+    AND school_id = p_school_id
     AND status = 'active';
 
   UPDATE public.account_memberships
@@ -198,11 +200,18 @@ AS $$
 BEGIN
   IF NEW.email IS NOT NULL
      AND NEW.email IS DISTINCT FROM OLD.email THEN
-    UPDATE public.user_profiles
-    SET email = pg_catalog.lower(NEW.email),
-        updated_at = pg_catalog.now()
-    WHERE supabase_auth_id = NEW.id
-      AND email IS DISTINCT FROM pg_catalog.lower(NEW.email);
+    BEGIN
+      UPDATE public.user_profiles
+      SET email = pg_catalog.lower(NEW.email),
+          updated_at = pg_catalog.now()
+      WHERE supabase_auth_id = NEW.id
+        AND email IS DISTINCT FROM pg_catalog.lower(NEW.email);
+    EXCEPTION WHEN unique_violation THEN
+      -- Another profile (for example a roster student with no sign-in) holds
+      -- this address. The sign-in change still goes through; the profile keeps
+      -- its old address instead of failing the confirmation.
+      RAISE WARNING 'sync_profile_email_from_auth: profile email not updated for auth user %', NEW.id;
+    END;
   END IF;
   RETURN NEW;
 END;
