@@ -26,7 +26,7 @@ What was removed, and where:
 | `/invite` for a person who must sign in | A line about keeping an existing sign-in and the account switcher | "Accept to join {agency}." or "Accept to see your lessons with {tutor}." |
 | Settings, delete a student's data | "is also a student in another account" | "{Name}'s data can't be deleted from here. Remove them from your students instead." |
 | API, inviter responses | `needs_acceptance`, and `created` that depended on the profile | `{ id, created: true, invited, invitation_failed }` for everyone; no `needs_acceptance` anywhere |
-| API, invitation preview | `has_account` | `sign_in_required`, returned only for a valid token that was sent to the invited email |
+| API, invitation preview | the old preview field | `sign_in_required`, returned only for a valid token that was sent to the invited email |
 | Design preview ids | `au-07-existing-*`, `au-07-signed-out-has-account` | `au-07-signed-in-*`, `au-07-signed-out-sign-in` |
 
 What the invited person's own page may adapt: Sign in to accept (signed out and a sign-in is needed), Accept and Decline (signed in as the invited email), "This invitation is for a different email" with Sign out and continue, and the role conflict message ("You're already a student of {agency}. Ask them to use another email for teaching."). The conflict message is shown only on the person's own link and names the agency that invited them, not any other account. There is no "start your own account" option on any invitation screen. The invitation page never offers starting an account.
@@ -50,6 +50,7 @@ Bobbin captures are 1440, 834 and 390 px; Kanvise shots are 1280, 768 and 360 px
 | withdrawn | `au-07-withdrawn` (`invite-withdrawn`) | States that the invite was withdrawn. | Bobbin adds "Ask {agency} if you still need to join them." Kanvise shows the "Invitation unavailable" card with a Sign in button. Existing Kanvise recovery screen. |
 | already-accepted | `au-07-already-accepted` (`invite-already-accepted`) | Says it was accepted and offers the way in (Go to sign in / Sign in). | Bobbin says "You've already joined {agency}" in the heading, with the photo panel. Kanvise uses its "Invitation unavailable" heading. Existing recovery screen. |
 | invalid-link | not previewed; shot from the real page with the preview answered 404: `tutor-au-07-invalid-link` (`invite-invalid-link`) | Says the link cannot be used and what to do (check the full link, ask for another). | Bobbin's heading is "Invalid link" and the text says the link is missing part of its address. Kanvise uses the "Invitation unavailable" heading and a Sign in button. |
+| (none; Kanvise only) | `au-07-suspended`, `au-07-agency-unavailable`, `au-07-profile-not-ready`, `au-07-link-gone` (tutor and student, 360, 768, 1280 px; no side-by-side because Bobbin has no matching state) | Same narrow card as the other link problems. | Bobbin's atlas has no state for a suspended membership, a switched-off agency or a profile that is not ready, and it shows withdrawn for a link that is gone. Kanvise gives each its own plain sentence (the API's wording) and no "Try again", because trying again cannot help. `au-07-link-gone` says only "This invitation is no longer available. Ask the person who invited you to check it." because the link may have been accepted by someone else, declined or withdrawn. |
 
 Possible follow-up for the auth work, not done here: Bobbin's link-problem screens give each state its own heading and a next step (declined, withdrawn). Kanvise shows one shared card. The wording is left as the product already had it.
 
@@ -62,7 +63,7 @@ Possible follow-up for the auth work, not done here: Bobbin's link-problem scree
 | New person on `/invite` at 360 | The quiet Decline link is 53x20 px. | Left. It is the existing text link of the page, unchanged by this work. The primary buttons are 48 px. |
 | Import check cards at 360 | A long email breaks inside the word next to the status chip. | Left. The card must never scroll sideways, so the email may break anywhere. The full email is still readable. |
 | Conflict state | The error box shows a focus ring and Accept stays visible but disabled. | Left. The alert takes focus so a screen reader reads it. Accept is disabled because the person cannot take a second role; Decline still works. |
-| Waiting person in Students | Looks the same as any invited person ("Invited" and a date). | By design: every invited student looks the same to the inviter, whether or not the person has a sign-in. The row shows only the name and email this account typed. |
+| Waiting person in Students | Looks the same as any invited person ("Invited" and a date). With invitations switched off at import, a person who must accept is listed as Invited with no date, like a new person added the same way (a record that is never emailed holds the place). | By design: every invited student looks the same to the inviter, whether or not the person has a sign-in. The row shows only the name and email this account typed. |
 | Tap targets in the shots | Skip link 32x24 px, the "All" tab 42x44 px, the two radio buttons in the import dialog 20 px. | Not from this change. The skip link is hidden until focused, the tab and radios come from step 3 and the shared form controls. Left. |
 | Missing network file | The browser console shows a 404 for `/_vercel/insights/script.js` on every page. | Not from this change. The analytics script only exists on Vercel. |
 
@@ -81,6 +82,17 @@ All 26 pages loaded at 1280 px (and the 360 px audit run also watched the consol
 | Spec lines kept | "{agency} invited you to teach on Kanvise." (AU-07), "{agency} invited you to join the team." (TM-11), "{Tutor} has invited you to Kanvise." (SA-01), "Didn't expect this? Decline, or ignore this page. Nothing changes unless you answer." |
 | Conflict | Both messages say what to do next. |
 | Em dashes | None. |
+
+## Known differences that are not fixed
+
+These come from the review of this change. Each is a choice the owner has not made yet, and each is listed as an owner question in the pull request summary (the question numbers below are the ones used there).
+
+| Area | What an inviter can still notice | Why it was left |
+| --- | --- | --- |
+| Edit a student | For a student who joined another account and whose profile belongs there, an edit of name, phone or timezone answers 200 and saves nothing, and the goal still saves. For a student this account owns, the same edit saves. | Locking name, phone and timezone for every joined student is the consistent answer, but it removes an edit admins have today. Owner question 10. |
+| Settings, delete a student's data | The delete is blocked (with neutral text) only for a person who belongs to other accounts. | Blocking it for every joined student removes the feature. Owner question 11. |
+| Add a student who has no sign-in yet and was added by another account | The second account is attached at once and sees the typed name, phone and timezone of the first. | Existing behaviour of `import_roster_students`, older than this change. Pull request, "Known, not fixed". |
+| Add student with an email whose profile is inactive, or a staff profile that has not joined | 503 instead of 201. | Existing `NOT_ELIGIBLE` path. Owner question 7. |
 
 ## Known differences from Bobbin (other screens)
 

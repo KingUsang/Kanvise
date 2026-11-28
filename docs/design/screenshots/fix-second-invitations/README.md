@@ -21,6 +21,7 @@ State ids are listed in `web/src/app/design-preview/invite/page.tsx`. The previe
 | `au-07-wrong-account` | Signed in as someone else: Sign out and continue | tutor, admin, student |
 | `au-07-accepting`, `au-07-accept-error`, `au-07-conflict` | Busy, retry line, role conflict | tutor |
 | `au-07-declined`, `au-07-expired`, `au-07-withdrawn`, `au-07-already-accepted` | Link problems (expired also as student) | tutor (student for expired) |
+| `au-07-suspended`, `au-07-agency-unavailable`, `au-07-profile-not-ready`, `au-07-link-gone` | Accept failures that trying again cannot fix, each with its own sentence and no Try again | tutor, student |
 | `sh-07-two-accounts` | Account switcher open with two accounts | admin, tutor, student |
 | `stu-01-waiting` | Students list with students who have not accepted yet (Invited) | admin, independent |
 | `stu-04-check-phone` | Import check: cards below 640 px, table from 640 px | admin, independent |
