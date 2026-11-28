@@ -172,6 +172,8 @@ describe('student roster API', () => {
       ['PUT', `/${STUDENT_A}/recording-access`, { allowed: false }],
       ['POST', `/${STUDENT_C}/resend-invite`, undefined],
       ['DELETE', `/${STUDENT_A}`, undefined],
+      ['POST', `/${STUDENT_A}/courses`, { course_id: COURSE_ID }],
+      ['DELETE', `/${STUDENT_A}/courses/${COURSE_ID}`, undefined],
     ])('refuses a tutor on %s %s', async (method, path, body) => {
       mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor' }
       const result = await request(path, { method, body })
@@ -239,14 +241,14 @@ describe('student roster API', () => {
     it('reports a duplicate email with the student to open', async () => {
       const { status, body } = await request(base, { method: 'POST', body: { first_name: 'Casey', last_name: 'Davis', email: 'CASEY@example.com' } })
       expect(status).toBe(409)
-      expect(body).toMatchObject({ code: 'DUPLICATE_STUDENT', data: { student_id: STUDENT_A, name: 'Casey Davis' } })
+      expect(body).toMatchObject({ code: 'DUPLICATE_STUDENT', details: { student_id: STUDENT_A, name: 'Casey Davis' } })
       expect(mocks.rpc).not.toHaveBeenCalled()
     })
 
     it('treats the same full name with no email as a duplicate', async () => {
       const { status, body } = await request(base, { method: 'POST', body: { first_name: 'alex', last_name: 'OKORO' } })
       expect(status).toBe(409)
-      expect(body.data.student_id).toBe(STUDENT_B)
+      expect(body.details.student_id).toBe(STUDENT_B)
     })
 
     it('refuses a course that is not in the account', async () => {
@@ -394,6 +396,47 @@ describe('student roster API', () => {
       const { status } = await request(`/${STUDENT_A}`, { method: 'DELETE' })
       expect(status).toBe(200)
       expect(wrote('student_centre_memberships', 'update')[0].args[0]).toMatchObject({ status: 'revoked' })
+    })
+  })
+
+
+  describe('Courses card (STU-05)', () => {
+    it('puts a joined student on a course straight away', async () => {
+      const { status } = await request(`/${STUDENT_A}/courses`, { method: 'POST', body: { course_id: COURSE_ID } })
+      expect(status).toBe(201)
+      expect(wrote('enrolments', 'insert')[0].args[0]).toMatchObject({ student_id: STUDENT_A, programme_id: COURSE_ID, school_id: 'account-1' })
+      expect(wrote('pending_student_enrolments', 'upsert')).toHaveLength(0)
+    })
+
+    it('makes an invited student wait until they accept', async () => {
+      await request(`/${STUDENT_C}/courses`, { method: 'POST', body: { course_id: COURSE_ID } })
+      expect(wrote('pending_student_enrolments', 'upsert')[0].args[0]).toMatchObject({ student_profile_id: STUDENT_C, programme_id: COURSE_ID })
+      expect(wrote('enrolments', 'insert')).toHaveLength(0)
+    })
+
+    it('does nothing twice when the student is already on the course', async () => {
+      mocks.rows.enrolments = () => [{ student_id: STUDENT_A, programme_id: COURSE_ID, sub_programme_id: null, course_id: null, programmes: { id: COURSE_ID, name: 'Algebra 1' }, sub_programmes: null, courses: null }]
+      const { status } = await request(`/${STUDENT_A}/courses`, { method: 'POST', body: { course_id: COURSE_ID } })
+      expect(status).toBe(201)
+      expect(wrote('enrolments', 'insert')).toHaveLength(0)
+    })
+
+    it('refuses a course from another account', async () => {
+      mocks.rows.programmes = () => []
+      expect((await request(`/${STUDENT_A}/courses`, { method: 'POST', body: { course_id: COURSE_ID } })).status).toBe(400)
+    })
+
+    it('takes a student off a course and keeps the student', async () => {
+      const { status } = await request(`/${STUDENT_A}/courses/${COURSE_ID}`, { method: 'DELETE' })
+      expect(status).toBe(200)
+      expect(wrote('enrolments', 'delete')).toHaveLength(1)
+      expect(wrote('user_profiles', 'update')).toHaveLength(0)
+    })
+
+    it('shows a pending course on an invited student', async () => {
+      mocks.rows.pending_student_enrolments = () => [{ student_profile_id: STUDENT_C, programme_id: COURSE_ID, programmes: { id: COURSE_ID, name: 'Algebra 1' } }]
+      const { body } = await request(base)
+      expect(body.data.find((row: any) => row.id === STUDENT_C).courses).toEqual([{ id: COURSE_ID, name: 'Algebra 1' }])
     })
   })
 

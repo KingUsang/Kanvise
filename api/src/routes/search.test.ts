@@ -117,7 +117,7 @@ describe('GET /search', () => {
     expect(body.data.groups.map((group: any) => group.label)).toEqual(['Students', 'Tutors', 'Courses', 'Lessons'])
     const results = body.data.groups.flatMap((group: any) => group.results)
     expect(results.map((result: any) => result.href)).toEqual([
-      '/dashboard/students', '/dashboard/tutors', '/dashboard/classes/course-1', '/dashboard/schedule/lesson-1',
+      '/dashboard/students/student-1', '/dashboard/tutors', '/dashboard/classes/course-1', '/dashboard/schedule/lesson-1',
     ])
     expect(results[0]).toMatchObject({ name: 'Ada Lovelace', detail: 'No email' })
     expect(results[3]).toMatchObject({ status: 'planned' })
@@ -153,7 +153,7 @@ describe('GET /search', () => {
     const { body } = await search('Ada')
     expect(body.data.groups.map((group: any) => group.type)).toEqual(['student', 'course', 'lesson'])
     expect(body.data.groups[0].results).toEqual([
-      { id: 'student-1', type: 'student', name: 'Ada Lovelace', detail: 'No email', href: '/dashboard/students' },
+      { id: 'student-1', type: 'student', name: 'Ada Lovelace', detail: 'No email', href: '/dashboard/students/student-1' },
     ])
     // Enrolments come from the tutor's own subjects, their Course and sub-programme.
     const [enrolments] = calls('enrolments')

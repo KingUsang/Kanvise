@@ -180,6 +180,19 @@ async function loadCourseLinks(accountId: string, ids: string[]) {
     courses.set(row.student_id, list)
   }
 
+  // Courses waiting for an invited student to accept also show on their row.
+  for (const chunk of chunks(ids)) {
+    const pending = rethrow(await db.from('pending_student_enrolments').select('student_profile_id, programme_id, programmes(id, name)')
+      .eq('school_id', accountId).in('student_profile_id', chunk)) as Array<{ student_profile_id: string; programmes: Link | Link[] | null }> | null
+    for (const target of pending || []) {
+      const programme = one(target.programmes)
+      if (!programme) continue
+      const list = courses.get(target.student_profile_id) || []
+      if (!list.some((item) => item.id === programme.id)) list.push({ id: programme.id, name: programme.name })
+      courses.set(target.student_profile_id, list)
+    }
+  }
+
   const programmeIds = [...new Set(enrolments.map((row) => row.programme_id).filter((id): id is string => Boolean(id)))]
   const subProgrammeIds = [...new Set(enrolments.map((row) => row.sub_programme_id).filter((id): id is string => Boolean(id)))]
   const directIds = [...new Set(enrolments.map((row) => row.course_id).filter((id): id is string => Boolean(id)))]
@@ -505,7 +518,7 @@ studentRosterRouter.post('/', adminOnly, async (c) => {
     if ('error' in ctx) return ctx.error
     const duplicateOf = (await existingIndex(account.id)).find(input)
     if (duplicateOf) {
-      return c.json({ error: `${fullName(input)} is already a student`, code: 'DUPLICATE_STUDENT', data: { student_id: duplicateOf, name: fullName(input) } }, 409)
+      return c.json({ error: `${fullName(input)} is already a student`, code: 'DUPLICATE_STUDENT', details: { student_id: duplicateOf, name: fullName(input) } }, 409)
     }
     const courseId = parsed.data.course_id ?? null
     const courseName = await courseNameOf(account.id, courseId)
@@ -712,7 +725,7 @@ studentRosterRouter.patch('/:id', adminOnly, async (c) => {
       if (emailChanged || nameChanged(person, input)) {
         const index = buildDuplicateIndex((await loadPeople(account.id, null)).filter((other) => other.id !== person.id))
         const duplicateOf = index.find(input)
-        if (duplicateOf) return c.json({ error: `${fullName(input)} is already a student`, code: 'DUPLICATE_STUDENT', data: { student_id: duplicateOf, name: fullName(input) } }, 409)
+        if (duplicateOf) return c.json({ error: `${fullName(input)} is already a student`, code: 'DUPLICATE_STUDENT', details: { student_id: duplicateOf, name: fullName(input) } }, 409)
       }
       const { error } = await supabase.from('user_profiles').update({
         first_name: input.first_name, last_name: input.last_name, email: input.email, phone: input.phone, timezone: input.timezone,
@@ -823,6 +836,59 @@ studentRosterRouter.delete('/:id', adminOnly, async (c) => {
   } catch (error) {
     console.error('[student-roster] remove failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
     return c.json({ error: "We couldn't remove this student. Try again.", code: 'STUDENT_REMOVE_FAILED' }, 503)
+  }
+})
+
+// POST /student-roster/:id/courses: put the student on a course (STU-05 Courses card).
+// A student who can accept an invitation waits as a pending target, like an import.
+studentRosterRouter.post('/:id/courses', adminOnly, async (c) => {
+  const parsed = z.object({ course_id: z.string().regex(UUID_PATTERN) }).safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Choose a course', code: 'VALIDATION_ERROR' }, 400)
+  try {
+    const found = await findStudent(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { person } = found
+    const account = c.get('account') as AccountContext
+    const courseName = await courseNameOf(account.id, parsed.data.course_id)
+    if (!courseName) return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
+    const links = await loadCourseLinks(account.id, [person.id])
+    if (!(links.courses.get(person.id) || []).some((course) => course.id === parsed.data.course_id)) {
+      const waits = Boolean(person.email) && person.onboarding_status !== 'active'
+      const { error } = waits
+        ? await db.from('pending_student_enrolments').upsert(
+          { school_id: account.id, student_profile_id: person.id, programme_id: parsed.data.course_id, invited_by: c.get('user').id },
+          { onConflict: 'student_profile_id,programme_id', ignoreDuplicates: true })
+        : await supabase.from('enrolments').insert({
+          school_id: account.id, student_id: person.id, programme_id: parsed.data.course_id, source: 'admin_import', granted_by: c.get('user').id, imported_at: new Date().toISOString(),
+        } as any)
+      if (error) throw error
+    }
+    return c.json({ data: await studentPayload(c, person) }, 201)
+  } catch (error) {
+    console.error('[student-roster] add to course failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
+    return c.json({ error: "We couldn't add this student to the course. Try again.", code: 'COURSE_UPDATE_FAILED' }, 503)
+  }
+})
+
+// DELETE /student-roster/:id/courses/:courseId: take the student off a course.
+// Past lessons and summaries stay; only the enrolment goes.
+studentRosterRouter.delete('/:id/courses/:courseId', adminOnly, async (c) => {
+  const courseId = c.req.param('courseId') as string
+  if (!UUID_PATTERN.test(courseId)) return c.json({ error: 'Course not found', code: 'NOT_FOUND' }, 404)
+  try {
+    const found = await findStudent(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const account = c.get('account') as AccountContext
+    const removed = await supabase.from('enrolments').delete()
+      .eq('school_id', account.id).eq('student_id', found.person.id).eq('programme_id', courseId)
+    if (removed.error) throw removed.error
+    const pending = await db.from('pending_student_enrolments').delete()
+      .eq('school_id', account.id).eq('student_profile_id', found.person.id).eq('programme_id', courseId)
+    if (pending.error) throw pending.error
+    return c.json({ data: await studentPayload(c, found.person) })
+  } catch (error) {
+    console.error('[student-roster] remove from course failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
+    return c.json({ error: "We couldn't remove this student from the course. Try again.", code: 'COURSE_UPDATE_FAILED' }, 503)
   }
 })
 

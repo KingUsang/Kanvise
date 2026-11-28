@@ -7,14 +7,14 @@ import { supabase } from './supabase'
  *
  * | Group    | Who                | Opens                        |
  * |----------|--------------------|------------------------------|
- * | Students | admins; tutors     | /dashboard/students          |
+ * | Students | admins; tutors     | /dashboard/students/{id}     |
  * | Tutors   | agency admins      | /dashboard/tutors            |
  * | Courses  | admins, tutors     | /dashboard/classes/{id}      |
  * | Lessons  | admins, tutors     | /dashboard/schedule/{id}     |
  *
  * Tutors only find the Courses they teach, the Students on those Courses
- * and their own Lessons. The Students and Tutors pages take no filter yet, so
- * their results open the list.
+ * and their own Lessons. A Student result opens the student page; the Tutors
+ * page takes no filter yet, so a Tutor result opens the list.
  */
 
 export const SEARCH_MIN_LENGTH = 2
@@ -145,7 +145,7 @@ async function searchStudents(caller: SearchCaller, term: string): Promise<Searc
     type: 'student',
     name: fullName(row) || row.email || 'Student',
     detail: row.email || 'No email',
-    href: '/dashboard/students',
+    href: `/dashboard/students/${encodeURIComponent(row.id)}`,
   }))
 }
 
