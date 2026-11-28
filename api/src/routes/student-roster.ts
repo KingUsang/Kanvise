@@ -709,6 +709,10 @@ studentRosterRouter.patch('/:id', adminOnly, async (c) => {
     const account = c.get('account') as AccountContext
     let invited = false
     if (touchesProfile) {
+      // The profile row is shared by every account the student belongs to, so only the home account edits it.
+      if (person.school_id !== account.id) {
+        return c.json({ error: `${person.first_name || 'This student'} belongs to another account, so only their goal can be changed here.`, code: 'STUDENT_PROFILE_NOT_YOURS' }, 403)
+      }
       const input = normaliseStudentInput({
         first_name: 'first_name' in body ? body.first_name : person.first_name,
         last_name: 'last_name' in body ? body.last_name : person.last_name,

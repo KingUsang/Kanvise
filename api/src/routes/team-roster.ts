@@ -378,7 +378,9 @@ async function sendStaffInvitation(c: any, role: StaffKind, input: { email: stri
 
 /** Looks the address up in this agency: who already holds it, in which role. */
 async function holderOf(accountId: string, email: string) {
-  const profiles = (rethrow(await supabase.from('user_profiles').select(PROFILE_COLUMNS).ilike('email', email).limit(5)) as Profile[] | null) || []
+  // Emails are stored as typed in lower or mixed case; ilike with the address escaped matches without case, and `_` stays a plain character.
+  const exact = email.trim().replace(/[\\%_]/g, (char) => `\\${char}`)
+  const profiles = (rethrow(await supabase.from('user_profiles').select(PROFILE_COLUMNS).ilike('email', exact).limit(5)) as Profile[] | null) || []
   for (const profile of profiles) {
     if (profile.role === 'student') {
       const learner = (rethrow(await supabase.from('account_memberships').select('person_id, role, status, can_teach')

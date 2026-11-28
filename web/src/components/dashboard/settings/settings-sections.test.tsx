@@ -243,6 +243,7 @@ describe('Data and privacy (CFG-D, STU-11)', () => {
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText('4 notes · 12 homework · 1 quiz')).toBeInTheDocument()
     expect(within(dialog).getByText(/Recordings of lessons stay for the other students\. Casey's name is removed from them, but their voice and video stay in the recording until it expires\./)).toBeInTheDocument()
+    expect(within(dialog).getByText(/One-to-one lesson recordings, transcripts, summaries and uploaded files are not deleted by this yet\./)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: "Export Casey's data first" })).toBeInTheDocument()
     const remove = within(dialog).getByRole('button', { name: 'Delete data' })
     expect(remove).toBeDisabled()

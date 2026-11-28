@@ -126,6 +126,10 @@ const EMAIL_CHANGE_WINDOW_MS = 15 * 60_000
 const emailChangeAttempts = new Map<string, number[]>()
 
 function tooManyEmailChanges(personId: string, now = Date.now()) {
+  // Drop people whose attempts have all aged out, so the map cannot grow without bound.
+  for (const [id, attempts] of emailChangeAttempts) {
+    if (!attempts.some((at) => now - at < EMAIL_CHANGE_WINDOW_MS)) emailChangeAttempts.delete(id)
+  }
   const recent = (emailChangeAttempts.get(personId) || []).filter((at) => now - at < EMAIL_CHANGE_WINDOW_MS)
   recent.push(now)
   emailChangeAttempts.set(personId, recent)
@@ -196,12 +200,26 @@ settingsRouter.post('/email-change', anyone, async (c) => {
 // ---- CFG-D: Data and privacy (06 STU-11) ----
 
 // Tables that hold a student's own records, for the export and the counts.
+// Only tables that erasure deletes are counted, so the numbers shown match what goes.
+// Every read is limited to this account, because the student may belong to others.
 const STUDENT_TABLES: Array<{ table: string; column: string; label: string }> = [
   { table: 'student_notes', column: 'student_id', label: 'notes' },
   { table: 'enrolments', column: 'student_id', label: 'courses' },
-  { table: 'attendance_records', column: 'student_id', label: 'lessons' },
   { table: 'submissions', column: 'student_id', label: 'homework' },
   { table: 'mock_attempts', column: 'student_id', label: 'quizzes' },
+]
+
+// The export holds everything erasure deletes, plus attendance (kept, but about the student).
+// Push subscriptions hold device keys, so only their ids are listed.
+const EXPORT_TABLES: Array<{ table: string; column: string; columns?: string }> = [
+  { table: 'student_details', column: 'student_id' },
+  ...STUDENT_TABLES,
+  { table: 'attendance_records', column: 'student_id' },
+  { table: 'reviews', column: 'student_id' },
+  { table: 'mock_attempt_grants', column: 'student_id' },
+  { table: 'telegram_identities', column: 'user_id' },
+  { table: 'push_subscriptions', column: 'user_id', columns: 'id' },
+  { table: 'avatar_configs', column: 'user_id' },
 ]
 
 async function homeStudent(accountId: string, studentId: string) {
@@ -234,9 +252,10 @@ function quoteFilter(value: string) {
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 }
 
-async function countRows(table: string, column: string, id: string) {
-  const { count, error } = await db.from(table).select('id', { count: 'exact', head: true }).eq(column, id)
-  return error ? null : (count as number | null) ?? 0
+async function countRows(table: string, column: string, id: string, accountId: string) {
+  const { count, error } = await db.from(table).select('id', { count: 'exact', head: true }).eq(column, id).eq('school_id', accountId)
+  if (error) throw error
+  return (count as number | null) ?? 0
 }
 
 settingsRouter.get('/data/students/:id/preview', adminOnly, async (c) => {
@@ -246,8 +265,7 @@ settingsRouter.get('/data/students/:id/preview', adminOnly, async (c) => {
     if (!student) return c.json({ error: "We couldn't find that student.", code: 'NOT_FOUND' }, 404)
     const counts: Record<string, number> = {}
     for (const entry of STUDENT_TABLES) {
-      const total = await countRows(entry.table, entry.column, student.id)
-      if (total !== null) counts[entry.label] = total
+      counts[entry.label] = await countRows(entry.table, entry.column, student.id, account.id)
     }
     return c.json({ data: { student: { id: student.id, name: nameOf(student) }, counts } })
   } catch (error) {
@@ -262,9 +280,11 @@ settingsRouter.get('/data/students/:id/export', adminOnly, async (c) => {
     const student = await homeStudent(account.id, c.req.param('id') as string)
     if (!student) return c.json({ error: "We couldn't find that student.", code: 'NOT_FOUND' }, 404)
     const out: Record<string, unknown> = { exported_at: new Date().toISOString(), student }
-    for (const entry of [{ table: 'student_details', column: 'student_id' }, ...STUDENT_TABLES]) {
-      const { data, error } = await db.from(entry.table).select('*').eq(entry.column, student.id).limit(5000)
-      if (!error) out[entry.table] = data || []
+    // A table that cannot be read fails the whole export, so a file that looks complete never leaves data out.
+    for (const entry of EXPORT_TABLES) {
+      const { data, error } = await db.from(entry.table).select(entry.columns || '*').eq(entry.column, student.id).eq('school_id', account.id).limit(5000)
+      if (error) throw error
+      out[entry.table] = data || []
     }
     c.header('Content-Disposition', 'attachment; filename="student-data.json"')
     c.header('Cache-Control', 'no-store')
@@ -296,11 +316,14 @@ settingsRouter.post('/data/students/:id/delete', adminOnly, async (c) => {
     p_deleted_by: c.get('user').id,
   })
   if (error || !data?.found) return saveFailed(c, error, 'student_delete')
+  if (data.blocked === 'other_accounts') {
+    return c.json({ error: `${student.first_name || 'This student'} is also a student in another account. Their data can't be deleted from here. Remove them from your students instead.`, code: 'STUDENT_IN_OTHER_ACCOUNTS' }, 409)
+  }
   if (data.supabase_auth_id) {
     const { error: authError } = await supabase.auth.admin.deleteUser(data.supabase_auth_id)
     if (authError && authError.status !== 404) {
       // The data is already gone; the sign-in is removed by hand if this fails.
-      console.error('settings.student_sign_in_delete_failed', { code: authError.code })
+      console.error('settings.student_sign_in_delete_failed', { code: authError.code, auth_user_id: data.supabase_auth_id })
     }
   }
   return c.json({ data: { deleted: true, counts: data.counts ?? {} } })

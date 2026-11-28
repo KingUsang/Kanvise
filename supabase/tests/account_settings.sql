@@ -1,7 +1,7 @@
 -- Account settings and student data deletion (12 CFG-L, CFG-A, CFG-D; 06 STU-11). Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(14);
+SELECT plan(20);
 
 INSERT INTO public.schools (id, name, slug, account_type)
 VALUES ('00000000-0000-4000-8000-0000000e5a01', 'Settings test academy', 'settings-test-academy', 'centre');
@@ -32,15 +32,40 @@ SELECT is((public.erase_student_data('00000000-0000-4000-8000-0000000e5a02', '00
 SELECT is((public.erase_student_data('00000000-0000-4000-8000-0000000e5a01', '00000000-0000-4000-8000-0000000e5a10',
   '00000000-0000-4000-8000-0000000e5a10') ->> 'found')::boolean, false, 'only students can be erased');
 
+-- A student who is also active in a second account is not erased from the first.
+INSERT INTO public.schools (id, name, slug, account_type)
+VALUES ('00000000-0000-4000-8000-0000000e5a03', 'Second academy', 'settings-second-academy', 'centre');
+INSERT INTO public.account_memberships (person_id, school_id, role, status, source)
+VALUES ('00000000-0000-4000-8000-0000000e5a20', '00000000-0000-4000-8000-0000000e5a03', 'learner', 'active', 'invitation');
+INSERT INTO public.student_notes (school_id, student_id, author_id, body)
+VALUES ('00000000-0000-4000-8000-0000000e5a03', '00000000-0000-4000-8000-0000000e5a20', '00000000-0000-4000-8000-0000000e5a10', 'Second account note');
+SELECT is((public.erase_student_data('00000000-0000-4000-8000-0000000e5a01', '00000000-0000-4000-8000-0000000e5a20',
+  '00000000-0000-4000-8000-0000000e5a10') ->> 'blocked'), 'other_accounts', 'a student active in another account is not erased');
+SELECT is((SELECT count(*)::int FROM public.student_notes WHERE student_id = '00000000-0000-4000-8000-0000000e5a20'), 2, 'blocked erasure deletes nothing');
+SELECT is((SELECT first_name FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000e5a20'), 'Casey', 'blocked erasure leaves the profile');
+UPDATE public.account_memberships SET status = 'revoked', revoked_at = now()
+WHERE person_id = '00000000-0000-4000-8000-0000000e5a20' AND school_id = '00000000-0000-4000-8000-0000000e5a03';
+-- A leftover row in the second account is kept when the first account erases.
 SELECT is((public.erase_student_data('00000000-0000-4000-8000-0000000e5a01', '00000000-0000-4000-8000-0000000e5a20',
   '00000000-0000-4000-8000-0000000e5a10') ->> 'supabase_auth_id'), '00000000-0000-4000-8000-0000000e5a21', 'the sign-in id comes back so the API can remove it');
-SELECT is((SELECT count(*)::int FROM public.student_notes WHERE student_id = '00000000-0000-4000-8000-0000000e5a20'), 0, 'notes are deleted');
+SELECT is((SELECT count(*)::int FROM public.student_notes WHERE student_id = '00000000-0000-4000-8000-0000000e5a20' AND school_id = '00000000-0000-4000-8000-0000000e5a01'), 0, 'notes are deleted');
+SELECT is((SELECT count(*)::int FROM public.student_notes WHERE student_id = '00000000-0000-4000-8000-0000000e5a20' AND school_id = '00000000-0000-4000-8000-0000000e5a03'), 1, 'notes held by another account are kept');
 SELECT is((SELECT count(*)::int FROM public.student_details WHERE student_id = '00000000-0000-4000-8000-0000000e5a20'), 0, 'details are deleted');
 SELECT results_eq($$
   SELECT first_name, last_name, phone, supabase_auth_id, school_id FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000e5a20'
 $$, $$ VALUES ('Deleted'::text, 'student'::text, NULL::text, NULL::uuid, NULL::uuid) $$, 'the profile is blanked and shows as Deleted student');
 SELECT is((SELECT count(*)::int FROM public.student_data_deletions WHERE school_id = '00000000-0000-4000-8000-0000000e5a01'), 1, 'one log line is kept');
 SELECT is((SELECT count(*)::int FROM public.student_data_deletions WHERE counts::text LIKE '%Casey%' OR counts::text LIKE '%Davis%'), 0, 'the log line holds no student details');
+
+-- A confirmed email change reaches the profile, and a second change does too.
+INSERT INTO auth.users (id, email) VALUES ('00000000-0000-4000-8000-0000000e5a31', 'set-sync@example.invalid');
+INSERT INTO public.user_profiles (id, supabase_auth_id, school_id, role, kanvise_user_id, first_name, last_name, email)
+VALUES ('00000000-0000-4000-8000-0000000e5a30', '00000000-0000-4000-8000-0000000e5a31',
+  '00000000-0000-4000-8000-0000000e5a01', 'admin', 'SET-SYNC', 'Sam', 'Sync', 'set-sync@example.invalid');
+UPDATE auth.users SET email = 'Set-Sync-New@example.invalid' WHERE id = '00000000-0000-4000-8000-0000000e5a31';
+SELECT is((SELECT email FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000e5a30'), 'set-sync-new@example.invalid', 'a confirmed email change reaches the profile');
+UPDATE auth.users SET email = 'set-sync-third@example.invalid' WHERE id = '00000000-0000-4000-8000-0000000e5a31';
+SELECT is((SELECT email FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000e5a30'), 'set-sync-third@example.invalid', 'a second change reaches the profile too');
 
 SELECT * FROM finish();
 ROLLBACK;

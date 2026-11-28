@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   account: { id: 'account-1', membershipId: 'm-1', role: 'admin' } as any,
   recorded: [] as Array<{ table: string; calls: Call[] }>,
   rows: {} as Record<string, (calls: Call[]) => unknown>,
+  errors: {} as Record<string, { code: string }>,
 }))
 
 vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc, auth: { admin: { deleteUser: mocks.deleteUser } } } }))
@@ -38,7 +39,7 @@ import { settingsRouter } from './settings'
 function builder(table: string) {
   const record = { table, calls: [] as Call[] }
   mocks.recorded.push(record)
-  const result = () => ({ data: mocks.rows[table]?.(record.calls) ?? [], error: null, count: 3 })
+  const result = () => ({ data: mocks.rows[table]?.(record.calls) ?? [], error: mocks.errors[table] ?? null, count: 3 })
   const value: any = {
     then: (resolve: (v: any) => void, reject: (e: unknown) => void) => Promise.resolve(result()).then(resolve, reject),
     maybeSingle: async () => { const data = result().data as any; return { data: Array.isArray(data) ? data[0] ?? null : data, error: null } },
@@ -69,6 +70,7 @@ describe('settings API', () => {
     mocks.user = { id: ADMIN, school_id: 'account-1' }
     mocks.account = { id: 'account-1', membershipId: 'm-1', role: 'admin' }
     mocks.recorded = []
+    mocks.errors = {}
     mocks.rows = {
       schools: () => ({ account_type: 'independent', name: 'Alex Thompson Tutoring', classroom_opens_minutes: 30 }),
       account_onboarding_answers: () => ({ audience: 'children_teens', class_format: 'one_to_one', subjects: ['Maths'] }),
@@ -192,6 +194,45 @@ describe('settings API', () => {
       expect(done).toMatchObject({ status: 200, body: { data: { deleted: true } } })
       expect(mocks.rpc).toHaveBeenCalledWith('erase_student_data', { p_school_id: 'account-1', p_student_id: STUDENT, p_deleted_by: ADMIN })
       expect(mocks.deleteUser).toHaveBeenCalledWith('auth-1')
+    })
+
+    it('does not delete a student who is active in another account', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true, blocked: 'other_accounts' }, error: null })
+      const blocked = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(blocked).toMatchObject({ status: 409, body: { code: 'STUDENT_IN_OTHER_ACCOUNTS' } })
+      expect(mocks.deleteUser).not.toHaveBeenCalled()
+    })
+
+    it('logs the sign-in id when the sign-in cannot be removed, so it can be cleaned up', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      mocks.deleteUser.mockResolvedValue({ error: { code: 'unexpected_failure', status: 500 } })
+      expect((await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })).status).toBe(200)
+      expect(log).toHaveBeenCalledWith('settings.student_sign_in_delete_failed', expect.objectContaining({ auth_user_id: 'auth-1' }))
+    })
+
+    it('counts only what is deleted, and only in this account', async () => {
+      const preview = await request(`/data/students/${STUDENT}/preview`)
+      expect(preview.body.data.counts).not.toHaveProperty('lessons')
+      const notes = mocks.recorded.filter((entry) => entry.table === 'student_notes').flatMap((entry) => entry.calls)
+      expect(notes).toContainEqual({ method: 'eq', args: ['school_id', 'account-1'] })
+    })
+
+    it('exports every table erasure deletes, limited to this account', async () => {
+      const exported = await request(`/data/students/${STUDENT}/export`)
+      expect(exported.status).toBe(200)
+      for (const table of ['student_details', 'student_notes', 'reviews', 'mock_attempt_grants', 'telegram_identities', 'push_subscriptions', 'avatar_configs']) {
+        expect(exported.body).toHaveProperty(table)
+        const calls = mocks.recorded.filter((entry) => entry.table === table).flatMap((entry) => entry.calls)
+        expect(calls).toContainEqual({ method: 'eq', args: ['school_id', 'account-1'] })
+      }
+    })
+
+    it('fails the export when one table cannot be read, instead of leaving it out', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      mocks.errors.reviews = { code: '500' }
+      const exported = await request(`/data/students/${STUDENT}/export`)
+      expect(exported.status).toBe(503)
+      expect(exported.body).not.toHaveProperty('student_notes')
     })
 
     it('keeps the data and says so when the function fails', async () => {

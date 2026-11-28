@@ -58,7 +58,11 @@ GRANT ALL ON public.student_data_deletions TO service_role;
 
 -- Deletes what belongs to the student alone and blanks the profile row. The
 -- row stays so attendance and other group records keep working, and shows as
--- "Deleted student". Tables that a later release drops are skipped.
+-- "Deleted student". Tables that a later release drops are skipped. A student
+-- can belong to more than one account, and the sign-in and profile are shared,
+-- so the function does nothing when the student is active in another account
+-- ('blocked' = 'other_accounts'). Tables that carry school_id are only cleared
+-- for p_school_id.
 CREATE OR REPLACE FUNCTION public.erase_student_data(
   p_school_id uuid,
   p_student_id uuid,
@@ -93,6 +97,7 @@ DECLARE
   counts jsonb := '{}'::jsonb;
   removed integer;
   i integer;
+  scoped boolean;
 BEGIN
   SELECT * INTO target
   FROM public.user_profiles
@@ -105,10 +110,32 @@ BEGIN
     RETURN pg_catalog.jsonb_build_object('found', false);
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM public.account_memberships AS membership
+    WHERE membership.person_id = p_student_id
+      AND membership.school_id <> p_school_id
+      AND membership.status = 'active'
+  ) THEN
+    RETURN pg_catalog.jsonb_build_object('found', true, 'blocked', 'other_accounts');
+  END IF;
+
   FOR i IN 1 .. pg_catalog.array_length(owned, 1) LOOP
     IF pg_catalog.to_regclass('public.' || pg_catalog.quote_ident(owned[i][1])) IS NOT NULL THEN
-      EXECUTE pg_catalog.format('DELETE FROM public.%I WHERE %I = $1', owned[i][1], owned[i][2])
-        USING p_student_id;
+      SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns AS col
+        WHERE col.table_schema = 'public'
+          AND col.table_name = owned[i][1]
+          AND col.column_name = 'school_id'
+      ) INTO scoped;
+      IF scoped THEN
+        EXECUTE pg_catalog.format('DELETE FROM public.%I WHERE %I = $1 AND school_id = $2', owned[i][1], owned[i][2])
+          USING p_student_id, p_school_id;
+      ELSE
+        EXECUTE pg_catalog.format('DELETE FROM public.%I WHERE %I = $1', owned[i][1], owned[i][2])
+          USING p_student_id;
+      END IF;
       GET DIAGNOSTICS removed = ROW_COUNT;
       counts := counts || pg_catalog.jsonb_build_object(owned[i][1], removed);
     END IF;
@@ -126,6 +153,7 @@ BEGIN
       revoked_at = pg_catalog.now(),
       updated_at = pg_catalog.now()
   WHERE person_id = p_student_id
+    AND school_id = p_school_id
     AND role = 'learner'
     AND status = 'active';
 
@@ -158,3 +186,32 @@ $$;
 
 REVOKE ALL ON FUNCTION public.erase_student_data(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.erase_student_data(uuid, uuid, uuid) TO service_role;
+
+-- A confirmed email change lives in auth.users. Copy it to the profile so the
+-- app, the roster and the next password check use the new address.
+CREATE OR REPLACE FUNCTION public.sync_profile_email_from_auth()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.email IS NOT NULL
+     AND NEW.email IS DISTINCT FROM OLD.email THEN
+    UPDATE public.user_profiles
+    SET email = pg_catalog.lower(NEW.email),
+        updated_at = pg_catalog.now()
+    WHERE supabase_auth_id = NEW.id
+      AND email IS DISTINCT FROM pg_catalog.lower(NEW.email);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.sync_profile_email_from_auth() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS sync_profile_email_from_auth ON auth.users;
+CREATE TRIGGER sync_profile_email_from_auth
+  AFTER UPDATE OF email ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_profile_email_from_auth();

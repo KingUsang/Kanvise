@@ -386,6 +386,13 @@ describe('tutors and team API', () => {
       expect((await request('/team', { method: 'POST', body: { last_name: 'D', email: 'casey@example.com' } })).body.code).toBe('EMAIL_IS_STUDENT')
     })
 
+    it('looks an address up literally, so an underscore does not match a different address', async () => {
+      const found = await request('/team', { method: 'POST', body: { last_name: 'Shah', email: 'pri_ya@example.com' } })
+      expect(found.body.code).not.toBe('ALREADY_IN_AGENCY')
+      const lookups = mocks.recorded.filter((entry) => entry.table === 'user_profiles').flatMap((entry) => entry.calls).filter((call) => call.method === 'ilike')
+      expect(lookups[0].args).toEqual(['email', 'pri\\_ya@example.com'])
+    })
+
     it('does not let you remove yourself, or the last admin', async () => {
       const self = await request(`/team/${ADMIN}/remove`, { method: 'POST', body: {} })
       expect(self).toMatchObject({ status: 403, body: { code: 'CANNOT_REMOVE_SELF' } })

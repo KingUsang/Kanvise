@@ -2,7 +2,7 @@
 -- sync. Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(8);
+SELECT plan(10);
 
 INSERT INTO public.schools (id, name, slug, account_type)
 VALUES ('00000000-0000-4000-8000-0000000d7a01', 'Team agency', 'team-agency', 'centre');
@@ -56,6 +56,21 @@ SELECT is(
   'revoked',
   'removing a tutor revokes the membership'
 );
+
+-- A profile whose role says tutor but whose membership is admin with can_teach
+-- keeps the admin membership when the profile is updated.
+INSERT INTO public.user_profiles (id, supabase_auth_id, school_id, role, kanvise_user_id, first_name, last_name, email)
+VALUES ('00000000-0000-4000-8000-0000000d7a30', '00000000-0000-4000-8000-0000000d7a31',
+  '00000000-0000-4000-8000-0000000d7a01', 'tutor', 'TEAM-MIXED', 'Mia', 'Mixed', 'team-mixed@example.invalid');
+UPDATE public.account_memberships SET role = 'admin', can_teach = true
+WHERE person_id = '00000000-0000-4000-8000-0000000d7a30' AND school_id = '00000000-0000-4000-8000-0000000d7a01';
+SELECT lives_ok($$
+  UPDATE public.user_profiles SET is_active = true, role = 'tutor' WHERE id = '00000000-0000-4000-8000-0000000d7a30'
+$$, 'updating a profile whose role differs from its admin membership does not fail');
+SELECT results_eq($$
+  SELECT role, can_teach FROM public.account_memberships
+  WHERE person_id = '00000000-0000-4000-8000-0000000d7a30' AND school_id = '00000000-0000-4000-8000-0000000d7a01'
+$$, $$ VALUES ('admin'::text, true) $$, 'the admin membership is not downgraded');
 
 SELECT * FROM finish();
 ROLLBACK;

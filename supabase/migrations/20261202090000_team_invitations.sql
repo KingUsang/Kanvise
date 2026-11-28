@@ -253,7 +253,9 @@ BEGIN
         revoked_at = NULL,
         updated_at = pg_catalog.now()
     WHERE public.account_memberships.status <> 'active'
-       OR public.account_memberships.role <> EXCLUDED.role;
+       OR (public.account_memberships.role <> EXCLUDED.role
+           -- An active admin membership is never downgraded by a stale tutor profile role.
+           AND NOT (public.account_memberships.role = 'admin' AND EXCLUDED.role = 'tutor'));
   END IF;
   RETURN NEW;
 END;

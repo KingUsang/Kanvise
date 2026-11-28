@@ -355,6 +355,24 @@ describe('student roster API', () => {
       expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ goal: 'Ready for the end-of-term test' })
     })
 
+    it("does not edit the shared profile of a student whose home is another account, but still saves the goal", async () => {
+      const OTHER = '00000000-0000-4000-8000-0000000000ab'
+      const base = mocks.rows.user_profiles
+      mocks.rows.user_profiles = (c) => {
+        const rows = base(c) as any[]
+        const ids = c.find((call) => call.method === 'in' && call.args[0] === 'id')?.args[1] as string[] | undefined
+        return ids && ids.includes(OTHER) ? [person(OTHER, { school_id: 'account-2' })] : rows
+      }
+      mocks.rows.account_memberships = () => [{ id: 'm-x', person_id: OTHER, school_id: 'account-1', role: 'learner', status: 'active' }]
+      const blocked = await request(`/${OTHER}`, { method: 'PATCH', body: { phone: '+442071234567' } })
+      expect(blocked).toMatchObject({ status: 403, body: { code: 'STUDENT_PROFILE_NOT_YOURS' } })
+      expect(wrote('user_profiles', 'update')).toHaveLength(0)
+      const goal = await request(`/${OTHER}`, { method: 'PATCH', body: { goal: 'Pass maths' } })
+      expect(goal.status).toBe(200)
+      expect(wrote('user_profiles', 'update')).toHaveLength(0)
+      expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ goal: 'Pass maths' })
+    })
+
     it('rejects a rename that matches another student', async () => {
       const { status } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: { first_name: 'Dana', last_name: 'Lee' } })
       // Dana Lee has an email, so only an email match is a duplicate.

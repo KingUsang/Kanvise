@@ -142,6 +142,7 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
           <h3 id="kept-heading" className="font-semibold">What stays</h3>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-dashboard-muted">
             <li>Recordings of lessons stay for the other students. {first}&apos;s name is removed from them, but their voice and video stay in the recording until it expires.</li>
+            <li>One-to-one lesson recordings, transcripts, summaries and uploaded files are not deleted by this yet. They stay until they expire or are removed separately.</li>
             <li>Anonymous counts, such as lessons held and attendance totals, for the account&apos;s own numbers.</li>
             <li>A short log line that the data was deleted, by whom and when, with no student details.</li>
           </ul>
