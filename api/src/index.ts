@@ -62,6 +62,9 @@ import { classesRouter } from './routes/classes';
 import { subProgrammesRouter } from "./routes/sub-programmes";
 import { coursesRouter } from "./routes/courses";
 import { usersRouter } from "./routes/users";
+import { studentRosterRouter } from './routes/student-roster';
+import { teamRosterRouter } from './routes/team-roster';
+import { settingsRouter } from './routes/settings';
 import { mocksRouter } from "./routes/mocks";
 import { enrolmentsRouter } from "./routes/enrolments";
 import { paymentsRouter } from "./routes/payments";
@@ -110,6 +113,9 @@ app.route("/assignments", assignmentsRouter);
 app.route('/direct-assignments', directAssignmentsRouter);
 app.route('/public/direct-assignments', publicDirectAssignmentsRouter);
 app.route("/users", usersRouter);
+app.route('/student-roster', studentRosterRouter);
+app.route('/team-roster', teamRosterRouter);
+app.route('/settings', settingsRouter);
 // Retired public Quiz URLs answer 410 before any auth middleware can challenge them.
 app.route("/", retiredQuizRouter);
 // mocksRouter has router-wide strict account context on /mocks/*. The student

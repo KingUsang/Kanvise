@@ -3,6 +3,8 @@ export type TutorInvitationEmailInput = {
   invitedByName: string
   schoolName: string
   expiresAt: string
+  /** 'admin' invites a team member (19 TM-08); omitted means a tutor. */
+  role?: 'tutor' | 'admin'
 }
 
 export type StudentInvitationEmailInput = TutorInvitationEmailInput & {

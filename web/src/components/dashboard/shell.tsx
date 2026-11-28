@@ -34,7 +34,8 @@ import { useUploadingCount } from "@/lib/offline/use-autosave-field";
 import { useOnline } from "@/lib/offline/use-online";
 import { useOfflineBanner } from "@/components/ui/offline-banner";
 import { detachBrowserPushOnLogout } from "@/lib/push-notifications";
-import { rememberAccountSwitch, takeAccountSwitch } from "@/lib/shell-preferences";
+import { rememberAccountSwitch, rememberRoleSwitch, takeAccountSwitch, takeRoleSwitch } from "@/lib/shell-preferences";
+import { setStoredView } from "@/lib/view-preference";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
 
@@ -117,6 +118,8 @@ export function DashboardShell({
   React.useEffect(() => {
     const name = takeAccountSwitch();
     if (name) toast.success(`Now in ${name}.`);
+    const view = takeRoleSwitch();
+    if (view) toast.success(view === "tutor" ? "Now working as a tutor." : "Now working as an admin.");
   }, []);
 
   const session = sessionQuery.data;
@@ -161,6 +164,7 @@ export function DashboardShell({
     logoUrl: membership.school_id === selected?.school_id ? session?.account.logo_url : null,
   }));
   const accountName = session?.account.name || selected?.school?.name || null;
+  const roles = session && session.view.available.length > 1 ? { active: session.view.active, available: session.view.available } : undefined;
 
   const shellData: ShellData = {
     person: {
@@ -178,9 +182,23 @@ export function DashboardShell({
       ungradedQuizzes: ungraded.isSuccess ? ungraded.data : null,
       ungradedQuizzesUnavailable: ungraded.isError,
     },
+    roles,
     setup: setupProgress,
     loading,
   };
+
+  // Switch role (SH-06): remember the view on this device, then reload in it
+  // so nothing from the other view stays in memory.
+  const switchView = React.useCallback(async (view: "admin" | "tutor", destination?: string) => {
+    const accountId = selected?.school_id;
+    if (!accountId) return;
+    setStoredView(accountId, view);
+    rememberRoleSwitch(view);
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(destination ?? "/dashboard");
+  }, [queryClient, selected?.school_id]);
 
   const actions: ShellActions = {
     switchAccount: async (account) => {
@@ -229,14 +247,34 @@ export function DashboardShell({
       });
       if (!response.ok) throw new Error("Feedback was not sent");
     },
+    switchRole: (view) => switchView(view),
+    // A full page load into onboarding, outside the shell (ONB-12).
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    createAccount: () => window.location.assign("/onboarding?another=1"),
     getPendingUploadCount,
     discardPendingUploads,
   };
 
   const allowed = canAccessDashboardPath(pathname, capabilities);
+
+  // A link from an email, push or the bell that needs the other role switches
+  // to it, as long as the person holds it (SH-06). With neither: Not available.
+  const otherView = session && session.view.available.length > 1 ? (session.view.active === "admin" ? "tutor" : "admin") : null;
+  const otherAllowed = otherView
+    ? canAccessDashboardPath(pathname, otherView === "admin"
+      ? { isAdmin: true, isTutor: capabilities.isTutor, organisationType: capabilities.organisationType }
+      : { isAdmin: false, isTutor: true, organisationType: capabilities.organisationType })
+    : false;
+  const linkSwitchTo = !setupRequired && !loading && !allowed && otherView && otherAllowed ? otherView : null;
+  React.useEffect(() => {
+    if (linkSwitchTo) void switchView(linkSwitchTo, `${window.location.pathname}${window.location.search}`);
+  }, [linkSwitchTo, switchView]);
+
   let content: React.ReactNode = children;
   if (failed) {
     content = <ErrorState size="card" onRetry={() => void sessionQuery.refetch()} />;
+  } else if (linkSwitchTo) {
+    content = <PageLoadingState label="Switching role" />;
   } else if (!allowed && !loading) {
     content = <NotAvailable reason={deniedReason(pathname, capabilities)} independent={capabilities.organisationType === "independent"} />;
   } else if (!allowed && loading) {

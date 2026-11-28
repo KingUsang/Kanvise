@@ -29,6 +29,8 @@ export const ONBOARDING_DEFAULTS = {
 export const MAX_SUBJECTS = 10
 export const SUBJECT_SUGGESTIONS = ['Mathematics', 'English', 'Physics', 'Chemistry', 'Biology', 'Coding', 'Languages', 'Music'] as const
 export const SUBJECTS_FULL_LINE = "That's plenty for now. You can add more later."
+/** Quiet line under the ONB-02 chips (D-33): there is no way to turn an independent account into an agency. */
+export const ACCOUNT_TYPE_LINE = "You can't change this later. If you start an agency, create a separate account for it."
 export const AGENCY_NAME_ERROR = "Add your agency's name."
 
 export type QuestionId = 'teaching_mode' | 'audience' | 'class_format' | 'subjects' | 'has_students'
@@ -52,7 +54,7 @@ export const choiceQuestions: Record<ChoiceId, ChoiceQuestion> = {
     spec: 'ONB-02',
     ask: 'Do you teach on your own or with a team?',
     options: [
-      { value: 'solo', label: 'On my own', reply: "Okay. I'll leave out the team features for now." },
+      { value: 'solo', label: 'On my own', reply: "Okay. I'll leave out the team features." },
       { value: 'team', label: 'With a team', reply: "Okay. I'll add a step for inviting your tutors." },
     ] satisfies Array<Option<TeachingMode>>,
   },

@@ -45,6 +45,7 @@ isOneToOne: false
                   ]
                 },account_memberships: {
         Row: {
+          can_teach: boolean
           created_at: string
           id: string
           joined_at: string
@@ -57,6 +58,7 @@ isOneToOne: false
           updated_at: string
         }
         Insert: {
+          can_teach?: boolean
           created_at?: string
           id?: string
           joined_at?: string
@@ -69,6 +71,7 @@ isOneToOne: false
           updated_at?: string
         }
         Update: {
+          can_teach?: boolean
           created_at?: string
           id?: string
           joined_at?: string
@@ -2616,14 +2619,14 @@ isOneToOne: false
                   ]
                 },"schools": {
                   Row: {
-                    "account_type": string,"address": string | null,"banner_url": string | null,"contact_email": string | null,"contact_phone": string | null,"created_at": string,"description": string | null,"facebook_url": string | null,"id": string,"instagram_url": string | null,"is_active": boolean,"logo_url": string | null,"name": string,"paystack_subaccount_code": string | null,"slug": string,"twitter_url": string | null,"updated_at": string,"video_intro_url": string | null,"website_url": string | null,"whatsapp_number": string | null
+                    "account_type": string,"address": string | null,"auto_end_minutes": number,"banner_url": string | null,"classroom_opens_minutes": number,"contact_email": string | null,"contact_phone": string | null,"country": string | null,"created_at": string,"currency": string | null,"default_lesson_minutes": number | null,"description": string | null,"end_lessons_automatically": boolean,"facebook_url": string | null,"id": string,"instagram_url": string | null,"is_active": boolean,"keep_recordings_days": number,"logo_url": string | null,"name": string,"paystack_subaccount_code": string | null,"record_lessons": boolean,"remind_students_24h": boolean,"slug": string,"students_can_watch_recordings": boolean,"timezone": string | null,"twitter_url": string | null,"updated_at": string,"video_intro_url": string | null,"website_url": string | null,"whatsapp_number": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_type"?: string,"address"?: string | null,"banner_url"?: string | null,"contact_email"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"description"?: string | null,"facebook_url"?: string | null,"id"?: string,"instagram_url"?: string | null,"is_active"?: boolean,"logo_url"?: string | null,"name": string,"paystack_subaccount_code"?: string | null,"slug": string,"twitter_url"?: string | null,"updated_at"?: string,"video_intro_url"?: string | null,"website_url"?: string | null,"whatsapp_number"?: string | null
+                    "account_type"?: string,"address"?: string | null,"auto_end_minutes"?: number,"banner_url"?: string | null,"classroom_opens_minutes"?: number,"contact_email"?: string | null,"contact_phone"?: string | null,"country"?: string | null,"created_at"?: string,"currency"?: string | null,"default_lesson_minutes"?: number | null,"description"?: string | null,"end_lessons_automatically"?: boolean,"facebook_url"?: string | null,"id"?: string,"instagram_url"?: string | null,"is_active"?: boolean,"keep_recordings_days"?: number,"logo_url"?: string | null,"name": string,"paystack_subaccount_code"?: string | null,"record_lessons"?: boolean,"remind_students_24h"?: boolean,"slug": string,"students_can_watch_recordings"?: boolean,"timezone"?: string | null,"twitter_url"?: string | null,"updated_at"?: string,"video_intro_url"?: string | null,"website_url"?: string | null,"whatsapp_number"?: string | null
                   }
                   Update: {
-                    "account_type"?: string,"address"?: string | null,"banner_url"?: string | null,"contact_email"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"description"?: string | null,"facebook_url"?: string | null,"id"?: string,"instagram_url"?: string | null,"is_active"?: boolean,"logo_url"?: string | null,"name"?: string,"paystack_subaccount_code"?: string | null,"slug"?: string,"twitter_url"?: string | null,"updated_at"?: string,"video_intro_url"?: string | null,"website_url"?: string | null,"whatsapp_number"?: string | null
+                    "account_type"?: string,"address"?: string | null,"auto_end_minutes"?: number,"banner_url"?: string | null,"classroom_opens_minutes"?: number,"contact_email"?: string | null,"contact_phone"?: string | null,"country"?: string | null,"created_at"?: string,"currency"?: string | null,"default_lesson_minutes"?: number | null,"description"?: string | null,"end_lessons_automatically"?: boolean,"facebook_url"?: string | null,"id"?: string,"instagram_url"?: string | null,"is_active"?: boolean,"keep_recordings_days"?: number,"logo_url"?: string | null,"name"?: string,"paystack_subaccount_code"?: string | null,"record_lessons"?: boolean,"remind_students_24h"?: boolean,"slug"?: string,"students_can_watch_recordings"?: boolean,"timezone"?: string | null,"twitter_url"?: string | null,"updated_at"?: string,"video_intro_url"?: string | null,"website_url"?: string | null,"whatsapp_number"?: string | null
                   }
                   Relationships: [
 
@@ -3126,14 +3129,14 @@ isOneToOne: false
                   ]
                 },"user_profiles": {
                   Row: {
-                    "activated_at": string | null,"added_by": string | null,"bio": string | null,"created_at": string,"email": string | null,"first_name": string,"id": string,"is_active": boolean,"kanvise_user_id": string,"last_name": string,"onboarding_source": string,"onboarding_status": string,"phone": string | null,"profile_photo_key": string | null,"profile_photo_url": string | null,"role": string,"school_id": string | null,"supabase_auth_id": string | null,"updated_at": string
+                    "activated_at": string | null,"added_by": string | null,"bio": string | null,"created_at": string,"display_name": string | null,"email": string | null,"first_name": string,"id": string,"is_active": boolean,"kanvise_user_id": string,"last_name": string,"onboarding_source": string,"onboarding_status": string,"phone": string | null,"profile_photo_key": string | null,"profile_photo_url": string | null,"role": string,"school_id": string | null,"supabase_auth_id": string | null,"timezone": string | null,"updated_at": string,"whatsapp_number": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "activated_at"?: string | null,"added_by"?: string | null,"bio"?: string | null,"created_at"?: string,"email"?: string | null,"first_name": string,"id"?: string,"is_active"?: boolean,"kanvise_user_id": string,"last_name": string,"onboarding_source"?: string,"onboarding_status"?: string,"phone"?: string | null,"profile_photo_key"?: string | null,"profile_photo_url"?: string | null,"role": string,"school_id"?: string | null,"supabase_auth_id"?: string | null,"updated_at"?: string
+                    "activated_at"?: string | null,"added_by"?: string | null,"bio"?: string | null,"created_at"?: string,"display_name"?: string | null,"email"?: string | null,"first_name": string,"id"?: string,"is_active"?: boolean,"kanvise_user_id": string,"last_name": string,"onboarding_source"?: string,"onboarding_status"?: string,"phone"?: string | null,"profile_photo_key"?: string | null,"profile_photo_url"?: string | null,"role": string,"school_id"?: string | null,"supabase_auth_id"?: string | null,"timezone"?: string | null,"updated_at"?: string,"whatsapp_number"?: string | null
                   }
                   Update: {
-                    "activated_at"?: string | null,"added_by"?: string | null,"bio"?: string | null,"created_at"?: string,"email"?: string | null,"first_name"?: string,"id"?: string,"is_active"?: boolean,"kanvise_user_id"?: string,"last_name"?: string,"onboarding_source"?: string,"onboarding_status"?: string,"phone"?: string | null,"profile_photo_key"?: string | null,"profile_photo_url"?: string | null,"role"?: string,"school_id"?: string | null,"supabase_auth_id"?: string | null,"updated_at"?: string
+                    "activated_at"?: string | null,"added_by"?: string | null,"bio"?: string | null,"created_at"?: string,"display_name"?: string | null,"email"?: string | null,"first_name"?: string,"id"?: string,"is_active"?: boolean,"kanvise_user_id"?: string,"last_name"?: string,"onboarding_source"?: string,"onboarding_status"?: string,"phone"?: string | null,"profile_photo_key"?: string | null,"profile_photo_url"?: string | null,"role"?: string,"school_id"?: string | null,"supabase_auth_id"?: string | null,"timezone"?: string | null,"updated_at"?: string,"whatsapp_number"?: string | null
                   }
                   Relationships: [
                     {

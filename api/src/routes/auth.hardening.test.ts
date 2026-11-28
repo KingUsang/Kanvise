@@ -146,6 +146,23 @@ describe('auth route hardening', () => {
       expect(await response.json()).toMatchObject({ code: 'INVITATION_INVALID' })
     })
 
+    it('/invitation/decline declines through the database function and reports the status', async () => {
+      mocks.findAccountInvitation.mockResolvedValue({ id: 'inv-1', status: 'pending', role: 'tutor' })
+      mocks.rpc.mockResolvedValue({ data: 'declined', error: null })
+      const response = await post('/invitation/decline', { token })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ data: { status: 'declined' } })
+      expect(mocks.rpc).toHaveBeenCalledWith('decline_account_invitation', { p_token_hash: `hash-${token}` })
+    })
+
+    it('/invitation/decline keeps 404 for an unknown link and 503 when the database fails', async () => {
+      mocks.findAccountInvitation.mockResolvedValue(null)
+      expect((await post('/invitation/decline', { token })).status).toBe(404)
+      mocks.findAccountInvitation.mockResolvedValue({ id: 'inv-1', status: 'pending', role: 'tutor' })
+      mocks.rpc.mockResolvedValue({ data: null, error: { code: 'XX000' } })
+      expect((await post('/invitation/decline', { token })).status).toBe(503)
+    })
+
     it('the retired legacy tutor-invite preview route is gone (DEV-SEC-008)', async () => {
       const response = await post('/tutor-invite/preview', { invite_token: 'payload.signature' })
       expect(response.status).toBe(404)

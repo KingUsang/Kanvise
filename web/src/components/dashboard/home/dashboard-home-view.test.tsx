@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardHomeSkeleton, DashboardHomeView } from './dashboard-home-view'
 import type { DashboardOverview, OverviewLesson } from '@/lib/dashboard-overview'
 
@@ -178,5 +178,94 @@ describe('loading', () => {
   it('renders a labelled skeleton group straight away', () => {
     render(<DashboardHomeSkeleton />)
     expect(screen.getByRole('status', { name: 'Loading your dashboard' })).toHaveAttribute('aria-busy', 'true')
+  })
+})
+
+describe('Needs attention: Students not joined yet (DB-05)', () => {
+  const unjoined = (count: number, oldest: string | null) => ({ students_not_joined: { count, oldest_invited_at: oldest } })
+
+  it('names the count and when they were invited, and opens the Invited list', () => {
+    renderView(overview({ view: 'independent', needs_attention: unjoined(1, '2026-11-24T10:00:00Z') }))
+    const row = screen.getByRole('link', { name: /1 student hasn't joined yet/ })
+    expect(row).toHaveAttribute('href', '/dashboard/students?status=invited')
+    expect(within(row).getByText('Invited 3 days ago')).toBeInTheDocument()
+  })
+
+  it('says how many when several have not joined', () => {
+    renderView(overview({ view: 'agency_admin', needs_attention: unjoined(4, '2026-11-20T10:00:00Z') }))
+    expect(screen.getByRole('link', { name: /4 students haven't joined yet/ })).toBeInTheDocument()
+  })
+
+  it('stays visible but quiet at zero', () => {
+    renderView(overview({ view: 'independent', needs_attention: unjoined(0, null) }))
+    const row = screen.getByRole('link', { name: /0 students not joined yet/ })
+    expect(within(row).getByText('all caught up')).toBeInTheDocument()
+  })
+
+  it('is not drawn for an agency tutor', () => {
+    renderView(overview({ needs_attention: null }))
+    expect(screen.queryByText('Needs attention')).not.toBeInTheDocument()
+  })
+})
+
+describe('Needs attention: Tutors not joined yet (DB-05)', () => {
+  const attention = (tutors: { count: number; oldest_invited_at: string | null } | undefined) => ({
+    students_not_joined: { count: 0, oldest_invited_at: null },
+    ...(tutors ? { tutors_not_joined: tutors } : {}),
+  })
+
+  it('names the count, when they were invited, and opens Tutors on Invited', () => {
+    renderView(overview({ view: 'agency_admin', needs_attention: attention({ count: 1, oldest_invited_at: '2026-11-21T10:00:00Z' }) }))
+    const row = screen.getByRole('link', { name: /1 tutor hasn't joined yet/ })
+    expect(row).toHaveAttribute('href', '/dashboard/tutors?status=invited')
+    expect(within(row).getByText('Invited 6 days ago')).toBeInTheDocument()
+  })
+
+  it('says how many, and stays quiet at zero', () => {
+    renderView(overview({ view: 'agency_admin', needs_attention: attention({ count: 3, oldest_invited_at: '2026-11-21T10:00:00Z' }) }))
+    expect(screen.getByRole('link', { name: /3 tutors haven't joined yet/ })).toBeInTheDocument()
+    cleanup()
+    renderView(overview({ view: 'agency_admin', needs_attention: attention({ count: 0, oldest_invited_at: null }) }))
+    expect(within(screen.getByRole('link', { name: /0 tutors not joined yet/ })).getByText('all caught up')).toBeInTheDocument()
+  })
+
+  it('is not drawn for an independent tutor', () => {
+    renderView(overview({ view: 'independent', needs_attention: attention(undefined) }))
+    expect(screen.queryByText(/tutors? (not joined|hasn't joined|haven't joined)/)).not.toBeInTheDocument()
+  })
+})
+
+describe('Welcome banner (DB-02, D-03)', () => {
+  beforeEach(() => window.localStorage.clear())
+
+  it('welcomes an invited tutor and hides Test classroom until the classroom check ships', () => {
+    renderView(overview({ welcome: 'tutor' }), { agencyName: 'Science Students Academy' })
+    expect(screen.getByRole('heading', { name: 'Welcome to Science Students Academy.' })).toBeInTheDocument()
+    expect(screen.getByText('Your admin has given you access to your courses.')).toBeInTheDocument()
+    expect(screen.queryByText(/Test classroom/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Test classroom/ })).not.toBeInTheDocument()
+  })
+
+  it('points an invited admin to Tutors and Team', () => {
+    renderView(overview({ view: 'agency_admin', scope: 'all', welcome: 'admin' }), { agencyName: 'Science Students Academy' })
+    expect(screen.getByRole('link', { name: 'Open Tutors ›' })).toHaveAttribute('href', '/dashboard/tutors')
+    expect(screen.getByRole('link', { name: 'Open Team ›' })).toHaveAttribute('href', '/dashboard/team')
+  })
+
+  it('goes away when dismissed and stays away on this device for that person and account', () => {
+    renderView(overview({ welcome: 'tutor' }), { agencyName: 'Science Students Academy', welcomeKey: 'p-1:a-1' })
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss welcome' }))
+    expect(screen.queryByRole('heading', { name: /Welcome to/ })).not.toBeInTheDocument()
+    cleanup()
+    renderView(overview({ welcome: 'tutor' }), { agencyName: 'Science Students Academy', welcomeKey: 'p-1:a-1' })
+    expect(screen.queryByRole('heading', { name: /Welcome to/ })).not.toBeInTheDocument()
+    cleanup()
+    renderView(overview({ welcome: 'tutor' }), { agencyName: 'Science Students Academy', welcomeKey: 'p-1:a-2' })
+    expect(screen.getByRole('heading', { name: /Welcome to/ })).toBeInTheDocument()
+  })
+
+  it('shows nothing for the account owner or when the API sends none', () => {
+    renderView(overview({ welcome: null }))
+    expect(screen.queryByRole('heading', { name: /Welcome to/ })).not.toBeInTheDocument()
   })
 })

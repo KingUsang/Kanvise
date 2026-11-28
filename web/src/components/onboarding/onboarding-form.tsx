@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import {
+  ACCOUNT_TYPE_LINE,
   choiceQuestions,
   isTeam,
   SUBJECTS_ASK,
@@ -70,6 +71,7 @@ export function OnboardingForm({ saving, saveError, onSubmit, onUseDefaults }: {
         <p className="text-sm text-dashboard-muted">So Kanvise fits the way you teach. You can change these later in Settings.</p>
       </div>
       <RadioGroup id="teaching_mode" answers={answers} onChange={(value) => set({ teaching_mode: value as TeachingMode })} />
+      <p className="-mt-4 text-sm text-dashboard-muted">{ACCOUNT_TYPE_LINE}</p>
       {isTeam(answers) ? (
         <Field label="Agency name" hint="This is what your tutors and students will see." error={agencyError}>
           <input

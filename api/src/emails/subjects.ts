@@ -6,9 +6,11 @@ function subjectValue(value: string): string {
 
 export const emailSubjects = {
   tutor_invitation: (input: EmailTemplateInputs['tutor_invitation']) =>
-    `You’re invited to teach at ${subjectValue(input.schoolName)}`,
+    input.role === 'admin'
+      ? `You’re invited to help run ${subjectValue(input.schoolName)}`
+      : `You’re invited to teach at ${subjectValue(input.schoolName)}`,
   student_invitation: (input: EmailTemplateInputs['student_invitation']) =>
-    `You’re invited to ${subjectValue(input.programmeName)}`,
+    `${subjectValue(input.invitedByName)} has invited you to Kanvise`,
   welcome: (input: EmailTemplateInputs['welcome']) =>
     input.role === 'admin' || input.role === 'tutor' 
       ? 'Welcome to Kanvise 👋' 

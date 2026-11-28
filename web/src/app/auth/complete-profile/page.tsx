@@ -7,7 +7,7 @@ import { ArrowRight, Loader2 } from 'lucide-react'
 import { AuthAlert, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { createClient } from '@/lib/supabase/client'
 
-type Context = { intent: 'login' | 'educator' | 'student' | 'invitation'; account_type?: 'independent' | 'centre'; agency_name?: string; email: string; first_name: string; last_name: string; invitation_token?: string; invitation?: { role: 'tutor' | 'student'; school_name: string; metadata?: { programme_name?: string } } }
+type Context = { intent: 'login' | 'educator' | 'student' | 'invitation'; account_type?: 'independent' | 'centre'; agency_name?: string; email: string; first_name: string; last_name: string; invitation_token?: string; invitation?: { role: 'tutor' | 'student' | 'admin'; school_name: string; metadata?: { programme_name?: string } } }
 
 export default function CompleteProfilePage() {
   const [context, setContext] = useState<Context | null>(null)

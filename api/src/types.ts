@@ -10,10 +10,21 @@ export type KanviseUser = {
 
 export type MembershipRole = 'admin' | 'tutor' | 'learner'
 
+// The view a request acts in. A person can ask for a narrower view than their
+// membership allows (an admin who teaches can ask for the tutor view), never a
+// wider one.
+export type RequestView = 'admin' | 'tutor'
+
 export type AccountContext = {
   id: string
   membershipId: string
+  // The role the request is authorised as: the verified active view. Every
+  // role check reads this, so the tutor view cannot reach an admin-only route.
   role: MembershipRole
+  // The role stored on the membership, before any narrowing.
+  membershipRole: MembershipRole
+  // Admin-only flag: this admin also teaches (20 DM-01).
+  canTeach: boolean
 }
 
 // For routers behind tenantMiddleware, which rejects requests without a school.

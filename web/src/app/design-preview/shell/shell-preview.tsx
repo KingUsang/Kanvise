@@ -92,6 +92,8 @@ function fixture(options: PreviewOptions): ShellData {
       { id: 'acct-ssa', name: agency, role: 'admin' },
       { id: 'acct-bright', name: 'Bright Path Tutors', role: 'tutor' },
     ],
+    // An admin who also teaches sees Switch role (SH-06).
+    roles: { active: 'admin', available: ['admin', 'tutor'] },
     badges,
   }
 }
@@ -105,8 +107,8 @@ function sampleGroups(role: PreviewOptions['role']): SearchGroup[] {
   const groups: SearchGroup[] = [
     {
       type: 'student', label: 'Students', results: [
-        { id: 's1', type: 'student', name: 'Ada Okonkwo', detail: 'ada.okonkwo@example.com', href: '/dashboard/students' },
-        { id: 's2', type: 'student', name: 'Adaeze Nwosu', detail: 'No email', href: '/dashboard/students' },
+        { id: 's1', type: 'student', name: 'Ada Okonkwo', detail: 'ada.okonkwo@example.com', href: '/dashboard/students/s1' },
+        { id: 's2', type: 'student', name: 'Adaeze Nwosu', detail: 'No email', href: '/dashboard/students/s2' },
       ],
     },
     { type: 'tutor', label: 'Tutors', results: [{ id: 't1', type: 'tutor', name: 'Adam Bello', detail: 'adam.bello@example.com', href: '/dashboard/tutors' }] },
@@ -256,6 +258,8 @@ export function ShellPreview({ options, content: contentOverride, setup }: {
       }}
       actions={{
         switchAccount: async (account) => { toast.success(`Now in ${account.name}.`) },
+        switchRole: async (view) => { toast.success(view === 'tutor' ? 'Now working as a tutor.' : 'Now working as an admin.') },
+        createAccount: () => { toast.info('In the app this starts Create another account (ONB-12).') },
         signOut: async () => { await wait(300); toast.info('In the app you would be signed out now.') },
         sendFeedback: async (message) => {
           await wait(400)

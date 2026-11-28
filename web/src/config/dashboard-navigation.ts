@@ -14,7 +14,7 @@ export type DashboardNavGroupId = 'top' | 'people' | 'work' | 'library' | 'accou
 
 /** Icon names; the shell maps them to Lucide outline icons. */
 export type DashboardNavIcon =
-  | 'dashboard' | 'calendar' | 'timetable' | 'courses' | 'students' | 'tutors'
+  | 'dashboard' | 'calendar' | 'timetable' | 'courses' | 'students' | 'tutors' | 'team'
   | 'homework' | 'quizzes' | 'questionBanks' | 'resources' | 'settings' | 'payments' | 'setup'
 
 /** Phone bottom bar areas (R-02). Everything else lives behind More. */
@@ -61,15 +61,15 @@ export const dashboardNavGroupLabels: Record<DashboardNavGroupId, string | null>
  * | Calendar   | /dashboard/schedule      | shared                                           |
  * | Lessons    | HIDDEN (step 4)          | no lessons list yet                              |
  * | Courses    | /dashboard/classes       | shared (replaced in step 4)                      |
- * | Students   | /dashboard/students      | admins only, as today (tutor list in step 3)     |
+ * | Students   | /dashboard/students      | shared: admins see all, agency tutors their own (06) |
  * | Tutors     | /dashboard/tutors        | agency admins only, as today                     |
- * | Team       | HIDDEN (step 3)          |                                                  |
+ * | Team       | /dashboard/team          | agency admins only                               |
  * | Homework   | /dashboard/assignments   | tutor access, as today                           |
  * | Quizzes    | /dashboard/mocks         | shared; badge = quizzes waiting to be marked     |
  * | Question banks | /dashboard/question-banks | transitional, WORK, shared (retires in step 7) |
  * | Recordings | HIDDEN (step 5)          |                                                  |
  * | Resources  | /dashboard/notes         | tutor access, as today                           |
- * | Settings   | /dashboard/settings      | access as today (admins)                         |
+ * | Settings   | /dashboard/settings      | shared: admins see every section, agency tutors only PERSONAL (12) |
  * | Payments   | /dashboard/payments      | transitional, ACCOUNT, admins (payments on hold) |
  * | Timetable  | /dashboard/timetable     | transitional, agency admins (merges into Calendar in step 4) |
  *
@@ -81,14 +81,15 @@ export const dashboardNavItems: DashboardNavItem[] = [
   { label: 'Calendar', href: '/dashboard/schedule', icon: 'calendar', group: 'top', access: 'shared', keywords: ['schedule', 'calendar', 'lessons'] },
   { label: 'Timetable', href: '/dashboard/timetable', icon: 'timetable', group: 'top', access: 'admin', agencyOnly: true, keywords: ['timetable', 'recurring', 'weekly'] },
   { label: 'Courses', href: '/dashboard/classes', icon: 'courses', group: 'top', access: 'shared', keywords: ['courses', 'subjects'] },
-  { label: 'Students', href: '/dashboard/students', icon: 'students', group: 'people', access: 'admin', keywords: ['students', 'enrolments', 'invitations'] },
+  { label: 'Students', href: '/dashboard/students', icon: 'students', group: 'people', access: 'shared', keywords: ['students', 'enrolments', 'invitations'] },
   { label: 'Tutors', href: '/dashboard/tutors', icon: 'tutors', group: 'people', access: 'admin', agencyOnly: true, keywords: ['tutors', 'invites'] },
+  { label: 'Team', href: '/dashboard/team', icon: 'team', group: 'people', access: 'admin', agencyOnly: true, keywords: ['team', 'admins'] },
   { label: 'Homework', href: '/dashboard/assignments', icon: 'homework', group: 'work', access: 'tutor', keywords: ['homework', 'submissions', 'marking'] },
   { label: 'Quizzes', href: '/dashboard/mocks', icon: 'quizzes', group: 'work', access: 'shared', keywords: ['quizzes', 'tests', 'marking'], badge: 'ungradedQuizzes' },
   // transitional: question banks retire in step 7 (14-old-flows-inventory)
   { label: 'Question banks', href: '/dashboard/question-banks', icon: 'questionBanks', group: 'work', access: 'shared', keywords: ['question banks', 'questions'] },
   { label: 'Resources', href: '/dashboard/notes', icon: 'resources', group: 'library', access: 'tutor', keywords: ['resources', 'notes', 'materials'] },
-  { label: 'Settings', href: '/dashboard/settings', icon: 'settings', group: 'account', access: 'admin', keywords: ['settings', 'branding'] },
+  { label: 'Settings', href: '/dashboard/settings', icon: 'settings', group: 'account', access: 'shared', keywords: ['settings', 'profile', 'password', 'timezone'] },
   { label: 'Payments', href: '/dashboard/payments', icon: 'payments', group: 'account', access: 'admin', keywords: ['payments', 'payouts'] },
 ]
 
@@ -156,8 +157,8 @@ export function getDashboardNavGroups(capabilities: DashboardCapabilities): Dash
 export type BottomBarTab = { area: BottomBarArea; label: string; href?: string; icon: DashboardNavIcon | 'more' }
 
 /**
- * Phone bottom bar (R-02): Today, Calendar, Students (when the person sees
- * the Students item), More. Lessons is hidden until build step 4.
+ * Phone bottom bar (R-02): Today, Calendar, Students (admins, independent
+ * tutors and agency tutors), More. Lessons is hidden until build step 4.
  */
 export function getBottomBarTabs(capabilities: DashboardCapabilities): BottomBarTab[] {
   if (capabilities.setupRequired) return [{ area: 'today', label: setupNavItem.label, href: setupNavItem.href, icon: 'setup' }]

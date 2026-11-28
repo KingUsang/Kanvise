@@ -16,7 +16,8 @@ import {
 } from "../lib/student-mock-audience";
 import { buildStudentProgress } from "../domain/student-progress";
 import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/reporting-period";
-import { DEFAULT_CLASSROOM_OPENS_MINUTES, lessonDisplayStatus } from "../lib/dashboard-overview";
+import { loadClassroomOpensMinutes } from "../lib/account-settings";
+import { lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
 
 export const dashboardRouter = new Hono<{ Variables: Variables }>();
 
@@ -710,6 +711,11 @@ dashboardRouter.get("/capabilities", async (c) => {
   if (!schoolId)
     return c.json({ error: "User does not belong to a school" }, 400);
 
+  // user.role is the verified active view (X-Kanvise-View narrows the
+  // membership role, never widens it), so the tutor view reports no admin
+  // capability. can_teach comes from the membership, not the client.
+  const account = c.get("account") as AccountContext | undefined;
+  const canTeach = account?.canTeach === true;
   const isAdmin = user.role === "admin";
   let isTutor = user.role === "tutor";
   if (isAdmin) {
@@ -751,6 +757,14 @@ dashboardRouter.get("/capabilities", async (c) => {
       profile_id: user.id,
       is_admin: isAdmin,
       is_tutor: isTutor,
+      // Switch role (19 TM-10, 20 DM-01): the view this request acts in and
+      // the views the person may ask for.
+      can_teach: canTeach,
+      active_view: user.role === "admin" || user.role === "tutor" ? user.role : "student",
+      available_views:
+        account?.membershipRole === "admin"
+          ? canTeach ? ["admin", "tutor"] : ["admin"]
+          : account?.membershipRole === "tutor" ? ["tutor"] : [],
       organisation_type:
         school?.account_type === "independent" ? "independent" : "centre",
       // The app shell's account card and user card (01-app-shell SH-02).
@@ -1086,6 +1100,7 @@ dashboardRouter.get("/overview", async (c) => {
     hasAnyLesson = (anyRows || []).length > 0;
   }
 
+  const classroomOpensMinutes = await loadClassroomOpensMinutes(schoolId);
   const tutorIds = [...new Set(all.map((lesson) => lesson.tutor_id as string))];
   const courseIds = [...new Set(all.map((lesson) => lesson.course_id as string).filter(Boolean))];
   const [tutorResult, studentCounts] = await Promise.all([
@@ -1118,7 +1133,7 @@ dashboardRouter.get("/overview", async (c) => {
     title: lesson.title,
     scheduled_at: lesson.scheduled_at,
     duration_minutes: lesson.duration_minutes,
-    status: lessonDisplayStatus(lesson, now),
+    status: lessonDisplayStatus(lesson, now, classroomOpensMinutes),
     course_id: lesson.course_id,
     course_name: lesson.courses?.name ?? null,
     student_count: counts.get(lesson.course_id) ?? null,
@@ -1126,14 +1141,87 @@ dashboardRouter.get("/overview", async (c) => {
     tutor_name: scopeAll ? (tutorNames.get(lesson.tutor_id) ?? null) : null,
   });
 
+  // DB-05 rows. Only "Students not joined yet" exists so far; the other rows
+  // belong to later steps. Independent tutors and agency admins see it.
+  let needsAttention: {
+    students_not_joined: ReturnType<typeof summariseUnjoinedStudents>;
+    tutors_not_joined?: ReturnType<typeof summariseUnjoinedTutors>;
+  } | null = null;
+  if (view === "independent" || view === "agency_admin") {
+    const { data: unjoined, error: unjoinedError } = await supabase
+      .from("user_profiles")
+      .select("id, email, onboarding_status")
+      .eq("school_id", schoolId)
+      .eq("role", "student")
+      .eq("is_active", true)
+      .neq("onboarding_status", "active")
+      .limit(1000);
+    if (unjoinedError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+    const waitingIds = (unjoined || []).filter((student: any) => student.email).map((student: any) => student.id as string);
+    let invitations: Array<{ student_profile_id: string | null; created_at: string }> = [];
+    if (waitingIds.length) {
+      const { data: invited, error: invitedError } = await supabase
+        .from("account_invitations")
+        .select("student_profile_id, created_at")
+        .eq("school_id", schoolId)
+        .eq("role", "student")
+        .in("student_profile_id", waitingIds.slice(0, 500));
+      if (invitedError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+      invitations = invited || [];
+    }
+    needsAttention = { students_not_joined: summariseUnjoinedStudents((unjoined || []) as any[], invitations) };
+
+    // Tutors not joined yet is an agency admin row (DB-05, 19 TM-01).
+    if (view === "agency_admin") {
+      const { data: tutorInvites, error: tutorInvitesError } = await supabase
+        .from("account_invitations")
+        .select("email, status, expires_at, created_at")
+        .eq("school_id", schoolId)
+        .eq("role", "tutor")
+        .in("status", ["pending", "expired", "declined", "accepted", "revoked"])
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (tutorInvitesError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+      needsAttention.tutors_not_joined = summariseUnjoinedTutors(
+        ((tutorInvites || []) as any[]).map((invite) => ({
+          ...invite,
+          // A pending invitation past its expiry is reported as expired, like the Tutors list.
+          status: invite.status === "pending" && invite.expires_at && new Date(invite.expires_at).getTime() <= Date.now() ? "expired" : invite.status,
+        })),
+      );
+    }
+  }
+
+  // DB-02 Welcome banner (03): an invited tutor's first visit, an admin in the
+  // Tutor view, and an invited admin (D-03). The owner who created the account
+  // gets none. Dismissal is kept on the device.
+  let welcome: "tutor" | "admin" | null = null;
+  if (view === "agency_tutor") welcome = "tutor";
+  else if (view === "agency_admin") {
+    const { data: owner, error: ownerError } = await supabase
+      .from("account_memberships")
+      .select("person_id")
+      .eq("school_id", schoolId)
+      .eq("role", "admin")
+      .eq("status", "active")
+      .order("joined_at", { ascending: true })
+      .order("person_id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (ownerError) console.error("dashboard.owner_lookup_failed", { code: ownerError.code });
+    else if (owner && owner.person_id !== user.id) welcome = "admin";
+  }
+
   const weekShaped = weekLessons.map(shape);
   return c.json({
     data: {
       view,
+      welcome,
+      needs_attention: needsAttention,
       teaches,
       scope: scopeAll ? "all" : "own",
       timezone,
-      classroom_opens_minutes: DEFAULT_CLASSROOM_OPENS_MINUTES,
+      classroom_opens_minutes: classroomOpensMinutes,
       has_any_lesson: hasAnyLesson,
       today: todayLessons.map(shape),
       next_lesson: nextLesson ? shape(nextLesson) : null,

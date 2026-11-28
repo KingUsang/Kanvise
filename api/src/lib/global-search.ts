@@ -1,4 +1,6 @@
 import { supabase } from './supabase'
+import { DEFAULT_CLASSROOM_OPENS_MINUTES } from './dashboard-overview'
+import { loadClassroomOpensMinutes } from './account-settings'
 
 /*
  * Global search for the staff app shell (01-app-shell SH-05). Only entity
@@ -7,21 +9,23 @@ import { supabase } from './supabase'
  *
  * | Group    | Who                | Opens                        |
  * |----------|--------------------|------------------------------|
- * | Students | admins             | /dashboard/students          |
+ * | Students | admins; tutors     | /dashboard/students/{id}     |
  * | Tutors   | agency admins      | /dashboard/tutors            |
  * | Courses  | admins, tutors     | /dashboard/classes/{id}      |
  * | Lessons  | admins, tutors     | /dashboard/schedule/{id}     |
+ * | Settings | admins; tutors see | /dashboard/settings?section= |
+ * |          | only PERSONAL rows |                              |
  *
- * Tutors only find the Courses they teach and their own Lessons. The
- * Students and Tutors pages take no filter yet, so their results open the
- * list.
+ * Tutors only find the Courses they teach, the Students on those Courses
+ * and their own Lessons. A Student result opens the student page; the Tutors
+ * page takes no filter yet, so a Tutor result opens the list.
  */
 
 export const SEARCH_MIN_LENGTH = 2
 export const SEARCH_MAX_LENGTH = 100
 export const SEARCH_GROUP_LIMIT = 5
 
-export type SearchType = 'student' | 'tutor' | 'course' | 'lesson'
+export type SearchType = 'student' | 'tutor' | 'course' | 'lesson' | 'setting'
 export type SearchLessonStatus = 'planned' | 'starting-soon' | 'live' | 'complete'
 
 export type SearchResult = {
@@ -48,10 +52,57 @@ const groupLabels: Record<SearchType, string> = {
   tutor: 'Tutors',
   course: 'Courses',
   lesson: 'Lessons',
+  setting: 'Settings',
 }
 
-/** The classroom opens 15 minutes before a lesson (CFG-L default, SH-15). */
-const CLASSROOM_OPENS_MS = 15 * 60_000
+/**
+ * Settings that exist (12 Search and Jump to). Kavi, Notifications and Billing
+ * are left out until they exist. `personal` rows are the only ones an agency
+ * tutor sees.
+ */
+type SettingEntry = { id: string; title: string; section: string; sectionLabel: string; card: string | null; personal: boolean; words?: string }
+const SETTINGS_CATALOGUE: SettingEntry[] = [
+  { id: 'photo', title: 'Photo', section: 'profile', sectionLabel: 'My profile', card: null, personal: true, words: 'picture avatar' },
+  { id: 'name', title: 'First name and last name', section: 'profile', sectionLabel: 'My profile', card: null, personal: true },
+  { id: 'display-name', title: 'Display name for students', section: 'profile', sectionLabel: 'My profile', card: null, personal: true },
+  { id: 'bio', title: 'Short bio', section: 'profile', sectionLabel: 'My profile', card: null, personal: true },
+  { id: 'timezone', title: 'Timezone', section: 'profile', sectionLabel: 'My profile', card: null, personal: true },
+  { id: 'whatsapp', title: 'WhatsApp number', section: 'profile', sectionLabel: 'My profile', card: null, personal: true, words: 'phone' },
+  { id: 'email', title: 'Email', section: 'security', sectionLabel: 'Sign-in and security', card: null, personal: true, words: 'change email address' },
+  { id: 'password', title: 'Password', section: 'security', sectionLabel: 'Sign-in and security', card: null, personal: true },
+  { id: 'devices', title: 'Sign out everywhere else', section: 'security', sectionLabel: 'Sign-in and security', card: null, personal: true, words: 'devices sessions' },
+  { id: 'audience', title: 'Who you mostly teach', section: 'teach', sectionLabel: 'How you teach', card: null, personal: false, words: 'children teens adults' },
+  { id: 'class-format', title: 'How you usually teach', section: 'teach', sectionLabel: 'How you teach', card: null, personal: false, words: 'one-to-one small groups' },
+  { id: 'subjects', title: 'Subjects', section: 'teach', sectionLabel: 'How you teach', card: null, personal: false },
+  { id: 'lesson-length', title: 'Default lesson length', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Lessons', personal: false, words: 'minutes duration' },
+  { id: 'classroom-opens', title: 'Classroom opens for students', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Lessons', personal: false, words: 'starting soon' },
+  { id: 'reminders', title: 'Remind students', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Lessons', personal: false },
+  { id: 'auto-end', title: 'End lessons automatically', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Lessons', personal: false },
+  { id: 'record-lessons', title: 'Record lessons', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Recordings', personal: false, words: 'consent' },
+  { id: 'watch-recordings', title: 'Students can watch recordings', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Recordings', personal: false },
+  { id: 'keep-recordings', title: 'Keep recordings for', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Recordings', personal: false, words: 'days delete' },
+  { id: 'account-name', title: 'Name', section: 'general', sectionLabel: 'General', card: null, personal: false, words: 'agency tutoring' },
+  { id: 'logo', title: 'Logo', section: 'general', sectionLabel: 'General', card: null, personal: false },
+  { id: 'country', title: 'Country and currency', section: 'general', sectionLabel: 'General', card: null, personal: false },
+  { id: 'account-timezone', title: 'Account timezone', section: 'general', sectionLabel: 'General', card: null, personal: false },
+  { id: 'export-student', title: "Export a student's data", section: 'data', sectionLabel: 'Data and privacy', card: null, personal: false, words: 'download privacy' },
+  { id: 'delete-student', title: "Delete a student's data", section: 'data', sectionLabel: 'Data and privacy', card: null, personal: false, words: 'erase privacy remove' },
+]
+
+export function searchSettings(caller: Pick<SearchCaller, 'role'>, term: string): SearchResult[] {
+  const needle = term.toLowerCase()
+  return SETTINGS_CATALOGUE
+    .filter((entry) => caller.role === 'admin' || entry.personal)
+    .filter((entry) => `${entry.title} ${entry.sectionLabel} ${entry.card ?? ''} ${entry.words ?? ''}`.toLowerCase().includes(needle))
+    .slice(0, SEARCH_GROUP_LIMIT)
+    .map((entry) => ({
+      id: entry.id,
+      type: 'setting' as const,
+      name: entry.title,
+      detail: entry.card ? `${entry.sectionLabel} › ${entry.card}` : entry.sectionLabel,
+      href: `/dashboard/settings?section=${entry.section}&row=${entry.id}`,
+    }))
+}
 
 /**
  * Turns the typed text into an ILIKE "contains" pattern that matches it
@@ -91,27 +142,38 @@ type MembershipRow = { person: PersonRow | PersonRow[] | null }
  * membership. Separate parameterised filters keep typed text out of PostgREST
  * `or()` strings.
  */
-async function searchPeople(accountId: string, role: 'student' | 'tutor', term: string) {
+async function searchPeople(accountId: string, role: 'student' | 'tutor', term: string, onlyPersonIds?: string[]) {
+  if (onlyPersonIds && !onlyPersonIds.length) return []
   const pattern = containsPattern(term)
-  const base = () => supabase.from('account_memberships')
-    .select('person:user_profiles!account_memberships_person_id_fkey!inner(id, first_name, last_name, email, created_at)')
-    .eq('school_id', accountId)
-    .eq('role', role === 'student' ? 'learner' : 'tutor')
-    .eq('status', 'active')
-    .eq('person.is_active', true)
-    .order('joined_at', { ascending: false })
-    .limit(SEARCH_GROUP_LIMIT)
-  const queries = [
-    base().ilike('person.first_name', pattern),
-    base().ilike('person.last_name', pattern),
-    base().ilike('person.email', pattern),
-  ]
-  const space = term.indexOf(' ')
-  if (space > 0) {
-    queries.push(base()
-      .ilike('person.first_name', containsPattern(term.slice(0, space)))
-      .ilike('person.last_name', containsPattern(term.slice(space + 1))))
+  const base = (personIds?: string[]) => {
+    const query = supabase.from('account_memberships')
+      .select('person:user_profiles!account_memberships_person_id_fkey!inner(id, first_name, last_name, email, created_at)')
+      .eq('school_id', accountId)
+      .eq('role', role === 'student' ? 'learner' : 'tutor')
+      .eq('status', 'active')
+      .eq('person.is_active', true)
+      .order('joined_at', { ascending: false })
+      .limit(SEARCH_GROUP_LIMIT)
+    return personIds ? query.in('person_id', personIds) : query
   }
+  // A long id list is sent in chunks so the request URL stays short.
+  const idChunks: Array<string[] | undefined> = []
+  if (onlyPersonIds) for (let offset = 0; offset < onlyPersonIds.length; offset += 100) idChunks.push(onlyPersonIds.slice(offset, offset + 100))
+  else idChunks.push(undefined)
+  const space = term.indexOf(' ')
+  const queries = idChunks.flatMap((personIds) => {
+    const chunkQueries = [
+      base(personIds).ilike('person.first_name', pattern),
+      base(personIds).ilike('person.last_name', pattern),
+      base(personIds).ilike('person.email', pattern),
+    ]
+    if (space > 0) {
+      chunkQueries.push(base(personIds)
+        .ilike('person.first_name', containsPattern(term.slice(0, space)))
+        .ilike('person.last_name', containsPattern(term.slice(space + 1))))
+    }
+    return chunkQueries
+  })
   const results = await Promise.all(queries)
   const seen = new Map<string, PersonRow>()
   for (const result of results) {
@@ -124,13 +186,17 @@ async function searchPeople(accountId: string, role: 'student' | 'tutor', term: 
 }
 
 async function searchStudents(caller: SearchCaller, term: string): Promise<SearchResult[]> {
-  const rows = await searchPeople(caller.accountId, 'student', term)
+  // Admins and independent owners find every student in the account. An agency
+  // tutor finds only the students on the courses they teach (D-35, OQ-18).
+  const teaching = await tutorTeaching(caller)
+  const own = teaching ? await tutorStudentIds(caller, teaching) : undefined
+  const rows = await searchPeople(caller.accountId, 'student', term, own)
   return rows.map((row) => ({
     id: row.id,
     type: 'student',
     name: fullName(row) || row.email || 'Student',
     detail: row.email || 'No email',
-    href: '/dashboard/students',
+    href: `/dashboard/students/${encodeURIComponent(row.id)}`,
   }))
 }
 
@@ -145,19 +211,24 @@ async function searchTutors(caller: SearchCaller, term: string): Promise<SearchR
   }))
 }
 
+export type Teaching = { subjectIds: string[]; programmeIds: string[]; subProgrammeIds: string[] }
+
 /**
- * The Course containers (programmes) a tutor teaches in: the same rule as
- * GET /classes, which shows a tutor only Courses with a subject assigned to
- * them. Returns null for admins, who see every Course in the account.
+ * What a tutor teaches: the subjects assigned to them, and the Course
+ * containers (programmes) and sub-programmes those subjects sit in. Courses
+ * follow GET /classes, which shows a tutor only Courses with a subject
+ * assigned to them. Returns null for admins, who see every Course in the
+ * account.
  */
-async function tutorCourseIds(caller: SearchCaller) {
+export async function tutorTeaching(caller: SearchCaller): Promise<Teaching | null> {
   if (caller.role !== 'tutor') return null
+  const none = { subjectIds: [], programmeIds: [], subProgrammeIds: [] }
   const assignments = rethrow(await supabase.from('tutor_course_assignments')
     .select('course_id')
     .eq('school_id', caller.accountId)
     .eq('tutor_id', caller.personId)) as Array<{ course_id: string }> | null
   const subjectIds = [...new Set((assignments || []).map((row) => row.course_id))]
-  if (!subjectIds.length) return []
+  if (!subjectIds.length) return none
   const subjects = rethrow(await supabase.from('courses')
     .select('id, programme_id, sub_programme_id')
     .eq('school_id', caller.accountId)
@@ -175,7 +246,32 @@ async function tutorCourseIds(caller: SearchCaller) {
       .in('id', [...subProgrammeIds])) as Array<{ programme_id: string | null }> | null
     for (const parent of parents || []) if (parent.programme_id) ids.add(parent.programme_id)
   }
-  return [...ids]
+  return { subjectIds, programmeIds: [...ids], subProgrammeIds: [...subProgrammeIds] }
+}
+
+async function tutorCourseIds(caller: SearchCaller) {
+  const teaching = await tutorTeaching(caller)
+  return teaching ? teaching.programmeIds : null
+}
+
+/**
+ * The people enrolled on what a tutor teaches ("the students on your
+ * courses", 06 STU-01): an enrolment in one of their subjects, in the Course
+ * or sub-programme the subject sits in. Same relationship as
+ * courseAccessEnrolmentFilter.
+ */
+export async function tutorStudentIds(caller: SearchCaller, teaching: Teaching) {
+  const filters = [
+    ...teaching.subjectIds.map((id) => `course_id.eq.${id}`),
+    ...teaching.programmeIds.map((id) => `programme_id.eq.${id}`),
+    ...teaching.subProgrammeIds.map((id) => `sub_programme_id.eq.${id}`),
+  ]
+  if (!filters.length) return []
+  const rows = rethrow(await supabase.from('enrolments')
+    .select('student_id')
+    .eq('school_id', caller.accountId)
+    .or(filters.join(','))) as Array<{ student_id: string }> | null
+  return [...new Set((rows || []).map((row) => row.student_id))]
 }
 
 async function searchCourses(caller: SearchCaller, term: string): Promise<SearchResult[]> {
@@ -214,6 +310,7 @@ type LessonRow = {
 export function lessonChipStatus(
   row: Pick<LessonRow, 'status' | 'scheduled_at' | 'classroom_provider' | 'provider_room_status'> & { duration_minutes?: number | null },
   now: Date,
+  opensMinutes = DEFAULT_CLASSROOM_OPENS_MINUTES,
 ): SearchLessonStatus {
   if (row.status === 'live') {
     const verified = row.classroom_provider !== 'plugnmeet' || row.provider_room_status === 'active'
@@ -223,7 +320,7 @@ export function lessonChipStatus(
   // Starting soon: the classroom has opened and the lesson time has not run out.
   const startsIn = Date.parse(row.scheduled_at) - now.getTime()
   const lasts = (row.duration_minutes || 60) * 60_000
-  return startsIn <= CLASSROOM_OPENS_MS && startsIn > -lasts ? 'starting-soon' : 'planned'
+  return startsIn <= opensMinutes * 60_000 && startsIn > -lasts ? 'starting-soon' : 'planned'
 }
 
 function lessonDate(iso: string, timezone: string) {
@@ -232,6 +329,7 @@ function lessonDate(iso: string, timezone: string) {
 
 async function searchLessons(caller: SearchCaller, term: string, now: Date): Promise<SearchResult[]> {
   const nowIso = now.toISOString()
+  const opensMinutes = await loadClassroomOpensMinutes(caller.accountId)
   const base = () => {
     let query = supabase.from('live_classes')
       .select('id, title, scheduled_at, duration_minutes, status, classroom_provider, provider_room_status, course:courses!live_classes_course_id_fkey(name)')
@@ -256,7 +354,7 @@ async function searchLessons(caller: SearchCaller, term: string, now: Date): Pro
       name: row.title?.trim() || 'Lesson',
       detail: course?.name ? `${course.name} · ${date}` : date,
       href: `/dashboard/schedule/${encodeURIComponent(row.id)}`,
-      status: lessonChipStatus(row, now),
+      status: lessonChipStatus(row, now, opensMinutes),
       scheduled_at: row.scheduled_at,
     }
   })
@@ -271,12 +369,13 @@ async function accountIsAgency(accountId: string) {
 export async function globalSearch(caller: SearchCaller, term: string, now = new Date()): Promise<SearchGroup[]> {
   const isAdmin = caller.role === 'admin'
   const [students, tutors, courses, lessons] = await Promise.all([
-    isAdmin ? searchStudents(caller, term) : Promise.resolve([]),
+    searchStudents(caller, term),
     isAdmin ? accountIsAgency(caller.accountId).then((agency) => (agency ? searchTutors(caller, term) : [])) : Promise.resolve([]),
     searchCourses(caller, term),
     searchLessons(caller, term, now),
   ])
-  const groups: Array<[SearchType, SearchResult[]]> = [['student', students], ['tutor', tutors], ['course', courses], ['lesson', lessons]]
+  const settings = searchSettings(caller, term)
+  const groups: Array<[SearchType, SearchResult[]]> = [['student', students], ['tutor', tutors], ['course', courses], ['lesson', lessons], ['setting', settings]]
   return groups
     .filter(([, results]) => results.length > 0)
     .map(([type, results]) => ({ type, label: groupLabels[type], results }))

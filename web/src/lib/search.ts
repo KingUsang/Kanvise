@@ -4,8 +4,8 @@ import type { Entity } from '@/components/ui/entity-icon'
 import type { LessonStatus } from '@/components/ui/status-chip'
 import { apiRequest } from '@/lib/api-request'
 
-/** Result types GET /search returns in build step 1 (SH-05). */
-export type SearchType = 'student' | 'tutor' | 'course' | 'lesson'
+/** Result types GET /search returns (SH-05). Settings results are the sections that exist (12). */
+export type SearchType = 'student' | 'tutor' | 'course' | 'lesson' | 'setting'
 
 export type SearchResult = {
   id: string
@@ -65,6 +65,7 @@ export const searchEntity: Record<SearchType, Entity> = {
   tutor: 'tutor',
   course: 'course',
   lesson: 'lesson',
+  setting: 'settings',
 }
 
 function escapeRegExp(value: string) {

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   rpc: vi.fn(),
   user: { id: 'admin-1', school_id: 'legacy-school', role: 'admin' } as any,
-  account: { id: 'account-1', membershipId: 'membership-1', role: 'admin' } as any,
+  account: { id: 'account-1', membershipId: 'membership-1', role: 'admin', membershipRole: 'admin', canTeach: false } as any,
 }))
 
 vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc } }))
@@ -64,7 +64,7 @@ describe('dashboard account policy', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.user = { id: 'admin-1', school_id: 'legacy-school', role: 'admin' }
-    mocks.account = { id: 'account-1', membershipId: 'membership-1', role: 'admin' }
+    mocks.account = { id: 'account-1', membershipId: 'membership-1', role: 'admin', membershipRole: 'admin', canTeach: false }
   })
 
   it('requires a selected active account for account-backed capabilities', async () => {
@@ -114,6 +114,9 @@ describe('dashboard account policy', () => {
         profile_id: 'admin-1',
         is_admin: true,
         is_tutor: true,
+        can_teach: false,
+        active_view: 'admin',
+        available_views: ['admin'],
         organisation_type: 'centre',
         account_name: 'Science Students Academy',
         account_logo_url: 'https://cdn.example.com/logo.png',
@@ -122,6 +125,44 @@ describe('dashboard account policy', () => {
     })
     expect(schoolQuery.select).toHaveBeenCalledWith('account_type, name, logo_url')
     expect(profileQuery.eq).toHaveBeenCalledWith('id', 'admin-1')
+  })
+
+  function mockCapabilityTables() {
+    mocks.from.mockImplementation((table: string) => {
+      if (table === 'tutor_course_assignments') return query({ data: null, error: null })
+      if (table === 'schools') return query({ data: { account_type: 'independent', name: 'Solo', logo_url: null }, error: null })
+      if (table === 'user_profiles') return query({ data: null, error: null })
+      throw new Error(`Unexpected table ${table}`)
+    })
+  }
+
+  it('reports can_teach and both views for an admin who teaches', async () => {
+    mocks.account = { id: 'account-1', membershipId: 'membership-1', role: 'admin', membershipRole: 'admin', canTeach: true }
+    mockCapabilityTables()
+
+    const response = await dashboardRouter.request('/capabilities')
+
+    expect(await response.json()).toMatchObject({ data: { is_admin: true, can_teach: true, active_view: 'admin', available_views: ['admin', 'tutor'] } })
+  })
+
+  it('reports the tutor view as the active view and no admin capability after Switch role', async () => {
+    mocks.user = { id: 'admin-1', school_id: 'legacy-school', role: 'tutor' }
+    mocks.account = { id: 'account-1', membershipId: 'membership-1', role: 'tutor', membershipRole: 'admin', canTeach: true }
+    mockCapabilityTables()
+
+    const response = await dashboardRouter.request('/capabilities')
+
+    expect(await response.json()).toMatchObject({ data: { is_admin: false, is_tutor: true, can_teach: true, active_view: 'tutor', available_views: ['admin', 'tutor'] } })
+  })
+
+  it('offers a tutor only the tutor view', async () => {
+    mocks.user = { id: 'tutor-1', school_id: 'legacy-school', role: 'tutor' }
+    mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor', membershipRole: 'tutor', canTeach: false }
+    mockCapabilityTables()
+
+    const response = await dashboardRouter.request('/capabilities')
+
+    expect(await response.json()).toMatchObject({ data: { is_admin: false, can_teach: false, active_view: 'tutor', available_views: ['tutor'] } })
   })
 
   it('still answers when the profile photo cannot be read', async () => {

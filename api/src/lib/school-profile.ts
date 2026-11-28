@@ -90,7 +90,7 @@ function normalizeEmail(value: unknown) {
   return email
 }
 
-function normalizeInternationalPhone(value: unknown, field: string) {
+export function normalizeInternationalPhone(value: unknown, field: string) {
   const text = optionalText(value)
   if (!text) return null
   const normalized = text.replace(/[\s().-]/g, '').replace(/^00/, '+')

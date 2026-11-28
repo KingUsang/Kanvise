@@ -1,0 +1,262 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+type Call = { method: string; args: unknown[] }
+const ADMIN = '00000000-0000-4000-8000-000000000001'
+const STUDENT = '00000000-0000-4000-8000-000000000006'
+
+const mocks = vi.hoisted(() => ({
+  from: vi.fn(),
+  rpc: vi.fn(),
+  deleteUser: vi.fn(),
+  signIn: vi.fn(),
+  updateUser: vi.fn(),
+  signOut: vi.fn(),
+  notice: vi.fn(),
+  user: { id: '', school_id: 'account-1' } as any,
+  account: { id: 'account-1', membershipId: 'm-1', role: 'admin' } as any,
+  recorded: [] as Array<{ table: string; calls: Call[] }>,
+  rows: {} as Record<string, (calls: Call[]) => unknown>,
+  errors: {} as Record<string, { code: string }>,
+}))
+
+vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc, auth: { admin: { deleteUser: mocks.deleteUser } } } }))
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: () => ({ auth: { signInWithPassword: mocks.signIn, updateUser: mocks.updateUser, signOut: mocks.signOut } }),
+}))
+vi.mock('../emails/send-email-change-notice', () => ({ sendEmailChangeNotice: mocks.notice }))
+vi.mock('../middleware/auth', () => ({
+  jwtVerificationMiddleware: async (_c: any, next: () => Promise<void>) => { await next() },
+  profileResolutionMiddleware: async (c: any, next: () => Promise<void>) => { c.set('user', mocks.user); await next() },
+  accountContextMiddleware: async (c: any, next: () => Promise<void>) => { c.set('account', mocks.account); await next() },
+  requireMembershipRole: (...roles: string[]) => async (c: any, next: () => Promise<void>) => {
+    if (!roles.includes(c.get('account')?.role)) return c.json({ error: 'Insufficient role', code: 'INSUFFICIENT_ROLE' }, 403)
+    await next()
+  },
+}))
+
+import { settingsRouter } from './settings'
+
+function builder(table: string) {
+  const record = { table, calls: [] as Call[] }
+  mocks.recorded.push(record)
+  const result = () => ({ data: mocks.rows[table]?.(record.calls) ?? [], error: mocks.errors[table] ?? null, count: 3 })
+  const value: any = {
+    then: (resolve: (v: any) => void, reject: (e: unknown) => void) => Promise.resolve(result()).then(resolve, reject),
+    maybeSingle: async () => { const data = result().data as any; return { data: Array.isArray(data) ? data[0] ?? null : data, error: null } },
+  }
+  for (const method of ['select', 'eq', 'neq', 'in', 'or', 'order', 'limit', 'insert', 'update']) {
+    value[method] = (...args: unknown[]) => { record.calls.push({ method, args }); return value }
+  }
+  return value
+}
+const wrote = (table: string, method: string) => mocks.recorded.filter((entry) => entry.table === table).flatMap((entry) => entry.calls).filter((call) => call.method === method)
+
+async function request(path: string, init?: { method?: string; body?: unknown }) {
+  const response = await settingsRouter.request(path, {
+    method: init?.method || 'GET',
+    headers: { 'Content-Type': 'application/json' },
+    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+  })
+  const text = await response.text()
+  return { status: response.status, body: text ? JSON.parse(text) as any : null }
+}
+
+describe('settings API', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubEnv('FRONTEND_URL', 'https://app.example.com')
+    vi.stubEnv('SUPABASE_URL', 'https://x.supabase.co')
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service')
+    mocks.user = { id: ADMIN, school_id: 'account-1' }
+    mocks.account = { id: 'account-1', membershipId: 'm-1', role: 'admin' }
+    mocks.recorded = []
+    mocks.errors = {}
+    mocks.rows = {
+      schools: () => ({ account_type: 'independent', name: 'Alex Thompson Tutoring', classroom_opens_minutes: 30 }),
+      account_onboarding_answers: () => ({ audience: 'children_teens', class_format: 'one_to_one', subjects: ['Maths'] }),
+      user_profiles: (calls) => (calls.some((call) => call.method === 'or')
+        ? [{ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'casey@example.com' }]
+        : { id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'old@example.com' }),
+    }
+    mocks.from.mockImplementation((table: string) => builder(table))
+    mocks.signIn.mockResolvedValue({ data: { session: { access_token: 't' } }, error: null })
+    mocks.updateUser.mockResolvedValue({ data: {}, error: null })
+    mocks.signOut.mockResolvedValue({ error: null })
+    mocks.notice.mockResolvedValue({ id: 'n', provider: 'resend' })
+    mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: 'auth-1', counts: { student_notes: 2 } }, error: null })
+    mocks.deleteUser.mockResolvedValue({ error: null })
+  })
+
+  it('returns the same settings for an independent tutor and an agency admin, with spec defaults', async () => {
+    const independent = await request('/account')
+    expect(independent.status).toBe(200)
+    expect(independent.body.data.settings).toMatchObject({ name: 'Alex Thompson Tutoring', classroom_opens_minutes: 30, keep_recordings_days: 90, default_lesson_minutes: 45 })
+    mocks.rows.schools = () => ({ account_type: 'centre', name: 'Science Academy' })
+    const agency = await request('/account')
+    expect(Object.keys(agency.body.data.settings)).toEqual(Object.keys(independent.body.data.settings))
+    expect(agency.body.data.settings.classroom_opens_minutes).toBe(15)
+  })
+
+  it('keeps account settings away from agency tutors', async () => {
+    mocks.account = { id: 'account-1', membershipId: 'm-1', role: 'tutor' }
+    expect((await request('/account')).status).toBe(403)
+    expect((await request('/account', { method: 'PATCH', body: { record_lessons: false } })).status).toBe(403)
+    expect((await request('/data/students?q=ca')).status).toBe(403)
+  })
+
+  it('saves valid settings and rejects unlisted choices', async () => {
+    const saved = await request('/account', { method: 'PATCH', body: { classroom_opens_minutes: 10, record_lessons: false } })
+    expect(saved.status).toBe(200)
+    expect(wrote('schools', 'update')[0].args[0]).toMatchObject({ classroom_opens_minutes: 10, record_lessons: false })
+    expect((await request('/account', { method: 'PATCH', body: { classroom_opens_minutes: 11 } })).status).toBe(400)
+    expect((await request('/account', { method: 'PATCH', body: {} })).status).toBe(400)
+  })
+
+  it('saves How you teach without touching the account type', async () => {
+    const saved = await request('/teaching', { method: 'PATCH', body: { audience: 'adults', subjects: ['Maths', 'maths', 'Physics'] } })
+    expect(saved.status).toBe(200)
+    const update = wrote('account_onboarding_answers', 'update')[0].args[0] as any
+    expect(update).toMatchObject({ audience: 'adults', subjects: ['Maths', 'Physics'] })
+    expect(update.teaching_mode).toBeUndefined()
+    expect((await request('/teaching', { method: 'PATCH', body: { teaching_mode: 'team' } })).status).toBe(400)
+  })
+
+  describe('change email', () => {
+    const body = { new_email: 'New@Example.com', current_password: 'secret-pass' }
+
+    it('checks the password, asks for a link to the new address and sends the old-address notice', async () => {
+      const response = await request('/email-change', { method: 'POST', body })
+      expect(response).toMatchObject({ status: 200, body: { data: { requested: true } } })
+      expect(mocks.signIn).toHaveBeenCalledWith({ email: 'old@example.com', password: 'secret-pass' })
+      expect(mocks.updateUser).toHaveBeenCalledWith({ email: 'new@example.com' }, { emailRedirectTo: 'https://app.example.com/dashboard/settings?section=security&email=confirmed' })
+      expect(mocks.notice).toHaveBeenCalledWith(expect.objectContaining({ oldEmail: 'old@example.com' }))
+    })
+
+    it('refuses a wrong password without asking for a link or sending a notice', async () => {
+      mocks.signIn.mockResolvedValue({ data: { session: null }, error: { status: 400, message: 'Invalid login credentials' } })
+      const response = await request('/email-change', { method: 'POST', body })
+      expect(response.status).toBe(400)
+      expect(response.body.code).toBe('WRONG_PASSWORD')
+      expect(mocks.updateUser).not.toHaveBeenCalled()
+      expect(mocks.notice).not.toHaveBeenCalled()
+    })
+
+    it('answers the same when the new address already has an account', async () => {
+      const fresh = await request('/email-change', { method: 'POST', body })
+      mocks.updateUser.mockResolvedValue({ data: {}, error: { code: 'email_exists', message: 'A user with this email address has already been registered' } })
+      const taken = await request('/email-change', { method: 'POST', body: { ...body, new_email: 'taken@example.com' } })
+      expect(taken).toEqual({ status: fresh.status, body: fresh.body })
+    })
+
+    it('lets a student change their own email: same answer for a taken address, notice to the old address, link back to Me', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'm-2', role: 'learner' }
+      const fresh = await request('/email-change', { method: 'POST', body })
+      expect(fresh).toMatchObject({ status: 200, body: { data: { requested: true } } })
+      expect(mocks.updateUser).toHaveBeenCalledWith({ email: 'new@example.com' }, { emailRedirectTo: 'https://app.example.com/dashboard/student/me?email=confirmed' })
+      expect(mocks.notice).toHaveBeenCalledWith(expect.objectContaining({ oldEmail: 'old@example.com' }))
+      mocks.updateUser.mockResolvedValue({ data: {}, error: { code: 'email_exists', message: 'already been registered' } })
+      const taken = await request('/email-change', { method: 'POST', body: { ...body, new_email: 'taken@example.com' } })
+      expect(taken).toEqual({ status: fresh.status, body: fresh.body })
+      expect(mocks.notice).toHaveBeenCalledTimes(2)
+    })
+
+    it('refuses the current address and a malformed one', async () => {
+      expect((await request('/email-change', { method: 'POST', body: { ...body, new_email: 'OLD@example.com' } })).body.code).toBe('SAME_EMAIL')
+      expect((await request('/email-change', { method: 'POST', body: { ...body, new_email: 'nope' } })).status).toBe(400)
+    })
+
+    it('still succeeds when the notice cannot be sent, and says so only in the log', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      mocks.notice.mockRejectedValue(new Error('provider down'))
+      expect((await request('/email-change', { method: 'POST', body })).status).toBe(200)
+    })
+  })
+
+  describe('data and privacy', () => {
+    it('finds students by name and gives counts before deleting', async () => {
+      const found = await request('/data/students?q=casey')
+      expect(found.body.data.students).toEqual([{ id: STUDENT, name: 'Casey Lee', email: 'casey@example.com' }])
+      expect((await request('/data/students?q=c')).body.data.students).toEqual([])
+      const preview = await request(`/data/students/${STUDENT}/preview`)
+      expect(preview.body.data.student.name).toBe('Casey Lee')
+      expect(preview.body.data.counts).toMatchObject({ notes: 3, homework: 3 })
+    })
+
+    it('tells the preview when the student belongs to another account', async () => {
+      expect((await request(`/data/students/${STUDENT}/preview`)).body.data.blocked).toBeNull()
+      mocks.rows.account_memberships = () => [{ id: 'other' }]
+      const preview = await request(`/data/students/${STUDENT}/preview`)
+      expect(preview.body.data.blocked).toBe('other_accounts')
+      const calls = mocks.recorded.filter((entry) => entry.table === 'account_memberships').flatMap((entry) => entry.calls)
+      expect(calls).toContainEqual({ method: 'neq', args: ['school_id', 'account-1'] })
+      expect(calls).toContainEqual({ method: 'in', args: ['status', ['active', 'suspended']] })
+    })
+
+    it('needs the student\'s name typed before it deletes anything', async () => {
+      const wrong = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey' } })
+      expect(wrong.status).toBe(400)
+      expect(wrong.body.code).toBe('NAME_MISMATCH')
+      expect(mocks.rpc).not.toHaveBeenCalled()
+    })
+
+    it('deletes through one database function, then removes the sign-in', async () => {
+      const done = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'casey lee' } })
+      expect(done).toMatchObject({ status: 200, body: { data: { deleted: true } } })
+      expect(mocks.rpc).toHaveBeenCalledWith('erase_student_data', { p_school_id: 'account-1', p_student_id: STUDENT, p_deleted_by: ADMIN })
+      expect(mocks.deleteUser).toHaveBeenCalledWith('auth-1')
+    })
+
+    it('does not delete a student who is active in another account', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true, blocked: 'other_accounts' }, error: null })
+      const blocked = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(blocked).toMatchObject({ status: 409, body: { code: 'STUDENT_IN_OTHER_ACCOUNTS' } })
+      expect(mocks.deleteUser).not.toHaveBeenCalled()
+    })
+
+    it('logs the sign-in id when the sign-in cannot be removed, so it can be cleaned up', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      mocks.deleteUser.mockResolvedValue({ error: { code: 'unexpected_failure', status: 500 } })
+      expect((await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })).status).toBe(200)
+      expect(log).toHaveBeenCalledWith('settings.student_sign_in_delete_failed', expect.objectContaining({ auth_user_id: 'auth-1' }))
+    })
+
+    it('counts only what is deleted, and only in this account', async () => {
+      const preview = await request(`/data/students/${STUDENT}/preview`)
+      expect(preview.body.data.counts).not.toHaveProperty('lessons')
+      const notes = mocks.recorded.filter((entry) => entry.table === 'student_notes').flatMap((entry) => entry.calls)
+      expect(notes).toContainEqual({ method: 'eq', args: ['school_id', 'account-1'] })
+    })
+
+    it('exports every table erasure deletes, limited to this account', async () => {
+      const exported = await request(`/data/students/${STUDENT}/export`)
+      expect(exported.status).toBe(200)
+      for (const table of ['student_details', 'student_notes', 'reviews', 'mock_attempt_grants', 'telegram_identities', 'push_subscriptions', 'avatar_configs']) {
+        expect(exported.body).toHaveProperty(table)
+        const calls = mocks.recorded.filter((entry) => entry.table === table).flatMap((entry) => entry.calls)
+        expect(calls).toContainEqual({ method: 'eq', args: ['school_id', 'account-1'] })
+      }
+    })
+
+    it('fails the export when one table cannot be read, instead of leaving it out', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      mocks.errors.reviews = { code: '500' }
+      const exported = await request(`/data/students/${STUDENT}/export`)
+      expect(exported.status).toBe(503)
+      expect(exported.body).not.toHaveProperty('student_notes')
+    })
+
+    it('keeps the data and says so when the function fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      mocks.rpc.mockResolvedValue({ data: null, error: { code: '500' } })
+      const failed = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(failed.status).toBe(503)
+      expect(mocks.deleteUser).not.toHaveBeenCalled()
+    })
+
+    it('does not find a student outside the account or a malformed id', async () => {
+      mocks.rows.user_profiles = () => null
+      expect((await request(`/data/students/${STUDENT}/preview`)).status).toBe(404)
+      expect((await request('/data/students/not-an-id/preview')).status).toBe(404)
+    })
+  })
+})

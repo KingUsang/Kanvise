@@ -21,13 +21,13 @@ function groups(capabilities: DashboardCapabilities) {
 }
 
 // Screens from later build steps are hidden, not disabled (HANDOFF "Build order").
-const laterStepRoutes = ['/setup', '/lessons', '/team', '/recordings', '/profile', '/calendar', '/courses', '/students', '/homework', '/quizzes', '/resources', '/settings', '/tutors', '/dashboard/more']
+const laterStepRoutes = ['/setup', '/lessons', '/recordings', '/profile', '/calendar', '/courses', '/students', '/homework', '/quizzes', '/resources', '/settings', '/tutors', '/dashboard/more']
 
 describe('dashboard navigation groups (SH-02)', () => {
   it('gives an agency admin who teaches every group', () => {
     expect(groups(agencyAdminTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Timetable', 'Courses']],
-      ['People', ['Students', 'Tutors']],
+      ['People', ['Students', 'Tutors', 'Team']],
       ['Work', ['Homework', 'Quizzes', 'Question banks']],
       ['Library', ['Resources']],
       ['Account', ['Settings', 'Payments']],
@@ -37,17 +37,19 @@ describe('dashboard navigation groups (SH-02)', () => {
   it('leaves out groups with nothing visible for an admin who does not teach', () => {
     expect(groups(agencyAdmin)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Timetable', 'Courses']],
-      ['People', ['Students', 'Tutors']],
+      ['People', ['Students', 'Tutors', 'Team']],
       ['Work', ['Quizzes', 'Question banks']],
       ['Account', ['Settings', 'Payments']],
     ])
   })
 
-  it('keeps today\'s tutor access: no People or Account group for an agency tutor', () => {
+  it('gives an agency tutor the read-only Students list and Settings, which shows them only the PERSONAL group', () => {
     expect(groups(agencyTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Courses']],
+      ['People', ['Students']],
       ['Work', ['Homework', 'Quizzes', 'Question banks']],
       ['Library', ['Resources']],
+      ['Account', ['Settings']],
     ])
   })
 
@@ -78,7 +80,7 @@ describe('dashboard navigation groups (SH-02)', () => {
       for (const route of laterStepRoutes) expect(hrefs).not.toContain(route)
       expect(hrefs.every((href) => href === '/dashboard' || href.startsWith('/dashboard/'))).toBe(true)
       const labels = getDashboardNavItems(capabilities).map((item) => item.label)
-      for (const hidden of ['Setup', 'Lessons', 'Team', 'Recordings']) expect(labels).not.toContain(hidden)
+      for (const hidden of ['Setup', 'Lessons', 'Recordings']) expect(labels).not.toContain(hidden)
     }
   })
 
@@ -104,8 +106,9 @@ describe('phone bottom bar (R-02)', () => {
     expect(getBottomBarTabs(agencyAdmin).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'Students', 'More'])
   })
 
-  it('shows Today, Calendar and More to an agency tutor', () => {
-    expect(getBottomBarTabs(agencyTutor).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'More'])
+  it('shows Today, Calendar, Students and More to an agency tutor (R-02)', () => {
+    expect(getBottomBarTabs(agencyTutor).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'Students', 'More'])
+    expect(getBottomBarTabs(independentTutor).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'Students', 'More'])
   })
 
   it('never shows Lessons, Setup, Team or Recordings', () => {
@@ -138,7 +141,9 @@ describe('route access keeps today\'s rules', () => {
 
   it('refuses admin pages to tutors and names the reason', () => {
     expect(canAccessDashboardPath('/dashboard/tutors', agencyTutor)).toBe(false)
-    expect(canAccessDashboardPath('/dashboard/students', agencyTutor)).toBe(false)
+    expect(canAccessDashboardPath('/dashboard/students', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/students/abc', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/students', { isAdmin: false, isTutor: false })).toBe(false)
     expect(deniedReason('/dashboard/tutors', agencyTutor)).toBe('admin')
     expect(deniedReason('/dashboard/tutors', independentTutor)).toBe('unavailable')
     expect(deniedReason('/dashboard/assignments', agencyAdmin)).toBe('unavailable')

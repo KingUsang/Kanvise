@@ -5,6 +5,8 @@ import { jwtVerificationMiddleware, profileResolutionMiddleware, tenantMiddlewar
 import { ensureWelcomeEmail } from '../emails/ensure-welcome-email'
 import type { TablesUpdate } from '../lib/database.types'
 import { createHash } from 'node:crypto'
+import { isTimezone } from '../lib/account-settings'
+import { normalizeInternationalPhone } from '../lib/school-profile'
 import { accountInvitationStatus, consumeAccountInvitation, findAccountInvitation, invitationFailureResponse, invitationTokenHash } from '../lib/account-invitations'
 
 export const authRouter = new Hono<{ Variables: Variables }>()
@@ -25,6 +27,16 @@ const profileEditSchema = z.object({
   first_name: profileNameSchema.min(1),
   last_name: profileNameSchema.min(1),
   bio: z.string().trim().max(2000),
+  // 12 CFG-P: what students see, the person's own timezone and WhatsApp number.
+  // An empty value clears the field.
+  display_name: z.string().trim().max(60).transform((value) => value || null),
+  timezone: z.string().trim().max(64).refine((value) => !value || isTimezone(value)).transform((value) => value || null),
+  whatsapp_number: z.string().trim().max(30).transform((value, ctx) => {
+    try { return normalizeInternationalPhone(value, 'whatsapp_number') } catch (error) {
+      ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'Invalid number' })
+      return z.NEVER
+    }
+  }),
 }).partial().strict()
 
 const invitationTokenBodySchema = z.object({ token: z.string().max(256) })
@@ -69,6 +81,29 @@ async function lookupInvitation(label: string, token: string): Promise<Invitatio
   }
 }
 
+/**
+ * The admin picked a timezone and courses when adding the tutor (19 TM-03).
+ * They apply once the tutor accepts. A failure here never blocks the sign-up.
+ */
+async function applyInvitedTutorSetup(invitation: any, profile: { id: string }) {
+  const metadata = (invitation.metadata || {}) as { timezone?: unknown; course_ids?: unknown }
+  try {
+    if (typeof metadata.timezone === 'string' && metadata.timezone) {
+      await supabase.from('user_profiles').update({ timezone: metadata.timezone } as any).eq('id', profile.id)
+    }
+    const courseIds = Array.isArray(metadata.course_ids) ? metadata.course_ids.filter((id): id is string => typeof id === 'string').slice(0, 100) : []
+    if (courseIds.length) {
+      const { data: courses } = await supabase.from('courses').select('id').eq('school_id', invitation.school_id).in('id', courseIds)
+      const rows = (courses || []).map((course) => ({
+        school_id: invitation.school_id, course_id: course.id, tutor_id: profile.id, assigned_by: invitation.invited_by,
+      }))
+      if (rows.length) await supabase.from('tutor_course_assignments').upsert(rows, { onConflict: 'tutor_id,course_id', ignoreDuplicates: true })
+    }
+  } catch (error) {
+    console.error('[auth/profile/init] Invited tutor setup failed', { message: error instanceof Error ? error.message : 'unknown' })
+  }
+}
+
 const invitationStarts = new Map<string, { count: number; resetAt: number }>()
 
 // The legacy signed tutor invite (POST /auth/tutor-invite/preview and the
@@ -92,6 +127,21 @@ authRouter.post('/invitation/preview', async (c) => {
     expires_at: invitation.expires_at,
     metadata: invitation.metadata || {},
   } })
+})
+
+// A person declines an invitation by its link (19 TM-11). Final for that link.
+authRouter.post('/invitation/decline', async (c) => {
+  const parsedToken = invitationTokenBodySchema.safeParse(await c.req.json().catch(() => null))
+  const token = parsedToken.success ? parsedToken.data.token : ''
+  const lookup = await lookupInvitation('auth/invitation/decline', token)
+  if (!lookup.ok) return c.json(INVITATION_LOOKUP_UNAVAILABLE, 503)
+  if (!lookup.invitation) return c.json({ error: 'This invitation link is invalid', code: 'INVITATION_INVALID' }, 404)
+  const { data, error } = await (supabase as any).rpc('decline_account_invitation', { p_token_hash: invitationTokenHash(token) })
+  if (error) {
+    console.error('[auth/invitation/decline] Decline failed', { code: error.code })
+    return c.json(INVITATION_LOOKUP_UNAVAILABLE, 503)
+  }
+  return c.json({ data: { status: data } })
 })
 
 authRouter.post('/invitation/start', async (c) => {
@@ -220,7 +270,7 @@ authRouter.post('/profile/init', async (c) => {
   if (account_invitation_token) {
     accountInvitation = await findAccountInvitation(String(account_invitation_token)).catch(() => null)
     if (!accountInvitation) return c.json({ error: 'This invitation is invalid' }, 400)
-    if ((flow === 'student' || flow === 'tutor') && accountInvitation.role !== flow) return c.json({ error: 'This invitation does not match the requested account type' }, 400)
+    if (((flow === 'student' || flow === 'tutor') && accountInvitation.role !== flow) || (flow === 'team' && accountInvitation.role !== 'admin')) return c.json({ error: 'This invitation does not match the requested account type' }, 400)
     if (String(accountInvitation.email).toLowerCase() !== String(email).toLowerCase()) return c.json({ error: 'This invitation was sent to a different email address' }, 403)
     const replay = accountInvitation.status === 'accepted' && accountInvitation.supabase_auth_id === supabaseAuthId
     if (!replay && (accountInvitation.status !== 'pending' || new Date(accountInvitation.expires_at).getTime() <= Date.now())) return c.json({ error: 'This invitation is no longer active' }, 400)
@@ -230,6 +280,7 @@ authRouter.post('/profile/init', async (c) => {
   let studentIntent: any = null
   if (flow === 'centre' || flow === 'independent') role = 'admin'
   else if (flow === 'tutor') role = 'tutor'
+  else if (flow === 'team' && accountInvitation?.role === 'admin') role = 'admin'
   else if (flow === 'student' && accountInvitation?.role === 'student') role = 'student'
   else if (flow === 'student' && typeof student_registration_token === 'string') {
     const tokenHash = createHash('sha256').update(student_registration_token).digest('hex')
@@ -244,6 +295,9 @@ authRouter.post('/profile/init', async (c) => {
     role = 'student'
   } else return c.json({ error: 'A valid registration flow is required' }, 400)
 
+  // A team member joins an existing account (19 TM-08), unlike the flows
+  // above that create a new one for the admin.
+  const joinsAsTeamMember = role === 'admin' && accountInvitation?.role === 'admin'
   if (role === 'tutor' && (!accountInvitation || accountInvitation.role !== 'tutor')) {
     return c.json({ error: 'A tutor invitation from your tutoring agency is required', code: 'TUTOR_INVITATION_REQUIRED' }, 400)
   }
@@ -257,6 +311,9 @@ authRouter.post('/profile/init', async (c) => {
   if (existingProfile) {
     const invitedSchoolId = accountInvitation?.school_id
     if (role === 'tutor' && (existingProfile.role !== 'tutor' || existingProfile.school_id !== invitedSchoolId)) {
+      return c.json({ error: 'This Kanvise account already belongs to a different tutoring agency' }, 409)
+    }
+    if (joinsAsTeamMember && (existingProfile.role !== 'admin' || existingProfile.school_id !== invitedSchoolId)) {
       return c.json({ error: 'This Kanvise account already belongs to a different tutoring agency' }, 409)
     }
     if (role !== 'tutor' && existingProfile.role !== role) {
@@ -305,7 +362,7 @@ authRouter.post('/profile/init', async (c) => {
     return c.json({ profile: rosterProfile, created: false, welcome_email_sent: welcome.sent, welcome_email_id: welcome.id, welcome_email_already_sent: welcome.alreadySent })
   }
 
-  const schoolId: string | null = role === 'tutor' ? accountInvitation.school_id : null
+  const schoolId: string | null = role === 'tutor' || joinsAsTeamMember ? accountInvitation.school_id : null
 
   // One transaction consumes the registration intent or tutor invitation,
   // allocates the Kanvise ID and inserts the profile. A failure at any step
@@ -363,6 +420,7 @@ authRouter.post('/profile/init', async (c) => {
   }
   const profile = registered.profile
   const kanviseUserId = profile.kanvise_user_id
+  if (accountInvitation?.role === 'tutor') await applyInvitedTutorSetup(accountInvitation, profile)
 
   // Keep editable presentation data in user_metadata. Authorisation claims
   // belong in app_metadata, which cannot be changed by the signed-in user.

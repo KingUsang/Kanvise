@@ -22,6 +22,14 @@ export type DashboardOverview = {
   timezone: string
   classroom_opens_minutes: number
   has_any_lesson: boolean
+  /** DB-05 rows that exist so far. Null for people who see none (agency tutors). */
+  needs_attention?: {
+    students_not_joined: { count: number; oldest_invited_at: string | null }
+    /** Agency admins only (DB-05). */
+    tutors_not_joined?: { count: number; oldest_invited_at: string | null }
+  } | null
+  /** DB-02 Welcome banner: an invited tutor or admin's first visit. Null when none. */
+  welcome?: 'tutor' | 'admin' | null
   today: OverviewLesson[]
   next_lesson: OverviewLesson | null
   week: {
@@ -92,4 +100,31 @@ export function pluralLessons(count: number) {
 
 export function pluralStudents(count: number) {
   return `${count} ${count === 1 ? 'student' : 'students'}`
+}
+
+/** DB-05 first line: "1 student hasn't joined yet", or "0 students not joined yet" when quiet. */
+export function studentsNotJoinedLabel(count: number) {
+  if (count === 0) return '0 students not joined yet'
+  return count === 1 ? "1 student hasn't joined yet" : `${count} students haven't joined yet`
+}
+
+/** DB-05 second line: "Invited 3 days ago", or "all caught up" at zero. */
+export function studentsNotJoinedDetail(count: number, oldestInvitedAt: string | null, now: Date) {
+  if (count === 0) return 'all caught up'
+  if (!oldestInvitedAt) return 'No invitation sent yet'
+  const days = Math.max(0, Math.floor((now.getTime() - new Date(oldestInvitedAt).getTime()) / 86_400_000))
+  const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`
+  return count === 1 ? `Invited ${when}` : `The longest wait was invited ${when}`
+}
+
+
+/** DB-05 first line for tutors: "1 tutor hasn't joined yet", or "0 tutors not joined yet" when quiet. */
+export function tutorsNotJoinedLabel(count: number) {
+  if (count === 0) return '0 tutors not joined yet'
+  return count === 1 ? "1 tutor hasn't joined yet" : `${count} tutors haven't joined yet`
+}
+
+/** DB-05 second line for tutors: "Invited 6 days ago", or "all caught up" at zero. */
+export function tutorsNotJoinedDetail(count: number, oldestInvitedAt: string | null, now: Date) {
+  return studentsNotJoinedDetail(count, oldestInvitedAt, now)
 }

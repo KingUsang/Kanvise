@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     return response
   }
 
-  const invitationRole = body?.invitation_role === 'student' ? 'student' : 'tutor'
+  const invitationRole = body?.invitation_role === 'student' ? 'student' : body?.invitation_role === 'admin' ? 'team' : 'tutor'
   const flow = context.intent === 'student' ? 'student' : context.intent === 'invitation' ? invitationRole : context.accountType === 'centre' ? 'centre' : 'independent'
   const init = await fetch(`${getApiUrl()}/auth/profile/init`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ flow, first_name: firstName, last_name: lastName, student_registration_token: context.registrationIntent, account_invitation_token: context.invitationToken }) })
   const initBody = await init.json().catch(() => null)
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     schoolId = (await supabase.auth.refreshSession()).data.session?.user.app_metadata?.school_id || schoolId
   } else await supabase.auth.refreshSession()
 
-  const role = flow === 'student' ? 'student' : flow === 'tutor' ? 'tutor' : 'admin'
+  const role = flow === 'student' ? 'student' : flow === 'tutor' ? 'tutor' : 'admin' // 'team' joins as an admin
   const response = NextResponse.json({ destination: context.returnTo || defaultDestination(role, schoolId) })
   response.cookies.delete(OAUTH_CONTEXT_COOKIE)
   return response

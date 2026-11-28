@@ -1,4 +1,4 @@
-import { LogOut, Megaphone, MessageSquare, BookOpen, User } from 'lucide-react'
+import { BookOpen, Check, LogOut, Megaphone, MessageSquare, User } from 'lucide-react'
 import type { MenuItem } from '@/components/ui/menu'
 
 /** Name and email at the top of the account menu (SH-06). Not clickable. */
@@ -11,8 +11,22 @@ export function PersonHeader({ name, email }: { name: string; email: string }) {
   )
 }
 
-export function accountMenuItems({ onSignOut, signingOut }: { onSignOut: () => void; signingOut: boolean }): MenuItem[] {
+/** Switch role (SH-06): shown only to someone who holds both roles in this account. */
+export type RoleSwitch = { active: 'admin' | 'tutor'; available: Array<'admin' | 'tutor'>; onSwitch: (view: 'admin' | 'tutor') => void }
+
+function switchRoleItems(roles?: RoleSwitch): MenuItem[] {
+  if (!roles || roles.available.length < 2) return []
+  const item = (view: 'admin' | 'tutor', label: string): MenuItem => ({
+    label,
+    onSelect: roles.active === view ? undefined : () => roles.onSwitch(view),
+    detail: roles.active === view ? <><Check aria-hidden="true" className="size-4 text-dashboard-primary" /><span className="sr-only">(current)</span></> : undefined,
+  })
+  return [{ type: 'heading', label: 'Switch role' }, item('admin', 'Admin'), item('tutor', 'Tutor'), { type: 'separator' }]
+}
+
+export function accountMenuItems({ onSignOut, signingOut, roles }: { onSignOut: () => void; signingOut: boolean; roles?: RoleSwitch }): MenuItem[] {
   return [
+    ...switchRoleItems(roles),
     // The spec's /profile ships with settings in build step 3; today's profile page is here.
     { label: 'My profile', href: '/dashboard/profile', icon: <User className="size-4" /> },
     { type: 'separator' },

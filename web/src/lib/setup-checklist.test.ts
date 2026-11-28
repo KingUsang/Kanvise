@@ -6,19 +6,29 @@ const build = (overrides: Partial<Parameters<typeof buildSetupChecklist>[0]> = {
   buildSetupChecklist({ accountType: 'independent', facts: none, skippedSteps: [], ...overrides })
 
 describe('setup checklist', () => {
-  it('shows no rows yet, because every row opens a screen from a later build step', () => {
-    expect(SETUP_SHIPPED_STEP).toBe(2)
+  it('shows only the rows whose screens have shipped, and none before step 3', () => {
+    expect(SETUP_SHIPPED_STEP).toBe(3)
     for (const accountType of ['independent', 'centre'] as const) {
-      const checklist = build({ accountType })
+      const checklist = build({ accountType, shippedStep: 2 })
       expect(checklist.rows).toEqual([])
       expect(checklist.total).toBe(0)
       expect(checklist.allDone).toBe(false)
     }
   })
 
-  it('shows Add your students and Add a tutor once step 3 ships', () => {
-    expect(build({ shippedStep: 3 }).rows.map((row) => row.id)).toEqual(['add_students'])
-    expect(build({ accountType: 'centre', shippedStep: 3 }).rows.map((row) => row.id)).toEqual(['add_tutor', 'add_students'])
+  it('shows Add your students, and for an agency Add a tutor first, with the real step', () => {
+    expect(build().rows.map((row) => row.id)).toEqual(['add_students'])
+    expect(build({ accountType: 'centre' }).rows.map((row) => row.id)).toEqual(['add_tutor', 'add_students'])
+    expect(build().label).toBe('0/1 completed')
+    expect(build({ accountType: 'centre' }).label).toBe('0/2 completed')
+  })
+
+  it('says Add me as a tutor, never I teach too, and offers it beside Add tutor (19 TM-10)', () => {
+    const [tutor] = build({ accountType: 'centre' }).rows
+    expect(tutor.button).toBe('Add tutor')
+    expect(tutor.secondary).toEqual({ label: 'Add me as a tutor', href: '/dashboard/tutors?add=me' })
+    expect(tutor.reason).not.toMatch(/I teach too/i)
+    expect(tutor.href).toBe('/dashboard/tutors?add=tutor')
   })
 
   it('counts n of the rows shown, not of five', () => {

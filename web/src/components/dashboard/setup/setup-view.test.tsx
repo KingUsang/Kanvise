@@ -87,3 +87,27 @@ describe('SetupView', () => {
     expect(screen.queryByText(/Explore the sample course/i)).toBeNull()
   })
 })
+
+describe('SetupView for an agency at step 3 (SET-01)', () => {
+  it('shows the Add a tutor and Add your students rows, counts n of 2, and puts Add me as a tutor beside Add tutor', () => {
+    render(
+      <SetupView
+        firstName="Michael"
+        checklist={buildSetupChecklist({ accountType: 'centre', facts: { ...none, students: 1 }, skippedSteps: [] })}
+        showDefaultsBanner={false}
+        onDismissBanner={vi.fn()}
+        onToggleSkip={vi.fn()}
+        busyStep={null}
+        onFinish={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('1/2 completed')).toBeTruthy()
+    const rows = screen.getAllByRole('listitem').filter((item) => item.getAttribute('data-state'))
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByRole('heading', { name: 'Add a tutor' })).toBeTruthy()
+    expect(within(rows[0]).getByRole('link', { name: 'Add tutor' })).toHaveAttribute('href', '/dashboard/tutors?add=tutor')
+    expect(within(rows[0]).getByRole('link', { name: 'Add me as a tutor' })).toHaveAttribute('href', '/dashboard/tutors?add=me')
+    expect(within(rows[1]).getByRole('heading', { name: 'Add your students' })).toBeTruthy()
+    expect(screen.queryByText(/I teach too/i)).toBeNull()
+  })
+})

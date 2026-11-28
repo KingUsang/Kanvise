@@ -1,0 +1,55 @@
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { StudentShellFrame, STUDENT_TABS, isStudentTabActive } from './student-shell-frame'
+
+function frame(pathname: string, unread = 0) {
+  return render(<StudentShellFrame accountName="Chen Maths" personName="Casey Davis" unread={unread} pathname={pathname}><p>Content</p></StudentShellFrame>)
+}
+
+describe('StudentShellFrame (SA-03)', () => {
+  it('has tabs only for the pages that ship: Home and Me', () => {
+    frame('/dashboard/student')
+    expect(STUDENT_TABS.map((tab) => tab.label)).toEqual(['Home', 'Me'])
+    const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
+    expect(within(bottom).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Me'])
+    for (const hidden of ['Lessons', 'Homework', 'Courses']) {
+      expect(screen.queryByText(hidden)).not.toBeInTheDocument()
+    }
+  })
+
+  it('links only to Home, Me and notifications, so nothing reaches a later-step page', () => {
+    frame('/dashboard/student')
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+    expect(new Set(hrefs)).toEqual(new Set(['/dashboard/student', '/dashboard/student/me', '/dashboard/student/notifications']))
+  })
+
+  it('shows the tutor name, the bell with its count and the avatar that opens Me', () => {
+    frame('/dashboard/student', 3)
+    expect(screen.getByText('Chen Maths')).toBeInTheDocument()
+    const bell = screen.getByRole('link', { name: 'Notifications, 3 new' })
+    expect(bell).toHaveAttribute('href', '/dashboard/student/notifications')
+    expect(screen.getByRole('link', { name: 'Open Me' })).toHaveAttribute('href', '/dashboard/student/me')
+  })
+
+  it('names the bell plainly when nothing is new, and caps the count', () => {
+    const { unmount } = frame('/dashboard/student', 0)
+    expect(screen.getByRole('link', { name: 'Notifications' })).toBeInTheDocument()
+    unmount()
+    frame('/dashboard/student', 25)
+    expect(screen.getByText('9+')).toBeInTheDocument()
+  })
+
+  it('marks the current tab and has one main landmark', () => {
+    frame('/dashboard/student/me')
+    const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
+    expect(within(bottom).getByRole('link', { name: 'Me' })).toHaveAttribute('aria-current', 'page')
+    expect(within(bottom).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+  })
+
+  it('keeps Home active only on Home itself', () => {
+    expect(isStudentTabActive('/dashboard/student', '/dashboard/student')).toBe(true)
+    expect(isStudentTabActive('/dashboard/student', '/dashboard/student/me')).toBe(false)
+    expect(isStudentTabActive('/dashboard/student/me', '/dashboard/student/me')).toBe(true)
+  })
+})

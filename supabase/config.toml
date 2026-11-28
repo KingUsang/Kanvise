@@ -25,3 +25,10 @@ enabled = true
 
 [analytics]
 enabled = false
+
+[auth.email]
+# 12 CFG-S: a change of email is confirmed from the new address only, and the old
+# address gets Kanvise's own notice (18 NTF-112). The hosted project needs the same
+# switch (Authentication > Providers > Email > Secure email change off), otherwise
+# the old address also receives Supabase's confirmation code.
+double_confirm_changes = false

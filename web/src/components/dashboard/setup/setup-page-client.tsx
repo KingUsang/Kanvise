@@ -51,9 +51,13 @@ export function SetupPageClient() {
   const bannerHidden = bannerDismissed || (setup.isSuccess && storageFlag(bannerKey))
 
   const state = setup.data
-  const checklist = state?.eligible
+  const built = state?.eligible
     ? buildSetupChecklist({ accountType: state.accountType, facts: state.facts, skippedSteps: state.skippedSteps })
     : null
+  // "Yes, I have students" opens Add student on its Import a list tab (02 ONB-06).
+  const checklist = built && state?.eligible && state.hasStudentsAnswer
+    ? { ...built, rows: built.rows.map((row) => (row.id === 'add_students' ? { ...row, href: '/dashboard/students?add=import' } : row)) }
+    : built
   const nothingToShow = setup.isSuccess && (!checklist || checklist.total === 0 || (checklist.allDone && doneSeen))
 
   useEffect(() => {

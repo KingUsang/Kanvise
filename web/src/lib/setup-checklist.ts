@@ -12,7 +12,7 @@ export type SetupAccountType = 'independent' | 'centre'
  * Add a tutor, step 4 courses and lessons, step 5 the classroom check.
  * Raise this when those steps merge.
  */
-export const SETUP_SHIPPED_STEP = 2
+export const SETUP_SHIPPED_STEP = 3
 
 export type SetupFacts = {
   students: number | null
@@ -31,6 +31,8 @@ export type SetupRowDefinition = {
   href: string
   /** The build step that ships the screen this row opens. */
   ships: number
+  /** A second button beside the first, for example Add me as a tutor beside Add tutor (19 TM-10). */
+  secondary?: { label: string; href: string }
   /** Only the course plan can be skipped. */
   skippable?: boolean
   /** Disabled until a course exists. */
@@ -38,7 +40,7 @@ export type SetupRowDefinition = {
 }
 
 const addStudents: SetupRowDefinition = {
-  id: 'add_students', title: 'Add your students', time: '2 mins', ships: 3, href: '/dashboard/students',
+  id: 'add_students', title: 'Add your students', time: '2 mins', ships: 3, href: '/dashboard/students?add=one',
   reason: 'Students are the people you teach. They get their lessons, homework and summaries in Kanvise.',
   button: 'Add students',
 }
@@ -52,7 +54,7 @@ export const independentSetupRows: SetupRowDefinition[] = [
 ]
 
 export const agencySetupRows: SetupRowDefinition[] = [
-  { id: 'add_tutor', title: 'Add a tutor', time: '1 min', ships: 3, href: '/dashboard/tutors', reason: 'Tutors run the lessons. Add a colleague, or turn on I teach too if you teach.', button: 'Add tutor' },
+  { id: 'add_tutor', title: 'Add a tutor', time: '1 min', ships: 3, href: '/dashboard/tutors?add=tutor', reason: 'Tutors run the lessons. Add a colleague, or add yourself if you teach.', button: 'Add tutor', secondary: { label: 'Add me as a tutor', href: '/dashboard/tutors?add=me' } },
   addStudents,
   { id: 'create_course', title: 'Create a course', time: '2 mins', ships: 4, href: '/dashboard/classes', reason: 'A course pairs a student with a tutor over time.', button: 'Create course' },
   { id: 'course_plan', title: 'Build the course plan', time: '2 mins', ships: 4, href: '/dashboard/classes', reason: 'The topics the course will cover, so lessons and summaries tick them off.', button: 'Build plan', skippable: true, needsCourse: true },

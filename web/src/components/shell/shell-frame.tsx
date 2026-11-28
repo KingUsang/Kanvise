@@ -220,6 +220,9 @@ export function ShellFrame({
   const switchAccount = (account: ShellAccount) => {
     void actions.switchAccount(account)
   }
+  const roleSwitch = shellData.roles && actions.switchRole
+    ? { ...shellData.roles, onSwitch: (view: 'admin' | 'tutor') => void actions.switchRole?.(view) }
+    : undefined
 
   const chrome = useMemo<ShellChrome>(() => ({ capabilities: shellData.capabilities, hideBottomBar }), [shellData.capabilities, hideBottomBar])
 
@@ -232,13 +235,15 @@ export function ShellFrame({
     initialOverlay,
     searchSlot,
     onSwitchAccount: switchAccount,
+    onCreateAccount: actions.createAccount,
+    roleSwitch,
     onOpenWhatsNew: openWhatsNew,
     onOpenFeedback: openFeedback,
     onSignOut: () => void requestSignOut(),
   }
 
   const phoneMenuItems = [
-    ...accountMenuItems({ onSignOut: () => void requestSignOut(), signingOut }),
+    ...accountMenuItems({ onSignOut: () => void requestSignOut(), signingOut, roles: roleSwitch }),
     { type: 'separator' as const },
     ...helpMenuItems({ unread, helpUrl: links.helpUrl, onWhatsNew: openWhatsNew, onFeedback: openFeedback }),
   ]
