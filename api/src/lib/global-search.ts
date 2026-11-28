@@ -160,7 +160,7 @@ async function searchTutors(caller: SearchCaller, term: string): Promise<SearchR
   }))
 }
 
-type Teaching = { subjectIds: string[]; programmeIds: string[]; subProgrammeIds: string[] }
+export type Teaching = { subjectIds: string[]; programmeIds: string[]; subProgrammeIds: string[] }
 
 /**
  * What a tutor teaches: the subjects assigned to them, and the Course
@@ -169,7 +169,7 @@ type Teaching = { subjectIds: string[]; programmeIds: string[]; subProgrammeIds:
  * assigned to them. Returns null for admins, who see every Course in the
  * account.
  */
-async function tutorTeaching(caller: SearchCaller): Promise<Teaching | null> {
+export async function tutorTeaching(caller: SearchCaller): Promise<Teaching | null> {
   if (caller.role !== 'tutor') return null
   const none = { subjectIds: [], programmeIds: [], subProgrammeIds: [] }
   const assignments = rethrow(await supabase.from('tutor_course_assignments')
@@ -209,7 +209,7 @@ async function tutorCourseIds(caller: SearchCaller) {
  * or sub-programme the subject sits in. Same relationship as
  * courseAccessEnrolmentFilter.
  */
-async function tutorStudentIds(caller: SearchCaller, teaching: Teaching) {
+export async function tutorStudentIds(caller: SearchCaller, teaching: Teaching) {
   const filters = [
     ...teaching.subjectIds.map((id) => `course_id.eq.${id}`),
     ...teaching.programmeIds.map((id) => `programme_id.eq.${id}`),

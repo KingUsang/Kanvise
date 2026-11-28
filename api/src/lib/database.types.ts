@@ -3129,14 +3129,14 @@ isOneToOne: false
                   ]
                 },"user_profiles": {
                   Row: {
-                    "activated_at": string | null,"added_by": string | null,"bio": string | null,"created_at": string,"email": string | null,"first_name": string,"id": string,"is_active": boolean,"kanvise_user_id": string,"last_name": string,"onboarding_source": string,"onboarding_status": string,"phone": string | null,"profile_photo_key": string | null,"profile_photo_url": string | null,"role": string,"school_id": string | null,"supabase_auth_id": string | null,"updated_at": string
+                    "activated_at": string | null,"added_by": string | null,"bio": string | null,"created_at": string,"email": string | null,"first_name": string,"id": string,"is_active": boolean,"kanvise_user_id": string,"last_name": string,"onboarding_source": string,"onboarding_status": string,"phone": string | null,"profile_photo_key": string | null,"profile_photo_url": string | null,"role": string,"school_id": string | null,"supabase_auth_id": string | null,"timezone": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activated_at"?: string | null,"added_by"?: string | null,"bio"?: string | null,"created_at"?: string,"email"?: string | null,"first_name": string,"id"?: string,"is_active"?: boolean,"kanvise_user_id": string,"last_name": string,"onboarding_source"?: string,"onboarding_status"?: string,"phone"?: string | null,"profile_photo_key"?: string | null,"profile_photo_url"?: string | null,"role": string,"school_id"?: string | null,"supabase_auth_id"?: string | null,"updated_at"?: string
+                    "activated_at"?: string | null,"added_by"?: string | null,"bio"?: string | null,"created_at"?: string,"email"?: string | null,"first_name": string,"id"?: string,"is_active"?: boolean,"kanvise_user_id": string,"last_name": string,"onboarding_source"?: string,"onboarding_status"?: string,"phone"?: string | null,"profile_photo_key"?: string | null,"profile_photo_url"?: string | null,"role": string,"school_id"?: string | null,"supabase_auth_id"?: string | null,"timezone"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "activated_at"?: string | null,"added_by"?: string | null,"bio"?: string | null,"created_at"?: string,"email"?: string | null,"first_name"?: string,"id"?: string,"is_active"?: boolean,"kanvise_user_id"?: string,"last_name"?: string,"onboarding_source"?: string,"onboarding_status"?: string,"phone"?: string | null,"profile_photo_key"?: string | null,"profile_photo_url"?: string | null,"role"?: string,"school_id"?: string | null,"supabase_auth_id"?: string | null,"updated_at"?: string
+                    "activated_at"?: string | null,"added_by"?: string | null,"bio"?: string | null,"created_at"?: string,"email"?: string | null,"first_name"?: string,"id"?: string,"is_active"?: boolean,"kanvise_user_id"?: string,"last_name"?: string,"onboarding_source"?: string,"onboarding_status"?: string,"phone"?: string | null,"profile_photo_key"?: string | null,"profile_photo_url"?: string | null,"role"?: string,"school_id"?: string | null,"supabase_auth_id"?: string | null,"timezone"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {

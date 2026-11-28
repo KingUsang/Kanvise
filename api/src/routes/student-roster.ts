@@ -1,0 +1,940 @@
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { supabase } from '../lib/supabase'
+import {
+  accountContextMiddleware,
+  jwtVerificationMiddleware,
+  profileResolutionMiddleware,
+  requireMembershipRole,
+} from '../middleware/auth'
+import { createAccountInvitation } from '../lib/account-invitations'
+import { sendStudentInvitation } from '../emails/send-student-invitation'
+import { tutorStudentIds, tutorTeaching, type SearchCaller } from '../lib/global-search'
+import {
+  buildDuplicateIndex,
+  fullName,
+  normaliseStudentInput,
+  studentProblems,
+  studentStatus,
+  STUDENT_MESSAGES,
+  STUDENT_STATUSES,
+  type StudentInput,
+} from '../lib/student-directory'
+import type { AccountContext, TenantVariables } from '../types'
+
+/*
+ * Students (06). One router for the staff Students pages, mounted at
+ * /student-roster so its router-wide middleware never touches /students/me.
+ *
+ * | Who                 | Sees                                    | Changes            |
+ * |---------------------|-----------------------------------------|--------------------|
+ * | admin (agency/owner)| every student in the account            | everything         |
+ * | agency tutor        | only students on courses they teach     | student notes only |
+ *
+ * A student is a profile with school_id = the account (invited or joined) or
+ * an active account_memberships learner row (a person who joined from
+ * another account). Goal and recording consent live in student_details, one
+ * row per account, so one person can differ between accounts.
+ */
+
+export const studentRosterRouter = new Hono<{ Variables: TenantVariables }>()
+
+studentRosterRouter.use('*', jwtVerificationMiddleware, profileResolutionMiddleware, accountContextMiddleware)
+
+const staff = requireMembershipRole('admin', 'tutor')
+const adminOnly = requireMembershipRole('admin')
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const MAX_ROWS = 5_000
+const IMPORT_CHECK_ROWS = 500
+const IMPORT_BATCH_ROWS = 50
+const PAGE_SIZE = 25
+const RESEND_COOLDOWN_MS = 60 * 60 * 1000
+const PROFILE_COLUMNS = 'id, school_id, kanvise_user_id, first_name, last_name, email, phone, timezone, onboarding_status, created_at'
+
+type Person = {
+  id: string
+  school_id: string | null
+  kanvise_user_id: string
+  first_name: string | null
+  last_name: string | null
+  email: string | null
+  phone: string | null
+  timezone: string | null
+  onboarding_status: string | null
+  created_at: string
+}
+type Details = {
+  student_id: string
+  goal: string | null
+  recording_consent: boolean
+  recording_consent_by: string | null
+  recording_consent_at: string | null
+  can_watch_recordings: boolean
+}
+type Link = { id: string; name: string }
+
+const db = supabase as any
+
+function rethrow<T>(result: { data: T | null; error: unknown }) {
+  if (result.error) throw result.error
+  return result.data
+}
+
+function callerOf(c: any): SearchCaller {
+  const account = c.get('account') as AccountContext
+  return { personId: c.get('user').id, accountId: account.id, role: account.role === 'admin' ? 'admin' : 'tutor', timezone: 'UTC' }
+}
+
+function chunks<T>(items: T[], size = 100) {
+  const out: T[][] = []
+  for (let index = 0; index < items.length; index += size) out.push(items.slice(index, index + size))
+  return out
+}
+
+/**
+ * Ids of the students this caller may see: null means every student in the
+ * account (admins), an array means only those (an agency tutor, or an admin
+ * working in the tutor view).
+ */
+async function visibleStudentIds(caller: SearchCaller): Promise<string[] | null> {
+  if (caller.role === 'admin') return null
+  const teaching = await tutorTeaching(caller)
+  return teaching ? tutorStudentIds(caller, teaching) : []
+}
+
+/** Every active student in the account, newest first. Capped at MAX_ROWS. */
+async function loadPeople(accountId: string, onlyIds: string[] | null): Promise<Person[]> {
+  const found = new Map<string, Person>()
+  const take = (rows: unknown) => { for (const row of (rows || []) as Person[]) found.set(row.id, row) }
+  if (onlyIds) {
+    for (const ids of chunks(onlyIds)) {
+      take(rethrow(await supabase.from('user_profiles').select(PROFILE_COLUMNS)
+        .eq('role', 'student').eq('is_active', true).in('id', ids)))
+    }
+  } else {
+    for (let from = 0; from < MAX_ROWS; from += 1000) {
+      const rows = rethrow(await supabase.from('user_profiles').select(PROFILE_COLUMNS)
+        .eq('school_id', accountId).eq('role', 'student').eq('is_active', true)
+        .order('created_at', { ascending: false }).order('id', { ascending: false })
+        .range(from, from + 999)) as unknown[] | null
+      take(rows)
+      if ((rows?.length || 0) < 1000) break
+    }
+    const memberships = rethrow(await supabase.from('account_memberships').select('person_id')
+      .eq('school_id', accountId).eq('role', 'learner').eq('status', 'active').limit(MAX_ROWS)) as Array<{ person_id: string }> | null
+    const missing = (memberships || []).map((row) => row.person_id).filter((id) => !found.has(id))
+    for (const ids of chunks(missing)) {
+      take(rethrow(await supabase.from('user_profiles').select(PROFILE_COLUMNS).eq('role', 'student').eq('is_active', true).in('id', ids)))
+    }
+  }
+  return [...found.values()].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+}
+
+async function loadDetails(accountId: string, ids: string[]) {
+  const map = new Map<string, Details>()
+  for (const chunk of chunks(ids)) {
+    const rows = rethrow(await db.from('student_details').select('student_id, goal, recording_consent, recording_consent_by, recording_consent_at, can_watch_recordings')
+      .eq('school_id', accountId).in('student_id', chunk)) as Details[] | null
+    for (const row of rows || []) map.set(row.student_id, row)
+  }
+  return map
+}
+
+type EnrolmentRow = {
+  student_id: string
+  programme_id: string | null
+  sub_programme_id: string | null
+  course_id: string | null
+  programmes: Link | Link[] | null
+  sub_programmes: (Link & { programme_id?: string | null }) | Array<Link & { programme_id?: string | null }> | null
+  courses: (Link & { programme_id?: string | null }) | Array<Link & { programme_id?: string | null }> | null
+}
+const one = <T,>(value: T | T[] | null | undefined) => (Array.isArray(value) ? value[0] : value) ?? null
+
+/**
+ * The courses (programmes) each student is on, and the next planned lesson
+ * in any of the subjects they are enrolled in.
+ */
+async function loadCourseLinks(accountId: string, ids: string[]) {
+  const courses = new Map<string, Link[]>()
+  const nextLesson = new Map<string, { id: string; title: string | null; scheduled_at: string }>()
+  if (!ids.length) return { courses, nextLesson }
+  const enrolments: EnrolmentRow[] = []
+  for (const chunk of chunks(ids)) {
+    enrolments.push(...(rethrow(await supabase.from('enrolments').select(`
+      student_id, programme_id, sub_programme_id, course_id,
+      programmes!enrolments_programme_id_fkey (id, name),
+      sub_programmes!enrolments_sub_programme_id_fkey (id, name),
+      courses!enrolments_course_id_fkey (id, name, programme_id)
+    `).eq('school_id', accountId).in('student_id', chunk)) as unknown as EnrolmentRow[] | null) || [])
+  }
+  for (const row of enrolments) {
+    const programme = one(row.programmes)
+    const sub = one(row.sub_programmes)
+    const subject = one(row.courses)
+    const link = programme || (subject?.programme_id ? { id: subject.programme_id, name: subject.name } : null) || sub || subject
+    if (!link) continue
+    const list = courses.get(row.student_id) || []
+    if (!list.some((item) => item.id === link.id)) list.push({ id: link.id, name: link.name })
+    courses.set(row.student_id, list)
+  }
+
+  const programmeIds = [...new Set(enrolments.map((row) => row.programme_id).filter((id): id is string => Boolean(id)))]
+  const subProgrammeIds = [...new Set(enrolments.map((row) => row.sub_programme_id).filter((id): id is string => Boolean(id)))]
+  const directIds = [...new Set(enrolments.map((row) => row.course_id).filter((id): id is string => Boolean(id)))]
+  const subjects: Array<{ id: string; programme_id: string | null; sub_programme_id: string | null }> = []
+  const wanted: Array<['programme_id' | 'sub_programme_id' | 'id', string[]]> = [['programme_id', programmeIds], ['sub_programme_id', subProgrammeIds], ['id', directIds]]
+  for (const [column, values] of wanted) {
+    for (const chunk of chunks(values)) {
+      subjects.push(...(rethrow(await supabase.from('courses').select('id, programme_id, sub_programme_id')
+        .eq('school_id', accountId).in(column, chunk)) as typeof subjects | null) || [])
+    }
+  }
+  const subjectIds = [...new Set(subjects.map((subject) => subject.id))]
+  if (!subjectIds.length) return { courses, nextLesson }
+  const lessons: Array<{ id: string; title: string | null; scheduled_at: string; course_id: string | null }> = []
+  for (const chunk of chunks(subjectIds)) {
+    lessons.push(...(rethrow(await supabase.from('live_classes').select('id, title, scheduled_at, course_id')
+      .eq('school_id', accountId).neq('status', 'cancelled').gte('scheduled_at', new Date().toISOString())
+      .in('course_id', chunk).order('scheduled_at', { ascending: true }).limit(500)) as typeof lessons | null) || [])
+  }
+  lessons.sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
+  for (const student of ids) {
+    const mine = new Set<string>()
+    for (const row of enrolments.filter((item) => item.student_id === student)) {
+      for (const subject of subjects) {
+        if ((row.programme_id && subject.programme_id === row.programme_id)
+          || (row.sub_programme_id && subject.sub_programme_id === row.sub_programme_id)
+          || (row.course_id && subject.id === row.course_id)) mine.add(subject.id)
+      }
+    }
+    const lesson = lessons.find((item) => item.course_id && mine.has(item.course_id))
+    if (lesson) nextLesson.set(student, { id: lesson.id, title: lesson.title, scheduled_at: lesson.scheduled_at })
+  }
+  return { courses, nextLesson }
+}
+
+/** When each pending student was last sent an invitation ("3 days ago"). */
+async function loadInvitedAt(accountId: string, ids: string[]) {
+  const map = new Map<string, string>()
+  for (const chunk of chunks(ids)) {
+    const rows = rethrow(await supabase.from('account_invitations').select('student_profile_id, created_at')
+      .eq('school_id', accountId).eq('role', 'student').in('student_profile_id', chunk)
+      .order('created_at', { ascending: false })) as Array<{ student_profile_id: string; created_at: string }> | null
+    for (const row of rows || []) if (!map.has(row.student_profile_id)) map.set(row.student_profile_id, row.created_at)
+  }
+  return map
+}
+
+const listQuerySchema = z.object({
+  status: z.enum(['all', ...STUDENT_STATUSES]).default('all'),
+  q: z.string().trim().max(100).optional(),
+  course_id: z.string().regex(UUID_PATTERN).optional(),
+  tutor_id: z.string().regex(UUID_PATTERN).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+})
+
+async function filteredPeople(c: any, query: z.infer<typeof listQuerySchema>) {
+  const caller = callerOf(c)
+  let allowed = await visibleStudentIds(caller)
+  if (query.tutor_id && caller.role === 'admin') {
+    const theirs = await tutorStudentIdsFor(caller.accountId, query.tutor_id)
+    allowed = theirs
+  }
+  if (query.course_id) {
+    const rows = rethrow(await supabase.from('enrolments').select('student_id')
+      .eq('school_id', caller.accountId).eq('programme_id', query.course_id)) as Array<{ student_id: string }> | null
+    const onCourse = new Set((rows || []).map((row) => row.student_id))
+    allowed = (allowed ?? [...onCourse]).filter((id) => onCourse.has(id))
+  }
+  let people = await loadPeople(caller.accountId, allowed)
+  if (allowed) {
+    const keep = new Set(allowed)
+    people = people.filter((person) => keep.has(person.id))
+  }
+  if (query.status !== 'all') people = people.filter((person) => studentStatus(person) === query.status)
+  const term = query.q?.toLowerCase()
+  if (term) {
+    people = people.filter((person) => `${fullName(person)} ${person.email || ''}`.toLowerCase().includes(term))
+  }
+  return people
+}
+
+async function tutorStudentIdsFor(accountId: string, tutorId: string) {
+  const caller: SearchCaller = { personId: tutorId, accountId, role: 'tutor', timezone: 'UTC' }
+  const teaching = await tutorTeaching(caller)
+  return teaching ? tutorStudentIds(caller, teaching) : []
+}
+
+function unavailable(c: any, error: unknown, what: string) {
+  console.error(`[student-roster] ${what} failed`, { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
+  return c.json({ error: "We couldn't load your students.", code: 'STUDENTS_UNAVAILABLE' }, 503)
+}
+
+// GET /student-roster?status=&q=&course_id=&tutor_id=&page=
+// 25 per page. `has_students` tells an empty account (STU-02) from a search
+// with no results.
+studentRosterRouter.get('/', staff, async (c) => {
+  const parsed = listQuerySchema.safeParse(Object.fromEntries(new URL(c.req.url).searchParams))
+  if (!parsed.success) return c.json({ error: 'Invalid student filters', code: 'VALIDATION_ERROR' }, 400)
+  const query = parsed.data
+  try {
+    const filtered = await filteredPeople(c, query)
+    const total = filtered.length
+    const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
+    const page = Math.min(query.page, pageCount)
+    const slice = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    const accountId = (c.get('account') as AccountContext).id
+    const ids = slice.map((person) => person.id)
+    const [details, links, invitedAt] = await Promise.all([
+      loadDetails(accountId, ids),
+      loadCourseLinks(accountId, ids),
+      loadInvitedAt(accountId, slice.filter((person) => studentStatus(person) === 'invited').map((person) => person.id)),
+    ])
+    const hasFilters = query.status !== 'all' || Boolean(query.q) || Boolean(query.course_id) || Boolean(query.tutor_id)
+    return c.json({
+      data: slice.map((person) => ({
+        id: person.id,
+        first_name: person.first_name || '',
+        last_name: person.last_name || '',
+        email: person.email,
+        status: studentStatus(person),
+        invited_at: invitedAt.get(person.id) ?? null,
+        courses: links.courses.get(person.id) || [],
+        next_lesson_at: links.nextLesson.get(person.id)?.scheduled_at ?? null,
+        recording_consent: details.get(person.id)?.recording_consent ?? false,
+      })),
+      pagination: { page, page_size: PAGE_SIZE, total, page_count: pageCount },
+      has_students: hasFilters ? (await filteredPeople(c, { status: 'all', page: 1 })).length > 0 : total > 0,
+    })
+  } catch (error) {
+    return unavailable(c, error, 'list')
+  }
+})
+
+// GET /student-roster/export: every student matching the filters, with the
+// import template columns plus courses and status (STU-10). Admins only.
+studentRosterRouter.get('/export', adminOnly, async (c) => {
+  const parsed = listQuerySchema.safeParse(Object.fromEntries(new URL(c.req.url).searchParams))
+  if (!parsed.success) return c.json({ error: 'Invalid student filters', code: 'VALIDATION_ERROR' }, 400)
+  try {
+    const people = await filteredPeople(c, parsed.data)
+    const accountId = (c.get('account') as AccountContext).id
+    const ids = people.map((person) => person.id)
+    const [details, links] = await Promise.all([loadDetails(accountId, ids), loadCourseLinks(accountId, ids)])
+    return c.json({
+      data: people.map((person) => ({
+        first_name: person.first_name || '',
+        last_name: person.last_name || '',
+        email: person.email || '',
+        phone: person.phone || '',
+        timezone: person.timezone || '',
+        recording_consent: details.get(person.id)?.recording_consent ? 'yes' : 'no',
+        courses: (links.courses.get(person.id) || []).map((course) => course.name).join('; '),
+        status: studentStatus(person),
+      })),
+    })
+  } catch (error) {
+    return unavailable(c, error, 'export')
+  }
+})
+
+type CreateContext = {
+  accountId: string
+  actorId: string
+  actorName: string
+  schoolName: string
+  frontendUrl: string | null
+}
+
+async function invitationContext(c: any, needInvitations: boolean): Promise<CreateContext | { error: Response }> {
+  const account = c.get('account') as AccountContext
+  const user = c.get('user')
+  const frontendUrl = process.env.FRONTEND_URL?.replace(/\/$/, '') || null
+  if (needInvitations && !frontendUrl) {
+    return { error: c.json({ error: 'Student invitations are not configured', code: 'INVITATIONS_UNAVAILABLE' }, 503) }
+  }
+  const school = rethrow(await supabase.from('schools').select('name').eq('id', account.id).maybeSingle()) as { name: string } | null
+  return {
+    accountId: account.id,
+    actorId: user.id,
+    actorName: `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Your tutor',
+    schoolName: school?.name || '',
+    frontendUrl,
+  }
+}
+
+async function sendInvitation(ctx: CreateContext, student: { id: string; email: string; first_name: string | null; last_name: string | null }, courseName: string | null) {
+  const durable = await createAccountInvitation({
+    schoolId: ctx.accountId,
+    invitedBy: ctx.actorId,
+    role: 'student',
+    email: student.email,
+    studentProfileId: student.id,
+    metadata: {
+      first_name: student.first_name || '',
+      last_name: student.last_name || '',
+      school_name: ctx.schoolName,
+      programme_name: courseName || 'your centre',
+      invited_by_name: ctx.actorName,
+      app_url: ctx.frontendUrl,
+    },
+  })
+  await sendStudentInvitation({
+    to: student.email,
+    inviteUrl: `${ctx.frontendUrl}/invite?token=${encodeURIComponent(durable.token)}`,
+    invitedByName: ctx.actorName,
+    schoolName: ctx.schoolName,
+    programmeName: courseName || 'your centre',
+    expiresAt: durable.expiresAt,
+  })
+  return durable.expiresAt
+}
+
+async function courseNameOf(accountId: string, courseId: string | null) {
+  if (!courseId) return null
+  const row = rethrow(await supabase.from('programmes').select('id, name').eq('school_id', accountId).eq('id', courseId).maybeSingle()) as { id: string; name: string } | null
+  return row?.name ?? null
+}
+
+async function saveDetails(accountId: string, studentId: string, patch: Record<string, unknown>) {
+  const { error } = await db.from('student_details').upsert(
+    { school_id: accountId, student_id: studentId, updated_at: new Date().toISOString(), ...patch },
+    { onConflict: 'school_id,student_id' },
+  )
+  if (error) throw error
+}
+
+type Created = { id: string; created: boolean; invited: boolean; invitation_failed: boolean }
+
+/**
+ * Add one student: a profile (new, or the person's existing one when the email
+ * is known), an optional course, optional consent, and the invitation email.
+ * The caller has already validated the input and checked for duplicates.
+ */
+async function createStudent(ctx: CreateContext, input: StudentInput, options: { courseId: string | null; courseName: string | null; invite: boolean }): Promise<Created> {
+  let id: string
+  let created = false
+  let onboarding = 'not_invited'
+  if (input.email) {
+    const { data, error } = await db.rpc('import_roster_students', {
+      p_school_id: ctx.accountId,
+      p_invited_by: ctx.actorId,
+      p_rows: [{ row: 1, first_name: input.first_name, last_name: input.last_name, email: input.email, phone: input.phone, programme_id: options.courseId }],
+    })
+    const result = Array.isArray(data) ? data[0] : null
+    if (error || !result?.ok || !result.student_profile_id) throw error || new Error('Roster import failed')
+    id = result.student_profile_id
+    created = Boolean(result.created)
+    onboarding = result.onboarding_status || 'not_invited'
+  } else {
+    const sequence = await db.rpc('increment_user_sequence', { p_role: 'student' })
+    const next = sequence.data
+    if (sequence.error || !next) throw sequence.error || new Error('ID allocation unavailable')
+    const inserted = await db.from('user_profiles').insert({
+      supabase_auth_id: null,
+      school_id: ctx.accountId,
+      role: 'student',
+      kanvise_user_id: `KNV-STU-${String(next).padStart(5, '0')}`,
+      first_name: input.first_name,
+      last_name: input.last_name,
+      email: null,
+      phone: input.phone,
+      onboarding_status: 'not_invited',
+      onboarding_source: 'admin_import',
+      added_by: ctx.actorId,
+    }).select('id').single()
+    if (inserted.error || !inserted.data) throw inserted.error || new Error('Could not add student')
+    id = inserted.data.id
+    created = true
+    if (options.courseId) {
+      // A student with no email never accepts an invitation, so the course is
+      // theirs straight away instead of waiting as a pending target.
+      const { error } = await supabase.from('enrolments').insert({
+        school_id: ctx.accountId, student_id: id, programme_id: options.courseId, source: 'admin_import', granted_by: ctx.actorId, imported_at: new Date().toISOString(),
+      } as any)
+      if (error) throw error
+    }
+  }
+  if (created && input.timezone) {
+    const { error } = await supabase.from('user_profiles').update({ timezone: input.timezone }).eq('id', id)
+    if (error) throw error
+  }
+  if (input.recording_consent) {
+    await saveDetails(ctx.accountId, id, { recording_consent: true, recording_consent_by: ctx.actorId, recording_consent_at: new Date().toISOString() })
+  }
+  let invited = false
+  let invitationFailed = false
+  if (options.invite && input.email && onboarding !== 'active') {
+    try {
+      await sendInvitation(ctx, { id, email: input.email, first_name: input.first_name, last_name: input.last_name }, options.courseName)
+      invited = true
+    } catch (error) {
+      console.error('[student-roster] Invitation delivery failed', { message: error instanceof Error ? error.message : 'unknown' })
+      invitationFailed = true
+    }
+  }
+  return { id, created, invited, invitation_failed: invitationFailed }
+}
+
+const createBodySchema = z.object({
+  first_name: z.unknown().optional(),
+  last_name: z.unknown().optional(),
+  email: z.unknown().optional(),
+  phone: z.unknown().optional(),
+  timezone: z.unknown().optional(),
+  recording_consent: z.unknown().optional(),
+  course_id: z.string().regex(UUID_PATTERN).nullish(),
+})
+
+async function existingIndex(accountId: string) {
+  return buildDuplicateIndex(await loadPeople(accountId, null))
+}
+
+// POST /student-roster: Add student (STU-03).
+studentRosterRouter.post('/', adminOnly, async (c) => {
+  const parsed = createBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Check the student details', code: 'VALIDATION_ERROR' }, 400)
+  const input = normaliseStudentInput(parsed.data as Record<string, unknown>)
+  const problems = studentProblems(input)
+  if (problems.length) return c.json({ error: problems[0].message, code: 'VALIDATION_ERROR', problems }, 400)
+  try {
+    const account = c.get('account') as AccountContext
+    const ctx = await invitationContext(c, Boolean(input.email))
+    if ('error' in ctx) return ctx.error
+    const duplicateOf = (await existingIndex(account.id)).find(input)
+    if (duplicateOf) {
+      return c.json({ error: `${fullName(input)} is already a student`, code: 'DUPLICATE_STUDENT', data: { student_id: duplicateOf, name: fullName(input) } }, 409)
+    }
+    const courseId = parsed.data.course_id ?? null
+    const courseName = await courseNameOf(account.id, courseId)
+    if (courseId && !courseName) return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
+    const result = await createStudent(ctx, input, { courseId, courseName, invite: true })
+    return c.json({ data: result }, 201)
+  } catch (error) {
+    console.error('[student-roster] create failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
+    return c.json({ error: "We couldn't add this student. Try again.", code: 'STUDENT_CREATE_FAILED' }, 503)
+  }
+})
+
+const importBodySchema = z.object({
+  rows: z.array(z.record(z.string(), z.unknown())).min(1).max(IMPORT_CHECK_ROWS),
+  course_id: z.string().regex(UUID_PATTERN).nullish(),
+  send_invitations: z.boolean().default(true),
+  skip_problem_rows: z.boolean().default(true),
+})
+
+type RowCheck = { row: number; problems: string[]; duplicate: boolean }
+
+function checkRows(rows: Array<Record<string, unknown>>, index: ReturnType<typeof buildDuplicateIndex>) {
+  const seen = buildDuplicateIndex([])
+  const inputs = rows.map((raw) => normaliseStudentInput(raw))
+  const checks: RowCheck[] = inputs.map((input, position) => {
+    const problems = studentProblems(input).map((problem) => problem.message)
+    const duplicate = Boolean(index.find(input)) || Boolean(seen.find(input))
+    if (!problems.length) seen.add(`row-${position}`, input)
+    return { row: position + 1, problems, duplicate }
+  })
+  return { inputs, checks }
+}
+
+// POST /student-roster/import/check: STU-04 step 3. Marks every row: the
+// problem wording from STU-03, and "Already a student" for rows that would be
+// skipped. Writes nothing.
+studentRosterRouter.post('/import/check', adminOnly, async (c) => {
+  const parsed = importBodySchema.pick({ rows: true }).safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: `Check up to ${IMPORT_CHECK_ROWS} rows at a time`, code: 'VALIDATION_ERROR' }, 400)
+  try {
+    const account = c.get('account') as AccountContext
+    const { checks } = checkRows(parsed.data.rows, await existingIndex(account.id))
+    return c.json({
+      data: {
+        rows: checks,
+        ready: checks.filter((row) => !row.problems.length && !row.duplicate).length,
+        need_fixing: checks.filter((row) => row.problems.length).length,
+        already_added: checks.filter((row) => !row.problems.length && row.duplicate).length,
+      },
+    })
+  } catch (error) {
+    return unavailable(c, error, 'import check')
+  }
+})
+
+// POST /student-roster/import: STU-04 step 4. Adds one batch (up to 50 rows);
+// the page sends a long list in batches so it can show progress, and a retry
+// adds nothing twice because known students are skipped.
+studentRosterRouter.post('/import', adminOnly, async (c) => {
+  const parsed = importBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success || parsed.data.rows.length > IMPORT_BATCH_ROWS) {
+    return c.json({ error: `Add up to ${IMPORT_BATCH_ROWS} students at a time`, code: 'VALIDATION_ERROR' }, 400)
+  }
+  const { rows, send_invitations: sendInvitations, skip_problem_rows: skipProblems } = parsed.data
+  try {
+    const account = c.get('account') as AccountContext
+    const ctx = await invitationContext(c, sendInvitations)
+    if ('error' in ctx) return ctx.error
+    const courseId = parsed.data.course_id ?? null
+    const courseName = await courseNameOf(account.id, courseId)
+    if (courseId && !courseName) return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
+    const index = await existingIndex(account.id)
+    const { inputs, checks } = checkRows(rows, index)
+    if (!skipProblems && checks.some((check) => check.problems.length)) {
+      return c.json({ error: 'Fix the highlighted rows first', code: 'VALIDATION_ERROR', data: { rows: checks } }, 400)
+    }
+    const summary = { added: 0, skipped: 0, invited: 0, invitation_failed: 0, skipped_rows: [] as Array<{ row: number; reason: string }> }
+    for (const [position, input] of inputs.entries()) {
+      const check = checks[position]
+      if (check.problems.length || check.duplicate) {
+        summary.skipped += 1
+        summary.skipped_rows.push({ row: check.row, reason: check.problems[0] || STUDENT_MESSAGES.duplicate })
+        continue
+      }
+      try {
+        const result = await createStudent(ctx, input, { courseId, courseName, invite: sendInvitations })
+        index.add(result.id, input)
+        summary.added += 1
+        if (result.invited) summary.invited += 1
+        if (result.invitation_failed) summary.invitation_failed += 1
+      } catch (error) {
+        console.error('[student-roster] import row failed', { row: check.row, message: error instanceof Error ? error.message : 'unknown' })
+        summary.skipped += 1
+        summary.skipped_rows.push({ row: check.row, reason: 'Could not add this student' })
+      }
+    }
+    return c.json({ data: summary }, 201)
+  } catch (error) {
+    console.error('[student-roster] import failed', { message: error instanceof Error ? error.message : 'unknown' })
+    return c.json({ error: 'We could not add these students.', code: 'IMPORT_UNAVAILABLE' }, 503)
+  }
+})
+
+async function findStudent(c: any, id: string): Promise<{ person: Person } | { error: Response }> {
+  if (!UUID_PATTERN.test(id)) return { error: c.json({ error: 'Student not found', code: 'NOT_FOUND' }, 404) }
+  const caller = callerOf(c)
+  const allowed = await visibleStudentIds(caller)
+  if (allowed && !allowed.includes(id)) return { error: c.json({ error: 'Student not found', code: 'NOT_FOUND' }, 404) }
+  const [person] = await loadPeople(caller.accountId, [id])
+  if (!person) return { error: c.json({ error: 'Student not found', code: 'NOT_FOUND' }, 404) }
+  if (!allowed && person.school_id !== caller.accountId) {
+    // A person who joined from another account belongs here through an active membership.
+    const membership = rethrow(await supabase.from('account_memberships').select('id')
+      .eq('school_id', caller.accountId).eq('person_id', id).eq('role', 'learner').eq('status', 'active').maybeSingle())
+    if (!membership) return { error: c.json({ error: 'Student not found', code: 'NOT_FOUND' }, 404) }
+  }
+  return { person }
+}
+
+async function nameOf(personId: string | null) {
+  if (!personId) return null
+  const row = rethrow(await supabase.from('user_profiles').select('first_name, last_name').eq('id', personId).maybeSingle()) as { first_name: string | null; last_name: string | null } | null
+  return row ? fullName(row) : null
+}
+
+async function studentPayload(c: any, person: Person) {
+  const accountId = (c.get('account') as AccountContext).id
+  const [details, links, invitedAt] = await Promise.all([
+    loadDetails(accountId, [person.id]),
+    loadCourseLinks(accountId, [person.id]),
+    loadInvitedAt(accountId, [person.id]),
+  ])
+  const detail = details.get(person.id)
+  const status = studentStatus(person)
+  return {
+    id: person.id,
+    first_name: person.first_name || '',
+    last_name: person.last_name || '',
+    email: person.email,
+    phone: person.phone,
+    timezone: person.timezone,
+    status,
+    invited_at: invitedAt.get(person.id) ?? null,
+    goal: detail?.goal ?? null,
+    courses: links.courses.get(person.id) || [],
+    next_lesson: links.nextLesson.get(person.id) ?? null,
+    recording: {
+      consent: detail?.recording_consent ?? false,
+      recorded_by_name: await nameOf(detail?.recording_consent_by ?? null),
+      recorded_at: detail?.recording_consent_at ?? null,
+      can_watch: detail?.can_watch_recordings ?? true,
+    },
+    can_manage: (c.get('account') as AccountContext).role === 'admin',
+  }
+}
+
+// GET /student-roster/:id: the student page (STU-05).
+studentRosterRouter.get('/:id', staff, async (c) => {
+  try {
+    const found = await findStudent(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    return c.json({ data: await studentPayload(c, found.person) })
+  } catch (error) {
+    return unavailable(c, error, 'detail')
+  }
+})
+
+const editBodySchema = z.object({
+  first_name: z.unknown().optional(),
+  last_name: z.unknown().optional(),
+  email: z.unknown().optional(),
+  phone: z.unknown().optional(),
+  timezone: z.unknown().optional(),
+  goal: z.string().trim().max(300).nullish(),
+})
+
+// PATCH /student-roster/:id: Edit student (STU-07) and the goal (STU-05).
+// A signed-in student's email is theirs to change, so it is left alone.
+studentRosterRouter.patch('/:id', adminOnly, async (c) => {
+  const parsed = editBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Check the student details', code: 'VALIDATION_ERROR' }, 400)
+  try {
+    const found = await findStudent(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { person } = found
+    const body = parsed.data as Record<string, unknown>
+    const touchesProfile = ['first_name', 'last_name', 'email', 'phone', 'timezone'].some((key) => key in body)
+    const account = c.get('account') as AccountContext
+    let invited = false
+    if (touchesProfile) {
+      const input = normaliseStudentInput({
+        first_name: 'first_name' in body ? body.first_name : person.first_name,
+        last_name: 'last_name' in body ? body.last_name : person.last_name,
+        email: 'email' in body ? body.email : person.email,
+        phone: 'phone' in body ? body.phone : person.phone,
+        timezone: 'timezone' in body ? body.timezone : person.timezone,
+      })
+      const problems = studentProblems(input)
+      if (problems.length) return c.json({ error: problems[0].message, code: 'VALIDATION_ERROR', problems }, 400)
+      const emailChanged = (input.email || null) !== (person.email?.toLowerCase() || null)
+      if (emailChanged && person.onboarding_status === 'active') {
+        return c.json({ error: `${person.first_name || 'This student'} signs in with this email and changes it in their own settings.`, code: 'EMAIL_LOCKED' }, 409)
+      }
+      if (emailChanged || nameChanged(person, input)) {
+        const index = buildDuplicateIndex((await loadPeople(account.id, null)).filter((other) => other.id !== person.id))
+        const duplicateOf = index.find(input)
+        if (duplicateOf) return c.json({ error: `${fullName(input)} is already a student`, code: 'DUPLICATE_STUDENT', data: { student_id: duplicateOf, name: fullName(input) } }, 409)
+      }
+      const { error } = await supabase.from('user_profiles').update({
+        first_name: input.first_name, last_name: input.last_name, email: input.email, phone: input.phone, timezone: input.timezone,
+        updated_at: new Date().toISOString(),
+      }).eq('id', person.id)
+      if (error) {
+        if ((error as any).code === '23505') return c.json({ error: "That email doesn't look right.", code: 'EMAIL_IN_USE' }, 409)
+        throw error
+      }
+      if (emailChanged && input.email) {
+        const ctx = await invitationContext(c, true)
+        if ('error' in ctx) return ctx.error
+        try {
+          await sendInvitation(ctx, { id: person.id, email: input.email, first_name: input.first_name, last_name: input.last_name }, null)
+          invited = true
+        } catch (inviteError) {
+          console.error('[student-roster] edit invitation failed', { message: inviteError instanceof Error ? inviteError.message : 'unknown' })
+        }
+      }
+    }
+    if ('goal' in body) await saveDetails(account.id, person.id, { goal: parsed.data.goal || null })
+    const [fresh] = await loadPeople(account.id, [person.id])
+    return c.json({ data: await studentPayload(c, fresh || person), invited })
+  } catch (error) {
+    console.error('[student-roster] edit failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
+    return c.json({ error: "We couldn't save these changes. Try again.", code: 'STUDENT_UPDATE_FAILED' }, 503)
+  }
+})
+
+function nameChanged(person: Person, input: StudentInput) {
+  return (person.first_name || '') !== input.first_name || (person.last_name || '') !== input.last_name
+}
+
+// PUT /student-roster/:id/recording-consent: Record or Withdraw consent (STU-05).
+studentRosterRouter.put('/:id/recording-consent', adminOnly, async (c) => {
+  const parsed = z.object({ given: z.boolean() }).safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Say whether consent is given', code: 'VALIDATION_ERROR' }, 400)
+  try {
+    const found = await findStudent(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const account = c.get('account') as AccountContext
+    await saveDetails(account.id, found.person.id, {
+      recording_consent: parsed.data.given,
+      recording_consent_by: c.get('user').id,
+      recording_consent_at: new Date().toISOString(),
+    })
+    return c.json({ data: await studentPayload(c, found.person) })
+  } catch (error) {
+    return unavailable(c, error, 'consent')
+  }
+})
+
+// PUT /student-roster/:id/recording-access: Casey can watch recordings On/Off.
+studentRosterRouter.put('/:id/recording-access', adminOnly, async (c) => {
+  const parsed = z.object({ allowed: z.boolean() }).safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Say whether the student can watch recordings', code: 'VALIDATION_ERROR' }, 400)
+  try {
+    const found = await findStudent(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const account = c.get('account') as AccountContext
+    await saveDetails(account.id, found.person.id, { can_watch_recordings: parsed.data.allowed })
+    return c.json({ data: await studentPayload(c, found.person) })
+  } catch (error) {
+    return unavailable(c, error, 'recording access')
+  }
+})
+
+// POST /student-roster/:id/resend-invite (STU-08). One send an hour.
+studentRosterRouter.post('/:id/resend-invite', adminOnly, async (c) => {
+  try {
+    const found = await findStudent(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { person } = found
+    if (person.onboarding_status === 'active') return c.json({ error: 'This student has already joined', code: 'STUDENT_ACTIVE' }, 409)
+    if (!person.email) return c.json({ error: 'This student has no email address', code: 'EMAIL_REQUIRED' }, 400)
+    const account = c.get('account') as AccountContext
+    const last = (await loadInvitedAt(account.id, [person.id])).get(person.id)
+    if (last && Date.now() - Date.parse(last) < RESEND_COOLDOWN_MS) {
+      return c.json({ error: 'Sent less than an hour ago.', code: 'RECENTLY_SENT', data: { retry_at: new Date(Date.parse(last) + RESEND_COOLDOWN_MS).toISOString() } }, 429)
+    }
+    const ctx = await invitationContext(c, true)
+    if ('error' in ctx) return ctx.error
+    const expiresAt = await sendInvitation(ctx, { id: person.id, email: person.email, first_name: person.first_name, last_name: person.last_name }, null)
+    return c.json({ data: { email: person.email, expires_at: expiresAt } })
+  } catch (error) {
+    console.error('[student-roster] resend failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
+    return c.json({ error: "We couldn't send the invitation. Try again.", code: 'INVITATION_UNAVAILABLE' }, 503)
+  }
+})
+
+// DELETE /student-roster/:id: Remove student (STU-09). Keeps their data.
+studentRosterRouter.delete('/:id', adminOnly, async (c) => {
+  try {
+    const found = await findStudent(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const account = c.get('account') as AccountContext
+    const { data, error } = await db.rpc('remove_user_from_school', { p_target_user_id: found.person.id, p_school_id: account.id })
+    if (error) throw error
+    if (!data?.found) {
+      // A person who joined from another account has no profile link to this
+      // one; revoke their membership here instead.
+      const revoked = await supabase.from('student_centre_memberships')
+        .update({ status: 'revoked', revoked_at: new Date().toISOString() })
+        .eq('student_id', found.person.id).eq('school_id', account.id).eq('status', 'active')
+      if (revoked.error) throw revoked.error
+    }
+    return c.json({ message: 'Student removed' })
+  } catch (error) {
+    console.error('[student-roster] remove failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
+    return c.json({ error: "We couldn't remove this student. Try again.", code: 'STUDENT_REMOVE_FAILED' }, 503)
+  }
+})
+
+// ---- Student notes (STU-06) ------------------------------------------------
+
+type NoteRow = { id: string; author_id: string | null; body: string; pinned: boolean; edited_at: string | null; created_at: string }
+const noteBodySchema = z.object({ body: z.string().trim().min(1).max(2000) })
+
+async function notePayload(rows: NoteRow[], viewerId: string, isAdmin: boolean) {
+  const authors = new Map<string, string>()
+  for (const id of new Set(rows.map((row) => row.author_id).filter((id): id is string => Boolean(id)))) {
+    authors.set(id, (await nameOf(id)) || 'Former tutor')
+  }
+  return rows.map((row) => ({
+    id: row.id,
+    body: row.body,
+    pinned: row.pinned,
+    edited: Boolean(row.edited_at),
+    created_at: row.created_at,
+    author_name: row.author_id ? authors.get(row.author_id) || 'Former tutor' : 'Former tutor',
+    can_change: isAdmin || row.author_id === viewerId,
+  }))
+}
+
+// GET /student-roster/:id/notes: newest first, pinned note on top.
+studentRosterRouter.get('/:id/notes', staff, async (c) => {
+  try {
+    const found = await findStudent(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const account = c.get('account') as AccountContext
+    const rows = rethrow(await db.from('student_notes').select('id, author_id, body, pinned, edited_at, created_at')
+      .eq('school_id', account.id).eq('student_id', found.person.id)
+      .order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(200)) as NoteRow[] | null
+    return c.json({ data: await notePayload(rows || [], c.get('user').id, account.role === 'admin') })
+  } catch (error) {
+    return unavailable(c, error, 'notes')
+  }
+})
+
+// POST /student-roster/:id/notes: admins, and tutors for students on their courses.
+studentRosterRouter.post('/:id/notes', staff, async (c) => {
+  const parsed = noteBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'A note is 1 to 2,000 characters.', code: 'VALIDATION_ERROR' }, 400)
+  try {
+    const found = await findStudent(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const account = c.get('account') as AccountContext
+    const { data, error } = await db.from('student_notes')
+      .insert({ school_id: account.id, student_id: found.person.id, author_id: c.get('user').id, body: parsed.data.body })
+      .select('id, author_id, body, pinned, edited_at, created_at').single()
+    if (error || !data) throw error || new Error('No note returned')
+    return c.json({ data: (await notePayload([data], c.get('user').id, account.role === 'admin'))[0] }, 201)
+  } catch (error) {
+    console.error('[student-roster] note create failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
+    return c.json({ error: "We couldn't save this note. Try again.", code: 'NOTE_SAVE_FAILED' }, 503)
+  }
+})
+
+async function findNote(c: any, studentId: string, noteId: string): Promise<{ note: NoteRow } | { error: Response }> {
+  const found = await findStudent(c, studentId)
+  if ('error' in found) return found
+  const account = c.get('account') as AccountContext
+  if (!UUID_PATTERN.test(noteId)) return { error: c.json({ error: 'Note not found', code: 'NOT_FOUND' }, 404) }
+  const note = rethrow(await db.from('student_notes').select('id, author_id, body, pinned, edited_at, created_at')
+    .eq('id', noteId).eq('school_id', account.id).eq('student_id', studentId).maybeSingle()) as NoteRow | null
+  if (!note) return { error: c.json({ error: 'Note not found', code: 'NOT_FOUND' }, 404) }
+  // Edit, pin and delete belong to the author or an admin.
+  if (account.role !== 'admin' && note.author_id !== c.get('user').id) {
+    return { error: c.json({ error: 'Only the author or an admin can change this note.', code: 'INSUFFICIENT_ROLE' }, 403) }
+  }
+  return { note }
+}
+
+// PATCH /student-roster/:id/notes/:noteId: edit the text, or pin or unpin.
+studentRosterRouter.patch('/:id/notes/:noteId', staff, async (c) => {
+  const parsed = z.object({ body: z.string().trim().min(1).max(2000).optional(), pinned: z.boolean().optional() })
+    .refine((value) => value.body !== undefined || value.pinned !== undefined)
+    .safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'A note is 1 to 2,000 characters.', code: 'VALIDATION_ERROR' }, 400)
+  try {
+    const studentId = c.req.param('id') as string
+    const located = await findNote(c, studentId, c.req.param('noteId') as string)
+    if ('error' in located) return located.error
+    const account = c.get('account') as AccountContext
+    const now = new Date().toISOString()
+    if (parsed.data.pinned) {
+      const cleared = await db.from('student_notes').update({ pinned: false }).eq('school_id', account.id).eq('student_id', studentId).eq('pinned', true)
+      if (cleared.error) throw cleared.error
+    }
+    const patch: Record<string, unknown> = { updated_at: now }
+    if (parsed.data.body !== undefined && parsed.data.body !== located.note.body) { patch.body = parsed.data.body; patch.edited_at = now }
+    if (parsed.data.pinned !== undefined) patch.pinned = parsed.data.pinned
+    const { data, error } = await db.from('student_notes').update(patch).eq('id', located.note.id).eq('school_id', account.id)
+      .select('id, author_id, body, pinned, edited_at, created_at').single()
+    if (error || !data) throw error || new Error('No note returned')
+    return c.json({ data: (await notePayload([data], c.get('user').id, account.role === 'admin'))[0] })
+  } catch (error) {
+    console.error('[student-roster] note update failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
+    return c.json({ error: "We couldn't save this note. Try again.", code: 'NOTE_SAVE_FAILED' }, 503)
+  }
+})
+
+studentRosterRouter.delete('/:id/notes/:noteId', staff, async (c) => {
+  try {
+    const located = await findNote(c, c.req.param('id') as string, c.req.param('noteId') as string)
+    if ('error' in located) return located.error
+    const account = c.get('account') as AccountContext
+    const { error } = await db.from('student_notes').delete().eq('id', located.note.id).eq('school_id', account.id)
+    if (error) throw error
+    return c.json({ message: 'Note deleted' })
+  } catch (error) {
+    console.error('[student-roster] note delete failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
+    return c.json({ error: "We couldn't delete this note. Try again.", code: 'NOTE_DELETE_FAILED' }, 503)
+  }
+})

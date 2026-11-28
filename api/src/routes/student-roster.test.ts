@@ -1,0 +1,465 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+type Call = { method: string; args: unknown[] }
+type Recorded = { table: string; calls: Call[] }
+
+const ADMIN_ID = '00000000-0000-4000-8000-000000000001'
+const TUTOR_ID = '00000000-0000-4000-8000-000000000002'
+const STUDENT_A = '10000000-0000-4000-8000-000000000001'
+const STUDENT_B = '10000000-0000-4000-8000-000000000002'
+const STUDENT_C = '10000000-0000-4000-8000-000000000003'
+const COURSE_ID = '20000000-0000-4000-8000-000000000001'
+const NOTE_ID = '30000000-0000-4000-8000-000000000001'
+
+const mocks = vi.hoisted(() => ({
+  from: vi.fn(),
+  rpc: vi.fn(),
+  user: { id: '00000000-0000-4000-8000-000000000001', first_name: 'Michael', last_name: 'Chen' } as any,
+  account: { id: 'account-1', membershipId: 'membership-1', role: 'admin' } as any,
+  recorded: [] as Array<{ table: string; calls: Array<{ method: string; args: unknown[] }> }>,
+  rows: {} as Record<string, (calls: Array<{ method: string; args: unknown[] }>) => unknown>,
+  invitation: vi.fn(),
+  email: vi.fn(),
+  teaching: vi.fn(),
+  teachingIds: vi.fn(),
+  lastInvite: null as string | null,
+}))
+
+vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc } }))
+vi.mock('../middleware/auth', () => ({
+  jwtVerificationMiddleware: async (_c: any, next: () => Promise<void>) => { await next() },
+  profileResolutionMiddleware: async (c: any, next: () => Promise<void>) => { c.set('user', mocks.user); await next() },
+  accountContextMiddleware: async (c: any, next: () => Promise<void>) => { c.set('account', mocks.account); await next() },
+  requireMembershipRole: (...roles: string[]) => async (c: any, next: () => Promise<void>) => {
+    if (!roles.includes(c.get('account')?.role)) return c.json({ error: 'Insufficient role', code: 'INSUFFICIENT_ROLE' }, 403)
+    await next()
+  },
+}))
+vi.mock('../lib/account-invitations', () => ({ createAccountInvitation: mocks.invitation }))
+vi.mock('../emails/send-student-invitation', () => ({ sendStudentInvitation: mocks.email }))
+vi.mock('../lib/global-search', () => ({ tutorTeaching: mocks.teaching, tutorStudentIds: mocks.teachingIds }))
+
+import { studentRosterRouter } from './student-roster'
+
+function person(id: string, over: Record<string, unknown> = {}) {
+  return {
+    id, school_id: 'account-1', kanvise_user_id: `KNV-${id.slice(-2)}`, first_name: 'Casey', last_name: 'Davis',
+    email: 'casey@example.com', phone: null, timezone: null, onboarding_status: 'active', created_at: '2026-11-01T10:00:00Z', ...over,
+  }
+}
+
+/** A chainable supabase-js stand-in that records filters and writes. */
+function builder(table: string) {
+  const record: Recorded = { table, calls: [] }
+  mocks.recorded.push(record)
+  const result = () => {
+    const data = mocks.rows[table]?.(record.calls) ?? []
+    return { data, error: null }
+  }
+  const value: any = {
+    then: (resolve: (v: any) => void, reject: (e: unknown) => void) => Promise.resolve(result()).then(resolve, reject),
+    maybeSingle: async () => { const data = result().data; return { data: Array.isArray(data) ? data[0] ?? null : data, error: null } },
+    single: async () => { const data = result().data; return { data: Array.isArray(data) ? data[0] ?? null : data, error: null } },
+  }
+  for (const method of ['select', 'eq', 'neq', 'in', 'gte', 'order', 'limit', 'range', 'insert', 'update', 'upsert', 'delete']) {
+    value[method] = (...args: unknown[]) => { record.calls.push({ method, args }); return value }
+  }
+  return value
+}
+const calls = (table: string) => mocks.recorded.filter((entry) => entry.table === table)
+const wrote = (table: string, method: string) => calls(table).flatMap((entry) => entry.calls).filter((call) => call.method === method)
+
+const base = '/'
+async function request(path: string, init?: { method?: string; body?: unknown }) {
+  const response = await studentRosterRouter.request(path, {
+    method: init?.method || 'GET',
+    headers: { 'Content-Type': 'application/json' },
+    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+  })
+  const text = await response.text()
+  return { status: response.status, body: text ? JSON.parse(text) as any : null }
+}
+
+describe('student roster API', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubEnv('FRONTEND_URL', 'https://app.example.com')
+    mocks.user = { id: ADMIN_ID, first_name: 'Michael', last_name: 'Chen' }
+    mocks.account = { id: 'account-1', membershipId: 'membership-1', role: 'admin' }
+    mocks.recorded = []
+    mocks.rows = {
+      user_profiles: (c) => {
+        const ids = c.find((call) => call.method === 'in' && call.args[0] === 'id')?.args[1] as string[] | undefined
+        const all = [
+          person(STUDENT_A),
+          person(STUDENT_B, { first_name: 'Alex', last_name: 'Okoro', email: null, onboarding_status: 'not_invited', created_at: '2026-11-02T10:00:00Z' }),
+          person(STUDENT_C, { first_name: 'Dana', last_name: 'Lee', email: 'dana@example.com', onboarding_status: 'invited', created_at: '2026-11-03T10:00:00Z' }),
+        ]
+        return ids ? all.filter((row) => ids.includes(row.id)) : all
+      },
+      account_memberships: () => [],
+      schools: () => ({ name: 'Chen Tutoring' }),
+      programmes: () => [{ id: COURSE_ID, name: 'Algebra 1' }],
+    }
+    mocks.from.mockImplementation((table: string) => builder(table))
+    mocks.rpc.mockResolvedValue({ data: null, error: null })
+    mocks.invitation.mockResolvedValue({ token: 'tok', expiresAt: '2026-12-08T00:00:00Z' })
+    mocks.email.mockResolvedValue(undefined)
+    mocks.teaching.mockResolvedValue({ subjectIds: ['s1'], programmeIds: [COURSE_ID], subProgrammeIds: [] })
+    mocks.teachingIds.mockResolvedValue([STUDENT_A])
+  })
+
+  describe('who sees which students', () => {
+    it('shows an admin every student, newest first, with the status of each', async () => {
+      const { status, body } = await request(base)
+      expect(status).toBe(200)
+      expect(body.data.map((row: any) => row.id)).toEqual([STUDENT_C, STUDENT_B, STUDENT_A])
+      expect(body.data.map((row: any) => row.status)).toEqual(['invited', 'no_email', 'joined'])
+      expect(body.pagination).toMatchObject({ page: 1, page_size: 25, total: 3 })
+      expect(mocks.teaching).not.toHaveBeenCalled()
+    })
+
+    it('shows an agency tutor only the students on their courses', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor' }
+      mocks.user = { id: TUTOR_ID }
+      const { status, body } = await request(base)
+      expect(status).toBe(200)
+      expect(body.data.map((row: any) => row.id)).toEqual([STUDENT_A])
+      expect(mocks.teaching).toHaveBeenCalledWith(expect.objectContaining({ personId: TUTOR_ID, accountId: 'account-1', role: 'tutor' }))
+    })
+
+    it('shows a tutor with no courses an empty list', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor' }
+      mocks.teachingIds.mockResolvedValue([])
+      const { body } = await request(base)
+      expect(body.data).toEqual([])
+      expect(body.has_students).toBe(false)
+    })
+
+    it('hides a student who is not on the tutor courses', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor' }
+      expect((await request(`/${STUDENT_B}`)).status).toBe(404)
+      expect((await request(`/${STUDENT_A}`)).status).toBe(200)
+    })
+
+    it('does not show a student from another account to an admin', async () => {
+      mocks.rows.user_profiles = () => [person(STUDENT_A, { school_id: 'other-account' })]
+      expect((await request(`/${STUDENT_A}`)).status).toBe(404)
+    })
+
+    it('filters by status and search, keeping the page in range', async () => {
+      const invited = await request('/?status=invited')
+      expect(invited.body.data.map((row: any) => row.id)).toEqual([STUDENT_C])
+      const searched = await request('/?q=okoro&page=9')
+      expect(searched.body.data.map((row: any) => row.id)).toEqual([STUDENT_B])
+      expect(searched.body.pagination.page).toBe(1)
+      expect(searched.body.has_students).toBe(true)
+    })
+
+    it('rejects an unknown status', async () => {
+      expect((await request('/?status=gone')).status).toBe(400)
+    })
+  })
+
+  describe('what only admins can do', () => {
+    it.each([
+      ['POST', '/', { first_name: 'Sam' }],
+      ['POST', '/import', { rows: [{ first_name: 'Sam' }] }],
+      ['POST', '/import/check', { rows: [{ first_name: 'Sam' }] }],
+      ['GET', '/export', undefined],
+      ['PATCH', `/${STUDENT_A}`, { goal: 'x' }],
+      ['PUT', `/${STUDENT_A}/recording-consent`, { given: true }],
+      ['PUT', `/${STUDENT_A}/recording-access`, { allowed: false }],
+      ['POST', `/${STUDENT_C}/resend-invite`, undefined],
+      ['DELETE', `/${STUDENT_A}`, undefined],
+    ])('refuses a tutor on %s %s', async (method, path, body) => {
+      mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor' }
+      const result = await request(path, { method, body })
+      expect(result.status).toBe(403)
+      expect(mocks.rpc).not.toHaveBeenCalled()
+      expect(wrote('user_profiles', 'update')).toHaveLength(0)
+    })
+  })
+
+  describe('Add student (STU-03)', () => {
+    it('adds a student with an email, sends the invitation and leaves consent unticked', async () => {
+      mocks.rpc.mockResolvedValue({ data: [{ row: 1, ok: true, student_profile_id: STUDENT_C, created: true, onboarding_status: 'not_invited' }], error: null })
+      mocks.rows.user_profiles = () => []
+      const { status, body } = await request(base, { method: 'POST', body: { first_name: 'Sam', last_name: 'Ng', email: 'Sam@Example.com', course_id: COURSE_ID, timezone: 'Europe/London' } })
+      expect(status).toBe(201)
+      expect(body.data).toMatchObject({ id: STUDENT_C, created: true, invited: true })
+      expect(mocks.rpc).toHaveBeenCalledWith('import_roster_students', expect.objectContaining({
+        p_school_id: 'account-1',
+        p_rows: [expect.objectContaining({ email: 'sam@example.com', programme_id: COURSE_ID })],
+      }))
+      expect(wrote('user_profiles', 'update')[0].args[0]).toEqual({ timezone: 'Europe/London' })
+      expect(wrote('student_details', 'upsert')).toHaveLength(0)
+      expect(mocks.email).toHaveBeenCalledWith(expect.objectContaining({ to: 'sam@example.com', schoolName: 'Chen Tutoring', programmeName: 'Algebra 1' }))
+    })
+
+    it('records consent only when the box was ticked', async () => {
+      mocks.rpc.mockResolvedValue({ data: [{ row: 1, ok: true, student_profile_id: STUDENT_C, created: true, onboarding_status: 'not_invited' }], error: null })
+      mocks.rows.user_profiles = () => []
+      await request(base, { method: 'POST', body: { first_name: 'Sam', email: 'sam@example.com', recording_consent: true } })
+      expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ school_id: 'account-1', student_id: STUDENT_C, recording_consent: true, recording_consent_by: ADMIN_ID })
+    })
+
+    it('adds a student with no email: no invitation, and the course is theirs at once', async () => {
+      mocks.rpc.mockImplementation(async (name: string) => (name === 'increment_user_sequence' ? { data: 12, error: null } : { data: null, error: null }))
+      // Nobody called Sam yet, and the insert returns the new profile.
+      mocks.rows.user_profiles = (c) => (c.some((call) => call.method === 'insert') ? { id: STUDENT_C } : [])
+      const { status, body } = await request(base, { method: 'POST', body: { first_name: 'Sam', course_id: COURSE_ID } })
+      expect(status).toBe(201)
+      expect(body.data).toMatchObject({ id: STUDENT_C, invited: false })
+      expect(wrote('user_profiles', 'insert')[0].args[0]).toMatchObject({ email: null, role: 'student', school_id: 'account-1', kanvise_user_id: 'KNV-STU-00012' })
+      expect(wrote('enrolments', 'insert')[0].args[0]).toMatchObject({ student_id: STUDENT_C, programme_id: COURSE_ID, source: 'admin_import' })
+      expect(mocks.email).not.toHaveBeenCalled()
+      expect(mocks.rpc).not.toHaveBeenCalledWith('import_roster_students', expect.anything())
+    })
+
+    it.each([
+      [{ email: 'sam@example.com' }, 'Add a first or last name.'],
+      [{ first_name: 'Sam', email: 'nope' }, "That email doesn't look right."],
+      [{ first_name: 'Sam', phone: '08012345678' }, "That phone number doesn't look right. Include the country code."],
+    ])('rejects %j with the spec wording', async (payload, message) => {
+      const { status, body } = await request(base, { method: 'POST', body: payload })
+      expect(status).toBe(400)
+      expect(body.error).toBe(message)
+      expect(mocks.rpc).not.toHaveBeenCalled()
+    })
+
+    it('accepts a phone number with spaces and a country code', async () => {
+      mocks.rpc.mockResolvedValue({ data: [{ row: 1, ok: true, student_profile_id: STUDENT_C, created: true, onboarding_status: 'not_invited' }], error: null })
+      mocks.rows.user_profiles = () => []
+      const { status } = await request(base, { method: 'POST', body: { first_name: 'Sam', email: 'sam@example.com', phone: '+234 801 234 5678' } })
+      expect(status).toBe(201)
+      expect(mocks.rpc).toHaveBeenCalledWith('import_roster_students', expect.objectContaining({ p_rows: [expect.objectContaining({ phone: '+2348012345678' })] }))
+    })
+
+    it('reports a duplicate email with the student to open', async () => {
+      const { status, body } = await request(base, { method: 'POST', body: { first_name: 'Casey', last_name: 'Davis', email: 'CASEY@example.com' } })
+      expect(status).toBe(409)
+      expect(body).toMatchObject({ code: 'DUPLICATE_STUDENT', data: { student_id: STUDENT_A, name: 'Casey Davis' } })
+      expect(mocks.rpc).not.toHaveBeenCalled()
+    })
+
+    it('treats the same full name with no email as a duplicate', async () => {
+      const { status, body } = await request(base, { method: 'POST', body: { first_name: 'alex', last_name: 'OKORO' } })
+      expect(status).toBe(409)
+      expect(body.data.student_id).toBe(STUDENT_B)
+    })
+
+    it('refuses a course that is not in the account', async () => {
+      mocks.rows.user_profiles = () => []
+      mocks.rows.programmes = () => []
+      const { status, body } = await request(base, { method: 'POST', body: { first_name: 'Sam', email: 'sam@example.com', course_id: COURSE_ID } })
+      expect(status).toBe(400)
+      expect(body.code).toBe('COURSE_NOT_FOUND')
+    })
+  })
+
+  describe('Import a list (STU-04)', () => {
+    const rows = [
+      { first_name: 'New', last_name: 'One', email: 'one@example.com' },
+      { first_name: '', last_name: '', email: 'two@example.com' },
+      { first_name: 'Casey', last_name: 'Davis', email: 'casey@example.com' },
+      { first_name: 'New', last_name: 'One', email: 'one@example.com' },
+      { first_name: 'Bad', email: 'bad' },
+      { first_name: 'Far', email: 'far@example.com', phone: '12' },
+    ]
+
+    it('marks each row: no name, already a student, repeated in the file, wrong email and phone', async () => {
+      const { status, body } = await request('/import/check', { method: 'POST', body: { rows } })
+      expect(status).toBe(200)
+      expect(body.data.rows.map((row: any) => row.problems)).toEqual([
+        [], ['Add a first or last name.'], [], [], ["That email doesn't look right."], ["That phone number doesn't look right. Include the country code."],
+      ])
+      expect(body.data.rows.map((row: any) => row.duplicate)).toEqual([false, false, true, true, false, false])
+      expect(body.data).toMatchObject({ ready: 1, need_fixing: 3, already_added: 2 })
+    })
+
+    it('adds the ready rows, skips the rest and says why', async () => {
+      mocks.rpc.mockResolvedValue({ data: [{ row: 1, ok: true, student_profile_id: STUDENT_C, created: true, onboarding_status: 'not_invited' }], error: null })
+      const { status, body } = await request('/import', { method: 'POST', body: { rows, send_invitations: true } })
+      expect(status).toBe(201)
+      expect(body.data).toMatchObject({ added: 1, skipped: 5, invited: 1 })
+      expect(body.data.skipped_rows).toContainEqual({ row: 3, reason: 'Already a student' })
+      expect(body.data.skipped_rows).toContainEqual({ row: 2, reason: 'Add a first or last name.' })
+      expect(mocks.rpc).toHaveBeenCalledTimes(1)
+    })
+
+    it('refuses the whole batch when problem rows are not to be skipped', async () => {
+      const { status } = await request('/import', { method: 'POST', body: { rows, skip_problem_rows: false } })
+      expect(status).toBe(400)
+      expect(mocks.rpc).not.toHaveBeenCalled()
+    })
+
+    it('does not send invitations when the box is unticked', async () => {
+      mocks.rpc.mockResolvedValue({ data: [{ row: 1, ok: true, student_profile_id: STUDENT_C, created: true, onboarding_status: 'not_invited' }], error: null })
+      const { body } = await request('/import', { method: 'POST', body: { rows: [rows[0]], send_invitations: false } })
+      expect(body.data).toMatchObject({ added: 1, invited: 0 })
+      expect(mocks.email).not.toHaveBeenCalled()
+    })
+
+    it('takes at most 50 rows in a batch and 500 in a check', async () => {
+      const many = Array.from({ length: 51 }, (_, index) => ({ first_name: `S${index}` }))
+      expect((await request('/import', { method: 'POST', body: { rows: many } })).status).toBe(400)
+      expect((await request('/import/check', { method: 'POST', body: { rows: many } })).status).toBe(200)
+    })
+  })
+
+  describe('Student page, edit, consent and invitations', () => {
+    it('returns the summary with consent and who recorded it', async () => {
+      mocks.rows.student_details = () => [{ student_id: STUDENT_A, goal: 'Pass the test', recording_consent: true, recording_consent_by: ADMIN_ID, recording_consent_at: '2026-11-03T09:00:00Z', can_watch_recordings: false }]
+      const { body } = await request(`/${STUDENT_A}`)
+      expect(body.data).toMatchObject({ id: STUDENT_A, status: 'joined', goal: 'Pass the test', can_manage: true })
+      expect(body.data.recording).toMatchObject({ consent: true, recorded_at: '2026-11-03T09:00:00Z', can_watch: false })
+    })
+
+    it('shows a tutor the page without management rights', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor' }
+      const { body } = await request(`/${STUDENT_A}`)
+      expect(body.data.can_manage).toBe(false)
+      expect(body.data.recording.consent).toBe(false)
+    })
+
+    it('records and withdraws consent with who and when', async () => {
+      const given = await request(`/${STUDENT_A}/recording-consent`, { method: 'PUT', body: { given: true } })
+      expect(given.status).toBe(200)
+      expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ student_id: STUDENT_A, recording_consent: true, recording_consent_by: ADMIN_ID })
+      await request(`/${STUDENT_A}/recording-consent`, { method: 'PUT', body: { given: false } })
+      expect(wrote('student_details', 'upsert')[1].args[0]).toMatchObject({ recording_consent: false })
+    })
+
+    it('adds an email to a student who had none and invites them', async () => {
+      const { status, body } = await request(`/${STUDENT_B}`, { method: 'PATCH', body: { email: 'alex@example.com' } })
+      expect(status).toBe(200)
+      expect(body.invited).toBe(true)
+      expect(wrote('user_profiles', 'update')[0].args[0]).toMatchObject({ email: 'alex@example.com', first_name: 'Alex', last_name: 'Okoro' })
+      expect(mocks.email).toHaveBeenCalledWith(expect.objectContaining({ to: 'alex@example.com' }))
+    })
+
+    it("leaves a joined student's email alone", async () => {
+      const { status, body } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: { email: 'new@example.com' } })
+      expect(status).toBe(409)
+      expect(body.code).toBe('EMAIL_LOCKED')
+      expect(wrote('user_profiles', 'update')).toHaveLength(0)
+    })
+
+    it('lets an admin change a joined student name, phone and goal', async () => {
+      const { status } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: { first_name: 'Kay', phone: '+442071234567', goal: 'Ready for the end-of-term test' } })
+      expect(status).toBe(200)
+      expect(wrote('user_profiles', 'update')[0].args[0]).toMatchObject({ first_name: 'Kay', phone: '+442071234567', email: 'casey@example.com' })
+      expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ goal: 'Ready for the end-of-term test' })
+    })
+
+    it('rejects a rename that matches another student', async () => {
+      const { status } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: { first_name: 'Dana', last_name: 'Lee' } })
+      // Dana Lee has an email, so only an email match is a duplicate.
+      expect(status).toBe(200)
+      const clash = await request(`/${STUDENT_B}`, { method: 'PATCH', body: { first_name: 'Alex', last_name: 'Okoro', email: 'dana@example.com' } })
+      expect(clash.status).toBe(409)
+    })
+
+    it('resends an invitation and names the address', async () => {
+      mocks.rows.account_invitations = () => [{ student_profile_id: STUDENT_C, created_at: new Date(Date.now() - 3 * 86_400_000).toISOString() }]
+      const { status, body } = await request(`/${STUDENT_C}/resend-invite`, { method: 'POST' })
+      expect(status).toBe(200)
+      expect(body.data.email).toBe('dana@example.com')
+      expect(mocks.email).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not resend within an hour', async () => {
+      mocks.rows.account_invitations = () => [{ student_profile_id: STUDENT_C, created_at: new Date(Date.now() - 10 * 60_000).toISOString() }]
+      const { status, body } = await request(`/${STUDENT_C}/resend-invite`, { method: 'POST' })
+      expect(status).toBe(429)
+      expect(body).toMatchObject({ code: 'RECENTLY_SENT', error: 'Sent less than an hour ago.' })
+      expect(mocks.email).not.toHaveBeenCalled()
+    })
+
+    it('does not resend to a joined student or one with no email', async () => {
+      expect((await request(`/${STUDENT_A}/resend-invite`, { method: 'POST' })).status).toBe(409)
+      expect((await request(`/${STUDENT_B}/resend-invite`, { method: 'POST' })).status).toBe(400)
+    })
+
+    it('removes a student through the account removal function', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true }, error: null })
+      const { status } = await request(`/${STUDENT_A}`, { method: 'DELETE' })
+      expect(status).toBe(200)
+      expect(mocks.rpc).toHaveBeenCalledWith('remove_user_from_school', { p_target_user_id: STUDENT_A, p_school_id: 'account-1' })
+    })
+
+    it('revokes the membership of a student who joined from another account', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: false }, error: null })
+      const { status } = await request(`/${STUDENT_A}`, { method: 'DELETE' })
+      expect(status).toBe(200)
+      expect(wrote('student_centre_memberships', 'update')[0].args[0]).toMatchObject({ status: 'revoked' })
+    })
+  })
+
+  describe('Export (STU-10)', () => {
+    it('gives an admin the template columns plus courses and status', async () => {
+      const { status, body } = await request('/export?status=joined')
+      expect(status).toBe(200)
+      expect(body.data).toEqual([expect.objectContaining({ first_name: 'Casey', email: 'casey@example.com', recording_consent: 'no', status: 'joined', courses: '' })])
+    })
+  })
+
+  describe('Student notes (STU-06)', () => {
+    const note = (over: Record<string, unknown> = {}) => ({ id: NOTE_ID, author_id: TUTOR_ID, body: 'Prefers WhatsApp after 6 pm', pinned: false, edited_at: null, created_at: '2026-11-27T10:00:00Z', ...over })
+
+    it('lets a tutor add a note about a student on their courses', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor' }
+      mocks.user = { id: TUTOR_ID }
+      mocks.rows.student_notes = () => note()
+      const { status, body } = await request(`/${STUDENT_A}/notes`, { method: 'POST', body: { body: '  Prefers WhatsApp after 6 pm ' } })
+      expect(status).toBe(201)
+      expect(wrote('student_notes', 'insert')[0].args[0]).toMatchObject({ student_id: STUDENT_A, author_id: TUTOR_ID, body: 'Prefers WhatsApp after 6 pm' })
+      expect(body.data.can_change).toBe(true)
+    })
+
+    it('does not let a tutor note a student who is not on their courses', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor' }
+      const { status } = await request(`/${STUDENT_B}/notes`, { method: 'POST', body: { body: 'Hello' } })
+      expect(status).toBe(404)
+      expect(wrote('student_notes', 'insert')).toHaveLength(0)
+    })
+
+    it('limits a note to 2,000 characters', async () => {
+      expect((await request(`/${STUDENT_A}/notes`, { method: 'POST', body: { body: 'x'.repeat(2001) } })).status).toBe(400)
+      expect((await request(`/${STUDENT_A}/notes`, { method: 'POST', body: { body: '   ' } })).status).toBe(400)
+    })
+
+    it('marks an edited note and lets only the author or an admin change it', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor' }
+      mocks.user = { id: '00000000-0000-4000-8000-000000000009' }
+      mocks.rows.student_notes = () => note()
+      const stranger = await request(`/${STUDENT_A}/notes/${NOTE_ID}`, { method: 'PATCH', body: { body: 'Changed' } })
+      expect(stranger.status).toBe(403)
+      expect((await request(`/${STUDENT_A}/notes/${NOTE_ID}`, { method: 'DELETE' })).status).toBe(403)
+
+      mocks.user = { id: TUTOR_ID }
+      const own = await request(`/${STUDENT_A}/notes/${NOTE_ID}`, { method: 'PATCH', body: { body: 'Changed' } })
+      expect(own.status).toBe(200)
+      const update = wrote('student_notes', 'update').find((call) => (call.args[0] as any).body)
+      expect(update?.args[0]).toMatchObject({ body: 'Changed' })
+      expect((update?.args[0] as any).edited_at).toBeTruthy()
+    })
+
+    it('lets an admin delete any note', async () => {
+      mocks.rows.student_notes = () => note()
+      expect((await request(`/${STUDENT_A}/notes/${NOTE_ID}`, { method: 'DELETE' })).status).toBe(200)
+      expect(wrote('student_notes', 'delete')).toHaveLength(1)
+    })
+
+    it('keeps one pinned note by unpinning the others first', async () => {
+      mocks.rows.student_notes = () => note()
+      const { status } = await request(`/${STUDENT_A}/notes/${NOTE_ID}`, { method: 'PATCH', body: { pinned: true } })
+      expect(status).toBe(200)
+      const updates = wrote('student_notes', 'update').map((call) => call.args[0] as any)
+      expect(updates[0]).toEqual({ pinned: false })
+      expect(updates[1]).toMatchObject({ pinned: true })
+      expect(updates[1].edited_at).toBeUndefined()
+    })
+  })
+})
