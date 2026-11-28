@@ -4,7 +4,7 @@
 -- DEV-USR-001/002). Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(41);
+SELECT plan(42);
 
 INSERT INTO public.schools (id, name, slug)
 VALUES
@@ -83,9 +83,11 @@ SELECT is((SELECT count(*)::int FROM public.user_profiles WHERE lower(email) = '
 SELECT public.import_roster_students('00000000-0000-4000-8000-000000020b01', '00000000-0000-4000-8000-000000020b10', '[{"row": 1, "email": "r10b-learner@example.invalid", "programme_id": "00000000-0000-4000-8000-000000020b20"}]'::jsonb);
 SELECT is((SELECT count(*)::int FROM public.pending_student_enrolments WHERE programme_id = '00000000-0000-4000-8000-000000020b20'), 1, 're-importing the same row adds no second pending enrolment');
 
--- A Learner from another account gets a membership and an enrolment here.
+-- A Learner who already joined another account is not attached here until they accept
+-- an invitation (second_invitations.sql): the class waits as a pending enrolment.
 SELECT public.import_roster_students('00000000-0000-4000-8000-000000020b01', '00000000-0000-4000-8000-000000020b10', '[{"row": 1, "email": "r10b-cmd-other@example.invalid", "programme_id": "00000000-0000-4000-8000-000000020b20"}]'::jsonb);
-SELECT is((SELECT count(*)::int FROM public.student_centre_memberships WHERE student_id = '00000000-0000-4000-8000-000000020b16' AND school_id = '00000000-0000-4000-8000-000000020b01' AND status = 'active'), 1, 'a Learner from another account gets an active membership');
+SELECT is((SELECT count(*)::int FROM public.student_centre_memberships WHERE student_id = '00000000-0000-4000-8000-000000020b16' AND school_id = '00000000-0000-4000-8000-000000020b01'), 0, 'a Learner who joined another account gets no membership until they accept');
+SELECT is((SELECT count(*)::int FROM public.pending_student_enrolments WHERE student_profile_id = '00000000-0000-4000-8000-000000020b16' AND school_id = '00000000-0000-4000-8000-000000020b01'), 1, 'the class waits as a pending enrolment');
 SELECT throws_ok($$SELECT public.import_roster_students('00000000-0000-4000-8000-000000020b01', '00000000-0000-4000-8000-000000020b10', '{}'::jsonb)$$, 'P0001', 'INVALID_IMPORT_BATCH', 'a non-array batch is rejected');
 
 -- register_user_profile
