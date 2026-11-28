@@ -25,6 +25,8 @@ export default function ForgotPasswordPage() {
   // The notice sent to an old address links here with ?email= so the form is filled in (18 NTF-112).
   useEffect(() => {
     const prefilled = new URLSearchParams(window.location.search).get("email")?.trim()
+    // Read after mount so the server and first client render match.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (prefilled && prefilled.length <= 254) setEmail(prefilled)
   }, [])
 
