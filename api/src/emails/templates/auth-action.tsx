@@ -12,6 +12,8 @@ export type AuthActionEmailProps = {
   footer: EmailFooter
   preview: string
   kaviSignOff?: boolean
+  /** Leave out "If you did not request this, you can safely ignore this email." for emails that already say what to do if it was not you. */
+  hideIgnoreNote?: boolean
 }
 
 export function AuthActionEmail({
@@ -24,6 +26,7 @@ export function AuthActionEmail({
   footer,
   preview,
   kaviSignOff,
+  hideIgnoreNote,
 }: AuthActionEmailProps) {
   return <BrandedLayout preview={preview} logoUrl={logoUrl} footer={footer}>
     <Text style={styles.eyebrow}>KANVISE ACCOUNT SECURITY</Text>
@@ -41,7 +44,7 @@ export function AuthActionEmail({
       {actionUrl}
     </Text>}
     {kaviSignOff && <Text style={styles.signature}>Kavi 💛</Text>}
-    <Text style={styles.note}>If you did not request this, you can safely ignore this email.</Text>
+    {!hideIgnoreNote && <Text style={styles.note}>If you did not request this, you can safely ignore this email.</Text>}
   </BrandedLayout>
 }
 

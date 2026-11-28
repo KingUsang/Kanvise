@@ -27,6 +27,9 @@ describe('email change notice to the old address (18 NTF-112, D-10)', () => {
     expect(payload.html).toContain(EMAIL_CHANGE_NOTICE_ACTION)
     expect(payload.html).toContain('https://kanvise.com/auth/forgot-password?email=old%40example.com')
     expect(payload.text).toContain("If it wasn't, reset your password now.")
+    // The body already says what to do, so the generic ignore line is left out.
+    expect(payload.html).not.toContain('safely ignore')
+    expect(payload.text).not.toContain('safely ignore')
     // An essential message: no unsubscribe link, the footer says why it was sent.
     expect(payload.html).not.toMatch(/unsubscribe/i)
     expect(payload.html).toContain('asked to change the email address on your Kanvise account')

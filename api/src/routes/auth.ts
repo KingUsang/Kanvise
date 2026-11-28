@@ -5,6 +5,8 @@ import { jwtVerificationMiddleware, profileResolutionMiddleware, tenantMiddlewar
 import { ensureWelcomeEmail } from '../emails/ensure-welcome-email'
 import type { TablesUpdate } from '../lib/database.types'
 import { createHash } from 'node:crypto'
+import { isTimezone } from '../lib/account-settings'
+import { normalizeInternationalPhone } from '../lib/school-profile'
 import { accountInvitationStatus, consumeAccountInvitation, findAccountInvitation, invitationFailureResponse, invitationTokenHash } from '../lib/account-invitations'
 
 export const authRouter = new Hono<{ Variables: Variables }>()
@@ -25,6 +27,16 @@ const profileEditSchema = z.object({
   first_name: profileNameSchema.min(1),
   last_name: profileNameSchema.min(1),
   bio: z.string().trim().max(2000),
+  // 12 CFG-P: what students see, the person's own timezone and WhatsApp number.
+  // An empty value clears the field.
+  display_name: z.string().trim().max(60).transform((value) => value || null),
+  timezone: z.string().trim().max(64).refine((value) => !value || isTimezone(value)).transform((value) => value || null),
+  whatsapp_number: z.string().trim().max(30).transform((value, ctx) => {
+    try { return normalizeInternationalPhone(value, 'whatsapp_number') } catch (error) {
+      ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'Invalid number' })
+      return z.NEVER
+    }
+  }),
 }).partial().strict()
 
 const invitationTokenBodySchema = z.object({ token: z.string().max(256) })

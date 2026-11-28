@@ -1,4 +1,6 @@
 import { supabase } from './supabase'
+import { DEFAULT_CLASSROOM_OPENS_MINUTES } from './dashboard-overview'
+import { loadClassroomOpensMinutes } from './account-settings'
 
 /*
  * Global search for the staff app shell (01-app-shell SH-05). Only entity
@@ -11,6 +13,8 @@ import { supabase } from './supabase'
  * | Tutors   | agency admins      | /dashboard/tutors            |
  * | Courses  | admins, tutors     | /dashboard/classes/{id}      |
  * | Lessons  | admins, tutors     | /dashboard/schedule/{id}     |
+ * | Settings | admins; tutors see | /dashboard/settings?section= |
+ * |          | only PERSONAL rows |                              |
  *
  * Tutors only find the Courses they teach, the Students on those Courses
  * and their own Lessons. A Student result opens the student page; the Tutors
@@ -21,7 +25,7 @@ export const SEARCH_MIN_LENGTH = 2
 export const SEARCH_MAX_LENGTH = 100
 export const SEARCH_GROUP_LIMIT = 5
 
-export type SearchType = 'student' | 'tutor' | 'course' | 'lesson'
+export type SearchType = 'student' | 'tutor' | 'course' | 'lesson' | 'setting'
 export type SearchLessonStatus = 'planned' | 'starting-soon' | 'live' | 'complete'
 
 export type SearchResult = {
@@ -48,10 +52,57 @@ const groupLabels: Record<SearchType, string> = {
   tutor: 'Tutors',
   course: 'Courses',
   lesson: 'Lessons',
+  setting: 'Settings',
 }
 
-/** The classroom opens 15 minutes before a lesson (CFG-L default, SH-15). */
-const CLASSROOM_OPENS_MS = 15 * 60_000
+/**
+ * Settings that exist (12 Search and Jump to). Kavi, Notifications and Billing
+ * are left out until they exist. `personal` rows are the only ones an agency
+ * tutor sees.
+ */
+type SettingEntry = { id: string; title: string; section: string; sectionLabel: string; card: string | null; personal: boolean; words?: string }
+const SETTINGS_CATALOGUE: SettingEntry[] = [
+  { id: 'photo', title: 'Photo', section: 'profile', sectionLabel: 'My profile', card: null, personal: true, words: 'picture avatar' },
+  { id: 'name', title: 'First name and last name', section: 'profile', sectionLabel: 'My profile', card: null, personal: true },
+  { id: 'display-name', title: 'Display name for students', section: 'profile', sectionLabel: 'My profile', card: null, personal: true },
+  { id: 'bio', title: 'Short bio', section: 'profile', sectionLabel: 'My profile', card: null, personal: true },
+  { id: 'timezone', title: 'Timezone', section: 'profile', sectionLabel: 'My profile', card: null, personal: true },
+  { id: 'whatsapp', title: 'WhatsApp number', section: 'profile', sectionLabel: 'My profile', card: null, personal: true, words: 'phone' },
+  { id: 'email', title: 'Email', section: 'security', sectionLabel: 'Sign-in and security', card: null, personal: true, words: 'change email address' },
+  { id: 'password', title: 'Password', section: 'security', sectionLabel: 'Sign-in and security', card: null, personal: true },
+  { id: 'devices', title: 'Sign out everywhere else', section: 'security', sectionLabel: 'Sign-in and security', card: null, personal: true, words: 'devices sessions' },
+  { id: 'audience', title: 'Who you mostly teach', section: 'teach', sectionLabel: 'How you teach', card: null, personal: false, words: 'children teens adults' },
+  { id: 'class-format', title: 'How you usually teach', section: 'teach', sectionLabel: 'How you teach', card: null, personal: false, words: 'one-to-one small groups' },
+  { id: 'subjects', title: 'Subjects', section: 'teach', sectionLabel: 'How you teach', card: null, personal: false },
+  { id: 'lesson-length', title: 'Default lesson length', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Lessons', personal: false, words: 'minutes duration' },
+  { id: 'classroom-opens', title: 'Classroom opens for students', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Lessons', personal: false, words: 'starting soon' },
+  { id: 'reminders', title: 'Remind students', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Lessons', personal: false },
+  { id: 'auto-end', title: 'End lessons automatically', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Lessons', personal: false },
+  { id: 'record-lessons', title: 'Record lessons', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Recordings', personal: false, words: 'consent' },
+  { id: 'watch-recordings', title: 'Students can watch recordings', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Recordings', personal: false },
+  { id: 'keep-recordings', title: 'Keep recordings for', section: 'lessons', sectionLabel: 'Lessons and classroom', card: 'Recordings', personal: false, words: 'days delete' },
+  { id: 'account-name', title: 'Name', section: 'general', sectionLabel: 'General', card: null, personal: false, words: 'agency tutoring' },
+  { id: 'logo', title: 'Logo', section: 'general', sectionLabel: 'General', card: null, personal: false },
+  { id: 'country', title: 'Country and currency', section: 'general', sectionLabel: 'General', card: null, personal: false },
+  { id: 'account-timezone', title: 'Account timezone', section: 'general', sectionLabel: 'General', card: null, personal: false },
+  { id: 'export-student', title: "Export a student's data", section: 'data', sectionLabel: 'Data and privacy', card: null, personal: false, words: 'download privacy' },
+  { id: 'delete-student', title: "Delete a student's data", section: 'data', sectionLabel: 'Data and privacy', card: null, personal: false, words: 'erase privacy remove' },
+]
+
+export function searchSettings(caller: Pick<SearchCaller, 'role'>, term: string): SearchResult[] {
+  const needle = term.toLowerCase()
+  return SETTINGS_CATALOGUE
+    .filter((entry) => caller.role === 'admin' || entry.personal)
+    .filter((entry) => `${entry.title} ${entry.sectionLabel} ${entry.card ?? ''} ${entry.words ?? ''}`.toLowerCase().includes(needle))
+    .slice(0, SEARCH_GROUP_LIMIT)
+    .map((entry) => ({
+      id: entry.id,
+      type: 'setting' as const,
+      name: entry.title,
+      detail: entry.card ? `${entry.sectionLabel} › ${entry.card}` : entry.sectionLabel,
+      href: `/dashboard/settings?section=${entry.section}&row=${entry.id}`,
+    }))
+}
 
 /**
  * Turns the typed text into an ILIKE "contains" pattern that matches it
@@ -259,6 +310,7 @@ type LessonRow = {
 export function lessonChipStatus(
   row: Pick<LessonRow, 'status' | 'scheduled_at' | 'classroom_provider' | 'provider_room_status'> & { duration_minutes?: number | null },
   now: Date,
+  opensMinutes = DEFAULT_CLASSROOM_OPENS_MINUTES,
 ): SearchLessonStatus {
   if (row.status === 'live') {
     const verified = row.classroom_provider !== 'plugnmeet' || row.provider_room_status === 'active'
@@ -268,7 +320,7 @@ export function lessonChipStatus(
   // Starting soon: the classroom has opened and the lesson time has not run out.
   const startsIn = Date.parse(row.scheduled_at) - now.getTime()
   const lasts = (row.duration_minutes || 60) * 60_000
-  return startsIn <= CLASSROOM_OPENS_MS && startsIn > -lasts ? 'starting-soon' : 'planned'
+  return startsIn <= opensMinutes * 60_000 && startsIn > -lasts ? 'starting-soon' : 'planned'
 }
 
 function lessonDate(iso: string, timezone: string) {
@@ -277,6 +329,7 @@ function lessonDate(iso: string, timezone: string) {
 
 async function searchLessons(caller: SearchCaller, term: string, now: Date): Promise<SearchResult[]> {
   const nowIso = now.toISOString()
+  const opensMinutes = await loadClassroomOpensMinutes(caller.accountId)
   const base = () => {
     let query = supabase.from('live_classes')
       .select('id, title, scheduled_at, duration_minutes, status, classroom_provider, provider_room_status, course:courses!live_classes_course_id_fkey(name)')
@@ -301,7 +354,7 @@ async function searchLessons(caller: SearchCaller, term: string, now: Date): Pro
       name: row.title?.trim() || 'Lesson',
       detail: course?.name ? `${course.name} · ${date}` : date,
       href: `/dashboard/schedule/${encodeURIComponent(row.id)}`,
-      status: lessonChipStatus(row, now),
+      status: lessonChipStatus(row, now, opensMinutes),
       scheduled_at: row.scheduled_at,
     }
   })
@@ -321,7 +374,8 @@ export async function globalSearch(caller: SearchCaller, term: string, now = new
     searchCourses(caller, term),
     searchLessons(caller, term, now),
   ])
-  const groups: Array<[SearchType, SearchResult[]]> = [['student', students], ['tutor', tutors], ['course', courses], ['lesson', lessons]]
+  const settings = searchSettings(caller, term)
+  const groups: Array<[SearchType, SearchResult[]]> = [['student', students], ['tutor', tutors], ['course', courses], ['lesson', lessons], ['setting', settings]]
   return groups
     .filter(([, results]) => results.length > 0)
     .map(([type, results]) => ({ type, label: groupLabels[type], results }))

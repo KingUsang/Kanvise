@@ -16,7 +16,8 @@ import {
 } from "../lib/student-mock-audience";
 import { buildStudentProgress } from "../domain/student-progress";
 import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/reporting-period";
-import { DEFAULT_CLASSROOM_OPENS_MINUTES, lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
+import { loadClassroomOpensMinutes } from "../lib/account-settings";
+import { lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
 
 export const dashboardRouter = new Hono<{ Variables: Variables }>();
 
@@ -1099,6 +1100,7 @@ dashboardRouter.get("/overview", async (c) => {
     hasAnyLesson = (anyRows || []).length > 0;
   }
 
+  const classroomOpensMinutes = await loadClassroomOpensMinutes(schoolId);
   const tutorIds = [...new Set(all.map((lesson) => lesson.tutor_id as string))];
   const courseIds = [...new Set(all.map((lesson) => lesson.course_id as string).filter(Boolean))];
   const [tutorResult, studentCounts] = await Promise.all([
@@ -1131,7 +1133,7 @@ dashboardRouter.get("/overview", async (c) => {
     title: lesson.title,
     scheduled_at: lesson.scheduled_at,
     duration_minutes: lesson.duration_minutes,
-    status: lessonDisplayStatus(lesson, now),
+    status: lessonDisplayStatus(lesson, now, classroomOpensMinutes),
     course_id: lesson.course_id,
     course_name: lesson.courses?.name ?? null,
     student_count: counts.get(lesson.course_id) ?? null,
@@ -1219,7 +1221,7 @@ dashboardRouter.get("/overview", async (c) => {
       teaches,
       scope: scopeAll ? "all" : "own",
       timezone,
-      classroom_opens_minutes: DEFAULT_CLASSROOM_OPENS_MINUTES,
+      classroom_opens_minutes: classroomOpensMinutes,
       has_any_lesson: hasAnyLesson,
       today: todayLessons.map(shape),
       next_lesson: nextLesson ? shape(nextLesson) : null,

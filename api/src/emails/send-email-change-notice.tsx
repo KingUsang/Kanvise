@@ -45,6 +45,7 @@ export async function sendEmailChangeNotice(input: {
     logoUrl={config.logoUrl}
     footer={{ kind: 'essential', reason: EMAIL_CHANGE_NOTICE_REASON }}
     preview={EMAIL_CHANGE_NOTICE_SUBJECT}
+    hideIgnoreNote
   />
   const payload: EmailPayload = {
     from: config.from,

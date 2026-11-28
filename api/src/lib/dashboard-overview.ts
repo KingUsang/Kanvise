@@ -1,6 +1,6 @@
 // Pure helpers for GET /dashboard/overview (03-dashboard DB-03, DB-04).
 
-/** 12 CFG-L default. The setting itself ships with Settings in a later step. */
+/** 12 CFG-L default (10-build-status "Classroom opens"): used until the account chooses another. */
 export const DEFAULT_CLASSROOM_OPENS_MINUTES = 15
 
 export type LessonDisplayStatus =

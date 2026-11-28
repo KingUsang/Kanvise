@@ -1,0 +1,304 @@
+import { randomUUID } from 'node:crypto'
+import { createClient } from '@supabase/supabase-js'
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { supabase } from '../lib/supabase'
+import {
+  accountContextMiddleware,
+  jwtVerificationMiddleware,
+  profileResolutionMiddleware,
+  requireMembershipRole,
+} from '../middleware/auth'
+import { sendEmailChangeNotice } from '../emails/send-email-change-notice'
+import {
+  accountSettingsSchema,
+  resolveAccountSettings,
+  SCHOOL_SETTINGS_COLUMNS,
+  teachingSchema,
+} from '../lib/account-settings'
+import { ONBOARDING_DEFAULTS, resolveOnboardingAnswers, type Audience } from '../lib/onboarding'
+import { containsPattern } from '../lib/global-search'
+import type { AccountContext, TenantVariables } from '../types'
+
+/*
+ * Settings (12). Personal settings (profile, email) are open to every staff
+ * member and use /auth/me. Account settings, How you teach and Data and
+ * privacy are for independent tutors and agency admins in the Admin view.
+ */
+
+export const settingsRouter = new Hono<{ Variables: TenantVariables }>()
+
+settingsRouter.use('*', jwtVerificationMiddleware, profileResolutionMiddleware, accountContextMiddleware)
+
+const staff = requireMembershipRole('admin', 'tutor')
+const adminOnly = requireMembershipRole('admin')
+const db = supabase as any
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const unavailable = (c: any, error: unknown, what: string) => {
+  console.error(`settings.${what}_failed`, { code: (error as { code?: string } | null)?.code })
+  return c.json({ error: "We couldn't load your settings. Try again.", code: 'SETTINGS_UNAVAILABLE' }, 503)
+}
+const saveFailed = (c: any, error: unknown, what: string) => {
+  console.error(`settings.${what}_failed`, { code: (error as { code?: string } | null)?.code })
+  return c.json({ error: "Couldn't save. Try again.", code: 'SETTINGS_SAVE_FAILED' }, 503)
+}
+
+async function loadTeaching(accountId: string) {
+  return db.from('account_onboarding_answers').select('audience, class_format, subjects').eq('school_id', accountId).maybeSingle()
+}
+
+// CFG-L, CFG-A, CFG-T: everything the Admin view of Settings reads.
+settingsRouter.get('/account', adminOnly, async (c) => {
+  const account = c.get('account') as AccountContext
+  const [school, teaching] = await Promise.all([
+    db.from('schools').select(`${SCHOOL_SETTINGS_COLUMNS}, account_type`).eq('id', account.id).maybeSingle(),
+    loadTeaching(account.id),
+  ])
+  if (school.error || !school.data) return unavailable(c, school.error, 'account_load')
+  if (teaching.error) return unavailable(c, teaching.error, 'teaching_load')
+  const answers = teaching.data as { audience: Audience; class_format: string; subjects: string[] } | null
+  return c.json({
+    data: {
+      account_type: school.data.account_type === 'independent' ? 'independent' : 'centre',
+      settings: resolveAccountSettings(school.data, answers?.audience ?? null),
+      teaching: {
+        audience: answers?.audience ?? ONBOARDING_DEFAULTS.audience,
+        class_format: answers?.class_format ?? ONBOARDING_DEFAULTS.class_format,
+        subjects: answers?.subjects ?? [],
+      },
+    },
+  })
+})
+
+settingsRouter.patch('/account', adminOnly, async (c) => {
+  const account = c.get('account') as AccountContext
+  const parsed = accountSettingsSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success || !Object.keys(parsed.data).length) {
+    return c.json({ error: 'Check the highlighted settings and try again.', code: 'VALIDATION_ERROR' }, 400)
+  }
+  const { error } = await db.from('schools').update({ ...parsed.data, updated_at: new Date().toISOString() }).eq('id', account.id)
+  if (error) return saveFailed(c, error, 'account_save')
+  return c.json({ data: { saved: true } })
+})
+
+// CFG-T: the onboarding answers, editable. The account type is never changed here (02 ONB-02).
+settingsRouter.patch('/teaching', adminOnly, async (c) => {
+  const account = c.get('account') as AccountContext
+  const parsed = teachingSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success || !Object.keys(parsed.data).length) {
+    return c.json({ error: 'Check your answers and try again.', code: 'VALIDATION_ERROR' }, 400)
+  }
+  const existing = await loadTeaching(account.id)
+  if (existing.error) return saveFailed(c, existing.error, 'teaching_load')
+  const base = existing.data ?? resolveOnboardingAnswers({ use_defaults: true })
+  const subjects = parsed.data.subjects
+    ? parsed.data.subjects.filter((subject, index, all) => all.findIndex((other) => other.toLowerCase() === subject.toLowerCase()) === index)
+    : undefined
+  const { error } = existing.data
+    ? await db.from('account_onboarding_answers').update({ ...parsed.data, ...(subjects ? { subjects } : {}), updated_at: new Date().toISOString() }).eq('school_id', account.id)
+    : await db.from('account_onboarding_answers').insert({
+      school_id: account.id,
+      teaching_mode: base.teaching_mode,
+      has_students: base.has_students,
+      used_defaults: true,
+      skipped_steps: [],
+      answered_by: c.get('user').id,
+      audience: parsed.data.audience ?? base.audience,
+      class_format: parsed.data.class_format ?? base.class_format,
+      subjects: subjects ?? [],
+    })
+  if (error) return saveFailed(c, error, 'teaching_save')
+  return c.json({ data: { saved: true } })
+})
+
+// ---- CFG-S: change email ----
+
+const emailChangeSchema = z.object({
+  new_email: z.string().trim().toLowerCase().email().max(254),
+  current_password: z.string().min(1).max(200),
+}).strict()
+
+const EMAIL_CHANGE_LIMIT = 8
+const EMAIL_CHANGE_WINDOW_MS = 15 * 60_000
+const emailChangeAttempts = new Map<string, number[]>()
+
+function tooManyEmailChanges(personId: string, now = Date.now()) {
+  const recent = (emailChangeAttempts.get(personId) || []).filter((at) => now - at < EMAIL_CHANGE_WINDOW_MS)
+  recent.push(now)
+  emailChangeAttempts.set(personId, recent)
+  return recent.length > EMAIL_CHANGE_LIMIT
+}
+
+function isEmailTaken(error: { code?: string; message?: string; status?: number }) {
+  return error.code === 'email_exists' || error.code === 'user_already_exists' || /already (been )?registered|already exists/i.test(error.message || '')
+}
+
+/**
+ * "Change your email": checks the password, asks Supabase to email a link to
+ * the new address, and sends the old address the NTF-112 notice. The reply is
+ * the same whether or not the new address already has an account, so nobody
+ * can use it to find out who is registered. The old address keeps working
+ * until the new one is confirmed. Needs "Secure email change" off in Supabase
+ * (supabase/config.toml), so the old address gets only Kanvise's own notice.
+ */
+settingsRouter.post('/email-change', staff, async (c) => {
+  const user = c.get('user')
+  const parsed = emailChangeSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Enter a valid email address.', code: 'VALIDATION_ERROR' }, 400)
+  const profile = await db.from('user_profiles').select('email').eq('id', user.id).maybeSingle()
+  if (profile.error) return unavailable(c, profile.error, 'email_change_lookup')
+  const oldEmail = String(profile.data?.email || '').trim().toLowerCase()
+  if (!oldEmail) return c.json({ error: "This account can't change its email here.", code: 'EMAIL_CHANGE_UNAVAILABLE' }, 400)
+  if (parsed.data.new_email === oldEmail) return c.json({ error: 'That is already your email.', code: 'SAME_EMAIL' }, 400)
+  if (tooManyEmailChanges(user.id)) return c.json({ error: 'Too many tries. Wait a few minutes and try again.', code: 'RATE_LIMITED' }, 429)
+
+  // A separate client, so the person's session never touches the service-role client.
+  const person = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  try {
+    const signedIn = await person.auth.signInWithPassword({ email: oldEmail, password: parsed.data.current_password })
+    if (signedIn.error || !signedIn.data.session) {
+      const status = signedIn.error?.status
+      if (status === 429) return c.json({ error: 'Too many tries. Wait a few minutes and try again.', code: 'RATE_LIMITED' }, 429)
+      if (status && status >= 500) return c.json({ error: "We couldn't check your password. Try again.", code: 'EMAIL_CHANGE_UNAVAILABLE' }, 503)
+      return c.json({ error: "That password isn't right.", code: 'WRONG_PASSWORD' }, 400)
+    }
+    const frontend = (process.env.FRONTEND_URL || '').replace(/\/$/, '')
+    const changed = await person.auth.updateUser(
+      { email: parsed.data.new_email },
+      { emailRedirectTo: `${frontend}/dashboard/settings?section=security&email=confirmed` },
+    )
+    if (changed.error && !isEmailTaken(changed.error)) {
+      console.error('settings.email_change_failed', { code: changed.error.code })
+      return c.json({ error: "We couldn't send the link. Try again.", code: 'EMAIL_CHANGE_UNAVAILABLE' }, 503)
+    }
+  } catch (error) {
+    console.error('settings.email_change_failed', { error: error instanceof Error ? error.message.slice(0, 200) : 'unknown' })
+    return c.json({ error: "We couldn't send the link. Try again.", code: 'EMAIL_CHANGE_UNAVAILABLE' }, 503)
+  } finally {
+    await person.auth.signOut({ scope: 'local' }).catch(() => undefined)
+  }
+
+  try {
+    await sendEmailChangeNotice({ oldEmail, requestId: randomUUID() })
+  } catch (error) {
+    // The change itself was asked for; a failed notice is logged, not shown.
+    console.error('settings.email_change_notice_failed', { error: error instanceof Error ? error.message.slice(0, 200) : 'unknown' })
+  }
+  return c.json({ data: { requested: true } })
+})
+
+// ---- CFG-D: Data and privacy (06 STU-11) ----
+
+// Tables that hold a student's own records, for the export and the counts.
+const STUDENT_TABLES: Array<{ table: string; column: string; label: string }> = [
+  { table: 'student_notes', column: 'student_id', label: 'notes' },
+  { table: 'enrolments', column: 'student_id', label: 'courses' },
+  { table: 'attendance_records', column: 'student_id', label: 'lessons' },
+  { table: 'submissions', column: 'student_id', label: 'homework' },
+  { table: 'mock_attempts', column: 'student_id', label: 'quizzes' },
+]
+
+async function homeStudent(accountId: string, studentId: string) {
+  if (!UUID_PATTERN.test(studentId)) return null
+  const { data, error } = await db.from('user_profiles')
+    .select('id, first_name, last_name, email, phone, timezone, created_at')
+    .eq('id', studentId).eq('school_id', accountId).eq('role', 'student').maybeSingle()
+  if (error) throw error
+  return data as { id: string; first_name: string; last_name: string; email: string | null; phone: string | null; timezone: string | null; created_at: string } | null
+}
+
+const nameOf = (row: { first_name: string; last_name: string }) => `${row.first_name} ${row.last_name}`.trim()
+
+settingsRouter.get('/data/students', adminOnly, async (c) => {
+  const account = c.get('account') as AccountContext
+  const term = String(c.req.query('q') || '').trim().replace(/\s+/g, ' ').slice(0, 100)
+  if (term.length < 2) return c.json({ data: { students: [] } })
+  const pattern = containsPattern(term)
+  const { data, error } = await db.from('user_profiles')
+    .select('id, first_name, last_name, email')
+    .eq('school_id', account.id).eq('role', 'student').eq('is_active', true)
+    .or(`first_name.ilike.${quoteFilter(pattern)},last_name.ilike.${quoteFilter(pattern)},email.ilike.${quoteFilter(pattern)}`)
+    .order('first_name', { ascending: true }).limit(8)
+  if (error) return unavailable(c, error, 'student_search')
+  return c.json({ data: { students: (data || []).map((row: any) => ({ id: row.id, name: nameOf(row), email: row.email })) } })
+})
+
+/** A value for a PostgREST `or()` filter, quoted so commas and parentheses in typed text stay literal. */
+function quoteFilter(value: string) {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+}
+
+async function countRows(table: string, column: string, id: string) {
+  const { count, error } = await db.from(table).select('id', { count: 'exact', head: true }).eq(column, id)
+  return error ? null : (count as number | null) ?? 0
+}
+
+settingsRouter.get('/data/students/:id/preview', adminOnly, async (c) => {
+  const account = c.get('account') as AccountContext
+  try {
+    const student = await homeStudent(account.id, c.req.param('id') as string)
+    if (!student) return c.json({ error: "We couldn't find that student.", code: 'NOT_FOUND' }, 404)
+    const counts: Record<string, number> = {}
+    for (const entry of STUDENT_TABLES) {
+      const total = await countRows(entry.table, entry.column, student.id)
+      if (total !== null) counts[entry.label] = total
+    }
+    return c.json({ data: { student: { id: student.id, name: nameOf(student) }, counts } })
+  } catch (error) {
+    return unavailable(c, error, 'student_preview')
+  }
+})
+
+// "Export Casey's data first": everything held about the student, as one JSON file.
+settingsRouter.get('/data/students/:id/export', adminOnly, async (c) => {
+  const account = c.get('account') as AccountContext
+  try {
+    const student = await homeStudent(account.id, c.req.param('id') as string)
+    if (!student) return c.json({ error: "We couldn't find that student.", code: 'NOT_FOUND' }, 404)
+    const out: Record<string, unknown> = { exported_at: new Date().toISOString(), student }
+    for (const entry of [{ table: 'student_details', column: 'student_id' }, ...STUDENT_TABLES]) {
+      const { data, error } = await db.from(entry.table).select('*').eq(entry.column, student.id).limit(5000)
+      if (!error) out[entry.table] = data || []
+    }
+    c.header('Content-Disposition', 'attachment; filename="student-data.json"')
+    c.header('Cache-Control', 'no-store')
+    return c.json(out)
+  } catch (error) {
+    return unavailable(c, error, 'student_export')
+  }
+})
+
+const deleteSchema = z.object({ confirm_name: z.string().trim().min(1).max(200) }).strict()
+
+settingsRouter.post('/data/students/:id/delete', adminOnly, async (c) => {
+  const account = c.get('account') as AccountContext
+  const parsed = deleteSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: "Type the student's name to confirm.", code: 'VALIDATION_ERROR' }, 400)
+  let student
+  try {
+    student = await homeStudent(account.id, c.req.param('id') as string)
+  } catch (error) {
+    return unavailable(c, error, 'student_delete_lookup')
+  }
+  if (!student) return c.json({ error: "We couldn't find that student.", code: 'NOT_FOUND' }, 404)
+  if (parsed.data.confirm_name.toLowerCase() !== nameOf(student).toLowerCase()) {
+    return c.json({ error: "That isn't the student's name. Type it as shown.", code: 'NAME_MISMATCH' }, 400)
+  }
+  const { data, error } = await db.rpc('erase_student_data', {
+    p_school_id: account.id,
+    p_student_id: student.id,
+    p_deleted_by: c.get('user').id,
+  })
+  if (error || !data?.found) return saveFailed(c, error, 'student_delete')
+  if (data.supabase_auth_id) {
+    const { error: authError } = await supabase.auth.admin.deleteUser(data.supabase_auth_id)
+    if (authError && authError.status !== 404) {
+      // The data is already gone; the sign-in is removed by hand if this fails.
+      console.error('settings.student_sign_in_delete_failed', { code: authError.code })
+    }
+  }
+  return c.json({ data: { deleted: true, counts: data.counts ?? {} } })
+})
