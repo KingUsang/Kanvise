@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AccountSwitcher, type AccountMembership } from '@/components/account/account-switcher'
 import { SignInInvitation, type SignInInvitationData, type InvitationViewer } from '@/components/auth/sign-in-invitation'
-import { InviteFrame, Recovery, invitationStatusMessage } from '@/components/auth/invite-frame'
+import { InviteFrame, Recovery, acceptFailureMessage, invitationStatusMessage } from '@/components/auth/invite-frame'
 import { StudentHomeView } from '@/components/student/student-home-view'
 import { StudentShellFrame } from '@/components/student/student-shell-frame'
 import { StudentsListView } from '@/components/dashboard/students/students-list-view'
@@ -51,6 +51,11 @@ function InvitationStates({ role, state }: { role: string; state: string }) {
   if (state === 'au-07-expired') return problem(invitationStatusMessage('expired', invitation))
   if (state === 'au-07-withdrawn') return problem(invitationStatusMessage('revoked', invitation))
   if (state === 'au-07-already-accepted') return problem(invitationStatusMessage('accepted', invitation))
+  // Accept answers that trying again cannot change: the same message and screen the page shows for each API code.
+  if (state === 'au-07-suspended') return problem(acceptFailureMessage('MEMBERSHIP_SUSPENDED') as string)
+  if (state === 'au-07-agency-unavailable') return problem(acceptFailureMessage('ACCOUNT_UNAVAILABLE') as string)
+  if (state === 'au-07-profile-not-ready') return problem(acceptFailureMessage('PERSON_NOT_FOUND') as string)
+  if (state === 'au-07-link-gone') return problem(acceptFailureMessage('INVITATION_NOT_PENDING') as string)
 
   let content
   if (state === 'au-07-signed-out-sign-in' || state === 'au-07-signed-out-student') content = draw(SIGNED_OUT)

@@ -23,6 +23,10 @@ const states: Array<[string, string, RegExp]> = [
   ['tutor', 'au-07-expired', /This invite has expired\. Ask Science Students Academy to send a new one\./],
   ['tutor', 'au-07-withdrawn', /This invitation was withdrawn\./],
   ['tutor', 'au-07-already-accepted', /This invitation has already been accepted\./],
+  ['tutor', 'au-07-suspended', /Your access to this tutoring agency is suspended\. Ask its admin for help\./],
+  ['student', 'au-07-agency-unavailable', /This tutoring agency is not available right now\./],
+  ['tutor', 'au-07-profile-not-ready', /Your Kanvise profile is not ready to accept this invitation\./],
+  ['student', 'au-07-link-gone', /This invitation is no longer available\. Ask the person who invited you to check it\./],
   ['admin', 'stu-01-waiting', /Wendy Okoro/],
   ['independent', 'stu-01-waiting', /Invited · yesterday/],
 ]

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
 import { AuthAlert, AuthHeading, authPrimaryButtonClass } from '@/components/auth/auth-ui'
-import { InviteFrame, Recovery, invitationStatusMessage, roleLabel } from '@/components/auth/invite-frame'
+import { InviteFrame, Recovery, acceptFailureMessage, invitationStatusMessage, roleLabel } from '@/components/auth/invite-frame'
 import { SignInInvitation, signInInvitationTitle, type InvitationViewer } from '@/components/auth/sign-in-invitation'
 import { inviterFirstName, studentExpiredMessage, studentInvitationLine, type StudentInviteMetadata } from '@/lib/student-invitation'
 import { loginHref } from '@/lib/auth-continuation'
@@ -45,6 +45,8 @@ function InviteContent() {
   const [viewer, setViewer] = useState<InvitationViewer>({ kind: 'signed-out' })
   const [accepting, setAccepting] = useState(false)
   const [conflict, setConflict] = useState(false)
+  // A permanent accept failure (suspended, agency off, profile not ready, link gone): no retry.
+  const [failure, setFailure] = useState('')
 
   useEffect(() => {
     try {
@@ -169,7 +171,7 @@ function InviteContent() {
           setViewer({ kind: 'other', email: data.user?.email || 'another email address' })
         } else if (code === 'INVITATION_ROLE_CONFLICT') setConflict(true)
         else if (code === 'INVITATION_EXPIRED') setInvitation(current => current ? { ...current, status: 'expired' } : current)
-        else if (code === 'INVITATION_NOT_PENDING') setInvitation(current => current ? { ...current, status: 'revoked' } : current)
+        else if (acceptFailureMessage(code)) setFailure(acceptFailureMessage(code) as string)
         else setError('We could not accept this invitation right now. Try again.')
         return
       }
@@ -200,11 +202,12 @@ function InviteContent() {
   const returnHref = loginHref({ redirect: `/invite?token=${encodeURIComponent(token)}` })
   const signInRequired = Boolean(invitation?.sign_in_required)
   const staff = invitation ? invitation.role !== 'student' : false
-  const unavailable = declined || (invitation && invitation.status !== 'pending')
+  const unavailable = declined || Boolean(failure) || (invitation && invitation.status !== 'pending')
   return <InviteFrame invitation={invitation} unavailable={Boolean(unavailable)}>
       {loading ? <div className="flex min-h-64 items-center justify-center gap-3"><Loader2 className="animate-spin" />Opening your invitation…</div>
         : error && !invitation ? <Recovery message={error} canRetry={canRetry} onRetry={() => { setError(''); setCanRetry(false); setLoading(true); setRetryCount(value => value + 1) }} />
         : declined ? <Recovery message="You've declined this invitation." noAction />
+        : failure ? <Recovery message={failure} />
         : unavailable && invitation ? <Recovery message={invitationStatusMessage(invitation.status, invitation)} />
         : invitation && signInRequired ? <SignInInvitation invitation={invitation} viewer={viewer} signInHref={returnHref} accepting={accepting} declining={declining} error={error} conflict={conflict} onAccept={() => void acceptInvitation()} onDecline={() => void declineInvitation()} onSignOut={() => void signOutAndContinue()} />
         : invitation ? <>

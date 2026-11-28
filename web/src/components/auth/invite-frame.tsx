@@ -27,6 +27,24 @@ export function invitationStatusMessage(status: string, invitation?: Pick<Invite
   return 'This invitation is no longer pending. Ask the person who invited you to check it.'
 }
 
+/**
+ * Accept answers that cannot change by trying again. Each has its own plain
+ * message (the wording matches what the API returns for the same code). None
+ * says whether the person already uses Kanvise. Anything not listed here is
+ * a temporary failure and keeps the Accept button.
+ */
+const ACCEPT_FAILURES: Record<string, string> = {
+  MEMBERSHIP_SUSPENDED: 'Your access to this tutoring agency is suspended. Ask its admin for help.',
+  ACCOUNT_UNAVAILABLE: 'This tutoring agency is not available right now.',
+  PERSON_NOT_FOUND: 'Your Kanvise profile is not ready to accept this invitation.',
+  // Could be accepted by someone else, declined or withdrawn: say only that it is gone.
+  INVITATION_NOT_PENDING: 'This invitation is no longer available. Ask the person who invited you to check it.',
+}
+
+export function acceptFailureMessage(code: unknown) {
+  return typeof code === 'string' && Object.prototype.hasOwnProperty.call(ACCEPT_FAILURES, code) ? ACCEPT_FAILURES[code] : null
+}
+
 export function Recovery({ message, canRetry = false, onRetry, noAction = false }: { message: string; canRetry?: boolean; onRetry?: () => void; noAction?: boolean }) {
   if (noAction) return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation declined</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p></div>
   return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p>{canRetry && onRetry ? <button type="button" onClick={onRetry} className={`${authPrimaryButtonClass} mt-7`}>Try again<ArrowRight size={16}/></button> : <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-6 text-sm font-semibold text-white">Sign in<ArrowRight size={16}/></Link>}</div>

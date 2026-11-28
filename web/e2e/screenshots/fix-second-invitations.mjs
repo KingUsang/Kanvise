@@ -38,9 +38,9 @@ const fakePreview = (status, body) => async (page) => {
 }
 
 // AU-07 / SA-01: the role is the invited role (tutor, admin = team member, student).
-for (const state of ['au-07-signed-in-tutor', 'au-07-signed-out-sign-in', 'au-07-wrong-account', 'au-07-accepting', 'au-07-accept-error', 'au-07-conflict', 'au-07-declined', 'au-07-expired', 'au-07-withdrawn', 'au-07-already-accepted']) add('tutor', state)
+for (const state of ['au-07-signed-in-tutor', 'au-07-signed-out-sign-in', 'au-07-wrong-account', 'au-07-accepting', 'au-07-accept-error', 'au-07-conflict', 'au-07-declined', 'au-07-expired', 'au-07-withdrawn', 'au-07-already-accepted', 'au-07-suspended', 'au-07-agency-unavailable', 'au-07-profile-not-ready', 'au-07-link-gone']) add('tutor', state)
 for (const state of ['au-07-signed-in-team', 'au-07-signed-out-sign-in', 'au-07-wrong-account']) add('admin', state)
-for (const state of ['au-07-signed-in-student', 'au-07-signed-out-student', 'au-07-wrong-account', 'au-07-expired']) add('student', state)
+for (const state of ['au-07-signed-in-student', 'au-07-signed-out-student', 'au-07-wrong-account', 'au-07-expired', 'au-07-suspended', 'au-07-agency-unavailable', 'au-07-profile-not-ready', 'au-07-link-gone']) add('student', state)
 // New person (password is set on the next page) and a link that is not valid, from the real page.
 shots.push({
   name: 'tutor-au-07-new-person', url: invitePage,

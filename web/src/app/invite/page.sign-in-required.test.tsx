@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import InvitePage from './page'
 import { clearActiveAccountId, getActiveAccountApp, getActiveAccountId } from '@/lib/account-preference'
@@ -168,15 +168,53 @@ describe('invitation for a person who must sign in to answer (AU-07)', () => {
     expect(await screen.findByRole('heading', { name: 'This invitation is for a different email.' })).toBeInTheDocument()
   })
 
-  it.each([
-    ['INVITATION_EXPIRED', 410, 'This invite has expired. Ask Science Students Academy to send a new one.'],
-    ['INVITATION_NOT_PENDING', 409, 'This invitation was withdrawn.'],
-  ])('shows the usual link message for %s', async (code, status, message) => {
+  it('shows the usual expired message for INVITATION_EXPIRED', async () => {
     signedInAs('nia@example.com')
-    api({ ...base, role: 'tutor' }, { '/auth/invitation/accept': () => ({ status, body: { code } }) })
+    api({ ...base, role: 'tutor' }, { '/auth/invitation/accept': () => ({ status: 410, body: { code: 'INVITATION_EXPIRED' } }) })
     render(<InvitePage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Accept' }))
-    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(await screen.findByText('This invite has expired. Ask Science Students Academy to send a new one.')).toBeInTheDocument()
+  })
+
+  // Failures that trying again cannot change get their own plain message and no retry.
+  it.each([
+    ['MEMBERSHIP_SUSPENDED', 403, 'Your access to this tutoring agency is suspended. Ask its admin for help.'],
+    ['ACCOUNT_UNAVAILABLE', 409, 'This tutoring agency is not available right now.'],
+    ['PERSON_NOT_FOUND', 403, 'Your Kanvise profile is not ready to accept this invitation.'],
+    ['INVITATION_NOT_PENDING', 409, 'This invitation is no longer available. Ask the person who invited you to check it.'],
+  ])('answers %s with its own message, no Try again and no Accept', async (code, status, message) => {
+    for (const role of ['tutor', 'student']) {
+      cleanup()
+      signedInAs('nia@example.com')
+      api({ ...base, role }, { '/auth/invitation/accept': () => ({ status, body: { error: 'x', code } }) })
+      const { container } = render(<InvitePage />)
+      fireEvent.click(await screen.findByRole('button', { name: role === 'student' ? 'Accept invitation' : 'Accept' }))
+      expect(await screen.findByText(message)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument()
+      expect(container.textContent).not.toMatch(/Try again|withdrawn|right now\. Try/)
+      expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument()
+      expect(container.textContent).not.toMatch(/already use|uses Kanvise|another account|start your|own account/i)
+      expect(mocks.assign).not.toHaveBeenCalled()
+      expect(getActiveAccountId()).toBeNull()
+    }
+  })
+
+  it('does not say the link was withdrawn when it is not pending, since it may have been accepted by someone else or declined', async () => {
+    signedInAs('nia@example.com')
+    api({ ...base, role: 'tutor' }, { '/auth/invitation/accept': () => ({ status: 409, body: { code: 'INVITATION_NOT_PENDING' } }) })
+    const { container } = render(<InvitePage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept' }))
+    await screen.findByText(/no longer available/)
+    expect(container.textContent).not.toMatch(/withdrawn/i)
+  })
+
+  it('keeps the temporary-failure path for a code it does not know', async () => {
+    signedInAs('nia@example.com')
+    api({ ...base, role: 'tutor' }, { '/auth/invitation/accept': () => ({ status: 500, body: { code: 'SOMETHING_ELSE' } }) })
+    render(<InvitePage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept' }))
+    expect(await screen.findByText('We could not accept this invitation right now. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled()
   })
 })
 

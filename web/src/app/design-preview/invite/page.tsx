@@ -21,7 +21,8 @@ function one(value: string | string[] | undefined) {
  * au-07-signed-in-tutor, au-07-signed-in-team, au-07-signed-in-student (signed in as the invited email);
  * au-07-signed-out-sign-in, au-07-signed-out-student (Sign in to accept, no password form);
  * au-07-wrong-account; au-07-accepting; au-07-accept-error; au-07-conflict;
- * au-07-declined, au-07-expired, au-07-withdrawn, au-07-already-accepted (link problems).
+ * au-07-declined, au-07-expired, au-07-withdrawn, au-07-already-accepted (link problems);
+ * au-07-suspended, au-07-agency-unavailable, au-07-profile-not-ready, au-07-link-gone (Accept failures that retrying cannot fix).
  * Account switcher (01 SH-07), role=admin|tutor|student: sh-07-two-accounts (switcher open).
  * Roster (06 STU-01, STU-04), role=admin|independent: stu-01-waiting (a student who has not accepted yet), stu-04-check-phone (import check; cards show below 640 px, the table from 640 px).
  */
