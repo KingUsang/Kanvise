@@ -96,6 +96,44 @@ describe('Import a list (STU-04)', () => {
     await waitFor(() => expect(mocks.checkImport).toHaveBeenCalledTimes(2))
   })
 
+  describe('on a phone (below sm)', () => {
+    const phone = (matches: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({ matches, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('shows one card per row instead of a table, with the problem and a 44 px Fix row', async () => {
+      phone(true)
+      setup()
+      await pasteAndCheck()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      const cards = within(screen.getByRole('list', { name: /First 20 rows of your list/ })).getAllByRole('listitem').filter((item) => item.matches('li.rounded-dashboard-panel'))
+      expect(cards).toHaveLength(3)
+      expect(within(cards[0]).getByText('Ada Okafor')).toBeInTheDocument()
+      expect(within(cards[0]).getByText('Ready')).toBeInTheDocument()
+      expect(within(cards[1]).getByText('Add a first or last name.')).toBeInTheDocument()
+      expect(within(cards[2]).getByText('Already a student')).toBeInTheDocument()
+      const fix = within(cards[1]).getByRole('button', { name: 'Fix row 3' })
+      expect(fix).toHaveClass('min-h-11')
+      expect(within(cards[0]).queryByRole('button', { name: /Fix/ })).not.toBeInTheDocument()
+    })
+
+    it('fixes a row inside its card and checks again', async () => {
+      phone(true)
+      setup()
+      await pasteAndCheck()
+      fireEvent.click(screen.getByRole('button', { name: 'Fix row 3' }))
+      fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Bo' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save row' }))
+      await waitFor(() => expect(mocks.checkImport).toHaveBeenCalledTimes(2))
+    })
+
+    it('keeps the table from sm up', async () => {
+      phone(false)
+      setup()
+      await pasteAndCheck()
+      expect(screen.getByRole('table')).toBeInTheDocument()
+    })
+  })
+
   it('adds the ready rows, shows done with the skipped count and a View students link', async () => {
     setup()
     await pasteAndCheck()

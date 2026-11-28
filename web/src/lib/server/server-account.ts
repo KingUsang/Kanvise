@@ -1,10 +1,12 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import {
+  ACCOUNT_APP_COOKIE_NAME,
   ACCOUNT_COOKIE_NAME,
   accountHeadersFor,
   accountPickerHref,
   isValidAccountId,
+  parseAccountApp,
 } from '@/lib/account-cookie'
 import { isAccountAccessDenied, isAccountSelectionRequired } from '@/lib/server-api-error'
 
@@ -14,6 +16,11 @@ export { ServerApiError, isAccountSelectionRequired } from '@/lib/server-api-err
 export async function serverActiveAccountId() {
   const value = (await cookies()).get(ACCOUNT_COOKIE_NAME)?.value
   return isValidAccountId(value) ? value : null
+}
+
+/** The app hint cookie (`student` or `staff`), or null when absent. A redirect hint, never an access decision. */
+export async function serverActiveAccountApp() {
+  return parseAccountApp((await cookies()).get(ACCOUNT_APP_COOKIE_NAME)?.value)
 }
 
 /**

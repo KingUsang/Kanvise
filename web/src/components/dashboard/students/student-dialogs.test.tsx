@@ -33,6 +33,17 @@ describe('Edit student (STU-07)', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('says calmly that another account keeps this profile, without an error alert', async () => {
+    mocks.updateStudent.mockRejectedValue(new ApiRequestError(403, 'Casey belongs to another account, so only their goal can be changed here.', { code: 'STUDENT_PROFILE_NOT_YOURS' }))
+    const onClose = vi.fn()
+    render(<EditStudentDialog open student={student()} onClose={onClose} onSaved={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    const note = await screen.findByText('Casey belongs to another account, so only their goal can be changed here.')
+    expect(note.closest('[role="alert"]')).toBeNull()
+    expect(note.closest('[role="status"]')).not.toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it('shows the invite line when an email is added to a student who had none', () => {
     render(<EditStudentDialog open student={student({ email: null, status: 'no_email', first_name: 'Alex' })} focusEmail onClose={vi.fn()} onSaved={vi.fn()} />)
     expect(screen.queryByText(/We'll email Alex/)).not.toBeInTheDocument()

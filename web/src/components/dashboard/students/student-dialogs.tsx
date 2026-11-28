@@ -7,7 +7,7 @@ import { AlertDialog, ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { ApiRequestError } from '@/lib/api-request'
 import { emptyStudentForm, phoneToSend, validateStudentForm, type StudentFormErrors } from '@/lib/student-form'
-import { duplicateStudentOf, updateStudent, type StudentDetail, type StudentFormValues } from '@/lib/students-api'
+import { duplicateStudentOf, studentProfileNotYours, updateStudent, type StudentDetail, type StudentFormValues } from '@/lib/students-api'
 import { StudentFields } from './student-fields'
 
 /** Edit student (STU-07). Course and the consent checkbox are left out: consent has its own buttons. */
@@ -24,9 +24,10 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
   const [values, setValues] = useState<StudentFormValues>(start)
   const [errors, setErrors] = useState<StudentFormErrors>({})
   const [failure, setFailure] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   useEffect(() => {
-    if (open) { setValues(start()); setErrors({}); setFailure(null) }
+    if (open) { setValues(start()); setErrors({}); setFailure(null); setNotice(null) }
     // Reset only when the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -40,6 +41,7 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
     const found = validateStudentForm(values)
     setErrors(found)
     setFailure(null)
+    setNotice(null)
     if (Object.keys(found).length) return
     setPending(true)
     try {
@@ -51,7 +53,8 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
       onClose()
     } catch (error) {
       const dup = duplicateStudentOf(error)
-      setFailure(dup ? `${dup.name} is already a student.` : error instanceof ApiRequestError ? error.message : "We couldn't save these changes. Try again.")
+      if (studentProfileNotYours(error)) setNotice(error instanceof ApiRequestError ? error.message : null)
+      else setFailure(dup ? `${dup.name} is already a student.` : error instanceof ApiRequestError ? error.message : "We couldn't save these changes. Try again.")
     } finally {
       setPending(false)
     }
@@ -67,6 +70,7 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
       footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button variant="primary" pending={pending} onClick={() => void save()}>Save changes</Button></>}
     >
       <form onSubmit={(event) => { event.preventDefault(); void save() }} noValidate className="space-y-4">
+        {notice ? <Alert tone="info">{notice}</Alert> : null}
         {failure ? <Alert>{failure}</Alert> : null}
         <StudentFields
           values={values}

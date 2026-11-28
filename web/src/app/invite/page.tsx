@@ -7,9 +7,14 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
 import { AuthAlert, AuthHeading, authPrimaryButtonClass } from '@/components/auth/auth-ui'
-import { inviterFirstName, studentExpiredMessage, studentInvitationLine, studentInvitationTitle, type StudentInviteMetadata } from '@/lib/student-invitation'
+import { ExistingAccountInvitation, existingAccountTitle, type InvitationViewer } from '@/components/auth/existing-account-invitation'
+import { inviterFirstName, STUDENT_SIGN_IN_PROMPT, studentExpiredMessage, studentInvitationLine, type StudentInviteMetadata } from '@/lib/student-invitation'
+import { loginHref } from '@/lib/auth-continuation'
+import { clearActiveAccountId, setActiveAccountId } from '@/lib/account-preference'
+import { appForMembershipRole, appHome } from '@/lib/account-cookie'
+import { rememberAccountSwitch } from '@/lib/shell-preferences'
 
-type Invitation = { role: 'tutor' | 'student' | 'admin'; email: string; school_name: string; status: string; expires_at: string; metadata?: StudentInviteMetadata }
+type Invitation = { role: 'tutor' | 'student' | 'admin'; email: string; school_name: string; status: string; expires_at: string; metadata?: StudentInviteMetadata; has_account?: boolean }
 const INVITATION_TRACE_KEY = 'kanvise.invitation.trace'
 
 function traceInvitation(event: string, details: Record<string, unknown> = {}) {
@@ -36,6 +41,10 @@ function InviteContent() {
   const [retryCount, setRetryCount] = useState(0)
   const [declining, setDeclining] = useState(false)
   const [declined, setDeclined] = useState(false)
+  // Only used when the invited email already has a sign-in (has_account).
+  const [viewer, setViewer] = useState<InvitationViewer>({ kind: 'signed-out' })
+  const [accepting, setAccepting] = useState(false)
+  const [conflict, setConflict] = useState(false)
 
   useEffect(() => {
     try {
@@ -71,7 +80,15 @@ function InviteContent() {
           return
         }
       }
-      if (live) setInvitation(body.data)
+      // A person who already has a sign-in accepts while signed in as the invited
+      // email; who is looking at the page decides which screen they get.
+      let nextViewer: InvitationViewer = { kind: 'signed-out' }
+      if (body.data.has_account === true && body.data.status === 'pending') {
+        const { data } = await supabase.auth.getUser()
+        const signedInEmail = data.user?.email
+        if (signedInEmail) nextViewer = signedInEmail.toLowerCase() === String(body.data.email).toLowerCase() ? { kind: 'match' } : { kind: 'other', email: signedInEmail }
+      }
+      if (live) { setViewer(nextViewer); setInvitation(body.data) }
     }).catch(reason => { if (live) { setError(reason instanceof Error ? reason.message : 'We could not check this invitation right now. Try again.'); setCanRetry(!(reason instanceof Error && reason.name === 'InvalidInvitationError')) } })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
@@ -87,6 +104,13 @@ function InviteContent() {
       const body = await response.json().catch(() => null)
       traceInvitation('start response', { status: response.status })
       if (!response.ok || !body?.data?.action_url) {
+        if (body?.code === 'INVITATION_SIGN_IN_REQUIRED') {
+          // The email has a sign-in after all: switch to the sign-in screen instead of the new-person form.
+          setInvitation(current => current ? { ...current, has_account: true } : current)
+          setViewer({ kind: 'signed-out' })
+          setStarting(false)
+          return
+        }
         if (body?.code === 'INVITATION_RATE_LIMITED') throw new Error('Too many attempts were made. Wait a few minutes and try again.')
         if (body?.code === 'INVITATION_EXPIRED') throw new Error(invitation?.role === 'student' ? studentExpiredMessage(inviterFirstName(invitation.metadata)) : 'This invitation has expired. Ask the person who invited you to send another.')
         throw new Error('We could not start this invitation right now. Try again.')
@@ -125,6 +149,56 @@ function InviteContent() {
     }
   }
 
+  // Accept for a person with a sign-in. The person is the verified user, so the body carries only the link token.
+  async function acceptInvitation() {
+    if (!token || accepting || !invitation) return
+    setAccepting(true); setError(''); setConflict(false)
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const accessToken = sessionData.session?.access_token
+      if (!accessToken) { setViewer({ kind: 'signed-out' }); return }
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/invitation/accept`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ token }),
+      })
+      const body = await response.json().catch(() => null)
+      traceInvitation('accept response', { status: response.status })
+      if (!response.ok || !body?.data) {
+        const code = body?.code
+        if (code === 'INVITATION_EMAIL_MISMATCH') {
+          const { data } = await supabase.auth.getUser()
+          setViewer({ kind: 'other', email: data.user?.email || 'another email address' })
+        } else if (code === 'INVITATION_ROLE_CONFLICT') setConflict(true)
+        else if (code === 'INVITATION_EXPIRED') setInvitation(current => current ? { ...current, status: 'expired' } : current)
+        else if (code === 'INVITATION_NOT_PENDING') setInvitation(current => current ? { ...current, status: 'revoked' } : current)
+        else setError('We could not accept this invitation right now. Try again.')
+        return
+      }
+      // The new account becomes the selected one, with its app (student or staff). A full
+      // page load then opens that app with nothing from the previous account in memory.
+      const role = String(body.data.role || invitation.role)
+      if (typeof body.data.school_id === 'string') setActiveAccountId(body.data.school_id, role === 'student' ? 'learner' : role)
+      rememberAccountSwitch(String(body.data.school_name || invitation.school_name))
+      window.location.assign(appHome(appForMembershipRole(role === 'student' ? 'learner' : role)))
+    } catch (reason) {
+      traceInvitation('accept failed', { message: reason instanceof Error ? reason.message : String(reason) })
+      setError('We could not accept this invitation right now. Try again.')
+    } finally {
+      setAccepting(false)
+    }
+  }
+
+  async function signOutAndContinue() {
+    try {
+      await supabase.auth.signOut()
+    } finally {
+      clearActiveAccountId()
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`/invite?token=${encodeURIComponent(token)}`)
+    }
+  }
+
+  const returnHref = loginHref({ redirect: `/invite?token=${encodeURIComponent(token)}` })
+  const existingAccount = Boolean(invitation?.has_account)
   const staff = invitation ? invitation.role !== 'student' : false
   const unavailable = declined || (invitation && invitation.status !== 'pending')
   return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
@@ -141,12 +215,14 @@ function InviteContent() {
         : error && !invitation ? <Recovery message={error} canRetry={canRetry} onRetry={() => { setError(''); setCanRetry(false); setLoading(true); setRetryCount(value => value + 1) }} />
         : declined ? <Recovery message="You've declined this invitation." noAction />
         : unavailable && invitation ? <Recovery message={invitationStatusMessage(invitation.status, invitation)} />
+        : invitation && existingAccount ? <ExistingAccountInvitation invitation={invitation} viewer={viewer} signInHref={returnHref} accepting={accepting} declining={declining} error={error} conflict={conflict} onAccept={() => void acceptInvitation()} onDecline={() => void declineInvitation()} onSignOut={() => void signOutAndContinue()} />
         : invitation ? <>
-          <div className="text-center [&_p]:mx-auto"><AuthHeading title={invitationTitle(invitation)} description={<>{invitation.role === 'student' ? <>{studentInvitationLine(inviterFirstName(invitation.metadata))}{' '}</> : null}Continue with <span className="font-medium text-[#302c39]">{invitation.email}</span>.</>}/></div>
+          <div className="text-center [&_p]:mx-auto"><AuthHeading title={existingAccountTitle(invitation)} description={<>{invitation.role === 'student' ? <>{studentInvitationLine(inviterFirstName(invitation.metadata))}{' '}</> : null}Continue with <span className="font-medium text-[#302c39]">{invitation.email}</span>.</>}/></div>
           <div className="mb-6 rounded-xl border border-[#dedbea] bg-[#faf9ff] p-4 lg:hidden"><p className="font-medium text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</p>{invitation.metadata?.programme_name ? <p className="mt-1 text-sm text-[#625e6e]">{invitation.school_name}</p> : null}<p className="mt-3 text-sm text-[#625e6e]">Joining as {roleLabel(invitation.role)}</p></div>
           {error && <AuthAlert>{error}</AuthAlert>}
           <GoogleAuthButton href={`/api/auth/google?intent=invitation&invitation_token=${encodeURIComponent(token)}`} label="Continue with Google"/><AuthMethodDivider/><button onClick={() => void continueInvitation()} disabled={starting} className={authPrimaryButtonClass}>{starting ? <><Loader2 className="animate-spin" size={18}/>Preparing…</> : <>Continue with email<ArrowRight size={16}/></>}</button>
-          {staff ? <p className="mt-5 text-center"><button type="button" onClick={() => void declineInvitation()} disabled={declining} className="text-sm font-medium text-[#625e6e] underline underline-offset-2 hover:text-[#302c39] disabled:opacity-60">{declining ? 'Declining…' : 'Decline'}</button></p> : null}
+          <p className="mt-5 text-center text-sm text-[#625e6e]">{STUDENT_SIGN_IN_PROMPT} <Link href={returnHref} className="font-medium text-[#2e2877] underline underline-offset-2">Sign in</Link></p>
+          {staff ? <p className="mt-3 text-center"><button type="button" onClick={() => void declineInvitation()} disabled={declining} className="text-sm font-medium text-[#625e6e] underline underline-offset-2 hover:text-[#302c39] disabled:opacity-60">{declining ? 'Declining…' : 'Decline'}</button></p> : null}
         </> : null}
       </div>
       </div>
@@ -156,14 +232,6 @@ function InviteContent() {
 
 function roleLabel(role: Invitation['role']) {
   return role === 'admin' ? 'Team member' : role === 'tutor' ? 'Tutor' : 'Student'
-}
-
-/** AU-07 title for tutors and team members; students get the 09 SA-01 wording. */
-function invitationTitle(invitation: Pick<Invitation, 'role' | 'school_name' | 'metadata'>) {
-  if (invitation.role === 'student') return studentInvitationTitle(inviterFirstName(invitation.metadata))
-  return invitation.role === 'admin'
-    ? `${invitation.school_name} invited you to join the team.`
-    : `${invitation.school_name} invited you to teach on Kanvise.`
 }
 
 /** Link problems (AU-07): expired, withdrawn, already accepted. */

@@ -15,6 +15,9 @@ import {
   subscribeToActiveAccount,
 } from '@/lib/account-preference'
 import { loginHref } from '@/lib/auth-continuation'
+import { appForMembershipRole, appHome, isStudentAppPath } from '@/lib/account-cookie'
+import { rememberAccountSwitch } from '@/lib/shell-preferences'
+import { accountRoleWord } from './account-role-word'
 
 export type AccountMembership = {
   id: string
@@ -85,7 +88,7 @@ export function useAccountMemberships(enabled = true) {
     if (!query.isSuccess) return
     const nextAccountId = selected?.school_id || null
     if (nextAccountId === preferredAccountId) return
-    if (nextAccountId) setActiveAccountId(nextAccountId)
+    if (nextAccountId) setActiveAccountId(nextAccountId, selected?.role)
     else clearActiveAccountId()
   }, [preferredAccountId, query.isSuccess, selected])
 
@@ -93,13 +96,17 @@ export function useAccountMemberships(enabled = true) {
 }
 
 /** Tells the API which account to use, then stores the choice on this device. */
-export async function switchAccountOnServer(accountId: string) {
+export async function switchAccountOnServer(accountId: string, role?: string | null) {
   const response = await authenticatedApiFetch(`${getApiUrl()}/students/me/centres/${accountId}/select`, { method: 'POST' })
   await responseBody(response, 'We could not switch tutoring accounts. Try again.')
-  setActiveAccountId(accountId)
+  setActiveAccountId(accountId, role)
 }
 
-export function AccountSwitcher({ compact = false }: { compact?: boolean }) {
+/**
+ * `onlyWithSeveral` hides the control for a person with a single account,
+ * for places (the student top bar) where it should not take space unneeded.
+ */
+export function AccountSwitcher({ compact = false, onlyWithSeveral = false }: { compact?: boolean; onlyWithSeveral?: boolean }) {
   const router = useRouter()
   const pathname = usePathname()
   const queryClient = useQueryClient()
@@ -116,10 +123,16 @@ export function AccountSwitcher({ compact = false }: { compact?: boolean }) {
     setSwitchError(null)
     setSwitchingTo(accountId)
     try {
-      await switchAccountOnServer(accountId)
+      const target = memberships.data?.find(account => account.school_id === accountId)
+      await switchAccountOnServer(accountId, target?.role)
       await queryClient.cancelQueries()
       queryClient.clear()
       setOpen(false)
+      // The other app (student or staff) is a different page tree: load its home in full.
+      if (target && (appForMembershipRole(target.role) === 'student') !== isStudentAppPath(pathname || '')) {
+        rememberAccountSwitch(target.school?.name || 'your tutoring account')
+        window.location.assign(appHome(appForMembershipRole(target.role)))
+      }
     } catch (error) {
       if (error instanceof AccountSwitcherError && error.code === 'SESSION_EXPIRED') {
         router.replace(loginHref({ redirect: `${pathname}${window.location.search}` }))
@@ -134,6 +147,8 @@ export function AccountSwitcher({ compact = false }: { compact?: boolean }) {
   const currentName = memberships.selected?.school?.name || 'Choose tutoring account'
   const isLoading = memberships.isPending || Boolean(switchingTo)
 
+  if (onlyWithSeveral && !(memberships.data && memberships.data.length > 1)) return null
+
   return (
     <div className="relative">
       <button type="button" aria-label="Choose tutoring account" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(value => !value)} className={`flex min-h-10 max-w-64 items-center gap-2 rounded-xl border border-[#ded9d4] bg-white px-3 text-left text-sm text-[#2e2877] hover:bg-[#f8f6f3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e2877] ${compact ? 'max-w-48' : ''}`}>
@@ -147,7 +162,7 @@ export function AccountSwitcher({ compact = false }: { compact?: boolean }) {
         {memberships.isSuccess && memberships.data.length === 0 ? <p className="px-4 py-4 text-sm text-[#716c76]">No active tutoring accounts are available yet.</p> : null}
         {memberships.isSuccess && memberships.data.length > 0 ? <div className="max-h-72 overflow-y-auto p-2">{memberships.data.map(account => {
           const isSelected = account.school_id === memberships.selected?.school_id
-          return <button key={account.id} type="button" role="option" aria-selected={isSelected} disabled={isLoading} onClick={() => void selectAccount(account.school_id)} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-[#f5f2ef] focus-visible:outline-2 focus-visible:outline-[#2e2877] disabled:opacity-60"><span className="min-w-0 flex-1"><span className="block truncate font-semibold text-[#2e2877]">{account.school?.name || 'Tutoring account'}</span><span className="mt-0.5 block text-xs capitalize text-[#77727e]">{account.role}</span></span>{isSelected ? <Check size={17} className="shrink-0 text-[#2e2877]" aria-label="Selected" /> : null}</button>
+          return <button key={account.id} type="button" role="option" aria-selected={isSelected} disabled={isLoading} onClick={() => void selectAccount(account.school_id)} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-[#f5f2ef] focus-visible:outline-2 focus-visible:outline-[#2e2877] disabled:opacity-60"><span className="min-w-0 flex-1"><span className="block truncate font-semibold text-[#2e2877]">{account.school?.name || 'Tutoring account'}</span><span className="mt-0.5 block text-xs text-[#77727e]">{accountRoleWord(account.role)}</span></span>{isSelected ? <Check size={17} className="shrink-0 text-[#2e2877]" aria-label="Selected" /> : null}</button>
         })}</div> : null}
         {switchError ? <p className="border-t border-[#eeeae6] px-4 py-3 text-sm text-[#7c2d12]" role="alert">{switchError}</p> : null}
       </div> : null}

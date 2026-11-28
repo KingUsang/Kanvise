@@ -102,6 +102,14 @@ describe('Add student: One student (STU-03)', () => {
     expect(field('Course (optional)')).toHaveValue('c-1')
   })
 
+  it('says a person who already uses Kanvise was sent an invitation they can accept', async () => {
+    mocks.createStudent.mockResolvedValue({ id: 's-10', invited: true, created: false })
+    setup()
+    fireEvent.change(field('First name (optional)'), { target: { value: 'Casey' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add student' }).at(-1) as HTMLElement)
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledWith("Casey already uses Kanvise. We've sent an invitation they can accept."))
+  })
+
   it('names the duplicate for an independent tutor and links to their page', async () => {
     mocks.createStudent.mockRejectedValue(new ApiRequestError(409, 'dup', { code: 'DUPLICATE_STUDENT', details: { student_id: 's-1', name: 'Casey Davis' } }))
     setup()

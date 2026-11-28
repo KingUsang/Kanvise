@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/shell";
+import { appRole } from "@/lib/account-cookie";
+import { serverActiveAccountApp } from "@/lib/server/server-account";
 
 /** Signs the request in and picks the shell (DashboardLayout streams a skeleton while this waits). */
 export async function SignedInDashboardLayout({
@@ -32,10 +34,14 @@ export async function SignedInDashboardLayout({
 
   // app_metadata is server-controlled and authoritative. user_metadata is
   // presentation data only.
-  const role =
+  const claimRole =
     user.app_metadata?.kanvise_role ||
     user.app_metadata?.role ||
     "student";
+  // A person can be a student in one account and a tutor in another. The
+  // selected account's app hint decides which shell wraps the page, as it does
+  // for the redirects in middleware; without it the claim decides.
+  const role = appRole(claimRole, await serverActiveAccountApp());
   // The app_metadata claim decides this, as middleware does for the setup
   // redirect. The kanvise_account cookie is only a UUID-shaped preference that
   // cannot be checked against memberships here (dashboard Server Components may
@@ -44,7 +50,7 @@ export async function SignedInDashboardLayout({
 
   // Student pages provide their own navigation shell. Avoid loading the
   // admin/tutor dashboard endpoint for a role it was not designed to serve.
-  if (role === "student") {
+  if (role === "student" && !(claimRole === "admin" && !hasAccount)) {
     return <div className="font-sans">{children}</div>;
   }
 
@@ -57,7 +63,7 @@ export async function SignedInDashboardLayout({
 
   // A new Admin must be able to render the setup screen before a school exists.
   // Middleware confines that session to /dashboard/school-setup.
-  if (role === "admin" && !hasAccount) {
+  if (claimRole === "admin" && !hasAccount) {
     return (
       <div className="font-sans">
         <DashboardShell user={userInfo} setupRequired>

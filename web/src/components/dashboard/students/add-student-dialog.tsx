@@ -9,7 +9,7 @@ import { UnderlineTabs } from '@/components/ui/tabs'
 import { ApiRequestError } from '@/lib/api-request'
 import { toast } from '@/lib/toast'
 import { emptyStudentForm, inviteLine, phoneToSend, validateStudentForm, type StudentFormErrors } from '@/lib/student-form'
-import { createStudent, duplicateStudentOf, type StudentFormValues } from '@/lib/students-api'
+import { addStudentSuccessMessage, createStudent, duplicateStudentOf, type StudentFormValues } from '@/lib/students-api'
 import { ImportStudentsPanel } from './import-students-panel'
 import { StudentFields } from './student-fields'
 
@@ -57,7 +57,7 @@ export function AddStudentDialog({ open, tab, onTabChange, onClose, onAdded, cou
     setPending(another ? 'another' : 'add')
     try {
       const created = await createStudent({ ...values, email: values.email.trim(), phone: phoneToSend(values.phone) })
-      toast.success('Student added.')
+      toast.success(addStudentSuccessMessage(created, values.first_name))
       onAdded(created.id)
       if (another) setValues(emptyStudentForm({ timezone: values.timezone, phone: defaultDialCode === '+' ? '' : defaultDialCode, course_id: values.course_id }))
       else onClose()

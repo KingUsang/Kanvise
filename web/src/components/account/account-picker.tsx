@@ -8,7 +8,9 @@ import { getApiUrl } from '@/config/api'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
 import { clearActiveAccountId, getActiveAccountId, setActiveAccountId } from '@/lib/account-preference'
 import { loginHref } from '@/lib/auth-continuation'
+import { appForMembershipRole, appHome, isStudentAppPath } from '@/lib/account-cookie'
 import { AccountSwitcherError, loadMemberships, responseBody } from './account-switcher'
+import { accountRoleWord } from './account-role-word'
 
 /**
  * Full-page account chooser shown when the API answers
@@ -30,20 +32,24 @@ export function AccountPicker({ returnPath }: { returnPath: string }) {
     setChoosing(null)
   }
 
-  const open = async (accountId: string) => {
+  const open = async (accountId: string, role?: string) => {
     const response = await authenticatedApiFetch(`${getApiUrl()}/students/me/centres/${accountId}/select`, { method: 'POST' })
     await responseBody(response, 'We could not open that tutoring account. Try again.')
-    setActiveAccountId(accountId)
-    window.location.assign(returnPath)
+    setActiveAccountId(accountId, role)
+    // A student account opens the student app and a staff account opens /dashboard,
+    // wherever the picker was asked to return to.
+    const app = appForMembershipRole(role)
+    window.location.assign(role && (app === 'student') !== isStudentAppPath(returnPath) ? appHome(app) : returnPath)
   }
 
-  const choose = (accountId: string) => {
+  const choose = (accountId: string, role: string) => {
     setError(null)
     setChoosing(accountId)
-    open(accountId).catch(handleFailure)
+    open(accountId, role).catch(handleFailure)
   }
 
   const singleAccountId = memberships.isSuccess && memberships.data.length === 1 ? memberships.data[0].school_id : null
+  const singleAccountRole = memberships.isSuccess && memberships.data.length === 1 ? memberships.data[0].role : undefined
 
   useEffect(() => {
     if (!memberships.isSuccess) return
@@ -51,7 +57,7 @@ export function AccountPicker({ returnPath }: { returnPath: string }) {
     if (stored && !memberships.data.some(account => account.school_id === stored)) clearActiveAccountId()
     if (!singleAccountId || autoSelected.current) return
     autoSelected.current = true
-    open(singleAccountId).catch(handleFailure)
+    open(singleAccountId, singleAccountRole).catch(handleFailure)
     // open and handleFailure only close over returnPath; running once per load is intended.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberships.isSuccess, memberships.data, singleAccountId])
@@ -66,8 +72,8 @@ export function AccountPicker({ returnPath }: { returnPath: string }) {
         {memberships.isSuccess && memberships.data.length === 0 ? <p className="mt-6 text-sm text-[#716c76]">No active tutoring accounts are available yet.</p> : null}
         {memberships.isSuccess && memberships.data.length > 0 ? <ul className="mt-6 space-y-2">{memberships.data.map(account => (
           <li key={account.id}>
-            <button type="button" disabled={Boolean(choosing) || Boolean(singleAccountId)} onClick={() => choose(account.school_id)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-[#ded9d4] px-4 py-3 text-left text-sm hover:bg-[#f5f2ef] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e2877] disabled:opacity-60">
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-[#2e2877]">{account.school?.name || 'Tutoring account'}</span><span className="mt-0.5 block text-xs capitalize text-[#77727e]">{account.role}</span></span>
+            <button type="button" disabled={Boolean(choosing) || Boolean(singleAccountId)} onClick={() => choose(account.school_id, account.role)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-[#ded9d4] px-4 py-3 text-left text-sm hover:bg-[#f5f2ef] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e2877] disabled:opacity-60">
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-[#2e2877]">{account.school?.name || 'Tutoring account'}</span><span className="mt-0.5 block text-xs text-[#77727e]">{accountRoleWord(account.role)}</span></span>
               {choosing === account.school_id ? <LoaderCircle size={16} className="animate-spin text-[#2e2877]" aria-label="Opening" /> : null}
             </button>
           </li>

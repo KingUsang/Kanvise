@@ -17,6 +17,14 @@ describe('StudentShellFrame (SA-03)', () => {
     }
   })
 
+  it('shows the account switcher in the top bar when one is given, and not otherwise', () => {
+    const { unmount } = frame('/dashboard/student')
+    expect(screen.queryByRole('button', { name: 'Choose tutoring account' })).not.toBeInTheDocument()
+    unmount()
+    render(<StudentShellFrame accountName="Chen Maths" personName="Casey Davis" unread={0} pathname="/dashboard/student" accountSwitcher={<button type="button">Choose tutoring account</button>}><p>Content</p></StudentShellFrame>)
+    expect(screen.getByRole('button', { name: 'Choose tutoring account' })).toBeInTheDocument()
+  })
+
   it('links only to Home, Me and notifications, so nothing reaches a later-step page', () => {
     frame('/dashboard/student')
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))

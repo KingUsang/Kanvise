@@ -38,6 +38,8 @@ import { rememberAccountSwitch, rememberRoleSwitch, takeAccountSwitch, takeRoleS
 import { setStoredView } from "@/lib/view-preference";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
+import { appForMembershipRole, appHome } from "@/lib/account-cookie";
+import { useAccountAppGuard } from "@/components/account/use-account-app-guard";
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -77,6 +79,8 @@ export function DashboardShell({
   const queryClient = useQueryClient();
   const sessionQuery = useDashboardSession(!setupRequired);
   const memberships = useAccountMemberships(!setupRequired);
+  // A stale app hint can land a student-account selection here; go to the student app.
+  useAccountAppGuard(memberships.selected, "staff", !setupRequired);
   const ungraded = useQuery({
     queryKey: ["dashboard-ungraded-quizzes"],
     queryFn: loadUngradedQuizCount,
@@ -203,13 +207,13 @@ export function DashboardShell({
   const actions: ShellActions = {
     switchAccount: async (account) => {
       try {
-        await switchAccountOnServer(account.id);
+        await switchAccountOnServer(account.id, account.role);
         rememberAccountSwitch(account.name);
         await queryClient.cancelQueries();
         queryClient.clear();
         // A full reload, so nothing from the previous account stays in memory (SH-07).
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign("/dashboard");
+        // A student account opens the student app, any other role opens /dashboard.
+        window.location.assign(appHome(appForMembershipRole(account.role)));
       } catch (error) {
         if (error instanceof AccountSwitcherError && error.code === "SESSION_EXPIRED") {
           setSignedOut(true);
