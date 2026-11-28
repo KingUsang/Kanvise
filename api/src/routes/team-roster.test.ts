@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   email: vi.fn(),
   accountType: 'centre',
   invitesLastHour: 0,
+  /** When set, the invitation count is worked out from these rows and the filters the route applied. */
+  invitationRows: null as null | Array<{ metadata: Record<string, unknown> }>,
 }))
 
 vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc, auth: { admin: { updateUserById: mocks.updateAuth, getUserById: mocks.getAuth } } } }))
@@ -40,7 +42,7 @@ vi.mock('../middleware/auth', () => ({
 }))
 vi.mock('../lib/account-invitations', async () => {
   const actual = await vi.importActual<typeof import('../lib/account-invitations')>('../lib/account-invitations')
-  return { accountInvitationStatus: actual.accountInvitationStatus, createAccountInvitation: mocks.invitation }
+  return { accountInvitationStatus: actual.accountInvitationStatus, createAccountInvitation: mocks.invitation, HELD_INVITATION_JSON: actual.HELD_INVITATION_JSON }
 })
 vi.mock('../emails/send-tutor-invitation', () => ({ sendTutorInvitation: mocks.email }))
 
@@ -58,6 +60,15 @@ function builder(table: string) {
   mocks.recorded.push(record)
   const result = () => {
     if (table === 'account_invitations' && record.calls.some((call) => call.method === 'select' && (call.args[1] as any)?.head)) {
+      if (mocks.invitationRows) {
+        // `.not(column, 'cs', json)` leaves out the rows whose jsonb contains that object.
+        let rows = mocks.invitationRows
+        for (const call of record.calls.filter((entry) => entry.method === 'not' && entry.args[0] === 'metadata' && entry.args[1] === 'cs')) {
+          const wanted = JSON.parse(String(call.args[2])) as Record<string, unknown>
+          rows = rows.filter((row) => !Object.entries(wanted).every(([key, value]) => row.metadata[key] === value))
+        }
+        return { data: null, error: null, count: rows.length }
+      }
       return { data: null, error: null, count: mocks.invitesLastHour }
     }
     return { data: mocks.rows[table]?.(record.calls) ?? [], error: null }
@@ -66,7 +77,7 @@ function builder(table: string) {
     then: (resolve: (v: any) => void, reject: (e: unknown) => void) => Promise.resolve(result()).then(resolve, reject),
     maybeSingle: async () => { const data = result().data as any; return { data: Array.isArray(data) ? data[0] ?? null : data, error: null } },
   }
-  for (const method of ['select', 'eq', 'neq', 'in', 'ilike', 'gte', 'order', 'limit', 'insert', 'update', 'upsert', 'delete']) {
+  for (const method of ['select', 'eq', 'neq', 'not', 'in', 'ilike', 'gte', 'order', 'limit', 'insert', 'update', 'upsert', 'delete']) {
     value[method] = (...args: unknown[]) => { record.calls.push({ method, args }); return value }
   }
   return value
@@ -96,6 +107,7 @@ describe('tutors and team API', () => {
     mocks.account = { id: 'account-1', membershipId: 'm-1', role: 'admin' }
     mocks.accountType = 'centre'
     mocks.invitesLastHour = 0
+    mocks.invitationRows = null
     mocks.recorded = []
     mocks.rows = {
       schools: () => ({ account_type: mocks.accountType, name: 'Chen Tutoring' }),
@@ -266,6 +278,34 @@ describe('tutors and team API', () => {
       expect(status).toBe(429)
       expect(body.error).toBe("You've sent a lot of invitations. Try again in an hour.")
       expect(mocks.invitation).not.toHaveBeenCalled()
+    })
+
+    describe('records that were never emailed do not count toward the limit', () => {
+      const held = (count: number) => Array.from({ length: count }, () => ({ metadata: { first_name: 'Sam', not_sent: true } }))
+      const sent = (count: number) => Array.from({ length: count }, () => ({ metadata: { first_name: 'Sam' } }))
+      const addTutor = () => request('/tutors', { method: 'POST', body: { last_name: 'Obi', email: 'nia@example.com' } })
+      const addMember = () => request('/team', { method: 'POST', body: { last_name: 'Obi', email: 'nia@example.com' } })
+
+      it('lets Add tutor and Add team member through after a batch of held records', async () => {
+        mocks.invitationRows = held(60)
+        expect((await addTutor()).status).toBe(201)
+        expect((await addMember()).status).toBe(201)
+        expect(mocks.invitation).toHaveBeenCalledTimes(2)
+      })
+
+      it('still stops at 50 when the same batch was really sent', async () => {
+        mocks.invitationRows = sent(50)
+        expect((await addTutor()).status).toBe(429)
+        expect((await addMember()).status).toBe(429)
+        expect(mocks.invitation).not.toHaveBeenCalled()
+      })
+
+      it('counts only the sent ones when held and sent records are mixed', async () => {
+        mocks.invitationRows = [...held(40), ...sent(49)]
+        expect((await addTutor()).status).toBe(201)
+        mocks.invitationRows = [...held(40), ...sent(50)]
+        expect((await addTutor()).status).toBe(429)
+      })
     })
   })
 

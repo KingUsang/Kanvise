@@ -9,6 +9,7 @@ import {
 } from '../middleware/auth'
 import { createAccountInvitation, holdStudentInvitation, isHeldInvitation } from '../lib/account-invitations'
 import { syncSignInHint } from '../lib/account-hint'
+import { loadWaitingInvitations } from '../lib/waiting-students'
 import { sendStudentInvitation } from '../emails/send-student-invitation'
 import { tutorStudentIds, tutorTeaching, type SearchCaller } from '../lib/global-search'
 import {
@@ -110,14 +111,6 @@ function typedText(value: unknown) {
   return typeof value === 'string' && value.trim() ? value : null
 }
 
-type WaitingInvitation = {
-  student_profile_id: string
-  email: string
-  status: string
-  created_at: string
-  metadata: Record<string, unknown> | null
-}
-
 /**
  * People who were invited here but have not accepted yet, and who already have
  * a Kanvise sign-in elsewhere: one row per pending or expired student
@@ -128,41 +121,7 @@ type WaitingInvitation = {
  * Anyone with an active learner membership here is a member, not waiting.
  */
 async function loadWaiting(accountId: string, onlyIds: string[] | null, skip: Set<string>): Promise<Person[]> {
-  const invitations: WaitingInvitation[] = []
-  const wanted = (rows: unknown) => {
-    for (const row of (rows || []) as WaitingInvitation[]) {
-      if (row.student_profile_id && !skip.has(row.student_profile_id)) invitations.push(row)
-    }
-  }
-  const select = 'student_profile_id, email, status, created_at, metadata'
-  if (onlyIds) {
-    for (const ids of chunks(onlyIds)) {
-      wanted(rethrow(await db.from('account_invitations').select(select)
-        .eq('school_id', accountId).eq('role', 'student').in('status', ['pending', 'expired']).in('student_profile_id', ids)
-        .order('created_at', { ascending: false })))
-    }
-  } else {
-    wanted(rethrow(await db.from('account_invitations').select(select)
-      .eq('school_id', accountId).eq('role', 'student').in('status', ['pending', 'expired'])
-      .order('created_at', { ascending: false }).limit(MAX_ROWS)))
-  }
-  // The newest invitation per person is the one that counts.
-  const newest = new Map<string, WaitingInvitation>()
-  for (const row of invitations) if (!newest.has(row.student_profile_id)) newest.set(row.student_profile_id, row)
-  if (!newest.size) return []
-
-  const joined = new Set<string>()
-  for (const ids of chunks([...newest.keys()])) {
-    for (const row of (rethrow(await supabase.from('user_profiles').select('id')
-      .eq('is_active', true).eq('onboarding_status', 'active').in('id', ids)) as Array<{ id: string }> | null) || []) joined.add(row.id)
-  }
-  const members = new Set<string>()
-  for (const ids of chunks([...joined])) {
-    for (const row of (rethrow(await supabase.from('account_memberships').select('person_id')
-      .eq('school_id', accountId).eq('role', 'learner').eq('status', 'active').in('person_id', ids)) as Array<{ person_id: string }> | null) || []) members.add(row.person_id)
-  }
-  return [...newest.values()]
-    .filter((row) => joined.has(row.student_profile_id) && !members.has(row.student_profile_id))
+  return (await loadWaitingInvitations(accountId, onlyIds, skip))
     .map((row) => ({
       id: row.student_profile_id,
       school_id: null,
@@ -590,7 +549,10 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
     // Invitations are off. A new person is listed from their own profile; a person who
     // has to accept has none here, so a record that is never emailed keeps them in the
     // list as "Invited" (no date), exactly like a new person. Sending later issues a new
-    // record. If this fails the add fails, so nobody is staged and then left invisible.
+    // record. The staging above is already committed when this runs, so if this write
+    // fails the person stays staged with no record and is not listed. The import reports
+    // the row as skipped, and importing it again recovers the person: the duplicate check
+    // cannot see them, and staging them twice changes nothing.
     await holdStudentInvitation({
       schoolId: ctx.accountId,
       invitedBy: ctx.actorId,

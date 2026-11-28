@@ -60,6 +60,23 @@ describe('design preview: invitation for a person with a sign-in', () => {
     expect(screen.getByText('alex.thompson@example.com')).toBeInTheDocument()
   })
 
+  it('has no Sign in button on the four accept failures, because the person is already signed in', () => {
+    for (const [role, state] of [['tutor', 'au-07-suspended'], ['student', 'au-07-agency-unavailable'], ['tutor', 'au-07-profile-not-ready'], ['student', 'au-07-link-gone']]) {
+      cleanup()
+      render(<InvitePreview role={role} state={state} />)
+      expect(screen.getByRole('heading', { name: 'Invitation unavailable' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Sign in/ })).not.toBeInTheDocument()
+    }
+  })
+
+  it('keeps the Sign in button on a link problem, which a signed-out visitor can reach', () => {
+    for (const state of ['au-07-expired', 'au-07-withdrawn', 'au-07-already-accepted']) {
+      cleanup()
+      render(<InvitePreview role="tutor" state={state} />)
+      expect(screen.getByRole('link', { name: /Sign in/ })).toHaveAttribute('href', '/auth/login')
+    }
+  })
+
   it('shows a waiting person as Invited in the Students list', () => {
     render(<InvitePreview role="admin" state="stu-01-waiting" />)
     expect(screen.getAllByText(/Invited · yesterday/).length).toBeGreaterThan(0)

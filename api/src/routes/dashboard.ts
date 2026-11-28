@@ -18,6 +18,8 @@ import { buildStudentProgress } from "../domain/student-progress";
 import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/reporting-period";
 import { loadClassroomOpensMinutes } from "../lib/account-settings";
 import { lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
+import { isHeldInvitation } from "../lib/account-invitations";
+import { loadWaitingInvitations } from "../lib/waiting-students";
 
 export const dashboardRouter = new Hono<{ Variables: Variables }>();
 
@@ -1169,7 +1171,19 @@ dashboardRouter.get("/overview", async (c) => {
       if (invitedError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
       invitations = invited || [];
     }
-    needsAttention = { students_not_joined: summariseUnjoinedStudents((unjoined || []) as any[], invitations) };
+    // People who must accept this account's invitation first are listed as Invited in
+    // Students, so they count here too (the same as a student added here).
+    let waiting: Array<{ student_profile_id: string; invited_at: string | null }> = [];
+    try {
+      waiting = (await loadWaitingInvitations(schoolId, null, new Set(waitingIds))).map((row) => ({
+        student_profile_id: row.student_profile_id,
+        invited_at: isHeldInvitation(row) ? null : row.created_at,
+      }));
+    } catch (error) {
+      console.error("dashboard.waiting_students_failed", { code: (error as { code?: string } | null)?.code });
+      return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+    }
+    needsAttention = { students_not_joined: summariseUnjoinedStudents((unjoined || []) as any[], invitations, waiting) };
 
     // Tutors not joined yet is an agency admin row (DB-05, 19 TM-01).
     if (view === "agency_admin") {

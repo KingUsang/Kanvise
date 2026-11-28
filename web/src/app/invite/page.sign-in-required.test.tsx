@@ -193,6 +193,8 @@ describe('invitation for a person who must sign in to answer (AU-07)', () => {
       expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument()
       expect(container.textContent).not.toMatch(/Try again|withdrawn|right now\. Try/)
       expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument()
+      // The person is already signed in, so there is nothing to sign in to.
+      expect(screen.queryByRole('link', { name: /Sign in/ })).not.toBeInTheDocument()
       expect(container.textContent).not.toMatch(/already use|uses Kanvise|another account|start your|own account/i)
       expect(mocks.assign).not.toHaveBeenCalled()
       expect(getActiveAccountId()).toBeNull()

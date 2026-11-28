@@ -45,9 +45,13 @@ export function acceptFailureMessage(code: unknown) {
   return typeof code === 'string' && Object.prototype.hasOwnProperty.call(ACCEPT_FAILURES, code) ? ACCEPT_FAILURES[code] : null
 }
 
-export function Recovery({ message, canRetry = false, onRetry, noAction = false }: { message: string; canRetry?: boolean; onRetry?: () => void; noAction?: boolean }) {
+/**
+ * `signedIn` is for a person who is already signed in (they got here by trying to
+ * accept): the "Sign in" link would take them nowhere, so the screen has only the message.
+ */
+export function Recovery({ message, canRetry = false, onRetry, noAction = false, signedIn = false }: { message: string; canRetry?: boolean; onRetry?: () => void; noAction?: boolean; signedIn?: boolean }) {
   if (noAction) return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation declined</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p></div>
-  return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p>{canRetry && onRetry ? <button type="button" onClick={onRetry} className={`${authPrimaryButtonClass} mt-7`}>Try again<ArrowRight size={16}/></button> : <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-6 text-sm font-semibold text-white">Sign in<ArrowRight size={16}/></Link>}</div>
+  return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p>{canRetry && onRetry ? <button type="button" onClick={onRetry} className={`${authPrimaryButtonClass} mt-7`}>Try again<ArrowRight size={16}/></button> : signedIn ? null : <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-6 text-sm font-semibold text-white">Sign in<ArrowRight size={16}/></Link>}</div>
 }
 
 /** `invitation` is shown in the side panel; pass null (or `unavailable`) for the narrow card. */

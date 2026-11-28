@@ -7,7 +7,7 @@ import {
   profileResolutionMiddleware,
   requireMembershipRole,
 } from '../middleware/auth'
-import { accountInvitationStatus, createAccountInvitation } from '../lib/account-invitations'
+import { accountInvitationStatus, createAccountInvitation, HELD_INVITATION_JSON } from '../lib/account-invitations'
 import { sendTutorInvitation } from '../emails/send-tutor-invitation'
 import { syncSignInHint } from '../lib/account-hint'
 import type { AccountContext, TenantVariables } from '../types'
@@ -330,10 +330,12 @@ const personBodySchema = z.object({
 
 type StaffKind = 'tutor' | 'admin'
 
+// A held record (written for an imported student when invitations are off) is never
+// emailed, so it is not a send and must not move the limit.
 async function invitesSentLastHour(accountId: string) {
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString()
   const { count, error } = await supabase.from('account_invitations').select('id', { count: 'exact', head: true })
-    .eq('school_id', accountId).gte('created_at', since)
+    .eq('school_id', accountId).gte('created_at', since).not('metadata', 'cs', HELD_INVITATION_JSON)
   if (error) throw error
   return count || 0
 }

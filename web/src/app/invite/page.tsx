@@ -207,7 +207,7 @@ function InviteContent() {
       {loading ? <div className="flex min-h-64 items-center justify-center gap-3"><Loader2 className="animate-spin" />Opening your invitation…</div>
         : error && !invitation ? <Recovery message={error} canRetry={canRetry} onRetry={() => { setError(''); setCanRetry(false); setLoading(true); setRetryCount(value => value + 1) }} />
         : declined ? <Recovery message="You've declined this invitation." noAction />
-        : failure ? <Recovery message={failure} />
+        : failure ? <Recovery message={failure} signedIn={viewer.kind !== 'signed-out'} />
         : unavailable && invitation ? <Recovery message={invitationStatusMessage(invitation.status, invitation)} />
         : invitation && signInRequired ? <SignInInvitation invitation={invitation} viewer={viewer} signInHref={returnHref} accepting={accepting} declining={declining} error={error} conflict={conflict} onAccept={() => void acceptInvitation()} onDecline={() => void declineInvitation()} onSignOut={() => void signOutAndContinue()} />
         : invitation ? <>

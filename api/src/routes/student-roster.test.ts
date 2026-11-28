@@ -835,7 +835,7 @@ describe('student roster API', () => {
       expect(member.held).toEqual([])
     })
 
-    it('fails the add instead of leaving a staged person nobody can see', async () => {
+    it('reports the row as skipped when the record cannot be written, and a retry recovers the person', async () => {
       mocks.hold.mockRejectedValue(new Error('database down'))
       mocks.rpc.mockResolvedValue({ data: [joinedElsewhere], error: null })
       mocks.rows.user_profiles = () => []

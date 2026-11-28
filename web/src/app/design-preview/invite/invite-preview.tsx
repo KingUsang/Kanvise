@@ -44,7 +44,7 @@ function InvitationStates({ role, state }: { role: string; state: string }) {
   const draw = (viewer: InvitationViewer, extra: { accepting?: boolean; error?: string; conflict?: boolean } = {}) => (
     <SignInInvitation invitation={invitation} viewer={viewer} signInHref={href} onAccept={noop} onDecline={noop} onSignOut={noop} {...extra} />
   )
-  const problem = (message: string, options: { noAction?: boolean } = {}) => (
+  const problem = (message: string, options: { noAction?: boolean; signedIn?: boolean } = {}) => (
     <InviteFrame invitation={invitation} unavailable><Recovery message={message} {...options} /></InviteFrame>
   )
   if (state === 'au-07-declined') return problem("You've declined this invitation.", { noAction: true })
@@ -52,10 +52,11 @@ function InvitationStates({ role, state }: { role: string; state: string }) {
   if (state === 'au-07-withdrawn') return problem(invitationStatusMessage('revoked', invitation))
   if (state === 'au-07-already-accepted') return problem(invitationStatusMessage('accepted', invitation))
   // Accept answers that trying again cannot change: the same message and screen the page shows for each API code.
-  if (state === 'au-07-suspended') return problem(acceptFailureMessage('MEMBERSHIP_SUSPENDED') as string)
-  if (state === 'au-07-agency-unavailable') return problem(acceptFailureMessage('ACCOUNT_UNAVAILABLE') as string)
-  if (state === 'au-07-profile-not-ready') return problem(acceptFailureMessage('PERSON_NOT_FOUND') as string)
-  if (state === 'au-07-link-gone') return problem(acceptFailureMessage('INVITATION_NOT_PENDING') as string)
+  // The person is signed in (they pressed Accept), so there is no Sign in button.
+  if (state === 'au-07-suspended') return problem(acceptFailureMessage('MEMBERSHIP_SUSPENDED') as string, { signedIn: true })
+  if (state === 'au-07-agency-unavailable') return problem(acceptFailureMessage('ACCOUNT_UNAVAILABLE') as string, { signedIn: true })
+  if (state === 'au-07-profile-not-ready') return problem(acceptFailureMessage('PERSON_NOT_FOUND') as string, { signedIn: true })
+  if (state === 'au-07-link-gone') return problem(acceptFailureMessage('INVITATION_NOT_PENDING') as string, { signedIn: true })
 
   let content
   if (state === 'au-07-signed-out-sign-in' || state === 'au-07-signed-out-student') content = draw(SIGNED_OUT)

@@ -96,6 +96,14 @@ export async function createAccountInvitation(input: {
   }
 }
 
+const HELD_MARKER = { not_sent: true } as const
+
+/**
+ * The marker as JSON, for a jsonb filter: `.not('metadata', 'cs', HELD_INVITATION_JSON)`
+ * leaves held records out of a count of invitations sent.
+ */
+export const HELD_INVITATION_JSON = JSON.stringify(HELD_MARKER)
+
 /**
  * A student invitation record that is never emailed. A person who has to accept
  * (they already use another account) must still show in Students when the
@@ -117,7 +125,7 @@ export async function holdStudentInvitation(input: {
     role: 'student',
     email: input.email,
     studentProfileId: input.studentProfileId,
-    metadata: { ...(input.metadata || {}), not_sent: true },
+    metadata: { ...(input.metadata || {}), ...HELD_MARKER },
   })
 }
 
