@@ -41,4 +41,4 @@ BOBBIN_ATLAS=<path to bobbin-appatlas> node e2e/screenshots/fix-second-invitatio
 
 ## Wording rule
 
-No screen says or implies whether a person already uses Kanvise, and no invitation screen offers to start an account. See "Neutral wording" in REVIEW.md. The side-by-sides cover all seven Bobbin accept-invite states (table "Accept-invite states against Bobbin" in REVIEW.md). Auth pages work later (sign-in, sign-up, the others) must use the Bobbin atlas, `16-auth-responsive`.
+No inviter-facing screen says or implies whether a person already uses Kanvise. The invited person's own page says "Sign in to accept" when a sign-in is needed. No invitation screen offers to start an account. See "Neutral wording" in REVIEW.md. The side-by-sides cover all seven Bobbin accept-invite states (table "Accept-invite states against Bobbin" in REVIEW.md). Auth pages work later (sign-in, sign-up, the others) must use the Bobbin atlas, `16-auth-responsive`.
