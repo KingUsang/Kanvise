@@ -70,3 +70,25 @@ export function summariseUnjoinedStudents(
   const dates = [...latest.values()].sort()
   return { count: waiting.length, oldest_invited_at: dates[0] ?? null }
 }
+
+
+/**
+ * DB-05 "Tutors not joined yet" (agency admins): the latest invitation to each
+ * address, counted while it is open or has run out and the person has not
+ * declined (a declined invitation shows on the Tutors list as Invite declined).
+ * The date is the oldest of those, for "Invited 6 days ago".
+ */
+export function summariseUnjoinedTutors(
+  invitations: Array<{ email?: string | null; status?: string | null; expires_at?: string | null; created_at: string }>,
+): UnjoinedStudents {
+  const latest = new Map<string, { status: string; created_at: string }>()
+  for (const invitation of invitations) {
+    if (!invitation.email || !invitation.status) continue
+    const key = invitation.email.toLowerCase()
+    const known = latest.get(key)
+    if (!known || invitation.created_at > known.created_at) latest.set(key, { status: invitation.status, created_at: invitation.created_at })
+  }
+  const waiting = [...latest.values()].filter((invitation) => invitation.status === 'pending' || invitation.status === 'expired')
+  const dates = waiting.map((invitation) => invitation.created_at).sort()
+  return { count: waiting.length, oldest_invited_at: dates[0] ?? null }
+}

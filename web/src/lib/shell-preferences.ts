@@ -97,3 +97,14 @@ export function takeRoleSwitch(): 'admin' | 'tutor' | null {
   if (view !== null) write('session', ROLE_SWITCHED_KEY, null)
   return view === 'admin' || view === 'tutor' ? view : null
 }
+
+const WELCOME_DISMISSED_PREFIX = 'kanvise:welcome-dismissed:v1:'
+
+/** The dashboard Welcome banner (03 DB-02) is dismissed once per person per account on this device. */
+export function isWelcomeDismissed(key: string) {
+  return read('local', `${WELCOME_DISMISSED_PREFIX}${key}`) === '1'
+}
+
+export function dismissWelcome(key: string) {
+  write('local', `${WELCOME_DISMISSED_PREFIX}${key}`, '1')
+}

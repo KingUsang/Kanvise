@@ -196,7 +196,8 @@ onboardingRouter.get('/setup', async (c) => {
     countRows('account_memberships', account.id, (q) => q.eq('role', 'learner').eq('status', 'active')),
     countRows('courses', account.id),
     countRows('live_classes', account.id, (q) => q.eq('status', 'scheduled')),
-    countRows('account_memberships', account.id, (q) => q.eq('role', 'tutor').eq('status', 'active')),
+    // Tutors, and admins who added themselves as a tutor (19 TM-10), so Add a tutor counts as done.
+    countTutors(account.id),
   ])
   return c.json({
     data: {
@@ -209,6 +210,14 @@ onboardingRouter.get('/setup', async (c) => {
     },
   })
 })
+
+async function countTutors(schoolId: string) {
+  const [tutors, admins] = await Promise.all([
+    countRows('account_memberships', schoolId, (q) => q.eq('role', 'tutor').eq('status', 'active')),
+    countRows('account_memberships', schoolId, (q) => q.eq('role', 'admin').eq('status', 'active').eq('can_teach', true)),
+  ])
+  return tutors === null || admins === null ? null : tutors + admins
+}
 
 const skipSchema = z.object({ step: z.enum(SKIPPABLE_STEPS), skipped: z.boolean() }).strict()
 

@@ -47,7 +47,10 @@ function Row({ row, busy, onToggleSkip }: { row: SetupRow; busy: boolean; onTogg
           ) : row.disabledReason ? (
             <Button variant={row.next ? 'primary' : 'outline'} disabledReason={row.disabledReason}>{row.button}</Button>
           ) : (
-            <LinkButton href={row.href} variant={row.next ? 'primary' : 'outline'}>{row.button}</LinkButton>
+            <span className="flex flex-wrap gap-2 sm:justify-end">
+              <LinkButton href={row.href} variant={row.next ? 'primary' : 'outline'}>{row.button}</LinkButton>
+              {row.secondary ? <LinkButton href={row.secondary.href} variant="outline">{row.secondary.label}</LinkButton> : null}
+            </span>
           )}
           {row.skippable && row.state === 'todo' ? (
             <button type="button" disabled={busy} onClick={() => onToggleSkip(row.id, true)} className="inline-flex min-h-11 items-center text-sm text-dashboard-muted underline underline-offset-2 hover:text-dashboard-foreground disabled:opacity-60">

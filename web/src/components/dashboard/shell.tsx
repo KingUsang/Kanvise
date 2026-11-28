@@ -196,6 +196,7 @@ export function DashboardShell({
     rememberRoleSwitch(view);
     await queryClient.cancelQueries();
     queryClient.clear();
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign(destination ?? "/dashboard");
   }, [queryClient, selected?.school_id]);
 
@@ -247,6 +248,8 @@ export function DashboardShell({
       if (!response.ok) throw new Error("Feedback was not sent");
     },
     switchRole: (view) => switchView(view),
+    // A full page load into onboarding, outside the shell (ONB-12).
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     createAccount: () => window.location.assign("/onboarding?another=1"),
     getPendingUploadCount,
     discardPendingUploads,

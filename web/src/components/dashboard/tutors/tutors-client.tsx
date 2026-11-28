@@ -70,7 +70,7 @@ export function TutorsClient() {
 
   const add = searchParams.get('add')
   const [adding, setAdding] = useState(add === 'tutor')
-  const [addingMe, setAddingMe] = useState(false)
+  const [addingMe, setAddingMe] = useState(add === 'me')
   const [editing, setEditing] = useState<StaffRow | null>(null)
   const [removing, setRemoving] = useState<{ row: StaffRow; mode: 'remove' | 'stop' } | null>(null)
   const [pendingMe, setPendingMe] = useState(false)
@@ -78,7 +78,7 @@ export function TutorsClient() {
 
   // The dashboard row "Tutors not joined yet" and Setup open Add tutor or the Invited chip.
   useEffect(() => {
-    if (allowed && add === 'tutor') {
+    if (allowed && (add === 'tutor' || add === 'me')) {
       const next = withSearchParams(search, { add: null })
       router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false })
     }

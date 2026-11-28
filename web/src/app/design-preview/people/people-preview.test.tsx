@@ -39,12 +39,42 @@ const states: Array<[string, RegExp]> = [
   ['stu-09', /Remove Casey Davis\?/],
   ['db-05', /1 student hasn't joined yet/],
   ['db-05-quiet', /all caught up/],
+  // Tutors and team (19)
+  ['tm-01', /Invite not accepted/],
+  ['tm-01-invited', /Invite declined/],
+  ['tm-01-removed', /Removed/],
+  ['tm-02-empty', /Tutors teach your agency's courses\. Add one so you can put them on a course\./],
+  ['tm-02-error', /Couldn't load tutors\. Try again\./],
+  ['tm-02-no-results', /No tutors match "mic"\./],
+  ['tm-03', /They'll see only the courses you give them\./],
+  ['tm-04', /No courses yet\.|Algebra 1 Small Group/],
+  ['tm-04-invited', /Invite not accepted/],
+  ['tm-04-removed', /Removed/],
+  ['tm-04-error', /Couldn't load this tutor\. Try again\./],
+  ['tm-05', /manages their own email now\./],
+  ['tm-05-invited', /Update Nia Obi's details\./],
+  ['tm-06', /Remove Michael Chen from Science Students Academy\?/],
+  ['tm-06-step2', /Who teaches Michael's courses now\?/],
+  ['tm-07', /Teaches too/],
+  ['tm-07-error', /Couldn't load your team\. Try again\./],
+  ['tm-08', /Team members can manage everything in Science Students Academy/],
+  ['tm-09', /Remove from team\?/],
+  ['tm-10', /Add yourself as a tutor\?/],
+  ['tm-10-stop', /You'll stay an admin\./],
+  ['db-05-tutors', /1 tutor hasn't joined yet/],
+  ['db-02-tutor', /Welcome to Science Students Academy\./],
+  ['db-02-admin', /Open Team ›/],
 ]
 
 describe('design preview: people', () => {
   it.each(states)('renders %s', (state, text) => {
     render(<PeoplePreview role="independent" state={state} />)
     expect(screen.getAllByText(text).length).toBeGreaterThan(0)
+  })
+
+  it.each([['tm-02-loading', 'Loading tutors'], ['tm-04-loading', 'Loading tutor'], ['tm-07-loading', 'Loading team']])('shows skeleton rows for %s', (state, name) => {
+    render(<PeoplePreview role="admin" state={state} />)
+    expect(screen.getByRole('status', { name })).toBeInTheDocument()
   })
 
   it('shows an agency tutor the read-only list, empty state and student page', () => {

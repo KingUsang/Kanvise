@@ -16,7 +16,7 @@ import {
 } from "../lib/student-mock-audience";
 import { buildStudentProgress } from "../domain/student-progress";
 import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/reporting-period";
-import { DEFAULT_CLASSROOM_OPENS_MINUTES, lessonDisplayStatus, summariseUnjoinedStudents } from "../lib/dashboard-overview";
+import { DEFAULT_CLASSROOM_OPENS_MINUTES, lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
 
 export const dashboardRouter = new Hono<{ Variables: Variables }>();
 
@@ -1141,7 +1141,10 @@ dashboardRouter.get("/overview", async (c) => {
 
   // DB-05 rows. Only "Students not joined yet" exists so far; the other rows
   // belong to later steps. Independent tutors and agency admins see it.
-  let needsAttention: { students_not_joined: ReturnType<typeof summariseUnjoinedStudents> } | null = null;
+  let needsAttention: {
+    students_not_joined: ReturnType<typeof summariseUnjoinedStudents>;
+    tutors_not_joined?: ReturnType<typeof summariseUnjoinedTutors>;
+  } | null = null;
   if (view === "independent" || view === "agency_admin") {
     const { data: unjoined, error: unjoinedError } = await supabase
       .from("user_profiles")
@@ -1165,12 +1168,53 @@ dashboardRouter.get("/overview", async (c) => {
       invitations = invited || [];
     }
     needsAttention = { students_not_joined: summariseUnjoinedStudents((unjoined || []) as any[], invitations) };
+
+    // Tutors not joined yet is an agency admin row (DB-05, 19 TM-01).
+    if (view === "agency_admin") {
+      const { data: tutorInvites, error: tutorInvitesError } = await supabase
+        .from("account_invitations")
+        .select("email, status, expires_at, created_at")
+        .eq("school_id", schoolId)
+        .eq("role", "tutor")
+        .in("status", ["pending", "expired", "declined", "accepted", "revoked"])
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (tutorInvitesError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+      needsAttention.tutors_not_joined = summariseUnjoinedTutors(
+        ((tutorInvites || []) as any[]).map((invite) => ({
+          ...invite,
+          // A pending invitation past its expiry is reported as expired, like the Tutors list.
+          status: invite.status === "pending" && invite.expires_at && new Date(invite.expires_at).getTime() <= Date.now() ? "expired" : invite.status,
+        })),
+      );
+    }
+  }
+
+  // DB-02 Welcome banner (03): an invited tutor's first visit, an admin in the
+  // Tutor view, and an invited admin (D-03). The owner who created the account
+  // gets none. Dismissal is kept on the device.
+  let welcome: "tutor" | "admin" | null = null;
+  if (view === "agency_tutor") welcome = "tutor";
+  else if (view === "agency_admin") {
+    const { data: owner, error: ownerError } = await supabase
+      .from("account_memberships")
+      .select("person_id")
+      .eq("school_id", schoolId)
+      .eq("role", "admin")
+      .eq("status", "active")
+      .order("joined_at", { ascending: true })
+      .order("person_id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (ownerError) console.error("dashboard.owner_lookup_failed", { code: ownerError.code });
+    else if (owner && owner.person_id !== user.id) welcome = "admin";
   }
 
   const weekShaped = weekLessons.map(shape);
   return c.json({
     data: {
       view,
+      welcome,
       needs_attention: needsAttention,
       teaches,
       scope: scopeAll ? "all" : "own",

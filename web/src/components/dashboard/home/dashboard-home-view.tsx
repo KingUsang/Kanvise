@@ -2,12 +2,13 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, UserRoundCheck } from 'lucide-react'
+import { ChevronLeft, ChevronRight, UserRoundCheck, Users, X } from 'lucide-react'
 import { Panel } from '@/components/ui/card'
 import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
+import { dismissWelcome, isWelcomeDismissed } from '@/lib/shell-preferences'
 import {
   dayOfMonth,
   formatDateLine,
@@ -20,6 +21,8 @@ import {
   pluralStudents,
   studentsNotJoinedDetail,
   studentsNotJoinedLabel,
+  tutorsNotJoinedDetail,
+  tutorsNotJoinedLabel,
   weekdayName,
   weekRangeLabel,
   type DashboardOverview,
@@ -201,38 +204,110 @@ function WeekPanel({ overview, timezone, showTutor, onWeekChange }: {
   )
 }
 
+function AttentionRow({ href, icon, entity, quiet, label, detail }: {
+  href: string
+  icon: React.ReactNode
+  entity: 'student' | 'tutor'
+  quiet: boolean
+  label: string
+  detail: string
+}) {
+  return (
+    <li>
+      <Link href={href} className="flex min-h-11 items-center gap-3 rounded-dashboard-control focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+        <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full ${quiet ? 'bg-dashboard-surface-subtle text-dashboard-muted' : entity === 'student' ? 'bg-dashboard-entity-student-tint text-dashboard-entity-student' : 'bg-dashboard-entity-tutor-tint text-dashboard-entity-tutor'}`}>
+          {icon}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate font-semibold ${quiet ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{label}</span>
+          <span className="block truncate text-dashboard-small text-dashboard-muted">{detail}</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-dashboard-muted" />
+      </Link>
+    </li>
+  )
+}
+
 /**
- * Needs attention (DB-05). Only the "Students not joined yet" row exists so
- * far; the other rows link to screens from later steps and are not drawn. A row
- * with nothing to do stays visible but quiet: grey icon, 0 and "all caught up".
+ * Needs attention (DB-05). Only the "Students not joined yet" and (agency
+ * admins) "Tutors not joined yet" rows exist so far; the other rows link to
+ * screens from later steps and are not drawn. A row with nothing to do stays
+ * visible but quiet: grey icon, 0 and "all caught up".
  */
-function NeedsAttentionPanel({ unjoined, now }: { unjoined: { count: number; oldest_invited_at: string | null }; now: Date }) {
-  const quiet = unjoined.count === 0
+function NeedsAttentionPanel({ students, tutors, now }: {
+  students: { count: number; oldest_invited_at: string | null }
+  tutors?: { count: number; oldest_invited_at: string | null }
+  now: Date
+}) {
   return (
     <Panel aria-labelledby="dashboard-attention" title={<span id="dashboard-attention">Needs attention</span>}>
-      <ul>
-        <li>
-          <Link href="/dashboard/students?status=invited" className="flex min-h-11 items-center gap-3 rounded-dashboard-control focus-visible:outline-2 focus-visible:outline-dashboard-focus">
-            <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full ${quiet ? 'bg-dashboard-surface-subtle text-dashboard-muted' : 'bg-dashboard-entity-student-tint text-dashboard-entity-student'}`}>
-              <UserRoundCheck className="size-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className={`block truncate font-semibold ${quiet ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>
-                {studentsNotJoinedLabel(unjoined.count)}
-              </span>
-              <span className="block truncate text-dashboard-small text-dashboard-muted">{studentsNotJoinedDetail(unjoined.count, unjoined.oldest_invited_at, now)}</span>
-            </span>
-            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-dashboard-muted" />
-          </Link>
-        </li>
+      <ul className="space-y-1">
+        {tutors ? (
+          <AttentionRow
+            href="/dashboard/tutors?status=invited"
+            icon={<Users className="size-5" />}
+            entity="tutor"
+            quiet={tutors.count === 0}
+            label={tutorsNotJoinedLabel(tutors.count)}
+            detail={tutorsNotJoinedDetail(tutors.count, tutors.oldest_invited_at, now)}
+          />
+        ) : null}
+        <AttentionRow
+          href="/dashboard/students?status=invited"
+          icon={<UserRoundCheck className="size-5" />}
+          entity="student"
+          quiet={students.count === 0}
+          label={studentsNotJoinedLabel(students.count)}
+          detail={studentsNotJoinedDetail(students.count, students.oldest_invited_at, now)}
+        />
       </ul>
     </Panel>
   )
 }
 
-export function DashboardHomeView({ overview, firstName, now, mineOnly, onMineOnlyChange, onWeekChange }: {
+/**
+ * Welcome banner (DB-02): an invited tutor's first visit, an admin working as a
+ * tutor, and an invited admin (D-03). "Test classroom" belongs to build step 5
+ * and is not drawn until then; the admin's links go to Team and Tutors.
+ */
+function WelcomeBanner({ kind, agencyName, dismissKey }: { kind: 'tutor' | 'admin'; agencyName: string; dismissKey: string }) {
+  const [dismissed, setDismissed] = useState(() => isWelcomeDismissed(dismissKey))
+  if (dismissed) return null
+  return (
+    <section aria-labelledby="dashboard-welcome" className="flex items-start gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface-subtle p-4">
+      <div className="min-w-0 flex-1">
+        <h2 id="dashboard-welcome" className="font-semibold text-dashboard-foreground">Welcome to {agencyName || 'your agency'}.</h2>
+        <p className="mt-1 text-dashboard-small text-dashboard-muted">
+          {kind === 'tutor'
+            ? 'Your admin has given you access to your courses.'
+            : 'You can manage everything in the agency. Add tutors and team members, then students and courses.'}
+        </p>
+        {kind === 'admin' ? (
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-dashboard-small font-semibold">
+            <Link href="/dashboard/tutors" className="text-dashboard-primary hover:underline">Open Tutors ›</Link>
+            <Link href="/dashboard/team" className="text-dashboard-primary hover:underline">Open Team ›</Link>
+          </p>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        aria-label="Dismiss welcome"
+        onClick={() => { dismissWelcome(dismissKey); setDismissed(true) }}
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-dashboard-control text-dashboard-muted hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+      >
+        <X aria-hidden="true" className="size-5" />
+      </button>
+    </section>
+  )
+}
+
+export function DashboardHomeView({ overview, firstName, agencyName = '', welcomeKey = 'device', now, mineOnly, onMineOnlyChange, onWeekChange }: {
   overview: DashboardOverview
   firstName: string
+  /** For the Welcome banner (DB-02). */
+  agencyName?: string
+  /** Who dismissed it: person and account, so another login on this device still sees it. */
+  welcomeKey?: string
   now: Date
   mineOnly: boolean
   onMineOnlyChange: (value: boolean) => void
@@ -258,8 +333,9 @@ export function DashboardHomeView({ overview, firstName, now, mineOnly, onMineOn
         title={`${greeting}${firstName ? `, ${firstName}` : ''}`}
         description={formatDateLine(now, timezone)}
       />
+      {overview.welcome ? <WelcomeBanner kind={overview.welcome} agencyName={agencyName} dismissKey={welcomeKey} /> : null}
       <TodayPanel overview={overview} timezone={timezone} showTutor={showTutor} toggle={toggle} />
-      {overview.needs_attention ? <NeedsAttentionPanel unjoined={overview.needs_attention.students_not_joined} now={now} /> : null}
+      {overview.needs_attention ? <NeedsAttentionPanel students={overview.needs_attention.students_not_joined} tutors={overview.needs_attention.tutors_not_joined} now={now} /> : null}
       <WeekPanel key={overview.week.offset} overview={overview} timezone={timezone} showTutor={showTutor} onWeekChange={onWeekChange} />
     </div>
   )

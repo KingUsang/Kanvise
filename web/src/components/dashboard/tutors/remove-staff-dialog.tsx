@@ -59,15 +59,17 @@ type RemoveProps = {
   onDone: (result: RemoveResult) => void
   /** Opens Add tutor on top and returns; the new tutor then appears in `tutors`. */
   onAddTutor?: () => void
+  /** Design preview: open on step 2. */
+  initialStep?: 1 | 2
 }
 
 export function RemoveStaffDialog(props: RemoveProps) {
   return props.open ? <RemoveStaffForm {...props} /> : null
 }
 
-function RemoveStaffForm({ open, row, mode, tutors, agencyName, onClose, onDone, onAddTutor }: RemoveProps) {
+function RemoveStaffForm({ open, row, mode, tutors, agencyName, onClose, onDone, onAddTutor, initialStep = 1 }: RemoveProps) {
   const candidates = tutors.filter((tutor) => tutor.kind === 'person' && tutor.status === 'active' && tutor.id !== row.id)
-  const [step, setStep] = useState<1 | 2>(1)
+  const [step, setStep] = useState<1 | 2>(initialStep)
   const [needed, setNeeded] = useState<CourseLink[]>(row.courses)
   // The first other tutor on a course is preselected (TM-06 step 2).
   const [choice, setChoice] = useState<Record<string, string>>(() => Object.fromEntries(row.courses.flatMap((course) => {

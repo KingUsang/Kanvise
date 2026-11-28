@@ -61,6 +61,7 @@ function setup(opts: {
   accountType?: 'independent' | 'centre'
   teaches?: boolean
   lessons?: any[]
+  owner?: boolean
 } = {}) {
   mocks.user = { id: 'tutor-1', school_id: 'legacy', role: opts.role ?? 'tutor' }
   mocks.account = { id: 'account-1', membershipId: 'm-1', role: opts.role ?? 'tutor' }
@@ -70,6 +71,8 @@ function setup(opts: {
     live_classes: { data: opts.lessons ?? [], error: null },
     user_profiles: { data: [{ id: 'tutor-1', first_name: 'Michael', last_name: 'Chen' }], error: null },
     account_invitations: { data: [], error: null },
+    // The earliest active admin owns the account (the Welcome banner is for everyone else).
+    account_memberships: { data: { person_id: opts.owner === false ? 'owner-1' : 'tutor-1' }, error: null },
   }
 }
 
@@ -178,6 +181,57 @@ describe('GET /dashboard/overview', () => {
       const body = (await (await get()).json()).data
       expect(body.needs_attention).toBeNull()
       expect(mocks.filters.some((f) => f.table === 'account_invitations')).toBe(false)
+    })
+  })
+
+  describe('Needs attention: Tutors not joined yet (DB-05)', () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+    const open = (email: string, days: number, over: Record<string, unknown> = {}) => ({
+      email, status: 'pending', expires_at: new Date(Date.now() + 86_400_000).toISOString(), created_at: daysAgo(days), ...over,
+    })
+
+    it('counts open and run-out invitations for an agency admin and dates the longest wait', async () => {
+      setup({ role: 'admin' })
+      mocks.tables.user_profiles = { data: [], error: null }
+      mocks.tables.account_invitations = { data: [
+        open('a@example.com', 6), open('a@example.com', 8, { status: 'revoked' }),
+        open('b@example.com', 2), open('c@example.com', 12, { status: 'accepted' }),
+        open('d@example.com', 9, { status: 'declined' }), open('e@example.com', 10, { expires_at: daysAgo(3) }),
+      ], error: null }
+      const body = (await (await get()).json()).data
+      expect(body.needs_attention.tutors_not_joined.count).toBe(3)
+      expect(Date.parse(body.needs_attention.tutors_not_joined.oldest_invited_at)).toBeCloseTo(Date.parse(daysAgo(10)), -4)
+    })
+
+    it('shows the row at zero for an agency admin, and never to an independent tutor', async () => {
+      setup({ role: 'admin' })
+      mocks.tables.user_profiles = { data: [], error: null }
+      expect((await (await get()).json()).data.needs_attention.tutors_not_joined).toEqual({ count: 0, oldest_invited_at: null })
+      setup({ role: 'admin', accountType: 'independent', teaches: true })
+      mocks.tables.user_profiles = { data: [], error: null }
+      expect((await (await get('?mine=1')).json()).data.needs_attention.tutors_not_joined).toBeUndefined()
+    })
+  })
+
+  describe('Welcome banner (DB-02, D-03)', () => {
+    it('is for an agency tutor (an invited tutor, or an admin in the Tutor view)', async () => {
+      setup({ role: 'tutor' })
+      expect((await (await get()).json()).data.welcome).toBe('tutor')
+    })
+
+    it('is for an invited admin but not the admin who created the account', async () => {
+      setup({ role: 'admin', owner: false })
+      mocks.tables.user_profiles = { data: [], error: null }
+      expect((await (await get()).json()).data.welcome).toBe('admin')
+      setup({ role: 'admin', owner: true })
+      mocks.tables.user_profiles = { data: [], error: null }
+      expect((await (await get()).json()).data.welcome).toBeNull()
+    })
+
+    it('is not shown to an independent tutor', async () => {
+      setup({ role: 'admin', accountType: 'independent', teaches: true })
+      mocks.tables.user_profiles = { data: [], error: null }
+      expect((await (await get('?mine=1')).json()).data.welcome).toBeNull()
     })
   })
 

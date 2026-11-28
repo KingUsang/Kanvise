@@ -37,6 +37,7 @@ export function OnboardingExperience({ firstName, another = false }: { firstName
         setActiveAccountId(created.id)
         rememberAccountSwitch(created.name)
         queryClient.clear()
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.assign(SETUP_PATH)
         return
       }

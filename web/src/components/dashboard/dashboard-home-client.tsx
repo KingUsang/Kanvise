@@ -9,6 +9,7 @@ import {
 } from "@/components/dashboard/home/dashboard-home-view";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { getApiUrl } from "@/config/api";
+import { useActiveAccountId } from "@/lib/account-preference";
 import { createClient } from "@/lib/supabase/client";
 import { dashboardQueryKeys, useDashboardSession } from "@/lib/dashboard-session";
 import type { DashboardOverview } from "@/lib/dashboard-overview";
@@ -23,6 +24,7 @@ function browserTimezone() {
 
 export function DashboardHomeClient() {
   const sessionQuery = useDashboardSession();
+  const activeAccountId = useActiveAccountId();
   const supabase = createClient();
   const [weekOffset, setWeekOffset] = useState(0);
   const [mineOnly, setMineOnly] = useState(false);
@@ -71,6 +73,8 @@ export function DashboardHomeClient() {
       <DashboardHomeView
         overview={overviewQuery.data}
         firstName={sessionQuery.data.user.first_name}
+        agencyName={sessionQuery.data.account.name ?? ""}
+        welcomeKey={`${sessionQuery.data.user.id}:${activeAccountId ?? ""}`}
         now={now}
         mineOnly={mineOnly}
         onMineOnlyChange={setMineOnly}

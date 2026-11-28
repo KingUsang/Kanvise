@@ -6,13 +6,15 @@ const mocks = vi.hoisted(() => ({
   user: { id: 'person-1', school_id: 'legacy', role: 'admin' } as any,
   account: { id: 'account-1', membershipId: 'm-1', role: 'admin' } as any,
   failUpdate: false,
+  eqCalls: [] as Array<{ table: string; column: string; value: unknown }>,
 }))
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: (table: string) => {
       const builder: any = {}
-      for (const op of ['select', 'eq', 'order', 'limit']) builder[op] = vi.fn(() => builder)
+      for (const op of ['select', 'order', 'limit']) builder[op] = vi.fn(() => builder)
+      builder.eq = vi.fn((column: string, value: unknown) => { mocks.eqCalls.push({ table, column, value }); return builder })
       for (const op of ['upsert', 'update']) {
         builder[op] = vi.fn((payload: any) => {
           mocks.writes.push({ table, op, payload })
@@ -52,6 +54,7 @@ function setup(opts: { role?: 'admin' | 'tutor'; owner?: boolean; accountType?: 
   mocks.account = { id: 'account-1', membershipId: 'm-1', role }
   mocks.writes.length = 0
   mocks.failUpdate = false
+  mocks.eqCalls.length = 0
   mocks.tables = {
     account_memberships: { data: { person_id: opts.owner === false ? 'person-0' : 'person-1' }, error: null, count: 2 },
     account_onboarding_answers: { data: opts.saved ?? null, error: null },
@@ -141,7 +144,15 @@ describe('onboarding routes', () => {
     setup({ saved: answers({ skipped_steps: ['course_plan'] }) })
     const body = (await (await onboardingRouter.request('/setup')).json()).data
     expect(body).toMatchObject({ eligible: true, account_type: 'independent', skipped_steps: ['course_plan'] })
-    expect(body.facts).toEqual({ students: 2, courses: 1, lessons: 0, tutors: 2 })
+    // The mock answers every membership count with 2: tutors plus admins who teach.
+    expect(body.facts).toEqual({ students: 2, courses: 1, lessons: 0, tutors: 4 })
+  })
+
+  it('counts an admin who added themselves as a tutor, so Add a tutor ticks (19 TM-10)', async () => {
+    setup({ accountType: 'centre', saved: answers() })
+    await onboardingRouter.request('/setup')
+    expect(mocks.eqCalls).toContainEqual({ table: 'account_memberships', column: 'can_teach', value: true })
+    expect(mocks.eqCalls).toContainEqual({ table: 'account_memberships', column: 'role', value: 'tutor' })
   })
 
   it('gives no checklist to invited staff or to an account that never answered', async () => {
