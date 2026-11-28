@@ -21,13 +21,13 @@ function groups(capabilities: DashboardCapabilities) {
 }
 
 // Screens from later build steps are hidden, not disabled (HANDOFF "Build order").
-const laterStepRoutes = ['/setup', '/lessons', '/team', '/recordings', '/profile', '/calendar', '/courses', '/students', '/homework', '/quizzes', '/resources', '/settings', '/tutors', '/dashboard/more']
+const laterStepRoutes = ['/setup', '/lessons', '/recordings', '/profile', '/calendar', '/courses', '/students', '/homework', '/quizzes', '/resources', '/settings', '/tutors', '/dashboard/more']
 
 describe('dashboard navigation groups (SH-02)', () => {
   it('gives an agency admin who teaches every group', () => {
     expect(groups(agencyAdminTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Timetable', 'Courses']],
-      ['People', ['Students', 'Tutors']],
+      ['People', ['Students', 'Tutors', 'Team']],
       ['Work', ['Homework', 'Quizzes', 'Question banks']],
       ['Library', ['Resources']],
       ['Account', ['Settings', 'Payments']],
@@ -37,7 +37,7 @@ describe('dashboard navigation groups (SH-02)', () => {
   it('leaves out groups with nothing visible for an admin who does not teach', () => {
     expect(groups(agencyAdmin)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Timetable', 'Courses']],
-      ['People', ['Students', 'Tutors']],
+      ['People', ['Students', 'Tutors', 'Team']],
       ['Work', ['Quizzes', 'Question banks']],
       ['Account', ['Settings', 'Payments']],
     ])
@@ -79,7 +79,7 @@ describe('dashboard navigation groups (SH-02)', () => {
       for (const route of laterStepRoutes) expect(hrefs).not.toContain(route)
       expect(hrefs.every((href) => href === '/dashboard' || href.startsWith('/dashboard/'))).toBe(true)
       const labels = getDashboardNavItems(capabilities).map((item) => item.label)
-      for (const hidden of ['Setup', 'Lessons', 'Team', 'Recordings']) expect(labels).not.toContain(hidden)
+      for (const hidden of ['Setup', 'Lessons', 'Recordings']) expect(labels).not.toContain(hidden)
     }
   })
 

@@ -14,7 +14,7 @@ export type DashboardNavGroupId = 'top' | 'people' | 'work' | 'library' | 'accou
 
 /** Icon names; the shell maps them to Lucide outline icons. */
 export type DashboardNavIcon =
-  | 'dashboard' | 'calendar' | 'timetable' | 'courses' | 'students' | 'tutors'
+  | 'dashboard' | 'calendar' | 'timetable' | 'courses' | 'students' | 'tutors' | 'team'
   | 'homework' | 'quizzes' | 'questionBanks' | 'resources' | 'settings' | 'payments' | 'setup'
 
 /** Phone bottom bar areas (R-02). Everything else lives behind More. */
@@ -63,7 +63,7 @@ export const dashboardNavGroupLabels: Record<DashboardNavGroupId, string | null>
  * | Courses    | /dashboard/classes       | shared (replaced in step 4)                      |
  * | Students   | /dashboard/students      | shared: admins see all, agency tutors their own (06) |
  * | Tutors     | /dashboard/tutors        | agency admins only, as today                     |
- * | Team       | HIDDEN (step 3)          |                                                  |
+ * | Team       | /dashboard/team          | agency admins only                               |
  * | Homework   | /dashboard/assignments   | tutor access, as today                           |
  * | Quizzes    | /dashboard/mocks         | shared; badge = quizzes waiting to be marked     |
  * | Question banks | /dashboard/question-banks | transitional, WORK, shared (retires in step 7) |
@@ -83,6 +83,7 @@ export const dashboardNavItems: DashboardNavItem[] = [
   { label: 'Courses', href: '/dashboard/classes', icon: 'courses', group: 'top', access: 'shared', keywords: ['courses', 'subjects'] },
   { label: 'Students', href: '/dashboard/students', icon: 'students', group: 'people', access: 'shared', keywords: ['students', 'enrolments', 'invitations'] },
   { label: 'Tutors', href: '/dashboard/tutors', icon: 'tutors', group: 'people', access: 'admin', agencyOnly: true, keywords: ['tutors', 'invites'] },
+  { label: 'Team', href: '/dashboard/team', icon: 'team', group: 'people', access: 'admin', agencyOnly: true, keywords: ['team', 'admins'] },
   { label: 'Homework', href: '/dashboard/assignments', icon: 'homework', group: 'work', access: 'tutor', keywords: ['homework', 'submissions', 'marking'] },
   { label: 'Quizzes', href: '/dashboard/mocks', icon: 'quizzes', group: 'work', access: 'shared', keywords: ['quizzes', 'tests', 'marking'], badge: 'ungradedQuizzes' },
   // transitional: question banks retire in step 7 (14-old-flows-inventory)

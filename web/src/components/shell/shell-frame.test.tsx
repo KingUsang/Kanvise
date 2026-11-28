@@ -146,13 +146,13 @@ describe('ShellFrame', () => {
     renderShell()
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Bottom bar' })).getByRole('button', { name: 'More' }))
     const sheet = within(screen.getByRole('dialog', { name: 'More' }))
-    for (const label of ['Dashboard', 'Calendar', 'Timetable', 'Courses', 'Students', 'Tutors', 'Homework', 'Resources', 'Settings', 'Payments']) {
+    for (const label of ['Dashboard', 'Calendar', 'Timetable', 'Courses', 'Students', 'Tutors', 'Team', 'Homework', 'Resources', 'Settings', 'Payments']) {
       expect(sheet.getByRole('link', { name: label })).toBeInTheDocument()
     }
     for (const group of ['People', 'Work', 'Library', 'Account']) expect(sheet.getByText(group)).toBeInTheDocument()
     expect(sheet.getByRole('button', { name: /switch tutoring account/i })).toBeInTheDocument()
     expect(sheet.getByRole('button', { name: /Chidi Okafor/ })).toBeInTheDocument()
-    expect(sheet.queryByText(/Lessons|Recordings|Team/)).toBeNull()
+    expect(sheet.queryByText(/Lessons|Recordings/)).toBeNull()
   })
 
   it('hides Help guide when there is no help site', () => {

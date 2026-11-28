@@ -80,7 +80,7 @@ export function StudentFields({ values, errors, onChange, courses, showCourse, s
 }
 
 /** A searchable timezone box (a list of zones to type into) with a clear button. Takes the id and aria props Field passes. */
-function TimezoneInput({ value, onChange, id, ...aria }: { value: string; onChange: (value: string) => void; id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }) {
+export function TimezoneInput({ value, onChange, id, ...aria }: { value: string; onChange: (value: string) => void; id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }) {
   const listId = useId()
   const zones = allTimezones()
   return (
