@@ -47,3 +47,29 @@ The room already asks "Leave class?" on Back. When the tools sheet is open, Back
 ## Update (step 5, part 4)
 
 `LessonToolsHost.tsx` is gone. The tools are `LessonTools.tsx` with state in `useLessonTools.ts`, rendered by `ClassroomEntry.tsx`. Admins (Lead and Watch) now get the tools slot using `admin_mode` and `viewer` from the classroom state API. See `pr-summary.md` part 4 for the gaps.
+
+## Update (step 5, parts 5 and 6)
+
+### Watch and Last lesson
+
+The owner confirmed both are in scope. They are visible and not behind a flag. Server code from 13743bc and 668d7c1 is unchanged. Watch is offered in `AdminJoinDialog.tsx` only while the tutor is in the lesson; a Watch admin gets read-only Lesson tools and a PlugNMeet token without moderator rights (`adminIsWatching` in `api/src/routes/live-classes.ts`). Last lesson is a panel in `LessonTools.tsx` backed by `GET /lesson-classroom/:id/last-lesson`.
+
+### Dashboard, lessons and recordings
+
+- Two older tests still expected Recordings to be hidden from the sidebar (`dashboard-navigation.test.ts`, `shell-frame.test.tsx`). Recordings ships in this step, so the tests now check it is linked under Library.
+- The Recordings list error now says "You're offline. Reconnect to see your recordings." when offline (`recordings-view.tsx`, `recordings-client.tsx` use `useOnline`). Live lessons, the expanded row, the Session tab and the student card already did this.
+- Phone cards on Recordings have no Length column, so a running lesson showed a lone "-" in the recording slot. It now says "In progress", matching the desktop Length column (17 REC-01).
+- The Live lessons title link was 24 px tall; it is now a 44 px target with the title still truncating.
+- `GET /recordings/lessons/:id` returns `started_at` and `ended_at` for the Session tab line.
+- Carry-over from #88 was already in 99c0f42: `MIN_BLOCK_PX = 44` in `calendar-model.ts`, and no floating New lesson button over Agenda (tests in `calendar-views.test.tsx`).
+
+### Evidence
+
+- New design previews: `recordings` (14 states), `live` (6), `lessons` lp-05* and lp-02-session* (9), `dashboard` `data=classroom`, `student` sa-05-rec* (7). Each has a render test.
+- `checks.log` in `docs/design/screenshots/05-classroom/`: no horizontal overflow in 321 images. Small targets left are explained in that folder's README. All predate this step or sit inside 44 px labels.
+- React error 418 (hydration) appears on four preview pages where a classroom dialog is open on first render. It is a preview artefact: the `Dialog` mounts on the client, and in the app these dialogs only open after load. Earlier steps' dialog previews log the same.
+- Bobbin images in `compare/` were checked by eye for email addresses; none are visible, so no masks were needed.
+
+### Migrations
+
+`20261211090000_classroom_model.sql`, `20261212090000_lesson_remind.sql` and `20261213090000_lesson_link_shared.sql` are additive, have a rollback plan in the header, and do not call `update_modified_column()` or other early-only helpers (DEV-DB-018). SQL harness `--all`: 123 migrations applied, 30 files pass.
