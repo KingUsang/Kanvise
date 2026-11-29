@@ -47,11 +47,54 @@ describe('Edit student (STU-07)', () => {
     expect((await screen.findByText("We couldn't save these changes. Try again.")).closest('[role="alert"]')).not.toBeNull()
   })
 
-  it('locks the address of every student who has one and has not joined, with the same words', () => {
-    render(<EditStudentDialog open student={student({ status: 'invited' })} onClose={vi.fn()} onSaved={vi.fn()} />)
-    expect(screen.getByLabelText('Email (optional)')).toBeDisabled()
-    expect(screen.getByText('To use a different email, remove Casey and add them again.')).toBeInTheDocument()
-    expect(screen.queryByText(/We'll email Casey/)).not.toBeInTheDocument()
+  describe('correcting the email of a student who has not joined', () => {
+    const LINE = "We'll send Casey a new invite at this address. The link we sent before stops working."
+    const invitedOn = '2026-11-20T10:00:00Z'
+
+    it('keeps the email editable and no longer tells the account to remove and add again', () => {
+      const { container } = render(<EditStudentDialog open student={student({ status: 'invited', invited_at: invitedOn })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      expect(screen.getByLabelText('Email (optional)')).not.toBeDisabled()
+      expect(screen.getByLabelText('Email (optional)')).toHaveValue('casey@example.com')
+      expect(container.ownerDocument.body.textContent).not.toMatch(/remove Casey|add them again|use a different email/i)
+      expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+    })
+
+    it('says a new invite follows, and the old link stops, once the address is changed after an invite was sent', () => {
+      render(<EditStudentDialog open student={student({ status: 'invited', invited_at: invitedOn })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'casey.davis@example.com' } })
+      expect(screen.getByText(LINE)).toBeInTheDocument()
+      // The same words for everyone: nothing about who the person is elsewhere.
+      expect(document.body.textContent).not.toMatch(/another account|already use|belongs to|elsewhere|sign-in/i)
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'Casey@Example.com ' } })
+      expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: '' } })
+      expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+    })
+
+    it('says nothing about a new invite when none had been sent', () => {
+      render(<EditStudentDialog open student={student({ status: 'invited', invited_at: null })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'casey.davis@example.com' } })
+      expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+      expect(screen.queryByText(/new invite/)).not.toBeInTheDocument()
+    })
+
+    it('sends the new address and hands the saved student, which may have a new id, to the page', async () => {
+      mocks.updateStudent.mockResolvedValue({ data: student({ id: 's-9', email: 'casey.davis@example.com' }), invited: true })
+      const onSaved = vi.fn()
+      render(<EditStudentDialog open student={student({ status: 'invited', invited_at: invitedOn })} onClose={vi.fn()} onSaved={onSaved} />)
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'casey.davis@example.com' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+      await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 's-9', email: 'casey.davis@example.com' }), true))
+      expect(mocks.updateStudent).toHaveBeenCalledWith('s-1', expect.objectContaining({ email: 'casey.davis@example.com' }))
+    })
+
+    it('shows the same plain error when an address is refused', async () => {
+      mocks.updateStudent.mockRejectedValue(new ApiRequestError(503, "We couldn't save these changes. Try again.", { code: 'STUDENT_UPDATE_FAILED' }))
+      render(<EditStudentDialog open student={student({ status: 'invited', invited_at: invitedOn })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'casey.davis@example.com' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+      expect((await screen.findByText("We couldn't save these changes. Try again.")).closest('[role="alert"]')).not.toBeNull()
+    })
   })
 
   it('shows the invite line when an email is added to a student who had none', () => {
@@ -61,14 +104,73 @@ describe('Edit student (STU-07)', () => {
     expect(screen.getByText("We'll email Alex an invite to set a password and sign in. Lesson emails reach them once they accept.")).toBeInTheDocument()
   })
 
-  it('does not let a joined student email be changed from here', async () => {
-    render(<EditStudentDialog open student={student({ status: 'joined' })} onClose={vi.fn()} onSaved={vi.fn()} />)
-    expect(screen.getByLabelText('Email (optional)')).toBeDisabled()
-    expect(screen.getByText('Casey signs in with this email. They can change it in their own settings.')).toBeInTheDocument()
-    mocks.updateStudent.mockResolvedValue({ data: student(), invited: false })
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(mocks.updateStudent).toHaveBeenCalled())
-    expect(mocks.updateStudent.mock.calls[0][1]).not.toHaveProperty('email')
+  describe('a joined student keeps their own details', () => {
+    const NOTE = "Casey keeps these details up to date on their own Me page, so you can't change them here."
+    const joinedStudent = (over: Partial<StudentDetail> = {}) => student({ status: 'joined', phone: '+442071234567', ...over })
+
+    it('shows the calm note, the current values read-only and only a Close button', () => {
+      const onClose = vi.fn()
+      const { container } = render(<EditStudentDialog open student={joinedStudent()} onClose={onClose} onSaved={vi.fn()} />)
+      const note = screen.getByText(NOTE)
+      expect(note.closest('[role="alert"]')).toBeNull()
+      for (const label of ['First name (optional)', 'Last name (optional)', 'Email (optional)', 'Phone (optional)', 'Timezone']) {
+        expect(screen.getByLabelText(label)).toBeDisabled()
+      }
+      expect(screen.getByLabelText('First name (optional)')).toHaveValue('Casey')
+      expect(screen.getByLabelText('Last name (optional)')).toHaveValue('Davis')
+      expect(screen.getByLabelText('Email (optional)')).toHaveValue('casey@example.com')
+      expect(screen.getByLabelText('Phone (optional)')).toHaveValue('+442071234567')
+      expect(screen.getByLabelText('Timezone')).toHaveValue('Europe/London')
+      expect(screen.queryByRole('button', { name: 'Clear timezone' })).not.toBeInTheDocument()
+      expect(screen.getByText('Casey signs in with this email. They can change it in their own settings.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Save changes/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
+      // The header cross is also named Close; the footer has the one button with the word on it.
+      const footer = screen.getAllByRole('button').filter((button) => button.textContent === 'Close')
+      expect(footer).toHaveLength(1)
+      expect(screen.getAllByRole('button').filter((button) => button.textContent?.trim()).map((button) => button.textContent)).toEqual(['Close'])
+      fireEvent.click(footer[0])
+      expect(onClose).toHaveBeenCalled()
+      expect(mocks.updateStudent).not.toHaveBeenCalled()
+      expect(container.ownerDocument.body.textContent).not.toMatch(/another account|other account|already use|elsewhere/i)
+    })
+
+    it('does not save when Enter is pressed in the form', () => {
+      render(<EditStudentDialog open student={joinedStudent()} onClose={vi.fn()} onSaved={vi.fn()} />)
+      fireEvent.submit(screen.getByLabelText('Phone (optional)').closest('form') as HTMLFormElement)
+      expect(mocks.updateStudent).not.toHaveBeenCalled()
+    })
+
+    it('says "This student" when there is no first name', () => {
+      render(<EditStudentDialog open student={joinedStudent({ first_name: '' })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      expect(screen.getByText("This student keeps these details up to date on their own Me page, so you can't change them here.")).toBeInTheDocument()
+    })
+
+    it('shows the note for every joined student with the same words', () => {
+      const first = render(<EditStudentDialog open student={joinedStudent()} onClose={vi.fn()} onSaved={vi.fn()} />)
+      const text = first.container.ownerDocument.body.textContent
+      cleanup()
+      const second = render(<EditStudentDialog open student={joinedStudent({ id: 's-2' })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      expect(second.container.ownerDocument.body.textContent).toBe(text)
+    })
+
+    it('shows the answer in the error box if a student joined after the page was loaded', async () => {
+      mocks.updateStudent.mockRejectedValue(new ApiRequestError(409, "Casey keeps these details up to date on their own Me page, so they can't be changed here.", { code: 'STUDENT_DETAILS_LOCKED' }))
+      render(<EditStudentDialog open student={student({ status: 'invited', email: null })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Phone (optional)'), { target: { value: '+442071234567' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+      expect((await screen.findByText("Casey keeps these details up to date on their own Me page, so they can't be changed here.")).closest('[role="alert"]')).not.toBeNull()
+    })
+  })
+
+  it('keeps the fields editable, with no joined note, for a student who has not joined', () => {
+    render(<EditStudentDialog open student={student({ status: 'invited' })} onClose={vi.fn()} onSaved={vi.fn()} />)
+    for (const label of ['First name (optional)', 'Last name (optional)', 'Phone (optional)', 'Timezone']) {
+      expect(screen.getByLabelText(label)).not.toBeDisabled()
+    }
+    expect(screen.queryByText(/on their own Me page/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button').filter((button) => button.textContent === 'Close')).toHaveLength(0)
   })
 
   it('checks the details and shows a duplicate clearly', async () => {

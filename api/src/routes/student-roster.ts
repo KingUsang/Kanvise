@@ -9,7 +9,7 @@ import {
 } from '../middleware/auth'
 import { createAccountInvitation, holdStudentInvitation, isHeldInvitation } from '../lib/account-invitations'
 import { syncSignInHint } from '../lib/account-hint'
-import { attachStudentsToCourse, detachStudentFromCourse, loadWaitingCourseLinks, productCourseName, studentIdsOnCourse } from '../lib/course-links'
+import { attachStudentsToCourse, detachStudentFromCourse, loadWaitingCourseLinks, productCourseName, productCoursesById, studentIdsOnCourse } from '../lib/course-links'
 import { loadWaitingInvitations } from '../lib/waiting-students'
 import { sendStudentInvitation } from '../emails/send-student-invitation'
 import { tutorStudentIds, tutorTeaching, type SearchCaller } from '../lib/global-search'
@@ -791,7 +791,26 @@ const editBodySchema = z.object({
 })
 
 // PATCH /student-roster/:id: Edit student (STU-07) and the goal (STU-05).
-// A signed-in student's email is theirs to change, so it is left alone.
+// A student who has joined keeps their name, email, phone and timezone on
+// their own Me page. Their profile is shared by every account they belong to,
+// so no account edits it, and the answer never depends on whether the person
+// has other accounts.
+function detailsLockedResponse(c: any, person: Person) {
+  return c.json({
+    error: `${person.first_name || 'This student'} keeps these details up to date on their own Me page, so they can't be changed here.`,
+    code: 'STUDENT_DETAILS_LOCKED',
+  }, 409)
+}
+
+function lockedDetailsChange(person: Person, input: StudentInput) {
+  // The stored values go through the same cleaning as the typed ones, so a
+  // value the dialog sends back unchanged is never read as a change.
+  const stored = normaliseStudentInput({
+    first_name: person.first_name, last_name: person.last_name, email: person.email, phone: person.phone, timezone: person.timezone,
+  })
+  return (['first_name', 'last_name', 'email', 'phone', 'timezone'] as const).some((key) => input[key] !== stored[key])
+}
+
 studentRosterRouter.patch('/:id', adminOnly, async (c) => {
   const parsed = editBodySchema.safeParse(await c.req.json().catch(() => null))
   if (!parsed.success) return c.json({ error: 'Check the student details', code: 'VALIDATION_ERROR' }, 400)
@@ -802,32 +821,42 @@ studentRosterRouter.patch('/:id', adminOnly, async (c) => {
     const body = parsed.data as Record<string, unknown>
     const touchesProfile = ['first_name', 'last_name', 'email', 'phone', 'timezone'].some((key) => key in body)
     const account = c.get('account') as AccountContext
+    const joined = person.onboarding_status === 'active' && !person.waiting
     let invited = false
-    if (touchesProfile) {
-      const input = normaliseStudentInput({
-        first_name: 'first_name' in body ? body.first_name : person.first_name,
-        last_name: 'last_name' in body ? body.last_name : person.last_name,
-        email: 'email' in body ? body.email : person.email,
-        phone: 'phone' in body ? body.phone : person.phone,
-        timezone: 'timezone' in body ? body.timezone : person.timezone,
-      })
+    // Set when the address was corrected on a new row (see changeEmail).
+    let replacement: Person | null = null
+    const input = normaliseStudentInput({
+      first_name: 'first_name' in body ? body.first_name : person.first_name,
+      last_name: 'last_name' in body ? body.last_name : person.last_name,
+      email: 'email' in body ? body.email : person.email,
+      phone: 'phone' in body ? body.phone : person.phone,
+      timezone: 'timezone' in body ? body.timezone : person.timezone,
+    })
+    // First, before any validation or duplicate check, so the answer depends on
+    // nothing but the student having joined. The whole request is refused.
+    if (joined && touchesProfile && lockedDetailsChange(person, input)) return detailsLockedResponse(c, person)
+    // A joined student's profile is never written from here, even with equal values.
+    if (touchesProfile && !joined) {
       const problems = studentProblems(input)
       if (problems.length) return c.json({ error: problems[0].message, code: 'VALIDATION_ERROR', problems }, 400)
       const emailChanged = (input.email || null) !== (person.email?.toLowerCase() || null)
-      if (emailChanged && person.onboarding_status === 'active') {
-        return c.json({ error: `${person.first_name || 'This student'} signs in with this email and changes it in their own settings.`, code: 'EMAIL_LOCKED' }, 409)
-      }
-      // The same answer for every student who has an address and has not joined
-      // yet, so the reply never depends on who the person is elsewhere.
-      if (emailChanged && person.email) {
-        return c.json({ error: 'Remove them and add them again to use a different email.', code: 'VALIDATION_ERROR' }, 400)
+      // A student who was invited needs an address to be invited again. The same
+      // answer for everyone, so it never depends on who the person is elsewhere.
+      if (emailChanged && !input.email) {
+        return c.json({ error: 'Enter an email address, or remove them and add them again without one.', code: 'VALIDATION_ERROR' }, 400)
       }
       if (emailChanged || nameChanged(person, input)) {
         const index = buildDuplicateIndex((await loadPeople(account.id, null)).filter((other) => other.id !== person.id))
         const duplicateOf = index.find(input)
         if (duplicateOf) return c.json({ error: `${fullName(input)} is already a student`, code: 'DUPLICATE_STUDENT', details: { student_id: duplicateOf, name: fullName(input) } }, 409)
       }
-      if (person.waiting) {
+      if (emailChanged) {
+        // In place or replaced, the answer has the same status and shape.
+        const changed = await changeEmail(c, person, input)
+        if ('error' in changed) return changed.error
+        replacement = changed.replacement
+        invited = changed.invited
+      } else if (person.waiting) {
         // Only what this account typed into its own invitation changes.
         await saveWaitingDetails(account.id, person.id, input)
       } else if (person.school_id === account.id) {
@@ -835,28 +864,17 @@ studentRosterRouter.patch('/:id', adminOnly, async (c) => {
           first_name: input.first_name, last_name: input.last_name, email: input.email, phone: input.phone, timezone: input.timezone,
           updated_at: new Date().toISOString(),
         }).eq('id', person.id)
-        if (error) {
-          if ((error as any).code === '23505') return c.json({ error: "That email doesn't look right.", code: 'EMAIL_IN_USE' }, 409)
-          throw error
-        }
-        if (emailChanged && input.email) {
-          const ctx = await invitationContext(c, true)
-          if ('error' in ctx) return ctx.error
-          try {
-            await sendInvitation(ctx, { id: person.id, email: input.email, first_name: input.first_name, last_name: input.last_name, phone: input.phone, timezone: input.timezone }, null)
-            invited = true
-          } catch (inviteError) {
-            console.error('[student-roster] edit invitation failed', { message: inviteError instanceof Error ? inviteError.message : 'unknown' })
-          }
-        }
+        if (error) throw error
       }
-      // A student whose profile belongs to another account is never written
-      // here: the shared row is theirs. The reply is the same as for any edit.
+      // A student who has not joined and whose profile belongs to another
+      // account is never written here: the shared row is not this account's.
+      // The reply is the same as for any edit. Known limit, see pr-summary.md.
     }
-    if ('goal' in body) await saveDetails(account.id, person.id, { goal: parsed.data.goal || null })
+    const target = replacement || person
+    if ('goal' in body) await saveDetails(account.id, target.id, { goal: parsed.data.goal || null })
     // A waiting person's profile is never read for this account's pages.
-    const [fresh] = person.waiting ? await loadWaiting(account.id, [person.id], new Set()) : await loadPeople(account.id, [person.id])
-    return c.json({ data: await studentPayload(c, fresh || person), invited })
+    const [fresh] = replacement ? [replacement] : person.waiting ? await loadWaiting(account.id, [person.id], new Set()) : await loadPeople(account.id, [person.id])
+    return c.json({ data: await studentPayload(c, fresh || target), invited })
   } catch (error) {
     console.error('[student-roster] edit failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
     return c.json({ error: "We couldn't save these changes. Try again.", code: 'STUDENT_UPDATE_FAILED' }, 503)
@@ -880,6 +898,149 @@ async function saveWaitingDetails(accountId: string, studentId: string, input: S
 
 function nameChanged(person: Person, input: StudentInput) {
   return (person.first_name || '') !== input.first_name || (person.last_name || '') !== input.last_name
+}
+
+/**
+ * A student who is listed for this account, as the student page finds them for
+ * an admin: someone invited here who has not accepted (built from the invitation
+ * alone), a profile this account owns, or an active learner here. The profile of
+ * a person who is not listed is never returned.
+ */
+async function personInAccount(accountId: string, id: string): Promise<Person | null> {
+  const [waiting] = await loadWaiting(accountId, [id], new Set())
+  if (waiting) return waiting
+  const [person] = await loadPeople(accountId, [id])
+  if (!person) return null
+  if (person.school_id !== accountId) {
+    const membership = rethrow(await supabase.from('account_memberships').select('id')
+      .eq('school_id', accountId).eq('person_id', id).eq('role', 'learner').eq('status', 'active').maybeSingle())
+    if (!membership) return null
+  }
+  return person
+}
+
+// Whether a profile other than this one already uses the address. A like match
+// with the wildcards escaped, then an exact check, so "a_b@x.com" never matches "axb@x.com".
+async function addressUsedElsewhere(email: string, exceptId: string) {
+  const rows = (rethrow(await supabase.from('user_profiles').select('id, email')
+    .ilike('email', email.replace(/[\\%_]/g, '\\$&')).neq('id', exceptId).limit(5)) as Array<{ id: string; email: string | null }> | null) || []
+  return rows.some((row) => row.id !== exceptId && row.email?.toLowerCase() === email)
+}
+
+// The old link must stop working, whatever address it went to.
+async function revokePendingInvitations(accountId: string, studentId: string) {
+  const { error } = await db.from('account_invitations').update({ status: 'revoked', updated_at: new Date().toISOString() })
+    .eq('school_id', accountId).eq('role', 'student').eq('student_profile_id', studentId).eq('status', 'pending')
+  if (error) throw error
+}
+
+/**
+ * Put a student on a product course. The database function waits a student who can
+ * still accept an invitation as a pending target and enrols anyone else. Safe to repeat.
+ */
+async function putOnCourse(accountId: string, actorId: string, person: Pick<Person, 'id'>, courseId: string) {
+  const attached = await attachStudentsToCourse(accountId, actorId, courseId, [person.id])
+  if (attached.skipped > 0) throw new Error('The student could not be put on the course')
+}
+
+/**
+ * Take a student out of this account (STU-09). Their data stays. A person who is
+ * only waiting for this account has its invitation withdrawn and nothing else.
+ */
+async function retireStudent(accountId: string, person: Person) {
+  if (person.waiting) {
+    // Not a member here yet: withdraw this account's invitation and waiting courses.
+    // The person's profile and their other accounts are left alone.
+    const { data, error } = await db.rpc('cancel_student_invitation', { p_school_id: accountId, p_student_id: person.id })
+    if (error || !data?.found) throw error || new Error('Invitation not found')
+    return
+  }
+  const { data, error } = await db.rpc('remove_user_from_school', { p_target_user_id: person.id, p_school_id: accountId })
+  if (error) throw error
+  if (data?.found) await syncSignInHint('student-roster', data.supabase_auth_id, data.remaining_school_id ?? null)
+  if (!data?.found) {
+    // A person who joined from another account has no profile link to this
+    // one; revoke their membership here instead.
+    const revoked = await supabase.from('student_centre_memberships')
+      .update({ status: 'revoked', revoked_at: new Date().toISOString() })
+      .eq('student_id', person.id).eq('school_id', accountId).eq('status', 'active')
+    if (revoked.error) throw revoked.error
+  }
+}
+
+/**
+ * Correct the email of a student who has not joined (STU-07). The reply never
+ * depends on whether the new address belongs to someone who already uses Kanvise.
+ *
+ * In place: the profile is this account's and nobody else uses the address. The
+ * row keeps its id, the old links are revoked, and a new invitation goes to the
+ * new address when one had been sent before (or the student had no address yet).
+ *
+ * Replaced: the student is waiting on this account's invitation, or the address
+ * is someone else's. The student is added again for the new address through the
+ * add flow, keeping the courses, notes, goal and consent, and the old row is
+ * retired last. The id changes; the web follows it. Steps are ordered so a
+ * failure leaves the old row in place and a retry is safe. Records outside
+ * courses, notes, goal and consent stay with the old row (see pr-summary.md).
+ */
+async function changeEmail(c: any, person: Person, input: StudentInput): Promise<{ replacement: Person | null; invited: boolean } | { error: Response }> {
+  const account = c.get('account') as AccountContext
+  const actorId = (c.get('user') as { id: string }).id
+  const email = input.email as string
+  // A held record was never emailed and a student never invited has nothing to
+  // redo. A student with no address yet is invited, as when they were added.
+  const wasSent = (await loadInvitedAt(account.id, [person.id])).has(person.id)
+  const invite = wasSent || !person.email
+  const ctx = await invitationContext(c, invite)
+  if ('error' in ctx) return ctx
+
+  if (!person.waiting && person.school_id === account.id && !(await addressUsedElsewhere(email, person.id))) {
+    await revokePendingInvitations(account.id, person.id)
+    const { error } = await supabase.from('user_profiles').update({
+      first_name: input.first_name, last_name: input.last_name, email, phone: input.phone, timezone: input.timezone,
+      updated_at: new Date().toISOString(),
+    }).eq('id', person.id)
+    if (!error) {
+      let invited = false
+      if (invite) {
+        try {
+          await sendInvitation(ctx, { id: person.id, email, first_name: input.first_name, last_name: input.last_name, phone: input.phone, timezone: input.timezone }, null)
+          invited = true
+        } catch (inviteError) {
+          console.error('[student-roster] edit invitation failed', { message: inviteError instanceof Error ? inviteError.message : 'unknown' })
+        }
+      }
+      return { replacement: null, invited }
+    }
+    // Someone took the address after the check: replace instead.
+    if ((error as any).code !== '23505') throw error
+  }
+
+  const links = await loadCourseLinks(account.id, [person.id])
+  const linked = (links.courses.get(person.id) || []).map((course) => course.id)
+  const courses = await productCoursesById(account.id, linked)
+  const [first, ...rest] = courses
+  const created = await createStudent(ctx, input, { courseId: first?.id ?? null, courseName: first?.name ?? null, invite })
+  const replacement = await personInAccount(account.id, created.id)
+  if (!replacement || replacement.id === person.id) throw new Error('The corrected student is not listed')
+  for (const course of rest) await putOnCourse(account.id, actorId, replacement, course.id)
+  await moveAccountRecords(account.id, person.id, replacement.id)
+  await retireStudent(account.id, person)
+  return { replacement, invited: created.invited }
+}
+
+// Notes, goal and recording consent are this account's records about the
+// student. They follow the student to the new row. A row the new student
+// already has here (they were a student here before) is kept as it is.
+async function moveAccountRecords(accountId: string, fromId: string, toId: string) {
+  const notes = await db.from('student_notes').update({ student_id: toId, updated_at: new Date().toISOString() }).eq('school_id', accountId).eq('student_id', fromId)
+  if (notes.error) throw notes.error
+  const [old, existing] = [await loadDetails(accountId, [fromId]), await loadDetails(accountId, [toId])]
+  if (!old.has(fromId)) return
+  const moved = existing.has(toId)
+    ? await db.from('student_details').delete().eq('school_id', accountId).eq('student_id', fromId)
+    : await db.from('student_details').update({ student_id: toId, updated_at: new Date().toISOString() }).eq('school_id', accountId).eq('student_id', fromId)
+  if (moved.error) throw moved.error
 }
 
 // PUT /student-roster/:id/recording-consent: Record or Withdraw consent (STU-05).
@@ -945,24 +1106,7 @@ studentRosterRouter.delete('/:id', adminOnly, async (c) => {
     const found = await findStudent(c, c.req.param('id') as string)
     if ('error' in found) return found.error
     const account = c.get('account') as AccountContext
-    if (found.person.waiting) {
-      // Not a member here yet: withdraw this account's invitation and waiting courses.
-      // The person's profile and their other accounts are left alone.
-      const { data, error } = await db.rpc('cancel_student_invitation', { p_school_id: account.id, p_student_id: found.person.id })
-      if (error || !data?.found) throw error || new Error('Invitation not found')
-      return c.json({ message: 'Student removed' })
-    }
-    const { data, error } = await db.rpc('remove_user_from_school', { p_target_user_id: found.person.id, p_school_id: account.id })
-    if (error) throw error
-    if (data?.found) await syncSignInHint('student-roster', data.supabase_auth_id, data.remaining_school_id ?? null)
-    if (!data?.found) {
-      // A person who joined from another account has no profile link to this
-      // one; revoke their membership here instead.
-      const revoked = await supabase.from('student_centre_memberships')
-        .update({ status: 'revoked', revoked_at: new Date().toISOString() })
-        .eq('student_id', found.person.id).eq('school_id', account.id).eq('status', 'active')
-      if (revoked.error) throw revoked.error
-    }
+    await retireStudent(account.id, found.person)
     return c.json({ message: 'Student removed' })
   } catch (error) {
     console.error('[student-roster] remove failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
@@ -983,8 +1127,7 @@ studentRosterRouter.post('/:id/courses', adminOnly, async (c) => {
     const courseName = await productCourseName(account.id, parsed.data.course_id)
     if (!courseName) return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
     try {
-      const attached = await attachStudentsToCourse(account.id, c.get('user').id, parsed.data.course_id, [person.id])
-      if (attached.skipped > 0) throw new Error('The student could not be put on the course')
+      await putOnCourse(account.id, c.get('user').id, person, parsed.data.course_id)
     } catch (error) {
       if (String((error as any)?.message) === 'COURSE_NOT_AVAILABLE') return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
       throw error

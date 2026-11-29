@@ -16,7 +16,7 @@ export function studentStatus(person: { email: string | null; onboarding_status:
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // A country code, then 6 to 14 more digits (E.164 allows 15 in total).
-const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/
+export const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/
 
 export const STUDENT_MESSAGES = {
   name: 'Add a first or last name.',

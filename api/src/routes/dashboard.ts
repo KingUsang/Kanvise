@@ -676,6 +676,7 @@ dashboardRouter.get("/student/progress", async (c) => {
               .select("live_class_id")
               .eq("school_id", user.school_id)
               .eq("student_id", user.id)
+              .is("student_anonymised_at", null)
               .in("live_class_id", classIds)
           : Promise.resolve({ data: [], error: null }),
         loadStandaloneMockProgress(),

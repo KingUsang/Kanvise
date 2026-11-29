@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/design-preview/settings', useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }))
@@ -36,6 +36,24 @@ describe('Settings design preview', () => {
       expect(screen.queryAllByText(expected).length + screen.queryAllByLabelText(expected).length).toBeGreaterThan(0)
     })
   }
+
+  it.each(['admin', 'independent'] as const)('shows the delete dialog for the %s with counts, the same copy for everyone and no block', async (role) => {
+    render(<SettingsPreview role={role} state="cfg-d-delete-typed" />)
+    const dialog = await screen.findByRole('dialog', { name: "Delete Casey's data" })
+    expect(await within(dialog).findByText('4 notes · 2 courses · 12 homework · 3 quizzes')).toBeInTheDocument()
+    expect(within(dialog).getByText(/Casey is removed from your students, and everything your account holds about them is deleted/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Casey's name, contact details and sign-in are deleted as well once nothing else in Kanvise depends on them\./)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Delete data' })).toBeEnabled()
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    expect(dialog.textContent).not.toMatch(/can't be deleted from here|another account|other account|Remove them from your students instead/i)
+  })
+
+  it('keeps Delete data off in cfg-d-delete until the name is typed', async () => {
+    render(<SettingsPreview role="admin" state="cfg-d-delete" />)
+    const dialog = await screen.findByRole('dialog', { name: "Delete Casey's data" })
+    await within(dialog).findByText('4 notes · 2 courses · 12 homework · 3 quizzes')
+    expect(within(dialog).getByRole('button', { name: 'Delete data' })).toBeDisabled()
+  })
 
   it('gives an independent tutor the same General fields as an agency admin', () => {
     const labels = (role: 'admin' | 'independent') => {

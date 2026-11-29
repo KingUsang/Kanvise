@@ -26,7 +26,7 @@ function one(value: string | string[] | undefined) {
  * SA-08 course: sa-08-plan, sa-08-plan-empty, sa-08-resources, sa-08-resources-empty, sa-08-loading, sa-08-error,
  * sa-08-offline-error, sa-08-not-found;
  * SA-09 notifications: sa-09-list, sa-09-empty, sa-09-loading, sa-09-error;
- * SA-10 Me: sa-10-me, sa-10-me-tutors (several tutors, D-05), sa-10-me-install, sa-10-me-iphone,
+ * SA-10 Me: sa-10-me (with a phone number), sa-10-me-phone (no phone number yet), sa-10-me-tutors (several tutors, D-05), sa-10-me-install, sa-10-me-iphone,
  * sa-10-me-device-on, sa-10-me-device-blocked.
  * SA-02a (students without an email) has no screen of its own: they have no account, so nothing is shown.
  */

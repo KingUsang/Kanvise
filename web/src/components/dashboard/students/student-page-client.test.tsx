@@ -7,7 +7,7 @@ import type { StudentDetail } from '@/lib/students-api'
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   fetchStudent: vi.fn(), fetchNotes: vi.fn(), fetchCourseOptions: vi.fn(),
-  setRecordingConsent: vi.fn(), removeStudent: vi.fn(), resendInvite: vi.fn(), setRecordingAccess: vi.fn(),
+  updateStudent: vi.fn(), setRecordingConsent: vi.fn(), removeStudent: vi.fn(), resendInvite: vi.fn(), setRecordingAccess: vi.fn(),
   success: vi.fn(), info: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace, push: vi.fn() }), usePathname: () => '/dashboard/students/s-1' }))
@@ -16,7 +16,7 @@ vi.mock('@/lib/toast', () => ({ toast: { success: mocks.success, info: mocks.inf
 vi.mock('@/lib/students-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/students-api')>()),
   fetchStudent: mocks.fetchStudent, fetchNotes: mocks.fetchNotes, fetchCourseOptions: mocks.fetchCourseOptions,
-  setRecordingConsent: mocks.setRecordingConsent, removeStudent: mocks.removeStudent, resendInvite: mocks.resendInvite, setRecordingAccess: mocks.setRecordingAccess,
+  updateStudent: mocks.updateStudent, setRecordingConsent: mocks.setRecordingConsent, removeStudent: mocks.removeStudent, resendInvite: mocks.resendInvite, setRecordingAccess: mocks.setRecordingAccess,
 }))
 
 import { StudentPageClient } from './student-page-client'
@@ -72,6 +72,36 @@ describe('Student page flows', () => {
     await waitFor(() => expect(mocks.removeStudent).toHaveBeenCalledWith('s-1'))
     expect(mocks.success).toHaveBeenCalledWith('Casey Davis removed.')
     expect(mocks.replace).toHaveBeenCalledWith('/dashboard/students')
+  })
+
+  describe('correcting the email', () => {
+    async function correct(next: StudentDetail, invited: boolean) {
+      mocks.updateStudent.mockResolvedValue({ data: next, invited })
+      renderPage()
+      await screen.findByRole('heading', { level: 1, name: 'Casey Davis' })
+      fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+      fireEvent.change(await screen.findByLabelText('Email (optional)'), { target: { value: next.email as string } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+      await waitFor(() => expect(mocks.updateStudent).toHaveBeenCalledWith('s-1', expect.objectContaining({ email: next.email })))
+    }
+
+    it('stays on the page when the student keeps the same id, and says an invite went out', async () => {
+      await correct(student({ email: 'casey.davis@example.com' }), true)
+      await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Saved. We emailed Casey an invite.'))
+      expect(mocks.replace).not.toHaveBeenCalled()
+    })
+
+    it('follows the student to the new page when the id changes, with the same toast', async () => {
+      await correct(student({ id: 's-9', email: 'casey.davis@example.com' }), true)
+      await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/dashboard/students/s-9'))
+      expect(mocks.success).toHaveBeenCalledWith('Saved. We emailed Casey an invite.')
+    })
+
+    it('says "Changes saved." and still follows the new id when no invite went out', async () => {
+      await correct(student({ id: 's-9', email: 'casey.davis@example.com' }), false)
+      await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/dashboard/students/s-9'))
+      expect(mocks.success).toHaveBeenCalledWith('Changes saved.')
+    })
   })
 
   it('resends the invitation and names the address in the toast', async () => {

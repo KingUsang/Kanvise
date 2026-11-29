@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/design-preview/people', useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }))
@@ -75,6 +75,47 @@ describe('design preview: people', () => {
   it.each([['tm-02-loading', 'Loading tutors'], ['tm-04-loading', 'Loading tutor'], ['tm-07-loading', 'Loading team']])('shows skeleton rows for %s', (state, name) => {
     render(<PeoplePreview role="admin" state={state} />)
     expect(screen.getByRole('status', { name })).toBeInTheDocument()
+  })
+
+  describe('Edit student states (STU-07)', () => {
+    const dialog = () => screen.getByRole('dialog', { name: 'Edit student' })
+
+    it.each(['admin', 'independent'] as const)('stu-07-edit-joined-locked for the %s: the note, read-only fields and Close only', (role) => {
+      render(<PeoplePreview role={role} state="stu-07-edit-joined-locked" />)
+      const box = within(dialog())
+      expect(box.getByText(/Casey keeps these details up to date on their own Me page, so you can't change them here\./)).toBeInTheDocument()
+      for (const label of ['First name (optional)', 'Last name (optional)', 'Email (optional)', 'Phone (optional)']) expect(box.getByLabelText(label)).toBeDisabled()
+      expect(box.getByLabelText('Email (optional)')).toHaveValue('casey.davis@example.com')
+      // The header cross is also named Close; the footer button is the one with the word on it.
+      expect(box.getAllByRole('button', { name: 'Close' }).filter((button) => button.textContent === 'Close')).toHaveLength(1)
+      expect(box.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
+      expect(box.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+      expect(dialog().textContent).not.toMatch(/another account|other account|elsewhere|already use/i)
+    })
+
+    it.each(['admin', 'independent'] as const)('stu-07-edit-unjoined-email for the %s: an invite was sent, so the new-invite line shows', (role) => {
+      render(<PeoplePreview role={role} state="stu-07-edit-unjoined-email" />)
+      const box = within(dialog())
+      expect(box.getByLabelText('Email (optional)')).toHaveValue('casey.davis@example.org')
+      expect(box.getByLabelText('Email (optional)')).toBeEnabled()
+      expect(box.getByText("We'll send Casey a new invite at this address. The link we sent before stops working.")).toBeInTheDocument()
+      expect(box.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
+    })
+
+    it('stu-07-edit-unjoined-email-no-line: nothing had been sent, so there is no new-invite line', () => {
+      render(<PeoplePreview role="admin" state="stu-07-edit-unjoined-email-no-line" />)
+      const box = within(dialog())
+      expect(box.getByLabelText('Email (optional)')).toHaveValue('casey.davis@example.org')
+      expect(box.queryByText(/new invite at this address/)).not.toBeInTheDocument()
+      expect(box.getByText('Invites and lesson emails go to this address.')).toBeInTheDocument()
+    })
+
+    it('stu-07-edit-add-email: an address added to a student with none keeps its own line', () => {
+      render(<PeoplePreview role="admin" state="stu-07-edit-add-email" />)
+      const box = within(dialog())
+      expect(box.getByText("We'll email Alex an invite to set a password and sign in. Lesson emails reach them once they accept.")).toBeInTheDocument()
+      expect(box.queryByText(/new invite at this address/)).not.toBeInTheDocument()
+    })
   })
 
   it('shows an agency tutor the read-only list, empty state and student page', () => {

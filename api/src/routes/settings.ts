@@ -18,6 +18,7 @@ import {
 } from '../lib/account-settings'
 import { ONBOARDING_DEFAULTS, resolveOnboardingAnswers, type Audience } from '../lib/onboarding'
 import { containsPattern } from '../lib/global-search'
+import { syncSignInHint } from '../lib/account-hint'
 import type { AccountContext, TenantVariables } from '../types'
 
 /*
@@ -222,29 +223,93 @@ const EXPORT_TABLES: Array<{ table: string; column: string; columns?: string }> 
   { table: 'avatar_configs', column: 'user_id' },
 ]
 
-async function homeStudent(accountId: string, studentId: string) {
-  if (!UUID_PATTERN.test(studentId)) return null
-  const { data, error } = await db.from('user_profiles')
-    .select('id, first_name, last_name, email, phone, timezone, created_at')
-    .eq('id', studentId).eq('school_id', accountId).eq('role', 'student').maybeSingle()
-  if (error) throw error
-  return data as { id: string; first_name: string; last_name: string; email: string | null; phone: string | null; timezone: string | null; created_at: string } | null
+type StudentRow = {
+  id: string
+  first_name: string
+  last_name: string
+  email: string | null
+  phone: string | null
+  timezone: string | null
+  created_at: string
+  supabase_auth_id: string | null
+  school_id: string | null
+  role: string | null
 }
 
+/**
+ * A student of this account, found the way erase_student_data finds them: the
+ * person whose home is this account, or anyone with an active or paused
+ * learner membership here. The answer is the same whether or not the person
+ * also belongs to other accounts.
+ */
+async function accountStudent(accountId: string, studentId: string): Promise<StudentRow | null> {
+  if (!UUID_PATTERN.test(studentId)) return null
+  const { data, error } = await db.from('user_profiles')
+    .select('id, first_name, last_name, email, phone, timezone, created_at, supabase_auth_id, school_id, role')
+    .eq('id', studentId).maybeSingle()
+  if (error) throw error
+  const profile = data as StudentRow | null
+  if (!profile) return null
+  if (profile.role === 'student' && profile.school_id === accountId) return profile
+  const { data: memberships, error: membershipError } = await db.from('account_memberships')
+    .select('id').eq('person_id', studentId).eq('school_id', accountId).eq('role', 'learner').in('status', ['active', 'suspended']).limit(1)
+  if (membershipError) throw membershipError
+  return (memberships || []).length > 0 ? profile : null
+}
+
+/** The person's own details as shown in the export. Never the sign-in id or the account pointers. */
+const studentDetails = (row: StudentRow) => ({
+  id: row.id,
+  first_name: row.first_name,
+  last_name: row.last_name,
+  email: row.email,
+  phone: row.phone,
+  timezone: row.timezone,
+  created_at: row.created_at,
+})
+
 const nameOf = (row: { first_name: string; last_name: string }) => `${row.first_name} ${row.last_name}`.trim()
+
+const SEARCH_LIMIT = 8
+// Each membership query is cut at this many rows before the merge sorts by name and keeps eight, so it is kept well above eight.
+// The order below makes the cut the same on every call.
+const MEMBER_QUERY_LIMIT = 200
 
 settingsRouter.get('/data/students', adminOnly, async (c) => {
   const account = c.get('account') as AccountContext
   const term = String(c.req.query('q') || '').trim().replace(/\s+/g, ' ').slice(0, 100)
   if (term.length < 2) return c.json({ data: { students: [] } })
   const pattern = containsPattern(term)
-  const { data, error } = await db.from('user_profiles')
+  // Students whose home is this account, and students who have a learner membership here
+  // (their home may be another account). Each source is limited to this account.
+  const home = db.from('user_profiles')
     .select('id, first_name, last_name, email')
     .eq('school_id', account.id).eq('role', 'student').eq('is_active', true)
     .or(`first_name.ilike.${quoteFilter(pattern)},last_name.ilike.${quoteFilter(pattern)},email.ilike.${quoteFilter(pattern)}`)
-    .order('first_name', { ascending: true }).limit(8)
-  if (error) return unavailable(c, error, 'student_search')
-  return c.json({ data: { students: (data || []).map((row: any) => ({ id: row.id, name: nameOf(row), email: row.email })) } })
+    .order('first_name', { ascending: true }).limit(SEARCH_LIMIT)
+  const members = (column: string) => db.from('account_memberships')
+    .select('person:user_profiles!account_memberships_person_id_fkey!inner(id, first_name, last_name, email)')
+    .eq('school_id', account.id).eq('role', 'learner').in('status', ['active', 'suspended'])
+    .eq('person.is_active', true)
+    .ilike(`person.${column}`, pattern)
+    .order('joined_at', { ascending: false })
+    .order('person_id', { ascending: true })
+    .limit(MEMBER_QUERY_LIMIT)
+  const [homeResult, ...memberResults] = await Promise.all([home, members('first_name'), members('last_name'), members('email')])
+  const failed = [homeResult, ...memberResults].find((result: any) => result.error)
+  if (failed) return unavailable(c, failed.error, 'student_search')
+  const found = new Map<string, { id: string; first_name: string; last_name: string; email: string | null }>()
+  for (const row of (homeResult.data || []) as any[]) found.set(row.id, row)
+  for (const result of memberResults) {
+    for (const row of (result.data || []) as any[]) {
+      const person = Array.isArray(row.person) ? row.person[0] : row.person
+      if (person && !found.has(person.id)) found.set(person.id, person)
+    }
+  }
+  const students = [...found.values()]
+    .sort((left, right) => (left.first_name || '').localeCompare(right.first_name || ''))
+    .slice(0, SEARCH_LIMIT)
+  return c.json({ data: { students: students.map((row) => ({ id: row.id, name: nameOf(row), email: row.email })) } })
 })
 
 /** A value for a PostgREST `or()` filter, quoted so commas and parentheses in typed text stay literal. */
@@ -261,17 +326,13 @@ async function countRows(table: string, column: string, id: string, accountId: s
 settingsRouter.get('/data/students/:id/preview', adminOnly, async (c) => {
   const account = c.get('account') as AccountContext
   try {
-    const student = await homeStudent(account.id, c.req.param('id') as string)
+    const student = await accountStudent(account.id, c.req.param('id') as string)
     if (!student) return c.json({ error: "We couldn't find that student.", code: 'NOT_FOUND' }, 404)
     const counts: Record<string, number> = {}
     for (const entry of STUDENT_TABLES) {
       counts[entry.label] = await countRows(entry.table, entry.column, student.id, account.id)
     }
-    // The same rule erase_student_data applies, so the dialog can say so before anything is typed.
-    const { data: elsewhere, error: elsewhereError } = await db.from('account_memberships')
-      .select('id').eq('person_id', student.id).neq('school_id', account.id).in('status', ['active', 'suspended']).limit(1)
-    if (elsewhereError) throw elsewhereError
-    return c.json({ data: { student: { id: student.id, name: nameOf(student) }, counts, blocked: (elsewhere || []).length > 0 ? 'not_deletable' : null } })
+    return c.json({ data: { student: { id: student.id, name: nameOf(student) }, counts } })
   } catch (error) {
     return unavailable(c, error, 'student_preview')
   }
@@ -281,9 +342,9 @@ settingsRouter.get('/data/students/:id/preview', adminOnly, async (c) => {
 settingsRouter.get('/data/students/:id/export', adminOnly, async (c) => {
   const account = c.get('account') as AccountContext
   try {
-    const student = await homeStudent(account.id, c.req.param('id') as string)
+    const student = await accountStudent(account.id, c.req.param('id') as string)
     if (!student) return c.json({ error: "We couldn't find that student.", code: 'NOT_FOUND' }, 404)
-    const out: Record<string, unknown> = { exported_at: new Date().toISOString(), student }
+    const out: Record<string, unknown> = { exported_at: new Date().toISOString(), student: studentDetails(student) }
     // A table that cannot be read fails the whole export, so a file that looks complete never leaves data out.
     for (const entry of EXPORT_TABLES) {
       const { data, error } = await db.from(entry.table).select(entry.columns || '*').eq(entry.column, student.id).eq('school_id', account.id).limit(5000)
@@ -306,7 +367,7 @@ settingsRouter.post('/data/students/:id/delete', adminOnly, async (c) => {
   if (!parsed.success) return c.json({ error: "Type the student's name to confirm.", code: 'VALIDATION_ERROR' }, 400)
   let student
   try {
-    student = await homeStudent(account.id, c.req.param('id') as string)
+    student = await accountStudent(account.id, c.req.param('id') as string)
   } catch (error) {
     return unavailable(c, error, 'student_delete_lookup')
   }
@@ -319,21 +380,26 @@ settingsRouter.post('/data/students/:id/delete', adminOnly, async (c) => {
     p_student_id: student.id,
     p_deleted_by: c.get('user').id,
   })
-  if (error || !data?.found) return saveFailed(c, error, 'student_delete')
-  if (data.blocked === 'other_accounts') {
-    // Says only that this cannot be done here, never why: the reason is about the person's other accounts.
-    return c.json({ error: `${student.first_name || 'This student'}'s data can't be deleted from here. Remove them from your students instead.`, code: 'STUDENT_NOT_DELETABLE' }, 409)
-  }
+  // A function that answers without counts did not erase anything (for example an older version that refuses), so it is never reported as done.
+  if (error || !data?.found || !data.counts) return saveFailed(c, error, 'student_delete')
   // Topic statuses, their history and proposals are not in erase_student_data's list
   // (the profile is updated, not deleted, so no cascade runs). Idempotent, so a retry is safe.
   const { error: courseError } = await db.rpc('erase_student_course_data', { p_school_id: account.id, p_student_id: student.id })
   if (courseError) return saveFailed(c, courseError, 'student_course_data_delete')
   if (data.supabase_auth_id) {
+    // Nothing else in Kanvise depends on this person, so the sign-in goes too.
     const { error: authError } = await supabase.auth.admin.deleteUser(data.supabase_auth_id)
     if (authError && authError.status !== 404) {
       // The data is already gone; the sign-in is removed by hand if this fails.
       console.error('settings.student_sign_in_delete_failed', { code: authError.code, auth_user_id: data.supabase_auth_id })
     }
+  } else {
+    // The person stays in another account. Their sign-in stays, and its account hint must not
+    // keep pointing at this one. The tutor sees the same answer either way.
+    await syncSignInHint('settings', student.supabase_auth_id, data.remaining_school_id ?? null)
   }
-  return c.json({ data: { deleted: true, counts: data.counts ?? {} } })
+  // The avatar belongs to the shared profile, and an older database function counted it only when the profile was cleared.
+  // Leaving it out keeps every value in the answer the same whether or not the person is in another account.
+  const counts = Object.fromEntries(Object.entries(data.counts as Record<string, number>).filter(([table]) => table !== 'avatar_configs'))
+  return c.json({ data: { deleted: true, counts } })
 })

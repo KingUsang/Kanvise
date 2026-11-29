@@ -241,8 +241,12 @@ default, is the matrix in 18 NTF-01. This section is the student's view.
 
 ## SA-10 · Me
 
-- Profile: photo, name, email, **Timezone** (with current local time). Line:
-  **Lesson times are shown in this timezone.**
+- Profile: photo, name, email, **Phone** (optional, with the line **Your tutor
+  can use it to message you on WhatsApp.**), **Timezone** (with current local
+  time). Line: **Lesson times are shown in this timezone.** The student keeps
+  name, phone and timezone here. Tutors see these details but can't change them
+  once the student has joined (06 STU-07). The email is changed in the
+  student's own sign-in settings.
 - **Password:** change it.
 - **Notifications:** push on/off; email reminders on/off.
 - **Your tutors:** each tutor or agency the student belongs to, for students
