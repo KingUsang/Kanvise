@@ -6,6 +6,7 @@ import { UUID_PATTERN } from '../lib/product-courses'
 import { claimConnection, ensureLessonLink, lessonLinkState, releaseConnection, replaceLessonLink, type LinkRole } from '../lib/lesson-links'
 import { whatsAppUrl, lessonWords } from '../lib/join-links'
 import {
+  adminModeFor,
   classroomFailure,
   decideRecording,
   firstNames,
@@ -17,6 +18,7 @@ import {
   studentState,
   type ClassroomLesson,
 } from '../lib/lesson-classroom'
+import { sendConcern } from '../lib/lesson-concern'
 import { notifyLessonStarted, notifyStudentWaiting } from '../notifications/triggers'
 import { ensurePlugNmeetReady } from '../plugnmeet/classroom-lifecycle'
 import { getPlugNmeetClientConfig } from '../plugnmeet/provider'
@@ -59,14 +61,7 @@ async function reach(c: any): Promise<{ lesson: ClassroomLesson } | { error: Res
   return { lesson }
 }
 
-/** The admin's choice for this lesson (CR-09): Watch never starts or ends it and never counts as the tutor. */
-async function adminMode(lessonId: string, personId: string): Promise<'lead' | 'watch' | null> {
-  const { data, error } = await db.from('lesson_join_links').select('role').eq('lesson_id', lessonId).eq('person_id', personId)
-    .in('role', ['admin_lead', 'admin_watch']).is('revoked_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
-  if (error) throw error
-  if (!data) return null
-  return data.role === 'admin_watch' ? 'watch' : 'lead'
-}
+const adminMode = adminModeFor
 
 const watching = (c: any) => c.json({ error: 'You are watching this lesson. Choose Lead to start or end it.', code: 'WATCH_ONLY' }, 403)
 
@@ -83,7 +78,7 @@ lessonClassroomRouter.get('/:id/state', staff, async (c) => {
     }
     const fresh = (await loadClassroomLesson(lesson.school_id, lesson.id)) as ClassroomLesson
     const mode = accountOf(c).role === 'admin' && lesson.tutor_id !== userOf(c).id ? await adminMode(lesson.id, userOf(c).id) : null
-    return c.json({ data: { ...(await staffState(fresh)), admin_mode: mode } })
+    return c.json({ data: { ...(await staffState(fresh)), admin_mode: mode, viewer: lesson.tutor_id === userOf(c).id ? 'tutor' : 'admin' } })
   } catch (error) {
     return failed(c, error, 'load the classroom')
   }
@@ -149,6 +144,63 @@ lessonClassroomRouter.post('/:id/admin-mode', requireMembershipRole('admin'), as
     return c.json({ data: { mode: parsed.data.mode } })
   } catch (error) {
     return answer(c, error, 'save your choice')
+  }
+})
+
+// GET /lesson-classroom/:id/last-lesson: the previous lesson's summary on this course (07 CR-03 Last lesson).
+// The summary editor (08) does not exist yet, so this reads the published recap text; the sections arrive with 08.
+lessonClassroomRouter.get('/:id/last-lesson', staff, async (c) => {
+  try {
+    const found = await reach(c)
+    if ('error' in found) return found.error
+    const { lesson } = found
+    if (!lesson.course_id) return c.json({ data: { lesson: null, summary: null } })
+    const { data: earlier, error } = await db.from('live_classes').select('id, title, scheduled_at, timezone').eq('school_id', lesson.school_id).eq('course_id', lesson.course_id)
+      .eq('status', 'completed').lt('scheduled_at', lesson.scheduled_at).order('scheduled_at', { ascending: false }).limit(5)
+    if (error) throw error
+    const rows = (earlier || []) as Array<{ id: string; title: string; scheduled_at: string; timezone: string | null }>
+    if (rows.length === 0) return c.json({ data: { lesson: null, summary: null } })
+    const { data: recaps, error: recapError } = await db.from('live_class_recaps').select('live_class_id, published_body').in('live_class_id', rows.map((row) => row.id)).eq('status', 'published')
+    if (recapError) throw recapError
+    const text = new Map<string, string>((recaps || []).filter((row: { published_body: string | null }) => row.published_body).map((row: { live_class_id: string; published_body: string }) => [row.live_class_id, row.published_body]))
+    const withSummary = rows.find((row) => text.has(row.id)) ?? rows[0]
+    return c.json({ data: { lesson: withSummary, summary: text.has(withSummary.id) ? { text: text.get(withSummary.id) } : null } })
+  } catch (error) {
+    return failed(c, error, 'load the last lesson')
+  }
+})
+
+const concernSchema = z.object({ what_happened: z.string().trim().min(1).max(2000), send_to: z.enum(['admins', 'support']) }).strict()
+const recentConcerns = new Map<string, number>()
+const CONCERN_GAP_MS = 20_000
+
+export const resetConcernLimitForTests = () => recentConcerns.clear()
+
+function concernRateLimited(key: string) {
+  const now = Date.now()
+  if ((recentConcerns.get(key) ?? 0) > now - CONCERN_GAP_MS) return true
+  recentConcerns.set(key, now)
+  if (recentConcerns.size > 500) for (const [name, at] of recentConcerns) if (at < now - CONCERN_GAP_MS) recentConcerns.delete(name)
+  return false
+}
+
+// POST /lesson-classroom/:id/concern: Report a concern (CR-13) by a tutor, an admin or a student on the lesson.
+lessonClassroomRouter.post('/:id/concern', requireMembershipRole('admin', 'tutor', 'learner'), async (c) => {
+  const parsed = concernSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Tell us what happened, in 2,000 characters or fewer.', code: 'VALIDATION_ERROR', details: { field: 'what_happened' } }, 400)
+  try {
+    const id = c.req.param('id') as string
+    if (!UUID_PATTERN.test(id)) return notFound(c)
+    const account = accountOf(c)
+    const lesson = await loadClassroomLesson(account.id, id)
+    if (!lesson) return notFound(c)
+    const student = account.role === 'learner'
+    if (student ? !(await loadLessonStudentIds(lesson)).includes(userOf(c).id) : account.role !== 'admin' && lesson.tutor_id !== userOf(c).id) return notFound(c)
+    if (concernRateLimited(`${userOf(c).id}:${id}`)) return c.json({ error: 'Please wait a moment before sending another.', code: 'RATE_LIMITED' }, 429)
+    const sent = await sendConcern({ lesson, reporter: { id: userOf(c).id, role: student ? 'student' : account.role === 'admin' ? 'admin' : 'tutor' }, text: parsed.data.what_happened, sendTo: parsed.data.send_to, reportId: `${id}:${userOf(c).id}:${Date.now()}` })
+    return c.json({ data: sent }, 201)
+  } catch (error) {
+    return failed(c, error, 'send your concern')
   }
 })
 
@@ -291,7 +343,7 @@ publicLessonLinksRouter.get('/:token', async (c) => {
     if ('response' in opened) return opened.response
     const { state, lesson } = opened
     const names = await firstNames([state.person_id as string, lesson.tutor_id])
-    const base = { first_name: names.get(state.person_id as string) ?? null, tutor_first_name: names.get(lesson.tutor_id) ?? null, title: lesson.title, scheduled_at: lesson.scheduled_at, timezone: lesson.timezone }
+    const base = { recording: lesson.recording_decision === 'recorded', first_name: names.get(state.person_id as string) ?? null, tutor_first_name: names.get(lesson.tutor_id) ?? null, title: lesson.title, scheduled_at: lesson.scheduled_at, timezone: lesson.timezone }
     if (state.role !== 'student') return c.json({ data: { ...base, role: state.role, state: 'sign_in' } })
     return c.json({ data: { ...base, role: 'student', ...(await studentState(lesson)) } })
   } catch (error) {
@@ -327,6 +379,23 @@ export async function alertTutorWaiting(lesson: ClassroomLesson, studentId: stri
   const { time } = lessonWords(lesson.scheduled_at, lesson.timezone || 'UTC')
   await notifyStudentWaiting({ id: lesson.id, schoolId: lesson.school_id, tutorId: lesson.tutor_id, studentFirstName: names.get(studentId) || 'A student', time })
 }
+
+// POST /public/lesson-links/:token/concern: Report a concern from a student's personal link (CR-13). Admins of the agency, or support.
+publicLessonLinksRouter.post('/:token/concern', async (c) => {
+  const parsed = concernSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Tell us what happened, in 2,000 characters or fewer.', code: 'VALIDATION_ERROR', details: { field: 'what_happened' } }, 400)
+  try {
+    const opened = await openLink(c)
+    if ('response' in opened) return opened.response
+    const { state, lesson } = opened
+    if (state.role !== 'student') return c.json({ error: 'Sign in to send a concern.', code: 'SIGN_IN_REQUIRED' }, 403)
+    if (concernRateLimited(`${state.person_id}:${lesson.id}`)) return c.json({ error: 'Please wait a moment before sending another.', code: 'RATE_LIMITED' }, 429)
+    const sent = await sendConcern({ lesson, reporter: { id: state.person_id as string, role: 'student' }, text: parsed.data.what_happened, sendTo: parsed.data.send_to, reportId: `${lesson.id}:${state.person_id}:${Date.now()}` })
+    return c.json({ data: sent }, 201)
+  } catch (error) {
+    return failed(c, error, 'send your concern')
+  }
+})
 
 const connectSchema = z.object({ connection_id: z.string().uuid(), replace: z.boolean().optional() }).strict()
 

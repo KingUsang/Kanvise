@@ -17,7 +17,7 @@ import { ensurePlugNmeetReady, isPlugNmeetHealthy } from '../plugnmeet/classroom
 import { createPlugNmeetRoom, getPlugNmeetClientConfig, providerForClass, persistProvider } from '../plugnmeet/provider'
 import { publishClassRecap } from '../jobs/live-class-recording'
 import { recorderFleetReadiness, recordingAdmission } from '../recording/recorder-fleet'
-import { decideRecording } from '../lib/lesson-classroom'
+import { adminModeFor, decideRecording } from '../lib/lesson-classroom'
 import { classShareUrl, encryptClassLinkToken } from '../lib/class-links'
 import { parseOffsetPagination } from '../lib/api-contract'
 import { recordingLifecycle, recordingLifecycleFailure } from '../lib/recording-lifecycle'
@@ -85,6 +85,15 @@ async function requireClassroom(c: any, level: 'view' | 'host' | 'takeover' = 'v
     console.error('[live-classes] class access check failed:', error)
     return { response: c.json({ error: 'We could not confirm your access to this live class. Please try again.', code: 'CLASS_ACCESS_FAILED' }, 500) }
   }
+}
+
+/**
+ * An admin who does not teach the lesson enters as Lead (moderator) or Watch (no moderator rights, 07 CR-09).
+ * Watch is only ever the admin's own recorded choice; any other admin keeps the moderator token they had before.
+ */
+async function adminIsWatching(user: { id: string; role: string }, liveClass: { id: string; tutor_id?: string | null }, isHost: boolean) {
+  if (isHost || user.role !== 'admin') return false
+  try { return (await adminModeFor(liveClass.id, user.id)) === 'watch' } catch { return false }
 }
 
 // A 'starting' claim older than this with no provider confirmation is treated as
@@ -604,6 +613,10 @@ liveClassesRouter.post('/:id/enter', async (c) => {
   if (access.isHost) {
     return c.redirect(`/live-classes/${liveClass.id}/start`, 307)
   }
+  // An admin who chose Lead (CR-09) enters like the tutor: the room opens for them if it is not open yet.
+  if (wantsAdminTakeover && await adminModeFor(liveClass.id, user.id).catch(() => null) === 'lead') {
+    return c.redirect(`/live-classes/${liveClass.id}/start`, 307)
+  }
   if (liveClass.status === 'live') {
     return c.redirect(`/live-classes/${liveClass.id}/join`, 307)
   }
@@ -654,7 +667,7 @@ liveClassesRouter.post('/:id/start', requireRole('tutor', 'admin'), async (c) =>
       const worker = await ensurePlugNmeetReady()
       if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
       try {
-        const config = await getPlugNmeetClientConfig({ roomId: liveClass.provider_room_id || liveClass.id, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : 'Administrator'), isHost: access.isHost, isModerator: access.isHost || user.role === 'admin', schoolId: user.school_id, accessMode: liveClass.access_mode })
+        const config = await getPlugNmeetClientConfig({ roomId: liveClass.provider_room_id || liveClass.id, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : 'Administrator'), isHost: access.isHost, isModerator: access.isHost || (user.role === 'admin' && !(await adminIsWatching(user, liveClass, access.isHost))), schoolId: user.school_id, accessMode: liveClass.access_mode })
         return c.json({ data: { ...config, class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, share_url: access.isHost ? classShareUrl(liveClass) : null } })
       } catch (error) {
         console.error('[live-classes] plugnmeet resume failed:', error)
@@ -666,7 +679,9 @@ liveClassesRouter.post('/:id/start', requireRole('tutor', 'admin'), async (c) =>
       ? String(liveClass.start_requested_at) : null
     if (liveClass.status === 'starting' && !staleClaimAt) return c.json({ data: { id, state: 'preparing', class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, is_host: access.isHost } }, 202)
     if (liveClass.status !== 'scheduled' && !staleClaimAt) return c.json({ error: 'This live class is not available to start. Refresh the page to see its latest status.', code: 'CLASS_NOT_SCHEDULED' }, 409)
-    if (!access.isHost) return c.json({ error: 'Only the assigned tutor can start this class', code: 'NOT_CLASS_TUTOR' }, 403)
+    // An admin who chose Lead (CR-09) may open the room for a lesson the tutor has not opened. Watch and other roles may not.
+    const adminLeads = !access.isHost && user.role === 'admin' && await adminModeFor(liveClass.id, user.id).catch(() => null) === 'lead'
+    if (!access.isHost && !adminLeads) return c.json({ error: 'Only the assigned tutor can start this class', code: 'NOT_CLASS_TUTOR' }, 403)
     try {
       const worker = await ensurePlugNmeetReady()
       if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
@@ -694,7 +709,7 @@ liveClassesRouter.post('/:id/start', requireRole('tutor', 'admin'), async (c) =>
       const readyAt = new Date().toISOString()
       const { data: updated, error } = await (supabase as any).from('live_classes').update({ status: 'ready', classroom_provider: 'plugnmeet', provider_room_id: roomId, room_ready_at: readyAt, provider_room_status: 'ready', provider_room_checked_at: readyAt, updated_at: readyAt }).eq('id', liveClass.id).eq('school_id', user.school_id).eq('status', 'starting').select('id, title, course_id, tutor_id, duration_minutes, status, scheduled_at, started_at, classroom_provider, provider_room_id, provider_room_status, provider_room_checked_at').single()
       if (error || !updated) throw error || new Error('CLASS_UPDATE_FAILED')
-      const config = await getPlugNmeetClientConfig({ roomId, userId: user.id, name: await getParticipantDisplayName(user, 'Tutor'), isHost: true, schoolId: user.school_id, accessMode: liveClass.access_mode })
+      const config = await getPlugNmeetClientConfig({ roomId, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : 'Administrator'), isHost: access.isHost, isModerator: true, schoolId: user.school_id, accessMode: liveClass.access_mode })
       return c.json({ data: { ...updated, ...config, ...recordingFlag(admission), ...(consent ? { recording_decision: consent.decision, recording_message: consent.message } : {}), class_title: updated.title, course_name: (liveClass.courses as any)?.name || null, share_url: classShareUrl(liveClass) } })
     } catch (error) {
       console.error('[live-classes] plugnmeet start failed:', error)
@@ -739,7 +754,7 @@ liveClassesRouter.post('/:id/join', requireRole('tutor', 'student', 'admin'), as
     const worker = await ensurePlugNmeetReady()
     if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
     try {
-      const config = await getPlugNmeetClientConfig({ roomId: liveClass.provider_room_id || liveClass.id, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : user.role === 'admin' ? 'Administrator' : 'Participant'), isHost: access.isHost, isModerator: access.isHost || user.role === 'admin', schoolId: user.school_id, accessMode: liveClass.access_mode })
+      const config = await getPlugNmeetClientConfig({ roomId: liveClass.provider_room_id || liveClass.id, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : user.role === 'admin' ? 'Administrator' : 'Participant'), isHost: access.isHost, isModerator: access.isHost || (user.role === 'admin' && !(await adminIsWatching(user, liveClass, access.isHost))), schoolId: user.school_id, accessMode: liveClass.access_mode })
       return c.json({ data: { ...config, class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, share_url: access.isHost ? classShareUrl(liveClass) : null } })
     } catch (error) {
       console.error('[live-classes] plugnmeet join failed:', error)

@@ -23,6 +23,15 @@ export const CLASSROOM_FAILURES: Record<string, { status: number; error: string 
   SLOT_TAKEN: { status: 409, error: 'That time is already taken by another lesson of this tutor. Choose a different time.' },
 }
 
+/** The admin's choice for this lesson (CR-09): Watch never starts or ends it and never counts as the tutor. */
+export async function adminModeFor(lessonId: string, personId: string): Promise<'lead' | 'watch' | null> {
+  const { data, error } = await db.from('lesson_join_links').select('role').eq('lesson_id', lessonId).eq('person_id', personId)
+    .in('role', ['admin_lead', 'admin_watch']).is('revoked_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  if (!data) return null
+  return data.role === 'admin_watch' ? 'watch' : 'lead'
+}
+
 export function classroomFailure(c: any, error: unknown) {
   const known = CLASSROOM_FAILURES[String((error as any)?.message || '')]
   if (!known) return null

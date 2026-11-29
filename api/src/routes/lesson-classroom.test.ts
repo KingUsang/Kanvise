@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   config: vi.fn(async () => ({ token: 'room-token', server_url: 'https://mock.example' })),
   ready: vi.fn(async () => ({ state: 'ready' })),
   endRoom: vi.fn(async () => undefined),
+  sendEmail: vi.fn(async () => ({ ok: true })),
 }))
 
 vi.mock('../lib/supabase', () => ({
@@ -39,9 +40,11 @@ vi.mock('../notifications/triggers', () => ({
 }))
 vi.mock('../plugnmeet/classroom-lifecycle', () => ({ ensurePlugNmeetReady: mocks.ready }))
 vi.mock('../plugnmeet/provider', () => ({ getPlugNmeetClientConfig: mocks.config }))
+vi.mock('../emails/provider-router', () => ({ sendEmail: mocks.sendEmail }))
+vi.mock('../emails/config', () => ({ getEmailConfig: () => ({ from: 'Kanvise <no-reply@example.com>' }) }))
 vi.mock('../plugnmeet/client', () => ({ plugNmeet: { endRoom: mocks.endRoom } }))
 
-import { lessonClassroomRouter, publicLessonLinksRouter } from './lesson-classroom'
+import { lessonClassroomRouter, publicLessonLinksRouter, resetConcernLimitForTests } from './lesson-classroom'
 
 process.env.LESSON_LINK_SECRET = 'test-secret-with-enough-length'
 process.env.FRONTEND_URL = 'https://app.example'
@@ -98,6 +101,7 @@ const as = (role: 'admin' | 'tutor' | 'learner', id = ADMIN) => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetConcernLimitForTests()
   mocks.db = seed()
   as('admin')
 })
@@ -272,5 +276,60 @@ describe('the link a student opens', () => {
     const { status, body } = await link(`/${TOKEN}`)
     expect(status).toBe(410)
     expect(body.code).toBe('LINK_REPLACED')
+  })
+})
+
+describe('who is looking (CR-09) and the Lesson tools extras', () => {
+  it('tells the page whether the viewer teaches the lesson or is an admin, and the admin choice', async () => {
+    as('tutor', TUTOR)
+    expect((await staff(`/${LESSON}/state`)).body.data).toMatchObject({ viewer: 'tutor', admin_mode: null })
+    as('admin')
+    mocks.db.tables.lesson_join_links.push({ id: LINK, lesson_id: LESSON, person_id: ADMIN, role: 'admin_watch', revoked_at: null, created_at: new Date().toISOString() })
+    expect((await staff(`/${LESSON}/state`)).body.data).toMatchObject({ viewer: 'admin', admin_mode: 'watch' })
+  })
+  it('Last lesson gives the earlier lesson, with its summary text when one was published', async () => {
+    as('tutor', TUTOR)
+    expect((await staff(`/${LESSON}/last-lesson`)).body.data).toEqual({ lesson: null, summary: null })
+    const before = new Date(Date.now() - 86_400_000).toISOString()
+    mocks.db.tables.live_classes.push(lesson({ id: '20000000-0000-4000-8000-000000000002', status: 'completed', scheduled_at: before, title: 'Factorising' }))
+    mocks.db.tables.live_class_recaps = [{ live_class_id: '20000000-0000-4000-8000-000000000002', status: 'published', published_body: 'Good on factors.' }]
+    const body = (await staff(`/${LESSON}/last-lesson`)).body.data
+    expect(body.lesson.title).toBe('Factorising')
+    expect(body.summary).toEqual({ text: 'Good on factors.' })
+  })
+})
+
+describe('Report a concern (CR-13)', () => {
+  const text = { what_happened: 'Someone shared a private number in chat.' }
+  it('goes to the support address for an independent tutor, with the lesson and who sent it', async () => {
+    as('tutor', TUTOR)
+    mocks.db.tables.account_memberships = []
+    const { status, body } = await staff(`/${LESSON}/concern`, { method: 'POST', body: { ...text, send_to: 'admins' } })
+    expect(status).toBe(201)
+    expect(body.data.sent_to).toBe('support')
+    const sent = (mocks.sendEmail.mock.calls as any[][])[0][0]
+    expect(sent.subject).toContain('Quadratics')
+    expect(sent.text).toContain('Sent by: Michael (tutor)')
+  })
+  it('goes to the agency admins, but not to the sender', async () => {
+    as('tutor', TUTOR)
+    mocks.db.tables.user_profiles.push({ id: 'admin-2', first_name: 'Bo', last_name: 'Boss', email: 'bo@example.com' })
+    mocks.db.tables.account_memberships = [{ school_id: A, person_id: 'admin-2', role: 'admin', status: 'active' }, { school_id: A, person_id: TUTOR, role: 'admin', status: 'active' }]
+    const { body } = await staff(`/${LESSON}/concern`, { method: 'POST', body: { ...text, send_to: 'admins' } })
+    expect(body.data.sent_to).toBe('admins')
+    expect((mocks.sendEmail.mock.calls as any[][])[0][0].to).toEqual(['bo@example.com'])
+  })
+  it("never sends a student's concern to the tutor", async () => {
+    mocks.db.tables.user_profiles[1].email = 'michael@example.com'
+    mocks.db.tables.account_memberships = [{ school_id: A, person_id: TUTOR, role: 'admin', status: 'active' }]
+    const { body } = await link(`/${TOKEN}/concern`, { method: 'POST', body: { ...text, send_to: 'admins' } })
+    expect(body.data.sent_to).toBe('support')
+    expect((mocks.sendEmail.mock.calls as any[][])[0][0].to).not.toContain('michael@example.com')
+  })
+  it('needs words, and refuses a student who is not on the lesson', async () => {
+    as('tutor', TUTOR)
+    expect((await staff(`/${LESSON}/concern`, { method: 'POST', body: { what_happened: ' ', send_to: 'support' } })).status).toBe(400)
+    as('learner', '00000000-0000-4000-8000-000000000099')
+    expect((await staff(`/${LESSON}/concern`, { method: 'POST', body: { ...text, send_to: 'support' } })).status).toBe(404)
   })
 })
