@@ -47,7 +47,7 @@ function LiveRow({ lesson, zone, online }: { lesson: LiveLesson; zone: string; o
         <CourseSwatch color={courseColorFor(lesson.course_id ?? lesson.lesson_id)} size="lg" />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2">
-            <Link href={`/dashboard/lessons/${lesson.lesson_id}`} className="truncate font-semibold text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{lesson.title}</Link>
+            <Link href={`/dashboard/lessons/${lesson.lesson_id}`} className="inline-flex min-h-11 min-w-0 max-w-full items-center font-semibold text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"><span className="truncate">{lesson.title}</span></Link>
             <StatusChip status="live" />
           </p>
           <p className="truncate text-dashboard-small text-dashboard-muted">

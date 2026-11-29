@@ -287,7 +287,10 @@ export function RecordingsView({ state, filters, choices, zone, pathname, search
                   <LessonCell item={item} zone={zone} expanded={expanded} panelId={panelId} onToggle={() => onExpand(expanded ? null : item.lesson_id)} />
                   <div className="mt-2 flex items-center justify-between gap-3 pl-8">
                     <PeopleCell item={item} />
-                    <RecordingStateView state={item.state} zone={zone} onWatch={() => onWatch(item)} />
+                    {/* Phones have no Length column, so a running lesson says In progress here (17 REC-01). */}
+                    {item.state.kind === 'running'
+                      ? <span className="text-dashboard-small text-dashboard-muted">In progress</span>
+                      : <RecordingStateView state={item.state} zone={zone} onWatch={() => onWatch(item)} />}
                   </div>
                   {expanded ? <div id={panelId} className="mt-3 border-t border-dashboard-outline pt-3">{renderPanel(item)}</div> : null}
                 </li>

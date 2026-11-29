@@ -195,6 +195,12 @@ describe('Empty, no results, loading, error (REC-07)', () => {
 })
 
 describe('Phones', () => {
+  it('says In progress on the card of a lesson that is running', () => {
+    setup({ state: { kind: 'ready', list: fixtureList([fixtureItem({ state: { kind: 'running' }, ended_at: null, length_seconds: null })]) } })
+    const cards = screen.getByRole('list', { name: 'Recordings' })
+    expect(within(cards).getByText('In progress')).toBeInTheDocument()
+  })
+
   it('draws one card per lesson with the people line and Watch', () => {
     setup()
     const cards = screen.getByRole('list', { name: 'Recordings' })
