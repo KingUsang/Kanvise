@@ -295,3 +295,47 @@ describe('dashboard /stats data_status', () => {
     expect(fallback.data.reporting.timezone).toBe('Africa/Lagos')
   })
 })
+
+function anyQuery(result: any, onEq?: (column: unknown) => void) {
+  const b: any = new Proxy({}, {
+    get: (_t, prop) => {
+      if (prop === 'then') return (resolve: (v: any) => void) => Promise.resolve(result).then(resolve)
+      if (prop === 'maybeSingle' || prop === 'single') return async () => result
+      if (prop === 'eq') return (column: unknown) => { onEq?.(column); return b }
+      return () => b
+    },
+  })
+  return b
+}
+
+describe('GET /student account and time zone (I22, I23)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.user = { id: 'student-1', school_id: 'legacy-school', role: 'student' }
+    mocks.account = { id: 'account-2', membershipId: 'membership-2', role: 'learner', membershipRole: 'learner', canTeach: false }
+  })
+
+  it('returns the selected account id and the time zone saved in the profile', async () => {
+    mocks.from.mockImplementation((table: string) => anyQuery(
+      table === 'user_profiles' ? { data: { first_name: 'Casey', last_name: 'Davis', timezone: 'Asia/Tokyo' }, error: null }
+        : table === 'schools' ? { data: { name: 'Okoro Tutoring' }, error: null }
+          : { data: [], error: null, count: 0 }))
+    const response = await dashboardRouter.request('/student')
+    expect(response.status).toBe(200)
+    const body = await response.json() as any
+    expect(body.data.timezone).toBe('Asia/Tokyo')
+    expect(body.data.school).toEqual({ id: 'account-2', name: 'Okoro Tutoring' })
+  })
+
+  it('reads the profile by person, so a second account still finds the name and zone', async () => {
+    const profileFilters: string[] = []
+    mocks.from.mockImplementation((table: string) => {
+      return anyQuery(table === 'user_profiles' ? { data: { first_name: 'Casey', last_name: 'Davis', timezone: null }, error: null } : table === 'schools' ? { data: { name: 'X' }, error: null } : { data: [], error: null, count: 0 },
+        table === 'user_profiles' ? (column) => profileFilters.push(String(column)) : undefined)
+    })
+    const body = await (await dashboardRouter.request('/student')).json() as any
+    expect(profileFilters).toEqual(['id'])
+    expect(body.data.student.first_name).toBe('Casey')
+    expect(body.data.timezone).toBeNull()
+  })
+})

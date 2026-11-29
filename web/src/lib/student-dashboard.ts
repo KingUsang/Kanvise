@@ -3,7 +3,9 @@ import { getApiUrl } from "@/config/api";
 
 export type StudentDashboardData = {
   student: { first_name: string; last_name: string };
-  school: { name: string } | null;
+  /** The student's saved time zone, or null when none is saved (times then follow the device). */
+  timezone?: string | null;
+  school: { id?: string; name: string } | null;
   capabilities?: { hasCentreLearning: boolean; hasMarketplaceAccess: boolean };
   standalone_mocks?: {
     mocks_owned: number;
