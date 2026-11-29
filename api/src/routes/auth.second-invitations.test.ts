@@ -242,6 +242,10 @@ describe('POST /auth/invitation/accept', () => {
     expect(assignment.args[0]).toEqual([{ school_id: SCHOOL_B, course_id: COURSE, tutor_id: PERSON, assigned_by: INVITER }])
     const courseQuery = mocks.tables.find((entry) => entry.table === 'courses')!
     expect(courseQuery.calls).toContainEqual({ method: 'eq', args: ['school_id', SCHOOL_B] })
+    // Only running product courses: not an older subject, an archived course or the sample.
+    expect(courseQuery.calls).toContainEqual({ method: 'eq', args: ['kind', 'course'] })
+    expect(courseQuery.calls).toContainEqual({ method: 'eq', args: ['status', 'active'] })
+    expect(courseQuery.calls).toContainEqual({ method: 'eq', args: ['is_sample', false] })
     // The invited timezone is for new people only: a person's profile is never written.
     expect(writes('user_profiles', 'update')).toHaveLength(0)
   })

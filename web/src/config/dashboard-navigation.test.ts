@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canAccessDashboardPath,
+  isActiveNavHref,
   deniedReason,
   getBottomBarArea,
   getBottomBarTabs,
@@ -34,11 +35,12 @@ describe('dashboard navigation groups (SH-02)', () => {
     ])
   })
 
-  it('leaves out groups with nothing visible for an admin who does not teach', () => {
+  it('gives an admin who does not teach every group except Homework', () => {
     expect(groups(agencyAdmin)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Timetable', 'Courses']],
       ['People', ['Students', 'Tutors', 'Team']],
       ['Work', ['Quizzes', 'Question banks']],
+      ['Library', ['Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
   })
@@ -93,6 +95,39 @@ describe('dashboard navigation groups (SH-02)', () => {
     expect(getDashboardNavItems({ ...agencyTutor, setupVisible: true }).map((item) => item.label)).not.toContain('Setup')
     expect(canAccessDashboardPath('/dashboard/setup', owner)).toBe(true)
     expect(canAccessDashboardPath('/dashboard/setup', agencyTutor)).toBe(false)
+  })
+
+  it('points Courses at the new Courses page for every role that sees it, and keeps the old Classes page out of the sidebar', () => {
+    for (const capabilities of [agencyAdmin, agencyAdminTutor, agencyTutor, independentTutor]) {
+      const items = getDashboardNavItems(capabilities)
+      expect(items.find((item) => item.label === 'Courses')?.href).toBe('/dashboard/courses')
+      expect(items.map((item) => item.href)).not.toContain('/dashboard/classes')
+      expect(items.map((item) => item.label)).not.toContain('Classes')
+    }
+    // Courses is not one of the five phone tabs; it lives behind More.
+    for (const capabilities of [agencyAdmin, agencyTutor, independentTutor]) expect(getBottomBarTabs(capabilities).map((tab) => tab.href)).not.toContain('/dashboard/courses')
+    expect(getBottomBarArea('/dashboard/courses')).toBe('more')
+    expect(getBottomBarArea('/dashboard/courses/abc')).toBe('more')
+  })
+
+  it('highlights Courses on a course page, and titles the page on phones', () => {
+    expect(isActiveNavHref('/dashboard/courses/abc', '/dashboard/courses')).toBe(true)
+    expect(isActiveNavHref('/dashboard/students', '/dashboard/courses')).toBe(false)
+    expect(getDashboardPageTitle('/dashboard/courses')).toBe('Courses')
+    expect(getDashboardPageTitle('/dashboard/courses/abc')).toBe('Courses')
+  })
+
+  it('keeps the old Classes pages reachable by URL for staff, titled Classes', () => {
+    expect(canAccessDashboardPath('/dashboard/classes', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/classes/abc', agencyAdmin)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/classes', { isAdmin: false, isTutor: false })).toBe(false)
+    expect(getDashboardPageTitle('/dashboard/classes/abc')).toBe('Classes')
+  })
+
+  it('shows Courses to agency tutors and admins, and refuses people with no staff role', () => {
+    expect(canAccessDashboardPath('/dashboard/courses', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/courses/abc', agencyAdmin)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/courses', { isAdmin: false, isTutor: false })).toBe(false)
   })
 
   it('uses the redesign words', () => {

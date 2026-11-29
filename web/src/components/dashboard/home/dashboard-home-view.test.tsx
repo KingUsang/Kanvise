@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardHomeSkeleton, DashboardHomeView } from './dashboard-home-view'
 import type { DashboardOverview, OverviewLesson } from '@/lib/dashboard-overview'
@@ -171,6 +171,71 @@ describe('links to unshipped screens stay hidden', () => {
     }
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs.every((href) => href === '/dashboard/schedule')).toBe(true)
+  })
+})
+
+describe('Sample course banner (DB-02)', () => {
+  beforeEach(() => window.localStorage.clear())
+  const admin = () => overview({ view: 'agency_admin', scope: 'all' })
+
+  it('offers the sample course with the 4a wording, an Open link and Delete sample data', () => {
+    renderView(admin(), { sampleCourse: { id: 'sample-1' }, onDeleteSample: vi.fn() })
+    expect(screen.getByRole('heading', { name: 'Explore a sample course.' })).toBeInTheDocument()
+    expect(screen.getByText('Algebra 1 Small Group is a ready-made course with a course plan, so you can see Kanvise working before your own students arrive.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the sample course' })).toHaveAttribute('href', '/dashboard/courses/sample-1')
+    expect(screen.getByRole('button', { name: 'Delete sample data' })).toBeInTheDocument()
+    // Lessons and summaries ship later, so the banner does not promise them.
+    expect(document.body.textContent).not.toMatch(/lessons, summaries/)
+  })
+
+  it('shows nothing without a sample, or for a tutor with no way to delete one', () => {
+    renderView(admin())
+    expect(screen.queryByRole('heading', { name: 'Explore a sample course.' })).not.toBeInTheDocument()
+    cleanup()
+    renderView(admin(), { sampleCourse: { id: 'sample-1' } })
+    expect(screen.queryByRole('heading', { name: 'Explore a sample course.' })).not.toBeInTheDocument()
+  })
+
+  it('asks before deleting, deletes, and the banner shrinks away', async () => {
+    const onDeleteSample = vi.fn().mockResolvedValue(undefined)
+    renderView(admin(), { sampleCourse: { id: 'sample-1' }, onDeleteSample })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete sample data' }))
+    const confirm = screen.getByRole('alertdialog', { name: 'Delete sample data?' })
+    expect(confirm).toHaveTextContent('The sample course is removed and does not come back. Your own courses and students are not touched.')
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    expect(onDeleteSample).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete sample data' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete sample data' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Explore a sample course.' })).not.toBeInTheDocument())
+    expect(onDeleteSample).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the banner and says so when deleting fails', async () => {
+    renderView(admin(), { sampleCourse: { id: 'sample-1' }, onDeleteSample: vi.fn().mockRejectedValue(new Error('boom')) })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete sample data' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete sample data' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: 'Explore a sample course.' })).toBeInTheDocument()
+  })
+
+  it('shows at most one banner: the sample comes before Welcome, and Welcome waits while the sample is being looked up', () => {
+    renderView(overview({ view: 'agency_admin', scope: 'all', welcome: 'admin' }), { sampleCourse: { id: 'sample-1' }, onDeleteSample: vi.fn(), agencyName: 'Science Students Academy' })
+    expect(screen.getByRole('heading', { name: 'Explore a sample course.' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Welcome to/ })).not.toBeInTheDocument()
+    cleanup()
+    renderView(overview({ view: 'agency_admin', scope: 'all', welcome: 'admin' }), { sampleLoading: true, agencyName: 'Science Students Academy' })
+    expect(screen.queryByRole('heading', { name: /Welcome to/ })).not.toBeInTheDocument()
+    cleanup()
+    renderView(overview({ view: 'agency_admin', scope: 'all', welcome: 'admin' }), { agencyName: 'Science Students Academy' })
+    expect(screen.getByRole('heading', { name: 'Welcome to Science Students Academy.' })).toBeInTheDocument()
+  })
+
+  it('does not bring Welcome back in the same visit after the sample is deleted', async () => {
+    renderView(overview({ view: 'agency_admin', scope: 'all', welcome: 'admin' }), { sampleCourse: { id: 'sample-1' }, onDeleteSample: vi.fn().mockResolvedValue(undefined), agencyName: 'Science Students Academy' })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete sample data' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete sample data' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Explore a sample course.' })).not.toBeInTheDocument())
+    expect(screen.queryByRole('heading', { name: /Welcome to/ })).not.toBeInTheDocument()
   })
 })
 

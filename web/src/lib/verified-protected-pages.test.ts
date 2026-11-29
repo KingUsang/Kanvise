@@ -6,6 +6,7 @@ const protectedPages = {
   tutors: 'src/app/dashboard/tutors/page.tsx',
   studentLayout: 'src/app/dashboard/student/layout.tsx',
   notes: 'src/app/dashboard/notes/page.tsx',
+  resources: 'src/app/dashboard/resources/page.tsx',
   submissions: 'src/app/dashboard/assignments/[assignmentId]/submissions/page.tsx',
   mockBuilder: 'src/app/dashboard/mocks/builder/page.tsx',
 } as const

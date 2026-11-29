@@ -47,10 +47,10 @@ export type BrowseType = { entity: Entity; label: string; href: string }
 const browseOrder: BrowseType[] = [
   { entity: 'student', label: 'Students', href: '/dashboard/students' },
   { entity: 'tutor', label: 'Tutors', href: '/dashboard/tutors' },
-  { entity: 'course', label: 'Courses', href: '/dashboard/classes' },
+  { entity: 'course', label: 'Courses', href: '/dashboard/courses' },
   { entity: 'homework', label: 'Homework', href: '/dashboard/assignments' },
   { entity: 'quiz', label: 'Quizzes', href: '/dashboard/mocks' },
-  { entity: 'resource', label: 'Resources', href: '/dashboard/notes' },
+  { entity: 'resource', label: 'Resources', href: '/dashboard/resources' },
   { entity: 'settings', label: 'Settings', href: '/dashboard/settings' },
 ]
 

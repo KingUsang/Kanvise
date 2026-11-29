@@ -1,5 +1,9 @@
-/** Named course colours; values live in globals.css (--dashboard-course-*). */
-export const courseColors = ['indigo', 'teal', 'purple', 'pink', 'amber', 'green', 'blue', 'slate'] as const
+/**
+ * Named course colours; values live in globals.css (--dashboard-course-*).
+ * 11 swatches (04 CW-1), none orange because orange means "you are here"
+ * (00 section 11). The API holds the same names in api/src/lib/course-palette.ts.
+ */
+export const courseColors = ['indigo', 'teal', 'purple', 'pink', 'amber', 'green', 'blue', 'slate', 'rose', 'cyan', 'lime'] as const
 export type CourseColor = (typeof courseColors)[number]
 
 const colorClasses: Record<CourseColor, string> = {
@@ -11,15 +15,30 @@ const colorClasses: Record<CourseColor, string> = {
   green: 'bg-dashboard-course-green',
   blue: 'bg-dashboard-course-blue',
   slate: 'bg-dashboard-course-slate',
+  rose: 'bg-dashboard-course-rose',
+  cyan: 'bg-dashboard-course-cyan',
+  lime: 'bg-dashboard-course-lime',
 }
 
 const sizeClasses = { sm: 'size-3 rounded-[3px]', md: 'size-4 rounded', lg: 'size-8 rounded-dashboard-control' } as const
+
+// The first eight only, so a fallback colour for a record with no stored colour never changes.
+const fallbackColors = courseColors.slice(0, 8)
 
 /** Pick a stable colour for a course that has none stored yet. */
 export function courseColorFor(seed: string): CourseColor {
   let hash = 0
   for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  return courseColors[hash % courseColors.length]
+  return fallbackColors[hash % fallbackColors.length]
+}
+
+export function isCourseColor(value: unknown): value is CourseColor {
+  return typeof value === 'string' && (courseColors as readonly string[]).includes(value)
+}
+
+/** The course's stored colour, or a stable one from its id when none is stored (older rows, links without a colour). */
+export function courseColorOf(course: { id: string; colour?: string | null }): CourseColor {
+  return isCourseColor(course.colour) ? course.colour : courseColorFor(course.id)
 }
 
 /**

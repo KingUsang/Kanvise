@@ -268,8 +268,8 @@ interface ModalDialogProps {
   footer?: React.ReactNode;
   /** Content between the subtitle and the body, for example WizardProgress. */
   headerExtra?: React.ReactNode;
-  /** 480px (default) or 640px wide on desktop. */
-  size?: "md" | "lg";
+  /** 448px (the New course wizard), 480px (default) or 640px wide on desktop. */
+  size?: "sm" | "md" | "lg";
   /**
    * Guard for unsaved changes. Return false to keep the dialog open (and ask
    * the person first, for example with an AlertDialog). Called with
@@ -314,7 +314,7 @@ export function ModalDialog({
     return true;
   };
   const sheet = phoneLayout === "sheet";
-  const width = size === "lg" ? "md:max-w-[640px]" : "md:max-w-[480px]";
+  const width = size === "lg" ? "md:max-w-[640px]" : size === "sm" ? "md:max-w-[448px]" : "md:max-w-[480px]";
   return (
     <Dialog
       labelledBy={titleId}

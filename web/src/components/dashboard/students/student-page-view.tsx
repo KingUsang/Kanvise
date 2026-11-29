@@ -8,7 +8,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button, LinkButton } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
+import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { Menu } from '@/components/ui/menu'
 import { PageHeader } from '@/components/ui/page-header'
 import { TabPanel, UnderlineTabs } from '@/components/ui/tabs'
@@ -135,8 +135,11 @@ export function StudentPageView({ state, actions, resendBlockedUntil }: {
                 <ul className="divide-y divide-dashboard-outline">
                   {student.courses.map((course) => (
                     <li key={course.id} className="flex items-center gap-3 py-2">
-                      <CourseSwatch color={courseColorFor(course.id)} size="md" />
-                      <Link href={`/dashboard/classes/${course.id}`} className="flex min-h-11 min-w-0 flex-1 items-center font-semibold text-dashboard-foreground hover:underline"><span className="truncate">{course.name}</span></Link>
+                      <CourseSwatch color={courseColorOf(course)} size="md" />
+                      {course.legacy
+                        // An older programme or subject has no course page, so it is shown as text and can only be taken off.
+                        ? <span className="flex min-h-11 min-w-0 flex-1 items-center font-semibold text-dashboard-foreground"><span className="truncate">{course.name}</span></span>
+                        : <Link href={`/dashboard/courses/${course.id}`} className="flex min-h-11 min-w-0 flex-1 items-center font-semibold text-dashboard-foreground hover:underline"><span className="truncate">{course.name}</span></Link>}
                       {manage ? (
                         <Menu
                           label={`Actions for ${course.name}`}

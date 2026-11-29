@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
+import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { AlertDialog, ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { ApiRequestError } from '@/lib/api-request'
@@ -174,7 +174,7 @@ function AddTutorForm({ open, courses, defaultTimezone, agencyName, onClose, onA
                 <li key={course.id}>
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 hover:bg-dashboard-surface-subtle">
                     <input type="checkbox" className="size-4" checked={values.course_ids.includes(course.id)} onChange={() => toggle(course.id)} />
-                    <CourseSwatch color={courseColorFor(course.id)} />
+                    <CourseSwatch color={courseColorOf(course)} />
                     <span className="min-w-0 flex-1 truncate text-sm">{course.name}</span>
                     {course.otherTutors[0] ? <span className="shrink-0 text-xs text-dashboard-muted">{course.otherTutors[0]} also teaches this</span> : null}
                   </label>

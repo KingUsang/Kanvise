@@ -16,6 +16,7 @@ import {
   verifyPrivateUpload,
 } from "../storage/r2";
 import { loadStudentCourseIds } from "../lib/student-course-access";
+import { activeCourseIdsForLearner, loadAttachedNotes } from "../lib/resources";
 import type { AccountContext } from "../types";
 import { z } from "zod";
 import { parseOffsetPagination } from "../lib/api-contract";
@@ -27,7 +28,7 @@ type Variables = {
 
 export const notesRouter = new Hono<{ Variables: Variables }>();
 
-export const studentMaterialsSelect = 'id, title, description, file_key, file_name, file_type, file_size_bytes, created_at, course_id, course:courses!notes_course_id_fkey(id, name), tutor:user_profiles!notes_tutor_id_fkey(id, first_name, last_name)'
+export const studentMaterialsSelect = 'id, title, description, file_key, file_name, file_type, file_size_bytes, created_at, tutor:user_profiles!notes_tutor_id_fkey(id, first_name, last_name)'
 
 export function withoutPrivateFileKey<T extends Record<string, any>>(note: T): Omit<T, "file_key"> {
   const { file_key: _fileKey, ...safeNote } = note;
@@ -70,21 +71,38 @@ notesRouter.get("/me", enforceLearner, async (c) => {
     const profile = c.get("user");
     if (profile.role !== "student") return c.json({ error: "Only students can view this library", code: "FORBIDDEN" }, 403);
     if (!profile.school_id) return c.json({ data: [] });
-    const courseIds = await loadStudentCourseIds(profile.id, profile.school_id);
+    // Archived, sample and non-course targets are hidden from students.
+    const courseIds = await activeCourseIdsForLearner(profile.school_id, await loadStudentCourseIds(profile.id, profile.school_id));
     if (!courseIds.length) return c.json({ data: [] });
 
     const pagination = parseOffsetPagination(c.req.query("page"), c.req.query("page_size") ?? "100");
     if (!pagination) return c.json({ error: "Invalid pagination parameters", code: "INVALID_PAGINATION" }, 400);
 
+    // Files reach a course through course_resources: attached one by one, or
+    // through an attached folder (15 RS-04). Deleted files are not shown.
+    const attachedMap = await loadAttachedNotes(profile.school_id, courseIds);
+    const attached = [...attachedMap.keys()];
+    if (!attached.length) return c.json({ data: [], pagination: { page: pagination.page, page_size: pagination.pageSize, has_more: false } });
     const { data, error } = await supabase.from("notes")
       .select(studentMaterialsSelect)
-      .eq("school_id", profile.school_id).in("course_id", courseIds)
+      .eq("school_id", profile.school_id).in("id", attached).is("deleted_at", null)
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
       .range(pagination.offset, pagination.offset + pagination.pageSize);
     if (error) throw error;
     const hasMore = (data || []).length > pagination.pageSize;
-    const notes = await Promise.all((data || []).slice(0, pagination.pageSize).map(async ({ file_key, ...note }) => {
+    const courseNames = new Map<string, string>();
+    {
+      const ids = [...new Set((data || []).map((row: any) => attachedMap.get(row.id)).filter(Boolean))] as string[];
+      if (ids.length) {
+        const { data: courseRows, error: courseError } = await supabase.from("courses").select("id, name").eq("school_id", profile.school_id).in("id", ids);
+        if (courseError) throw courseError;
+        for (const row of courseRows || []) courseNames.set(row.id, row.name);
+      }
+    }
+    const notes = await Promise.all((data || []).slice(0, pagination.pageSize).map(async ({ file_key, ...rawNote }: any) => {
+      const courseId = attachedMap.get(rawNote.id) ?? null;
+      const note = { ...rawNote, course_id: courseId, course: courseId ? { id: courseId, name: courseNames.get(courseId) ?? "" } : null };
       try {
         return {
           ...note,
@@ -204,6 +222,14 @@ notesRouter.post("/:courseId", enforceAdminOrTutor, async (c) => {
       throw insertError;
     }
 
+    // A course file is an attachment to its course like any library file (15 RS-04).
+    const { error: linkError } = await supabase.from("course_resources")
+      .insert({ school_id: profile.school_id, course_id: courseId, note_id: note.id, attached_by: profile.id });
+    if (linkError) {
+      await supabase.from("notes").delete().eq("id", note.id).eq("school_id", profile.school_id);
+      await releaseUploadIntent(intent);
+      throw linkError;
+    }
     return c.json({ data: note, message: "Note created successfully" }, 201);
   } catch (error: any) {
     if (error instanceof StorageError) {
@@ -227,7 +253,7 @@ notesRouter.get("/:courseId", enforceAccountMember, async (c) => {
 
     // Enrolment / Assignment Check
     if (profile.role === "student") {
-      const courseIds = await loadStudentCourseIds(profile.id, profile.school_id);
+      const courseIds = await activeCourseIdsForLearner(profile.school_id, await loadStudentCourseIds(profile.id, profile.school_id));
       if (!courseIds.includes(courseId)) {
         return c.json({ error: "Not enrolled in course", code: "FORBIDDEN" }, 403);
       }
@@ -250,14 +276,18 @@ notesRouter.get("/:courseId", enforceAccountMember, async (c) => {
     const pagination = parseOffsetPagination(c.req.query("page"), c.req.query("page_size") ?? "100");
     if (!pagination) return c.json({ error: "Invalid pagination parameters", code: "INVALID_PAGINATION" }, 400);
 
-    // Fetch notes with tutor details
+    // Files attached to the course, directly or through an attached folder.
+    const attachedMap = await loadAttachedNotes(profile.school_id, [courseId]);
+    const attachedIds = [...attachedMap.keys()];
+    if (!attachedIds.length) return c.json({ data: [], pagination: { page: pagination.page, page_size: pagination.pageSize, has_more: false } });
     const { data: notes, error } = await supabase
       .from("notes")
       .select(`
         *,
         tutor:user_profiles!notes_tutor_id_fkey(id, first_name, last_name)
       `)
-      .eq("course_id", courseId)
+      .in("id", attachedIds)
+      .is("deleted_at", null)
       .eq("school_id", profile.school_id)
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
@@ -303,12 +333,17 @@ notesRouter.delete("/:id", enforceAdminOrTutor, async (c) => {
     // A tutor must still be responsible for the subject. Checking only the
     // creator would let a tutor retain control after being removed from a
     // course, and it is inconsistent with create/list access.
-    if (profile.role === "tutor") {
+    if (profile.role === "tutor" && !note.course_id) {
+      // Library files have no single course; only their owner may delete them.
+      if (note.tutor_id !== profile.id) {
+        return c.json({ error: "Cannot delete another tutor's note", code: "FORBIDDEN" }, 403);
+      }
+    } else if (profile.role === "tutor") {
       const { data: assignment, error: assignmentError } = await supabase
         .from("tutor_course_assignments")
         .select("id")
         .eq("tutor_id", profile.id)
-        .eq("course_id", note.course_id)
+        .eq("course_id", note.course_id as string)
         .eq("school_id", profile.school_id)
         .single();
       if (assignmentError || !assignment) {

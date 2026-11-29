@@ -31,6 +31,7 @@ function query(result: any, inSpy = vi.fn(), eqSpy = vi.fn()) {
   const value: any = {
     select: () => value, eq: (...args: any[]) => { eqSpy(...args); return value },
     in: (...args: any[]) => { inSpy(...args); return value },
+    is: () => value,
     order: () => value,
     range: () => value,
     maybeSingle: async () => result,
@@ -62,7 +63,8 @@ describe('student materials library security', () => {
       if (table === 'enrolments') return query({ data: [{ programme_id: null, sub_programme_id: null, course_id: 'course-1' }], error: null }, vi.fn(), enrolmentFilter)
       if (table === 'courses') return query({ data: [{ id: 'course-1', programme_id: null, sub_programme_id: null }, { id: 'course-2', programme_id: null, sub_programme_id: null }], error: null })
       if (table === 'sub_programmes') return query({ data: [], error: null })
-      if (table === 'notes') return query({ data: [{ id: 'note-1', file_key: 'private-key', course_id: 'course-1' }], error: null }, courseFilter)
+      if (table === 'course_resources') return query({ data: [{ course_id: 'course-1', note_id: 'note-1', folder_id: null }], error: null })
+      if (table === 'notes') return query({ data: [{ id: 'note-1', file_key: 'private-key' }], error: null }, courseFilter)
       throw new Error(`Unexpected table ${table}`)
     })
     const response = await notesRouter.request('/me')
@@ -70,7 +72,7 @@ describe('student materials library security', () => {
     expect(enrolmentFilter).toHaveBeenCalledWith('student_id', 'student-1')
     expect(enrolmentFilter).toHaveBeenCalledWith('school_id', 'school-1')
     expect(enrolmentFilter).not.toHaveBeenCalledWith('status', 'active')
-    expect(courseFilter).toHaveBeenCalledWith('course_id', ['course-1'])
+    expect(courseFilter).toHaveBeenCalledWith('id', ['note-1'])
     expect(mocks.download).toHaveBeenCalledWith('private-key', 'school-1')
     const body = await response.json() as any
     expect(body.data[0]).not.toHaveProperty('file_key')
@@ -92,7 +94,8 @@ describe('student materials library security', () => {
       if (table === 'enrolments') return query({ data: [{ programme_id: null, sub_programme_id: null, course_id: 'course-1' }], error: null })
       if (table === 'courses') return query({ data: [{ id: 'course-1', programme_id: null, sub_programme_id: null }], error: null })
       if (table === 'sub_programmes') return query({ data: [], error: null })
-      if (table === 'notes') return query({ data: [{ id: 'note-1', file_key: 'legacy-key', course_id: 'course-1' }], error: null })
+      if (table === 'course_resources') return query({ data: [{ course_id: 'course-1', note_id: 'note-1', folder_id: null }], error: null })
+      if (table === 'notes') return query({ data: [{ id: 'note-1', file_key: 'legacy-key' }], error: null })
       throw new Error(`Unexpected table ${table}`)
     })
 
@@ -102,8 +105,8 @@ describe('student materials library security', () => {
     await expect(response.json()).resolves.toMatchObject({ data: [{ id: 'note-1', download_url: null, download_available: false }] })
   })
 
-  it('uses the notes course foreign key explicitly', () => {
-    expect(studentMaterialsSelect).toContain('courses!notes_course_id_fkey')
+  it('does not read the course through notes.course_id, which library files leave empty', () => {
+    expect(studentMaterialsSelect).not.toContain('notes_course_id_fkey')
   })
 
   it('denies a Tutor whose active account lacks the Subject assignment', async () => {
@@ -142,6 +145,7 @@ describe('student materials library security', () => {
     const noteFilters = vi.fn()
     const noteQuery = query({ data: [{ id: 'note-1', file_key: 'private-key', course_id: 'course-1' }], error: null }, vi.fn(), noteFilters)
     mocks.from.mockImplementation((table: string) => {
+      if (table === 'course_resources') return query({ data: [{ course_id: 'course-1', note_id: 'note-1', folder_id: null }], error: null })
       if (table === 'notes') return noteQuery
       throw new Error(`Unexpected table ${table}`)
     })
@@ -157,6 +161,7 @@ describe('student materials library security', () => {
     mocks.user = { id: 'admin-1', school_id: 'school-1', role: 'admin' }
     mocks.download.mockRejectedValueOnce(new Error('provider secret'))
     mocks.from.mockImplementation((table: string) => {
+      if (table === 'course_resources') return query({ data: [{ course_id: 'course-1', note_id: 'note-1', folder_id: null }], error: null })
       if (table === 'notes') return query({ data: [{ id: 'note-1', file_key: 'private-key', course_id: 'course-1' }], error: null })
       throw new Error(`Unexpected table ${table}`)
     })

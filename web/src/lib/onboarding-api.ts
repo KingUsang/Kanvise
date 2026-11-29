@@ -71,6 +71,7 @@ export async function fetchSetupState(): Promise<SetupState> {
   const facts: SetupFacts = {
     students: toFact(data.facts?.students),
     courses: toFact(data.facts?.courses),
+    coursePlans: toFact(data.facts?.course_plans),
     lessons: toFact(data.facts?.lessons),
     tutors: toFact(data.facts?.tutors),
   }

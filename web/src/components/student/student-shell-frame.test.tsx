@@ -7,12 +7,12 @@ function frame(pathname: string, unread = 0) {
 }
 
 describe('StudentShellFrame (SA-03)', () => {
-  it('has tabs only for the pages that ship: Home and Me', () => {
+  it('has tabs only for the pages that ship: Home, Courses and Me', () => {
     frame('/dashboard/student')
-    expect(STUDENT_TABS.map((tab) => tab.label)).toEqual(['Home', 'Me'])
+    expect(STUDENT_TABS.map((tab) => tab.label)).toEqual(['Home', 'Courses', 'Me'])
     const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
-    expect(within(bottom).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Me'])
-    for (const hidden of ['Lessons', 'Homework', 'Courses']) {
+    expect(within(bottom).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Courses', 'Me'])
+    for (const hidden of ['Lessons', 'Homework', 'Calendar', 'Quizzes']) {
       expect(screen.queryByText(hidden)).not.toBeInTheDocument()
     }
   })
@@ -25,10 +25,10 @@ describe('StudentShellFrame (SA-03)', () => {
     expect(screen.getByRole('button', { name: 'Choose tutoring account' })).toBeInTheDocument()
   })
 
-  it('links only to Home, Me and notifications, so nothing reaches a later-step page', () => {
+  it('links only to Home, Courses, Me and notifications, so nothing reaches a later-step page', () => {
     frame('/dashboard/student')
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(new Set(hrefs)).toEqual(new Set(['/dashboard/student', '/dashboard/student/me', '/dashboard/student/notifications']))
+    expect(new Set(hrefs)).toEqual(new Set(['/dashboard/student', '/dashboard/student/courses', '/dashboard/student/me', '/dashboard/student/notifications']))
   })
 
   it('shows the tutor name, the bell with its count and the avatar that opens Me', () => {
@@ -53,6 +53,13 @@ describe('StudentShellFrame (SA-03)', () => {
     expect(within(bottom).getByRole('link', { name: 'Me' })).toHaveAttribute('aria-current', 'page')
     expect(within(bottom).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
     expect(screen.getAllByRole('main')).toHaveLength(1)
+  })
+
+  it('keeps Courses active on a course page', () => {
+    frame('/dashboard/student/courses/abc')
+    const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
+    expect(within(bottom).getByRole('link', { name: 'Courses' })).toHaveAttribute('aria-current', 'page')
+    expect(within(bottom).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
   })
 
   it('keeps Home active only on Home itself', () => {

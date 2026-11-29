@@ -269,6 +269,27 @@ describe('settings API', () => {
       expect(mocks.deleteUser).toHaveBeenCalledWith('auth-1')
     })
 
+    it('also erases the student\'s course plan statuses, history and proposals', async () => {
+      const done = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(done.status).toBe(200)
+      expect(mocks.rpc).toHaveBeenCalledWith('erase_student_course_data', { p_school_id: 'account-1', p_student_id: STUDENT })
+    })
+
+    it('reports a failed course erase and keeps the sign-in', async () => {
+      mocks.rpc.mockReset()
+      mocks.rpc.mockResolvedValueOnce({ data: { found: true, supabase_auth_id: 'auth-1', counts: {} }, error: null })
+        .mockResolvedValueOnce({ data: null, error: { code: 'XX000' } })
+      const failed = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(failed).toMatchObject({ status: 503, body: { code: 'SETTINGS_SAVE_FAILED' } })
+      expect(mocks.deleteUser).not.toHaveBeenCalled()
+    })
+
+    it('does not touch course plan data when nothing was erased', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true }, error: null })
+      await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(mocks.rpc).not.toHaveBeenCalledWith('erase_student_course_data', expect.anything())
+    })
+
     it('deletes a membership-only student the same way', async () => {
       mocks.rows.user_profiles = () => ({ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'old@example.com', supabase_auth_id: 'auth-1', school_id: 'account-2', role: 'student' })
       mocks.rows.account_memberships = () => [{ id: 'membership-here' }]

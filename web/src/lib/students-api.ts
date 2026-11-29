@@ -3,7 +3,8 @@ import { apiRequest, ApiRequestError } from '@/lib/api-request'
 import type { StudentExportRow } from '@/lib/student-roster'
 
 export type StudentStatus = 'joined' | 'invited' | 'no_email'
-export type CourseLink = { id: string; name: string }
+/** A course on a student. `legacy` marks the older programme links: shown, never added. */
+export type CourseLink = { id: string; name: string; colour?: string | null; legacy?: boolean }
 
 export type StudentListRow = {
   id: string
@@ -100,6 +101,17 @@ export async function fetchStudents(filters: StudentFilters): Promise<StudentLis
   return { rows: body.data, total: body.pagination.total, page: body.pagination.page, pageCount: body.pagination.page_count, hasStudents: body.has_students }
 }
 
+/** Every student the person can see, page by page (the course wizard and the Courses filter pick from the whole list). */
+export async function fetchAllStudents(): Promise<StudentListRow[]> {
+  const rows: StudentListRow[] = []
+  for (let page = 1; page <= 40; page += 1) {
+    const list = await fetchStudents({ status: 'all', q: '', course_id: '', tutor_id: '', page })
+    rows.push(...list.rows)
+    if (page >= list.pageCount) break
+  }
+  return rows
+}
+
 export async function fetchStudentExport(filters: StudentFilters) {
   const body = await send<{ data: StudentExportRow[] }>(`/export${query({ ...filters, page: 1 })}`, "We couldn't export your students.")
   return body.data
@@ -163,8 +175,9 @@ export async function deleteNote(id: string, noteId: string) {
   await send(`/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`, "We couldn't delete this note. Try again.", json('DELETE'))
 }
 
+/** The account's running courses (04), for the Course field, the filter and the import. */
 export async function fetchCourseOptions() {
-  const body = await apiRequest<{ data?: Array<{ id: string; name: string }> }>(`${getApiUrl()}/programmes`, "We couldn't load your courses.")
+  const body = await apiRequest<{ data?: Array<{ id: string; name: string }> }>(`${getApiUrl()}/course-hub/options`, "We couldn't load your courses.")
   return (body.data || []).map((course) => ({ id: course.id, name: course.name }))
 }
 

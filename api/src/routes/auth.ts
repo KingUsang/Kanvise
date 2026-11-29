@@ -100,7 +100,9 @@ async function applyInvitedTutorSetup(
     }
     const courseIds = Array.isArray(metadata.course_ids) ? metadata.course_ids.filter((id): id is string => typeof id === 'string').slice(0, 100) : []
     if (courseIds.length) {
-      const { data: courses } = await supabase.from('courses').select('id').eq('school_id', invitation.school_id).in('id', courseIds)
+      // Only running product courses can be taught: not the sample, an archived course or an older subject.
+      const { data: courses } = await supabase.from('courses').select('id')
+        .eq('school_id', invitation.school_id).eq('kind', 'course').eq('status', 'active').eq('is_sample', false).in('id', courseIds)
       const rows = (courses || []).map((course) => ({
         school_id: invitation.school_id, course_id: course.id, tutor_id: profile.id, assigned_by: invitation.invited_by,
       }))

@@ -217,6 +217,10 @@
   --dashboard-course-green: #15803d;
   --dashboard-course-blue: #1d4ed8;
   --dashboard-course-slate: #475569;
+  /* Added for the 11 swatches of 04 CW-1. Contrast on white: rose 6.29, cyan 5.36, lime 4.99 (graphics need 3:1). */
+  --dashboard-course-rose: #be123c;
+  --dashboard-course-cyan: #0e7490;
+  --dashboard-course-lime: #4d7c0f;
 
   /* The shell owns page gutters: 16px below 1024px, 40px from 1024px
      (SH-01, R-01). */
@@ -340,6 +344,9 @@
   --color-dashboard-course-green: var(--dashboard-course-green);
   --color-dashboard-course-blue: var(--dashboard-course-blue);
   --color-dashboard-course-slate: var(--dashboard-course-slate);
+  --color-dashboard-course-rose: var(--dashboard-course-rose);
+  --color-dashboard-course-cyan: var(--dashboard-course-cyan);
+  --color-dashboard-course-lime: var(--dashboard-course-lime);
   --radius-dashboard-dialog: var(--dashboard-radius-dialog);
   --shadow-dashboard-overlay: var(--dashboard-shadow-overlay);
   --spacing-dashboard-gutter: var(--dashboard-gutter);
@@ -1014,4 +1021,52 @@ html {
   visibility: hidden;
   background: transparent !important;
   backdrop-filter: none !important;
+}
+
+/* Course plan, Export › Download as PDF (04 CRS-04): the browser's print dialog
+   shows only the plan block the page mounts under <body> while printing. */
+.plan-print-root {
+  display: none;
+}
+
+@media print {
+  body.printing-plan > *:not(.plan-print-root) {
+    display: none !important;
+  }
+
+  body.printing-plan .plan-print-root {
+    display: block !important;
+    background: #fff;
+    color: #000;
+    font-family: inherit;
+    padding: 0;
+  }
+
+  .plan-print-root h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 4px;
+  }
+
+  .plan-print-root h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 14px 0 2px;
+    break-after: avoid;
+  }
+
+  .plan-print-root li {
+    break-inside: avoid;
+    margin: 2px 0;
+  }
+
+  .plan-print-root > ol {
+    list-style: decimal;
+    padding-left: 20px;
+  }
+
+  .plan-print-root ul {
+    padding-left: 18px;
+    list-style: disc;
+  }
 }

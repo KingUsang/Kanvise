@@ -3,6 +3,9 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { ErrorState, PageLoadingState } from '@/components/dashboard/async-states'
+import { STUDENT_COURSE_NO_FILES, STUDENT_COURSE_NO_PLAN, STUDENT_COURSE_PAGE, STUDENT_COURSES, STUDENT_COURSES_ONE_TUTOR } from '@/components/student/student-courses-fixtures'
+import { StudentCoursesView, type StudentCoursesState } from '@/components/student/student-courses-view'
+import { StudentCourseView, type StudentCourseState } from '@/components/student/student-course-view'
 import { StudentHomeView } from '@/components/student/student-home-view'
 import { StudentSetPassword, StudentWelcome } from '@/components/student/student-invitation-flow'
 import { StudentMeView, type StudentMeViewProps } from '@/components/student/student-me-view'
@@ -72,6 +75,26 @@ function Invitation({ state }: { state: string }) {
   )
 }
 
+function CoursesPreview({ state }: { state: string }) {
+  const ready = (courses: typeof STUDENT_COURSES): StudentCoursesState => ({ kind: 'ready', courses })
+  const list: StudentCoursesState = state === 'sa-07-loading' ? { kind: 'loading' }
+    : state === 'sa-07-error' || state === 'sa-07-offline-error' ? { kind: 'error' }
+      : state === 'sa-07-empty' ? ready([])
+        : state === 'sa-07-one-tutor' ? ready(STUDENT_COURSES_ONE_TUTOR)
+          : state === 'sa-07-refresh-failed' ? { kind: 'ready', courses: STUDENT_COURSES, refreshFailed: true }
+            : ready(STUDENT_COURSES)
+  return <StudentCoursesView state={list} selectedTutor={state === 'sa-07-filtered' ? 's2' : null} onSelectTutor={noop} onRetry={noop} online={!state.startsWith('sa-07-offline')} />
+}
+
+function CoursePreview({ state }: { state: string }) {
+  const page: StudentCourseState = state === 'sa-08-loading' ? { kind: 'loading' }
+    : state === 'sa-08-error' || state === 'sa-08-offline-error' ? { kind: 'error' }
+      : state === 'sa-08-not-found' ? { kind: 'notFound' }
+        : { kind: 'ready', data: state.startsWith('sa-08-plan-empty') ? STUDENT_COURSE_NO_PLAN : state === 'sa-08-resources-empty' ? STUDENT_COURSE_NO_FILES : STUDENT_COURSE_PAGE }
+  const tab = state.startsWith('sa-08-resources') ? 'resources' : 'plan'
+  return <StudentCourseView state={page} tab={tab} onOpenFile={noop} onRetry={noop} online={!state.includes('offline')} />
+}
+
 function meProps(state: string): StudentMeViewProps {
   const base: StudentMeViewProps = {
     profile: PROFILE,
@@ -112,6 +135,14 @@ export function StudentPreview({ state }: { state: string }) {
         : state === 'sa-09-error' ? <StudentNotificationsView items={[]} error onRetry={noop} />
           : <StudentNotificationsView items={NOTIFICATIONS} now={NOW} />
     if (state !== 'sa-09-list') unread = 0
+  } else if (state.startsWith('sa-07')) {
+    pathname = '/dashboard/student/courses'
+    content = <CoursesPreview state={state} />
+    unread = 0
+  } else if (state.startsWith('sa-08')) {
+    pathname = '/dashboard/student/courses/c1'
+    content = <CoursePreview state={state} />
+    unread = 0
   } else if (state.startsWith('sa-10')) {
     pathname = '/dashboard/student/me'
     content = <StudentMeView {...meProps(state)} />

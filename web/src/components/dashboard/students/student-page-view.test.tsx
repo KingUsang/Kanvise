@@ -48,11 +48,22 @@ describe('Student page (STU-05)', () => {
       expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument()
     }
     expect(screen.getByText('Ready for the end-of-term test')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Algebra 1 Small Group' })).toHaveAttribute('href', '/dashboard/classes/c-1')
+    expect(screen.getByRole('link', { name: 'Algebra 1 Small Group' })).toHaveAttribute('href', '/dashboard/courses/c-1')
     expect(screen.getByRole('link', { name: 'casey@example.com' })).toHaveAttribute('href', 'mailto:casey@example.com')
     expect(screen.getByRole('link', { name: /Message on WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/2348012345678')
     expect(screen.getByText('No lesson scheduled.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Schedule lesson' })).toBeInTheDocument()
+  })
+
+  it('shows a product course with its own colour and an older programme as text only, which can still be taken off', () => {
+    const handlers = setup(ready(student({ courses: [{ id: 'c-1', name: 'Algebra 1 Small Group', colour: 'rose' }, { id: 'p-1', name: 'Old programme', legacy: true }] })))
+    const course = screen.getByRole('link', { name: 'Algebra 1 Small Group' })
+    expect(course.closest('li')?.querySelector('[data-course-color]')).toHaveAttribute('data-course-color', 'rose')
+    expect(screen.queryByRole('link', { name: 'Old programme' })).not.toBeInTheDocument()
+    expect(screen.getByText('Old programme')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Old programme' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from course' }))
+    expect(handlers.onRemoveCourse).toHaveBeenCalledWith({ id: 'p-1', name: 'Old programme', legacy: true })
   })
 
   it('shows the empty goal, course and phone lines with their actions', () => {

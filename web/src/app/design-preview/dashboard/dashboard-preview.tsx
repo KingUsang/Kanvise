@@ -99,7 +99,7 @@ function buildOverview(role: Role, data: DataState, mine: boolean): DashboardOve
 function sampleSetup(role: Role) {
   const checklist = buildSetupChecklist({
     accountType: role === 'independent' ? 'independent' : 'centre',
-    facts: { students: 2, courses: 0, lessons: 0, tutors: 2 },
+    facts: { students: 2, courses: 0, coursePlans: 0, lessons: 0, tutors: 2 },
     skippedSteps: [],
     shippedStep: 5,
   })

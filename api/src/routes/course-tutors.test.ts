@@ -86,3 +86,39 @@ describe('course tutor management', () => {
     expect(mocks.from).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('product courses keep their tutors on the course page', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.user = { id: 'admin-1', school_id: 'school-1', role: 'admin' }
+  })
+
+  it('refuses to assign a tutor to a product course here', async () => {
+    const writes = vi.fn()
+    mocks.from.mockImplementation((table: string) => {
+      const b = query({ data: { id: 'course-1', kind: 'course' }, error: null })
+      b.insert = writes
+      if (table !== 'courses') throw new Error(`Unexpected table: ${table}`)
+      return b
+    })
+    const response = await coursesRouter.request('/course-1/tutors', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tutor_id: 'tutor-1' }),
+    })
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ code: 'USE_COURSE_PAGE' })
+    expect(writes).not.toHaveBeenCalled()
+  })
+
+  it('refuses to remove a tutor from a product course here', async () => {
+    const writes = vi.fn()
+    mocks.from.mockImplementation(() => {
+      const b = query({ data: { is_published: false, kind: 'course' }, error: null })
+      b.delete = writes
+      return b
+    })
+    const response = await coursesRouter.request('/course-1/tutors/tutor-1', { method: 'DELETE' })
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ code: 'USE_COURSE_PAGE' })
+    expect(writes).not.toHaveBeenCalled()
+  })
+})

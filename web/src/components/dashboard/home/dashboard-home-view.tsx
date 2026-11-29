@@ -4,11 +4,13 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, UserRoundCheck, Users, X } from 'lucide-react'
 import { Panel } from '@/components/ui/card'
+import { AlertDialog } from '@/components/ui/dialog'
 import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
 import { dismissWelcome, isWelcomeDismissed } from '@/lib/shell-preferences'
+import { toast } from '@/lib/toast'
 import {
   dayOfMonth,
   formatDateLine,
@@ -30,8 +32,9 @@ import {
 } from '@/lib/dashboard-overview'
 
 // Links to screens from later steps (Schedule lesson, the other Needs attention
-// rows, Suggestions, Join, Live now, Sample course banner, lesson pages) are not
-// rendered at all until those steps ship (HANDOFF, hidden-links table).
+// rows, Suggestions, Join, Live now, lesson pages) are not
+// rendered at all until those steps ship (HANDOFF, hidden-links table). The Sample
+// course banner ships with courses (4a) and is worded without lessons or summaries.
 
 function LessonSecondLine({ lesson, showTutor }: { lesson: OverviewLesson; showTutor: boolean }) {
   const parts = [
@@ -301,7 +304,50 @@ function WelcomeBanner({ kind, agencyName, dismissKey }: { kind: 'tutor' | 'admi
   )
 }
 
-export function DashboardHomeView({ overview, firstName, agencyName = '', welcomeKey = 'device', now, mineOnly, onMineOnlyChange, onWeekChange }: {
+/**
+ * Sample course banner (03 DB-02): shown while the sample exists and the
+ * account has no real course yet. Two actions, no dismiss: Open the sample
+ * course, and Delete sample data (asks first). It never comes back once deleted.
+ * 4a words it without lessons or summaries, which come with later steps.
+ */
+function SampleCourseBanner({ courseId, onDelete }: { courseId: string; onDelete: () => Promise<void> }) {
+  const [confirming, setConfirming] = useState(false)
+  const [pending, setPending] = useState(false)
+  async function confirm() {
+    setPending(true)
+    try {
+      await onDelete()
+      setConfirming(false)
+    } catch {
+      toast.info("We couldn't delete the sample data. Try again.")
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <>
+      <section aria-labelledby="dashboard-sample" className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface-subtle p-4">
+        <h2 id="dashboard-sample" className="font-semibold text-dashboard-foreground">Explore a sample course.</h2>
+        <p className="mt-1 text-dashboard-small text-dashboard-muted">Algebra 1 Small Group is a ready-made course with a course plan, so you can see Kanvise working before your own students arrive.</p>
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-dashboard-small font-semibold">
+          <Link href={`/dashboard/courses/${courseId}`} className="inline-flex min-h-11 items-center text-dashboard-primary hover:underline">Open the sample course</Link>
+          <button type="button" onClick={() => setConfirming(true)} className="inline-flex min-h-11 items-center text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Delete sample data</button>
+        </p>
+      </section>
+      <AlertDialog
+        open={confirming}
+        title="Delete sample data?"
+        description="The sample course is removed and does not come back. Your own courses and students are not touched."
+        confirmLabel="Delete sample data"
+        pending={pending}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => void confirm()}
+      />
+    </>
+  )
+}
+
+export function DashboardHomeView({ overview, firstName, agencyName = '', welcomeKey = 'device', now, mineOnly, onMineOnlyChange, onWeekChange, sampleCourse = null, sampleLoading = false, onDeleteSample }: {
   overview: DashboardOverview
   firstName: string
   /** For the Welcome banner (DB-02). */
@@ -312,7 +358,16 @@ export function DashboardHomeView({ overview, firstName, agencyName = '', welcom
   mineOnly: boolean
   onMineOnlyChange: (value: boolean) => void
   onWeekChange: (offset: number) => void
+  /** The sample course to offer: it exists and the account has no real course yet. */
+  sampleCourse?: { id: string } | null
+  /** Still finding out. The Welcome banner waits, so at most one banner shows (DB-02). */
+  sampleLoading?: boolean
+  onDeleteSample?: () => Promise<void>
 }) {
+  // After Delete sample data the next banner waits for the next visit (DB-02).
+  const [sampleDeleted, setSampleDeleted] = useState(false)
+  const showSample = Boolean(sampleCourse && onDeleteSample) && !sampleDeleted
+  const showWelcome = Boolean(overview.welcome) && !sampleLoading && !showSample && !sampleDeleted
   const timezone = overview.timezone
   const showTutor = overview.scope === 'all'
   const canToggleMine = overview.view === 'agency_admin' && overview.teaches
@@ -333,7 +388,10 @@ export function DashboardHomeView({ overview, firstName, agencyName = '', welcom
         title={`${greeting}${firstName ? `, ${firstName}` : ''}`}
         description={formatDateLine(now, timezone)}
       />
-      {overview.welcome ? <WelcomeBanner kind={overview.welcome} agencyName={agencyName} dismissKey={welcomeKey} /> : null}
+      {showSample && sampleCourse && onDeleteSample ? (
+        <SampleCourseBanner courseId={sampleCourse.id} onDelete={async () => { await onDeleteSample(); setSampleDeleted(true) }} />
+      ) : null}
+      {showWelcome && overview.welcome ? <WelcomeBanner kind={overview.welcome} agencyName={agencyName} dismissKey={welcomeKey} /> : null}
       <TodayPanel overview={overview} timezone={timezone} showTutor={showTutor} toggle={toggle} />
       {overview.needs_attention ? <NeedsAttentionPanel students={overview.needs_attention.students_not_joined} tutors={overview.needs_attention.tutors_not_joined} now={now} /> : null}
       <WeekPanel key={overview.week.offset} overview={overview} timezone={timezone} showTutor={showTutor} onWeekChange={onWeekChange} />

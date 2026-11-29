@@ -74,7 +74,7 @@ function builder(table: string) {
     maybeSingle: async () => { const data = result().data; return { data: Array.isArray(data) ? data[0] ?? null : data, error: null } },
     single: async () => { const data = result().data; return { data: Array.isArray(data) ? data[0] ?? null : data, error: null } },
   }
-  for (const method of ['select', 'eq', 'neq', 'in', 'ilike', 'gte', 'order', 'limit', 'range', 'insert', 'update', 'upsert', 'delete']) {
+  for (const method of ['select', 'eq', 'neq', 'not', 'or', 'in', 'ilike', 'gte', 'order', 'limit', 'range', 'insert', 'update', 'upsert', 'delete']) {
     value[method] = (...args: unknown[]) => { record.calls.push({ method, args }); return value }
   }
   return value
@@ -118,7 +118,8 @@ describe('student roster API', () => {
       },
       account_memberships: () => [],
       schools: () => ({ name: 'Chen Tutoring' }),
-      programmes: () => [{ id: COURSE_ID, name: 'Algebra 1' }],
+      // The product course the Students pages put people on (kind = 'course', not the sample).
+      courses: () => [{ id: COURSE_ID, name: 'Algebra 1' }],
     }
     mocks.from.mockImplementation((table: string) => builder(table))
     mocks.rpc.mockResolvedValue({ data: null, error: null })
@@ -213,8 +214,13 @@ describe('student roster API', () => {
       expect(body.data).toEqual({ id: STUDENT_C, created: true, invited: true, invitation_failed: false })
       expect(mocks.rpc).toHaveBeenCalledWith('import_roster_students', expect.objectContaining({
         p_school_id: 'account-1',
-        p_rows: [expect.objectContaining({ email: 'sam@example.com', programme_id: COURSE_ID })],
+        p_rows: [expect.objectContaining({ email: 'sam@example.com' })],
       }))
+      // The import no longer carries a programme; the course is attached by the database after the invitation exists.
+      expect((mocks.rpc.mock.calls.find(([name]) => name === 'import_roster_students')![1] as any).p_rows[0]).not.toHaveProperty('programme_id')
+      expect(mocks.rpc).toHaveBeenCalledWith('attach_students_to_course', { p_school_id: 'account-1', p_invited_by: ADMIN_ID, p_course_id: COURSE_ID, p_student_ids: [STUDENT_C] })
+      expect(calls('courses')[0].calls).toContainEqual({ method: 'eq', args: ['kind', 'course'] })
+      expect(calls('courses')[0].calls).toContainEqual({ method: 'eq', args: ['is_sample', false] })
       expect(wrote('user_profiles', 'update')[0].args[0]).toEqual({ timezone: 'Europe/London' })
       expect(wrote('student_details', 'upsert')).toHaveLength(0)
       expect(mocks.email).toHaveBeenCalledWith(expect.objectContaining({ to: 'sam@example.com', schoolName: 'Chen Tutoring', programmeName: 'Algebra 1' }))
@@ -227,7 +233,7 @@ describe('student roster API', () => {
       expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ school_id: 'account-1', student_id: STUDENT_C, recording_consent: true, recording_consent_by: ADMIN_ID })
     })
 
-    it('adds a student with no email: no invitation, and the course is theirs at once', async () => {
+    it('adds a student with no email: no invitation, and the database puts them on the course', async () => {
       mocks.rpc.mockImplementation(async (name: string) => (name === 'increment_user_sequence' ? { data: 12, error: null } : { data: null, error: null }))
       // Nobody called Sam yet, and the insert returns the new profile.
       mocks.rows.user_profiles = (c) => (c.some((call) => call.method === 'insert') ? { id: STUDENT_C } : [])
@@ -235,7 +241,8 @@ describe('student roster API', () => {
       expect(status).toBe(201)
       expect(body.data).toMatchObject({ id: STUDENT_C, invited: false })
       expect(wrote('user_profiles', 'insert')[0].args[0]).toMatchObject({ email: null, role: 'student', school_id: 'account-1', kanvise_user_id: 'KNV-STU-00012' })
-      expect(wrote('enrolments', 'insert')[0].args[0]).toMatchObject({ student_id: STUDENT_C, programme_id: COURSE_ID, source: 'admin_import' })
+      expect(mocks.rpc).toHaveBeenCalledWith('attach_students_to_course', { p_school_id: 'account-1', p_invited_by: ADMIN_ID, p_course_id: COURSE_ID, p_student_ids: [STUDENT_C] })
+      expect(wrote('enrolments', 'insert')).toHaveLength(0)
       expect(mocks.email).not.toHaveBeenCalled()
       expect(mocks.rpc).not.toHaveBeenCalledWith('import_roster_students', expect.anything())
     })
@@ -274,10 +281,22 @@ describe('student roster API', () => {
 
     it('refuses a course that is not in the account', async () => {
       mocks.rows.user_profiles = () => []
-      mocks.rows.programmes = () => []
+      mocks.rows.courses = () => []
       const { status, body } = await request(base, { method: 'POST', body: { first_name: 'Sam', email: 'sam@example.com', course_id: COURSE_ID } })
       expect(status).toBe(400)
       expect(body.code).toBe('COURSE_NOT_FOUND')
+      expect(mocks.rpc).not.toHaveBeenCalled()
+    })
+
+    it('does not report success when the student could not be put on the course', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mocks.rpc.mockImplementation(async (name: string) => (name === 'attach_students_to_course'
+        ? { data: { enrolled: 0, pending: 0, already: 0, skipped: 1 }, error: null }
+        : { data: [{ row: 1, ok: true, student_profile_id: STUDENT_C, created: true, onboarding_status: 'not_invited' }], error: null }))
+      mocks.rows.user_profiles = () => []
+      const { status, body } = await request(base, { method: 'POST', body: { first_name: 'Sam', email: 'sam@example.com', course_id: COURSE_ID } })
+      expect(status).toBe(503)
+      expect(body.code).toBe('STUDENT_CREATE_FAILED')
     })
   })
 
@@ -568,42 +587,87 @@ describe('student roster API', () => {
 
 
   describe('Courses card (STU-05)', () => {
-    it('puts a joined student on a course straight away', async () => {
+    const attach = (id: string) => ({ p_school_id: 'account-1', p_invited_by: ADMIN_ID, p_course_id: COURSE_ID, p_student_ids: [id] })
+
+    it('puts a student on a product course through the database, which decides who waits', async () => {
+      mocks.rpc.mockResolvedValue({ data: { enrolled: 1, pending: 0, already: 0, skipped: 0 }, error: null })
       const { status } = await request(`/${STUDENT_A}/courses`, { method: 'POST', body: { course_id: COURSE_ID } })
       expect(status).toBe(201)
-      expect(wrote('enrolments', 'insert')[0].args[0]).toMatchObject({ student_id: STUDENT_A, programme_id: COURSE_ID, school_id: 'account-1' })
+      expect(mocks.rpc).toHaveBeenCalledWith('attach_students_to_course', attach(STUDENT_A))
+      // No direct writes: a joined student is enrolled and an invited one waits, both inside the function.
+      expect(wrote('enrolments', 'insert')).toHaveLength(0)
       expect(wrote('pending_student_enrolments', 'upsert')).toHaveLength(0)
     })
 
-    it('makes an invited student wait until they accept', async () => {
+    it('does the same for an invited student', async () => {
       await request(`/${STUDENT_C}/courses`, { method: 'POST', body: { course_id: COURSE_ID } })
-      expect(wrote('pending_student_enrolments', 'upsert')[0].args[0]).toMatchObject({ student_profile_id: STUDENT_C, programme_id: COURSE_ID })
-      expect(wrote('enrolments', 'insert')).toHaveLength(0)
+      expect(mocks.rpc).toHaveBeenCalledWith('attach_students_to_course', attach(STUDENT_C))
     })
 
-    it('does nothing twice when the student is already on the course', async () => {
-      mocks.rows.enrolments = () => [{ student_id: STUDENT_A, programme_id: COURSE_ID, sub_programme_id: null, course_id: null, programmes: { id: COURSE_ID, name: 'Algebra 1' }, sub_programmes: null, courses: null }]
+    it('is safe to repeat when the student is already on the course', async () => {
+      mocks.rpc.mockResolvedValue({ data: { enrolled: 0, pending: 0, already: 1, skipped: 0 }, error: null })
       const { status } = await request(`/${STUDENT_A}/courses`, { method: 'POST', body: { course_id: COURSE_ID } })
       expect(status).toBe(201)
-      expect(wrote('enrolments', 'insert')).toHaveLength(0)
     })
 
-    it('refuses a course from another account', async () => {
-      mocks.rows.programmes = () => []
+    it('refuses a programme, a subject, the sample or a course from another account', async () => {
+      mocks.rows.courses = () => []
       expect((await request(`/${STUDENT_A}/courses`, { method: 'POST', body: { course_id: COURSE_ID } })).status).toBe(400)
+      expect(mocks.rpc).not.toHaveBeenCalled()
+      const filters = calls('courses')[0].calls
+      expect(filters).toContainEqual({ method: 'eq', args: ['kind', 'course'] })
+      expect(filters).toContainEqual({ method: 'eq', args: ['is_sample', false] })
+      expect(filters).toContainEqual({ method: 'eq', args: ['status', 'active'] })
+      expect(filters).toContainEqual({ method: 'eq', args: ['school_id', 'account-1'] })
     })
 
-    it('takes a student off a course and keeps the student', async () => {
+    it('answers 400 when the database says the course cannot take students', async () => {
+      mocks.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'COURSE_NOT_AVAILABLE' } })
+      expect((await request(`/${STUDENT_A}/courses`, { method: 'POST', body: { course_id: COURSE_ID } })).body.code).toBe('COURSE_NOT_FOUND')
+    })
+
+    it('takes a student off a course, enrolled or waiting, and keeps the student', async () => {
       const { status } = await request(`/${STUDENT_A}/courses/${COURSE_ID}`, { method: 'DELETE' })
       expect(status).toBe(200)
-      expect(wrote('enrolments', 'delete')).toHaveLength(1)
+      for (const table of ['enrolments', 'pending_student_enrolments']) {
+        expect(wrote(table, 'delete')).toHaveLength(1)
+        expect(calls(table).find((entry) => entry.calls.some((call) => call.method === 'delete'))!.calls)
+          .toContainEqual({ method: 'or', args: [`programme_id.eq.${COURSE_ID},course_id.eq.${COURSE_ID}`] })
+      }
       expect(wrote('user_profiles', 'update')).toHaveLength(0)
     })
 
-    it('shows a pending course on an invited student', async () => {
-      mocks.rows.pending_student_enrolments = () => [{ student_profile_id: STUDENT_C, programme_id: COURSE_ID, programmes: { id: COURSE_ID, name: 'Algebra 1' } }]
+    it('shows a course waiting for an invited student, and an older programme link marked as one', async () => {
+      mocks.rows.pending_student_enrolments = (filters) => (filters.some((call) => call.method === 'not' && call.args[0] === 'course_id')
+        ? [{ student_profile_id: STUDENT_C, course: { id: COURSE_ID, name: 'Algebra 1', colour: 'rose' } }]
+        : [{ student_profile_id: STUDENT_C, programme_id: 'p1', programmes: { id: 'p1', name: 'Old programme' } }])
       const { body } = await request(base)
-      expect(body.data.find((row: any) => row.id === STUDENT_C).courses).toEqual([{ id: COURSE_ID, name: 'Algebra 1' }])
+      expect(body.data.find((row: any) => row.id === STUDENT_C).courses).toEqual([{ id: 'p1', name: 'Old programme', legacy: true }, { id: COURSE_ID, name: 'Algebra 1', colour: 'rose' }])
+    })
+
+    it('marks an enrolment on an older subject or programme, not on a product course', async () => {
+      mocks.rows.enrolments = () => [
+        { student_id: STUDENT_A, programme_id: null, sub_programme_id: null, course_id: COURSE_ID, programmes: null, sub_programmes: null, courses: { id: COURSE_ID, name: 'Algebra 1', programme_id: null, kind: 'course', colour: 'cyan' } },
+        { student_id: STUDENT_A, programme_id: null, sub_programme_id: null, course_id: 's9', programmes: null, sub_programmes: null, courses: { id: 's9', name: 'Standalone subject', programme_id: null, kind: 'subject', colour: 'teal' } },
+        { student_id: STUDENT_A, programme_id: 'p1', sub_programme_id: null, course_id: null, programmes: { id: 'p1', name: 'Old programme' }, sub_programmes: null, courses: null },
+      ]
+      const { body } = await request(base)
+      // Only a product course carries its colour; an older link has no course page to match.
+      expect(body.data.find((row: any) => row.id === STUDENT_A).courses).toEqual([
+        { id: COURSE_ID, name: 'Algebra 1', colour: 'cyan' },
+        { id: 's9', name: 'Standalone subject', legacy: true },
+        { id: 'p1', name: 'Old programme', legacy: true },
+      ])
+    })
+
+    it('filters the list by a product course: enrolled students and those waiting to accept', async () => {
+      mocks.rows.enrolments = (filters) => (filters.some((call) => call.method === 'or') ? [{ student_id: STUDENT_A }] : [])
+      mocks.rows.pending_student_enrolments = (filters) => (filters.some((call) => call.method === 'eq' && call.args[0] === 'course_id') ? [{ student_profile_id: STUDENT_C }] : [])
+      const { status, body } = await request(`/?course_id=${COURSE_ID}`)
+      expect(status).toBe(200)
+      expect(body.data.map((row: any) => row.id).sort()).toEqual([STUDENT_A, STUDENT_C].sort())
+      const enrolments = calls('enrolments').find((entry) => entry.calls.some((call) => call.method === 'or'))!
+      expect(enrolments.calls).toContainEqual({ method: 'or', args: [`programme_id.eq.${COURSE_ID},course_id.eq.${COURSE_ID}`] })
     })
   })
 
@@ -802,10 +866,11 @@ describe('student roster API', () => {
       expect(mocks.hint).not.toHaveBeenCalled()
     })
 
-    it('adds a waiting person to a course as a waiting course, not an enrolment', async () => {
+    it('puts a waiting person on a course through the database, never as an enrolment from here', async () => {
       const { status } = await request(`/${WAITING}/courses`, { method: 'POST', body: { course_id: COURSE_ID } })
       expect(status).toBe(201)
-      expect(wrote('pending_student_enrolments', 'upsert')[0].args[0]).toMatchObject({ school_id: 'account-1', student_profile_id: WAITING, programme_id: COURSE_ID })
+      expect(mocks.rpc).toHaveBeenCalledWith('attach_students_to_course', { p_school_id: 'account-1', p_invited_by: ADMIN_ID, p_course_id: COURSE_ID, p_student_ids: [WAITING] })
+      expect(wrote('pending_student_enrolments', 'upsert')).toHaveLength(0)
       expect(wrote('enrolments', 'insert')).toHaveLength(0)
     })
 
@@ -1138,7 +1203,11 @@ describe('student roster API', () => {
         return ids ? programmes.filter((row) => ids.includes(row.id)) : one ? programmes.filter((row) => row.id === one) : programmes
       }
       // Waiting courses on a person who has not accepted, enrolments on one who has joined.
-      const linked = courses.map((id) => ({ student_id: oldId, programme_id: id, sub_programme_id: null, course_id: null, programmes: programmes.find((row) => row.id === id), sub_programmes: null, courses: null }))
+      const linked = courses.map((id) => ({ student_id: oldId, programme_id: null, sub_programme_id: null, course_id: id, programmes: null, sub_programmes: null, courses: { ...programmes.find((row) => row.id === id), programme_id: null, kind: 'course', colour: 'cyan' } }))
+      mocks.rows.courses = (c) => {
+        const ids = c.find((call) => call.method === 'in' && call.args[0] === 'id')?.args[1] as string[] | undefined
+        return ids && c.some((call) => call.method === 'eq' && call.args[0] === 'kind') ? programmes.filter((row) => ids.includes(row.id)) : []
+      }
       mocks.rows.enrolments = (c) => {
         const ids = c.find((call) => call.method === 'in' && call.args[0] === 'student_id')?.args[1] as string[] | undefined
         return ids?.includes(oldId) ? linked : []
@@ -1364,10 +1433,11 @@ describe('student roster API', () => {
       expect(out.body.invited).toBe(true)
       // The shared profile of the person who has a sign-in is never written.
       expect(wrote('user_profiles', 'update')).toHaveLength(0)
-      expect(out.imported).toEqual([expect.objectContaining({ email: HELD, first_name: 'Dana', last_name: 'Lee', programme_id: COURSE_ID })])
+      expect(out.imported).toEqual([expect.objectContaining({ email: HELD, first_name: 'Dana', last_name: 'Lee' })])
+      expect(out.imported[0]).not.toHaveProperty('programme_id')
       expect(out.sent).toEqual([expect.objectContaining({ email: HELD, studentProfileId: HOLDER, role: 'student' })])
       expect(out.emails).toEqual([expect.objectContaining({ to: HELD })])
-      expect(out.rpcCalls).toEqual(['import_roster_students', 'remove_user_from_school'])
+      expect(out.rpcCalls).toEqual(['import_roster_students', 'attach_students_to_course', 'attach_students_to_course', 'remove_user_from_school'])
       expect(mocks.rpc).toHaveBeenLastCalledWith('remove_user_from_school', { p_target_user_id: STUDENT_C, p_school_id: 'account-1' })
     })
 
@@ -1387,9 +1457,11 @@ describe('student roster API', () => {
     it('carries the other courses, as waiting courses for a person who must accept', async () => {
       const out = await edit({ old: 'own', address: 'held', courses: [COURSE_ID, COURSE_2] })
       expect(out.status).toBe(200)
-      expect(out.imported[0].programme_id).toBe(COURSE_ID)
-      expect(wrote('pending_student_enrolments', 'upsert').map((call) => call.args[0])).toEqual([
-        expect.objectContaining({ school_id: 'account-1', student_profile_id: HOLDER, programme_id: COURSE_2 }),
+      expect(out.imported[0]).not.toHaveProperty('programme_id')
+      const attached = mocks.rpc.mock.calls.filter((call) => call[0] === 'attach_students_to_course').map((call) => call[1])
+      expect(attached).toEqual([
+        { p_school_id: 'account-1', p_invited_by: ADMIN_ID, p_course_id: COURSE_ID, p_student_ids: [HOLDER] },
+        { p_school_id: 'account-1', p_invited_by: ADMIN_ID, p_course_id: COURSE_2, p_student_ids: [HOLDER] },
       ])
       expect(wrote('enrolments', 'insert')).toHaveLength(0)
     })

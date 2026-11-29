@@ -120,6 +120,9 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/classes', 'classesRouter', 'src/routes/classes.ts', 'protected-account', membershipSequence),
   router('/sub-programmes', 'subProgrammesRouter', 'src/routes/sub-programmes.ts', 'protected-account', membershipSequence),
   router('/courses', 'coursesRouter', 'src/routes/courses.ts', 'protected-account', membershipSequence),
+  router('/course-hub', 'courseHubRouter', 'src/routes/course-hub.ts', 'protected-account', membershipSequence),
+  router('/course-hub', 'coursePlansRouter', 'src/routes/course-plans.ts', 'protected-account', membershipSequence),
+  router('/resources', 'resourcesRouter', 'src/routes/resources.ts', 'protected-account', membershipSequence),
   router('/courses', 'courseAssignmentsRouter', 'src/routes/assignments.ts', 'protected-account', membershipSequence),
   router('/assignments', 'assignmentsRouter', 'src/routes/assignments.ts', 'protected-account', membershipSequence),
   router('/direct-assignments', 'directAssignmentsRouter', 'src/routes/direct-assignments.ts', 'protected-account', membershipSequence),
@@ -157,6 +160,9 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/', 'suggestionsRouter', 'src/routes/suggestions.ts', 'public', []),
   router('/schools/me/promos', 'promosRouter', 'src/routes/promos.ts', 'protected-account', membershipSequence),
   router('/admin/jobs', 'jobOpsRouter', 'src/routes/job-ops.ts', 'protected-account', membershipSequence),
+  router('/students/me/courses', 'studentCoursesRouter', 'src/routes/student-courses.ts', 'authenticated-pre-account', jwtAndProfile, {
+    exception: 'Spans every tutoring account the person is an active student of, so it names no account. Each course is checked against the person\'s own enrolment and answers 404 otherwise.',
+  }),
   router('/students/me', 'studentMembershipsRouter', 'src/routes/student-memberships.ts', 'authenticated-pre-account', jwtAndProfile),
   router('/', 'retiredQuizRouter', 'src/routes/retired-quiz.ts', 'public', [], {
     exception: 'Answers 410 Gone for the retired /mock, /my-mocks, /guest and /mocks/:id/offers URLs. It reads no data.',

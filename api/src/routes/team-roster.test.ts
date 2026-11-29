@@ -12,6 +12,9 @@ const INVITE = '40000000-0000-4000-8000-000000000001'
 const DECLINED = '40000000-0000-4000-8000-000000000002'
 const COURSE = '20000000-0000-4000-8000-000000000001'
 const COURSE_2 = '20000000-0000-4000-8000-000000000002'
+const COURSE_ARCHIVED = '20000000-0000-4000-8000-000000000003'
+const COURSE_SAMPLE = '20000000-0000-4000-8000-000000000004'
+const COURSE_LEGACY = '20000000-0000-4000-8000-000000000005'
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
@@ -143,7 +146,16 @@ describe('tutors and team API', () => {
       tutor_course_assignments: () => [{ tutor_id: TUTOR, course_id: COURSE }, { tutor_id: TUTOR_2, course_id: COURSE }],
       courses: (calls) => {
         const ids = filterValue(calls, 'in', 'id') as string[] | undefined
-        return [{ id: COURSE, name: 'Algebra 1' }, { id: COURSE_2, name: 'Biology' }].filter((row) => !ids || ids.includes(row.id))
+        const all: Array<Record<string, unknown>> = [
+          { id: COURSE, name: 'Algebra 1', kind: 'course', status: 'active', is_sample: false, colour: 'rose' },
+          { id: COURSE_2, name: 'Biology', kind: 'course', status: 'active', is_sample: false },
+          { id: COURSE_ARCHIVED, name: 'Old course', kind: 'course', status: 'archived', is_sample: false },
+          { id: COURSE_SAMPLE, name: 'Algebra 1 Small Group', kind: 'course', status: 'active', is_sample: true },
+          { id: COURSE_LEGACY, name: 'Legacy subject', kind: 'subject', status: 'active', is_sample: false },
+        ]
+        // The rows answer to the equality filters the route sends, so a missing filter shows in the result.
+        const equals = calls.filter((call) => call.method === 'eq' && ['kind', 'status', 'is_sample'].includes(call.args[0] as string))
+        return all.filter((row) => (!ids || ids.includes(row.id as string)) && equals.every((call) => row[call.args[0] as string] === call.args[1]))
       },
       account_invitations: (calls) => {
         const id = filterValue(calls, 'eq', 'id')
@@ -188,7 +200,7 @@ describe('tutors and team API', () => {
       const byEmail = Object.fromEntries(body.data.map((row: any) => [row.email, row]))
       expect(byEmail['michael@example.com']).toMatchObject({ is_admin: true, is_you: true, status: 'active' })
       expect(byEmail['ada@example.com']).toBeUndefined()
-      expect(byEmail['priya@example.com'].courses).toEqual([{ id: COURSE, name: 'Algebra 1' }])
+      expect(byEmail['priya@example.com'].courses).toEqual([{ id: COURSE, name: 'Algebra 1', colour: 'rose' }])
       expect(byEmail['old@example.com'].status).toBe('removed')
       expect(byEmail['new@example.com']).toMatchObject({ kind: 'invitation', status: 'invited', first_name: 'Nia' })
       expect(byEmail['late@example.com'].status).toBe('declined')
@@ -264,6 +276,15 @@ describe('tutors and team API', () => {
       expect(mocks.email).toHaveBeenCalledWith(expect.objectContaining({ to: 'nia@example.com', role: 'tutor' }))
     })
 
+    it('adds a tutor only to running product courses', async () => {
+      for (const id of [COURSE_ARCHIVED, COURSE_SAMPLE, COURSE_LEGACY]) {
+        const { status, body } = await request('/tutors', { method: 'POST', body: { last_name: 'Obi', email: 'nia@example.com', course_ids: [id] } })
+        expect(status, id).toBe(400)
+        expect(body.code).toBe('COURSE_NOT_FOUND')
+      }
+      expect(mocks.invitation).not.toHaveBeenCalled()
+    })
+
     it('does not add a course that is not in the agency', async () => {
       mocks.rows.courses = () => []
       const { status, body } = await request('/tutors', { method: 'POST', body: { last_name: 'Obi', email: 'nia@example.com', course_ids: [COURSE] } })
@@ -321,8 +342,32 @@ describe('tutors and team API', () => {
     it('asks for a new tutor on each course before removing a tutor', async () => {
       const { status, body } = await request(`/tutors/${TUTOR}/remove`, { method: 'POST', body: {} })
       expect(status).toBe(409)
-      expect(body).toMatchObject({ code: 'REASSIGN_REQUIRED', details: { courses: [{ id: COURSE, name: 'Algebra 1' }] } })
+      expect(body).toMatchObject({ code: 'REASSIGN_REQUIRED', details: { courses: [{ id: COURSE, name: 'Algebra 1', colour: 'rose' }] } })
       expect(mocks.rpc).not.toHaveBeenCalled()
+    })
+
+    it('asks about an older subject too, but not about an archived course', async () => {
+      mocks.rows.tutor_course_assignments = () => [
+        { tutor_id: TUTOR, course_id: COURSE }, { tutor_id: TUTOR, course_id: COURSE_LEGACY }, { tutor_id: TUTOR, course_id: COURSE_ARCHIVED },
+      ]
+      const asked = await request(`/tutors/${TUTOR}/remove`, { method: 'POST', body: {} })
+      expect(asked.status).toBe(409)
+      expect(asked.body.details.courses.map((course: { id: string }) => course.id).sort()).toEqual([COURSE, COURSE_LEGACY].sort())
+
+      const moved = await request(`/tutors/${TUTOR}/remove`, { method: 'POST', body: { reassign: { [COURSE]: TUTOR_2, [COURSE_LEGACY]: TUTOR_2 } } })
+      expect(moved.status).toBe(200)
+      expect(moved.body.data.moved.map((item: { course_id: string }) => item.course_id).sort()).toEqual([COURSE, COURSE_LEGACY].sort())
+      // The archived course is not handed over; its assignment goes with the rest.
+      expect(wrote('tutor_course_assignments', 'upsert').map((call) => (call.args[0] as { course_id: string }).course_id)).not.toContain(COURSE_ARCHIVED)
+      expect(wrote('tutor_course_assignments', 'delete')).toHaveLength(1)
+    })
+
+    it('removes a tutor whose only course is archived without asking for a new tutor', async () => {
+      mocks.rows.tutor_course_assignments = () => [{ tutor_id: TUTOR, course_id: COURSE_ARCHIVED }]
+      const { status, body } = await request(`/tutors/${TUTOR}/remove`, { method: 'POST', body: {} })
+      expect(status).toBe(200)
+      expect(body.data).toMatchObject({ removed: true, moved: [] })
+      expect(wrote('tutor_course_assignments', 'delete')).toHaveLength(1)
     })
 
     it('moves the courses and lessons to the chosen tutor, then removes access', async () => {

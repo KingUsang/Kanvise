@@ -2,7 +2,7 @@ import { getApiUrl } from '@/config/api'
 import { apiRequest, ApiRequestError } from '@/lib/api-request'
 
 export type PersonStatus = 'active' | 'invited' | 'declined' | 'removed'
-export type CourseLink = { id: string; name: string }
+export type CourseLink = { id: string; name: string; colour?: string | null }
 
 /** One row of Tutors (TM-01) or Team (TM-07). Invitations that were not accepted have no profile. */
 export type StaffRow = {
@@ -107,15 +107,16 @@ export async function removePerson(kind: 'tutors' | 'team', id: string, reassign
   return (await send<{ data: RemoveResult }>(`/${kind}/${encodeURIComponent(id)}/remove`, "We couldn't remove this person. Try again.", json('POST', { reassign }))).data
 }
 
-export type CourseChoice = { id: string; name: string; otherTutors: string[] }
+export type CourseChoice = { id: string; name: string; colour?: string | null; otherTutors: string[] }
 
-/** The agency's courses with who already teaches each (Add tutor, TM-03). */
+/** The agency's running courses with who already teaches each (Add tutor, TM-03). */
 export async function fetchCourseChoices(): Promise<CourseChoice[]> {
-  const body = await apiRequest<{ data?: Array<{ id: string; name: string; tutors?: Array<{ first_name: string; last_name: string }> }> }>(
-    `${getApiUrl()}/courses/assignment-overview?limit=200`, "We couldn't load your courses.")
+  const body = await apiRequest<{ data?: Array<{ id: string; name: string; colour?: string | null; tutors?: Array<{ first_name: string; last_name: string }> }> }>(
+    `${getApiUrl()}/course-hub/options`, "We couldn't load your courses.")
   return (body.data || []).map((course) => ({
     id: course.id,
     name: course.name,
+    colour: course.colour ?? null,
     otherTutors: (course.tutors || []).map((tutor) => `${tutor.first_name} ${tutor.last_name}`.trim()).filter(Boolean),
   }))
 }
