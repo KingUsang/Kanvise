@@ -186,7 +186,7 @@ window.plugNmeetConfig = {
   enableDynacast: true,
   enableSimulcast: true,
   videoCodec: "vp8",
-  defaultWebcamResolution: "h180",
+  defaultWebcamResolution: "h720",
   defaultAudioPreset: "speech",
   stopMicTrackOnMute: true,
   focusActiveSpeakerWebcam: true,
@@ -206,8 +206,8 @@ Product defaults around those settings:
   network degrades.
 - Students should not receive a grid of every participant. Active-speaker
   focus plus the device-specific webcam limit bounds downstream media. The
-  default camera publishing layer is h180: whiteboard/PDF and clear audio are
-  the teaching surface, while video is an optional talking-head tile.
+  default camera publishing layer is h720; adaptive streaming, simulcast and
+  dynacast select suitable receiving layers for network conditions.
 - Tutors can screen-share alongside the whiteboard/PDF materials path. Virtual
   backgrounds, external media, and chat file uploads stay disabled.
 - Do not disable LiveKit audio RED merely to save bytes. It adds bandwidth but
@@ -228,7 +228,7 @@ steady-state student data budgets, excluding the first cached application load
 and deliberate file downloads, are:
 
 - audio-only class: at most 50 MB per student-hour;
-- one tutor webcam at 360p plus audio: at most 300 MB per student-hour.
+- one tutor webcam at 720p plus audio: measure actual consumption before setting a budget.
 
 Phase 0 records actual upstream/downstream bytes and either confirms these
 budgets or documents why they must change.

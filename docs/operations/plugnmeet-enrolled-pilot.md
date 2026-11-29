@@ -21,16 +21,13 @@ RECORDER_FLEET_ENABLED=true
 RECORDER_FLEET_CONTROLLER_URL=<recorder-controller-function-url>
 RECORDER_FLEET_CONTROLLER_SECRET=<long-random-shared-secret>
 CLASS_LINK_ENCRYPTION_KEY=<base64-encoded-32-byte-key>
-PLUGNMEET_WORKER_CONTROL_ENABLED=true
 PLUGNMEET_HEALTH_URL=https://<plugnmeet-host>
-AZURE_PLUGNMEET_RESOURCE_GROUP=<azure-resource-group>
-AZURE_PLUGNMEET_VM_NAME=<repurposed-vm-name>
 ```
 
-For existing production installations where the classroom VM was provisioned
-before the PlugNmeet rename, `AZURE_LIVEKIT_RESOURCE_GROUP` and
-`AZURE_LIVEKIT_VM_NAME` are accepted as backwards-compatible identifiers. New
-deployments should use the explicit `AZURE_PLUGNMEET_*` names.
+The PlugNMeet classroom host is persistent infrastructure and runs continuously.
+Kanvise probes provider health before room creation and joining, but application
+requests and scheduled jobs never start, stop, or deallocate the classroom VM.
+Host lifecycle is an explicit operator action in Oracle Cloud.
 
 Keep the flag `false` until the provider health check, webhook signature check,
 and browser smoke test pass. The API secret is server-only; never add it to
@@ -80,7 +77,7 @@ AI** poll flow: they type a short prompt, edit the generated native poll form,
 then create the poll. Screen sharing, file uploads, virtual backgrounds, RTMP,
 breakout rooms, transcription, meeting summarization, and E2EE are disabled.
 The native AI poll composer is enabled for moderators. The
-browser uses adaptive stream, dynacast, simulcast, VP8, h180, camera-off entry,
+browser uses adaptive stream, dynacast, simulcast, VP8, h720, camera-off entry,
 and device-specific webcam limits.
 
 The recorder's `post_transcoding` hook uploads the finished MP4 directly to

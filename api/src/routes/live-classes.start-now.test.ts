@@ -28,9 +28,9 @@ function chain(result: any) {
 }
 
 describe('POST /live-classes/start-now', () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.admission.mockResolvedValue({ admitted: true }); mocks.ensureReady.mockResolvedValue({ state: 'preparing' }) })
+  beforeEach(() => { vi.clearAllMocks(); mocks.admission.mockResolvedValue({ admitted: true }); mocks.ensureReady.mockResolvedValue({ state: 'unavailable' }) })
 
-  it('keeps the new class while the PlugNmeet classroom wakes', async () => {
+  it('removes the placeholder when the persistent classroom provider is unavailable', async () => {
     mocks.from.mockImplementation((table: string) => {
       if (table === 'account_memberships') return chain({ data: { id: 'membership-1' }, error: null })
       if (table === 'tutor_course_assignments') return chain({ data: { course_id: 'course-1' }, error: null })
@@ -39,8 +39,8 @@ describe('POST /live-classes/start-now', () => {
       throw new Error(`Unexpected table: ${table}`)
     })
     const response = await liveClassesRouter.request('/start-now', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course_id: 'course-1' }) })
-    expect(response.status).toBe(202)
-    expect(await response.json()).toMatchObject({ data: { id: 'class-1', state: 'preparing', class_title: 'Mathematics class' } })
+    expect(response.status).toBe(500)
+    expect(await response.json()).toMatchObject({ code: 'CLASS_START_FAILED' })
   })
 
   it('refuses a host without an active Tutor membership (DEV-LVC-001)', async () => {
