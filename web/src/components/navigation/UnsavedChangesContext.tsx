@@ -163,7 +163,7 @@ export function UnsavedChangesProvider({ children }: { children: React.ReactNode
       {children}
       {pending && (
         <Dialog labelledBy={titleId} describedBy={descriptionId} onClose={cancelLeave}>
-          <h2 id={titleId} className="text-lg font-bold text-[#1b1c1c]">Unsaved changes</h2>
+          <h2 id={titleId} className="text-lg font-medium text-[#1b1c1c]">Unsaved changes</h2>
           <p id={descriptionId} className="mt-2 text-sm leading-6 text-[#474551]">
             You have unsaved changes. Are you sure you want to leave this page? Your changes will be lost.
           </p>

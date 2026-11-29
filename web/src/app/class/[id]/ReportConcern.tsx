@@ -47,7 +47,7 @@ export default function ReportConcern({ toAdmins, send, onClose }: {
   return (
     <Dialog labelledBy={titleId} onClose={onClose} closeOnBack className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-md outline-none">
       <div className="max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl">
-        <h1 id={titleId} className="text-lg font-bold text-[#180d62]">Report a concern</h1>
+        <h1 id={titleId} className="text-lg font-medium text-[#180d62]">Report a concern</h1>
         <p className="mt-1 text-sm leading-6 text-[#474551]">Tell us what happened. Only the people below will see it.</p>
         <label className="mt-4 block text-sm font-semibold">
           What happened

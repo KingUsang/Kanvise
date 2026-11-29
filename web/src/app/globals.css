@@ -642,6 +642,11 @@
 .dashboard-progress-fill {
   transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-progress-fill {
+    transition: none;
+  }
+}
 
 /* Cards that are links lift slightly on hover; hover only adds emphasis. */
 .dashboard-card-lift {

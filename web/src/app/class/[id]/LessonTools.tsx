@@ -72,7 +72,7 @@ function Welcome({ onClose }: { onClose: () => void }) {
   return (
     <Dialog labelledBy={titleId} onClose={onClose} closeOnBack className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm outline-none">
       <div className="rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl">
-        <h1 id={titleId} className="text-lg font-bold text-[#180d62]">Welcome to your classroom</h1>
+        <h1 id={titleId} className="text-lg font-medium text-[#180d62]">Welcome to your classroom</h1>
         <ul className="mt-4 space-y-3">
           {rows.map(([icon, text]) => (
             <li key={text} className="flex items-center gap-3 text-sm"><span className="material-symbols-outlined text-[#312783]" aria-hidden="true">{icon}</span>{text}</li>

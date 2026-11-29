@@ -421,6 +421,12 @@ describe('ResponsiveTable, filters, states and helpers', () => {
     expect(screen.getByRole('status')).toHaveTextContent('5 results')
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#main-content')
     expect(screen.getByRole('progressbar', { name: 'Loading page' })).toHaveAttribute('aria-valuenow', '42')
+    expect(screen.getByRole('progressbar', { name: 'Loading page' }).className).toContain('h-[3px]')
+  })
+
+  it('sets modal dialog titles in medium weight', () => {
+    render(<ModalDialog open onClose={() => {}} title="Edit tutor" subtitle="S">x</ModalDialog>)
+    expect(screen.getByRole('heading', { name: 'Edit tutor' }).className).toContain('font-medium')
   })
 })
 

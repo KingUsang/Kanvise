@@ -37,7 +37,7 @@ export function TopProgressLine({ progress, label = 'Loading page', position = '
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value}
-      className={`pointer-events-none ${position === 'fixed' ? 'fixed z-[9999]' : 'absolute z-50'} inset-x-0 top-0 h-0.5 overflow-hidden bg-dashboard-primary/10 ${className}`.trim()}
+      className={`pointer-events-none ${position === 'fixed' ? 'fixed z-[100000]' : 'absolute z-50'} inset-x-0 top-0 h-[3px] overflow-hidden bg-dashboard-primary/10 ${className}`.trim()}
     >
       <div className="dashboard-progress-fill h-full bg-dashboard-primary" style={{ width: `${value}%` }} />
     </div>

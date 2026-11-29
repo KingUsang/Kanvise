@@ -53,7 +53,7 @@ export function WizardStep({ stepKey, title, direction = 'forward', children }: 
   }, [stepKey])
   return (
     <div key={stepKey} data-direction={direction} className={direction === 'back' ? 'animate-dashboard-step-back' : 'animate-dashboard-step-forward'}>
-      <h3 ref={headingRef} tabIndex={-1} className="text-dashboard-section-title font-semibold text-dashboard-foreground outline-none">{title}</h3>
+      <h3 ref={headingRef} tabIndex={-1} className="text-dashboard-section-title font-medium text-dashboard-foreground outline-none">{title}</h3>
       <div className="mt-4">{children}</div>
     </div>
   )
