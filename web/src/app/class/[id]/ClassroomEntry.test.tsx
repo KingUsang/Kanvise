@@ -46,6 +46,7 @@ beforeEach(() => {
     fetchClassroomState: vi.fn(async () => staffState()), fetchClassroomAttendance: vi.fn(async () => ({ rows: [], people: { kind: 'all_joined', count: 0 }, missing_consent: null })),
     fetchClassroomLinks: vi.fn(async () => ({ items: [] })), startLesson: vi.fn(async () => ({})), chooseAdminMode: vi.fn(async (_id: string, mode: string) => ({ mode })),
     restartLesson: vi.fn(async () => ({})), fetchStudentState: vi.fn(), sendConcern: vi.fn(),
+    fetchObjectiveTicks: vi.fn(async () => ({ objective_ids: [] })), saveObjectiveTicks: vi.fn(async () => ({ count: 0 })),
   }
   m.fetchLesson.mockResolvedValue(lesson)
   m.enter.mockResolvedValue(ok(room))
@@ -198,6 +199,25 @@ describe('notes autosave', () => {
     await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(50) })
     expect(m.saveNotes).toHaveBeenLastCalledWith('l-1', 'Elim, Q1')
     vi.useRealTimers()
+  })
+  it('keeps the objectives ticked in the lesson on the server, so the summary can start from them (08 SM-01)', async () => {
+    const { result } = renderHook(() => useLessonTools({ classId: 'l-1', role: 'tutor', enabled: true }))
+    act(() => result.current.toggleTick('o-1'))
+    expect([...result.current.ticks]).toEqual(['o-1'])
+    expect(m.api.saveObjectiveTicks).toHaveBeenCalledWith('l-1', ['o-1'])
+    act(() => result.current.toggleTick('o-1'))
+    expect(m.api.saveObjectiveTicks).toHaveBeenLastCalledWith('l-1', [])
+  })
+  it('fills the ticks from the server when this browser has none, and keeps working if the server copy cannot be read', async () => {
+    m.api.fetchObjectiveTicks = vi.fn(async () => ({ objective_ids: ['o-2'] }))
+    const first = renderHook(() => useLessonTools({ classId: 'l-1', role: 'tutor', enabled: true }))
+    await waitFor(() => expect([...first.result.current.ticks]).toEqual(['o-2']))
+    cleanup()
+    window.localStorage.clear()
+    m.api.fetchObjectiveTicks = vi.fn(async () => { throw new Error('offline') })
+    const second = renderHook(() => useLessonTools({ classId: 'l-1', role: 'tutor', enabled: true }))
+    act(() => second.result.current.toggleTick('o-3'))
+    expect([...second.result.current.ticks]).toEqual(['o-3'])
   })
   it('a watching admin cannot change notes', async () => {
     const { result } = renderHook(() => useLessonTools({ classId: 'l-1', role: 'watch', enabled: false }))

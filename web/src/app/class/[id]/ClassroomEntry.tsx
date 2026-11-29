@@ -14,6 +14,7 @@ import { fetchLesson, type LessonDetail } from "@/lib/lessons-api";
 import { toast } from "@/lib/toast";
 import AdminJoinDialog from "./AdminJoinDialog";
 import LessonTools from "./LessonTools";
+import { markLessonMissed } from "@/lib/lesson-summary-api";
 import { StudentLessonEnded, TutorLessonEnded, type TutorEndedView } from "./LessonEnded";
 import PlugNmeetClassroom from "./PlugNmeetClassroom";
 import PreEntry, { type PreEntryLesson, type PreEntryView } from "./PreEntry";
@@ -242,7 +243,7 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
 
   // ── What to show ──────────────────────────────────────────────────────────
   if (ended) {
-    if (who === "staff") return <TutorLessonEnded lessonId={classId} view={endedView} onRetry={() => void loadEnded()} onClose={async (input) => { await closeWithoutSummary(classId, input); }} />;
+    if (who === "staff") return <TutorLessonEnded lessonId={classId} view={endedView} onRetry={() => void loadEnded()} onClose={async (input) => { await closeWithoutSummary(classId, input); }} onMissed={async (letKnow) => { await markLessonMissed(classId, letKnow); }} />;
     return <StudentLessonEnded tutorName={student?.tutor_first_name ?? null} />;
   }
 

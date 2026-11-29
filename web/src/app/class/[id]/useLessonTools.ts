@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  chooseAdminMode, endLesson, fetchClassroomAttendance, fetchClassroomLinks, fetchClassroomState, fetchLastLesson, fetchNewLink, remindStudent, sendConcern, startLesson,
+  chooseAdminMode, endLesson, fetchClassroomAttendance, fetchClassroomLinks, fetchClassroomState, fetchLastLesson, fetchNewLink, fetchObjectiveTicks, remindStudent, saveObjectiveTicks, sendConcern, startLesson,
   type LastLesson, type LessonAttendance, type LinkItem, type StaffClassroomState,
 } from '@/lib/classroom-api'
 import { fetchLesson, saveLessonNotes, type LessonDetail } from '@/lib/lessons-api'
@@ -81,7 +81,11 @@ export function useLessonTools({ classId, role, enabled, onEnded, onRoomClosed }
       const saved = window.localStorage.getItem(ticksKey)
       if (saved) setTicks(new Set(JSON.parse(saved) as string[]))
     } catch { /* ticks stay empty */ }
-  }, [enabled, loadLesson, refresh, loadLinks, ticksKey])
+    // The server copy is what the summary starts from. On another device it fills in what this one has not seen.
+    void fetchObjectiveTicks(classId).then((saved) => {
+      if (saved.objective_ids.length) setTicks((current) => (current.size === 0 ? new Set(saved.objective_ids) : current))
+    }).catch(() => undefined)
+  }, [enabled, loadLesson, refresh, loadLinks, ticksKey, classId])
 
   useEffect(() => {
     if (!enabled || !online) return
@@ -130,9 +134,11 @@ export function useLessonTools({ classId, role, enabled, onEnded, onRoomClosed }
       if (next.has(id)) next.delete(id)
       else next.add(id)
       try { window.localStorage.setItem(ticksKey, JSON.stringify([...next])) } catch { /* private mode: the tick stays for this visit */ }
+      // Best effort: the tick is already shown, and the browser copy keeps it if the save fails.
+      void saveObjectiveTicks(classId, [...next]).catch(() => undefined)
       return next
     })
-  }, [readOnly, ticksKey])
+  }, [readOnly, ticksKey, classId])
 
   const run = useCallback(async (name: string, work: () => Promise<unknown>, after?: () => Promise<void> | void) => {
     setAction({ busy: name, error: null })
