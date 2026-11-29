@@ -316,12 +316,12 @@ function buildLessonSummaryTemplate<K extends 'summary_from_recording' | 'summar
     feature,
     providerOutputSchema: kaviDraftSchemas[feature],
     draftSchema: kaviDraftSchemas[feature],
-    maxOutputTokens: 3_000,
+    maxOutputTokens: 1_200,
     temperature: 0.25,
     buildPrompt: ({ context, settings, repairError }) => ({
       systemPrompt: buildSharedSystemPreamble(
         settings,
-        `Task: Draft a student-ready lesson summary from ${sourceDescription}. Cite concrete examples from the lesson in what_went_well and what_to_work_on. Suggest unticked covered_topic_picks with brief evidence, and at most one practical homework_suggestion. Never set Got it or Needs more work.`,
+        `Task: Draft a compact, mobile-scannable student lesson summary from ${sourceDescription}. Even for 60–90 minute lessons and even in Detailed style, keep it concise — never write an essay: limit what_went_well to 2–3 short sentences or bullet lines (max ~85 words) citing concrete examples from the lesson, and limit what_to_work_on to 1–3 short sentences or bullet lines (max ~75 words) naming the top 1–2 specific points to practise next. Suggest unticked covered_topic_picks with brief 1-line evidence, and at most one practical homework_suggestion. Never set Got it or Needs more work.`,
       ),
       userPrompt: buildUserPromptWithRepair(
         `Draft the lesson summary strictly from the ${sourceDescription} and lesson facts below.`,

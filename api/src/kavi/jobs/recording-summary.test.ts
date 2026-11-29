@@ -16,7 +16,9 @@ import {
   KAVI_RECORDING_JOB_RETRY_SECONDS,
   KAVI_SUMMARY_DRAFT_JOB,
   KAVI_TRANSCRIBE_JOB,
+  MAX_COMPACT_TRANSCRIPT_CHARS,
   type RecordingLessonSnapshot,
+  compactTranscriptForPrompt,
   createKaviRecordingJobHandlers,
   enqueueKaviRecordingPipeline,
   handleLessonRestartForKavi,
@@ -553,5 +555,37 @@ describe('Phase 6 — Recording-to-summary durable jobs (08 SM-01/SM-02, 20 DM-2
     const preservedUsedDraft = await store.getDraft(SCHOOL_A, lessonCDraft.draft!.id)
     expect(preservedUsedDraft?.status).toBe('used')
     expect(await store.getLatestLessonTranscript(SCHOOL_A, LESSON_C)).toBeNull()
+  })
+
+  it('compacts a 90-minute (~540-turn) lesson transcript within budget while preserving opening, middle, and closing phases', () => {
+    const utterances = []
+    for (let i = 0; i < 540; i++) {
+      const startSeconds = i * 10 // 5,400s = 90 minutes
+      const isFiller = i % 7 === 0
+      utterances.push({
+        speaker: i % 2,
+        startSeconds,
+        endSeconds: startSeconds + 8,
+        confidence: 0.95,
+        transcript: isFiller
+          ? 'Yeah.'
+          : i < 180
+            ? `Warm-up turn ${i}: aligning x coefficients in 2x + 3y = 13 and 2x - y = 5.`
+            : i < 360
+              ? `Mid-lesson turn ${i}: Casey slipped on subtracting negative y terms (-2y - 3y = -5y, not +y).`
+              : `Closing turn ${i}: factorising monic quadratics x^2 + 5x + 6 = (x + 2)(x + 3) and quick check.`,
+      })
+    }
+    const rawTranscript = utterances.map((u) => u.transcript).join(' ')
+    const res = compactTranscriptForPrompt({ transcript: rawTranscript, utterances })
+
+    expect(res.windowed).toBe(true)
+    expect(res.compactedChars).toBeLessThanOrEqual(MAX_COMPACT_TRANSCRIPT_CHARS + 500)
+    expect(res.compactedChars).toBeLessThan(res.rawChars * 0.6)
+    const joined = res.lines.join('\n')
+    expect(joined).toContain('Warm-up turn')
+    expect(joined).toContain('Mid-lesson turn')
+    expect(joined).toContain('Closing turn')
+    expect(joined).not.toContain('] Yeah.')
   })
 })

@@ -133,6 +133,11 @@ export interface RecordingSummaryDataSource {
   ): Promise<number>
 }
 
+export const MAX_COMPACT_TRANSCRIPT_CHARS = 18_000
+const TIMELINE_WINDOW_COUNT = 6
+const PURE_FILLER_UTTERANCE_RE =
+  /^(?:uh-huh|uh huh|mm-hmm|mm hmm|mhm|yeah|yep|yes|okay|ok|alright|all right|right|sure|got it|i see|thank you|thanks)[.!?,]*$/i
+
 export function formatTimestampMmSs(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds))
   const mins = Math.floor(safe / 60)
@@ -140,12 +145,108 @@ export function formatTimestampMmSs(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, '0')}`
 }
 
-function formatUtterancesForPrompt(utterances: readonly TranscriptUtterance[]) {
-  return utterances.map((u) => ({
-    timestamp: formatTimestampMmSs(u.startSeconds),
-    speaker_label: `Speaker ${u.speaker + 1}`,
-    text: u.transcript,
-  }))
+/**
+ * Compacts 45–90+ minute diarized transcripts for LLM summarisation:
+ * 1. Drops standalone 1–2 word audio backchannels ("yeah", "uh-huh", "okay").
+ * 2. Merges consecutive turns by the same speaker within 45s into one timestamped line.
+ * 3. If total length still exceeds `maxChars` (~4,300 tokens), samples evenly across
+ *    6 timeline windows from start to finish so 60–90 min classes never blow context/TPM
+ *    limits and every phase of the lesson (opening, middle, wrap-up) stays represented.
+ */
+export function compactTranscriptForPrompt(
+  transcriptObj: Pick<StoredTranscriptObject, 'transcript' | 'utterances'>,
+  maxChars: number = MAX_COMPACT_TRANSCRIPT_CHARS,
+): {
+  lines: string[]
+  rawChars: number
+  compactedChars: number
+  windowed: boolean
+} {
+  const rawChars =
+    transcriptObj.transcript.length ||
+    transcriptObj.utterances.reduce((sum, u) => sum + u.transcript.length, 0)
+
+  if (transcriptObj.utterances.length === 0) {
+    const plain = transcriptObj.transcript.trim()
+    if (!plain) {
+      return { lines: [], rawChars: 0, compactedChars: 0, windowed: false }
+    }
+    if (plain.length <= maxChars) {
+      return { lines: [plain], rawChars, compactedChars: plain.length, windowed: false }
+    }
+    const perWindow = Math.floor(maxChars / TIMELINE_WINDOW_COUNT)
+    const step = Math.floor(plain.length / TIMELINE_WINDOW_COUNT)
+    const slices: string[] = []
+    for (let w = 0; w < TIMELINE_WINDOW_COUNT; w++) {
+      const start = w * step
+      slices.push(plain.slice(start, start + perWindow).trim())
+    }
+    const joinedLen = slices.reduce((s, line) => s + line.length, 0)
+    return { lines: slices, rawChars, compactedChars: joinedLen, windowed: true }
+  }
+
+  const merged: Array<{ startSeconds: number; speaker: number; text: string }> = []
+  for (const u of transcriptObj.utterances) {
+    const text = u.transcript.trim().replace(/\s+/g, ' ')
+    if (!text) continue
+    if (PURE_FILLER_UTTERANCE_RE.test(text)) continue
+
+    const prev = merged[merged.length - 1]
+    if (
+      prev &&
+      prev.speaker === u.speaker &&
+      u.startSeconds - prev.startSeconds <= 45 &&
+      prev.text.length + text.length <= 420
+    ) {
+      prev.text = `${prev.text} ${text}`
+    } else {
+      merged.push({
+        startSeconds: u.startSeconds,
+        speaker: u.speaker,
+        text,
+      })
+    }
+  }
+
+  const formattedLines = merged.map(
+    (m) => `[${formatTimestampMmSs(m.startSeconds)} S${m.speaker + 1}] ${m.text}`,
+  )
+  const fullLen = formattedLines.reduce((sum, line) => sum + line.length + 1, 0)
+  if (fullLen <= maxChars || formattedLines.length <= TIMELINE_WINDOW_COUNT) {
+    return {
+      lines: formattedLines,
+      rawChars,
+      compactedChars: fullLen,
+      windowed: false,
+    }
+  }
+
+  // Evenly budget across 6 chronological windows so opening, mid-lesson misconceptions,
+  // and closing wrap-up are all preserved on 60–90+ minute recordings.
+  const budgetPerWindow = Math.floor(maxChars / TIMELINE_WINDOW_COUNT)
+  const turnsPerWindow = Math.ceil(formattedLines.length / TIMELINE_WINDOW_COUNT)
+  const selected: string[] = []
+  let compactedChars = 0
+
+  for (let w = 0; w < TIMELINE_WINDOW_COUNT; w++) {
+    const chunk = formattedLines.slice(w * turnsPerWindow, (w + 1) * turnsPerWindow)
+    let usedInWindow = 0
+    for (const line of chunk) {
+      if (usedInWindow + line.length > budgetPerWindow && usedInWindow > 0) {
+        break
+      }
+      selected.push(line)
+      usedInWindow += line.length + 1
+      compactedChars += line.length + 1
+    }
+  }
+
+  return {
+    lines: selected,
+    rawChars,
+    compactedChars,
+    windowed: true,
+  }
 }
 
 function isLessonSummaryAlreadyClosed(lessonStatus: string): boolean {
@@ -608,6 +709,8 @@ export function createKaviRecordingJobHandlers(
     const allowedTopicIds = snapshot.courseTopics.map((t) => t.id)
     const isFinalAttempt = job.attempts >= job.max_attempts
 
+    const compacted = compactTranscriptForPrompt(transcriptObj)
+
     const generated = await deps.service.generateBackgroundDraft({
       schoolId: payload.school_id,
       requestedBy: null,
@@ -622,6 +725,7 @@ export function createKaviRecordingJobHandlers(
       fakeScenario: deps.fakeScenario,
       promptContext: {
         lesson_id: snapshot.lessonId,
+        lesson_duration_minutes: Math.round(snapshot.durationSeconds / 60),
         lesson_topic: snapshot.lessonTopic,
         student_first_names: snapshot.studentFirstNames,
         allowed_topic_ids: allowedTopicIds,
@@ -629,8 +733,7 @@ export function createKaviRecordingJobHandlers(
         ticked_objectives_in_lesson: snapshot.tickedObjectivesInLesson,
         quick_check_totals: snapshot.quickCheckTotals,
         previous_what_to_work_on: snapshot.lastWhatToWorkOn,
-        transcript: transcriptObj.transcript,
-        diarized_utterances: formatUtterancesForPrompt(transcriptObj.utterances),
+        diarized_utterances: compacted.lines,
       },
       fixtureHints: {
         lessonId: snapshot.lessonId,
