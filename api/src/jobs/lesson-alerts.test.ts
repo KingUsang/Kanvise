@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../lib/supabase', () => ({ supabase: {} }))
 
-import { runLessonAlertsJob, runLessonNotStarted, runLessonReminders, runStudentWaiting, type AlertLesson, type AlertsDependencies } from './lesson-alerts'
+import { runLessonAlertsJob, runLessonNotStarted, runLessonReminders, runStudentWaiting, UPCOMING_PAGE, type AlertLesson, type AlertsDependencies } from './lesson-alerts'
 
 const NOW = new Date('2026-12-01T15:00:00.000Z')
 const minutes = (value: number) => new Date(NOW.getTime() + value * 60_000).toISOString()
@@ -42,6 +42,17 @@ describe('student reminder (CR-11, NTF-207)', () => {
     const input = (calls.remind.mock.calls[0] as any[])[0]
     expect(input).toMatchObject({ day: false, studentIds: ['s1', 's2'], tutorFirstName: 'Michael', time: '4:30 PM' })
     expect(input.joinUrlFor('s2')).toBe('https://app.example/join/lesson/s2')
+  })
+  it('reads every page, so a 24 hour reminder beyond the first 200 lessons is not skipped', async () => {
+    const full = Array.from({ length: UPCOMING_PAGE }, (_, index) => lesson({ id: `early-${index}`, scheduled_at: minutes(45) }))
+    const late = lesson({ id: 'late', scheduled_at: minutes(23 * 60 + 59) })
+    const { value, calls } = deps({ remind24h: true })
+    const pages: number[] = []
+    value.repository.upcoming = async (_now, _within, page = 0) => { pages.push(page); return page === 0 ? full : [late] }
+    await runLessonReminders(NOW, value)
+    expect(pages).toEqual([0, 1])
+    expect(calls.remind).toHaveBeenCalledTimes(UPCOMING_PAGE + 1)
+    expect(calls.remind).toHaveBeenCalledWith(expect.objectContaining({ id: 'late', day: true }))
   })
   it('waits until 30 minutes before the start', async () => {
     const { value, calls } = deps({ lessons: [lesson({ scheduled_at: minutes(45) })] })

@@ -75,8 +75,8 @@ export async function deleteRecording(recording: RecordingRow, schoolId: string,
   return true
 }
 
-/** The scheduled retention sweep. Returns how many recordings were removed. */
-export async function deleteExpiredRecordings(now = new Date(), limit = 50, deps = { db, deleteRecording }) {
+/** One batch of the retention sweep: up to `limit` expired recordings. */
+async function sweepExpiredBatch(now: Date, limit: number, deps: { db: any; deleteRecording: typeof deleteRecording }) {
   const { data, error } = await deps.db.from('live_class_recordings')
     .select(`${RECORDING_COLUMNS}, live_classes!inner(school_id)`)
     .is('deleted_at', null).not('delete_after', 'is', null).lte('delete_after', now.toISOString()).limit(limit)
@@ -91,6 +91,23 @@ export async function deleteExpiredRecordings(now = new Date(), limit = 50, deps
       failures += 1
       console.error('job.recording_retention.item_failed', { recordingId: row.id, error: failure })
     }
+  }
+  return { fetched: (data || []).length, removed, failures }
+}
+
+/**
+ * The scheduled retention sweep. Works through batches until nothing expired is left, so a backlog or a large account
+ * does not fall behind an hourly run. It stops after `maxBatches`, or when a full batch removed nothing (every item failed
+ * and the same rows would come back). Returns how many recordings were removed.
+ */
+export async function deleteExpiredRecordings(now = new Date(), limit = 50, deps = { db, deleteRecording }, maxBatches = 40) {
+  let removed = 0
+  let failures = 0
+  for (let batch = 0; batch < maxBatches; batch += 1) {
+    const result = await sweepExpiredBatch(now, limit, deps)
+    removed += result.removed
+    failures += result.failures
+    if (result.fetched < limit || result.removed === 0) break
   }
   return { removed, failures }
 }

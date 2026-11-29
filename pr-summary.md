@@ -88,15 +88,45 @@ Web build and tests use `NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PU
 
 | Check | Baseline (f511d33) | Final |
 |---|---|---|
-| web lint | 0 errors, 212 warnings | 0 errors, 222 warnings |
+| web lint | 0 errors, 212 warnings | 0 errors, 223 warnings |
 | web type-check | pass | pass |
-| web vitest | pass | 219 files, 2281 tests passed |
-| api vitest | 1908 passed | 172 files, 2027 tests passed |
+| web vitest | pass | 219 files, 2282 tests passed |
+| api vitest | 1908 passed | 172 files, 2044 tests passed |
 | api build | pass | pass |
 | web build | pass | pass |
-| SQL harness `--all` | pass | pass: 123 migrations applied, 30 files (classroom_model.sql 64 assertions) |
+| SQL harness `--all` | pass | pass: 124 migrations applied, 30 files (classroom_model.sql 67 assertions) |
 
 The 10 new lint warnings are `any` in tests and the set-state-in-effect rule the codebase already trips.
+
+## Review follow-ups
+
+A review of this branch found four blocking problems. All four are fixed, each with a test that fails if the fix is reverted.
+
+| Finding | Fix | Test |
+|---|---|---|
+| Start now skipped the recording consent rule | `POST /live-classes/start-now` runs the same decision as opening a scheduled lesson and passes it to room creation (`live-classes.ts`) | `live-classes.start-now.test.ts` |
+| Consent could change after the room existed, so the room and what students were told could disagree | Once a room exists the stored decision is not rewritten. At Start lesson, if the room may record but consent is now missing, the room is closed, the lesson goes back to "not opened" with the next room number, and the answer is 409 `RECORDING_CHANGED`. The tutor opens the room again and it opens with recording off. If consent was added later, the room stays unrecorded and the page keeps saying so (`settleRecording` in `lesson-classroom.ts`) | `lesson-classroom.test.ts` (three cases) |
+| Watch failed open: a lookup error gave a moderator token | The error now propagates and the route answers 503 with no token. Also found while testing: the takeover route counts an admin as host, so an admin who chose Watch could resume or open the room through `/live-classes/:id/start` with moderator rights. That route now decides by who teaches the lesson, gives Watch a non-moderator token, and refuses to open the room (403 `WATCH_ONLY`) | `live-classes.test.ts` (Watch cases) |
+| One device at a time lapsed 90 seconds after connecting | New function `touch_lesson_connection` (migration `20261214090000_lesson_connection_keepalive.sql`, additive, rollback in the header), route `POST /public/lesson-links/:token/keepalive`, and the open room calls it every 20 seconds | `classroom_model.sql` (3 assertions), `lesson-classroom.test.ts`, `LessonJoin.test.tsx` |
+
+Other findings:
+
+| Finding | Outcome |
+|---|---|
+| Unchecked revoke in admin-mode | Fixed: the error is raised and the route answers 503 (test added) |
+| Retention sweep cap of 50 per hour | Fixed: the sweep works in batches of 50 until nothing expired is left, up to 40 batches, and stops when a whole batch fails (tests added) |
+| Student downloads | Fixed: REC-08 lets students watch only, so `?download=1` is ignored for students and they get the inline link (test added) |
+| 24 hour reminder starved by the 200 lesson cap | Fixed: the reminder job reads every page of 200, up to 25 pages (test added) |
+| Auto end with no tutor presence row | Fixed: a lesson is not ended automatically unless the tutor has a presence row that shows they left. A missed webhook now leaves the lesson running until the room closes. I did not add a provider participant check because it cannot be tested without a live PlugNMeet (tests added) |
+| No retention backfill | Not changed on purpose. Giving old recordings a `delete_after` would schedule deletion of files the owner has not said may expire. Old recordings are kept until the owner decides (owner question 5) |
+| `student_erased` has no producer | Not changed. The recording is shared by every student on a group lesson, so erasing one student should not delete it. The value is only reachable from a database row, so no one sees the copy. Owner question 6 |
+| Notifier calls repeat each minute in the 30 minute window | Not changed. The notification ledger drops repeats, so the cost is queries, not duplicate messages. Skipping them needs a ledger lookup per lesson that is about as expensive |
+| Query volume: `/links` creates links on a poll, per-lesson queries in lists | Not changed. Behaviour is correct and the volumes are small (one tutor, up to 50 lessons). Moving link creation out of the GET changes the Links to send flow and belongs in a performance pass. `/state` no longer writes once a room exists |
+| In-memory concern rate limit | Not changed. It limits one person on one link; a shared store is not worth a new dependency for that. Noted for scale-out |
+| Deploy ordering | Added to the release steps below |
+| Link secret falls back to `CLASS_LINK_ENCRYPTION_KEY` | Not changed. Set `LESSON_LINK_SECRET` explicitly in production so the two can be rotated apart |
+
+Release steps: the classroom VM must be running all the time before this deploys, because nothing in the API wakes it any more. Set `LESSON_LINK_SECRET`. Apply the migrations in order, then deploy the API, then the web app.
 
 ## Issues found, for the owner
 
@@ -122,3 +152,5 @@ The 10 new lint warnings are `any` in tests and the set-state-in-effect rule the
 2. May the waking rows in `07-classroom.md` be deleted in a docs change?
 3. "Check your classroom" (setup row, `ships: 5` in `web/src/lib/setup-checklist.ts`) and the dashboard **Test classroom** button need the device check (CR-10), which is cut. They stay hidden. Should they come back with a simpler check (for example opening the room alone), or wait for CR-10?
 4. Watch and Last lesson: you said both are in scope, so they ship visible with no flag. What exists: the Watch choice in `AdminJoinDialog.tsx` (offered only while the tutor is in the lesson), read-only Lesson tools when watching, a token without moderator rights (`api/src/routes/live-classes.ts`; the choice is a `lesson_join_links` row with role `admin_watch` or `admin_lead`, read by `adminModeFor` in `api/src/lib/lesson-classroom.ts`), the Last lesson panel in `LessonTools.tsx` with `GET /lesson-classroom/:id/last-lesson`. Please confirm this matches what you want.
+5. Should recordings made before this change expire under "Keep recordings for"? Today they never do. If yes, a one-off update can set their `delete_after`.
+6. Should erasing a student delete their group-lesson recordings? Today the recording stays and `student_erased` is unused.

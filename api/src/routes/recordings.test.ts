@@ -102,6 +102,13 @@ describe('Play and delete', () => {
     as('learner', CASEY)
     expect((await call(`/${R1}/play`)).status).toBe(200)
   })
+  it('download is for staff: a student who asks for it gets the inline link (REC-08)', async () => {
+    expect((await call(`/${R1}/play?download=1`)).status).toBe(200)
+    expect(mocks.sign).toHaveBeenLastCalledWith('k.mp4', A, expect.any(Number), { responseContentDisposition: expect.stringContaining('attachment') })
+    as('learner', CASEY)
+    expect((await call(`/${R1}/play?download=1`)).status).toBe(200)
+    expect(mocks.sign).toHaveBeenLastCalledWith('k.mp4', A, expect.any(Number), undefined)
+  })
   it('a student not on the lesson gets nothing', async () => {
     as('learner', SAM)
     expect((await call(`/${R1}/play`)).status).toBe(404)

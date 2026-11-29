@@ -18,7 +18,7 @@ const roomToken = { join_token: 'j', server_url: 'https://pnm.example', client_f
 
 beforeEach(() => {
   vi.clearAllMocks()
-  m.api = { fetchLinkState: vi.fn(async () => ({ ...base, state: 'waiting', running_late: false })), sendWaiting: vi.fn(async () => ({ state: 'waiting' })), connectWithLink: vi.fn(async () => roomToken), disconnectWithLink: vi.fn(async () => ({})) }
+  m.api = { fetchLinkState: vi.fn(async () => ({ ...base, state: 'waiting', running_late: false })), sendWaiting: vi.fn(async () => ({ state: 'waiting' })), connectWithLink: vi.fn(async () => roomToken), keepConnection: vi.fn(async () => ({ held: true })), disconnectWithLink: vi.fn(async () => ({})) }
 })
 afterEach(cleanup)
 
@@ -47,6 +47,19 @@ describe('personal link page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Join here instead' }))
     expect(await screen.findByTestId('room')).toBeInTheDocument()
     expect(m.api.connectWithLink).toHaveBeenLastCalledWith(TOKEN, expect.any(String), true)
+  })
+  it('keeps its hold on the link while in the room, so a second device is still asked first after 90 seconds', async () => {
+    m.api.fetchLinkState = vi.fn(async () => ({ ...base, state: 'go_in' }))
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      render(<LessonJoin token={TOKEN} />)
+      await screen.findByTestId('room')
+      const id = (m.api.connectWithLink.mock.calls[0] as any[])[1]
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(m.api.keepConnection).toHaveBeenCalledWith(TOKEN, id)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(m.api.keepConnection.mock.calls.length).toBeGreaterThanOrEqual(4)
+    } finally { vi.useRealTimers() }
   })
   it('leaving lets go of this device and offers Join again', async () => {
     m.api.fetchLinkState = vi.fn(async () => ({ ...base, state: 'go_in' }))

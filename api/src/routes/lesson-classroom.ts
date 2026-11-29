@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { supabase } from '../lib/supabase'
 import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireMembershipRole } from '../middleware/auth'
 import { UUID_PATTERN } from '../lib/product-courses'
-import { claimConnection, ensureLessonLink, lessonLinkState, releaseConnection, replaceLessonLink, type LinkRole } from '../lib/lesson-links'
+import { claimConnection, ensureLessonLink, lessonLinkState, releaseConnection, replaceLessonLink, touchConnection, type LinkRole } from '../lib/lesson-links'
 import { whatsAppUrl, lessonWords } from '../lib/join-links'
 import {
   adminModeFor,
@@ -11,6 +11,8 @@ import {
   classroomFailure,
   decideRecording,
   CLASSROOM_LESSON_COLUMNS,
+  currentRecordingAllowed,
+  currentRecordingLine,
   firstNames,
   lessonAttendance,
   loadClassroomLesson,
@@ -67,6 +69,32 @@ const adminMode = adminModeFor
 
 const watching = (c: any) => c.json({ error: 'You are watching this lesson. Choose Lead to start or end it.', code: 'WATCH_ONLY' }, 403)
 
+/**
+ * The recording decision for a lesson whose room may already exist. The room's recording switch is fixed when it is
+ * created, so once a room exists the stored decision is what the room does and is left alone (the page and the students
+ * keep seeing the truth). If consent has been withdrawn since, the room could still record: it is closed and the lesson
+ * goes back to "not opened" so the next entry opens it with recording off, and the caller answers RECORDING_CHANGED.
+ */
+async function settleRecording(lesson: ClassroomLesson) {
+  if (!lesson.provider_room_id) return { reopen: false as const, recording: await decideRecording(lesson.school_id, lesson.id) }
+  const roomMayRecord = lesson.recording_decision !== 'consent_missing' && lesson.recording_decision !== 'recording_off'
+  if (roomMayRecord && lesson.course_id && !(await currentRecordingAllowed(lesson.school_id, lesson.id))) {
+    const { plugNmeet } = await import('../plugnmeet/client')
+    await plugNmeet.endRoom(lesson.provider_room_id)
+    const { data: reset, error } = await db.from('live_classes').update({
+      status: 'scheduled', provider_room_id: null, provider_generation: Number(lesson.provider_generation || 1) + 1, room_ready_at: null,
+      provider_room_status: 'unknown', start_requested_at: null, updated_at: new Date().toISOString(),
+    }).eq('id', lesson.id).eq('school_id', lesson.school_id).in('status', ['starting', 'ready', 'live']).select('id').maybeSingle()
+    if (error) throw error
+    if (!reset) throw new Error('RECORDING_RESET_LOST')
+    await decideRecording(lesson.school_id, lesson.id)
+    return { reopen: true as const }
+  }
+  return { reopen: false as const, recording: { ...(await currentRecordingLine(lesson)), recordingAllowed: lesson.recording_decision === 'recorded' } }
+}
+
+const recordingChanged = (c: any) => c.json({ error: "A student's recording consent changed, so the classroom was closed. Open it again to continue; this lesson will not be recorded.", code: 'RECORDING_CHANGED' }, 409)
+
 // GET /lesson-classroom/:id/state: pre-entry (CR-01), including the recording line and who is waiting.
 lessonClassroomRouter.get('/:id/state', staff, async (c) => {
   try {
@@ -74,7 +102,8 @@ lessonClassroomRouter.get('/:id/state', staff, async (c) => {
     if ('error' in found) return found.error
     const { lesson } = found
     // Entry decides the recording for this lesson (consent rule), so the line is current when the tutor sees it.
-    if (!lesson.lesson_started_at && ['scheduled', 'ready'].includes(lesson.status)) {
+    // Once a room exists the stored decision describes it and is not rewritten (see settleRecording).
+    if (!lesson.lesson_started_at && ['scheduled', 'ready'].includes(lesson.status) && !lesson.provider_room_id) {
       const decided = await decideRecording(lesson.school_id, lesson.id)
       lesson.recording_decision = decided.decision
     }
@@ -209,7 +238,8 @@ lessonClassroomRouter.post('/:id/admin-mode', requireMembershipRole('admin'), as
     if (lesson.tutor_id === userOf(c).id) return c.json({ error: 'You teach this lesson.', code: 'NOT_ALLOWED' }, 403)
     const role: LinkRole = parsed.data.mode === 'watch' ? 'admin_watch' : 'admin_lead'
     const other = role === 'admin_watch' ? 'admin_lead' : 'admin_watch'
-    await db.from('lesson_join_links').update({ revoked_at: new Date().toISOString() }).eq('lesson_id', lesson.id).eq('person_id', userOf(c).id).eq('role', other).is('revoked_at', null)
+    const { error: revokeError } = await db.from('lesson_join_links').update({ revoked_at: new Date().toISOString() }).eq('lesson_id', lesson.id).eq('person_id', userOf(c).id).eq('role', other).is('revoked_at', null)
+    if (revokeError) throw revokeError
     await ensureLessonLink({ schoolId: lesson.school_id, actorId: userOf(c).id, lessonId: lesson.id, personId: userOf(c).id, role })
     return c.json({ data: { mode: parsed.data.mode } })
   } catch (error) {
@@ -281,7 +311,9 @@ lessonClassroomRouter.post('/:id/start', staff, async (c) => {
     if ('error' in found) return found.error
     const { lesson } = found
     if (accountOf(c).role === 'admin' && lesson.tutor_id !== userOf(c).id && await adminMode(lesson.id, userOf(c).id) === 'watch') return watching(c)
-    const recording = await decideRecording(lesson.school_id, lesson.id)
+    const settled = await settleRecording(lesson)
+    if (settled.reopen) return recordingChanged(c)
+    const { recording } = settled
     const { data, error } = await db.rpc('start_lesson', { p_school_id: lesson.school_id, p_actor_id: userOf(c).id, p_lesson_id: lesson.id })
     if (error) return answer(c, error, 'start the lesson')
     if (data.first_start) {
@@ -515,6 +547,20 @@ publicLessonLinksRouter.post('/:token/connect', async (c) => {
     return c.json({ data: { ...config, class_title: lesson.title, recording: lesson.recording_decision === 'recorded', took_over: claim.held } })
   } catch (error) {
     return failed(c, error, 'join the lesson')
+  }
+})
+
+// POST /public/lesson-links/:token/keepalive: the open room says it is still there, so the hold lasts the whole lesson.
+// `held` false means another device took over; the page may then stop.
+publicLessonLinksRouter.post('/:token/keepalive', async (c) => {
+  const parsed = z.object({ connection_id: z.string().uuid() }).strict().safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Something went wrong.', code: 'VALIDATION_ERROR' }, 400)
+  try {
+    const opened = await openLink(c)
+    if ('response' in opened) return opened.response
+    return c.json({ data: { held: await touchConnection(opened.state.link_id as string, parsed.data.connection_id) } })
+  } catch (error) {
+    return failed(c, error, 'keep your place in the lesson')
   }
 })
 

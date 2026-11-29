@@ -30,6 +30,20 @@ describe('recordings', () => {
     expect(await deleteRecording(recording({ deleted_at: 'x' }), 'a1', 'manual', 'u1')).toBe(false)
   })
 
+  it('retention keeps going past one batch until nothing expired is left', async () => {
+    const now = new Date('2026-12-01T12:00:00Z')
+    const rows = Array.from({ length: 7 }, (_, index) => ({ ...recording({ id: `old-${index}`, delete_after: '2026-11-30T00:00:00Z' }), live_classes: { school_id: 'a1' } }))
+    mocks.db = createMemoryDb({ live_class_recordings: rows })
+    const removed = vi.fn(async (row: any) => { mocks.db.tables.live_class_recordings.find((r: any) => r.id === row.id).deleted_at = 'now'; return true })
+    expect(await deleteExpiredRecordings(now, 3, { db: mocks.db, deleteRecording: removed as any })).toEqual({ removed: 7, failures: 0 })
+  })
+  it('retention stops when a whole batch fails, so the same rows are not retried forever', async () => {
+    const now = new Date('2026-12-01T12:00:00Z')
+    const rows = Array.from({ length: 4 }, (_, index) => ({ ...recording({ id: `old-${index}`, delete_after: '2026-11-30T00:00:00Z' }), live_classes: { school_id: 'a1' } }))
+    mocks.db = createMemoryDb({ live_class_recordings: rows })
+    const failing = vi.fn(async () => { throw new Error('storage down') })
+    expect(await deleteExpiredRecordings(now, 2, { db: mocks.db, deleteRecording: failing as any })).toEqual({ removed: 0, failures: 2 })
+  })
   it('retention removes only recordings past delete_after', async () => {
     const now = new Date('2026-12-01T12:00:00Z')
     const rows = [

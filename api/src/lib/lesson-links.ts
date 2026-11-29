@@ -67,3 +67,10 @@ export async function releaseConnection(linkId: string, connectionId: string) {
   const { error } = await db.rpc('release_lesson_connection', { p_link_id: linkId, p_connection_id: connectionId })
   if (error) throw error
 }
+
+/** The open room's keep-alive: true while this connection still owns the link (CR-05). */
+export async function touchConnection(linkId: string, connectionId: string) {
+  const { data, error } = await db.rpc('touch_lesson_connection', { p_link_id: linkId, p_connection_id: connectionId })
+  if (error) throw error
+  return Boolean(data)
+}

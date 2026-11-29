@@ -32,6 +32,7 @@ vi.mock('../storage/r2', () => ({
 
 import { createHash } from 'node:crypto'
 import { liveClassesRouter } from './live-classes'
+import { getPlugNmeetClientConfig } from '../plugnmeet/provider'
 
 function builder(result: any) {
   const value: any = {
@@ -380,6 +381,42 @@ describe('live classes API - host permissions', () => {
     expect((await response.json() as any).data).toMatchObject({
       provider: 'plugnmeet',
       is_host: false,
+    })
+  })
+
+  describe('Watch (07 CR-09)', () => {
+    const liveRow = { data: { id: 'class-1', school_id: 'school-1', course_id: 'course-1', tutor_id: 'tutor-1', status: 'live', livekit_room_name: 'room-1' }, error: null }
+    const withChoice = (choice: any) => mocks.from.mockImplementation((table: string) => builder(table === 'lesson_join_links' ? choice : liveRow))
+
+    it('an admin who chose Watch gets no moderator rights', async () => {
+      withChoice({ data: { role: 'admin_watch' }, error: null })
+      expect((await liveClassesRouter.request('/class-1/join', { method: 'POST' })).status).toBe(200)
+      expect(getPlugNmeetClientConfig).toHaveBeenCalledWith(expect.objectContaining({ isModerator: false }))
+    })
+
+    it('fails closed: when the choice cannot be read, no token is issued and no moderator rights are given', async () => {
+      withChoice({ data: null, error: { message: 'connection reset' } })
+      const response = await liveClassesRouter.request('/class-1/join', { method: 'POST' })
+      expect(response.status).toBe(503)
+      expect(getPlugNmeetClientConfig).not.toHaveBeenCalled()
+    })
+
+    it('an admin who chose Watch cannot open the room or get a moderator token through start', async () => {
+      withChoice({ data: { role: 'admin_watch' }, error: null })
+      const resumed = await liveClassesRouter.request('/class-1/start', { method: 'POST' })
+      expect(resumed.status).toBe(200)
+      expect(getPlugNmeetClientConfig).toHaveBeenCalledWith(expect.objectContaining({ isModerator: false }))
+      mocks.from.mockImplementation((table: string) => builder(table === 'lesson_join_links' ? { data: { role: 'admin_watch' }, error: null } : { data: { ...liveRow.data, status: 'scheduled' }, error: null }))
+      const opened = await liveClassesRouter.request('/class-1/start', { method: 'POST' })
+      expect(opened.status).toBe(403)
+      expect((await opened.json() as any).code).toBe('WATCH_ONLY')
+    })
+
+    it('fails closed when re-entering through start', async () => {
+      withChoice({ data: null, error: { message: 'connection reset' } })
+      const response = await liveClassesRouter.request('/class-1/start', { method: 'POST' })
+      expect(response.status).toBe(503)
+      expect(getPlugNmeetClientConfig).not.toHaveBeenCalled()
     })
   })
 

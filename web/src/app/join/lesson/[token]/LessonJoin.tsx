@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiRequestError } from '@/lib/api-request'
-import { connectWithLink, disconnectWithLink, fetchLinkState, sendLinkConcern, sendWaiting, type LinkRoom, type StudentLinkState } from '@/lib/classroom-api'
+import { connectWithLink, disconnectWithLink, fetchLinkState, keepConnection, sendLinkConcern, sendWaiting, type LinkRoom, type StudentLinkState } from '@/lib/classroom-api'
 import { StudentLessonEnded } from '@/app/class/[id]/LessonEnded'
 import PlugNmeetClassroom from '@/app/class/[id]/PlugNmeetClassroom'
 import StudentWaiting, { type StudentWaitingView } from '@/app/class/[id]/StudentWaiting'
@@ -107,10 +107,12 @@ export default function LessonJoin({ token }: { token: string | null }) {
     return () => { stopped = true; window.clearTimeout(timer); window.removeEventListener('online', onOnline) }
   }, [token, room, left, ended, connect, retryKey])
 
-  // In the room: learn when the lesson ends, and let go of this device when the tab closes.
+  // In the room: keep the hold on this link, learn when the lesson ends, and let go of this device when the tab closes.
   useEffect(() => {
     if (!token || !room) return
     const timer = window.setInterval(() => {
+      // Keeps this device's hold on the link, so a second device is still asked first after the first 90 seconds.
+      if (connection.current) void keepConnection(token, connection.current).catch(() => undefined)
       void fetchLinkState(token).then((current) => { setState(current); if (current.state === 'ended') setEnded(true) }).catch(() => undefined)
     }, ENDED_POLL_MS)
     const release = () => {

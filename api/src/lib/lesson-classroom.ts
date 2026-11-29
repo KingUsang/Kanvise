@@ -39,7 +39,7 @@ export function classroomFailure(c: any, error: unknown) {
 }
 
 export const CLASSROOM_LESSON_COLUMNS =
-  'id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, timezone, started_at, ended_at, access_mode, lesson_started_at, ended_automatically_at, restart_until, recording_decision, recording_missing_student_ids, students_managed'
+  'id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, timezone, started_at, ended_at, access_mode, lesson_started_at, ended_automatically_at, restart_until, recording_decision, recording_missing_student_ids, students_managed, provider_room_id, provider_generation'
 
 export type ClassroomLesson = ClassroomLessonRow & {
   id: string
@@ -50,6 +50,8 @@ export type ClassroomLesson = ClassroomLessonRow & {
   timezone: string | null
   started_at: string | null
   students_managed: boolean
+  provider_room_id?: string | null
+  provider_generation?: number | null
 }
 
 export async function loadClassroomLesson(schoolId: string, lessonId: string): Promise<ClassroomLesson | null> {
@@ -99,6 +101,16 @@ export async function decideRecording(schoolId: string, lessonId: string) {
   return { recordingAllowed: result.decision === 'recorded', ...recordingLine(result.decision, missing) }
 }
 
+/**
+ * The consent rule as it stands now, without writing it to the lesson. Used once a room exists: the stored decision then
+ * describes what the room was opened with, and this says whether consent has changed since.
+ */
+export async function currentRecordingAllowed(schoolId: string, lessonId: string) {
+  const { data, error } = await db.rpc('lesson_recording_decision', { p_school_id: schoolId, p_lesson_id: lessonId })
+  if (error) throw error
+  return (data as { decision: string }).decision === 'recorded'
+}
+
 /** Students on the waiting screen right now (07 CR-02). */
 export async function loadWaitingStudents(lessonId: string, now = new Date()) {
   const { data, error } = await db.from('lesson_waiting').select('student_id, first_seen_at, last_seen_at').eq('lesson_id', lessonId)
@@ -120,7 +132,7 @@ export async function studentState(lesson: ClassroomLesson, now = new Date()) {
   return studentClassroomState(lesson, opens, now)
 }
 
-async function currentRecordingLine(lesson: ClassroomLesson) {
+export async function currentRecordingLine(lesson: ClassroomLesson) {
   const names = await firstNames(lesson.recording_missing_student_ids || [])
   return recordingLine(lesson.recording_decision, (lesson.recording_missing_student_ids || []).map((id) => names.get(id) || 'A student'))
 }

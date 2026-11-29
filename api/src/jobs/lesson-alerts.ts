@@ -31,8 +31,8 @@ export type AlertLesson = {
 }
 
 export type AlertsRepository = {
-  /** Lessons that could still get a reminder: scheduled, not started, starting within `withinMinutes`. */
-  upcoming(now: Date, withinMinutes: number): Promise<AlertLesson[]>
+  /** Lessons that could still get a reminder: scheduled, not started, starting within `withinMinutes`. One page of UPCOMING_PAGE at a time, soonest first. */
+  upcoming(now: Date, withinMinutes: number, page?: number): Promise<AlertLesson[]>
   /** Scheduled or open lessons whose start time passed between `from` and `to` and that never started. */
   notStarted(from: Date, to: Date): Promise<AlertLesson[]>
   studentIds(lesson: AlertLesson): Promise<string[]>
@@ -45,6 +45,9 @@ export type AlertsRepository = {
   waitingFirstNames(lessonId: string, since: Date): Promise<string[]>
 }
 
+export const UPCOMING_PAGE = 200
+const MAX_UPCOMING_PAGES = 25
+
 const LESSON_COLUMNS = 'id, school_id, course_id, tutor_id, title, scheduled_at, timezone, students_managed, status, lesson_started_at'
 
 function rethrow<T>(result: { data: T; error: unknown }): T {
@@ -53,12 +56,12 @@ function rethrow<T>(result: { data: T; error: unknown }): T {
 }
 
 export const alertsRepository: AlertsRepository = {
-  async upcoming(now, withinMinutes) {
+  async upcoming(now, withinMinutes, page = 0) {
     const end = new Date(now.getTime() + withinMinutes * 60_000)
     return (rethrow(await db.from('live_classes').select(LESSON_COLUMNS)
       .eq('status', 'scheduled').is('lesson_started_at', null).not('course_id', 'is', null)
       .gt('scheduled_at', now.toISOString()).lte('scheduled_at', end.toISOString())
-      .order('scheduled_at', { ascending: true }).limit(200)) as AlertLesson[] | null) || []
+      .order('scheduled_at', { ascending: true }).order('id', { ascending: true }).range(page * UPCOMING_PAGE, (page + 1) * UPCOMING_PAGE - 1)) as AlertLesson[] | null) || []
   },
   async notStarted(from, to) {
     return (rethrow(await db.from('live_classes').select(LESSON_COLUMNS)
@@ -133,7 +136,14 @@ export async function runLessonReminders(now = new Date(), dependencies: AlertsD
   const { repository } = dependencies
   let sent = 0
   let failures = 0
-  for (const lesson of await repository.upcoming(now, REMIND_DAY_MINUTES)) {
+  // Every page, so the 24 hour reminder of a lesson beyond the first 200 is not skipped.
+  const lessons: AlertLesson[] = []
+  for (let page = 0; page < MAX_UPCOMING_PAGES; page += 1) {
+    const batch = await repository.upcoming(now, REMIND_DAY_MINUTES, page)
+    lessons.push(...batch)
+    if (batch.length < UPCOMING_PAGE) break
+  }
+  for (const lesson of lessons) {
     try {
       const start = Date.parse(lesson.scheduled_at)
       const minutesAway = (start - now.getTime()) / 60_000

@@ -268,7 +268,8 @@ recordingsRouter.get('/:id/play', async (c) => {
         return c.json({ error: "Your tutor hasn't shared this recording with you.", code: 'RECORDING_NOT_SHARED' }, 403)
       }
     }
-    const play = await playbackFor(recording, account.id, new URL(c.req.url).searchParams.get('download') === '1')
+    // REC-08 lets a student watch, not keep a copy: download is for staff only, a student's request plays inline.
+    const play = await playbackFor(recording, account.id, account.role !== 'learner' && new URL(c.req.url).searchParams.get('download') === '1')
     if (!play) return c.json({ error: 'This recording is not available.', code: 'RECORDING_NOT_AVAILABLE' }, 404)
     return c.json({ data: { url: play.url, expires_at: play.expires_at, version: recording.version, duration_seconds: recording.duration_seconds } })
   } catch (error) {

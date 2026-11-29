@@ -72,4 +72,13 @@ The owner confirmed both are in scope. They are visible and not behind a flag. S
 
 ### Migrations
 
-`20261211090000_classroom_model.sql`, `20261212090000_lesson_remind.sql` and `20261213090000_lesson_link_shared.sql` are additive, have a rollback plan in the header, and do not call `update_modified_column()` or other early-only helpers (DEV-DB-018). SQL harness `--all`: 123 migrations applied, 30 files pass.
+`20261211090000_classroom_model.sql`, `20261212090000_lesson_remind.sql`, `20261213090000_lesson_link_shared.sql` and `20261214090000_lesson_connection_keepalive.sql` are additive, have a rollback plan in the header, and do not call `update_modified_column()` or other early-only helpers (DEV-DB-018). SQL harness `--all`: 124 migrations applied, 30 files pass.
+
+## Update (review follow-ups)
+
+- **Consent and the room:** the recording switch is fixed when PlugNMeet creates the room, so the stored decision is written at room creation (both paths, including start now) and then left alone. At Start lesson, if the room may record and consent is now missing, `settleRecording` ends the room, resets the lesson to scheduled with the next room number and answers 409 `RECORDING_CHANGED`. The tutor opens the room again. Students cannot be in the room yet because Start lesson has not happened. Not checked against a live PlugNMeet: that a room id can be created again after `endRoom` (the new room number avoids reusing the id).
+- **Watch:** fails closed. The takeover route treats an admin as host, so the moderator check now uses the lesson's own tutor id. A Watch admin cannot open the room.
+- **One device:** `touch_lesson_connection` refreshes the hold every 20 seconds from the open room. A closed tab on a phone can still hold the link for up to 90 seconds because `pagehide` is unreliable.
+- **Auto end:** needs a tutor presence row. If the join webhook was missed the lesson is not ended automatically.
+- **Downloads:** staff only.
+- **Not changed, with reasons:** see "Review follow-ups" in `pr-summary.md` (retention backfill, `student_erased`, ledger repeats, query volume, in-memory rate limit, shared link secret).

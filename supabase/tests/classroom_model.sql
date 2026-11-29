@@ -6,7 +6,7 @@
 -- immediate (SET CONSTRAINTS) to show what the second mover sees.
 BEGIN;
 
-SELECT plan(64);
+SELECT plan(67);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000f8a01', 'Classroom A', 'cm-a', 'centre');
@@ -103,6 +103,12 @@ SELECT is((SELECT public.claim_lesson_connection((SELECT id FROM cm_link), '0000
 SELECT is((SELECT active_connection_id FROM public.lesson_join_links WHERE id = (SELECT id FROM cm_link)), '00000000-0000-4000-8000-0000000f8d02'::uuid, 'the second device is the connection');
 UPDATE public.lesson_join_links SET active_connection_seen_at = now() - interval '5 minutes' WHERE id = (SELECT id FROM cm_link);
 SELECT is((SELECT public.claim_lesson_connection((SELECT id FROM cm_link), '00000000-0000-4000-8000-0000000f8d01', false) ->> 'claimed')::boolean, true, 'a connection not seen for 90 seconds is free');
+
+-- The keep-alive from the open room keeps the hold past 90 seconds.
+UPDATE public.lesson_join_links SET active_connection_seen_at = now() - interval '5 minutes' WHERE id = (SELECT id FROM cm_link);
+SELECT is(public.touch_lesson_connection((SELECT id FROM cm_link), '00000000-0000-4000-8000-0000000f8d01'), true, 'the device in the room refreshes its hold');
+SELECT is((SELECT public.claim_lesson_connection((SELECT id FROM cm_link), '00000000-0000-4000-8000-0000000f8d02', false) ->> 'claimed')::boolean, false, 'so a second device is still asked first after the 90 seconds');
+SELECT is(public.touch_lesson_connection((SELECT id FROM cm_link), '00000000-0000-4000-8000-0000000f8d02'), false, 'a device that does not own the connection cannot refresh it');
 
 -- Cancel and Undo.
 UPDATE public.live_classes SET status = 'cancelled' WHERE id = (SELECT id FROM cm_l);

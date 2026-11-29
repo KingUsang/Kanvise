@@ -142,6 +142,46 @@ describe('pre-entry state and the consent rule', () => {
   })
 })
 
+describe('the consent rule once a room exists (CR-01)', () => {
+  const withRoom = (decision: string | null) => {
+    Object.assign(mocks.db.tables.live_classes[0], { status: 'ready', provider_room_id: `${LESSON}-g1`, provider_generation: 1, recording_decision: decision })
+    mocks.db.rpcHandlers.decide_lesson_recording = vi.fn(() => ({ data: { decision: 'recorded', missing_student_ids: [] } }))
+  }
+  it('consent withdrawn after the room opened closes the room and refuses Start lesson, so nothing is recorded', async () => {
+    withRoom('recorded')
+    mocks.db.rpcHandlers.lesson_recording_decision = () => ({ data: { decision: 'consent_missing', missing_student_ids: [CASEY] } })
+    as('tutor', TUTOR)
+    const { status, body } = await staff(`/${LESSON}/start`, { method: 'POST' })
+    expect(status).toBe(409)
+    expect(body.code).toBe('RECORDING_CHANGED')
+    expect(mocks.endRoom).toHaveBeenCalledWith(`${LESSON}-g1`)
+    expect(mocks.db.tables.live_classes[0]).toMatchObject({ status: 'scheduled', provider_room_id: null, provider_generation: 2 })
+    expect(mocks.db.rpcCalls.some((call: any) => call.name === 'start_lesson')).toBe(false)
+  })
+  it('consent added after a room opened without recording does not change the room or what is shown', async () => {
+    withRoom('consent_missing')
+    mocks.db.rpcHandlers.lesson_recording_decision = () => ({ data: { decision: 'recorded', missing_student_ids: [] } })
+    as('tutor', TUTOR)
+    const state = await staff(`/${LESSON}/state`)
+    expect(state.body.data.recording).toMatchObject({ decision: 'consent_missing' })
+    const { status, body } = await staff(`/${LESSON}/start`, { method: 'POST' })
+    expect(status).toBe(200)
+    expect(body.data.recording).toMatchObject({ recordingAllowed: false, decision: 'consent_missing' })
+    expect(mocks.db.rpcCalls.some((call: any) => call.name === 'decide_lesson_recording')).toBe(false)
+    expect(mocks.endRoom).not.toHaveBeenCalled()
+    expect(mocks.db.tables.live_classes[0].recording_decision).toBe('consent_missing')
+  })
+  it('an unchanged consent starts the lesson without touching the room', async () => {
+    withRoom('recorded')
+    mocks.db.rpcHandlers.lesson_recording_decision = () => ({ data: { decision: 'recorded', missing_student_ids: [] } })
+    as('tutor', TUTOR)
+    const { status, body } = await staff(`/${LESSON}/start`, { method: 'POST' })
+    expect(status).toBe(200)
+    expect(body.data.recording).toMatchObject({ recordingAllowed: true })
+    expect(mocks.endRoom).not.toHaveBeenCalled()
+  })
+})
+
 describe('links', () => {
   it('gives each student a link with Copy, WhatsApp and Email, and keeps it the same on the next read', async () => {
     as('tutor', TUTOR)
@@ -201,6 +241,16 @@ describe('start, end and restart', () => {
     expect((await staff(`/${LESSON}/end`, { method: 'POST' })).body.code).toBe('WATCH_ONLY')
     expect((await staff(`/${LESSON}/admin-mode`, { method: 'POST', body: { mode: 'lead' } })).status).toBe(200)
     expect((await staff(`/${LESSON}/start`, { method: 'POST' })).status).toBe(200)
+  })
+})
+
+describe('the admin choice', () => {
+  it('a failed revoke of the other mode is an error, not a silent success', async () => {
+    as('admin', ADMIN)
+    mocks.db.failures.set('lesson_join_links', { code: 'XX000', message: 'boom' })
+    const { status, body } = await staff(`/${LESSON}/admin-mode`, { method: 'POST', body: { mode: 'watch' } })
+    expect(status).toBe(503)
+    expect(body.code).toBe('CLASSROOM_UNAVAILABLE')
   })
 })
 
@@ -272,6 +322,16 @@ describe('the link a student opens', () => {
     const taken = await link(`/${TOKEN}/connect`, { method: 'POST', body: { ...body, replace: true } })
     expect(taken.status).toBe(200)
     expect(taken.body.data.took_over).toBe(true)
+  })
+  it('the open room keeps its hold with a keep-alive, and a replaced device is told', async () => {
+    const seen: any[] = []
+    mocks.db.rpcHandlers.touch_lesson_connection = (args: any) => { seen.push(args); return { data: args.p_connection_id === '40000000-0000-4000-8000-000000000001' } }
+    const mine = await link(`/${TOKEN}/keepalive`, { method: 'POST', body: { connection_id: '40000000-0000-4000-8000-000000000001' } })
+    expect(mine.body.data.held).toBe(true)
+    expect(seen[0]).toMatchObject({ p_link_id: LINK })
+    const other = await link(`/${TOKEN}/keepalive`, { method: 'POST', body: { connection_id: '40000000-0000-4000-8000-000000000002' } })
+    expect(other.body.data.held).toBe(false)
+    expect((await link(`/${TOKEN}/keepalive`, { method: 'POST', body: { connection_id: 'x' } })).status).toBe(400)
   })
   it('a replaced link never works', async () => {
     mocks.db.rpcHandlers.lesson_link_state = () => ({ data: { valid: false, reason: 'replaced' } })

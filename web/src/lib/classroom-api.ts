@@ -122,4 +122,5 @@ export const sendWaiting = (token: string) => publicCall<{ state: string }>(toke
 export const connectWithLink = (token: string, connectionId: string, replace = false) =>
   publicCall<LinkRoom>(token, '/connect', "We couldn't open the classroom.", json('POST', replace ? { connection_id: connectionId, replace: true } : { connection_id: connectionId }))
 export const disconnectWithLink = (token: string, connectionId: string) => publicCall<{ released: boolean }>(token, '/disconnect', "We couldn't leave the lesson.", json('POST', { connection_id: connectionId }))
+export const keepConnection = (token: string, connectionId: string) => publicCall<{ held: boolean }>(token, '/keepalive', "We couldn't keep your place in the lesson.", json('POST', { connection_id: connectionId }))
 export const sendLinkConcern = (token: string, input: ConcernInput) => publicCall<{ sent_to: 'admins' | 'support' }>(token, '/concern', "We couldn't send your concern.", json('POST', input))
