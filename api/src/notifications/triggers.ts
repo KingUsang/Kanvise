@@ -92,8 +92,8 @@ export function notifyClassCancelled(input: {
     schoolId: input.schoolId,
     event: 'class_cancelled',
     recipients: input.studentIds ? { recipientIds: input.studentIds } : { enrolment: { type: 'course', id: input.courseId } },
-    title: 'Class cancelled',
-    body: `${input.title} scheduled for ${input.scheduledAt} has been cancelled.`,
+    title: 'Lesson cancelled',
+    body: `${input.title} on ${input.scheduledAt} has been cancelled.`,
     relatedEntityType: 'live_class',
     relatedEntityId: input.id,
     emailInput: (recipient: NotificationRecipient) => ({

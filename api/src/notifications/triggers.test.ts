@@ -69,6 +69,15 @@ describe('route notification triggers', () => {
     }))
   })
 
+  it('words the cancellation notice as a lesson, not a class (I7)', async () => {
+    const deliver = vi.fn(async () => ({ ...result, event: 'class_cancelled' as const }))
+    await notifyClassCancelled({ id: 'class-1', schoolId: 'school-1', schoolName: 'K School', courseId: 'course-1', title: 'Revision', scheduledAt: '2026-07-21T10:00:00Z' }, deliver as any)
+    const request = (deliver.mock.calls as any)[0][0]
+    expect(request.title).toBe('Lesson cancelled')
+    expect(request.body).toBe('Revision on 2026-07-21T10:00:00Z has been cancelled.')
+    expect(JSON.stringify([request.title, request.body, request.push.body])).not.toMatch(/class/i)
+  })
+
   it('tells only the lesson\'s own students when it has them (step 4b lessons)', async () => {
     const deliver = vi.fn(async () => ({ ...result, event: 'class_cancelled' as const }))
     await notifyClassCancelled({ id: 'class-1', schoolId: 'school-1', schoolName: 'K School', courseId: 'course-1', title: 'Revision', scheduledAt: '2026-07-21T10:00:00Z', studentIds: ['s-1', 's-2'] }, deliver as any)

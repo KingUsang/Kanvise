@@ -1440,14 +1440,14 @@ isOneToOne: false
                 },
                 "lesson_students": {
                   Row: {
-                    "added_at": string,"added_by": string | null,"lesson_id": string,"removed_at": string | null,"school_id": string,"student_id": string
+                    "added_at": string,"added_by": string | null,"backfilled": boolean,"lesson_id": string,"removed_at": string | null,"school_id": string,"student_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "added_at"?: string,"added_by"?: string | null,"lesson_id": string,"removed_at"?: string | null,"school_id": string,"student_id": string
+                    "added_at"?: string,"added_by"?: string | null,"backfilled"?: boolean,"lesson_id": string,"removed_at"?: string | null,"school_id": string,"student_id": string
                   }
                   Update: {
-                    "added_at"?: string,"added_by"?: string | null,"lesson_id"?: string,"removed_at"?: string | null,"school_id"?: string,"student_id"?: string
+                    "added_at"?: string,"added_by"?: string | null,"backfilled"?: boolean,"lesson_id"?: string,"removed_at"?: string | null,"school_id"?: string,"student_id"?: string
                   }
                   Relationships: [
                     {
@@ -4056,6 +4056,9 @@ isOneToOne: false
 "create_topic_status_proposals":
 { Args: { "p_course_id": string,"p_rows": Json,"p_school_id": string }; Returns: number
                            },
+"backfill_lesson_students":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "cancel_course_lessons":
 { Args: { "p_actor_id": string,"p_course_id": string,"p_reason": string,"p_school_id": string }; Returns: Json
                            },
@@ -4082,6 +4085,16 @@ isOneToOne: false
   student_id: string | null
   title: string
   tutor_id: string
+}[]
+                           },
+"lesson_hub_list":
+{ Args: { "p_course_id": string,"p_from": string,"p_page": number,"p_page_size": number,"p_q": string,"p_school_id": string,"p_sort": string,"p_student_id": string,"p_tab": string,"p_to": string,"p_tutor_id": string }; Returns: Json
+                           },
+"lesson_move_starts":
+{ Args: { "p_actor_id": string,"p_lesson_id": string,"p_local_start": string,"p_school_id": string,"p_scope": string }; Returns: {
+  mover_id: string
+  mover_tutor_id: string
+  new_start: string
 }[]
                            },
 "lesson_occurrences":

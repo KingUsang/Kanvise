@@ -20,7 +20,7 @@ export const emailSubjects = {
   live_class_reminder: (input: EmailTemplateInputs['live_class_reminder']) =>
     `Class reminder: ${subjectValue(input.classTitle)}`,
   class_cancellation: (input: EmailTemplateInputs['class_cancellation']) =>
-    `Class cancelled: ${subjectValue(input.classTitle)}`,
+    `Lesson cancelled: ${subjectValue(input.classTitle)}`,
   assignment_deadline: (input: EmailTemplateInputs['assignment_deadline']) =>
     `Assignment due soon: ${subjectValue(input.assignmentTitle)}`,
   submission_graded: (input: EmailTemplateInputs['submission_graded']) =>

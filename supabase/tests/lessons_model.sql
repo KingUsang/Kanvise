@@ -2,7 +2,7 @@
 -- Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(131);
+SELECT plan(138);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000f6a01', 'Lessons A', 'lm-a', 'centre'),
@@ -267,13 +267,29 @@ CREATE TEMP TABLE lm_cancel2 AS
   SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b02',
     (SELECT id FROM lm_before ORDER BY scheduled_at OFFSET 2 LIMIT 1), 'following', NULL) AS res;
 SELECT is((SELECT jsonb_array_length(res -> 'lesson_ids') FROM lm_cancel2), 2, 'this and following cancels two lessons');
-SELECT is((SELECT count(*)::int FROM public.live_classes WHERE series_id = (SELECT (res ->> 'series_id')::uuid FROM lm_series) AND status = 'scheduled'), 2, 'the earlier lessons stay');
+SELECT is((SELECT count(*)::int FROM public.live_classes WHERE id IN (SELECT id FROM lm_before) AND status = 'scheduled'), 2, 'the earlier lessons stay');
 UPDATE public.live_classes SET cancelled_at = now() - interval '6 minutes' WHERE id = (SELECT (jsonb_array_elements_text(res -> 'lesson_ids'))::uuid FROM lm_cancel2 LIMIT 1);
 SELECT throws_ok($$ SELECT public.restore_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b02', ARRAY(SELECT (jsonb_array_elements_text(res -> 'lesson_ids'))::uuid FROM lm_cancel2)) $$,
   'P0001', 'UNDO_EXPIRED', 'Undo after five minutes is refused');
-SELECT is((SELECT count(*)::int FROM public.live_classes WHERE series_id = (SELECT (res ->> 'series_id')::uuid FROM lm_series) AND status = 'cancelled'), 2, 'and none of them came back');
-SELECT throws_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', '00000000-0000-4000-8000-0000000f6f05', 'this', NULL) $$,
-  'P0001', 'LESSON_NOT_EDITABLE', 'a lesson that has ended cannot be cancelled');
+SELECT is((SELECT count(*)::int FROM public.live_classes WHERE id IN (SELECT id FROM lm_before) AND status = 'cancelled'), 2, 'and none of them came back');
+INSERT INTO public.live_classes (id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, created_by, status, tutor_overlap_allowed, access_mode) VALUES
+  ('00000000-0000-4000-8000-0000000f6f07', '00000000-0000-4000-8000-0000000f6a01', (SELECT id FROM lm_course WHERE k = 'c1'), '00000000-0000-4000-8000-0000000f6b03', 'Never held two', now() - interval '2 days', 60, '00000000-0000-4000-8000-0000000f6b01', 'scheduled', true, 'enrolled_learners');
+-- I10: a Not held lesson (scheduled, its end has passed) can be closed as cancelled, with no notice and no Undo.
+SELECT throws_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', '00000000-0000-4000-8000-0000000f6f02', 'this', NULL) $$,
+  'P0001', 'LESSON_NOT_EDITABLE', 'a live lesson cannot be cancelled');
+SELECT throws_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b04', '00000000-0000-4000-8000-0000000f6f07', 'this', NULL) $$,
+  'P0001', 'NOT_ALLOWED', 'another tutor cannot cancel a Not held lesson');
+SELECT is(public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', '00000000-0000-4000-8000-0000000f6f07', 'this', 'Never happened') -> 'lesson_ids',
+  '["00000000-0000-4000-8000-0000000f6f07"]'::jsonb, 'a lesson that was never held can be cancelled');
+SELECT results_eq($$ SELECT status, cancelled_by::text, cancelled_at IS NOT NULL FROM public.live_classes WHERE id = '00000000-0000-4000-8000-0000000f6f07' $$,
+  $$ VALUES ('cancelled'::text, '00000000-0000-4000-8000-0000000f6b03'::text, true) $$, 'it is closed as cancelled with who and when');
+SELECT results_eq($$ SELECT event, details ->> 'reason', details ->> 'not_held' FROM public.lesson_activity WHERE lesson_id = '00000000-0000-4000-8000-0000000f6f07' AND event = 'cancelled' $$,
+  $$ VALUES ('cancelled'::text, 'Never happened'::text, 'true'::text) $$, 'the cancel is in its activity');
+SELECT is((SELECT count(*)::int FROM public.durable_jobs WHERE job_type = 'notify_class_cancelled' AND payload ->> 'id' = '00000000-0000-4000-8000-0000000f6f07'), 0, 'no notice is queued for a lesson that is over');
+SELECT throws_ok($$ SELECT public.restore_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', ARRAY['00000000-0000-4000-8000-0000000f6f07'::uuid]) $$,
+  'P0001', 'UNDO_EXPIRED', 'a Not held lesson that was cancelled cannot be put back');
+SELECT throws_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', '00000000-0000-4000-8000-0000000f6f07', 'this', NULL) $$,
+  'P0001', 'LESSON_NOT_EDITABLE', 'and it cannot be cancelled twice');
 SELECT throws_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b04', ((SELECT res FROM lm_one) -> 'lesson_ids' ->> 0)::uuid, 'this', NULL) $$,
   'P0001', 'NOT_ALLOWED', 'a tutor cannot cancel another tutor''s lesson');
 
@@ -365,7 +381,7 @@ SELECT results_eq($$
   SELECT jsonb_array_length(r -> 'lesson_ids'), (r ->> 'skipped')::int FROM (
     SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', (SELECT id FROM lm_two_before ORDER BY scheduled_at LIMIT 1), 'following', NULL) AS r
   ) cancelled
-$$, $$ VALUES (2, 2) $$, 'a tutor cancelling this and following cancels their own two lessons and skips the other tutor''s two');
+$$, $$ VALUES (2, 0) $$, 'a tutor cancelling this and following cancels their own two lessons (the other tutor''s two stayed on the old series when the move split it)');
 SELECT is((SELECT count(*)::int FROM public.live_classes lesson JOIN lm_two_before before ON before.id = lesson.id
   WHERE before.tutor_id = '00000000-0000-4000-8000-0000000f6b02' AND lesson.status = 'scheduled'), 2, 'the other tutor''s lessons are still scheduled');
 SELECT is(jsonb_array_length(public.reschedule_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b01',
