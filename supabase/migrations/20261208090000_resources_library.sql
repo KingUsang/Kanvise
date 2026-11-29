@@ -33,6 +33,7 @@
 --   DROP TABLE IF EXISTS public.course_resources;
 --   ALTER TABLE public.notes DROP CONSTRAINT IF EXISTS notes_folder_fkey;
 --   DROP TABLE IF EXISTS public.resource_folders;
+--   DROP FUNCTION IF EXISTS public.resource_folders_set_updated_at();
 --   ALTER TABLE public.notes DROP CONSTRAINT IF EXISTS notes_library_limits_check;
 --   ALTER TABLE public.notes DROP CONSTRAINT IF EXISTS notes_file_type_check;
 --   ALTER TABLE public.notes ADD CONSTRAINT notes_file_type_check
@@ -74,8 +75,26 @@ CREATE TABLE public.resource_folders (
 CREATE UNIQUE INDEX resource_folders_owner_name_idx
   ON public.resource_folders (school_id, owner_id, lower(btrim(name)));
 
+-- Local to this migration on purpose: public.update_modified_column() comes
+-- from an early migration and is missing on the staging database (schema
+-- drift), so nothing here depends on it. Same behaviour: set NEW.updated_at.
+CREATE OR REPLACE FUNCTION public.resource_folders_set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  NEW.updated_at = pg_catalog.now();
+  RETURN NEW;
+END;
+$$;
+
+-- Invoked only by the trigger below; not callable as an RPC.
+REVOKE EXECUTE ON FUNCTION public.resource_folders_set_updated_at() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.resource_folders_set_updated_at() TO service_role;
+
 CREATE TRIGGER trg_update_timestamp BEFORE UPDATE ON public.resource_folders
-  FOR EACH ROW EXECUTE FUNCTION public.update_modified_column();
+  FOR EACH ROW EXECUTE FUNCTION public.resource_folders_set_updated_at();
 
 -- ---------------------------------------------------------------------------
 -- Files (notes)
