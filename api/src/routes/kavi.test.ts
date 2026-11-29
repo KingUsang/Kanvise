@@ -110,6 +110,12 @@ describe('/kavi Hono routes', () => {
     expect(avail.status).toBe(200)
     expect((await avail.json()).data).toMatchObject({
       configured: true,
+      can_manage_settings: false,
+      features: {
+        course_plan: true,
+        homework_feedback: true,
+        suggestion_cards: true,
+      },
       settings: { writing_style: 'structured', language: 'en-GB' },
     })
 
@@ -124,12 +130,26 @@ describe('/kavi Hono routes', () => {
     const adminPatch = await app.request('/kavi/settings', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ writing_style: 'concise', level_scheme: 'jss_ss' }),
+      body: JSON.stringify({
+        writing_style: 'concise',
+        level_scheme: 'jss_ss',
+        read_handed_in_work: false,
+      }),
     })
     expect(adminPatch.status).toBe(200)
     expect((await adminPatch.json()).data).toMatchObject({
       writing_style: 'concise',
       level_scheme: 'jss_ss',
+      read_handed_in_work: false,
+    })
+
+    const availAfter = await app.request('/kavi/availability')
+    expect((await availAfter.json()).data).toMatchObject({
+      can_manage_settings: true,
+      features: {
+        course_plan: true,
+        homework_feedback: false,
+      },
     })
   })
 
@@ -146,11 +166,13 @@ describe('/kavi Hono routes', () => {
     expect(streamRes.status).toBe(200)
     expect(streamRes.headers.get('content-type')).toContain('text/event-stream')
     expect(streamRes.headers.get('x-accel-buffering')).toBe('no')
+    const headerRequestId = streamRes.headers.get('x-kavi-request-id')
+    expect(headerRequestId).toBeTruthy()
 
     const frames = parseSseFrames(await streamRes.text())
     expect(frames[0]).toMatchObject({
       event: 'status',
-      data: { feature: 'course_plan', state: 'preparing' },
+      data: { request_id: headerRequestId, feature: 'course_plan', state: 'preparing' },
     })
     const itemFrames = frames.filter((f) => f.event === 'item')
     expect(itemFrames.length).toBeGreaterThanOrEqual(2)
@@ -167,7 +189,11 @@ describe('/kavi Hono routes', () => {
     )
     expect(latestRes.status).toBe(200)
     const latestBody = await latestRes.json()
+    expect(latestBody.data.in_progress).toBe(false)
     expect(latestBody.data.draft.id).toBe(draftId)
+    expect(latestBody.data.draft.draft).toEqual(latestBody.data.draft.output)
+    expect(latestBody.data.draft.school_id).toBeUndefined()
+    expect(latestBody.data.draft.used_by).toBeUndefined()
     expect(fakeWriter.recordedCalls).toHaveLength(callCountAfterStream)
 
     // Record thumbs-down feedback with reason chip -> linked to template version
@@ -272,6 +298,16 @@ describe('/kavi Hono routes', () => {
     })
     expect(duplicateRes.status).toBe(409)
     expect(await duplicateRes.json()).toMatchObject({ code: 'KAVI_STREAM_IN_PROGRESS' })
+
+    // Reload recovery during an active stream reports in_progress + active_request_id
+    const midLatest = await app.request(
+      `/kavi/drafts/latest?feature=lesson_plan&related_type=lesson&related_id=${COURSE_ID}`,
+    )
+    expect(midLatest.status).toBe(200)
+    expect((await midLatest.json()).data).toMatchObject({
+      in_progress: true,
+      active_request_id: requestId,
+    })
 
     // Explicit Stop cancels the running stream immediately
     const cancelRes = await app.request(`/kavi/requests/${requestId}/cancel`, {

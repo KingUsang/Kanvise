@@ -378,6 +378,8 @@ describe('DeepgramTranscriptionProvider adapter', () => {
     expect(calls).toHaveLength(2)
     expect(calls[0].url).toBe('https://api.groq.com/openai/v1/chat/completions')
     expect(calls[0].auth).toBe('Bearer gsk_secret_live_key_12345')
+    expect(calls[0].body.max_tokens).toBe(950)
+    expect(calls[0].body.reasoning_effort).toBe('none')
     expect(calls[0].body.response_format.type).toBe('json_schema')
     expect(calls[1].body.response_format.type).toBe('json_object')
     expect(calls[1].body.messages[1].content[0].type).toBe('image_url')

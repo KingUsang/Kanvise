@@ -52,7 +52,13 @@ function stripJsonFences(raw: string): string {
 
 function buildChatCompletionsBody(
   request: WritingProviderRequest,
-  options: { stream: boolean; useJsonObjectFallback: boolean; strictSchema: boolean },
+  options: {
+    vendor: OpenAICompatibleVendor
+    stream: boolean
+    useJsonObjectFallback: boolean
+    strictSchema: boolean
+    maxOutputTokensCap?: number
+  },
 ) {
   assertValidVisionImages(request.images)
 
@@ -78,15 +84,24 @@ function buildChatCompletionsBody(
 
   // GPT-5 reasoning models reject non-1 temperature; omit temperature for gpt-5* models.
   const isReasoningModel = /^gpt-5|^o[134]/i.test(request.model)
+  // Groq free/on-demand tiers enforce a 1,000 OTPM ceiling and pre-check max_tokens;
+  // capping Groq default max_tokens at 950 and disabling Qwen3 `<think>` tokens prevents
+  // spurious 429 "Request too large on OTPM" errors while leaving full JSON room.
+  const defaultCap = options.maxOutputTokensCap ?? (options.vendor === 'groq' ? 950 : undefined)
+  const rawMaxTokens = request.maxOutputTokens ?? 4_096
+  const effectiveMaxTokens =
+    defaultCap !== undefined ? Math.min(rawMaxTokens, defaultCap) : rawMaxTokens
+  const isGroqQwen3 = options.vendor === 'groq' && /^qwen\/qwen3/i.test(request.model)
 
   return {
     model: request.model,
     ...(isReasoningModel
-      ? { max_completion_tokens: request.maxOutputTokens ?? 4_096 }
+      ? { max_completion_tokens: effectiveMaxTokens }
       : {
-          max_tokens: request.maxOutputTokens ?? 4_096,
+          max_tokens: effectiveMaxTokens,
           temperature: request.temperature ?? 0.3,
         }),
+    ...(isGroqQwen3 ? { reasoning_effort: 'none' } : {}),
     messages: [
       { role: 'system', content: systemText },
       { role: 'user', content: userContent },
@@ -151,6 +166,7 @@ export class OpenAICompatibleWritingProvider implements WritingProvider {
         headers: this.headers(),
         body: JSON.stringify(
           buildChatCompletionsBody(request, {
+            vendor: this.providerName,
             stream: false,
             useJsonObjectFallback,
             strictSchema: this.strictSchema,

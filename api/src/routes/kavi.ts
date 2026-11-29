@@ -12,6 +12,7 @@ import {
 } from '../middleware/auth'
 import type { AccountContext, AppVariables } from '../types'
 import {
+  type KaviPublicDraft,
   type KaviStreamFeature,
   kaviDraftStatusUpdateSchema,
   kaviFeedbackCreateSchema,
@@ -60,7 +61,26 @@ import {
   KaviConflictError,
   KaviService,
 } from '../kavi/service'
-import { SupabaseKaviStore } from '../kavi/store'
+import { type KaviDraftRecord, SupabaseKaviStore } from '../kavi/store'
+
+export const KAVI_REQUEST_ID_HEADER = 'X-Kavi-Request-Id'
+
+function toPublicDraftDto(record: KaviDraftRecord): KaviPublicDraft {
+  return {
+    id: record.id,
+    request_id: record.request_id,
+    feature: record.feature,
+    related_type: record.related_type,
+    related_id: record.related_id,
+    recording_version: record.recording_version,
+    transcript_id: record.transcript_id,
+    output: record.output as any,
+    draft: record.output as any,
+    status: record.status,
+    expires_at: record.expires_at,
+    created_at: record.created_at,
+  }
+}
 
 const FAKE_SCENARIO_HEADER = 'X-Kavi-Fake-Scenario'
 const fakeScenarioSchema = z.enum([
@@ -249,6 +269,7 @@ export function createKaviRouter(
 
     c.header('Cache-Control', 'no-cache, no-transform')
     c.header('X-Accel-Buffering', 'no')
+    c.header(KAVI_REQUEST_ID_HEADER, prepared.slot.requestId)
 
     return streamSSE(c, async (stream) => {
       stream.onAbort(() => {
@@ -306,12 +327,33 @@ export function createKaviRouter(
       throw validationError('Invalid draft lookup query.', field ? String(field) : undefined)
     }
     try {
-      const data = await getService().getLatestDraftWithState({
-        actor: actorFromContext(c),
+      const service = getService()
+      const actor = actorFromContext(c)
+      const rawState = await service.getLatestDraftWithState({
+        actor,
         feature: parsed.data.feature,
         relatedType: parsed.data.related_type,
         relatedId: parsed.data.related_id,
       })
+      const activeStream = service.getActiveStreamInfo({
+        actor,
+        feature: parsed.data.feature,
+        relatedId: parsed.data.related_id,
+      })
+      const publicDraft = rawState.draft ? toPublicDraftDto(rawState.draft) : null
+      const data =
+        'recording_state' in rawState
+          ? {
+              recording_state: rawState.recording_state,
+              in_progress: rawState.recording_state === 'preparing' || activeStream.in_progress,
+              active_request_id: activeStream.active_request_id,
+              draft: publicDraft,
+            }
+          : {
+              in_progress: activeStream.in_progress,
+              active_request_id: activeStream.active_request_id,
+              draft: publicDraft,
+            }
       return ok(c, { data })
     } catch (err) {
       rethrowMappedKaviError(err)

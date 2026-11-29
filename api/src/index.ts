@@ -43,6 +43,7 @@ app.use("/*", async (c, next) => {
 app.use("/*", cors({
   origin: (origin) => resolveCorsOrigin(origin),
   credentials: true,
+  exposeHeaders: ["X-Request-Id", "X-Kavi-Request-Id"],
 }));
 app.onError(mapApiError);
 app.notFound(notFoundHandler);

@@ -500,7 +500,7 @@ const askKaviTemplate: KaviTemplateDefinition<'ask_kavi'> = {
   buildPrompt: ({ context, settings, repairError }) => ({
     systemPrompt: buildSharedSystemPreamble(
       settings,
-      'Task: Answer the tutor’s question about this student concisely and accurately using ONLY the completed summaries, assessments, topic statuses, and attendance in context. Every claim must cite real source_id records in based_on. Include up to 3 actionable suggestion cards only when warranted by evidence.',
+      'Task: Answer the tutor’s question about this student concisely and accurately using ONLY the completed summaries, assessments, topic statuses, and attendance in context. Every claim must cite real source_id records from allowed_citation_source_ids in based_on. Include up to 3 actionable suggestion cards only when warranted by evidence, using ONLY exact course_id, lesson_id, student_id, and topic_id UUIDs present in context (otherwise return suggestions: []).',
     ),
     userPrompt: buildUserPromptWithRepair(
       'Answer the tutor’s question about this student with grounded citations.',
@@ -541,7 +541,7 @@ const suggestionCardsTemplate: KaviTemplateDefinition<'suggestion_cards'> = {
   buildPrompt: ({ context, settings, repairError }) => ({
     systemPrompt: buildSharedSystemPreamble(
       settings,
-      'Task: Propose at most 3 high-signal tutor suggestion cards grounded in patterns across lesson summaries, check results, and marked homework that fixed dashboard rules do not already repeat. Every card must cite real source_id records in based_on. Return an empty cards array if nothing genuinely warrants a suggestion.',
+      'Task: Propose at most 3 high-signal tutor suggestion cards grounded in patterns across lesson summaries, check results, and marked homework that fixed dashboard rules do not already repeat. Every card must cite real source_id records from allowed_citation_source_ids in based_on, and action fields must use ONLY exact course_id, lesson_id, student_id, and topic_id UUIDs present in context. Return an empty cards array if nothing genuinely warrants a suggestion.',
     ),
     userPrompt: buildUserPromptWithRepair(
       'Generate grounded suggestion cards from the teaching records below.',

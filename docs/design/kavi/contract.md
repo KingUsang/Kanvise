@@ -35,11 +35,11 @@ Every `/kavi/*` endpoint sits behind the standard protected-account middleware s
 
 | Method & Path | Purpose | Success Status & Shape |
 |---|---|---|
-| `GET /kavi/availability` | Check if Kavi is configured + read `CFG-K` / `CFG-T` settings for the active account | `200 { "data": KaviAvailabilityResponse }` |
+| `GET /kavi/availability` | Check if Kavi writing/transcription are configured, `can_manage_settings`, per-feature booleans, + `CFG-K` settings | `200 { "data": KaviAvailabilityResponse }` |
 | `PATCH /kavi/settings` | Update `CFG-K` writing style, level scheme, or switches (admin / independent tutor) | `200 { "data": KaviAccountSettings }` |
-| `POST /kavi/:feature/stream` | Stream any of the 11 interactive Kavi features over SSE (`DM-23`) | `200 text/event-stream` (pre-stream errors return JSON error envelope) |
+| `POST /kavi/:feature/stream` | Stream any of the 11 interactive Kavi features over SSE (`DM-23`) | `200 text/event-stream` (`X-Kavi-Request-Id` exposed; pre-stream errors return JSON envelope) |
 | `POST /kavi/requests/:id/cancel` | Explicit **Stop** button: aborts upstream provider call and marks request `cancelled` | `200 { "data": { "id": uuid, "status": "cancelled" } }` |
-| `GET /kavi/drafts/latest` | Reload recovery (`?feature=&related_type=&related_id=`) + recording summary status (`DM-23`, `DM-24`) | `200 { "data": { "recording_state"?: ..., "draft": KaviDraftRecord \| null } }` |
+| `GET /kavi/drafts/latest` | Reload recovery (`?feature=&related_type=&related_id=`), live `in_progress` check, + recording summary status (`DM-23`, `DM-24`) | `200 { "data": { "recording_state"?: ..., "in_progress": boolean, "active_request_id": uuid \| null, "draft": KaviPublicDraft \| null } }` |
 | `PATCH /kavi/drafts/:id/status` | Mark a draft `used`, `partly_used`, or `discarded` when the tutor acts on it | `200 { "data": { "id": uuid, "status": ... } }` |
 | `GET /kavi/suggestions` | Read ready ahead-of-time Kavi suggestion cards (`?scope=dashboard\|student&student_id=`) without blocking load | `200 { "data": { "draft_id": uuid \| null, "cards": KaviSuggestionCardDraft[] } }` |
 | `POST /kavi/suggestions/refresh` | Trigger on-demand or background suggestion-card generation when fresh data exists | `200 { "data": ... }` or `202 { "data": { "status": "queued" } }` |
@@ -60,12 +60,13 @@ Standard JSON errors before a stream opens (or on any non-SSE route) use the rep
 
 ## 3. SSE Stream Wire Protocol (`POST /kavi/:feature/stream`)
 
-Response headers:
+Response headers (with `X-Request-Id` and `X-Kavi-Request-Id` exposed via CORS):
 - `Content-Type: text/event-stream`
 - `Cache-Control: no-cache, no-transform`
 - `Connection: keep-alive`
 - `X-Accel-Buffering: no`
 - `X-Request-Id: <uuid>`
+- `X-Kavi-Request-Id: <uuid>`
 
 ### Concurrency, Timeout, Stop vs Leaving the Page
 - **Concurrency (`DM-23`):** At most **1 active stream per person per feature**. Starting a second returns HTTP `409` `{ "code": "KAVI_STREAM_IN_PROGRESS", ... }`.

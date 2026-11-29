@@ -174,11 +174,46 @@ export const kaviSettingsPatchSchema = z.strictObject({
 })
 export type KaviSettingsPatch = z.infer<typeof kaviSettingsPatchSchema>
 
+export const kaviFeatureFlagsSchema = z.strictObject({
+  course_plan: z.boolean(),
+  regenerate_untouched_modules: z.boolean(),
+  starting_check_questions: z.boolean(),
+  suggested_topic_order: z.boolean(),
+  lesson_plan: z.boolean(),
+  summary_from_recording: z.boolean(),
+  summary_from_notes: z.boolean(),
+  homework_suggestion: z.boolean(),
+  homework_feedback: z.boolean(),
+  quiz_questions: z.boolean(),
+  ask_kavi: z.boolean(),
+  suggestion_cards: z.boolean(),
+})
+export type KaviFeatureFlags = z.infer<typeof kaviFeatureFlagsSchema>
+
 export const kaviAvailabilityResponseSchema = z.strictObject({
   configured: z.boolean(),
+  transcription_configured: z.boolean(),
+  can_manage_settings: z.boolean(),
+  features: kaviFeatureFlagsSchema,
   settings: kaviAccountSettingsSchema,
 })
 export type KaviAvailabilityResponse = z.infer<typeof kaviAvailabilityResponseSchema>
+
+export interface KaviPublicDraft<K extends KaviFeature = KaviFeature> {
+  id: string
+  request_id: string
+  feature: K
+  related_type: KaviRelatedEntityType
+  related_id: string
+  recording_version: number | null
+  transcript_id: string | null
+  output: KaviDraftMap[K]
+  /** Alias of `output` matching SSE `event: done` (`done.draft`) so frontend code can read `.draft` uniformly. */
+  draft: KaviDraftMap[K]
+  status: KaviDraftStatus
+  expires_at: string
+  created_at: string
+}
 
 // ── Shared Primitives ────────────────────────────────────────────────────────
 
@@ -509,11 +544,19 @@ export const kaviCitationSourceTypeSchema = z.enum([
 ])
 export type KaviCitationSourceType = z.infer<typeof kaviCitationSourceTypeSchema>
 
+const isoDateOrDatetimeSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/,
+    'Must be an ISO 8601 date or datetime.',
+  )
+
 export const kaviCitationSchema = z.strictObject({
   source_type: kaviCitationSourceTypeSchema,
   source_id: idSchema,
   label: z.string().trim().min(2).max(120),
-  occurred_at: z.iso.datetime().nullable().optional(),
+  occurred_at: isoDateOrDatetimeSchema.nullable().optional(),
 })
 export type KaviCitation = z.infer<typeof kaviCitationSchema>
 

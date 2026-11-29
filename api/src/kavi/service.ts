@@ -266,6 +266,7 @@ interface ActiveStreamEntry {
   readonly schoolId: string
   readonly personId: string
   readonly feature: KaviStreamFeature
+  readonly relatedId: string | null
   readonly controller: AbortController
   readonly continueInBackground: boolean
   explicitCancel: boolean
@@ -371,13 +372,59 @@ export class KaviService {
     return this.config.mode !== 'off' && this.writingProvider !== null
   }
 
+  isTranscriptionConfigured(): boolean {
+    return (
+      this.config.mode !== 'off' &&
+      this.transcriptionProvider !== null &&
+      this.config.recordingSummaryEnabled
+    )
+  }
+
   async getAvailability(actor: KaviActor) {
     this.assertTutorOrAdmin(actor)
     const settings = await this.store.getAccountSettings(actor.schoolId)
+    const writingReady = this.isWritingConfigured()
+    const transcriptionReady = this.isTranscriptionConfigured()
+    const features = {
+      course_plan: writingReady,
+      regenerate_untouched_modules: writingReady,
+      starting_check_questions: writingReady,
+      suggested_topic_order: writingReady,
+      lesson_plan: writingReady,
+      summary_from_recording:
+        writingReady && transcriptionReady && settings.draft_lesson_summaries,
+      summary_from_notes: writingReady && settings.draft_lesson_summaries,
+      homework_suggestion: writingReady,
+      homework_feedback: writingReady && settings.read_handed_in_work,
+      quiz_questions: writingReady,
+      ask_kavi: writingReady,
+      suggestion_cards: writingReady && settings.dashboard_suggestions,
+    }
     return {
-      configured: this.isWritingConfigured(),
+      configured: writingReady,
+      transcription_configured: transcriptionReady,
+      can_manage_settings: actor.role === 'admin',
+      features,
       settings,
     }
+  }
+
+  getActiveStreamInfo(params: {
+    actor: KaviActor
+    feature: KaviFeature
+    relatedId: string
+  }): { in_progress: boolean; active_request_id: string | null } {
+    for (const entry of this.activeStreamsByRequestId.values()) {
+      if (
+        entry.schoolId === params.actor.schoolId &&
+        entry.feature === params.feature &&
+        (entry.relatedId === null || entry.relatedId === params.relatedId) &&
+        (params.actor.role === 'admin' || entry.personId === params.actor.personId)
+      ) {
+        return { in_progress: true, active_request_id: entry.requestId }
+      }
+    }
+    return { in_progress: false, active_request_id: null }
   }
 
   async updateSettings(actor: KaviActor, patch: KaviSettingsPatch) {
@@ -400,6 +447,7 @@ export class KaviService {
     actor: KaviActor
     feature: KaviStreamFeature
     continueInBackground: boolean
+    relatedId?: string | null
   }): {
     requestId: string
     signal: AbortSignal
@@ -420,6 +468,7 @@ export class KaviService {
       schoolId: params.actor.schoolId,
       personId: params.actor.personId,
       feature: params.feature,
+      relatedId: params.relatedId ?? null,
       controller,
       continueInBackground: params.continueInBackground,
       explicitCancel: false,
@@ -503,10 +552,12 @@ export class KaviService {
       params.feature === 'course_plan' &&
       (params.input as { continue_in_background?: boolean }).continue_in_background !== false
 
+    const inferred = inferRelatedEntityFromInput(params.feature, params.input, params.actor)
     const slot = this.reserveStreamSlot({
       actor: params.actor,
       feature: params.feature,
       continueInBackground,
+      relatedId: inferred.relatedId,
     })
 
     try {
