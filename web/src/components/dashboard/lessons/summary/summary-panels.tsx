@@ -15,7 +15,7 @@ import { lessonPersonName, type LessonDetail } from '@/lib/lessons-api'
 import type { StaffSummary } from '@/lib/lesson-summary-api'
 import { formatDay } from '@/lib/lessons-format'
 import { StudentSummaryBody } from './summary-preview'
-import { draftFrom, outcomeFor, pendingChangeCount, summaryAsText, viewFor } from './summary-model'
+import { draftFrom, editedText, outcomeFor, pendingChangeCount, summaryAsText, viewFor } from './summary-model'
 import { CLOSE_REASONS } from './close-without-summary-dialog'
 
 export type SummaryQuery = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: StaffSummary }
@@ -215,7 +215,7 @@ export function SummaryTabContent({ lesson, summary, onRetry, onReview, onCopy, 
       </Card>
       <div className="flex flex-wrap items-center gap-3">
         <LinkButton href={`/dashboard/lessons/${lesson.id}/summary`} variant="outline">Edit summary</LinkButton>
-        {summary.data.summary?.edited_at ? <span className="text-dashboard-small text-dashboard-muted">Edited {new Date(summary.data.summary.edited_at).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span> : null}
+        {summary.data.summary?.edited_at ? <span className="text-dashboard-small text-dashboard-muted">{editedText(summary.data.summary.edited_at, lesson.timezone)}</span> : null}
       </div>
     </div>
   )

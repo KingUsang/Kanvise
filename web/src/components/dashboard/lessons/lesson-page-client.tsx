@@ -65,7 +65,8 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
   const tab = named ?? (lesson ? defaultLessonTab(lesson.status) : 'plan')
 
   const [rescheduling, setRescheduling] = useState(false)
-  const [reviewing, setReviewing] = useState(false)
+  // Sent here with ?review=1 by the editor: the sheet starts open (it shows once the summary has loaded and is complete).
+  const [reviewing, setReviewing] = useState(reviewRequested)
   const [markingMissed, setMarkingMissed] = useState(false)
   const [closing, setClosing] = useState(false)
   const [printText, setPrintText] = useState<string | null>(null)
@@ -143,15 +144,14 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson?.status, lessonId])
 
-  // Opens Review changes once when the editor sent the tutor here with ?review=1 and there are changes waiting.
+  // The request is used once: take ?review=1 out of the address when the summary has loaded.
   useEffect(() => {
-    if (!reviewRequested || summaryQuery.data?.state !== 'complete') return
-    setReviewing(true)
+    if (!reviewRequested || !summaryQuery.data) return
     const query = withSearchParams(search, { review: '' }, {})
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
     // Only the first time the page sees the request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reviewRequested, summaryQuery.data?.state])
+  }, [reviewRequested, summaryQuery.data])
 
   const replacementHref = lesson?.course ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
   const studentNames = lesson ? lesson.students.items.map((student) => student.first_name).filter(Boolean).join(' and ') || 'your student' : ''
