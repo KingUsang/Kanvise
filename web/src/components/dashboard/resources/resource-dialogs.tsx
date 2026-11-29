@@ -132,7 +132,7 @@ function UploadDialogBody({
         {full ? <Alert tone="danger">Your account&apos;s storage is full. Delete files you no longer need to upload more.</Alert> : null}
         {usage && usage.uploads_today >= usage.uploads_per_day ? <Alert tone="warning">You&apos;ve uploaded a lot today. Try again tomorrow.</Alert> : null}
 
-        <input ref={inputRef} id={dropId} type="file" multiple accept={ACCEPT_ATTRIBUTE} className="sr-only" tabIndex={-1} onChange={(event) => { add(event.target.files); event.target.value = '' }} />
+        <input ref={inputRef} id={dropId} aria-label="Choose files" type="file" multiple accept={ACCEPT_ATTRIBUTE} className="sr-only" tabIndex={-1} onChange={(event) => { add(event.target.files); event.target.value = '' }} />
         {rows.length === 0 ? (
           <button
             type="button"
