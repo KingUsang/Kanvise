@@ -51,6 +51,29 @@ const states: Array<[string, RegExp | { status: string }]> = [
   ['crs-03-plan', /Build the course plan/],
   ['crs-03-actions', /Archive course/],
   ['crs-03-actions-blocked', /Archive it instead\. Lessons on this course have been taught\./],
+  // Course plan
+  ['crs-04', /Linear equations/],
+  ['crs-04-student', /Needs work/],
+  ['crs-04-one-to-one', /Casey Davis/],
+  ['crs-04-empty', /Add a module, then its topics\./],
+  ['crs-04-read-only', /Linear equations/],
+  ['crs-04-draft', /This plan is a draft\./],
+  ['crs-04-archived', /This plan is archived\./],
+  ['crs-04-loading', { status: 'Loading course plan' }],
+  ['crs-04-error', /We couldn't load this course plan\./],
+  ['crs-04-removal', /Remove Two-step equations\?/],
+  ['crs-04-review', /3 changes to review/],
+  ['crs-04-summary', /Open course plan ›/],
+  ['crs-06', /Build the course plan/],
+  ['crs-06-tab', /Build the course plan/],
+  ['crs-06-copy', /Copy a course plan/],
+  ['crs-06-copy-empty', /None of your courses has a plan yet\./],
+  ['crs-06-copy-loading', { status: 'Loading plans' }],
+  ['crs-06-copy-error', /We couldn't load your plans\./],
+  ['crs-08', /Review changes to the course plan/],
+  ['crs-08-loading', { status: 'Loading changes' }],
+  ['crs-08-error', /We couldn't load the changes to review\./],
+  ['crs-08-empty', /There is nothing to review\./],
   // Dialogs
   ['crs-edit', /Name, subject, description and colour\./],
   ['crs-edit-trial', /This is a trial/],
@@ -98,6 +121,20 @@ describe('Courses design preview', () => {
     render(<CoursesPreview role="tutor" state="crs-03" />)
     expect(screen.queryByRole('button', { name: 'Add students' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Dana Lee' })).not.toBeInTheDocument()
+  })
+
+  it('shows the offline reason on the Course plan tab', () => {
+    render(<CoursesPreview role="admin" state="crs-04" connection="offline" />)
+    expect(screen.getAllByText("You're offline. You can change the plan when you're back online.").length).toBeGreaterThan(0)
+  })
+
+  it('has no Kavi, lesson, homework or quiz control on any plan state', () => {
+    for (const state of ['crs-04', 'crs-06', 'crs-08', 'crs-04-draft']) {
+      render(<CoursesPreview role="admin" state={state} />)
+      expect(document.body.textContent).not.toMatch(/Kavi|Draft with|Regenerate/)
+      expect(screen.queryByRole('tab', { name: /Homework|Quizzes/ })).not.toBeInTheDocument()
+      cleanup()
+    }
   })
 
   it('falls back to the list for an unknown state', () => {

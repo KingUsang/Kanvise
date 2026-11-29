@@ -10,6 +10,7 @@ import type { CourseDetail, CourseFilters, CourseList, CourseListRow, CourseStud
 import { emptyCourseFilters } from '@/lib/courses-api'
 import type { DashboardOverview } from '@/lib/dashboard-overview'
 import { ShellPreview } from '../shell/shell-preview'
+import { PlanPreview } from './plan-preview'
 
 type Role = 'admin' | 'independent' | 'tutor'
 
@@ -164,6 +165,8 @@ function Dialogs({ role, state, course: shown }: { role: Role; state: string; co
 
 export function CoursesPreview({ role, state, connection }: { role: Role; state: string; connection?: string }) {
   const [tab, setTab] = useState<CourseTab>(state === 'crs-03-plan' ? 'plan' : 'summary')
+
+  if (/^crs-0[468]/.test(state)) return <PlanPreview role={role} state={state} connection={connection} />
 
   if (state.startsWith('cw-')) return <Wizard role={role} state={state} connection={connection} />
 

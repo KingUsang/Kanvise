@@ -155,7 +155,9 @@ export function courseActionItems(course: CourseDetail, actions: Pick<CoursePage
  * starting check are left out until their screens exist: absent from the
  * page, never disabled. The course plan cards are slots (course-plan-slots).
  */
-export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs }: {
+export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan }: {
+  /** The plan pieces from useCoursePlan. Without them the page shows the placeholders (tests). */
+  plan?: { build: ReactNode; summary: ReactNode; tab: ReactNode }
   state: CoursePageState
   actions: CoursePageActions
   tab: CourseTab
@@ -226,7 +228,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
       <TabPanel idPrefix="course" id="summary" active={tab === 'summary'}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="space-y-4">
-            <BuildPlanCardSlot course={course} />
+            {plan ? plan.build : <BuildPlanCardSlot course={course} />}
             <Card aria-labelledby="course-about">
               <SectionTitle id="course-about" action={permissions.can_edit ? (
                 <button type="button" onClick={actions.onEdit} aria-label="Edit about" className={iconButton}><Pencil aria-hidden="true" className="size-4" /></button>
@@ -235,7 +237,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
                 ? <p className="whitespace-pre-line break-words text-dashboard-foreground">{course.description}</p>
                 : <p className="text-dashboard-muted">Add a short description so students know what this course is for.</p>}
             </Card>
-            <PlanSummarySlot course={course} />
+            {plan ? plan.summary : <PlanSummarySlot course={course} />}
           </div>
           <div className="space-y-4">
             <Card aria-labelledby="course-glance">
@@ -290,7 +292,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
       </TabPanel>
 
       <TabPanel idPrefix="course" id="plan" active={tab === 'plan'}>
-        <PlanTabSlot course={course} />
+        {plan ? plan.tab : <PlanTabSlot course={course} />}
       </TabPanel>
     </div>
   )

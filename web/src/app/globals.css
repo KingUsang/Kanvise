@@ -1022,3 +1022,51 @@ html {
   background: transparent !important;
   backdrop-filter: none !important;
 }
+
+/* Course plan, Export › Download as PDF (04 CRS-04): the browser's print dialog
+   shows only the plan block the page mounts under <body> while printing. */
+.plan-print-root {
+  display: none;
+}
+
+@media print {
+  body.printing-plan > *:not(.plan-print-root) {
+    display: none !important;
+  }
+
+  body.printing-plan .plan-print-root {
+    display: block !important;
+    background: #fff;
+    color: #000;
+    font-family: inherit;
+    padding: 0;
+  }
+
+  .plan-print-root h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 4px;
+  }
+
+  .plan-print-root h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 14px 0 2px;
+    break-after: avoid;
+  }
+
+  .plan-print-root li {
+    break-inside: avoid;
+    margin: 2px 0;
+  }
+
+  .plan-print-root > ol {
+    list-style: decimal;
+    padding-left: 20px;
+  }
+
+  .plan-print-root ul {
+    padding-left: 18px;
+    list-style: disc;
+  }
+}

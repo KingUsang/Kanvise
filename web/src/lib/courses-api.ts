@@ -39,6 +39,7 @@ export type CourseListRow = CourseFields & {
   students: CourseStudent[]
   student_count: number
   plan: { covered: number; total: number } | null
+  plan_status?: 'none' | 'draft' | 'active' | 'archived'
   next_lesson: { scheduled_at: string } | null
 }
 
@@ -78,8 +79,10 @@ export type CourseDetail = CourseFields & {
   students: CourseStudent[]
   tutors: CourseTutor[]
   counts: { students: number; tutors: number }
-  /** Only the sample course has an outline until the plan API is built. */
-  plan_outline: { modules: number; topics: number; objectives: number; covered: number } | null
+  /** `none` until a plan is started; `draft` and `archived` read-only; `archived` follows the course. */
+  plan_status?: 'none' | 'draft' | 'active' | 'archived'
+  /** Null with no plan or a Draft. An Active plan with no topics has an outline with topics 0. `average` is true when `covered` is the mean of several students (a group). */
+  plan_outline: { modules: number; topics: number; objectives: number; covered: number; students?: number; average?: boolean } | null
   future_lessons: number
   has_taught_lessons: boolean
   permissions: CoursePermissions

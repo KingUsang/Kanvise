@@ -19,6 +19,7 @@ import { fetchCourseChoices, fetchTutors, staffName } from '@/lib/team-api'
 import { toast } from '@/lib/toast'
 import { withSearchParams } from '@/lib/use-url-state'
 import { AddStudentsDialog, AddTutorsDialog, archiveFailureMessage, CourseConfirmDialog, EditCourseDialog, type CourseConfirmation } from './course-dialogs'
+import { useCoursePlan } from './plan/use-course-plan'
 import { subjectOptions } from './course-wizard-model'
 import { CoursePageView, parseCourseTab, type CoursePageState, type CourseTab } from './course-page-view'
 
@@ -135,6 +136,8 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
     }
   }
 
+  const coursePlan = useCoursePlan({ course: detail, active: true, onOpenPlan: () => setTab('plan') })
+
   const everyone = (students.data ?? []).map((student) => ({ id: student.id, name: [student.first_name, student.last_name].filter(Boolean).join(' ') || 'Student', hasEmail: Boolean(student.email) }))
   const availableTutors = (tutors.data?.rows ?? [])
     .filter((row) => row.kind === 'person' && row.status === 'active' && !onCourseTutors.has(row.id))
@@ -148,6 +151,7 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
         onTab={setTab}
         viewerIsAdmin={viewerIsAdmin}
         independent={independent}
+        plan={coursePlan}
         actions={{
           onEdit: () => setEditing(true),
           onArchive: () => setConfirmation({ kind: 'archive' }),
@@ -163,6 +167,7 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
       />
       {detail ? (
         <>
+          {coursePlan.dialogs}
           <EditCourseDialog
             open={editing}
             course={detail}

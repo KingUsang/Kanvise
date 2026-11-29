@@ -25,6 +25,9 @@ function one(value: string | string[] | undefined) {
  * - Course page (CRS-03): crs-03 crs-03-trial crs-03-archived crs-03-sample crs-03-bare (no description, students, tutors)
  *   crs-03-loading crs-03-spinner (the first 300 ms) crs-03-error crs-03-not-found crs-03-plan (Course plan tab)
  *   crs-03-actions crs-03-actions-blocked (Delete course off, with its reason).
+ * - Course plan (CRS-04, CRS-06, CRS-08): crs-04 crs-04-student crs-04-one-to-one crs-04-empty crs-04-read-only crs-04-draft crs-04-archived
+ *   crs-04-loading crs-04-error crs-04-removal crs-04-review crs-04-summary, crs-06 crs-06-tab crs-06-copy crs-06-copy-empty crs-06-copy-loading
+ *   crs-06-copy-error, crs-08 crs-08-loading crs-08-error crs-08-empty. Add connection=offline for the offline variants.
  * - Dialogs: crs-edit crs-edit-trial crs-archive crs-archive-blocked crs-delete crs-delete-sample crs-remove-student crs-remove-tutor
  *   crs-add-tutors crs-add-tutors-empty crs-add-students crs-add-students-empty.
  * - Dashboard banner (03 DB-02): db-02-sample. Setup's card is /design-preview/setup?sample=1.
