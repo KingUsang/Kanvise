@@ -385,14 +385,15 @@ programmesRouter.get('/:id/insights', enforceAdminOrTutor, async (c) => {
     const [profilesResult, attemptsResult, attendanceResult] = await Promise.all([
       scopedStudentIds.length ? supabase.from('user_profiles').select('id, first_name, last_name').eq('school_id', profile.school_id).in('id', scopedStudentIds) : Promise.resolve({ data: [], error: null }),
       mockIds.length && scopedStudentIds.length ? supabase.from('mock_attempts').select('id, student_id, mock_exam_id, status, submitted_at, total_score, total_marks').eq('school_id', profile.school_id).in('mock_exam_id', mockIds).in('student_id', scopedStudentIds).not('student_id', 'is', null) : Promise.resolve({ data: [], error: null }),
-      sessionIds.length && scopedStudentIds.length ? supabase.from('attendance_records').select('student_id, live_class_id, joined_at').eq('school_id', profile.school_id).in('live_class_id', sessionIds).in('student_id', scopedStudentIds) : Promise.resolve({ data: [], error: null }),
+      sessionIds.length && scopedStudentIds.length ? supabase.from('attendance_records').select('student_id, live_class_id, joined_at, student_anonymised_at').eq('school_id', profile.school_id).in('live_class_id', sessionIds).in('student_id', scopedStudentIds) : Promise.resolve({ data: [], error: null }),
     ])
     if (profilesResult.error || attemptsResult.error || attendanceResult.error) throw profilesResult.error || attemptsResult.error || attendanceResult.error
 
     const attemptsByStudent = new Map<string, any[]>()
     for (const attempt of attemptsResult.data || []) if (attempt.student_id) attemptsByStudent.set(attempt.student_id, [...(attemptsByStudent.get(attempt.student_id) || []), attempt])
     const attendanceByStudent = new Map<string, any[]>()
-    for (const record of attendanceResult.data || []) attendanceByStudent.set(record.student_id, [...(attendanceByStudent.get(record.student_id) || []), record])
+    // Rows of a deleted student never count for a person who is enrolled again.
+    for (const record of (attendanceResult.data || []).filter((row: any) => !row.student_anonymised_at)) attendanceByStudent.set(record.student_id, [...(attendanceByStudent.get(record.student_id) || []), record])
     const learners = (profilesResult.data || []).map((learner: any) => {
       const attempts = (attemptsByStudent.get(learner.id) || []).filter(item => item.status === 'fully_graded' || item.status === 'submitted' || item.status === 'timed_out')
         .sort((a, b) => +new Date(b.submitted_at || 0) - +new Date(a.submitted_at || 0))

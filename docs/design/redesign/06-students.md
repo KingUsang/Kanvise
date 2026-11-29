@@ -406,7 +406,13 @@ depends on them. The dialog says so without saying why or who else is involved.
   removed from them, but their voice and video stay in the recording until it
   expires.**
 - Anonymous counts (lessons held, attendance totals) for the account's own
-  numbers.
+  numbers. The attendance rows themselves stay, with their join times and
+  durations, so the totals do not change. Every delete marks this account's
+  rows for the student as anonymised, whether or not the person also belongs
+  to another account, so the account's lesson attendance lists read **Deleted
+  student** in every case. Only this account's rows are marked: other accounts'
+  attendance and the person's profile are not touched. If the person is added
+  again later, the old rows are not linked to them.
 - A short log line that the data was deleted, by whom and when, with no
   student details.
 
