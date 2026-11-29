@@ -1,6 +1,6 @@
 // Types and wording helpers for the dashboard frame (03-dashboard DB-01 to DB-04).
 
-export type LessonDisplayStatus = 'planned' | 'starting-soon' | 'live' | 'complete' | 'not-held' | 'cancelled'
+export type LessonDisplayStatus = 'planned' | 'starting-soon' | 'live' | 'complete' | 'awaiting-summary' | 'missed' | 'not-held' | 'cancelled'
 
 export type OverviewLesson = {
   id: string
@@ -16,8 +16,22 @@ export type OverviewLesson = {
 }
 
 export type DashboardSuggestion =
+  | {
+    kind: 'needs_work_twice'
+    lesson_id: string
+    lesson_title: string
+    scheduled_at: string
+    course_id: string
+    course_name: string
+    topic: { id: string; title: string }
+    student: { id: string; first_name: string }
+    evidence: Array<{ lesson_id: string; scheduled_at: string }>
+  }
   | { kind: 'next_lesson_no_topic'; lesson_id: string; lesson_title: string; scheduled_at: string; course_id: string; course_name: string; topic: { id: string; title: string } }
   | { kind: 'nothing_booked_next_week'; course_id: string; course_name: string }
+
+export type SummariesToWrite = { count: number; lesson_id: string | null }
+export type SummariesOverdue = { count: number; tutors: Array<{ id: string; name: string; count: number }> }
 
 export type LinksToSend = {
   count: number
@@ -44,6 +58,10 @@ export type DashboardOverview = {
   } | null
   /** DB-05 Links to send: students without an email with a lesson in the next 7 days, whose link nobody has copied or sent. Null when none. */
   links_to_send?: LinksToSend | null
+  /** DB-05 Lesson summaries to write, for everyone who teaches. Null for people who do not teach. Count 0 shows the quiet row. */
+  summaries_to_write?: SummariesToWrite | null
+  /** DB-05 Summaries overdue, by tutor. Agency admins only. */
+  summaries_overdue?: SummariesOverdue | null
   /** DB-08 Live now: lessons running in the account. Agency admins only; null for everyone else. */
   live_count?: number | null
   /** DB-06 cards for the courses this person teaches. At most three. */
@@ -176,8 +194,29 @@ export function lessonsWithoutTutorDetail(courses: Array<{ name: string }>) {
 export function suggestionText(suggestion: DashboardSuggestion, timeZone: string) {
   if (suggestion.kind === 'nothing_booked_next_week') return `${suggestion.course_name} has nothing booked next week. Schedule a lesson?`
   const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone }).format(new Date(suggestion.scheduled_at))
+  if (suggestion.kind === 'needs_work_twice') return `${suggestion.topic.title} has been Needs work for ${suggestion.student.first_name} in the last two lessons. Make it the topic of ${day}'s lesson?`
   return `${day}'s lesson has no topic yet. Use the next topic in the plan, ${suggestion.topic.title}?`
 }
+
+/** DB-06 evidence link: "From the summaries of 20 and 24 Nov", oldest first. */
+export function suggestionEvidence(suggestion: Extract<DashboardSuggestion, { kind: 'needs_work_twice' }>, timeZone: string) {
+  const days = [...suggestion.evidence].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at)).map((item) => ({
+    day: new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone }).format(new Date(item.scheduled_at)),
+    month: new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone }).format(new Date(item.scheduled_at)),
+  }))
+  if (days.length === 0) return 'From the summaries'
+  if (days.length === 1) return `From the summary of ${days[0].day} ${days[0].month}`
+  const last = days[days.length - 1]
+  return days[0].month === last.month ? `From the summaries of ${days[0].day} and ${last.day} ${last.month}` : `From the summaries of ${days[0].day} ${days[0].month} and ${last.day} ${last.month}`
+}
+
+/** DB-05 "2 lesson summaries to write" */
+export const summariesToWriteLabel = (count: number) => (count === 1 ? '1 lesson summary to write' : `${count} lesson summaries to write`)
+export const summariesToWriteDetail = (count: number) => (count === 0 ? 'all caught up' : 'From lessons that have ended')
+
+/** DB-05 "3 lesson summaries overdue", with "Michael Chen 2 · Priya Shah 1" under it. */
+export const summariesOverdueLabel = (count: number) => (count === 1 ? '1 lesson summary overdue' : `${count} lesson summaries overdue`)
+export const summariesOverdueDetail = (overdue: SummariesOverdue) => (overdue.count === 0 ? 'all caught up' : overdue.tutors.map((tutor) => `${tutor.name} ${tutor.count}`).join(' · '))
 
 /** DB-05 "2 join links to send" */
 export function linksToSendLabel(count: number) {
