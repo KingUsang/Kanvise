@@ -29,7 +29,6 @@ export type Draft = {
 }
 
 export const markKey = (topicId: string, studentId: string) => `${topicId}:${studentId}`
-const empty = (): StudentNote => ({ went_well: '', work_on: '', include_anyway: false })
 
 /**
  * The first draft for a lesson. A saved summary wins. Otherwise the topics the tutor ticked in the classroom start
@@ -143,3 +142,11 @@ export function outcomeFor(data: Pick<StaffSummary, 'outcomes'>, topicId: string
 }
 
 export const pendingChangeCount = (data: Pick<StaffSummary, 'outcomes'>) => data.outcomes.filter((row) => row.state === 'pending').length
+
+/** "Edited 27 Nov, 6:10 PM" (08 SM-04), in the lesson's zone when it is known. */
+export function editedText(iso: string, timeZone?: string) {
+  const at = new Date(iso)
+  const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }).format(at)
+  const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone }).format(at)
+  return `Edited ${day}, ${time}`
+}

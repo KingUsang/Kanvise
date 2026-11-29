@@ -11,7 +11,7 @@ import { Card } from '@/components/ui/card'
 import { EmptyState, ErrorState, StaleDataNotice } from '@/components/dashboard/async-states'
 import { chipStatus } from '@/lib/lessons-format'
 import { StudentSummaryBody } from '@/components/dashboard/lessons/summary/summary-preview'
-import { viewFromStudent } from '@/components/dashboard/lessons/summary/summary-model'
+import { editedText, viewFromStudent } from '@/components/dashboard/lessons/summary/summary-model'
 import { longDay, OFFLINE_LESSON, studentTimeRange, tutorTimeLine, tutorFirst, tutorFullName, type StudentLessonDetail } from '@/lib/student-lessons'
 
 export type StudentLessonState =
@@ -98,10 +98,10 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
         </dl>
       </Card>
       {lesson.status === 'complete' && lesson.summary && typeof lesson.summary === 'object' ? (
-        <Card aria-labelledby="student-summary" className="space-y-4">
+        <Card role="region" aria-labelledby="student-summary" className="space-y-4">
           <div>
             <h2 id="student-summary" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Summary</h2>
-            {lesson.summary.edited_at ? <p className="text-dashboard-small text-dashboard-muted">Edited {new Date(lesson.summary.edited_at).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: zone })}</p> : null}
+            {lesson.summary.edited_at ? <p className="text-dashboard-small text-dashboard-muted">{editedText(lesson.summary.edited_at, zone)}</p> : null}
           </div>
           <StudentSummaryBody view={viewFromStudent(lesson.summary, lesson.topic?.title ?? lesson.title, longDay(lesson.scheduled_at, zone))} />
         </Card>

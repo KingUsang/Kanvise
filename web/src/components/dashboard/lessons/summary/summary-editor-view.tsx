@@ -19,7 +19,7 @@ import { lessonPersonName, type LessonDetail } from '@/lib/lessons-api'
 import type { StaffSummary, SummaryMark, SummaryStudent } from '@/lib/lesson-summary-api'
 import { formatDay } from '@/lib/lessons-format'
 import {
-  MARK_LABEL, markKey, SUMMARY_HOMEWORK_ENABLED, viewFor, WENT_WELL_PLACEHOLDER, WORK_ON_PLACEHOLDER,
+  editedText, MARK_LABEL, markKey, SUMMARY_HOMEWORK_ENABLED, viewFor, WENT_WELL_PLACEHOLDER, WORK_ON_PLACEHOLDER,
   type Draft, type StudentNote,
 } from './summary-model'
 import { SummaryPreviewDialog } from './summary-preview'
@@ -52,7 +52,7 @@ export function SummaryEditorSkeleton() {
 
 function Section({ id, title, children, invalid = false, hint }: { id: string; title: string; children: ReactNode; invalid?: boolean; hint?: string }) {
   return (
-    <Card aria-labelledby={id} className={invalid ? 'border-dashboard-danger ring-1 ring-dashboard-danger' : ''} data-invalid={invalid ? 'true' : undefined}>
+    <Card role="region" aria-labelledby={id} className={invalid ? 'border-dashboard-danger ring-1 ring-dashboard-danger' : ''} data-invalid={invalid ? 'true' : undefined}>
       <h2 id={id} className="text-dashboard-section-title font-semibold text-dashboard-foreground">{title}</h2>
       {hint ? <p className="mt-1 text-dashboard-small text-dashboard-muted">{hint}</p> : null}
       <div className="mt-3 space-y-3">{children}</div>
@@ -247,7 +247,7 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
 
       <div className="flex min-h-6 flex-wrap items-center gap-3">
         <SaveStatus state={saveState} savedAt={savedAt} onRetry={onRetrySave} />
-        {complete && data.summary?.edited_at ? <span className="text-dashboard-small text-dashboard-muted">Edited {new Date(data.summary.edited_at).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span> : null}
+        {complete && data.summary?.edited_at ? <span className="text-dashboard-small text-dashboard-muted">{editedText(data.summary.edited_at, lesson.timezone)}</span> : null}
         {!online ? <span className="text-dashboard-small text-dashboard-muted">{SUMMARY_OFFLINE_NOTE}</span> : null}
       </div>
 

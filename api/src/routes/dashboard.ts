@@ -1247,7 +1247,7 @@ dashboardRouter.get("/overview", async (c) => {
     }
   }
   // DB-05 Lesson summaries to write (every tutor) and Summaries overdue, by tutor (agency admins). A failure leaves them out.
-  let summariesToWrite: Awaited<ReturnType<typeof loadSummariesToWrite>> = null;
+  let summariesToWrite: Awaited<ReturnType<typeof loadSummariesToWrite>> | null = null;
   if (teaches) {
     try {
       summariesToWrite = await loadSummariesToWrite(schoolId, user.id);

@@ -176,7 +176,6 @@ deliberate changes for the owner to accept:
 | 05 LP-01 **Before this lesson** homework card (step 4) | 10 (step 7) | Hidden |
 | 07 Lesson tools **Set homework** (step 5) | 10 HW-01 (step 7) | Hidden |
 | 08 SM-01 Homework section and **Set homework** (step 6) | 10 HW-01 (step 7) | The Homework section is hidden; the student's summary has no Homework part |
-| 05 LP-02 **Write summary**, 07 CR-07 **Write lesson summary**, DB-03 **Write summary** (step 5) | 08 (step 6) | Step 5 ships 08 SM-07 **No summary needed** (the dialog and the Complete state), so ended lessons can be closed; **Write summary** is hidden until step 6 |
 | 12 CFG-L values used by 05 and 07 | Settings (step 3) | Already built |
 
 Billing (13) is out of the build: it stays a proposal, on hold with payments.

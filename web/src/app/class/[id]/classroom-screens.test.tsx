@@ -5,6 +5,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: 
 vi.mock('@/lib/push-notifications', () => ({ enableBrowserPush: vi.fn() }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 't' } } }) } }) }))
 
+import type { LessonAttendance } from '@/lib/classroom-api'
 import { ClassroomPreview } from '@/app/design-preview/classroom/classroom-preview'
 import AdminJoinDialog from './AdminJoinDialog'
 import { NoSummaryDialog, StudentLessonEnded, TutorLessonEnded } from './LessonEnded'
@@ -330,7 +331,7 @@ describe('CR-07, CR-08 and SM-07', () => {
   it('SM-06: when nobody came, offers Mark as missed, Schedule a replacement and Write a summary anyway', async () => {
     const onMissed = vi.fn().mockResolvedValue(undefined)
     const rows = [{ person_id: 's-1', name: 'Casey Davis', role: 'student', status: 'absent', first_joined_at: null, seconds_connected: 0 }]
-    render(<TutorLessonEnded lessonId="l-1" view={{ kind: 'ready', attendance: { rows, people: { kind: 'all_joined', count: 0 }, missing_consent: null } as any, durationSeconds: 600, closed: false, recorded: false }} onClose={vi.fn()} onMissed={onMissed} />)
+    render(<TutorLessonEnded lessonId="l-1" view={{ kind: 'ready', attendance: { rows, people: { kind: 'all_joined', count: 0 }, missing_consent: null } as unknown as LessonAttendance, durationSeconds: 600, closed: false, recorded: false }} onClose={vi.fn()} onMissed={onMissed} />)
     expect(screen.getByText("Casey didn't join this lesson.")).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Write lesson summary' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Schedule a replacement' })).toHaveAttribute('href', '/dashboard/lessons?new=1')
@@ -345,7 +346,7 @@ describe('CR-07, CR-08 and SM-07', () => {
   it('SM-06: Let Casey know is sent only when ticked, and a failure is said in the dialog', async () => {
     const onMissed = vi.fn().mockRejectedValueOnce(new Error('Somebody joined this lesson, so it cannot be marked missed.')).mockResolvedValue(undefined)
     const rows = [{ person_id: 's-1', name: 'Casey Davis', role: 'student', status: 'absent', first_joined_at: null, seconds_connected: 0 }]
-    render(<TutorLessonEnded lessonId="l-1" view={{ kind: 'ready', attendance: { rows, people: { kind: 'all_joined', count: 0 }, missing_consent: null } as any, durationSeconds: 600, closed: false, recorded: false }} onClose={vi.fn()} onMissed={onMissed} />)
+    render(<TutorLessonEnded lessonId="l-1" view={{ kind: 'ready', attendance: { rows, people: { kind: 'all_joined', count: 0 }, missing_consent: null } as unknown as LessonAttendance, durationSeconds: 600, closed: false, recorded: false }} onClose={vi.fn()} onMissed={onMissed} />)
     fireEvent.click(screen.getByRole('button', { name: 'Mark as missed' }))
     const dialog = screen.getByRole('dialog', { name: 'Mark this lesson as missed?' })
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Let Casey know' }))
