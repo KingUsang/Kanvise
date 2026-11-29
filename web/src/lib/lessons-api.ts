@@ -150,6 +150,7 @@ export const lessonQueryKeys = {
   list: (accountId: string | null | undefined, filters: LessonFilters) => ['lessons', accountId ?? null, 'list', filters] as const,
   detail: (accountId: string | null | undefined, id: string) => ['lessons', accountId ?? null, 'detail', id] as const,
   options: (accountId: string | null | undefined, courseId = '') => ['lessons', accountId ?? null, 'options', courseId] as const,
+  calendar: (accountId: string | null | undefined, from: string, to: string, day: string) => ['lessons', accountId ?? null, 'calendar', from, to, day] as const,
 }
 
 const base = () => `${getApiUrl()}/lesson-hub`
@@ -263,3 +264,26 @@ export async function changeLessonsTutor(lessonIds: string[], tutorId: string) {
 }
 
 export const lessonPersonName = (person: { first_name: string; last_name: string }) => `${person.first_name} ${person.last_name}`.trim() || 'Student'
+
+export type CalendarLesson = LessonRow & { day: string }
+
+/** One month grid of lessons (CAL-01): counts per day, every lesson in the range, and the chosen day with its students. */
+export type CalendarData = {
+  timezone: string
+  lessons: CalendarLesson[]
+  days: Record<string, number>
+  selectedDay: { date: string; lessons: CalendarLesson[] } | null
+  truncated: boolean
+}
+
+export async function fetchCalendar(input: { from: string; to: string; day?: string }): Promise<CalendarData> {
+  const params = new URLSearchParams({ from: input.from, to: input.to })
+  if (input.day) params.set('day', input.day)
+  const zone = browserZone()
+  if (zone) params.set('tz', zone)
+  const body = await send<{ data: { timezone: string; lessons: CalendarLesson[]; days: Record<string, number>; selected_day: CalendarData['selectedDay']; truncated: boolean } }>(
+    `/calendar?${params.toString()}`, "We couldn't load your lessons.",
+  )
+  const { data } = body
+  return { timezone: data.timezone, lessons: data.lessons, days: data.days, selectedDay: data.selected_day, truncated: Boolean(data.truncated) }
+}

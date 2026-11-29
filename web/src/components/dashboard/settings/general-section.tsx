@@ -75,7 +75,7 @@ export function GeneralSection({ settings, onSave, onLogo, showTeamLink, highlig
         <SettingRow id="logo" title="Logo" line="Optional. Shown in the student app. Without one, your photo from My profile is shown." highlight={highlight === 'logo'}>
           <div className="flex items-center gap-3">
             {settings.logo_url ? <img src={settings.logo_url} alt="Your logo" className="size-14 rounded-dashboard-control border border-dashboard-outline object-contain" /> : null}
-            <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-4 text-sm font-semibold disabled:opacity-50 sm:min-h-10">
+            <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-4 text-sm font-semibold disabled:opacity-50">
               {uploading ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <ImagePlus aria-hidden="true" className="size-4" />}{settings.logo_url ? 'Change logo' : 'Upload logo'}
             </button>
             <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Choose a logo" onChange={(event) => void pick(event.target.files?.[0])} />

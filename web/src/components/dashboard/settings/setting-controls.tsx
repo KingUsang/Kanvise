@@ -82,6 +82,7 @@ export function SettingRow({ id, title, line, highlight = false, status, childre
 
 export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) {
   return (
+    // The button is the 44 px tap target; the track inside is what you see (16 R-09).
     <button
       type="button"
       role="switch"
@@ -89,9 +90,11 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] disabled:opacity-50 ${checked ? 'border-dashboard-primary bg-dashboard-primary' : 'border-dashboard-outline-strong bg-dashboard-surface-hover'}`}
+      className="group inline-flex h-11 min-h-11 w-12 min-w-12 shrink-0 items-center justify-center rounded-full disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-dashboard-focus"
     >
-      <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
+      <span aria-hidden="true" className={`relative inline-flex h-7 w-12 items-center rounded-full border transition-colors motion-reduce:transition-none ${checked ? 'border-dashboard-primary bg-dashboard-primary' : 'border-dashboard-outline-strong bg-dashboard-surface-hover'}`}>
+        <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
+      </span>
     </button>
   )
 }
@@ -112,7 +115,7 @@ export function Choice<T extends string | number>({ value, options, onChange, la
         const picked = options.find((option) => String(option.value) === event.target.value)
         if (picked) onChange(picked.value)
       }}
-      className={`${fieldControlClassName} min-h-11 w-auto min-w-36 sm:min-h-10`}
+      className={`${fieldControlClassName} min-h-11 w-auto min-w-36`}
     >
       {options.map((option) => <option key={String(option.value)} value={String(option.value)}>{option.label}</option>)}
     </select>
@@ -139,7 +142,7 @@ export function AutoChoiceRow<T extends string | number>({ id, title, line, valu
 export function SaveFooter({ dirty, saving, error, onSave }: { dirty: boolean; saving: boolean; error: string | null; onSave: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-6">
-      <button type="button" disabled={!dirty || saving} onClick={onSave} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control bg-dashboard-primary px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10">
+      <button type="button" disabled={!dirty || saving} onClick={onSave} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control bg-dashboard-primary px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
         {saving ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : null}Save changes
       </button>
       {error ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{error}</p> : null}

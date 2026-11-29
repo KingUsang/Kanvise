@@ -95,7 +95,7 @@ function AutoEndDelay({ settings, save, enabled }: { settings: AccountSettings; 
   const { status, shown, change } = useRowSave(settings.auto_end_minutes, (next: number) => save({ auto_end_minutes: next }))
   return (
     <span className="inline-flex items-center gap-2">
-      <select aria-label="Wait before ending" value={String(shown)} disabled={!enabled || status === 'saving'} onChange={(event) => void change(Number(event.target.value))} className={`${fieldControlClassName} min-h-11 w-auto min-w-28 sm:min-h-10`}>
+      <select aria-label="Wait before ending" value={String(shown)} disabled={!enabled || status === 'saving'} onChange={(event) => void change(Number(event.target.value))} className={`${fieldControlClassName} min-h-11 w-auto min-w-28`}>
         {AUTO_END_OPTIONS.map((option) => <option key={option.value} value={String(option.value)}>{option.label}</option>)}
       </select>
       <RowStatusMark status={status} />

@@ -7,7 +7,7 @@ const build = (overrides: Partial<Parameters<typeof buildSetupChecklist>[0]> = {
 
 describe('setup checklist', () => {
   it('shows only the rows whose screens have shipped, and none before step 3', () => {
-    expect(SETUP_SHIPPED_STEP).toBe(4)
+    expect(SETUP_SHIPPED_STEP).toBe(4.5)
     for (const accountType of ['independent', 'centre'] as const) {
       const checklist = build({ accountType, shippedStep: 2 })
       expect(checklist.rows).toEqual([])
@@ -23,15 +23,23 @@ describe('setup checklist', () => {
     expect(build({ accountType: 'centre', shippedStep: 3 }).label).toBe('0/2 completed')
   })
 
-  it('shows Create a course and Build the course plan now, but not Schedule your first lesson, which waits for lessons', () => {
-    expect(build().rows.map((row) => row.id)).toEqual(['add_students', 'create_course', 'course_plan'])
-    expect(build({ accountType: 'centre' }).rows.map((row) => row.id)).toEqual(['add_tutor', 'add_students', 'create_course', 'course_plan'])
-    expect(build().label).toBe('0/3 completed')
-    // Lessons ship after courses, so the row sits between step 4 and step 5.
+  it('shows Schedule your first lesson now that lessons ship, and keeps Check your classroom hidden until step 5', () => {
+    expect(build().rows.map((row) => row.id)).toEqual(['add_students', 'create_course', 'course_plan', 'schedule_lesson'])
+    expect(build({ accountType: 'centre' }).rows.map((row) => row.id)).toEqual(['add_tutor', 'add_students', 'create_course', 'course_plan', 'schedule_lesson'])
+    expect(build().label).toBe('0/4 completed')
+    expect(build({ accountType: 'centre' }).label).toBe('0/5 completed')
     const lesson = build({ shippedStep: 5 }).rows.find((row) => row.id === 'schedule_lesson')
-    expect(lesson?.ships).toBeGreaterThan(SETUP_SHIPPED_STEP)
-    expect(lesson?.ships).toBeLessThan(5)
-    expect(typeof lesson?.ships).toBe('number')
+    expect(lesson?.ships).toBe(SETUP_SHIPPED_STEP)
+    expect(build().rows.some((row) => row.id === 'check_classroom')).toBe(false)
+  })
+
+  it('opens the New lesson wizard from Schedule lesson, disabled with a reason until a course exists', () => {
+    for (const accountType of ['independent', 'centre'] as const) {
+      const row = build({ accountType }).rows.find((item) => item.id === 'schedule_lesson')
+      expect(row).toMatchObject({ href: '/dashboard/lessons?new=1', button: 'Schedule lesson', disabledReason: 'Create a course first.' })
+      const ready = build({ accountType, facts: { ...none, courses: 1 } }).rows.find((item) => item.id === 'schedule_lesson')
+      expect(ready?.disabledReason).toBeNull()
+    }
   })
 
   it('opens the New course wizard from Create course and the Courses page from Build plan, with the reason in text until a course exists', () => {

@@ -61,6 +61,21 @@ describe('StudentMe (SA-10)', () => {
     expect(api.signOut).toHaveBeenCalledOnce()
   })
 
+  it('keeps every control on the page at least 44 px (16 R-09)', async () => {
+    mount()
+    await screen.findByRole('heading', { name: 'Me' })
+    // jsdom has no layout, so the sizes are checked as classes: a switch button is h-11 w-12, and nothing drops below 44 px from the sm breakpoint.
+    for (const name of ['Push', 'Email reminders']) {
+      const button = screen.getByRole('switch', { name })
+      expect(button).toHaveClass('h-11', 'min-h-11', 'w-12')
+    }
+    for (const button of [screen.getByRole('button', { name: 'Upload photo' }), screen.getByRole('button', { name: 'Save changes' })]) {
+      expect(button).toHaveClass('min-h-11')
+      expect(button.className).not.toMatch(/sm:min-h-(?!11)/)
+    }
+    expect(screen.getByRole('link', { name: 'Reset your password.' })).toHaveClass('min-h-11')
+  })
+
   it('saves a changed name and timezone and shows what was saved', async () => {
     mount()
     const first = await screen.findByLabelText('First name')

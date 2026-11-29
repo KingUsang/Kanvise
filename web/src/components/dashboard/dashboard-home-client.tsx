@@ -12,6 +12,8 @@ import { getApiUrl } from "@/config/api";
 import { useActiveAccountId } from "@/lib/account-preference";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
+import { lessonQueryKeys, setLessonTopic } from "@/lib/lessons-api";
+import { useOnline } from "@/lib/offline/use-online";
 import { dashboardQueryKeys, useDashboardSession } from "@/lib/dashboard-session";
 import type { DashboardOverview } from "@/lib/dashboard-overview";
 import { courseQueryKeys, deleteSampleCourse } from "@/lib/courses-api";
@@ -37,6 +39,7 @@ export function DashboardHomeClient() {
   const realCourse = useHasRealCourse(adminView && Boolean(sampleQuery.sample));
   const sampleLoading = adminView && (sampleQuery.loading || (Boolean(sampleQuery.sample) && realCourse.loading));
   const showSample = Boolean(sampleQuery.sample) && realCourse.hasCourse === false;
+  const online = useOnline();
   const [weekOffset, setWeekOffset] = useState(0);
   const [mineOnly, setMineOnly] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -92,6 +95,28 @@ export function DashboardHomeClient() {
         onWeekChange={setWeekOffset}
         sampleCourse={showSample ? sampleQuery.sample : null}
         sampleLoading={sampleLoading}
+        online={online}
+        onUseSuggestion={async (suggestion) => {
+          try {
+            await setLessonTopic(suggestion.lesson_id, { plan_topic_id: suggestion.topic.id });
+          } catch {
+            toast.info("We couldn't set the topic. Try again.");
+            throw new Error("topic_failed");
+          }
+          void queryClient.invalidateQueries({ queryKey: lessonQueryKeys.all(activeAccountId) });
+          void queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.summary });
+          toast.undo({
+            text: `Topic set to ${suggestion.topic.title}.`,
+            onUndo: () => {
+              void setLessonTopic(suggestion.lesson_id, { plan_topic_id: null })
+                .catch(() => toast.info("We couldn't undo that. Open the lesson to change the topic."))
+                .finally(() => {
+                  void queryClient.invalidateQueries({ queryKey: lessonQueryKeys.all(activeAccountId) });
+                  void queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.summary });
+                });
+            },
+          });
+        }}
         onDeleteSample={async () => {
           await deleteSampleCourse();
           toast.success("Sample data deleted.");
