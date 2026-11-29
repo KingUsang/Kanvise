@@ -202,7 +202,7 @@ onboardingRouter.get('/setup', async (c) => {
   // An account that never answered the questions has no checklist.
   if (!loaded.answers) return c.json({ data: { eligible: false } })
 
-  const [students, courses, coursePlans, lessons, tutors] = await Promise.all([
+  const [students, courses, coursePlans, lessons, tutors, classroomChecked] = await Promise.all([
     // Real students only. The sample course's students are never stored, so they are never counted.
     countRows('account_memberships', account.id, (q) => q.eq('role', 'learner').eq('status', 'active')),
     // Courses the owner made: not the sample, not the older subjects. Archived ones still count.
@@ -213,6 +213,8 @@ onboardingRouter.get('/setup', async (c) => {
     countRows('live_classes', account.id, (q) => q.not('course_id', 'is', null).neq('status', 'cancelled')),
     // Tutors, and admins who added themselves as a tutor (19 TM-10), so Add a tutor counts as done.
     countTutors(account.id),
+    // Check your classroom: the owner opened the test classroom once (CR-10). Unreadable leaves the row unticked.
+    classroomCheckedAt(account.id),
   ])
   return c.json({
     data: {
@@ -221,10 +223,15 @@ onboardingRouter.get('/setup', async (c) => {
       has_students_answer: loaded.answers.has_students === true,
       skipped_steps: loaded.answers.skipped_steps ?? [],
       // null means that count could not be read; the row stays unticked.
-      facts: { students, courses, course_plans: coursePlans, lessons, tutors },
+      facts: { students, courses, course_plans: coursePlans, lessons, tutors, classroom_checked: classroomChecked },
     },
   })
 })
+
+async function classroomCheckedAt(schoolId: string) {
+  const { data, error } = await db.from('account_onboarding_answers').select('classroom_checked_at').eq('school_id', schoolId).maybeSingle()
+  return error ? null : Boolean(data?.classroom_checked_at)
+}
 
 /** null when the count cannot be read, like every other fact: the row stays unticked. */
 async function countCoursePlans(schoolId: string) {

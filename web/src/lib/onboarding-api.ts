@@ -74,6 +74,7 @@ export async function fetchSetupState(): Promise<SetupState> {
     coursePlans: toFact(data.facts?.course_plans),
     lessons: toFact(data.facts?.lessons),
     tutors: toFact(data.facts?.tutors),
+    classroomChecked: data.facts?.classroom_checked === true,
   }
   return {
     eligible: true,
