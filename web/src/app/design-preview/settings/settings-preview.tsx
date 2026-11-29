@@ -116,7 +116,7 @@ export function SettingsPreview({ role, state }: { role: Role; state: string }) 
 
   return (
     <Frame role={role}>
-      <SettingsView isAdmin={isAdmin} section={section} onSelect={setSection} query={query} onQuery={setQuery} onPickRow={pickRow} onJump={noop}>
+      <SettingsView isAdmin={isAdmin} section={section} onSelect={setSection} query={query} onQuery={setQuery} onPickRow={pickRow}>
         {content}
       </SettingsView>
     </Frame>

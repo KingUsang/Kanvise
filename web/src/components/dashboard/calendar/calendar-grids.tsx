@@ -148,7 +148,7 @@ export function TimeGrid({ days, view, selected, onOpenDay, onNewAt, loading, em
           onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
           tabIndex={0}
           aria-label="Lessons by hour"
-          className={`relative max-h-[60dvh] overflow-y-auto focus-visible:outline-2 focus-visible:outline-dashboard-focus ${loading ? 'opacity-60' : ''}`}
+          className={`relative max-h-[60dvh] overflow-y-auto focus-visible:outline-2 focus-visible:outline-dashboard-focus ${loading ? 'opacity-80' : ''}`}
         >
           <div className="grid" style={{ gridTemplateColumns: columns, height: GRID_PX }}>
             <div aria-hidden="true" className="relative">
@@ -265,7 +265,7 @@ export function MonthGrid({ month, selected, onSelect, onOpenDay, loading, ...sh
   const weeks = monthGrid(month)
   const target = mover.move?.target
   return (
-    <div className={`grid grid-cols-7 border-l border-t border-dashboard-outline ${loading ? 'opacity-60' : ''}`} data-chips="" role="group" aria-label={`Days of ${month}`}>
+    <div className={`grid grid-cols-7 border-l border-t border-dashboard-outline ${loading ? 'opacity-80' : ''}`} data-chips="" role="group" aria-label={`Days of ${month}`}>
       {DAY_LABELS.map((label) => (
         <span key={label} className="border-b border-r border-dashboard-outline bg-dashboard-surface-subtle py-1 text-center text-dashboard-secondary font-semibold uppercase text-dashboard-muted">{label}</span>
       ))}
@@ -344,7 +344,7 @@ export function AgendaList({ lessons, today, zone, showTutor, onOpen, from, load
   }, [lessons, from])
 
   return (
-    <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
+    <div aria-busy={loading} className={loading ? 'opacity-80' : undefined}>
       {loading && groups.length === 0 ? <p role="status" className="py-6 text-center text-dashboard-small text-dashboard-muted">Loading lessons…</p> : null}
       {!loading && groups.length === 0 ? (
         <div className="rounded-dashboard-panel border border-dashed border-dashboard-outline bg-dashboard-surface px-4 py-8 text-center">

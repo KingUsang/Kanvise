@@ -61,6 +61,7 @@ describe('student lessons list (SA-04)', () => {
     empty.unmount()
     const loading = view({ kind: 'loading' })
     expect(screen.getByRole('status', { name: /Loading lessons/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Lessons' })).toBeInTheDocument()
     loading.unmount()
     const offline = view({ kind: 'error' }, 'upcoming', false)
     expect(screen.getByText("You're offline. Connect to see your lessons.")).toBeInTheDocument()

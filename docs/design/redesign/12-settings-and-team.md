@@ -10,10 +10,14 @@ Status: draft for owner review. Builds on `00-decisions.md` (§9, §14c, §14d,
 ## Layout
 
 Checked against `14-settings/screenshots/page--default.png`,
-`settings-jump-to.png` and `settings-search-recording.png`.
+`settings-jump-to.png` and `settings-search-recording.png`. The owner then
+removed Jump to (see Search).
 
 Route `/settings`. Header **Settings** · "Set up Kanvise the way you teach." On
-the right: **Jump to ▾** and **Find a setting** (search), as in Bobbin.
+the right: **Find a setting** (search), as in Bobbin. There is no Jump to. The
+owner decided to remove it because each section is short enough to read
+without it. If a section grows longer than the cards listed in this spec, tell
+the owner.
 
 - **Left list** of sections under small group labels (PERSONAL, LESSONS,
   ACCOUNT). The current section carries the orange "you are here" marker (01
@@ -312,15 +316,16 @@ Checked against `14-settings/screenshots/settings-data-export--full.png`.
   covered there.
 - **Close account:** later (owner deferred the account-closure policy).
 
-## Search and Jump to
+## Search
 
 - **Find a setting** replaces the content with a results card, as in Bobbin:
   **3 settings matching "record"**, each row with the setting's title, its
   line, and where it lives on the right (**Lessons and classroom ›
   Recordings**). Choosing a row opens that section and highlights the row for
   two seconds. No results: **No settings match "zoom".**
-- **Jump to ▾** lists the cards in the current section (for Lessons and
-  classroom: **Lessons**, **Recordings**) and scrolls to the one chosen.
+- There is no Jump to. The owner removed it. Each section shows its cards one
+  after the other, and Find a setting reaches any row directly.
+- If Kavi ends up longer when step 10 builds it, tell the owner.
 
 ## Data needed (for the build)
 
@@ -336,11 +341,11 @@ unsubscribe tokens DM-15, people DM-01.
 
 ## Checked against Bobbin
 
-- `14-settings/screenshots/page--default.png`: header, Jump to and Find a
-  setting top right, grouped left list, cards with **Show details**, toggle
+- `14-settings/screenshots/page--default.png`: header, Find a
+  setting top right (Bobbin also shows Jump to), grouped left list, cards with **Show details**, toggle
   rows with title and line.
-- `14-settings/screenshots/settings-jump-to.png`: Jump to lists the cards in
-  the current section (was "every section" here; corrected).
+- `14-settings/screenshots/settings-jump-to.png`: Bobbin has Jump to, listing
+  the cards in the current section. Kanvise does not, by owner decision.
 - `14-settings/screenshots/settings-search-recording.png`: search shows a
   results card with a count and a breadcrumb per row (was "filters the left
   list"; corrected).

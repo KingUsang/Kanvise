@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Bell, BookMarked, CalendarDays, House, UserRound, type LucideIcon } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
+import { PhoneBrand } from '@/components/shell/phone-chrome'
 
 export type StudentTab = { label: string; href: string; icon: LucideIcon; bottom?: boolean }
 
@@ -75,7 +76,8 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
       </aside>
       <div className="min-w-0 md:pl-64">
         <header className="sticky top-0 z-30 flex h-dashboard-topbar items-center gap-2 border-b border-dashboard-outline bg-dashboard-page px-dashboard-gutter">
-          <p className="min-w-0 flex-1 truncate text-dashboard-section-title font-semibold text-dashboard-foreground" title={accountName}>{accountName}</p>
+          <PhoneBrand href="/dashboard/student" className="md:hidden" />
+          <p className="hidden min-w-0 flex-1 truncate text-dashboard-section-title font-semibold text-dashboard-foreground md:block" title={accountName}>{accountName}</p>
           {accountSwitcher}
           <StudentBell unread={unread} active={pathname.startsWith('/dashboard/student/notifications')} />
           <Link href="/dashboard/student/me" aria-label="Open Me" aria-current={onMe ? 'page' : undefined} className={`inline-flex size-11 items-center justify-center rounded-full ${focusRing}`}>

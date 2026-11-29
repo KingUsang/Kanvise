@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Ellipsis } from 'lucide-react'
 import { Button, LinkButton } from '@/components/dashboard/action-controls'
 import { Menu, type MenuItem } from './menu'
+import { PageHeaderDivider } from '@/components/dashboard/page-header'
 import { PageTitle } from './page-title'
 
 /** A secondary page action: an outline button on desktop, a ⋯ menu item on phones. */
@@ -94,7 +95,7 @@ export function PageHeader({
           ))}
         </ul>
       ) : null}
-      {tabs ? <div className="mt-4">{tabs}</div> : null}
+      {tabs ? <div className="mt-4">{tabs}</div> : <PageHeaderDivider />}
     </header>
   )
 }

@@ -15,11 +15,25 @@ function cx(...classes: Array<string | false | null | undefined>) {
 const focusRing = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus'
 
 /**
- * Phone top bar (SH-16, R-02): page title, the search icon (filled by the
- * search feature) and the avatar, which opens the account and help menus.
+ * The Kanvise logo and name at the top left of the phone top bar. The page
+ * name lives in the h1 in the page body, not here.
  */
-export function PhoneTopBar({ title, person, unread, items, searchSlot, defaultMenuOpen }: {
-  title: string
+export function PhoneBrand({ href, className }: { href: string; className?: string }) {
+  return (
+    <Link href={href} className={cx('flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-dashboard-control', focusRing, className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
+      <img src="/kanvise_logo.jpeg" alt="" className="size-7 shrink-0 rounded-md object-cover" />
+      <span className="truncate text-lg font-bold tracking-tight text-dashboard-primary">Kanvise</span>
+    </Link>
+  )
+}
+
+/**
+ * Phone top bar (SH-16, R-02): the Kanvise logo and name, the search icon
+ * (filled by the search feature) and the avatar, which opens the account and
+ * help menus.
+ */
+export function PhoneTopBar({ person, unread, items, searchSlot, defaultMenuOpen }: {
   person: { name: string; email: string; photoUrl: string | null }
   unread: boolean
   items: MenuItem[]
@@ -28,7 +42,7 @@ export function PhoneTopBar({ title, person, unread, items, searchSlot, defaultM
 }) {
   return (
     <header className="sticky top-0 z-30 flex h-dashboard-topbar items-center gap-2 border-b border-dashboard-outline bg-dashboard-page px-dashboard-gutter md:hidden">
-      <p className="min-w-0 flex-1 truncate text-dashboard-section-title font-semibold text-dashboard-foreground" title={title}>{title}</p>
+      <PhoneBrand href="/dashboard" />
       {searchSlot}
       <Menu
         label={unread ? 'Account and help, new updates' : 'Account and help'}

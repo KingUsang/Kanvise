@@ -17,6 +17,15 @@ describe('StudentShellFrame (SA-03)', () => {
     }
   })
 
+  it('shows the Kanvise logo and name at the top left on phones, not a page name', () => {
+    frame('/dashboard/student/lessons')
+    const brand = screen.getAllByRole('link').find((link) => link.textContent === 'Kanvise' && link.closest('header'))
+    expect(brand).toHaveAttribute('href', '/dashboard/student')
+    expect(brand).toHaveClass('md:hidden')
+    expect(brand?.querySelector('img')).not.toBeNull()
+    expect(within(screen.getByRole('banner')).queryByText('Lessons')).toBeNull()
+  })
+
   it('shows the account switcher in the top bar when one is given, and not otherwise', () => {
     const { unmount } = frame('/dashboard/student')
     expect(screen.queryByRole('button', { name: 'Choose tutoring account' })).not.toBeInTheDocument()

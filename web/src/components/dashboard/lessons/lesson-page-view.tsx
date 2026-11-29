@@ -53,6 +53,8 @@ export type LessonPageActions = {
 /** Skeleton cards shaped like the page (SH-09). */
 export function LessonPageSkeleton() {
   return (
+    <>
+    <h1 className="sr-only">Lesson</h1>
     <SkeletonGroup label="Loading lesson" className="space-y-5">
       <div className="flex items-center gap-3">
         <Skeleton className="size-8" />
@@ -68,6 +70,7 @@ export function LessonPageSkeleton() {
         </div>
       </div>
     </SkeletonGroup>
+    </>
   )
 }
 
@@ -261,7 +264,14 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
 }) {
   const online = useOnline()
   if (state.kind === 'loading') return <LessonPageSkeleton />
-  if (state.kind === 'error') return <ErrorState message={online ? "We couldn't load this lesson." : "You're offline. Reconnect to load this lesson."} onRetry={actions.onRetry} />
+  if (state.kind === 'error') {
+    return (
+      <>
+        <h1 className="sr-only">Lesson</h1>
+        <ErrorState message={online ? "We couldn't load this lesson." : "You're offline. Reconnect to load this lesson."} onRetry={actions.onRetry} />
+      </>
+    )
+  }
   if (state.kind === 'notFound') {
     return (
       <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">

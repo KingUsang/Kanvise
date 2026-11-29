@@ -5,7 +5,7 @@ import { SettingsView } from './settings-view'
 afterEach(cleanup)
 
 function setup(over: Partial<Parameters<typeof SettingsView>[0]> = {}) {
-  const props = { isAdmin: true, section: null, onSelect: vi.fn(), query: '', onQuery: vi.fn(), onPickRow: vi.fn(), onJump: vi.fn(), ...over }
+  const props = { isAdmin: true, section: null, onSelect: vi.fn(), query: '', onQuery: vi.fn(), onPickRow: vi.fn(), ...over }
   render(<SettingsView {...props}><p>Section content</p></SettingsView>)
   return props
 }
@@ -19,7 +19,8 @@ describe('Settings layout (12)', () => {
     expect(['PERSONAL', 'LESSONS', 'ACCOUNT'].every((label) => within(nav).getByText(label))).toBe(true)
     expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'How you teach', 'Lessons and classroom', 'General', 'Data and privacy'])
     expect(screen.getByRole('searchbox', { name: 'Find a setting' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Jump to/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Jump to/ })).toBeNull()
+    expect(screen.queryByText(/Jump to/)).toBeNull()
   })
 
   it('marks the current section and opens the one chosen', () => {
@@ -36,14 +37,6 @@ describe('Settings layout (12)', () => {
     expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security'])
     expect(within(nav).queryByText('LESSONS')).toBeNull()
     expect(screen.queryByText(/Billing|Notifications|Kavi/)).toBeNull()
-  })
-
-  it('lists the cards of the current section under Jump to', () => {
-    const props = setup({ section: 'lessons' })
-    fireEvent.click(screen.getByRole('button', { name: /Jump to/ }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Recordings' }))
-    expect(props.onJump).toHaveBeenCalledWith('recordings')
-    expect(screen.queryByRole('menuitem', { name: 'Lessons' })).toBeNull()
   })
 
   it('replaces the content with a results card that names where each setting lives', () => {

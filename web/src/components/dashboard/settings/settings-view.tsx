@@ -2,26 +2,24 @@
 
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Menu } from '@/components/ui/menu'
 import { PageHeader } from '@/components/ui/page-header'
 import { fieldControlClassName } from '@/components/ui/field'
 import {
   findSettingRows,
   groupedSettingsSections,
   rowPlace,
-  SETTINGS_CARDS,
   sectionLabel,
   type SettingsRow,
   type SettingsSectionId,
 } from '@/lib/settings-catalogue'
 
 /**
- * The Settings layout (12 Layout): header with Jump to and Find a setting, a
+ * The Settings layout (12 Layout): header with Find a setting, a
  * left list under PERSONAL, LESSONS and ACCOUNT, and the section's cards on
  * the right. On phones the list is the first screen and a section opens with
  * a back arrow (16 Settings).
  */
-export function SettingsView({ isAdmin, section, onSelect, query, onQuery, onPickRow, onJump, children }: {
+export function SettingsView({ isAdmin, section, onSelect, query, onQuery, onPickRow, children }: {
   isAdmin: boolean
   /** null: nothing chosen yet. Desktop shows the first section, phones show the list. */
   section: SettingsSectionId | null
@@ -29,7 +27,6 @@ export function SettingsView({ isAdmin, section, onSelect, query, onQuery, onPic
   query: string
   onQuery: (value: string) => void
   onPickRow: (row: SettingsRow) => void
-  onJump: (cardId: string) => void
   children: ReactNode
 }) {
   const groups = groupedSettingsSections(isAdmin)
@@ -37,7 +34,6 @@ export function SettingsView({ isAdmin, section, onSelect, query, onQuery, onPic
   const current = section ?? first
   const searching = query.trim().length > 0
   const results = searching ? findSettingRows(query, isAdmin) : []
-  const cards = SETTINGS_CARDS[current] ?? []
 
   return (
     <div className="mx-auto w-full max-w-[1100px]">
@@ -46,14 +42,6 @@ export function SettingsView({ isAdmin, section, onSelect, query, onQuery, onPic
         <div className="relative min-w-0 flex-1 md:max-w-64 md:flex-none">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
           <input type="search" aria-label="Find a setting" placeholder="Find a setting" value={query} onChange={(event) => onQuery(event.target.value)} className={`${fieldControlClassName} min-h-11 pl-9`} autoComplete="off" />
-        </div>
-        <div className={section === null ? 'max-md:hidden' : ''}>
-          <Menu
-            label="Jump to"
-            trigger={<span className="whitespace-nowrap text-sm font-semibold">Jump to ▾</span>}
-            triggerVariant="outline"
-            items={cards.map((card) => ({ label: card.label, onSelect: () => onJump(card.id) }))}
-          />
         </div>
       </div>
       <div className="mt-4 grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">

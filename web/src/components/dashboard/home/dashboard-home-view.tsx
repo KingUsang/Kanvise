@@ -165,7 +165,7 @@ function WeekPanel({ overview, timezone, showTutor, onWeekChange }: {
         </span>
       }
     >
-      <div role="group" aria-label="Days of the week" className="grid grid-cols-7 gap-1.5 sm:gap-2">
+      <div role="group" aria-label="Days of the week" data-week-strip="" className="flex gap-1.5 overflow-x-auto p-0.5 sm:grid sm:grid-cols-7 sm:gap-2 sm:overflow-visible">
         {days.map((day, index) => {
           const isToday = index === week.today_index
           const selected = selectedDay === index
@@ -178,7 +178,7 @@ function WeekPanel({ overview, timezone, showTutor, onWeekChange }: {
               aria-label={name}
               aria-current={isToday ? 'date' : undefined}
               onClick={() => setSelectedDay(selected ? null : index)}
-              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-dashboard-control border px-1 py-2 focus-visible:outline-2 focus-visible:outline-dashboard-focus ${isToday ? 'border-2 border-dashboard-location' : 'border-dashboard-outline'} ${selected ? 'bg-dashboard-surface-hover' : 'bg-dashboard-surface hover:bg-dashboard-surface-subtle'}`}
+              className={`flex min-h-14 min-w-11 flex-1 shrink-0 flex-col items-center justify-center gap-0.5 rounded-dashboard-control border px-1 py-2 focus-visible:outline-2 focus-visible:outline-dashboard-focus ${isToday ? 'border-2 border-dashboard-location' : 'border-dashboard-outline'} ${selected ? 'bg-dashboard-surface-hover' : 'bg-dashboard-surface hover:bg-dashboard-surface-subtle'}`}
             >
               <span aria-hidden="true" className="text-dashboard-secondary text-dashboard-muted">{weekdayName(day.date, 'short')}</span>
               <span aria-hidden="true" className="text-dashboard-small font-semibold text-dashboard-foreground">{dayOfMonth(day.date)}</span>
@@ -502,6 +502,8 @@ export function DashboardHomeView({ overview, firstName, agencyName = '', welcom
 /** Shown from the first paint, before any data arrives (16 R-08). */
 export function DashboardHomeSkeleton() {
   return (
+    <>
+    <h1 className="sr-only">Today</h1>
     <SkeletonGroup label="Loading your dashboard" className="space-y-6">
       <div className="space-y-2">
         <Skeleton className="h-8 w-64 max-w-full" />
@@ -510,5 +512,6 @@ export function DashboardHomeSkeleton() {
       <Skeleton className="h-52 w-full rounded-dashboard-panel" />
       <Skeleton className="h-72 w-full rounded-dashboard-panel" />
     </SkeletonGroup>
+    </>
   )
 }

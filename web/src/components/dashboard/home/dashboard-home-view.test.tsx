@@ -345,10 +345,22 @@ describe('Sample course banner (DB-02)', () => {
   })
 })
 
+describe('This week day buttons (I29)', () => {
+  it('are 44 px wide at least and scroll on phones instead of squeezing', () => {
+    renderView(overview())
+    const strip = screen.getByRole('group', { name: 'Days of the week' })
+    expect(strip).toHaveClass('overflow-x-auto', 'flex')
+    const buttons = within(strip).getAllByRole('button')
+    expect(buttons).toHaveLength(7)
+    for (const button of buttons) expect(button).toHaveClass('min-w-11', 'min-h-14', 'shrink-0')
+  })
+})
+
 describe('loading', () => {
   it('renders a labelled skeleton group straight away', () => {
     render(<DashboardHomeSkeleton />)
     expect(screen.getByRole('status', { name: 'Loading your dashboard' })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
   })
 })
 

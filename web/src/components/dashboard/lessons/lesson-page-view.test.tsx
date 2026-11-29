@@ -291,11 +291,13 @@ describe('Lesson page states', () => {
     cleanup()
     render(<LessonPageSkeleton />)
     expect(screen.getByRole('status', { name: 'Loading lesson' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Lesson' })).toBeInTheDocument()
   })
 
   it('has an error state with Try again, and says so when offline', () => {
     const { handlers } = setup({ kind: 'error' })
     expect(screen.getByText("We couldn't load this lesson.")).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Lesson' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Try again|Retry/ }))
     expect(handlers.onRetry).toHaveBeenCalled()
     cleanup()

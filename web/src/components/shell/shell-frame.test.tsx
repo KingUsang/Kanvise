@@ -64,6 +64,23 @@ describe('ShellFrame', () => {
   beforeEach(() => window.localStorage.clear())
   afterEach(cleanup)
 
+  it('puts the Kanvise logo and name at the top left of the phone top bar, not the page name', () => {
+    renderShell({ pathname: '/dashboard/courses' })
+    const bar = screen.getAllByRole('banner').find((header) => header.className.includes('md:hidden'))!
+    const brand = within(bar).getByRole('link', { name: 'Kanvise' })
+    expect(brand).toHaveAttribute('href', '/dashboard')
+    expect(brand.querySelector('img')).not.toBeNull()
+    expect(within(bar).queryByText('Courses')).toBeNull()
+  })
+
+  it('keeps every desktop sidebar row at 44 px (I29)', () => {
+    renderShell()
+    for (const link of sidebar().getAllByRole('link', { name: 'Courses' })) {
+      expect(link).toHaveClass('min-h-11')
+      expect(link.className).not.toMatch(/lg:min-h-9/)
+    }
+  })
+
   it('shows the setup card with its count until setup is finished (SH-02)', () => {
     renderShell({ data: adminData({ capabilities: { isAdmin: true, isTutor: true, organisationType: 'centre', setupVisible: true }, setup: { completed: 2, total: 5, label: '2/5 completed' } }) })
     const card = sidebar().getByRole('link', { name: /Set up your account/ })
