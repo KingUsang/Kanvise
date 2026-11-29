@@ -113,9 +113,18 @@ export async function runDurableJobs(options: {
   worker?: string
   limit?: number
   leaseSeconds?: number
+  retryDelayForJob?: (job: DurableJob) => number
   logger?: Logger
 }) {
-  const { handlers, store = durableJobStore, worker = workerId, limit = 3, leaseSeconds = 300, logger = console } = options
+  const {
+    handlers,
+    store = durableJobStore,
+    worker = workerId,
+    limit = 3,
+    leaseSeconds = 300,
+    retryDelayForJob = (job) => retryDelaySeconds(job.attempts),
+    logger = console,
+  } = options
   const jobs = await store.claim(Object.keys(handlers), worker, limit, leaseSeconds)
   let processed = 0
   let failures = 0
@@ -139,7 +148,7 @@ export async function runDurableJobs(options: {
       const message = error instanceof Error ? error.message : String(error)
       logger.error('durable_job.failed', { jobId: job.id, jobType: job.job_type, attempts: job.attempts, error: message })
       if (heartbeat) clearInterval(heartbeat)
-      const recorded = await store.fail(job.id, worker, message, retryDelaySeconds(job.attempts)).catch((failError) => {
+      const recorded = await store.fail(job.id, worker, message, retryDelayForJob(job)).catch((failError) => {
         // The lease expiry will return the job to the queue.
         logger.error('durable_job.fail_record_failed', { jobId: job.id, error: failError })
         return true

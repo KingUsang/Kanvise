@@ -14,6 +14,12 @@ export interface KaviRuntimeConfig {
   readonly streamTimeoutMs: number
   readonly transcribeTimeoutMs: number
   readonly fakeTickMs: number
+  /**
+   * Accuracy-benchmark gate (`20 DM-27`): keeps the live recording-to-summary
+   * pipeline off in production until Nigerian-English and young-voices accuracy
+   * benchmarks pass, while allowing fake/test verification out of the box.
+   */
+  readonly recordingSummaryEnabled: boolean
 }
 
 const DEFAULT_ANTHROPIC_BASE_URL = 'https://api.anthropic.com'
@@ -30,6 +36,14 @@ function parsePositiveInt(value: string | undefined, fallback: number): number {
   if (!value) return fallback
   const parsed = Number(value)
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback
+}
+
+function parseBooleanFlag(value: string | undefined, fallback: boolean): boolean {
+  const cleaned = cleanEnvString(value)?.toLowerCase()
+  if (!cleaned) return fallback
+  if (cleaned === 'true' || cleaned === '1' || cleaned === 'yes' || cleaned === 'on') return true
+  if (cleaned === 'false' || cleaned === '0' || cleaned === 'no' || cleaned === 'off') return false
+  return fallback
 }
 
 function resolveMode(env: NodeJS.ProcessEnv, hasAnthropicKey: boolean): KaviProviderMode {
@@ -88,6 +102,10 @@ export function loadKaviConfig(env: NodeJS.ProcessEnv = process.env): KaviRuntim
     streamTimeoutMs: parsePositiveInt(env.KAVI_STREAM_TIMEOUT_MS, 60_000),
     transcribeTimeoutMs: parsePositiveInt(env.KAVI_TRANSCRIBE_TIMEOUT_MS, 300_000),
     fakeTickMs: parsePositiveInt(env.KAVI_FAKE_TICK_MS, defaultFakeTick),
+    recordingSummaryEnabled: parseBooleanFlag(
+      env.KAVI_RECORDING_SUMMARY_ENABLED,
+      mode === 'fake',
+    ),
   }
 }
 

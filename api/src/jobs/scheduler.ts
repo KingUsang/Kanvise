@@ -1,6 +1,7 @@
 import cron, { type ScheduledTask } from 'node-cron'
 import { runAssignmentDeadlineJob, runLiveClassReminderJob, runMockPublicationJob, runTimetableMaterializationJob } from './runners'
 import { runLiveClassRecordingJob } from './live-class-recording'
+import { runKaviRecordingDurableJobs } from '../kavi/jobs/recording-summary'
 import { reconcileRecorderFleet } from '../recording/recorder-fleet'
 import { reconcileInactivePlugNmeetClasses } from '../plugnmeet/room-lifecycle'
 import { deallocateIdlePlugNmeet, warmPlugNmeetForUpcomingClasses } from '../plugnmeet/classroom-lifecycle'
@@ -35,6 +36,7 @@ export function startScheduledJobs() {
       return deallocateIdlePlugNmeet()
     }) },
     { expression: '* * * * *', guarded: createGuardedJob('live_class_recording', () => runLiveClassRecordingJob()) },
+    { expression: '* * * * *', guarded: createGuardedJob('kavi_recording_jobs', () => runKaviRecordingDurableJobs()) },
     { expression: '* * * * *', guarded: createGuardedJob('presentation_processing', () => runPresentationRecoveryJob()) },
     { expression: '* * * * *', guarded: createGuardedJob('recorder_fleet', () => reconcileRecorderFleet()) },
   ]

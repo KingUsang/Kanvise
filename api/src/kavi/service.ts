@@ -44,6 +44,7 @@ import {
   KaviProviderError,
   type KaviVisionImage,
   type TranscriptionProvider,
+  type TranscriptionProviderResult,
   type WritingProvider,
 } from './providers/types'
 import {
@@ -983,13 +984,17 @@ export class KaviService {
     durationSeconds: number
     audio: Uint8Array | ReadableStream<Uint8Array>
     contentType: string
+    keyterms?: readonly string[]
     deleteAfter?: string | null
     durableJobId?: string | null
     signal?: AbortSignal
+    fakeScenario?: FakeScenario
+    storeTranscriptPayload?: (result: TranscriptionProviderResult) => Promise<string>
   }): Promise<{
     outcome: 'ready' | 'skipped'
     transcriptRecord: LessonTranscriptRecord
     transcriptText?: string
+    transcriptionResult?: TranscriptionProviderResult
   }> {
     const settings = await this.store.getAccountSettings(params.schoolId)
 
@@ -1022,8 +1027,13 @@ export class KaviService {
       return { outcome: 'skipped', transcriptRecord: row }
     }
 
-    // Gate 3: Account Kavi summaries switch & transcription adapter must be active (12 CFG-K)
-    if (!settings.draft_lesson_summaries || !this.transcriptionProvider || this.config.mode === 'off') {
+    // Gate 3: Account Kavi summaries switch, accuracy gate, & transcription adapter must be active (12 CFG-K, 20 DM-27)
+    if (
+      !settings.draft_lesson_summaries ||
+      !this.config.recordingSummaryEnabled ||
+      !this.transcriptionProvider ||
+      this.config.mode === 'off'
+    ) {
       const row = await this.store.upsertLessonTranscript({
         school_id: params.schoolId,
         lesson_id: params.lessonId,
@@ -1036,6 +1046,8 @@ export class KaviService {
       })
       return { outcome: 'skipped', transcriptRecord: row }
     }
+
+    const effectiveScenario = this.config.mode === 'fake' ? params.fakeScenario : undefined
 
     const requestRecord = await this.store.createRequest({
       school_id: params.schoolId,
@@ -1060,7 +1072,9 @@ export class KaviService {
         contentType: params.contentType,
         model: this.config.transcribeModel,
         language: 'en',
+        keyterms: params.keyterms,
         signal: params.signal,
+        fakeScenario: effectiveScenario,
       })
 
       const billedSeconds = res.durationSeconds > 0 ? res.durationSeconds : params.durationSeconds
@@ -1069,6 +1083,10 @@ export class KaviService {
         provider: res.provider,
         audioSeconds: billedSeconds,
       })
+
+      const storageKey = params.storeTranscriptPayload
+        ? await params.storeTranscriptPayload(res)
+        : null
 
       await this.store.completeRequest({
         school_id: params.schoolId,
@@ -1086,6 +1104,7 @@ export class KaviService {
         lesson_id: params.lessonId,
         recording_id: params.recordingId,
         recording_version: params.recordingVersion,
+        storage_key: storageKey,
         provider: res.provider,
         model: res.model,
         language: res.language,
@@ -1100,6 +1119,7 @@ export class KaviService {
         outcome: 'ready',
         transcriptRecord: readyRecord,
         transcriptText: res.transcript,
+        transcriptionResult: res,
       }
     } catch (err) {
       const safeCode = err instanceof KaviProviderError ? err.safeCode : 'transcribe_failed'
@@ -1117,6 +1137,247 @@ export class KaviService {
         status: 'failed',
         delete_after: params.deleteAfter ?? null,
       })
+      throw err
+    }
+  }
+
+  /**
+   * Executes non-streamed background or refresh draft generation (`kavi_summary_draft`,
+   * `kavi_suggestion_refresh`) with the exact same privacy guard, Zod schema
+   * validation, 1 repair retry (`DM-22`), and USD cost accounting (`DM-27`).
+   *
+   * Privacy invariant (`DM-25`): `read_lesson_notes` is unconditionally `false`.
+   */
+  async generateBackgroundDraft<K extends KaviFeature>(params: {
+    schoolId: string
+    requestedBy?: string | null
+    feature: K
+    routeKind: Extract<KaviRouteKind, 'job' | 'refresh'>
+    relatedType: KaviRelatedEntityType
+    relatedId: string
+    promptContext: Readonly<Record<string, unknown>>
+    fixtureHints?: Readonly<Record<string, unknown>>
+    recordingVersion?: number | null
+    transcriptId?: string | null
+    durableJobId?: string | null
+    recordFailedDraftOnTerminalFailure?: boolean
+    signal?: AbortSignal
+    fakeScenario?: FakeScenario
+  }): Promise<
+    | { outcome: 'ready'; draftRecord: KaviDraftRecord; draft: KaviDraftMap[K] }
+    | { outcome: 'skipped'; reason: 'not_available' | 'feature_disabled' }
+  > {
+    assertPrivacySafePromptContext({
+      feature: params.feature,
+      routeKind: params.routeKind,
+      context: params.promptContext,
+    })
+
+    const settings = await this.store.getAccountSettings(params.schoolId)
+    const template = getTemplateForFeature(params.feature)
+    const configuredModel = resolveWritingModelForFeature(this.config, params.feature)
+    const providerName = this.writingProvider?.providerName ?? 'none'
+
+    if (
+      (params.feature === 'summary_from_recording' &&
+        (!settings.draft_lesson_summaries || !this.config.recordingSummaryEnabled)) ||
+      (params.feature === 'suggestion_cards' && !settings.dashboard_suggestions)
+    ) {
+      return { outcome: 'skipped', reason: 'feature_disabled' }
+    }
+
+    if (!this.isWritingConfigured() || !this.writingProvider) {
+      return { outcome: 'skipped', reason: 'not_available' }
+    }
+
+    const requestRecord = await this.store.createRequest({
+      school_id: params.schoolId,
+      requested_by: params.requestedBy ?? null,
+      feature: params.feature,
+      route_kind: params.routeKind,
+      read_lesson_notes: false,
+      template_id: template.id,
+      template_version: template.version,
+      provider: providerName,
+      model: configuredModel,
+      related_type: params.relatedType,
+      related_id: params.relatedId,
+      status: 'running',
+      price_table_date: KAVI_PRICE_TABLE_DATE,
+      durable_job_id: params.durableJobId ?? null,
+    })
+
+    const jsonSchema = getProviderJsonSchemaForTemplate(template)
+    const effectiveScenario = this.config.mode === 'fake' ? params.fakeScenario : undefined
+    const maxSchemaAttempts = 2
+
+    let totalInputTokens = 0
+    let totalOutputTokens = 0
+    let retriedAny = false
+    let usedModel = configuredModel
+    let repairError: string | undefined
+    let validatedDraft: KaviDraftMap[K] | null = null
+
+    try {
+      for (let attempt = 1; attempt <= maxSchemaAttempts; attempt += 1) {
+        if (attempt > 1) retriedAny = true
+
+        const assembled = template.buildPrompt({
+          context: params.promptContext,
+          settings,
+          repairError,
+        })
+
+        const providerRes = await this.writingProvider.generateStructured({
+          feature: params.feature,
+          model: configuredModel,
+          systemPrompt: assembled.systemPrompt,
+          userPrompt: assembled.userPrompt,
+          jsonSchema,
+          maxOutputTokens: template.maxOutputTokens,
+          temperature: template.temperature,
+          signal: params.signal,
+          fakeScenario: effectiveScenario,
+          fixtureHints: params.fixtureHints,
+        })
+
+        totalInputTokens += providerRes.inputTokens
+        totalOutputTokens += providerRes.outputTokens
+        usedModel = providerRes.model
+        if (providerRes.retriedUpstream) retriedAny = true
+
+        let parsedJson: unknown
+        try {
+          parsedJson = JSON.parse(providerRes.rawText)
+        } catch {
+          repairError = 'Output was not valid JSON.'
+          continue
+        }
+
+        const providerValidated = template.providerOutputSchema.safeParse(parsedJson)
+        if (!providerValidated.success) {
+          const firstIssue = providerValidated.error.issues[0]
+          repairError = `${firstIssue?.path.join('.') || 'root'}: ${firstIssue?.message ?? 'invalid field'}`
+          continue
+        }
+
+        if (template.finalizeDraft) {
+          const finalized = template.finalizeDraft(providerValidated.data, params.promptContext)
+          if (!finalized.ok) {
+            if (finalized.kind === 'not_enough') {
+              repairError = finalized.reason_code
+              continue
+            }
+            repairError = finalized.message
+            continue
+          }
+          validatedDraft = finalized.draft
+          break
+        }
+
+        const draftChecked = template.draftSchema.safeParse(providerValidated.data)
+        if (!draftChecked.success) {
+          const firstIssue = draftChecked.error.issues[0]
+          repairError = `${firstIssue?.path.join('.') || 'root'}: ${firstIssue?.message ?? 'invalid draft'}`
+          continue
+        }
+
+        validatedDraft = draftChecked.data as KaviDraftMap[K]
+        break
+      }
+
+      const cost = calculateWritingCostUsd({
+        model: usedModel,
+        provider: providerName,
+        inputTokens: totalInputTokens,
+        outputTokens: totalOutputTokens,
+      })
+
+      if (!validatedDraft) {
+        await this.store.completeRequest({
+          school_id: params.schoolId,
+          id: requestRecord.id,
+          status: 'failed',
+          model: usedModel,
+          retried: retriedAny,
+          failure_code: 'schema_validation_failed',
+          input_tokens: totalInputTokens,
+          output_tokens: totalOutputTokens,
+          estimated_cost_usd: cost.estimatedCostUsd,
+        })
+        if (params.recordFailedDraftOnTerminalFailure) {
+          await this.store.createDraft({
+            school_id: params.schoolId,
+            request_id: requestRecord.id,
+            feature: params.feature,
+            related_type: params.relatedType,
+            related_id: params.relatedId,
+            recording_version: params.recordingVersion ?? null,
+            transcript_id: params.transcriptId ?? null,
+            output: {},
+            status: 'failed',
+          })
+        }
+        throw new KaviProviderError({
+          kind: 'invalid_response',
+          safeCode: 'schema_validation_failed',
+          message: `Kavi background draft failed schema validation (${repairError ?? 'invalid'}).`,
+          retryable: true,
+        })
+      }
+
+      const savedDraft = await this.store.createDraft({
+        school_id: params.schoolId,
+        request_id: requestRecord.id,
+        feature: params.feature,
+        related_type: params.relatedType,
+        related_id: params.relatedId,
+        recording_version: params.recordingVersion ?? null,
+        transcript_id: params.transcriptId ?? null,
+        output: validatedDraft,
+        status: 'ready',
+      })
+
+      await this.store.completeRequest({
+        school_id: params.schoolId,
+        id: requestRecord.id,
+        status: 'succeeded',
+        model: usedModel,
+        retried: retriedAny,
+        input_tokens: totalInputTokens,
+        output_tokens: totalOutputTokens,
+        estimated_cost_usd: cost.estimatedCostUsd,
+      })
+
+      return {
+        outcome: 'ready',
+        draftRecord: savedDraft,
+        draft: validatedDraft,
+      }
+    } catch (err) {
+      if (err instanceof KaviProviderError && err.safeCode === 'schema_validation_failed') {
+        throw err
+      }
+      const safeCode = err instanceof KaviProviderError ? err.safeCode : 'unexpected_kavi_error'
+      await this.store.completeRequest({
+        school_id: params.schoolId,
+        id: requestRecord.id,
+        status: 'failed',
+        failure_code: safeCode,
+      })
+      if (params.recordFailedDraftOnTerminalFailure) {
+        await this.store.createDraft({
+          school_id: params.schoolId,
+          request_id: requestRecord.id,
+          feature: params.feature,
+          related_type: params.relatedType,
+          related_id: params.relatedId,
+          recording_version: params.recordingVersion ?? null,
+          transcript_id: params.transcriptId ?? null,
+          output: {},
+          status: 'failed',
+        })
+      }
       throw err
     }
   }
@@ -1141,6 +1402,14 @@ export class KaviService {
 
     if (draft) {
       return { recording_state: 'ready' as const, draft }
+    }
+
+    const latestRecDraft = await this.store.getLatestRecordingDraft({
+      schoolId: params.actor.schoolId,
+      lessonId: params.relatedId,
+    })
+    if (latestRecDraft?.status === 'failed') {
+      return { recording_state: 'failed' as const, draft: null }
     }
 
     const transcript = await this.store.getLatestLessonTranscript(

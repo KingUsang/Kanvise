@@ -203,12 +203,29 @@ export interface KaviStore {
     lessonId: string
     beforeRecordingVersion: number
   }): Promise<number>
+  getLatestRecordingDraft(params: {
+    schoolId: string
+    lessonId: string
+    recordingVersion?: number
+  }): Promise<KaviDraftRecord | null>
+  purgeUnusedRecordingDrafts(params: {
+    schoolId: string
+    lessonId: string
+    preserveUsedDrafts: boolean
+  }): Promise<number>
 
   createFeedback(input: CreateKaviFeedbackInput): Promise<KaviFeedbackRecord>
   listFeedback(schoolId: string): Promise<KaviFeedbackRecord[]>
 
   upsertLessonTranscript(input: UpsertLessonTranscriptInput): Promise<LessonTranscriptRecord>
   getLatestLessonTranscript(schoolId: string, lessonId: string): Promise<LessonTranscriptRecord | null>
+  getLessonTranscriptById(schoolId: string, transcriptId: string): Promise<LessonTranscriptRecord | null>
+  listLessonTranscripts(schoolId: string, lessonId: string): Promise<LessonTranscriptRecord[]>
+  markLessonTranscriptDeleted(
+    schoolId: string,
+    transcriptId: string,
+    deletedAt?: string,
+  ): Promise<LessonTranscriptRecord | null>
 }
 
 function assertLessonNotesConstraint(input: {
@@ -421,6 +438,50 @@ export class InMemoryKaviStore implements KaviStore {
     return count
   }
 
+  async getLatestRecordingDraft(params: {
+    schoolId: string
+    lessonId: string
+    recordingVersion?: number
+  }): Promise<KaviDraftRecord | null> {
+    const matches = Array.from(this.drafts.values()).filter(
+      (d) =>
+        d.school_id === params.schoolId &&
+        d.feature === 'summary_from_recording' &&
+        d.related_type === 'lesson' &&
+        d.related_id === params.lessonId &&
+        (params.recordingVersion === undefined || d.recording_version === params.recordingVersion) &&
+        d.status !== 'expired' &&
+        d.status !== 'discarded',
+    )
+    if (matches.length === 0) return null
+    matches.sort((a, b) => b.created_at.localeCompare(a.created_at))
+    return { ...matches[0] }
+  }
+
+  async purgeUnusedRecordingDrafts(params: {
+    schoolId: string
+    lessonId: string
+    preserveUsedDrafts: boolean
+  }): Promise<number> {
+    let deleted = 0
+    for (const [key, draft] of this.drafts.entries()) {
+      if (
+        draft.school_id !== params.schoolId ||
+        draft.feature !== 'summary_from_recording' ||
+        draft.related_type !== 'lesson' ||
+        draft.related_id !== params.lessonId
+      ) {
+        continue
+      }
+      if (params.preserveUsedDrafts && (draft.status === 'used' || draft.status === 'partly_used')) {
+        continue
+      }
+      this.drafts.delete(key)
+      deleted += 1
+    }
+    return deleted
+  }
+
   async createFeedback(input: CreateKaviFeedbackInput): Promise<KaviFeedbackRecord> {
     const hasDraft = Boolean(input.draft_id)
     const hasRule = Boolean(input.rule_card_key)
@@ -489,6 +550,47 @@ export class InMemoryKaviStore implements KaviStore {
     if (matches.length === 0) return null
     matches.sort((a, b) => b.recording_version - a.recording_version)
     return { ...matches[0] }
+  }
+
+  async getLessonTranscriptById(
+    schoolId: string,
+    transcriptId: string,
+  ): Promise<LessonTranscriptRecord | null> {
+    for (const row of this.transcripts.values()) {
+      if (row.school_id === schoolId && row.id === transcriptId) {
+        return { ...row }
+      }
+    }
+    return null
+  }
+
+  async listLessonTranscripts(
+    schoolId: string,
+    lessonId: string,
+  ): Promise<LessonTranscriptRecord[]> {
+    return Array.from(this.transcripts.values())
+      .filter((t) => t.school_id === schoolId && t.lesson_id === lessonId)
+      .sort((a, b) => b.recording_version - a.recording_version)
+      .map((t) => ({ ...t }))
+  }
+
+  async markLessonTranscriptDeleted(
+    schoolId: string,
+    transcriptId: string,
+    deletedAt = new Date().toISOString(),
+  ): Promise<LessonTranscriptRecord | null> {
+    for (const [key, row] of this.transcripts.entries()) {
+      if (row.school_id === schoolId && row.id === transcriptId) {
+        const updated: LessonTranscriptRecord = {
+          ...row,
+          storage_key: null,
+          deleted_at: deletedAt,
+        }
+        this.transcripts.set(key, updated)
+        return { ...updated }
+      }
+    }
+    return null
   }
 }
 
@@ -733,6 +835,58 @@ export class SupabaseKaviStore implements KaviStore {
     return data?.length ?? 0
   }
 
+  async getLatestRecordingDraft(params: {
+    schoolId: string
+    lessonId: string
+    recordingVersion?: number
+  }): Promise<KaviDraftRecord | null> {
+    let query = this.db
+      .from('kavi_drafts')
+      .select('*')
+      .eq('school_id', params.schoolId)
+      .eq('feature', 'summary_from_recording')
+      .eq('related_type', 'lesson')
+      .eq('related_id', params.lessonId)
+      .not('status', 'in', '("expired","discarded")')
+
+    if (params.recordingVersion !== undefined) {
+      query = query.eq('recording_version', params.recordingVersion)
+    }
+
+    const { data, error } = await query
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (error) {
+      throw new Error(`Failed to load latest recording draft (${error.code ?? 'db_error'})`)
+    }
+    return (data as KaviDraftRecord | null) ?? null
+  }
+
+  async purgeUnusedRecordingDrafts(params: {
+    schoolId: string
+    lessonId: string
+    preserveUsedDrafts: boolean
+  }): Promise<number> {
+    let query = this.db
+      .from('kavi_drafts')
+      .delete()
+      .eq('school_id', params.schoolId)
+      .eq('feature', 'summary_from_recording')
+      .eq('related_type', 'lesson')
+      .eq('related_id', params.lessonId)
+
+    if (params.preserveUsedDrafts) {
+      query = query.not('status', 'in', '("used","partly_used")')
+    }
+
+    const { data, error } = await query.select('id')
+    if (error) {
+      throw new Error(`Failed to purge recording drafts (${error.code ?? 'db_error'})`)
+    }
+    return data?.length ?? 0
+  }
+
   async createFeedback(input: CreateKaviFeedbackInput): Promise<KaviFeedbackRecord> {
     const { data, error } = await this.db
       .from('kavi_feedback')
@@ -811,6 +965,59 @@ export class SupabaseKaviStore implements KaviStore {
       .limit(1)
       .maybeSingle()
     if (error) throw new Error(`Failed to load lesson_transcripts (${error.code ?? 'db_error'})`)
+    return (data as LessonTranscriptRecord | null) ?? null
+  }
+
+  async getLessonTranscriptById(
+    schoolId: string,
+    transcriptId: string,
+  ): Promise<LessonTranscriptRecord | null> {
+    const { data, error } = await this.db
+      .from('lesson_transcripts')
+      .select('*')
+      .eq('school_id', schoolId)
+      .eq('id', transcriptId)
+      .maybeSingle()
+    if (error) {
+      throw new Error(`Failed to load lesson_transcripts by id (${error.code ?? 'db_error'})`)
+    }
+    return (data as LessonTranscriptRecord | null) ?? null
+  }
+
+  async listLessonTranscripts(
+    schoolId: string,
+    lessonId: string,
+  ): Promise<LessonTranscriptRecord[]> {
+    const { data, error } = await this.db
+      .from('lesson_transcripts')
+      .select('*')
+      .eq('school_id', schoolId)
+      .eq('lesson_id', lessonId)
+      .order('recording_version', { ascending: false })
+    if (error) {
+      throw new Error(`Failed to list lesson_transcripts (${error.code ?? 'db_error'})`)
+    }
+    return (data as LessonTranscriptRecord[]) ?? []
+  }
+
+  async markLessonTranscriptDeleted(
+    schoolId: string,
+    transcriptId: string,
+    deletedAt = new Date().toISOString(),
+  ): Promise<LessonTranscriptRecord | null> {
+    const { data, error } = await this.db
+      .from('lesson_transcripts')
+      .update({
+        storage_key: null,
+        deleted_at: deletedAt,
+      })
+      .eq('school_id', schoolId)
+      .eq('id', transcriptId)
+      .select('*')
+      .maybeSingle()
+    if (error) {
+      throw new Error(`Failed to mark lesson_transcripts deleted (${error.code ?? 'db_error'})`)
+    }
     return (data as LessonTranscriptRecord | null) ?? null
   }
 }
