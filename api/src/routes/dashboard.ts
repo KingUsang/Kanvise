@@ -18,7 +18,7 @@ import { buildStudentProgress } from "../domain/student-progress";
 import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/reporting-period";
 import { loadClassroomOpensMinutes } from "../lib/account-settings";
 import { lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
-import { countLiveLessons, loadLessonAttention, loadLessonSuggestions, loadLinksToSend, type DashboardSuggestion } from "../lib/dashboard-lessons";
+import { countLiveLessons, loadLessonAttention, loadLessonSuggestions, loadLinksToSend, loadSummariesOverdue, loadSummariesToWrite, type DashboardSuggestion } from "../lib/dashboard-lessons";
 import { isHeldInvitation } from "../lib/account-invitations";
 import { loadWaitingInvitations } from "../lib/waiting-students";
 import { loadAttachedNotes } from "../lib/resources";
@@ -1239,6 +1239,23 @@ dashboardRouter.get("/overview", async (c) => {
       console.error("dashboard.links_to_send_failed", { code: (error as { code?: string } | null)?.code });
     }
   }
+  // DB-05 Lesson summaries to write (every tutor) and Summaries overdue, by tutor (agency admins). A failure leaves them out.
+  let summariesToWrite: Awaited<ReturnType<typeof loadSummariesToWrite>> = null;
+  if (teaches) {
+    try {
+      summariesToWrite = await loadSummariesToWrite(schoolId, user.id);
+    } catch (error) {
+      console.error("dashboard.summaries_to_write_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+  let summariesOverdue: Awaited<ReturnType<typeof loadSummariesOverdue>> | null = null;
+  if (view === "agency_admin") {
+    try {
+      summariesOverdue = await loadSummariesOverdue(schoolId, now);
+    } catch (error) {
+      console.error("dashboard.summaries_overdue_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
   let liveCount: number | null = null;
   if (view === "agency_admin") {
     try {
@@ -1286,6 +1303,8 @@ dashboardRouter.get("/overview", async (c) => {
       welcome,
       needs_attention: needsAttention,
       links_to_send: linksToSend,
+      summaries_to_write: summariesToWrite,
+      summaries_overdue: summariesOverdue,
       live_count: liveCount,
       suggestions,
       teaches,

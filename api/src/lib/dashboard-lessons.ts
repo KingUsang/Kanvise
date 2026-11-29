@@ -2,13 +2,13 @@ import { supabase } from './supabase'
 import { chunks, rethrow } from './product-courses'
 import { loadPlan, loadPlanTree, loadStatusRows } from './course-plan'
 import { loadLessonStudentIds } from './lesson-classroom'
+import { loadSummaryAudience } from './lesson-summary'
 import { coursesNothingNextWeek, lessonsWithoutTutor, pickNextTopic, summariseNotHeld } from './dashboard-overview'
 
 /*
  * What the dashboard needs from lessons beyond the week and Today lists (03
  * DB-05, DB-06): the Needs attention rows for agency admins and the two
- * suggestions. Rows that need the classroom or summaries (Links to send,
- * Lesson summaries to write, Live now) are not built yet and not returned.
+ * suggestions, including Lesson summaries to write, Summaries overdue and Needs work twice.
  */
 
 const db = supabase as any
@@ -63,6 +63,18 @@ export async function loadLessonAttention(accountId: string, now = new Date()) {
 }
 
 export type DashboardSuggestion =
+  | {
+    kind: 'needs_work_twice'
+    lesson_id: string
+    lesson_title: string
+    scheduled_at: string
+    course_id: string
+    course_name: string
+    topic: { id: string; title: string }
+    student: { id: string; first_name: string }
+    /** The two summaries it comes from, newest first, for "From the summaries of 20 and 24 Nov". */
+    evidence: Array<{ lesson_id: string; scheduled_at: string }>
+  }
   | { kind: 'next_lesson_no_topic'; lesson_id: string; lesson_title: string; scheduled_at: string; course_id: string; course_name: string; topic: { id: string; title: string } }
   | { kind: 'nothing_booked_next_week'; course_id: string; course_name: string }
 
@@ -93,6 +105,19 @@ export async function loadLessonSuggestions(
   }
 
   const suggestions: DashboardSuggestion[] = []
+  // Needs work twice: a topic marked Needs more work for a student in two lesson summaries in a row (08), offered as the topic of the course's next lesson.
+  for (const course of courses) {
+    if (suggestions.length >= 3) break
+    const next = rows.filter((lesson) => lesson.course_id === course.id && lesson.status === 'scheduled' && new Date(lesson.scheduled_at).getTime() > now.getTime())
+      .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))[0]
+    if (!next) continue
+    const found = await findNeedsWorkTwice(accountId, course.id)
+    if (!found || next.plan_topic_id === found.topic.id) continue
+    suggestions.push({
+      kind: 'needs_work_twice', lesson_id: next.id, lesson_title: next.title, scheduled_at: next.scheduled_at,
+      course_id: course.id, course_name: course.name, topic: found.topic, student: found.student, evidence: found.evidence,
+    })
+  }
   // A lesson in the next 3 days with no linked topic, where the plan has a Next topic to offer.
   const soon = rows.filter((lesson) => lesson.status === 'scheduled' && !lesson.plan_topic_id && lesson.course_id
     && new Date(lesson.scheduled_at).getTime() > now.getTime() && new Date(lesson.scheduled_at).getTime() <= now.getTime() + 3 * 86_400_000)
@@ -121,6 +146,89 @@ export async function loadLessonSuggestions(
     suggestions.push({ kind: 'nothing_booked_next_week', course_id: courseId, course_name: courses.find((course) => course.id === courseId)?.name ?? '' })
   }
   return suggestions
+}
+
+/**
+ * The most recent topic that was Needs more work for one student in their last two lesson summaries (DB-06). A
+ * summary counts for a student only if it includes them (they joined, or the tutor included them). Never reads lesson notes.
+ */
+export async function findNeedsWorkTwice(accountId: string, courseId: string) {
+  const lessons = (rethrow(await db.from('live_classes').select('id, school_id, course_id, tutor_id, status, students_managed, scheduled_at')
+    .eq('school_id', accountId).eq('course_id', courseId).in('status', ['completed', 'interrupted'])
+    .order('scheduled_at', { ascending: false }).limit(12)) as Array<{ id: string; school_id: string; course_id: string; tutor_id: string; status: string; students_managed: boolean; scheduled_at: string }> | null) || []
+  if (lessons.length < 2) return null
+  const done = (rethrow(await db.from('lesson_summaries').select('lesson_id').eq('school_id', accountId).eq('status', 'complete').in('lesson_id', lessons.map((lesson) => lesson.id))) as Array<{ lesson_id: string }> | null) || []
+  const completed = lessons.filter((lesson) => done.some((row) => row.lesson_id === lesson.id))
+  if (completed.length < 2) return null
+  const marks = (rethrow(await db.from('lesson_summary_marks').select('lesson_id, topic_id, student_id, mark').in('lesson_id', completed.map((lesson) => lesson.id))) as Array<{ lesson_id: string; topic_id: string; student_id: string; mark: string }> | null) || []
+  const flagged = new Set(marks.filter((row) => row.mark === 'needs_more_work').map((row) => row.student_id))
+  if (!flagged.size) return null
+  const overrides = (rethrow(await db.from('lesson_summary_students').select('lesson_id, student_id, went_well, work_on, include_anyway').in('lesson_id', completed.map((lesson) => lesson.id))) as Array<{ lesson_id: string; student_id: string; went_well: string | null; work_on: string | null; include_anyway: boolean }> | null) || []
+  const audiences = new Map<string, Set<string>>()
+  const names = new Map<string, string>()
+  for (const lesson of completed) {
+    const audience = await loadSummaryAudience(lesson, overrides.filter((row) => row.lesson_id === lesson.id))
+    audiences.set(lesson.id, new Set(audience.students.filter((student) => student.included).map((student) => student.id)))
+    for (const student of audience.students) names.set(student.id, student.first_name || student.last_name || 'A student')
+  }
+  for (const studentId of [...flagged].sort()) {
+    const own = completed.filter((lesson) => audiences.get(lesson.id)?.has(studentId)).slice(0, 2)
+    if (own.length < 2) continue
+    const needs = (lessonId: string) => new Set(marks.filter((row) => row.lesson_id === lessonId && row.student_id === studentId && row.mark === 'needs_more_work').map((row) => row.topic_id))
+    const [latest, before] = [needs(own[0].id), needs(own[1].id)]
+    const topicId = [...latest].sort().find((id) => before.has(id))
+    if (!topicId) continue
+    const topic = rethrow(await db.from('plan_topics').select('id, title').eq('school_id', accountId).eq('id', topicId).maybeSingle()) as { id: string; title: string } | null
+    if (!topic) continue
+    return { topic: { id: topic.id, title: topic.title }, student: { id: studentId, first_name: names.get(studentId) ?? 'A student' }, evidence: own.map((lesson) => ({ lesson_id: lesson.id, scheduled_at: lesson.scheduled_at })) }
+  }
+  return null
+}
+
+export type SummariesToWrite = { count: number; lesson_id: string }
+
+/** Ended lessons with no summary, no No summary needed and not marked missed, for the lessons with this tutor, oldest first. */
+async function loadAwaitingSummary(accountId: string, tutorId: string | null) {
+  let query = db.from('live_classes').select('id, tutor_id, ended_at, scheduled_at, duration_minutes')
+    .eq('school_id', accountId).in('status', ['completed', 'interrupted']).not('course_id', 'is', null)
+  if (tutorId) query = query.eq('tutor_id', tutorId)
+  const lessons = (rethrow(await query.order('scheduled_at', { ascending: true }).limit(MAX_ROWS)) as Array<{ id: string; tutor_id: string; ended_at: string | null; scheduled_at: string; duration_minutes: number }> | null) || []
+  if (!lessons.length) return []
+  const closed = new Set<string>()
+  for (const part of chunks(lessons.map((lesson) => lesson.id))) {
+    for (const row of (rethrow(await db.from('live_class_recaps').select('live_class_id, published_at, missed_at').eq('school_id', accountId).in('live_class_id', part)) as Array<{ live_class_id: string; published_at: string | null; missed_at: string | null }> | null) || []) {
+      if (row.published_at || row.missed_at) closed.add(row.live_class_id)
+    }
+  }
+  return lessons.filter((lesson) => !closed.has(lesson.id))
+}
+
+/** DB-05 Lesson summaries to write: the lessons of this tutor that have ended and still need a summary. Null at 0. */
+export async function loadSummariesToWrite(accountId: string, tutorId: string): Promise<SummariesToWrite | null> {
+  const waiting = await loadAwaitingSummary(accountId, tutorId)
+  return waiting.length ? { count: waiting.length, lesson_id: waiting[0].id } : null
+}
+
+export type SummariesOverdue = { count: number; tutors: Array<{ id: string; name: string; count: number }> }
+
+const OVERDUE_HOURS = 48
+
+/** DB-05 Summaries overdue, by tutor (agency admins): ended more than 48 hours ago with no summary and no No summary needed. */
+export async function loadSummariesOverdue(accountId: string, now = new Date()): Promise<SummariesOverdue> {
+  const cutoff = now.getTime() - OVERDUE_HOURS * 3_600_000
+  const overdue = (await loadAwaitingSummary(accountId, null)).filter((lesson) => new Date(lesson.ended_at ?? new Date(new Date(lesson.scheduled_at).getTime() + lesson.duration_minutes * 60_000)).getTime() <= cutoff)
+  const byTutor = new Map<string, number>()
+  for (const lesson of overdue) byTutor.set(lesson.tutor_id, (byTutor.get(lesson.tutor_id) || 0) + 1)
+  const names = new Map<string, string>()
+  for (const part of chunks([...byTutor.keys()])) {
+    for (const row of (rethrow(await db.from('user_profiles').select('id, first_name, last_name').in('id', part)) as Array<{ id: string; first_name: string | null; last_name: string | null }> | null) || []) {
+      names.set(row.id, `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() || 'A tutor')
+    }
+  }
+  return {
+    count: overdue.length,
+    tutors: [...byTutor.entries()].map(([id, count]) => ({ id, name: names.get(id) ?? 'A tutor', count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+  }
 }
 
 const LINK_DAYS = 7
