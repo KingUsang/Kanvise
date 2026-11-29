@@ -118,3 +118,22 @@ describe('Needs work twice (DB-06)', () => {
     expect((await loadLessonSuggestions(A, MICHAEL, week, NOW)).some((item) => item.kind === 'needs_work_twice')).toBe(false)
   })
 })
+
+describe('Lesson rows after the lesson (03 DB-03)', () => {
+  it('reads Awaiting summary, Missed or Complete from the recap row', async () => {
+    const { lessonDisplayStatus } = await import('./dashboard-overview')
+    const { loadRecapStates } = await import('./dashboard-lessons')
+    seed({ live_class_recaps: [
+      { live_class_id: 'done', school_id: A, published_at: ago(1), missed_at: null },
+      { live_class_id: 'gone', school_id: A, published_at: null, missed_at: ago(1) },
+    ] })
+    const lessons = [ended('done', MICHAEL, 5), ended('gone', MICHAEL, 5), ended('open', MICHAEL, 5), ended('later', MICHAEL, 0, { status: 'scheduled' })]
+    const states = await loadRecapStates(A, lessons)
+    expect([...states.entries()]).toEqual([['done', 'complete'], ['gone', 'missed'], ['open', 'none']])
+    expect(lessonDisplayStatus(lessons[0], NOW, 15, states.get('done'))).toBe('complete')
+    expect(lessonDisplayStatus(lessons[1], NOW, 15, states.get('gone'))).toBe('missed')
+    expect(lessonDisplayStatus(lessons[2], NOW, 15, states.get('open'))).toBe('awaiting-summary')
+    // A lesson whose recap could not be read keeps reading Complete.
+    expect(lessonDisplayStatus(lessons[2], NOW, 15)).toBe('complete')
+  })
+})
