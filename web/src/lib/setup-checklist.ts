@@ -16,9 +16,9 @@ const LESSONS_SHIP_STEP = 4.5
  *
  * A row ships when `row.ships <= SETUP_SHIPPED_STEP`: Create a course and Build
  * the course plan have `ships: 4`, Schedule your first lesson `ships: 4.5`, and
- * Check your classroom `ships: 5` and opens the private test classroom (07 CR-10).
+ * Check your classroom `ships: 5`, so it stays hidden.
  */
-export const SETUP_SHIPPED_STEP = 5
+export const SETUP_SHIPPED_STEP = LESSONS_SHIP_STEP
 
 export type SetupFacts = {
   students: number | null
@@ -28,8 +28,6 @@ export type SetupFacts = {
   coursePlans: number | null
   lessons: number | null
   tutors: number | null
-  /** The owner opened the test classroom once. Null or missing leaves the row unticked. */
-  classroomChecked?: boolean | null
 }
 
 export type SetupRowDefinition = {
@@ -61,7 +59,7 @@ export const independentSetupRows: SetupRowDefinition[] = [
   { id: 'create_course', title: 'Create a course', time: '2 mins', ships: 4, href: '/dashboard/courses?new=1', reason: 'A course pairs a student with you over time.', button: 'Create course' },
   { id: 'course_plan', title: 'Build the course plan', time: '2 mins', ships: 4, href: '/dashboard/courses', reason: "The topics you'll teach, so every lesson and summary ticks them off.", button: 'Build plan', skippable: true, needsCourse: true },
   { id: 'schedule_lesson', title: 'Schedule your first lesson', time: '1 min', ships: LESSONS_SHIP_STEP, href: '/dashboard/lessons?new=1', reason: 'Put it on the calendar so your student can see it.', button: 'Schedule lesson', needsCourse: true },
-  { id: 'check_classroom', title: 'Check your classroom', time: '1 min', ships: 5, href: '/class/test', reason: 'Test your camera, microphone and speakers before a student is waiting.', button: 'Test classroom' },
+  { id: 'check_classroom', title: 'Check your classroom', time: '1 min', ships: 5, href: '/dashboard', reason: 'Test your camera, microphone and speakers before a student is waiting.', button: 'Test classroom' },
 ]
 
 export const agencySetupRows: SetupRowDefinition[] = [
@@ -103,8 +101,9 @@ function isDone(id: SetupStepId, facts: SetupFacts) {
     case 'schedule_lesson': return (facts.lessons ?? 0) > 0
     // Ticks when a course's plan is Active and has a topic (02 SET-01). The sample course never counts.
     case 'course_plan': return (facts.coursePlans ?? 0) > 0
-    // Ticks once the test classroom has been opened (07 CR-10). It stays ticked on another visit.
-    case 'check_classroom': return facts.classroomChecked === true
+    // The classroom check has no stored fact yet. It ships with build step 5.
+    case 'check_classroom':
+      return false
   }
 }
 

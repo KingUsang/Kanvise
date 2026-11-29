@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { X } from 'lucide-react'
-import { LinkButton } from '@/components/dashboard/action-controls'
 import { Button } from '@/components/ui/button'
 import { fieldControlClassName } from '@/components/ui/field'
 import type { AccountSettings, TeachingAnswers } from '@/lib/settings-api'
@@ -68,7 +67,7 @@ const OPENS_OPTIONS = [5, 10, 15, 30].map((value) => ({ value, label: `${value} 
 const AUTO_END_OPTIONS = [5, 10, 15, 30].map((value) => ({ value, label: `${value} minutes` }))
 const KEEP_OPTIONS = [{ value: 30, label: '30 days' }, { value: 90, label: '90 days' }, { value: 365, label: '365 days' }]
 
-/** CFG-L: Lessons and classroom. Kavi and Apply to existing recordings wait for their steps. */
+/** CFG-L: Lessons and classroom. Kavi, Test classroom and Apply to existing recordings wait for their steps. */
 export function LessonsSection({ settings, save, highlight }: { settings: AccountSettings; save: (patch: Partial<AccountSettings>) => Promise<unknown>; highlight?: string | null }) {
   const autoEndSave = useRowSave(settings.end_lessons_automatically, (next: boolean) => save({ end_lessons_automatically: next }))
   return (
@@ -80,9 +79,6 @@ export function LessonsSection({ settings, save, highlight }: { settings: Accoun
         <SettingRow id="auto-end" title="End lessons automatically" line="After everyone leaves, wait this long before the lesson ends. You can restart it for 60 minutes." status={autoEndSave.status} highlight={highlight === 'auto-end'}>
           <AutoEndDelay settings={settings} save={save} enabled={autoEndSave.shown} />
           <Toggle checked={autoEndSave.shown} label="End lessons automatically" disabled={autoEndSave.status === 'saving'} onChange={(next) => void autoEndSave.change(next)} />
-        </SettingRow>
-        <SettingRow id="test-classroom" title="Test classroom" line="Check your camera, microphone and speakers in a private room. Nobody else can join and nothing is recorded.">
-          <LinkButton href="/class/test" variant="secondary">Test classroom</LinkButton>
         </SettingRow>
         <p className="px-5 py-3 text-dashboard-small text-dashboard-muted sm:px-6">Cameras are off when anyone joins a lesson. There is no setting to change that.</p>
       </SettingsCard>
