@@ -10,7 +10,7 @@ describe('verified live-class entry', () => {
     expect(pageSource.indexOf('auth.getClaims()')).toBeGreaterThanOrEqual(0)
     expect(pageSource).not.toContain('auth.getSession()')
     expect(pageSource).toContain('if (claimsError || !claims) {')
-    expect(pageSource).toContain('<PreparingClassroom')
+    expect(pageSource).toContain('<ClassroomEntry')
   })
 
   it('never reads a class by bare id without a session and leaves start/join to the canonical class link', () => {
@@ -18,7 +18,7 @@ describe('verified live-class entry', () => {
     expect(pageSource).not.toContain('/public/live-classes/by-id')
     expect(pageSource).toContain('Use the class link or sign in')
     expect(pageSource).toContain('redirect(`/live/${shareToken}`)')
-    // The canonical link has no ?start=true flag; PreparingClassroom resolves host or guest on the client.
+    // The canonical link has no ?start=true flag; ClassroomEntry resolves host or guest on the client.
     expect(pageSource).not.toContain('isStarting')
   })
 })

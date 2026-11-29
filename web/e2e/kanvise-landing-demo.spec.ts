@@ -92,14 +92,6 @@ test('records the full Kanvise story for the landing page', async ({ browser, re
   const scheduleBody = await scheduleRes.json()
   const liveClassId: string = scheduleBody.data.id
 
-  console.log('[demo] Polling for classroom worker readiness')
-  await expect.poll(async () => {
-    const response = await request.get(`${API_URL}/live-classes/${liveClassId}/readiness`, { headers: { Authorization: `Bearer ${tutor.token}` } })
-    const body = await response.json().catch(() => null)
-    return response.ok() ? body?.data?.state : 'unavailable'
-  }, { timeout: 4 * 60_000, intervals: [3_000, 5_000, 10_000] }).toBe('ready')
-  console.log('[demo] Worker ready')
-
   const ctx = await browser.newContext({ baseURL: BASE_URL, storageState: tutor.state, viewport: VIEWPORT, permissions: ['camera', 'microphone'], recordVideo: { dir: testInfo.outputPath('video'), size: VIDEO_SIZE } })
   await addCursor(ctx)
   const page = await ctx.newPage()

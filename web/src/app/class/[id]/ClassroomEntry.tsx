@@ -16,7 +16,7 @@ type ClassroomToken = {
 };
 type Phase = "connecting" | "waiting_for_host" | "recovering" | "offline";
 
-export default function PreparingClassroom({ classId, classTitle, courseName }: {
+export default function ClassroomEntry({ classId, classTitle, courseName }: {
   classId: string; classTitle: string; courseName: string | null;
 }) {
   const [phase, setPhase] = useState<Phase>("connecting");

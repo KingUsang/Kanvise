@@ -16,7 +16,7 @@ import { classroomAccessError, resolveClassroomAccess } from '../lib/classroom-a
 import { ensurePlugNmeetReady, isPlugNmeetHealthy } from '../plugnmeet/classroom-lifecycle'
 import { createPlugNmeetRoom, getPlugNmeetClientConfig, providerForClass, persistProvider } from '../plugnmeet/provider'
 import { publishClassRecap } from '../jobs/live-class-recording'
-import { reconcileRecorderFleet, recorderFleetReadiness, recordingAdmission } from '../recording/recorder-fleet'
+import { recorderFleetReadiness, recordingAdmission } from '../recording/recorder-fleet'
 import { classShareUrl, encryptClassLinkToken } from '../lib/class-links'
 import { parseOffsetPagination } from '../lib/api-contract'
 import { recordingLifecycle, recordingLifecycleFailure } from '../lib/recording-lifecycle'
@@ -118,12 +118,6 @@ function recordingFlag(admission: Awaited<ReturnType<typeof recordingAdmission>>
   return admission.admitted ? {} : { recording_available: false, recording_code: admission.code, recording_message: admission.message }
 }
 
-function wakeRecorderWithoutBlockingClassroom() {
-  void reconcileRecorderFleet(new Date(), { force: true }).catch((error) => {
-    console.warn('[recording] recorder wake-up did not block classroom entry:', error)
-  })
-}
-
 // ── Apply auth middleware to all routes ────────────────────────────────────
 
 liveClassesRouter.use(
@@ -134,108 +128,6 @@ liveClassesRouter.use(
   // Only the supported audiences may read or act on Sessions (DEV-LVC-033).
   requireRole('admin', 'tutor', 'student'),
 )
-
-// ── GET /live-classes/:id/readiness/stream — SSE readiness feed ───────────
-// The browser opens one long-lived fetch connection. Hono streams Server-Sent
-// Events down as the classroom transitions through boot phases. This replaces
-// the fragile 4-second client polling loop. Using raw fetch (not EventSource)
-// on the client keeps the Authorization header available.
-liveClassesRouter.get('/:id/readiness/stream', async (c) => {
-  const isStarting = c.req.query('intent') === 'start'
-  const access = await requireClassroom(c, isStarting ? 'host' : 'view')
-  if ('response' in access) return access.response
-
-  const encode = (payload: Record<string, unknown>) =>
-    new TextEncoder().encode(`data: ${JSON.stringify(payload)}\n\n`)
-
-  let closed = false
-  const stream = new ReadableStream({
-    async start(controller) {
-      const close = () => {
-        closed = true
-        try { controller.close() } catch { /* already closed */ }
-      }
-      const emit = (payload: Record<string, unknown>) => {
-        if (closed) return false
-        try {
-          controller.enqueue(encode(payload))
-          return true
-        } catch {
-          // A client can navigate away while an infrastructure poll is in
-          // flight. Treat that as cancellation, never as an API crash.
-          closed = true
-          return false
-        }
-      }
-
-      try {
-        wakeRecorderWithoutBlockingClassroom()
-        const worker = await ensurePlugNmeetReady()
-        if (worker.state === 'unavailable') {
-          emit({ phase: 'unavailable', message: worker.message })
-          return close()
-        }
-        if (worker.state === 'preparing') emit({ phase: 'classroom_waking' })
-
-        // There is no guessed duration or artificial timeout. Each event is a
-        // real infrastructure condition, and the stream stays open until the
-        // user leaves or the classroom can be opened.
-        const poll = async () => {
-          try {
-            if (closed) return
-            if (!await isPlugNmeetHealthy()) {
-              if (emit({ phase: 'classroom_waking' })) setTimeout(poll, 3_000)
-              return
-            }
-            if (!emit({ phase: 'classroom_healthy' })) return
-            // Room-specific recording rows are produced asynchronously by
-            // PlugNMeet after the room lifecycle begins. They cannot be a
-            // prerequisite for issuing the token that lets participants in.
-            emit({ phase: 'room_ready' })
-            return close()
-          } catch (error) {
-            console.error('[live-classes] readiness poll failed:', error)
-            if (emit({ phase: 'unavailable', message: 'The classroom is not available right now. Please try again in a moment.' })) close()
-          }
-        }
-        void poll()
-      } catch (error) {
-        console.error('[live-classes] readiness/stream failed:', error)
-        if (emit({ phase: 'unavailable', message: 'The classroom is not available right now. Please try again in a moment.' })) close()
-      }
-    },
-    cancel() { closed = true },
-  })
-
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache, no-transform',
-      'Connection': 'keep-alive',
-      'X-Accel-Buffering': 'no', // Prevents Nginx/Caddy from buffering SSE
-    },
-  })
-})
-
-// ── GET /live-classes/:id/readiness — Check classroom readiness ───────────
-// This is intentionally side-effect free from the class perspective: it may
-// wake/check the PlugNmeet classroom, but it does not create a room or issue a
-// participant token. The browser can safely call it after refresh/reconnect.
-liveClassesRouter.get('/:id/readiness', async (c) => {
-  const access = await requireClassroom(c, c.req.query('intent') === 'start' ? 'host' : 'view')
-  if ('response' in access) return access.response
-  const liveClass = access.liveClass as any
-  try {
-    wakeRecorderWithoutBlockingClassroom()
-    const worker = await ensurePlugNmeetReady()
-    if (worker.state === 'preparing') return c.json({ data: { state: 'starting' } })
-    if (worker.state !== 'ready') return c.json({ data: { state: 'unavailable', message: worker.message || 'The classroom is not available right now. Please try again in a moment.' } }, 503)
-    return c.json({ data: { state: 'ready', class_status: liveClass.status } })
-  } catch (error) {
-    console.error('[live-classes] readiness check failed:', error)
-    return c.json({ data: { state: 'unavailable', message: 'The classroom is not available right now. Please try again in a moment.' } }, 503)
-  }
-})
 
 // ── POST /live-classes — Schedule a class (Admin, Tutor) ───────────────────
 
@@ -443,11 +335,7 @@ liveClassesRouter.post('/start-now', requireRole('admin', 'tutor'), async (c) =>
   let providerRoomCreated = false
   const initialRoomId = `${insertedClass.id}-g1`
   try {
-    wakeRecorderWithoutBlockingClassroom()
     const worker = await ensurePlugNmeetReady()
-    if (worker.state === 'preparing') {
-      return c.json({ data: { ...insertedClass, state: 'preparing', class_title: insertedClass.title, course_name: course?.name || null, share_token: shareToken, share_url: `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/class/${insertedClass.id}`, is_host: insertedClass.tutor_id === user.id } }, 202)
-    }
     if (worker.state !== 'ready') throw new Error(worker.message || 'PLUGNMEET_UNAVAILABLE')
     // Persist the room-name intent before the provider call so a crash after the
     // provider succeeds leaves a row the room reconciler can promote or reset.
@@ -762,9 +650,7 @@ liveClassesRouter.post('/:id/start', requireRole('tutor', 'admin'), async (c) =>
         actor_role: user.role,
         entry_route: 'start',
       })
-      wakeRecorderWithoutBlockingClassroom()
       const worker = await ensurePlugNmeetReady()
-      if (worker.state === 'preparing') return c.json({ data: { id, state: 'preparing', class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, is_host: access.isHost } }, 202)
       if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
       try {
         const config = await getPlugNmeetClientConfig({ roomId: liveClass.provider_room_id || liveClass.id, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : 'Administrator'), isHost: access.isHost, isModerator: access.isHost || user.role === 'admin', schoolId: user.school_id, accessMode: liveClass.access_mode })
@@ -781,9 +667,7 @@ liveClassesRouter.post('/:id/start', requireRole('tutor', 'admin'), async (c) =>
     if (liveClass.status !== 'scheduled' && !staleClaimAt) return c.json({ error: 'This live class is not available to start. Refresh the page to see its latest status.', code: 'CLASS_NOT_SCHEDULED' }, 409)
     if (!access.isHost) return c.json({ error: 'Only the assigned tutor can start this class', code: 'NOT_CLASS_TUTOR' }, 403)
     try {
-      wakeRecorderWithoutBlockingClassroom()
       const worker = await ensurePlugNmeetReady()
-      if (worker.state === 'preparing') return c.json({ data: { id, state: 'preparing', class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, is_host: true } }, 202)
       if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
       // Claim the start before touching the provider. Only one request can
       // win this compare-and-set, so refreshes/double-clicks cannot create a
@@ -848,9 +732,7 @@ liveClassesRouter.post('/:id/join', requireRole('tutor', 'student', 'admin'), as
       actor_role: user.role,
       entry_route: 'join',
     })
-    wakeRecorderWithoutBlockingClassroom()
     const worker = await ensurePlugNmeetReady()
-    if (worker.state === 'preparing') return c.json({ data: { id: liveClass.id, state: 'preparing', class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, is_host: access.isHost } }, 202)
     if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
     try {
       const config = await getPlugNmeetClientConfig({ roomId: liveClass.provider_room_id || liveClass.id, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : user.role === 'admin' ? 'Administrator' : 'Participant'), isHost: access.isHost, isModerator: access.isHost || user.role === 'admin', schoolId: user.school_id, accessMode: liveClass.access_mode })
