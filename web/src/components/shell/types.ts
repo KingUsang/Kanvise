@@ -25,7 +25,7 @@ export type ShellData = {
    * could not load, `ungradedQuizzesUnavailable` is true and the sidebar shows
    * an "unavailable" marker instead of hiding the badge (DEV-QUIZ-034).
    */
-  badges: { ungradedQuizzes: number | null; ungradedQuizzesUnavailable?: boolean }
+  badges: { ungradedQuizzes: number | null; ungradedQuizzesUnavailable?: boolean; toMarkHomework?: number | null }
   /**
    * The roles this person holds in the selected account (SH-06). With both
    * admin and tutor the account menu shows Switch role; `active` is the view

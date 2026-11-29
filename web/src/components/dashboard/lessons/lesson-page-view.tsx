@@ -289,6 +289,11 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   summary?: ReactNode
   /** The banner above the tabs for Awaiting summary and Missed (05 LP-02, 08 SM-06). */
   banner?: ReactNode
+  /**
+   * "Before this lesson · Homework" card (10 HW-02, 09 SA-05). Step 7: homework due before this
+   * lesson, with Open, or "Nothing is due before this lesson." Left out until step 7 ships.
+   */
+  beforeHomework?: ReactNode
 }) {
   const online = useOnline()
   if (state.kind === 'loading') return <LessonPageSkeleton />

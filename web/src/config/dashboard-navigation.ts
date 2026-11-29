@@ -30,7 +30,7 @@ export type DashboardNavItem = {
   agencyOnly?: boolean
   keywords: string[]
   /** "Something needs you" count (SH-02). Never a total. */
-  badge?: 'ungradedQuizzes'
+  badge?: 'ungradedQuizzes' | 'toMarkHomework'
 }
 
 export type DashboardNavGroup = {
@@ -64,8 +64,8 @@ export const dashboardNavGroupLabels: Record<DashboardNavGroupId, string | null>
  * | Students   | /dashboard/students      | shared: admins see all, agency tutors their own (06) |
  * | Tutors     | /dashboard/tutors        | agency admins only, as today                     |
  * | Team       | /dashboard/team          | agency admins only                               |
- * | Homework   | HIDDEN (owner, step 4b)  | still reachable by URL, see retiredNavItems      |
- * | Quizzes    | HIDDEN (owner, step 4b)  | still reachable by URL, see retiredNavItems      |
+ * | Homework   | /homework                | shared (step 7, spec 10), badge: toMarkHomework  |
+ * | Quizzes    | /quizzes                 | shared (step 7, spec 11)                         |
  * | Question banks | HIDDEN (owner, step 4b) | still reachable by URL, see retiredNavItems   |
  * | Recordings | /dashboard/recordings    | shared: admins see every lesson, agency tutors their own (17) |
  * | Resources  | /dashboard/resources     | shared: admins see every file, agency tutors their own and the team's (15) |
@@ -84,6 +84,8 @@ export const dashboardNavItems: DashboardNavItem[] = [
   { label: 'Students', href: '/dashboard/students', icon: 'students', group: 'people', access: 'shared', keywords: ['students', 'enrolments', 'invitations'] },
   { label: 'Tutors', href: '/dashboard/tutors', icon: 'tutors', group: 'people', access: 'admin', agencyOnly: true, keywords: ['tutors', 'invites'] },
   { label: 'Team', href: '/dashboard/team', icon: 'team', group: 'people', access: 'admin', agencyOnly: true, keywords: ['team', 'admins'] },
+  { label: 'Homework', href: '/dashboard/homework', icon: 'homework', group: 'work', access: 'shared', keywords: ['homework', 'submissions', 'marking', 'hand in'], badge: 'toMarkHomework' },
+  { label: 'Quizzes', href: '/dashboard/quizzes', icon: 'quizzes', group: 'work', access: 'shared', keywords: ['quizzes', 'tests', 'multiple choice'] },
   { label: 'Recordings', href: '/dashboard/recordings', icon: 'recordings', group: 'library', access: 'shared', keywords: ['recordings', 'attendance', 'who came', 'watch'] },
   { label: 'Resources', href: '/dashboard/resources', icon: 'resources', group: 'library', access: 'shared', keywords: ['resources', 'notes', 'materials'] },
   { label: 'Settings', href: '/dashboard/settings', icon: 'settings', group: 'account', access: 'shared', keywords: ['settings', 'profile', 'password', 'timezone'] },
@@ -93,12 +95,10 @@ export const dashboardNavItems: DashboardNavItem[] = [
 /**
  * Old pages the owner took out of the sidebar in step 4b (04a open items):
  * nothing links to them, but the URLs still open with today's access rules
- * and phone titles. Quizzes keeps its `badge`, which no sidebar item shows now.
+ * and phone titles. Question banks keeps its old URL.
  */
 export const retiredNavItems: DashboardNavItem[] = [
   { label: 'Timetable', href: '/dashboard/timetable', icon: 'timetable', group: 'top', access: 'admin', agencyOnly: true, keywords: ['timetable', 'recurring', 'weekly'] },
-  { label: 'Homework', href: '/dashboard/assignments', icon: 'homework', group: 'work', access: 'tutor', keywords: ['homework', 'submissions', 'marking'] },
-  { label: 'Quizzes', href: '/dashboard/mocks', icon: 'quizzes', group: 'work', access: 'shared', keywords: ['quizzes', 'tests', 'marking'], badge: 'ungradedQuizzes' },
   { label: 'Question banks', href: '/dashboard/question-banks', icon: 'questionBanks', group: 'work', access: 'shared', keywords: ['question banks', 'questions'] },
 ]
 
@@ -135,6 +135,9 @@ export const dashboardRouteRules: RouteRule[] = [
   { href: '/dashboard/classes', access: 'shared', title: 'Classes' },
   // The old course files page redirects to Resources (15); the rule keeps its phone title and access.
   { href: '/dashboard/notes', access: 'shared', title: 'Resources' },
+  // Old Homework URL redirects to /homework; old Quizzes URL redirects to /quizzes.
+  { href: '/dashboard/assignments', access: 'shared', title: 'Homework' },
+  { href: '/dashboard/mocks', access: 'shared', title: 'Quizzes' },
 ]
 
 function matchRule(pathname: string) {

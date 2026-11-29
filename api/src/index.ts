@@ -97,6 +97,8 @@ import { feedbackResolutionRouter, feedbackRouter } from './routes/feedback';
 import { waitlistRouter } from './routes/waitlist';
 import { clientAddress } from './lib/ip-rate-limit';
 import { suggestionsRouter } from './routes/suggestions';
+import { homeworkRouter, courseHomeworkRouter } from './routes/homework';
+import { quizzesRouter, courseQuizzesRouter } from './routes/quizzes';
 import { jobOpsRouter } from './routes/job-ops';
 import { searchRouter } from './routes/search';
 import { heldMessagesRouter } from './routes/held-messages';
@@ -158,6 +160,10 @@ app.route('/support/feedback', feedbackResolutionRouter);
 app.route("/users/me/push", pushRouter);
 app.route('/', waitlistRouter);
 app.route('/', suggestionsRouter);
+app.route('/homework', homeworkRouter);
+app.route('/courses', courseHomeworkRouter);
+app.route('/quizzes', quizzesRouter);
+app.route('/courses', courseQuizzesRouter);
 // Promo routes are intentionally confined to this prefix. Mounting this router at
 // `/` caused its router-wide admin middleware to run for unrelated routes such as
 // `/students/me/settings`.

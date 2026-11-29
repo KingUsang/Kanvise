@@ -164,6 +164,10 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/users/me/push', 'pushRouter', 'src/routes/push.ts', 'protected-account', membershipSequence),
   router('/', 'waitlistRouter', 'src/routes/waitlist.ts', 'public', []),
   router('/', 'suggestionsRouter', 'src/routes/suggestions.ts', 'public', []),
+  router('/homework', 'homeworkRouter', 'src/routes/homework.ts', 'protected-account', membershipSequence),
+  router('/courses', 'courseHomeworkRouter', 'src/routes/homework.ts', 'protected-account', membershipSequence),
+  router('/quizzes', 'quizzesRouter', 'src/routes/quizzes.ts', 'protected-account', membershipSequence),
+  router('/courses', 'courseQuizzesRouter', 'src/routes/quizzes.ts', 'protected-account', membershipSequence),
   router('/schools/me/promos', 'promosRouter', 'src/routes/promos.ts', 'protected-account', membershipSequence),
   router('/admin/jobs', 'jobOpsRouter', 'src/routes/job-ops.ts', 'protected-account', membershipSequence),
   router('/students/me/courses', 'studentCoursesRouter', 'src/routes/student-courses.ts', 'authenticated-pre-account', jwtAndProfile, {
