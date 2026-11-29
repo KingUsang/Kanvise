@@ -204,7 +204,7 @@ const startingCheckQuestionsTemplate: KaviTemplateDefinition<'starting_check_que
   buildPrompt: ({ context, settings, repairError }) => ({
     systemPrompt: buildSharedSystemPreamble(
       settings,
-      'Task: Write diagnostic multiple-choice questions (4 distinct options, 1 unambiguously correct answer at correct_index 0..3, realistic misconception distractors, never "Not sure" as an option because the UI appends "Not sure" automatically).',
+      'Task: Write diagnostic multiple-choice questions (4 distinct options of comparable length, 1 unambiguously correct answer at correct_index 0..3, realistic misconception distractors, never "Not sure", "All of the above", "None of the above", or positional references like "Both A and B" because options may be shuffled and the UI appends "Not sure" automatically).',
     ),
     userPrompt: buildUserPromptWithRepair(
       'Write starting-check diagnostic questions for the eligible topics in context.',
@@ -284,7 +284,7 @@ const lessonPlanTemplate: KaviTemplateDefinition<'lesson_plan'> = {
   buildPrompt: ({ context, settings, repairError }) => ({
     systemPrompt: buildSharedSystemPreamble(
       settings,
-      'Task: Draft a practical tutor-only lesson plan with concrete objectives, timed_structure summing sensibly to the lesson duration, active practice tasks, and checks for understanding.',
+      'Task: Draft a practical tutor-only lesson plan with concrete action-verb objectives, timed_structure whose step minutes sum within ±5 minutes of duration_minutes in context, active practice tasks, and checks for understanding.',
     ),
     userPrompt: buildUserPromptWithRepair(
       'Draft a lesson plan for the upcoming lesson below.',
@@ -449,7 +449,7 @@ const quizQuestionsTemplate: KaviTemplateDefinition<'quiz_questions'> = {
   buildPrompt: ({ context, settings, repairError }) => ({
     systemPrompt: buildSharedSystemPreamble(
       settings,
-      'Task: Write multiple-choice quiz questions (4 distinct options, 1 unambiguously correct answer at correct_index 0..3, diagnostic distractors targeting real misconceptions, and a concise student-friendly explanation per question). Match the requested difficulty (easier, mixed, or harder).',
+      'Task: Write multiple-choice quiz questions (4 distinct options of comparable length, 1 unambiguously correct answer at correct_index 0..3, diagnostic distractors targeting real misconceptions, never "All of the above", "None of the above", "Not sure", or letter references like "Both A and B" because options are shuffled per student, plus a concise teaching explanation showing why the correct answer works). Match the requested difficulty (easier, mixed, or harder).',
     ),
     userPrompt: buildUserPromptWithRepair(
       'Generate the requested multiple-choice quiz questions for the topics below.',

@@ -90,9 +90,18 @@ function buildFakeDraftPayload(request: WritingProviderRequest): unknown {
           source_module_id: modId,
           original_title: `Module ${idx + 1}`,
           replacement: {
-            title: `Refined Module ${idx + 1}: Quadratic Graphs and Roots`,
-            description: 'Connecting algebraic factorising to turning points and intercepts on a graph.',
-            why_this_order: 'Links symbolic solving from earlier modules to visual graph interpretation.',
+            title:
+              idx === 0
+                ? 'Quadratic Expressions and Factorising'
+                : 'Quadratic Graphs and Turning Points',
+            description:
+              idx === 0
+                ? 'Expanding brackets and factorising quadratic expressions cleanly.'
+                : 'Connecting algebraic factorising to roots, intercepts, and symmetry on a graph.',
+            why_this_order:
+              idx === 0
+                ? 'Establishes symbolic factorising fluency before sketching curves.'
+                : 'Applies roots from factorising directly to visual graph interpretation.',
             topics: [
               {
                 title: 'Sketching quadratic graphs from factorised form',
@@ -149,7 +158,14 @@ function buildFakeDraftPayload(request: WritingProviderRequest): unknown {
           'These foundational topics had misses on the check and directly support the remaining modules.',
       }
 
-    case 'lesson_plan':
+    case 'lesson_plan': {
+      const targetMins =
+        typeof hints.durationMinutes === 'number' && hints.durationMinutes >= 30
+          ? hints.durationMinutes
+          : 45
+      const warmupMins = Math.max(5, Math.round(targetMins * 0.2))
+      const guidedMins = Math.max(10, Math.round(targetMins * 0.45))
+      const practiceMins = Math.max(5, targetMins - warmupMins - guidedMins)
       return {
         objectives: [
           'Eliminate one unknown by adding or subtracting simultaneous equations accurately',
@@ -158,17 +174,17 @@ function buildFakeDraftPayload(request: WritingProviderRequest): unknown {
         timed_structure: [
           {
             title: 'Warm-up check',
-            minutes: 10,
+            minutes: warmupMins,
             details: 'Review directed-number subtraction on two quick starter equations.',
           },
           {
             title: 'Guided modelling',
-            minutes: 20,
+            minutes: guidedMins,
             details: 'Work through two elimination examples together, highlighting sign changes.',
           },
           {
             title: 'Independent practice',
-            minutes: 15,
+            minutes: practiceMins,
             details: 'Student solves three graded problems aloud and checks each by substitution.',
           },
         ],
@@ -180,6 +196,7 @@ function buildFakeDraftPayload(request: WritingProviderRequest): unknown {
           'Ask why subtracting (2x - 3y = 7) from (2x + y = 11) gives 4y = 4 rather than -2y = 4.',
         ],
       }
+    }
 
     case 'summary_from_recording':
     case 'summary_from_notes':
