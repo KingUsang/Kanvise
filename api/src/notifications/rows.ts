@@ -203,4 +203,6 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   class_cancelled: { push: 'always', email: 'always' },
   // NTF-301 summary completed: push follows SA-10 Push; it has no email.
   class_recap_ready: { push: 'student_push', email: 'always' },
+  // NTF-305 Kavi's draft is ready: push follows CFG-N kavi_draft_ready switch; no email template.
+  kavi_draft_ready: { push: 'kavi_draft_ready', email: 'kavi_draft_ready' },
 }

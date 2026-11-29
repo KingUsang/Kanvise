@@ -11,6 +11,7 @@ describe('notification type contract', () => {
       mock_fully_graded: 'mock_fully_graded',
       class_cancelled: 'class_cancellation',
       class_recap_ready: null,
+      kavi_draft_ready: null,
     })
   })
 })

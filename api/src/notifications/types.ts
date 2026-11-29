@@ -9,6 +9,8 @@ export const notificationEmailEvents = {
   class_cancelled: 'class_cancellation',
   // Recap publication is in-app and push only: it has no email template.
   class_recap_ready: null,
+  // NTF-305 Kavi's draft is ready (08 and 04): in-app and push only (email default off, no email template).
+  kavi_draft_ready: null,
 } as const
 
 export type NotificationEvent = keyof typeof notificationEmailEvents

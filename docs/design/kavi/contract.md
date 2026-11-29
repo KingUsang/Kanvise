@@ -402,6 +402,9 @@ Either columns on `public.schools` / `public.account_settings`, or a dedicated `
 
 *(Language is fixed to `'en-GB'` per `12 CFG-K`; student reading level is read from `account_onboarding_answers.audience` per `12 CFG-T`.)*
 
+### 5.7 Notification Delivery Check Constraint (`18 NTF-305`, `DEV-PSH-001` prevention)
+Add `'kavi_draft_ready'` to `public.push_deliveries`'s `push_deliveries_event_type_check` constraint so `NTF-305` (**Kavi's draft is ready** / **Kavi's plan is ready**) records push deliveries cleanly through `deliverNotification`.
+
 ---
 
 ## 6. FakeProvider Modes (Zero-Cost Frontend & CI Testing)

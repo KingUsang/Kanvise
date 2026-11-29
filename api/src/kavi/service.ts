@@ -110,6 +110,17 @@ export class KaviAccessError extends Error {
   }
 }
 
+export class KaviConflictError extends Error {
+  readonly status = 409 as const
+  readonly code: string
+
+  constructor(code: string, message: string) {
+    super(message)
+    this.name = 'KaviConflictError'
+    this.code = code
+  }
+}
+
 export interface KaviStreamCallbacks {
   onStatus(event: KaviSseStatusEvent): Promise<void> | void
   onItem(event: KaviSseItemEvent): Promise<void> | void
@@ -129,6 +140,7 @@ export interface KaviServiceDependencies {
     feature: KaviFeature
     draftId: string
     relatedId: string
+    targetLabel: string
   }) => Promise<void> | void
 }
 
@@ -433,6 +445,74 @@ export class KaviService {
     return { id: requestId, status: 'cancelled' }
   }
 
+  /**
+   * Reserves an active stream slot AND runs resource authorization + context
+   * building BEFORE the HTTP SSE response opens, so 403/404/409 errors return
+   * proper HTTP status envelopes instead of failing inside an open 200 stream.
+   */
+  async prepareFeatureStream<K extends KaviStreamFeature>(params: {
+    actor: KaviActor
+    feature: K
+    input: KaviStreamInputMap[K]
+  }): Promise<{
+    slot: ReturnType<KaviService['reserveStreamSlot']>
+    settings: KaviAccountSettings
+    available: boolean
+    contextResult: ContextBuildResult | null
+  }> {
+    const continueInBackground =
+      params.feature === 'course_plan' &&
+      (params.input as { continue_in_background?: boolean }).continue_in_background !== false
+
+    const slot = this.reserveStreamSlot({
+      actor: params.actor,
+      feature: params.feature,
+      continueInBackground,
+    })
+
+    try {
+      const settings = await this.store.getAccountSettings(params.actor.schoolId)
+      const available =
+        this.isWritingConfigured() && isFeatureSwitchEnabled(params.feature, settings)
+
+      // Always run custom context builders first when present so 403/404/409
+      // resource authorization runs even when Kavi is switched off (Standard 08:
+      // "Provider availability never changes Kanvise's authorization rules.")
+      const lessonNotesGrant = canFeatureReadLessonNotes(params.feature)
+        ? issueLessonNotesAccessGrant({
+            feature: params.feature,
+            routeKind: 'stream',
+            schoolId: params.actor.schoolId,
+            lessonId: (params.input as { lesson_id: string }).lesson_id,
+          })
+        : null
+
+      const customBuilder = this.contextBuilders.get(params.feature) as
+        | KaviContextBuilder<K>
+        | undefined
+      const contextResult = customBuilder
+        ? await customBuilder({
+            actor: params.actor,
+            input: params.input,
+            settings,
+            lessonNotesGrant,
+          })
+        : available
+          ? buildDefaultContext(params.feature, params.actor, params.input, lessonNotesGrant)
+          : null
+
+      return {
+        slot,
+        settings,
+        available,
+        contextResult,
+      }
+    } catch (err) {
+      slot.release()
+      throw err
+    }
+  }
+
   async runFeatureStream<K extends KaviStreamFeature>(params: {
     actor: KaviActor
     feature: K
@@ -440,6 +520,7 @@ export class KaviService {
     callbacks: KaviStreamCallbacks
     fakeScenario?: FakeScenario
     preReservedSlot?: ReturnType<KaviService['reserveStreamSlot']>
+    prepared?: Awaited<ReturnType<KaviService['prepareFeatureStream']>>
   }): Promise<void> {
     this.assertTutorOrAdmin(params.actor)
 
@@ -448,6 +529,7 @@ export class KaviService {
       (params.input as { continue_in_background?: boolean }).continue_in_background !== false
 
     const slot =
+      params.prepared?.slot ??
       params.preReservedSlot ??
       this.reserveStreamSlot({
         actor: params.actor,
@@ -476,10 +558,15 @@ export class KaviService {
     )
 
     try {
-      const settings = await this.store.getAccountSettings(params.actor.schoolId)
+      const settings =
+        params.prepared?.settings ?? (await this.store.getAccountSettings(params.actor.schoolId))
+      const isAvailable =
+        params.prepared !== undefined
+          ? params.prepared.available
+          : this.isWritingConfigured() && isFeatureSwitchEnabled(params.feature, settings)
 
       // 1. Check availability & CFG-K switches (DM-21)
-      if (!this.isWritingConfigured() || !isFeatureSwitchEnabled(params.feature, settings)) {
+      if (!isAvailable) {
         await this.store.createRequest({
           id: slot.requestId,
           school_id: params.actor.schoolId,
@@ -517,27 +604,32 @@ export class KaviService {
         }),
       )
 
-      // 2. Build feature context (with strict LessonNotesAccessGrant only for summary_from_notes)
-      const lessonNotesGrant = canFeatureReadLessonNotes(params.feature)
-        ? issueLessonNotesAccessGrant({
-            feature: params.feature,
-            routeKind: 'stream',
-            schoolId: params.actor.schoolId,
-            lessonId: (params.input as { lesson_id: string }).lesson_id,
-          })
-        : null
+      // 2. Build feature context (or reuse prepared pre-stream context)
+      let contextResult: ContextBuildResult
+      if (params.prepared?.contextResult) {
+        contextResult = params.prepared.contextResult
+      } else {
+        const lessonNotesGrant = canFeatureReadLessonNotes(params.feature)
+          ? issueLessonNotesAccessGrant({
+              feature: params.feature,
+              routeKind: 'stream',
+              schoolId: params.actor.schoolId,
+              lessonId: (params.input as { lesson_id: string }).lesson_id,
+            })
+          : null
 
-      const customBuilder = this.contextBuilders.get(params.feature) as
-        | KaviContextBuilder<K>
-        | undefined
-      const contextResult = customBuilder
-        ? await customBuilder({
-            actor: params.actor,
-            input: params.input,
-            settings,
-            lessonNotesGrant,
-          })
-        : buildDefaultContext(params.feature, params.actor, params.input, lessonNotesGrant)
+        const customBuilder = this.contextBuilders.get(params.feature) as
+          | KaviContextBuilder<K>
+          | undefined
+        contextResult = customBuilder
+          ? await customBuilder({
+              actor: params.actor,
+              input: params.input,
+              settings,
+              lessonNotesGrant,
+            })
+          : buildDefaultContext(params.feature, params.actor, params.input, lessonNotesGrant)
+      }
 
       if (contextResult.kind === 'not_enough') {
         await this.store.createRequest({
@@ -804,12 +896,17 @@ export class KaviService {
       }
 
       if (clientDisconnected && continueInBackground && this.onBackgroundDraftReady) {
+        const label =
+          typeof contextResult.promptContext.course_name === 'string'
+            ? contextResult.promptContext.course_name
+            : 'your course'
         await this.onBackgroundDraftReady({
           schoolId: params.actor.schoolId,
           recipientPersonId: params.actor.personId,
           feature: params.feature,
           draftId: savedDraft.id,
           relatedId: contextResult.relatedId,
+          targetLabel: label,
         })
         return
       }
@@ -826,7 +923,11 @@ export class KaviService {
         }),
       )
     } catch (err) {
-      if (err instanceof KaviPrivacyViolationError || err instanceof KaviAccessError) {
+      if (
+        err instanceof KaviPrivacyViolationError ||
+        err instanceof KaviAccessError ||
+        err instanceof KaviConflictError
+      ) {
         throw err
       }
 

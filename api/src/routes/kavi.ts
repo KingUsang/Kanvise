@@ -20,11 +20,18 @@ import {
   kaviStreamInputSchemas,
   suggestionCardsScopeSchema,
 } from '../kavi/contracts'
+import {
+  SupabaseCoursePlanDataSource,
+  createCoursePlanContextBuilder,
+  createRegenerateUntouchedModulesContextBuilder,
+} from '../kavi/features/course-plan'
+import { notifyKaviDraftReady } from '../kavi/notifier'
 import type { FakeScenario } from '../kavi/providers/types'
 import {
   type KaviActor,
   KaviAccessError,
   KaviConcurrencyError,
+  KaviConflictError,
   KaviService,
 } from '../kavi/service'
 import { SupabaseKaviStore } from '../kavi/store'
@@ -53,6 +60,9 @@ function rethrowMappedKaviError(err: unknown): never {
   if (err instanceof KaviAccessError) {
     throw new ApiError(err.status, err.code, err.message)
   }
+  if (err instanceof KaviConflictError) {
+    throw new ApiError(err.status, err.code, err.message)
+  }
   if (err instanceof KaviConcurrencyError) {
     throw new ApiError(
       409,
@@ -69,8 +79,31 @@ export function createKaviRouter(serviceInstance?: KaviService) {
 
   const getService = (): KaviService => {
     if (!lazyService) {
+      const coursePlanDataSource = new SupabaseCoursePlanDataSource(supabase as any)
       lazyService = new KaviService({
         store: new SupabaseKaviStore(supabase as any),
+        contextBuilders: {
+          course_plan: createCoursePlanContextBuilder(coursePlanDataSource),
+          regenerate_untouched_modules:
+            createRegenerateUntouchedModulesContextBuilder(coursePlanDataSource),
+        },
+        onBackgroundDraftReady: async ({
+          schoolId,
+          recipientPersonId,
+          feature,
+          relatedId,
+          targetLabel,
+        }) => {
+          if (feature === 'course_plan' || feature === 'summary_from_recording') {
+            await notifyKaviDraftReady({
+              schoolId,
+              recipientPersonId,
+              feature,
+              relatedId,
+              targetLabel,
+            })
+          }
+        },
       })
     }
     return lazyService
@@ -132,16 +165,13 @@ export function createKaviRouter(serviceInstance?: KaviService) {
 
     const service = getService()
     const actor = actorFromContext(c)
-    const continueInBackground =
-      feature === 'course_plan' &&
-      (parsedInput.data as { continue_in_background?: boolean }).continue_in_background !== false
 
-    let slot: ReturnType<KaviService['reserveStreamSlot']>
+    let prepared: Awaited<ReturnType<KaviService['prepareFeatureStream']>>
     try {
-      slot = service.reserveStreamSlot({
+      prepared = await service.prepareFeatureStream({
         actor,
         feature,
-        continueInBackground,
+        input: parsedInput.data as any,
       })
     } catch (err) {
       rethrowMappedKaviError(err)
@@ -158,7 +188,7 @@ export function createKaviRouter(serviceInstance?: KaviService) {
 
     return streamSSE(c, async (stream) => {
       stream.onAbort(() => {
-        slot.notifyClientDisconnected()
+        prepared.slot.notifyClientDisconnected()
       })
 
       let eventCounter = 0
@@ -178,7 +208,7 @@ export function createKaviRouter(serviceInstance?: KaviService) {
         actor,
         feature,
         input: parsedInput.data as any,
-        preReservedSlot: slot,
+        prepared,
         fakeScenario,
         callbacks: {
           onStatus: (ev) => sendFrame('status', ev),
