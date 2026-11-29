@@ -25,7 +25,6 @@ const validProductionEnv = {
   PLUGNMEET_WEBHOOK_SECRET: 'plugnmeet-webhook-secret',
   RESEND_API_KEY: 're_live',
   EMAIL_FROM: 'Kanvise <noreply@example.com>',
-  GEMINI_API_KEY: 'gemini-key',
   FRONTEND_URL: 'https://www.example.com',
   CORS_ALLOWED_ORIGINS: 'https://www.example.com,https://admin.example.com',
   PORT: '3001',
@@ -50,7 +49,7 @@ describe('validateProductionEnvironment', () => {
 
   it('reports all missing core production variables together', () => {
     expect(() => validateProductionEnvironment({ NODE_ENV: 'production' } as NodeJS.ProcessEnv))
-      .toThrow(/EMAIL_FROM.*GEMINI_API_KEY.*KANVISE_INTERNAL_SECRET/)
+      .toThrow(/EMAIL_FROM.*FRONTEND_URL.*KANVISE_INTERNAL_SECRET/)
   })
 
   it('requires FRONTEND_URL on its own, because emails and notification links throw without it', () => {

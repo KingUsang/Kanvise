@@ -405,6 +405,25 @@ Either columns on `public.schools` / `public.account_settings`, or a dedicated `
 ### 5.7 Notification Delivery Check Constraint (`18 NTF-305`, `DEV-PSH-001` prevention)
 Add `'kavi_draft_ready'` to `public.push_deliveries`'s `push_deliveries_event_type_check` constraint so `NTF-305` (**Kavi's draft is ready** / **Kavi's plan is ready**) records push deliveries cleanly through `deliverNotification`.
 
+### 5.8 Folding `public.live_class_recaps` into Lesson Summaries (`20 DM-29`)
+Run in a single migration (after taking a table backup and creating `public.lesson_summaries` from `DM-10`):
+1. **Published recaps → verbatim `earlier_summary`:**
+   - Add `earlier_summary text` (read-only historical Markdown column) to `public.lesson_summaries`.
+   - For every `live_class_recaps` row where `btrim(coalesce(published_body, '')) <> ''`:
+     - Insert into `public.lesson_summaries` (`school_id`, `lesson_id`, `course_id`, `earlier_summary = btrim(published_body)`, `status = 'complete'`, `kavi_draft_used = false`, `completed_by = coalesce(approved_by, tutor_id)`, `completed_at = coalesce(published_at, updated_at)`). **Never rewrite text with Kavi.**
+     - Update `public.live_classes SET status = 'complete'` for that `(school_id, id)`.
+2. **Draft or generating recaps → `expired` `kavi_drafts`:**
+   - For every `live_class_recaps` row with `btrim(coalesce(published_body, '')) = ''` and `status IN ('draft', 'generating')`:
+     - Insert an audit row in `public.kavi_requests` (`status = 'cancelled'`, `failure_code = 'legacy_recap_expired_dm29'`, `read_lesson_notes = false`, `route_kind = 'job'`) and a row in `public.kavi_drafts` (`feature = 'summary_from_recording'`, `related_type = 'lesson'`, `related_id = live_class_id`, `status = 'expired'`).
+     - Update `public.live_classes SET status = 'awaiting_summary'` so the tutor writes the summary normally.
+   - Rows in `status IN ('failed', 'pending')` keep only their lesson status.
+3. **Transcript consent check & R2 outbox cleanup:**
+   - For every `live_class_recaps` row with a non-empty `raw_transcript_key`:
+     - If **every** student on the lesson has `consented = true` in `student_recording_consents` and a `live_class_recordings` row exists: insert into `public.lesson_transcripts` (`status = 'ready'`, `storage_key = raw_transcript_key`, `delete_after = recording.delete_after`).
+     - Otherwise (missing consent): enqueue `delete_private_object` via `public.enqueue_durable_job('delete_private_object', 'delete_private_object:' || raw_transcript_key, jsonb_build_object('fileKey', raw_transcript_key, 'schoolId', school_id))` so the unconsented R2 transcript object is permanently deleted (`api/src/kavi/jobs/recap-migration.ts` also provides a programmatic reconciliation helper).
+4. **Lock `public.live_class_recaps` read-only (`DM-20`):**
+   - Revoke `INSERT, UPDATE, DELETE` on `public.live_class_recaps` (or attach a read-only trigger) once folded. API routes `/live-classes/:id/recap*` now answer `410 RECAP_ROUTE_RETIRED`.
+
 ---
 
 ## 6. FakeProvider Modes (Zero-Cost Frontend & CI Testing)

@@ -1,6 +1,5 @@
 import { supabase } from '../lib/supabase'
 import { enqueueKaviRecordingPipelineSafe } from '../kavi/jobs/recording-summary'
-import { notifyClassRecapPublished } from '../notifications/triggers'
 import { plugNmeet } from '../plugnmeet/client'
 import { workerId } from './durable-jobs'
 
@@ -214,51 +213,4 @@ export async function runLiveClassRecordingJob(now = new Date(), limit = 3) {
   }
 
   return { name: 'live_class_recording', processed, failures }
-}
-
-export async function publishClassRecap(input: {
-  classId: string
-  tutorId: string
-  body: string
-}) {
-  const { data: liveClass, error: classError } = await (supabase as any)
-    .from('live_classes')
-    .select('id, school_id, course_id, title, tutor_id, classroom_provider')
-    .eq('id', input.classId)
-    .maybeSingle()
-  if (classError || !liveClass || liveClass.classroom_provider !== 'plugnmeet' || !liveClass.course_id) {
-    throw classError || new Error('Enrolled PlugNmeet class not found')
-  }
-  if (liveClass.tutor_id !== input.tutorId) {
-    throw new Error('Only the assigned tutor can publish this summary')
-  }
-  const draft = input.body.trim().slice(0, 20_000)
-  if (!draft) throw new Error('Summary body is required')
-  const { data, error } = await (supabase as any)
-    .from('live_class_recaps')
-    .upsert(
-      {
-        live_class_id: input.classId,
-        school_id: liveClass.school_id,
-        course_id: liveClass.course_id,
-        tutor_id: liveClass.tutor_id,
-        draft_body: draft,
-        published_body: draft,
-        status: 'published',
-        approved_by: input.tutorId,
-        published_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'live_class_id' },
-    )
-    .select('id, live_class_id, published_body, status, published_at')
-    .single()
-  if (error) throw error
-  await notifyClassRecapPublished({
-    id: input.classId,
-    schoolId: liveClass.school_id,
-    courseId: liveClass.course_id,
-    title: liveClass.title,
-  })
-  return data
 }

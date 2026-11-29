@@ -15,7 +15,6 @@ import { loadStudentCourseIds } from '../lib/student-course-access'
 import { classroomAccessError, resolveClassroomAccess } from '../lib/classroom-access'
 import { ensurePlugNmeetReady, isPlugNmeetHealthy } from '../plugnmeet/classroom-lifecycle'
 import { createPlugNmeetRoom, getPlugNmeetClientConfig, providerForClass, persistProvider } from '../plugnmeet/provider'
-import { publishClassRecap } from '../jobs/live-class-recording'
 import { reconcileRecorderFleet, recorderFleetReadiness, recordingAdmission } from '../recording/recorder-fleet'
 import { classShareUrl, encryptClassLinkToken } from '../lib/class-links'
 import { parseOffsetPagination } from '../lib/api-contract'
@@ -493,7 +492,7 @@ liveClassesRouter.get('/', async (c) => {
 
   let query = supabase
     .from('live_classes')
-    .select('id, title, scheduled_at, duration_minutes, status, started_at, ended_at, course_id, tutor_id, timetable_slot_id, access_mode, share_token_encrypted, classroom_provider, provider_room_status, provider_room_checked_at, course:courses!live_classes_course_id_fkey(id, name), tutor:user_profiles!live_classes_tutor_id_fkey(id, first_name, last_name), series:class_timetable_slots!live_classes_timetable_slot_id_fkey(id, source, recurrence_group_id, timezone), recording:live_class_recordings(status), recap:live_class_recaps(status)')
+    .select('id, title, scheduled_at, duration_minutes, status, started_at, ended_at, course_id, tutor_id, timetable_slot_id, access_mode, share_token_encrypted, classroom_provider, provider_room_status, provider_room_checked_at, course:courses!live_classes_course_id_fkey(id, name), tutor:user_profiles!live_classes_tutor_id_fkey(id, first_name, last_name), series:class_timetable_slots!live_classes_timetable_slot_id_fkey(id, source, recurrence_group_id, timezone), recording:live_class_recordings(status)')
     .eq('school_id', user.school_id)
     .order('scheduled_at', { ascending: true })
     .order('id', { ascending: true })
@@ -542,11 +541,10 @@ liveClassesRouter.get('/', async (c) => {
     // one-off Sessions, whose instant carries no timezone context.
     timezone: (Array.isArray(item.series) ? item.series[0]?.timezone : item.series?.timezone) ?? null,
     recording_status: Array.isArray(item.recording) ? item.recording[0]?.status || null : item.recording?.status || null,
-    recap_status: Array.isArray(item.recap) ? item.recap[0]?.status || null : item.recap?.status || null,
+    recap_status: null,
     share_url: ['tutor', 'admin'].includes(user.role) ? classShareUrl(item) : null,
     share_token_encrypted: undefined,
     recording: undefined,
-    recap: undefined,
   }))
   return c.json({ data: enriched, pagination: { page: pagination.page, page_size: pagination.pageSize, has_more: hasMore } })
 })
@@ -901,49 +899,20 @@ liveClassesRouter.delete('/:id/recording-share-link', requireRole('tutor', 'admi
   return c.json({ message: 'Recording link revoked' })
 })
 
-liveClassesRouter.get('/:id/recap', async (c) => {
-  const access = await requireClassroom(c, 'view', true)
-  if ('response' in access) return access.response
-  if (access.liveClass.classroom_provider !== 'plugnmeet' || !access.liveClass.course_id || access.liveClass.access_mode === 'anyone_with_link') {
-    return c.json({ error: 'Class summary is not available for this class', code: 'RECAP_UNAVAILABLE' }, 404)
-  }
-  const { data, error } = await (supabase as any).from('live_class_recaps')
-    .select(access.isHost ? 'id, live_class_id, draft_body, published_body, status, published_at, updated_at' : 'id, live_class_id, published_body, status, published_at, updated_at')
-    .eq('live_class_id', access.liveClass.id)
-    .or(access.isHost ? 'status.eq.draft,status.eq.published' : 'status.eq.published')
-    .maybeSingle()
-  if (error) return c.json({ error: 'Could not load live class summary', code: 'RECAP_UNAVAILABLE' }, 500)
-  if (!data) return c.json({ error: 'Class summary is not ready', code: 'RECAP_NOT_READY' }, 404)
-  return c.json({ data })
-})
+// Retired `live_class_recaps` routes (`20 DM-20`, `20 DM-29`):
+// Old recaps are folded into lesson summaries (`08`), and `live_class_recaps` is read-only.
+const retiredRecapBody = {
+  error: 'Class recaps have been retired and replaced by lesson summaries.',
+  code: 'RECAP_ROUTE_RETIRED',
+} as const
 
-liveClassesRouter.patch('/:id/recap', requireRole('tutor', 'admin'), async (c) => {
-  const user = c.get('user')
-  const access = await requireClassroom(c, 'host')
-  if ('response' in access) return access.response
-  const body = await c.req.json().catch(() => ({}))
-  const draft = typeof body.body === 'string' ? body.body.trim().slice(0, 20_000) : ''
-  if (!draft) return c.json({ error: 'Summary body is required', code: 'MISSING_FIELDS' }, 400)
-  const { data, error } = await (supabase as any).from('live_class_recaps').upsert({ live_class_id: access.liveClass.id, school_id: user.school_id, course_id: access.liveClass.course_id, tutor_id: access.liveClass.tutor_id, draft_body: draft, status: 'draft', updated_at: new Date().toISOString() }, { onConflict: 'live_class_id' }).select('id, live_class_id, draft_body, status, updated_at').single()
-  if (error) return c.json({ error: 'Could not save summary draft', code: 'RECAP_SAVE_FAILED' }, 500)
-  return c.json({ data })
-})
-
-liveClassesRouter.post('/:id/recap/publish', requireRole('tutor', 'admin'), async (c) => {
-  const user = c.get('user')
-  const access = await requireClassroom(c, 'host')
-  if ('response' in access) return access.response
-  const body = await c.req.json().catch(() => ({}))
-  const recapBody = typeof body.body === 'string' ? body.body : ''
-  try {
-    const data = await publishClassRecap({ classId: access.liveClass.id, tutorId: access.liveClass.tutor_id, body: recapBody })
-    return c.json({ data })
-  } catch (error) {
-    console.error('[recap] publish failed:', error)
-    if (error instanceof Error && error.message === 'Summary body is required') return c.json({ error: 'Summary body is required', code: 'VALIDATION_ERROR' }, 400)
-    return c.json({ error: 'Could not publish class summary', code: 'RECAP_PUBLISH_FAILED' }, 500)
-  }
-})
+liveClassesRouter.get('/:id/recap', (c) => c.json(retiredRecapBody, 410))
+liveClassesRouter.patch('/:id/recap', requireRole('tutor', 'admin'), (c) =>
+  c.json(retiredRecapBody, 410),
+)
+liveClassesRouter.post('/:id/recap/publish', requireRole('tutor', 'admin'), (c) =>
+  c.json(retiredRecapBody, 410),
+)
 
 // ── POST /live-classes/:id/end — Tutor ends a class ──────────────────────
 
