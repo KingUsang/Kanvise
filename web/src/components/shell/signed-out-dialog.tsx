@@ -25,7 +25,7 @@ export function SignedOutDialog({ open, signInHref }: { open: boolean; signInHre
       <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-full bg-dashboard-surface-subtle text-dashboard-muted">
         <LogIn className="size-5" />
       </span>
-      <h2 id={titleId} className="mt-4 text-dashboard-section-title font-bold text-dashboard-foreground">You&apos;ve been signed out</h2>
+      <h2 id={titleId} className="mt-4 text-dashboard-section-title font-medium text-dashboard-foreground">You&apos;ve been signed out</h2>
       <p id={descriptionId} className="mt-2 text-dashboard-small leading-6 text-dashboard-muted">
         For your security, sign-ins end after a while. Sign in again to carry on. Anything you typed is kept on this device.
       </p>

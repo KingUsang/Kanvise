@@ -99,7 +99,7 @@ export function NoSummaryDialog({ onCancel, onConfirm }: { onCancel: () => void;
   return (
     <Dialog labelledBy={titleId} onClose={onCancel} closeOnBack className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm outline-none">
       <div className="rounded-2xl bg-white p-6 text-[#27242d] shadow-2xl">
-        <h1 id={titleId} className="text-lg font-bold text-[#180d62]">Close this lesson without a summary?</h1>
+        <h1 id={titleId} className="text-lg font-medium text-[#180d62]">Close this lesson without a summary?</h1>
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Reason (optional)">
           {REASONS.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={reason === value} onClick={() => setReason(reason === value ? null : value)}
