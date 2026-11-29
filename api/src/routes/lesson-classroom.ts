@@ -7,6 +7,7 @@ import { claimConnection, ensureLessonLink, lessonLinkState, releaseConnection, 
 import { whatsAppUrl, lessonWords } from '../lib/join-links'
 import {
   adminModeFor,
+  adminsInRoom,
   classroomFailure,
   decideRecording,
   firstNames,
@@ -78,9 +79,28 @@ lessonClassroomRouter.get('/:id/state', staff, async (c) => {
     }
     const fresh = (await loadClassroomLesson(lesson.school_id, lesson.id)) as ClassroomLesson
     const mode = accountOf(c).role === 'admin' && lesson.tutor_id !== userOf(c).id ? await adminMode(lesson.id, userOf(c).id) : null
-    return c.json({ data: { ...(await staffState(fresh)), admin_mode: mode, lesson_started_at: fresh.lesson_started_at, viewer: lesson.tutor_id === userOf(c).id ? 'tutor' : 'admin', concern_to_admins: (await concernAdmins(lesson.school_id, [userOf(c).id])).length > 0 } })
+    return c.json({ data: { ...(await staffState(fresh)), admin_mode: mode, lesson_started_at: fresh.lesson_started_at, lesson_ended_at: fresh.ended_at, viewer: lesson.tutor_id === userOf(c).id ? 'tutor' : 'admin', concern_to_admins: (await concernAdmins(lesson.school_id, [userOf(c).id])).length > 0 } })
   } catch (error) {
     return failed(c, error, 'load the classroom')
+  }
+})
+
+// GET /lesson-classroom/:id/student-state: what a signed-in student sees before and after the room (CR-02, CR-08).
+lessonClassroomRouter.get('/:id/student-state', requireMembershipRole('learner'), async (c) => {
+  try {
+    const id = c.req.param('id') as string
+    if (!UUID_PATTERN.test(id)) return notFound(c)
+    const account = accountOf(c)
+    const lesson = await loadClassroomLesson(account.id, id)
+    if (!lesson || !(await loadLessonStudentIds(lesson)).includes(userOf(c).id)) return notFound(c)
+    const names = await firstNames([userOf(c).id, lesson.tutor_id])
+    return c.json({ data: {
+      first_name: names.get(userOf(c).id) ?? null, tutor_first_name: names.get(lesson.tutor_id) ?? null, title: lesson.title, scheduled_at: lesson.scheduled_at,
+      timezone: lesson.timezone, recording: lesson.recording_decision === 'recorded', concern_to_admins: (await concernAdmins(lesson.school_id, [lesson.tutor_id])).length > 0,
+      role: 'student', admins: await adminsInRoom(lesson.id), ...(await studentState(lesson)),
+    } })
+  } catch (error) {
+    return failed(c, error, 'load the lesson')
   }
 })
 
@@ -94,7 +114,7 @@ lessonClassroomRouter.get('/:id/links', staff, async (c) => {
     const { data: people, error } = await db.from('user_profiles').select('id, first_name, last_name, email, phone').in('id', studentIds.length ? studentIds : ['00000000-0000-0000-0000-000000000000'])
     if (error) throw error
     const words = lessonWords(lesson.scheduled_at, lesson.timezone || 'UTC')
-    const items = []
+    const items: Array<{ student_id: string; name: string; url: string; whatsapp_url: string | null; email_url: string | null }> = []
     for (const person of (people || []) as Array<{ id: string; first_name: string | null; last_name: string | null; email: string | null; phone: string | null }>) {
       const link = await ensureLessonLink({ schoolId: lesson.school_id, actorId: userOf(c).id, lessonId: lesson.id, personId: person.id, role: 'student' })
       const firstName = person.first_name || 'there'
@@ -106,7 +126,11 @@ lessonClassroomRouter.get('/:id/links', staff, async (c) => {
           : null,
       })
     }
-    return c.json({ data: { items } })
+    // A link opened on a second device shows the tutor a notice until they press Get a new link (05 LP-05, 07 CR-05).
+    const { data: opened, error: openedError } = await db.from('lesson_join_links').select('person_id, other_device_opened_at').eq('lesson_id', lesson.id).eq('role', 'student').is('revoked_at', null)
+    if (openedError) throw openedError
+    const elsewhere = new Map<string, string | null>(((opened || []) as Array<{ person_id: string; other_device_opened_at: string | null }>).map((row) => [row.person_id, row.other_device_opened_at]))
+    return c.json({ data: { items: items.map((item) => ({ ...item, other_device_opened_at: elsewhere.get(item.student_id) ?? null })) } })
   } catch (error) {
     return answer(c, error, 'load the links')
   }
@@ -367,7 +391,7 @@ publicLessonLinksRouter.get('/:token', async (c) => {
     const names = await firstNames([state.person_id as string, lesson.tutor_id])
     const base = { recording: lesson.recording_decision === 'recorded', concern_to_admins: (await concernAdmins(lesson.school_id, [lesson.tutor_id])).length > 0, first_name: names.get(state.person_id as string) ?? null, tutor_first_name: names.get(lesson.tutor_id) ?? null, title: lesson.title, scheduled_at: lesson.scheduled_at, timezone: lesson.timezone }
     if (state.role !== 'student') return c.json({ data: { ...base, role: state.role, state: 'sign_in' } })
-    return c.json({ data: { ...base, role: 'student', ...(await studentState(lesson)) } })
+    return c.json({ data: { ...base, role: 'student', admins: await adminsInRoom(lesson.id), ...(await studentState(lesson)) } })
   } catch (error) {
     return failed(c, error, 'open this link')
   }

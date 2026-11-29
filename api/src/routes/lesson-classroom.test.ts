@@ -354,3 +354,16 @@ describe('Remind (NTF-210)', () => {
     expect(mocks.remind).not.toHaveBeenCalled()
   })
 })
+
+describe('a signed-in student', () => {
+  it('sees the waiting state for their own lesson and nothing for another', async () => {
+    as('learner', CASEY)
+    const { status, body } = await staff(`/${LESSON}/student-state`)
+    expect(status).toBe(200)
+    expect(body.data).toMatchObject({ role: 'student', title: 'Quadratics', tutor_first_name: 'Michael' })
+    as('learner', '00000000-0000-4000-8000-000000000099')
+    expect((await staff(`/${LESSON}/student-state`)).status).toBe(404)
+    as('tutor', TUTOR)
+    expect((await staff(`/${LESSON}/student-state`)).status).toBe(403)
+  })
+})

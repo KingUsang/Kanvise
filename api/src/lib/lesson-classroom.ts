@@ -80,6 +80,16 @@ export async function firstNames(ids: string[]): Promise<Map<string, string>> {
 }
 
 /** Works out and keeps the recording decision (consent rule), and the line the pre-entry screen shows. */
+/** Admins in the room now, so students see who is leading or watching (07 CR-04). There are no hidden people in a lesson. */
+export async function adminsInRoom(lessonId: string): Promise<Array<{ name: string; mode: 'lead' | 'watch' }>> {
+  const { data, error } = await db.from('lesson_presence').select('person_id, role').eq('lesson_id', lessonId).is('left_at', null).in('role', ['admin_lead', 'admin_watch'])
+  if (error) throw error
+  const rows = (data || []) as Array<{ person_id: string; role: 'admin_lead' | 'admin_watch' }>
+  const names = await firstNames([...new Set(rows.map((row) => row.person_id))])
+  const seen = new Set<string>()
+  return rows.filter((row) => !seen.has(row.person_id) && seen.add(row.person_id)).map((row) => ({ name: names.get(row.person_id) || 'An admin', mode: row.role === 'admin_watch' ? 'watch' as const : 'lead' as const }))
+}
+
 export async function decideRecording(schoolId: string, lessonId: string) {
   const { data, error } = await db.rpc('decide_lesson_recording', { p_school_id: schoolId, p_lesson_id: lessonId })
   if (error) throw error
