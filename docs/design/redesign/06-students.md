@@ -325,13 +325,32 @@ fields except Course and the consent checkbox (consent has its own buttons on
 the Lesson recording card, so it is never changed by accident). **Save
 changes**. Adding an email to a student who had none shows Bobbin's line:
 **We'll email Casey an invite to set a password and sign in. Lesson emails
-reach them once they accept.** Changing an email on a joined student shows:
-**Casey will need to confirm the new email.** An address that is already set on
-a student who has not joined yet is locked for every student alike while the
-owner decides whether the lock stays (open question 3 in the fix/second-invitations
-pull request; the alternative is to reissue the invitation to the new address): **To use a
-different email, remove Casey and add them again.** Editing a student never
-tells the account anything about the person's other accounts.
+reach them once they accept.**
+
+**A student who has joined** (accepted the invitation): name, email, phone and
+timezone are read-only for every student alike, with a calm note at the top:
+**Casey keeps these details up to date on their own Me page, so you can't
+change them here.** The email hint reads **Casey signs in with this email.
+They can change it in their own settings.** The only button is **Close**.
+The student edits the same fields on their own Me page (09 SA-10). The goal
+has its own dialog and stays editable by the tutor. The roster API refuses an
+edit of a joined student's details with the same note, so the answer never
+depends on anything else.
+
+**A student who has not joined:** every field can be changed, including an
+email that is already set, so a typo can be fixed. The same rule applies to
+every student. When an invitation was sent to the old address and the email is
+changed, a line under the field says **We'll send Casey a new invite at this
+address. The link we sent before stops working.** Saving sends the invitation
+to the new address and cancels the old link. If no invitation had been sent
+(for example invitations were off), nothing is sent. The student's courses,
+notes and goal stay with them.
+
+Editing a student never tells the account anything about the person's other
+accounts: the message, the result and the screen are the same either way.
+Contact details are held once per person, which is why they are locked after
+the student joins. Holding them per account instead is open question 20
+(`03-decisions-and-open-questions.md`).
 
 ## STU-08 · Resend invite
 
@@ -359,8 +378,16 @@ A privacy request, started from Settings (12 CFG-D **Delete a student's
 data**), never from the student page. This section is the rule that dialog
 follows.
 
+It deletes only what this account holds about the student, and ends this
+account's membership of them. Nothing blocks it, and the dialog, the message
+and the result are the same for every student. The student's profile (name,
+email, phone, timezone) and sign-in are deleted once nothing else in Kanvise
+depends on them. The dialog says so without saying why or who else is involved.
+
 **What is deleted, straight away:**
-- The profile: names, email, phone, timezone, goal, sign-in.
+- This account's records of the student: goal, notes and course enrolments.
+- The student's membership of this account. The profile and sign-in follow once
+  nothing else depends on them.
 - Student notes (STU-06), their section of every lesson summary, and the
   lesson notes of their one-to-one lessons. One-to-one summaries are deleted whole.
 - Homework and quiz answers, uploaded files, marks, feedback, starting check
