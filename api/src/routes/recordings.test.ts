@@ -177,6 +177,7 @@ describe('Lesson attendance and the student view (REC-02, REC-08)', () => {
     expect(status).toBe(200)
     expect(body.data.state.kind).toBe('ready')
     expect(body.data.keep_days).toBe(90)
+    expect(body.data).toMatchObject({ started_at: '2026-12-01T15:00:00Z', ended_at: '2026-12-01T16:00:00Z' })
     expect(body.data.rows.map((row: any) => [row.role, row.status])).toEqual([['tutor', 'attended'], ['student', 'attended']])
   })
   it('hides a lesson from another tutor and from a student', async () => {

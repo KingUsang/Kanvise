@@ -196,6 +196,8 @@ recordingsRouter.get('/lessons/:lessonId', staff, async (c) => {
     return c.json({ data: {
       lesson_id: lesson.id,
       state,
+      started_at: lesson.lesson_started_at ?? lesson.started_at,
+      ended_at: lesson.ended_at,
       keep_days: await keepDays(account.id),
       missing_students: (lesson.recording_missing_student_ids || []).map((id, index) => ({ id: account.role === 'admin' ? id : null, name: missing[index] })),
       rows: attendance.rows,
