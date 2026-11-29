@@ -346,7 +346,8 @@ under it:
   a tutor yet, the line ends **Add yourself as a tutor first**, linking to
   19 TM-10. Kanvise has one account per person, so there is no other account to
   join from.
-- Two choices (radio cards):
+- **Watch is hidden for now (owner decision).** The dialog has Cancel and one **Join as admin** button, and the admin joins as Lead. The Watch text below is kept for when it returns; the server Watch code is unchanged.
+- Two choices (radio cards), Lead only while Watch is hidden:
   - **Lead** · "Start, end and run the lesson, present files and share your
     screen. Shown as Admin, leads the room." Always selected to start with,
     because the owner's decision is that an admin in the room has moderator
