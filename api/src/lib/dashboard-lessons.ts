@@ -84,9 +84,9 @@ export async function loadLessonSuggestions(
   if (!courses.length) return []
   const ids = courses.map((course) => course.id)
 
-  const rows: Array<{ id: string; title: string; course_id: string | null; status: string; scheduled_at: string; plan_topic_id: string | null }> = []
+  const rows: Array<{ id: string; title: string; course_id: string | null; status: string; scheduled_at: string; plan_topic_id: string | null; students_managed: boolean }> = []
   for (const part of chunks(ids)) {
-    rows.push(...((rethrow(await db.from('live_classes').select('id, title, course_id, status, scheduled_at, plan_topic_id')
+    rows.push(...((rethrow(await db.from('live_classes').select('id, title, course_id, status, scheduled_at, plan_topic_id, students_managed')
       .eq('school_id', accountId).eq('tutor_id', personId).in('course_id', part)
       .gte('scheduled_at', new Date(now.getTime() - 14 * 86_400_000).toISOString()).lte('scheduled_at', nextWeek.end.toISOString()).limit(MAX_ROWS)) as typeof rows | null) || []))
   }
@@ -106,6 +106,8 @@ export async function loadLessonSuggestions(
     const tree = await loadPlanTree(accountId, plan)
     const students = new Set(((rethrow(await db.from('lesson_students').select('student_id').eq('school_id', accountId).eq('lesson_id', lesson.id).is('removed_at', null)) as Array<{ student_id: string }> | null) || []).map((row) => row.student_id))
     const statuses = await loadStatusRows(accountId, courseId)
+    // A managed lesson with nobody left on it (all erased) has no one to suggest a topic for.
+    if (lesson.students_managed && !students.size) continue
     const topic = pickNextTopic(statuses, students.size ? students : new Set(statuses.map((row) => row.student_id)), new Map(tree.topics.map((item) => [item.id, item.title])))
     if (!topic) continue
     suggestions.push({

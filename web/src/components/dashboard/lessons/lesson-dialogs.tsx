@@ -45,7 +45,7 @@ export type RescheduleDialogProps = {
   viewerId: string
   onClose: () => void
   /** Called after the lesson moved, with the changed lesson. */
-  onMoved: (lesson: LessonDetail | null, scope: 'this' | 'following') => void
+  onMoved: (lesson: LessonDetail | null, scope: 'this' | 'following', skipped: number) => void
   reschedule?: typeof rescheduleLesson
   checkClashes?: (input: ClashInput) => Promise<{ occurrences: number; clashes: LessonClash[] }>
   preview?: { clash?: ClashState; failure?: boolean; offline?: boolean }
@@ -99,7 +99,7 @@ function RescheduleForm({ lesson, viewerId, onClose, onMoved, reschedule = resch
     setPending(true)
     try {
       const result = await reschedule(lesson.id, { starts_at_local: `${values.date}T${values.start}`, duration_minutes: length, scope })
-      onMoved(result.lesson, scope)
+      onMoved(result.lesson, scope, result.skipped ?? 0)
       onClose()
     } catch (caught) {
       setFailure(caught instanceof ApiRequestError && caught.status >= 400 && caught.status < 500 ? caught.message : RESCHEDULE_FAILED)
@@ -149,7 +149,7 @@ export type CancelDialogProps = {
   lesson: LessonDetail
   onClose: () => void
   /** Called after the lesson is cancelled, with the ids that changed. */
-  onCancelled: (result: { lesson_ids: string[] }, scope: 'this' | 'following') => void
+  onCancelled: (result: { lesson_ids: string[]; skipped?: number }, scope: 'this' | 'following') => void
   cancel?: typeof cancelLesson
   preview?: { failure?: boolean; offline?: boolean }
 }
@@ -206,7 +206,13 @@ function CancelForm({ lesson, onClose, onCancelled, cancel = cancelLesson, previ
 }
 
 /** Where a time reads in the toast after a move: "Lesson moved to Tue 2 Dec, 10:00 AM." */
-export function movedToastText(lesson: Pick<LessonDetail, 'scheduled_at' | 'timezone'> | null, scope: 'this' | 'following') {
-  if (!lesson || scope === 'following') return 'Lessons moved.'
+export function movedToastText(lesson: Pick<LessonDetail, 'scheduled_at' | 'timezone'> | null, scope: 'this' | 'following', skipped = 0) {
+  if (!lesson || scope === 'following') return `Lessons moved.${skippedText(skipped)}`
   return `Lesson moved to ${formatMoment(lesson.scheduled_at, lesson.timezone)}.`
+}
+
+/** Said after "this and following" when a tutor's later lessons that belong to another tutor were left alone. */
+export function skippedText(skipped: number) {
+  if (skipped <= 0) return ''
+  return ` ${skipped} later ${skipped === 1 ? 'lesson belongs' : 'lessons belong'} to another tutor and ${skipped === 1 ? 'was' : 'were'} left as ${skipped === 1 ? 'it is' : 'they are'}.`
 }

@@ -18,6 +18,7 @@ const REMOVED = '20000000-0000-4000-8000-000000000006'
 const LEGACY = '20000000-0000-4000-8000-000000000007'
 const ELSEWHERE = '20000000-0000-4000-8000-000000000008'
 const NO_COURSE = '20000000-0000-4000-8000-000000000009'
+const ERASED = '20000000-0000-4000-8000-000000000010'
 const TOPIC = '30000000-0000-4000-8000-000000000001'
 
 const mocks = vi.hoisted(() => ({ db: null as any, user: { id: '' } as any, enrolled: {} as Record<string, string[]> }))
@@ -39,7 +40,7 @@ const hours = (offset: number) => new Date(Date.now() + offset * 3_600_000).toIS
 const lesson = (id: string, over: Record<string, unknown> = {}) => ({
   id, school_id: A, course_id: C1, tutor_id: TUTOR, title: 'Quadratics', scheduled_at: hours(48), duration_minutes: 60, status: 'scheduled',
   timezone: 'Africa/Lagos', plan_topic_id: null, series_id: null, occurrence_date: null, cancelled_at: null, started_at: null, ended_at: null,
-  created_at: '2026-11-01T10:00:00Z', access_mode: 'enrolled_learners', ...over,
+  created_at: '2026-11-01T10:00:00Z', access_mode: 'enrolled_learners', students_managed: true, ...over,
 })
 
 function seed() {
@@ -70,7 +71,8 @@ function seed() {
       lesson(CANCELLED, { scheduled_at: hours(70), status: 'cancelled', cancelled_at: hours(-1), title: 'Called off' }),
       lesson(NOT_MINE, { title: 'Someone else only' }),
       lesson(REMOVED, { title: 'Taken off' }),
-      lesson(LEGACY, { title: 'Older lesson', scheduled_at: hours(120) }),
+      lesson(LEGACY, { title: 'Older lesson', scheduled_at: hours(120), students_managed: false }),
+      lesson(ERASED, { title: 'Everyone erased', scheduled_at: hours(130) }),
       lesson(ELSEWHERE, { school_id: B, course_id: C2, title: 'Biology lesson', scheduled_at: hours(30) }),
       lesson(NO_COURSE, { course_id: null, title: 'Shared link', access_mode: 'anyone_with_link', scheduled_at: hours(20) }),
     ],
@@ -128,6 +130,15 @@ describe('student lessons list (SA-04)', () => {
     expect(ids).toContain(LEGACY)
     expect(ids).toContain(NEXT)
     expect(ids).not.toContain(LATER)
+  })
+
+  it('does not give a lesson to the course when every student on it was erased', async () => {
+    mocks.user = { id: OTHER_STUDENT }
+    mocks.enrolled = { [A]: [C1] }
+    const ids = (await request('/')).body.data.map((row: any) => row.id)
+    expect(ids).toContain(LEGACY)
+    expect(ids).not.toContain(ERASED)
+    expect((await request(`/${ERASED}`)).status).toBe(404)
   })
 
   it('gives the tutor and course, never the other students, notes or join data', async () => {

@@ -13,6 +13,11 @@
 --                            by these commands are left out of live_classes_tutor_time_no_overlap.
 --                            Older rows keep the false default and stay protected, so the old
 --                            create routes behave as before. See "Code against docs" below.
+--   students_managed         true once the lesson's students are kept in lesson_students (set by
+--                            schedule_lessons and set_lesson_students). False on every older lesson,
+--                            which belongs to every enrolled student of its course. The read paths
+--                            use this flag, never "the lesson has no rows", so erasing the only
+--                            student of a lesson cannot turn it into a lesson for the whole course.
 -- New tables (service_role only, no policies, like every table since the tenancy work):
 --   lesson_series, lesson_students, lesson_activity, lesson_notes
 -- New functions (SECURITY DEFINER, search_path empty, service_role only):
@@ -64,7 +69,7 @@
 --   DROP INDEX IF EXISTS public.idx_live_classes_school_time;
 --   DROP INDEX IF EXISTS public.idx_live_classes_series;
 --   ALTER TABLE public.live_classes
---     DROP COLUMN tutor_overlap_allowed, DROP COLUMN cancelled_by, DROP COLUMN cancelled_at,
+--     DROP COLUMN students_managed, DROP COLUMN tutor_overlap_allowed, DROP COLUMN cancelled_by, DROP COLUMN cancelled_at,
 --     DROP COLUMN series_id, DROP COLUMN plan_topic_id, DROP COLUMN timezone;
 --   DROP TABLE IF EXISTS public.lesson_series;
 
@@ -102,7 +107,9 @@ ALTER TABLE public.live_classes
   ADD COLUMN series_id uuid,
   ADD COLUMN cancelled_at timestamptz,
   ADD COLUMN cancelled_by uuid REFERENCES public.user_profiles(id) ON DELETE SET NULL,
-  ADD COLUMN tutor_overlap_allowed boolean NOT NULL DEFAULT false;
+  ADD COLUMN tutor_overlap_allowed boolean NOT NULL DEFAULT false,
+  -- Existing rows get false (the default), which is right: no older lesson has lesson_students rows.
+  ADD COLUMN students_managed boolean NOT NULL DEFAULT false;
 
 ALTER TABLE public.live_classes
   ADD CONSTRAINT live_classes_school_plan_topic_fkey FOREIGN KEY (school_id, plan_topic_id)
@@ -398,9 +405,9 @@ BEGIN
   WITH made AS (
     INSERT INTO public.live_classes
       (school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, created_by, access_mode,
-       timezone, plan_topic_id, series_id, occurrence_date, tutor_overlap_allowed)
+       timezone, plan_topic_id, series_id, occurrence_date, tutor_overlap_allowed, students_managed)
     SELECT p_school_id, p_course_id, p_tutor_id, v_title, occurrence.scheduled_at, p_duration_minutes, 'scheduled', p_actor_id,
-           'enrolled_learners', p_timezone, p_plan_topic_id, v_series, occurrence.occurrence_date, true
+           'enrolled_learners', p_timezone, p_plan_topic_id, v_series, occurrence.occurrence_date, true, true
     FROM public.lesson_occurrences(p_local_start, p_timezone, p_weekdays, p_interval_weeks, p_count, p_until) occurrence
     RETURNING id, scheduled_at
   )
@@ -426,6 +433,9 @@ $$;
 -- Moves a lesson, or this lesson and the ones after it in its series (p_scope 'this' or 'following').
 -- Later lessons move by the same wall-clock difference in the lesson's zone. A lesson that was
 -- never held (scheduled, end passed) can be moved to a future time. The duration is optional.
+-- A tutor moves only their own later lessons: lessons of the series that belong to another tutor
+-- are left where they are and counted in "skipped". An admin moves them all. When every later
+-- lesson moved, the series rule (start time, weekdays, length, zone) follows the new time.
 CREATE OR REPLACE FUNCTION public.reschedule_lessons(
   p_school_id uuid,
   p_actor_id uuid,
@@ -448,6 +458,8 @@ DECLARE
   v_row public.live_classes%ROWTYPE;
   v_local timestamp;
   v_ids uuid[] := '{}';
+  v_skipped integer := 0;
+  v_shift integer;
 BEGIN
   IF v_role IS NULL THEN RAISE EXCEPTION 'NOT_ALLOWED'; END IF;
   IF p_scope NOT IN ('this', 'following') THEN RAISE EXCEPTION 'INVALID_REPEAT'; END IF;
@@ -471,12 +483,19 @@ BEGIN
   IF v_new <= pg_catalog.now() THEN RAISE EXCEPTION 'NOT_IN_FUTURE'; END IF;
   v_delta := p_local_start - (v_lesson.scheduled_at AT TIME ZONE v_zone);
 
+  IF v_role = 'tutor' AND p_scope = 'following' AND v_lesson.series_id IS NOT NULL THEN
+    SELECT pg_catalog.count(*) INTO v_skipped FROM public.live_classes lesson
+    WHERE lesson.school_id = p_school_id AND lesson.series_id = v_lesson.series_id AND lesson.status = 'scheduled'
+      AND lesson.occurrence_date > v_lesson.occurrence_date AND lesson.tutor_id IS DISTINCT FROM p_actor_id;
+  END IF;
+
   FOR v_row IN
     SELECT * FROM public.live_classes lesson
     WHERE lesson.school_id = p_school_id
       AND (lesson.id = p_lesson_id
            OR (p_scope = 'following' AND v_lesson.series_id IS NOT NULL AND lesson.series_id = v_lesson.series_id
-               AND lesson.status = 'scheduled' AND lesson.occurrence_date > v_lesson.occurrence_date))
+               AND lesson.status = 'scheduled' AND lesson.occurrence_date > v_lesson.occurrence_date
+               AND (v_role = 'admin' OR lesson.tutor_id IS NOT DISTINCT FROM p_actor_id)))
     ORDER BY lesson.scheduled_at
     FOR UPDATE
   LOOP
@@ -498,7 +517,22 @@ BEGIN
     v_ids := v_ids || v_row.id;
   END LOOP;
 
-  RETURN pg_catalog.jsonb_build_object('lesson_ids', v_ids, 'timezone', v_zone);
+  -- The series rule follows a "following" move, so what it says is what the lessons now do.
+  -- Not when another tutor's lessons were left behind: the rule would then fit only some of them.
+  IF p_scope = 'following' AND v_lesson.series_id IS NOT NULL AND v_skipped = 0 THEN
+    v_shift := p_local_start::date - (v_lesson.scheduled_at AT TIME ZONE v_zone)::date;
+    UPDATE public.lesson_series series
+    SET start_time = p_local_start::time,
+        timezone = v_zone,
+        duration_minutes = COALESCE(p_duration_minutes, series.duration_minutes),
+        weekdays = ARRAY(
+          SELECT DISTINCT (((day - 1 + v_shift) % 7 + 7) % 7 + 1)::smallint AS moved
+          FROM pg_catalog.unnest(series.weekdays) AS day ORDER BY moved
+        )
+    WHERE series.id = v_lesson.series_id AND series.school_id = p_school_id;
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object('lesson_ids', v_ids, 'timezone', v_zone, 'skipped', v_skipped);
 END;
 $$;
 
@@ -556,6 +590,8 @@ END;
 $$;
 
 -- Cancels this lesson, or this lesson and the later ones of its series (p_scope 'this' or 'following').
+-- A tutor cancels only their own later lessons; the later lessons of another tutor stay and are
+-- counted in "skipped" (a lesson that has ended or is not scheduled is not counted). An admin cancels them all.
 CREATE OR REPLACE FUNCTION public.cancel_lessons(p_school_id uuid, p_actor_id uuid, p_lesson_id uuid, p_scope text, p_reason text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -566,6 +602,7 @@ DECLARE
   v_role text := public.lesson_actor_role(p_school_id, p_actor_id);
   v_lesson public.live_classes%ROWTYPE;
   v_result jsonb;
+  v_skipped integer := 0;
 BEGIN
   IF v_role IS NULL THEN RAISE EXCEPTION 'NOT_ALLOWED'; END IF;
   IF p_scope NOT IN ('this', 'following') THEN RAISE EXCEPTION 'INVALID_REPEAT'; END IF;
@@ -578,6 +615,13 @@ BEGIN
     RAISE EXCEPTION 'LESSON_NOT_EDITABLE';
   END IF;
 
+  IF v_role = 'tutor' AND p_scope = 'following' AND v_lesson.series_id IS NOT NULL THEN
+    SELECT pg_catalog.count(*) INTO v_skipped FROM public.live_classes lesson
+    WHERE lesson.school_id = p_school_id AND lesson.series_id = v_lesson.series_id AND lesson.status = 'scheduled'
+      AND lesson.occurrence_date > v_lesson.occurrence_date AND lesson.tutor_id IS DISTINCT FROM p_actor_id
+      AND lesson.scheduled_at + lesson.duration_minutes * interval '1 minute' > pg_catalog.now();
+  END IF;
+
   v_result := public.cancel_lessons_by_ids(
     p_school_id, p_actor_id,
     ARRAY(
@@ -585,11 +629,12 @@ BEGIN
       WHERE lesson.school_id = p_school_id
         AND (lesson.id = p_lesson_id
              OR (p_scope = 'following' AND v_lesson.series_id IS NOT NULL AND lesson.series_id = v_lesson.series_id
-                 AND lesson.occurrence_date > v_lesson.occurrence_date))
+                 AND lesson.occurrence_date > v_lesson.occurrence_date
+                 AND (v_role = 'admin' OR lesson.tutor_id IS NOT DISTINCT FROM p_actor_id)))
     ),
     p_reason
   );
-  RETURN v_result;
+  RETURN v_result || pg_catalog.jsonb_build_object('skipped', v_skipped);
 END;
 $$;
 
@@ -654,8 +699,11 @@ $$;
 -- Students, tutor, notes
 -- ---------------------------------------------------------------------------
 
--- The students of one lesson that has not started. They must be students of its course.
--- A student who is taken off keeps their row with removed_at set; adding them again clears it.
+-- The students of one scheduled lesson. That includes a lesson that was never held (scheduled, its end
+-- passed), the same as reschedule, so it can be put right before it is moved. A live, completed or
+-- cancelled lesson is refused. They must be students of its course. A student who is taken off keeps
+-- their row with removed_at set; adding them again clears it. An older lesson (students_managed false)
+-- becomes a managed one here: the list given is then the lesson's students.
 CREATE OR REPLACE FUNCTION public.set_lesson_students(p_school_id uuid, p_actor_id uuid, p_lesson_id uuid, p_student_ids uuid[])
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -684,6 +732,7 @@ BEGIN
   UPDATE public.lesson_students SET removed_at = pg_catalog.now()
   WHERE lesson_id = p_lesson_id AND school_id = p_school_id AND removed_at IS NULL AND NOT (student_id = ANY (v_students));
   GET DIAGNOSTICS v_removed = ROW_COUNT;
+  UPDATE public.live_classes SET students_managed = true WHERE id = p_lesson_id AND NOT students_managed;
 
   WITH put AS (
     INSERT INTO public.lesson_students (school_id, lesson_id, student_id, added_by)
@@ -766,6 +815,8 @@ $$;
 -- Removes a student from this account's lessons. The student erase updates the profile instead of
 -- deleting it, so no foreign key cascade runs and these rows need this call (api settings.ts calls it
 -- next to erase_student_course_data). Idempotent; the same person in another account is left alone.
+-- A lesson left with no student rows stays a managed lesson (students_managed is not touched), so it
+-- does not fall back to the whole course.
 CREATE OR REPLACE FUNCTION public.erase_student_lesson_data(p_school_id uuid, p_student_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql

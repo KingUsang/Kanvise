@@ -12,7 +12,7 @@ import {
 import { wallLocal } from '@/lib/lessons-format'
 import { toast } from '@/lib/toast'
 import { withSearchParams } from '@/lib/use-url-state'
-import { CancelLessonDialog, movedToastText, RescheduleDialog } from './lesson-dialogs'
+import { CancelLessonDialog, movedToastText, RescheduleDialog, skippedText } from './lesson-dialogs'
 import { LessonPageView, parseLessonTab, type LessonPageState, type LessonTabId } from './lesson-page-view'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from './lesson-people-dialogs'
 
@@ -109,7 +109,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
             lesson={lesson}
             viewerId={viewerId}
             onClose={() => setRescheduling(false)}
-            onMoved={(next, scope) => {
+            onMoved={(next, scope, skipped) => {
               const before = { local: wallLocal(lesson.scheduled_at, lesson.timezone), minutes: lesson.duration_minutes }
               setLesson(next)
               if (scope === 'this') {
@@ -121,7 +121,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
                       .catch(() => toast.info("We couldn't undo that. The lesson stays at its new time."))
                   },
                 })
-              } else toast.success(movedToastText(next, scope))
+              } else toast.success(movedToastText(next, scope, skipped))
             }}
           />
           <CancelLessonDialog
@@ -131,7 +131,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
             onCancelled={(result, scope) => {
               setLesson(null)
               toast.undo({
-                text: scope === 'following' || result.lesson_ids.length > 1 ? `${result.lesson_ids.length} lessons cancelled.` : 'Lesson cancelled.',
+                text: (scope === 'following' || result.lesson_ids.length > 1 ? `${result.lesson_ids.length} lessons cancelled.` : 'Lesson cancelled.') + skippedText(result.skipped ?? 0),
                 onUndo: () => void undoCancel(result.lesson_ids),
               })
             }}

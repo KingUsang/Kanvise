@@ -95,6 +95,9 @@ async function reachLesson(c: any, id: string): Promise<{ lesson: LessonRow } | 
   return { lesson }
 }
 
+/** Added to the result of "this and following" when a tutor's later lessons of another tutor were left alone. */
+const skippedNote = (skipped: number) => (skipped > 0 ? `. ${skipped} later ${skipped === 1 ? 'lesson belongs' : 'lessons belong'} to another tutor and ${skipped === 1 ? 'was left as it is' : 'were left as they are'}.` : '')
+
 const sampleBlocked = (c: any) => c.json({ error: 'This is a sample course. Create your own course to schedule lessons.', code: 'SAMPLE_COURSE' }, 409)
 
 // ---------------------------------------------------------------------------
@@ -133,14 +136,25 @@ async function loadScopedRows(c: any, filters: RowFilters): Promise<{ rows: Less
     }
     if (!studentLessonIds.length) return { rows: [], truncated: false }
   }
-  let query = db.from('live_classes').select(LESSON_COLUMNS).eq('school_id', account.id)
-  if (!isAdminOf(c)) query = query.eq('tutor_id', userOf(c).id)
-  else if (filters.tutorId) query = query.eq('tutor_id', filters.tutorId)
-  if (filters.courseId) query = query.eq('course_id', filters.courseId)
-  if (filters.from) query = query.gte('scheduled_at', filters.from.toISOString())
-  if (filters.to) query = query.lte('scheduled_at', filters.to.toISOString())
-  if (studentLessonIds) query = query.in('id', studentLessonIds.slice(0, 1000))
-  const rows = (rethrow(await query.order('scheduled_at', { ascending: false }).order('id', { ascending: false }).limit(filters.limit + 1)) as LessonRow[] | null) || []
+  const build = (ids?: string[]) => {
+    let query = db.from('live_classes').select(LESSON_COLUMNS).eq('school_id', account.id)
+    if (!isAdminOf(c)) query = query.eq('tutor_id', userOf(c).id)
+    else if (filters.tutorId) query = query.eq('tutor_id', filters.tutorId)
+    if (filters.courseId) query = query.eq('course_id', filters.courseId)
+    if (filters.from) query = query.gte('scheduled_at', filters.from.toISOString())
+    if (filters.to) query = query.lte('scheduled_at', filters.to.toISOString())
+    if (ids) query = query.in('id', ids)
+    return query.order('scheduled_at', { ascending: false }).order('id', { ascending: false }).limit(filters.limit + 1)
+  }
+  let rows: LessonRow[]
+  if (studentLessonIds) {
+    // The ids go in groups of 100 so the request stays well under URL limits; the groups are merged and sorted again.
+    rows = []
+    for (const part of chunks(studentLessonIds)) rows.push(...((rethrow(await build(part)) as LessonRow[] | null) || []))
+    rows.sort((a, b) => b.scheduled_at.localeCompare(a.scheduled_at) || b.id.localeCompare(a.id))
+  } else {
+    rows = (rethrow(await build()) as LessonRow[] | null) || []
+  }
   return { rows: rows.slice(0, filters.limit), truncated: rows.length > filters.limit }
 }
 
@@ -437,10 +451,13 @@ lessonHubRouter.post('/clashes', staff, async (c) => {
     })
     if (occurrences.error) return answer(c, occurrences.error, 'check for clashes')
     const starts = ((occurrences.data || []) as Array<{ scheduled_at: string }>).map((row) => row.scheduled_at)
+    // Only students of this course count. An id from elsewhere in the account is dropped, so a tutor
+    // cannot learn about a student they could not put on this lesson.
+    const onCourse = new Set(((await loadCoursePeople(account.id, [course.id])).students.get(course.id) || []).filter((student) => student.state === 'enrolled').map((student) => student.id))
     const found = await db.rpc('lesson_clashes', {
       p_school_id: account.id,
       p_tutor_id: tutorId,
-      p_student_ids: [...new Set(input.student_ids)],
+      p_student_ids: [...new Set(input.student_ids)].filter((id) => onCourse.has(id)),
       p_starts: starts,
       p_duration_minutes: input.duration_minutes,
       p_exclude_lesson_ids: input.exclude_lesson_id ? [input.exclude_lesson_id] : [],
@@ -731,7 +748,8 @@ lessonHubRouter.post('/:id/reschedule', staff, async (c) => {
     if (error) return answer(c, error, 'move the lesson')
     const fresh = await loadLessonById(account.id, found.lesson.id)
     const ids = ((data as any)?.lesson_ids || []) as string[]
-    return c.json({ data: { lesson_ids: ids, lesson: fresh ? await lessonDetail(c, fresh) : null }, message: ids.length === 1 ? 'Lesson moved' : `${ids.length} lessons moved` })
+    const skipped = Number((data as any)?.skipped) || 0
+    return c.json({ data: { lesson_ids: ids, skipped, lesson: fresh ? await lessonDetail(c, fresh) : null }, message: (ids.length === 1 ? 'Lesson moved' : `${ids.length} lessons moved`) + skippedNote(skipped) })
   } catch (error) {
     return failed(c, error, 'move the lesson')
   }
@@ -744,10 +762,10 @@ const cancelBodySchema = z.object({
 
 // POST /lesson-hub/:id/cancel (LP-04). Students get the cancellation notice five minutes later, so Undo can stop it.
 lessonHubRouter.post('/:id/cancel', staff, async (c) => {
-  const raw = await c.req.text()
-  const parsed = cancelBodySchema.safeParse(raw ? JSON.parse(raw.trim() || '{}') : {})
-  if (!parsed.success) return invalid(c, String(parsed.error.issues[0]?.path[0] ?? 'reason'), 'Keep the reason under 500 characters.')
   try {
+    const raw = await c.req.text()
+    const parsed = cancelBodySchema.safeParse(raw ? JSON.parse(raw.trim() || '{}') : {})
+    if (!parsed.success) return invalid(c, String(parsed.error.issues[0]?.path[0] ?? 'reason'), 'Keep the reason under 500 characters.')
     const found = await reachLesson(c, c.req.param('id') as string)
     if ('error' in found) return found.error
     const account = accountOf(c)
@@ -756,9 +774,10 @@ lessonHubRouter.post('/:id/cancel', staff, async (c) => {
     })
     if (error) return answer(c, error, 'cancel the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
+    const skipped = Number((data as any)?.skipped) || 0
     return c.json({
-      data: { lesson_ids: ids, cancelled_at: (data as any)?.cancelled_at ?? null, undo_seconds: UNDO_WINDOW_MS / 1000 },
-      message: ids.length === 1 ? 'Lesson cancelled' : `${ids.length} lessons cancelled`,
+      data: { lesson_ids: ids, cancelled_at: (data as any)?.cancelled_at ?? null, undo_seconds: UNDO_WINDOW_MS / 1000, skipped },
+      message: (ids.length === 1 ? 'Lesson cancelled' : `${ids.length} lessons cancelled`) + skippedNote(skipped),
     })
   } catch (error) {
     if (error instanceof SyntaxError) return invalid(c, 'body', 'Check the request and try again.')

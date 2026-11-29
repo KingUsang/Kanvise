@@ -1696,6 +1696,7 @@ isOneToOne: true
           start_requested_at: string | null
           started_at: string | null
           status: string
+          students_managed: boolean
           teaching_mode: string
           timetable_slot_id: string | null
           timezone: string | null
@@ -1736,6 +1737,7 @@ isOneToOne: true
           start_requested_at?: string | null
           started_at?: string | null
           status?: string
+          students_managed?: boolean
           teaching_mode?: string
           timetable_slot_id?: string | null
           timezone?: string | null
@@ -1776,6 +1778,7 @@ isOneToOne: true
           start_requested_at?: string | null
           started_at?: string | null
           status?: string
+          students_managed?: boolean
           teaching_mode?: string
           timetable_slot_id?: string | null
           timezone?: string | null

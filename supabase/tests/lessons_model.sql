@@ -2,7 +2,7 @@
 -- Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(104);
+SELECT plan(126);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000f6a01', 'Lessons A', 'lm-a', 'centre'),
@@ -322,6 +322,88 @@ SELECT is(public.erase_student_lesson_data('00000000-0000-4000-8000-0000000f6a01
 SELECT is((SELECT count(*)::int FROM public.lesson_students WHERE student_id = '00000000-0000-4000-8000-0000000f6b11'), 0, 'no row of hers is left');
 SELECT is((SELECT count(*)::int FROM public.lesson_students WHERE student_id = '00000000-0000-4000-8000-0000000f6b10'), 7, 'other students are untouched');
 SELECT is(public.erase_student_lesson_data('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b11') ->> 'lesson_students', '0', 'a second call finds nothing');
+
+-- Review round: a lesson keeps its own student list (students_managed).
+CREATE TEMP TABLE lm_sue AS
+  SELECT public.schedule_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', (SELECT id FROM lm_course WHERE k = 'c1'),
+    '00000000-0000-4000-8000-0000000f6b03', 'Sue only', NULL, 'Africa/Lagos', pg_temp.fut(50, 10), 60,
+    ARRAY['00000000-0000-4000-8000-0000000f6b11']::uuid[], NULL, NULL, NULL, NULL) AS res;
+SELECT is((SELECT students_managed FROM public.live_classes WHERE id = ((SELECT res FROM lm_sue) -> 'lesson_ids' ->> 0)::uuid), true, 'a lesson made by schedule_lessons keeps its own student list');
+SELECT is(public.erase_student_lesson_data('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b11') ->> 'lesson_students', '1', 'erasing the only student takes her off the lesson');
+SELECT results_eq($$
+  SELECT lesson.students_managed, (SELECT count(*)::int FROM public.lesson_students member WHERE member.lesson_id = lesson.id)
+  FROM public.live_classes lesson WHERE lesson.id = ((SELECT res FROM lm_sue) -> 'lesson_ids' ->> 0)::uuid
+$$, $$ VALUES (true, 0) $$, 'the lesson has no students left and is still a managed lesson, so it does not fall back to the whole course');
+SELECT is((SELECT students_managed FROM public.live_classes WHERE id = '00000000-0000-4000-8000-0000000f6f05'), false, 'a lesson made the old way is not managed');
+-- Not held (scheduled, end passed): students can still be set. A live lesson cannot.
+SELECT is(public.set_lesson_students('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', '00000000-0000-4000-8000-0000000f6f05', ARRAY['00000000-0000-4000-8000-0000000f6b10']::uuid[]),
+  '{"added": 1, "removed": 0}'::jsonb, 'a Not held lesson can have its students set');
+SELECT is((SELECT students_managed FROM public.live_classes WHERE id = '00000000-0000-4000-8000-0000000f6f05'), true, 'and then keeps its own student list');
+SELECT throws_ok($$ SELECT public.set_lesson_students('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', '00000000-0000-4000-8000-0000000f6f02', ARRAY['00000000-0000-4000-8000-0000000f6b10']::uuid[]) $$,
+  'P0001', 'LESSON_NOT_EDITABLE', 'a live lesson cannot have its students set');
+
+-- A series that two tutors share: a tutor changes only their own lessons.
+CREATE TEMP TABLE lm_two AS
+  SELECT public.schedule_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', (SELECT id FROM lm_course WHERE k = 'c1'),
+    '00000000-0000-4000-8000-0000000f6b03', 'Shared series', NULL, 'Africa/Lagos', pg_temp.fut(60, 10), 60,
+    ARRAY['00000000-0000-4000-8000-0000000f6b10']::uuid[], ARRAY[extract(isodow FROM pg_temp.fut(60, 10))::smallint], 1, 4, NULL) AS res;
+SELECT public.set_lesson_tutor('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b01',
+  ARRAY(SELECT (jsonb_array_elements_text(res -> 'lesson_ids'))::uuid FROM lm_two OFFSET 2), '00000000-0000-4000-8000-0000000f6b02');
+CREATE TEMP TABLE lm_two_before AS
+  SELECT id, scheduled_at, tutor_id FROM public.live_classes WHERE series_id = (SELECT (res ->> 'series_id')::uuid FROM lm_two);
+SELECT is((SELECT count(DISTINCT tutor_id)::int FROM lm_two_before), 2, 'the series has lessons of two tutors');
+SELECT results_eq($$
+  SELECT jsonb_array_length(r -> 'lesson_ids'), (r ->> 'skipped')::int FROM (
+    SELECT public.reschedule_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03',
+      (SELECT id FROM lm_two_before ORDER BY scheduled_at LIMIT 1), (SELECT (scheduled_at AT TIME ZONE 'Africa/Lagos') + interval '1 hour' FROM lm_two_before ORDER BY scheduled_at LIMIT 1), NULL, 'following') AS r
+  ) moved
+$$, $$ VALUES (2, 2) $$, 'a tutor moving this and following moves their own two lessons and skips the other tutor''s two');
+SELECT is((SELECT count(*)::int FROM public.live_classes lesson JOIN lm_two_before before ON before.id = lesson.id
+  WHERE before.tutor_id = '00000000-0000-4000-8000-0000000f6b02' AND lesson.scheduled_at = before.scheduled_at), 2, 'the other tutor''s lessons did not move');
+SELECT is((SELECT start_time::text FROM public.lesson_series WHERE id = (SELECT (res ->> 'series_id')::uuid FROM lm_two)), '10:00:00', 'the series rule is left alone when some lessons were skipped');
+SELECT results_eq($$
+  SELECT jsonb_array_length(r -> 'lesson_ids'), (r ->> 'skipped')::int FROM (
+    SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', (SELECT id FROM lm_two_before ORDER BY scheduled_at LIMIT 1), 'following', NULL) AS r
+  ) cancelled
+$$, $$ VALUES (2, 2) $$, 'a tutor cancelling this and following cancels their own two lessons and skips the other tutor''s two');
+SELECT is((SELECT count(*)::int FROM public.live_classes lesson JOIN lm_two_before before ON before.id = lesson.id
+  WHERE before.tutor_id = '00000000-0000-4000-8000-0000000f6b02' AND lesson.status = 'scheduled'), 2, 'the other tutor''s lessons are still scheduled');
+SELECT is(jsonb_array_length(public.reschedule_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b01',
+  (SELECT id FROM lm_two_before WHERE tutor_id = '00000000-0000-4000-8000-0000000f6b02' ORDER BY scheduled_at LIMIT 1),
+  (SELECT (scheduled_at AT TIME ZONE 'Africa/Lagos') + interval '1 hour' FROM lm_two_before WHERE tutor_id = '00000000-0000-4000-8000-0000000f6b02' ORDER BY scheduled_at LIMIT 1), NULL, 'following') -> 'lesson_ids'),
+  2, 'an admin moving this and following moves every later lesson, whoever teaches it');
+
+-- A series that crosses a clock change keeps its wall time when moved, and its rule follows.
+CREATE FUNCTION pg_temp.monday_before_clock_change() RETURNS timestamp LANGUAGE sql AS
+  $$ SELECT (make_date(extract(year FROM now())::int + 1, 3, 31) - extract(dow FROM make_date(extract(year FROM now())::int + 1, 3, 31))::int - 6 + time '09:00')::timestamp $$;
+CREATE TEMP TABLE lm_clock AS
+  SELECT public.schedule_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', (SELECT id FROM lm_course WHERE k = 'c1'),
+    '00000000-0000-4000-8000-0000000f6b03', 'Across the clocks', NULL, 'Europe/London', pg_temp.monday_before_clock_change(), 60,
+    ARRAY['00000000-0000-4000-8000-0000000f6b10']::uuid[], ARRAY[1]::smallint[], 1, 3, NULL) AS res;
+SELECT is((SELECT array_agg((scheduled_at AT TIME ZONE 'UTC')::time ORDER BY scheduled_at) FROM public.live_classes WHERE series_id = (SELECT (res ->> 'series_id')::uuid FROM lm_clock)),
+  ARRAY['09:00', '08:00', '08:00']::time[], 'the series starts in winter time and moves to summer time');
+SELECT is(jsonb_array_length(public.reschedule_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03',
+  (SELECT id FROM public.live_classes WHERE series_id = (SELECT (res ->> 'series_id')::uuid FROM lm_clock) ORDER BY scheduled_at LIMIT 1),
+  pg_temp.monday_before_clock_change() + interval '8 days 1 hour', NULL, 'following') -> 'lesson_ids'), 3, 'moving the series past the clock change by 8 days and an hour moves all three lessons');
+SELECT is((SELECT array_agg((scheduled_at AT TIME ZONE 'Europe/London')::time ORDER BY scheduled_at) FROM public.live_classes WHERE series_id = (SELECT (res ->> 'series_id')::uuid FROM lm_clock)),
+  ARRAY['10:00', '10:00', '10:00']::time[], 'all three keep the same wall time after the move');
+SELECT is((SELECT array_agg((scheduled_at AT TIME ZONE 'UTC')::time ORDER BY scheduled_at) FROM public.live_classes WHERE series_id = (SELECT (res ->> 'series_id')::uuid FROM lm_clock)),
+  ARRAY['09:00', '09:00', '09:00']::time[], 'all three are now in summer time, so 10:00 local is 09:00 UTC');
+SELECT results_eq($$ SELECT start_time::text, weekdays::text, timezone FROM public.lesson_series WHERE id = (SELECT (res ->> 'series_id')::uuid FROM lm_clock) $$,
+  $$ VALUES ('10:00:00'::text, '{2}'::text, 'Europe/London'::text) $$, 'the series rule has the new start time and weekday');
+
+-- Undo after "Cancel them and archive": the course is archived, so the lessons stay cancelled.
+CREATE TEMP TABLE lm_archive AS
+  SELECT public.schedule_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b01', (SELECT id FROM lm_course WHERE k = 'c2'),
+    '00000000-0000-4000-8000-0000000f6b04', 'Before archive', NULL, 'Africa/Lagos', pg_temp.fut(70, 10), 60,
+    ARRAY['00000000-0000-4000-8000-0000000f6b10']::uuid[], NULL, NULL, NULL, NULL) AS res;
+CREATE TEMP TABLE lm_archived AS
+  SELECT public.cancel_course_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b01', (SELECT id FROM lm_course WHERE k = 'c2'), 'Closing') AS res;
+SELECT ok((SELECT (res -> 'lesson_ids') ? ((SELECT res FROM lm_archive) -> 'lesson_ids' ->> 0) FROM lm_archived), 'the lesson was cancelled with its course');
+UPDATE public.courses SET status = 'archived', archived_at = now() WHERE id = (SELECT id FROM lm_course WHERE k = 'c2');
+SELECT throws_ok($$ SELECT public.restore_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b01', ARRAY(SELECT (jsonb_array_elements_text(res -> 'lesson_ids'))::uuid FROM lm_archived)) $$,
+  'P0001', 'UNDO_EXPIRED', 'Undo is refused once the course is archived');
+SELECT is((SELECT count(*)::int FROM public.live_classes WHERE id IN (SELECT (jsonb_array_elements_text(res -> 'lesson_ids'))::uuid FROM lm_archived) AND status = 'scheduled'), 0, 'and none of the lessons came back');
 
 SELECT * FROM finish();
 ROLLBACK;

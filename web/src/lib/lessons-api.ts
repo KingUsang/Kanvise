@@ -231,11 +231,11 @@ export async function scheduleLessons(input: NewLessonInput) {
 }
 
 export async function rescheduleLesson(id: string, input: { starts_at_local: string; duration_minutes?: number; scope: 'this' | 'following' }) {
-  return (await send<{ data: { lesson_ids: string[]; lesson: LessonDetail | null } }>(`/${enc(id)}/reschedule`, "We couldn't move the lesson. Nothing was changed. Try again.", json('POST', input))).data
+  return (await send<{ data: { lesson_ids: string[]; lesson: LessonDetail | null; skipped?: number } }>(`/${enc(id)}/reschedule`, "We couldn't move the lesson. Nothing was changed. Try again.", json('POST', input))).data
 }
 
 export async function cancelLesson(id: string, input: { scope: 'this' | 'following'; reason?: string | null }) {
-  return (await send<{ data: { lesson_ids: string[]; cancelled_at: string | null; undo_seconds: number } }>(`/${enc(id)}/cancel`, "We couldn't cancel the lesson. Nothing was changed. Try again.", json('POST', input))).data
+  return (await send<{ data: { lesson_ids: string[]; cancelled_at: string | null; undo_seconds: number; skipped?: number } }>(`/${enc(id)}/cancel`, "We couldn't cancel the lesson. Nothing was changed. Try again.", json('POST', input))).data
 }
 
 export async function restoreLessons(lessonIds: string[]) {

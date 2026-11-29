@@ -94,10 +94,10 @@ function seed(over: Record<string, any[]> = {}) {
     plan_topics: [{ id: TOPIC, school_id: A, course_id: COURSE, title: 'Quadratics', module_id: 'm1', position: 1 }],
     plan_objectives: [{ id: 'o1', school_id: A, topic_id: TOPIC, text: 'Solve by factorising', position: 1 }],
     live_classes: [
-      lesson(MINE, { scheduled_at: days(3), plan_topic_id: TOPIC, series_id: SERIES, occurrence_date: '2026-12-01' }),
-      lesson(NEXT, { title: 'Quadratics 2', scheduled_at: days(10), series_id: SERIES, occurrence_date: '2026-12-08' }),
+      lesson(MINE, { scheduled_at: days(3), plan_topic_id: TOPIC, series_id: SERIES, occurrence_date: '2026-12-01', students_managed: true }),
+      lesson(NEXT, { title: 'Quadratics 2', scheduled_at: days(10), series_id: SERIES, occurrence_date: '2026-12-08', students_managed: true }),
       lesson(THEIRS, { course_id: COURSE_2, tutor_id: TUTOR_2, title: 'Cells', scheduled_at: days(4) }),
-      lesson(HELD, { title: 'Never held', scheduled_at: days(-2) }),
+      lesson(HELD, { title: 'Never held', scheduled_at: days(-2), students_managed: true }),
       lesson(SUMMARY, { title: 'Ended', scheduled_at: days(-3), status: 'completed' }),
       lesson(DONE, { title: 'Summarised', scheduled_at: days(-4), status: 'completed' }),
       lesson(CANCELLED, { title: 'Called off', scheduled_at: days(5), status: 'cancelled', cancelled_at: new Date(Date.now() - 60_000).toISOString() }),
@@ -207,6 +207,31 @@ describe('lesson list (LL-01)', () => {
     expect((await request('/?q=casey')).body.data.map((row: any) => row.id).sort()).toEqual([MINE, NEXT, SUMMARY, DONE, CANCELLED].sort())
   })
 
+  it('lists nobody on a lesson whose students were all erased, and does not fall back to the course', async () => {
+    const ERASED = '20000000-0000-4000-8000-000000000099'
+    mocks.db.rows('live_classes').push(lesson(ERASED, { title: 'Everyone erased', scheduled_at: days(6), students_managed: true }))
+    const { body } = await request('/?q=erased')
+    expect(body.data.map((row: any) => row.id)).toEqual([ERASED])
+    expect(body.data[0].students).toEqual({ count: 0, items: [] })
+    expect((await request('/?q=casey')).body.data.map((row: any) => row.id)).not.toContain(ERASED)
+  })
+
+  it('finds the lessons of a student who is on more than 100 lessons', async () => {
+    const extra = Array.from({ length: 250 }, (_, index) => `50000000-0000-4000-8000-${String(index).padStart(12, '0')}`)
+    for (const [index, id] of extra.entries()) {
+      mocks.db.rows('live_classes').push(lesson(id, { title: `Extra ${index}`, scheduled_at: days(20 + index), students_managed: true }))
+      mocks.db.rows('lesson_students').push({ school_id: A, lesson_id: id, student_id: ALEX, removed_at: null })
+    }
+    const { status, body } = await request(`/?student_id=${ALEX}&tab=all`)
+    expect(status).toBe(200)
+    expect(body.counts.all).toBe(252)
+    const seen: string[] = []
+    for (let page = 1; page <= body.pagination.page_count; page += 1) seen.push(...(await request(`/?student_id=${ALEX}&tab=all&page=${page}`)).body.data.map((row: any) => row.id))
+    expect(seen).toContain(extra[0])
+    expect(seen).toContain(extra[249])
+    expect(seen).toContain(MINE)
+  })
+
   it('names the course, tutor and up to three students, and counts the rest', async () => {
     const { body } = await request('/')
     const mine = body.data.find((row: any) => row.id === MINE)
@@ -302,6 +327,18 @@ describe('clash check (LW-2)', () => {
     expect(status).toBe(200)
     expect(mocks.db.rpcCalls[1]).toMatchObject({ name: 'lesson_clashes', args: { p_school_id: A, p_tutor_id: TUTOR, p_student_ids: [ALEX], p_duration_minutes: 60 } })
     expect(body.data.clashes).toEqual([expect.objectContaining({ kind: 'tutor', title: 'Quadratics', course_name: 'Algebra 1', ends_at: '2031-03-04T10:30:00.000Z' })])
+  })
+
+  it('leaves out a student who is not on the course', async () => {
+    handlers([])
+    as('tutor', TUTOR)
+    const stranger = '00000000-0000-4000-8000-0000000000aa'
+    await request('/clashes', { method: 'POST', body: { ...clashBody, student_ids: [ALEX, stranger] } })
+    expect(mocks.db.rpcCalls[1].args.p_student_ids).toEqual([ALEX])
+    as('admin')
+    mocks.db.rpcCalls.length = 0
+    await request('/clashes', { method: 'POST', body: { ...clashBody, student_ids: [stranger] } })
+    expect(mocks.db.rpcCalls[1].args.p_student_ids).toEqual([])
   })
 
   it('a tutor schedules for themselves, whoever the body names', async () => {
@@ -475,6 +512,25 @@ describe('changing a lesson', () => {
     expect(status).toBe(200)
     expect(body.message).toBe('Lesson moved')
     expect(mocks.db.rpcCalls[0]).toMatchObject({ name: 'reschedule_lessons', args: { p_school_id: A, p_actor_id: ADMIN, p_lesson_id: MINE, p_local_start: '2031-03-05T11:00', p_duration_minutes: 90, p_scope: 'following' } })
+  })
+
+  it('says how many later lessons of another tutor a move or a cancel left alone', async () => {
+    ok('reschedule_lessons', { lesson_ids: [MINE], skipped: 2 })
+    const moved = await request(`/${MINE}/reschedule`, { method: 'POST', body: { starts_at_local: '2031-03-05T11:00', scope: 'following' } })
+    expect(moved.body.data.skipped).toBe(2)
+    expect(moved.body.message).toBe('Lesson moved. 2 later lessons belong to another tutor and were left as they are.')
+    ok('cancel_lessons', { lesson_ids: [MINE], cancelled_at: '2026-12-01T10:00:00Z', skipped: 1 })
+    const cancelled = await request(`/${MINE}/cancel`, { method: 'POST', body: { scope: 'following' } })
+    expect(cancelled.body.data.skipped).toBe(1)
+    expect(cancelled.body.message).toBe('Lesson cancelled. 1 later lesson belongs to another tutor and was left as it is.')
+  })
+
+  it('answers 400, not 500, for a cancel body that is not JSON', async () => {
+    ok('cancel_lessons')
+    const response = await lessonHubRouter.request(`/${MINE}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{oops' })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'VALIDATION_ERROR', details: { field: 'body' } })
+    expect(mocks.db.rpcCalls).toHaveLength(0)
   })
 
   it('does not call the database for a lesson the tutor does not own', async () => {

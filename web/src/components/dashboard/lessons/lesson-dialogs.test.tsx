@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({ online: true }))
 vi.mock('@/lib/offline/use-online', () => ({ useOnline: () => mocks.online }))
 
 import { fixtureCourse, fixtureDetail } from './lesson-fixtures'
-import { CancelLessonDialog, movedToastText, RescheduleDialog } from './lesson-dialogs'
+import { CancelLessonDialog, movedToastText, RescheduleDialog, skippedText } from './lesson-dialogs'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from './lesson-people-dialogs'
 
 afterEach(cleanup)
@@ -116,6 +116,9 @@ describe('Reschedule lesson (LP-03)', () => {
     expect(movedToastText(fixtureDetail({ scheduled_at: '2037-03-03T09:00:00.000Z' }), 'this')).toBe('Lesson moved to Tue 3 Mar, 10:00 AM.')
     expect(movedToastText(null, 'this')).toBe('Lessons moved.')
     expect(movedToastText(fixtureDetail(), 'following')).toBe('Lessons moved.')
+    expect(movedToastText(fixtureDetail(), 'following', 2)).toBe('Lessons moved. 2 later lessons belong to another tutor and were left as they are.')
+    expect(skippedText(0)).toBe('')
+    expect(skippedText(1)).toBe(' 1 later lesson belongs to another tutor and was left as it is.')
   })
 })
 

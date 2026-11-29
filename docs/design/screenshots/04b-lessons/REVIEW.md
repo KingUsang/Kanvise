@@ -6,20 +6,44 @@ Branch `redesign/04b-lessons` (local only, from origin/staging 064e4e4). Screens
 
 Join classroom and join links stay hidden until step 5. With step 4 alone, a tutor can schedule, move and cancel lessons but cannot open the classroom from the new pages, a student without an account has no way in, and no scheduled or rescheduled email goes out. Ended lessons stay on **Awaiting summary** because Write summary is step 6. Merge to staging is fine. Do not turn this on for real lessons until step 5 ships. The old pages (`/dashboard/classes`, `/dashboard/schedule/[id]`) still reach the classroom by URL.
 
-## Verification (exact results)
+## Verification (exact results, after the review round)
 
 | Check | Result | Log (`final/`) |
 |---|---|---|
-| web lint | exit 0, 0 errors, 223 warnings (baseline 223) | feat006-web-lint.log |
-| web type-check | pass | feat006-web-tc.log |
-| web tests | 205 files, 1910 tests passed (baseline 188 files, 1581 tests) | feat006-web-test.log |
-| api tests | 163 files, 1880 tests passed (baseline 159 files, 1789 tests) | feat006-api-test.log |
-| api build | pass | feat006-api-build.log |
-| web build (dummy `NEXT_PUBLIC_*`, no preview flag) | pass | feat006-web-build.log |
-| SQL harness (PGlite, `--all`) | 28 PASS, 0 FAIL (baseline 27); includes `lessons_model.sql` (104 assertions) | feat006-sql-harness.log |
-| libpg-query | migration and test parse, every plpgsql body ok | feat006-libpg-query.log |
+| web lint | exit 0, 0 errors, 223 warnings (baseline 223) | fixreview-web-lint.log |
+| web type-check | pass | fixreview-web-tc.log |
+| web tests | 205 files, 1910 tests passed (baseline 188 files, 1581 tests) | fixreview-web-test.log |
+| api tests | 163 files, 1886 tests passed (baseline 159 files, 1789 tests) | fixreview-api-test.log |
+| api build | pass | fixreview-api-build.log |
+| web build (dummy `NEXT_PUBLIC_*`, no preview flag) | pass | fixreview-web-build.log |
+| SQL harness (PGlite, `--all`) | 28 PASS, 0 FAIL (baseline 27); includes `lessons_model.sql` (126 assertions) | fixreview-sql-harness.log |
+| libpg-query | migration and test parse, every plpgsql body ok | fixreview-libpg-query.log |
+
+The run before the review round is in `feat006-*.log`.
 
 CI is the first run on real Postgres 15. The SQL tests are CI only, run here on PGlite.
+
+## Review round (semantic review fixes)
+
+A semantic review of the 4b code found nine defects. All are fixed on this branch in one added commit. Each has a test that fails when its fix is taken out (checked by reverting fixes in the migration one at a time and rerunning the SQL harness).
+
+| # | Defect | Fix |
+|---|---|---|
+| 1 | Erasing a lesson's only student made it an "older lesson" visible to the whole course | New `live_classes.students_managed` (default false, so existing rows stay older lessons). `schedule_lessons` and `set_lesson_students` set it. `lessons.ts`, `student-lessons.ts` and `dashboard-lessons.ts` read the flag, not "no rows". The migration is edited in place (unmerged, unapplied) and its rollback header drops the column |
+| 2 | "This and following" cancel and move crossed tutors | A tutor changes only their own later lessons. The others are left alone and counted. `cancel_lessons` and `reschedule_lessons` return `skipped`, the API passes it on, and the toast and message say how many were left. Admins still change all |
+| 3 | Cancel returned 500 on a malformed JSON body | The parse is inside the `try`. It now answers 400 `VALIDATION_ERROR` (field `body`). Test with `{oops` |
+| 4 | Deviation rows said resolved while old code remained | DEV-LVC-014 reopened (the old composer is still reachable from `/dashboard/classes/[id]`). DEV-LVC-017 and 018 say partly addressed: the old `ClassesWorkspace` is no longer routed but its file remains. DEV-LVC-015 says its old tabs live in that unrouted component. No rows added |
+| 5 | `set_lesson_students` comment said "not started" | Not held lessons stay editable, like Reschedule. The comment now says so. A live, completed or cancelled lesson is still refused. Test added |
+| 6 | `/clashes` accepted any student id | Ids are intersected with the enrolled students of the course the caller reached |
+| 7 | Student filter sent up to 1000 ids in one `.in()` | Ids go in groups of 100 and the groups are merged and sorted. The 1000 id cap is gone (the lookup still stops at 5000 lessons). Test with 250 lessons |
+| 8 | Series rule stale after a "following" move | `reschedule_lessons` updates `lesson_series` (start time, zone, length, weekdays shifted by the day change) when no lesson was skipped |
+| 9 | Tests would not catch 1 and 2 | `lessons_model.sql` grows from 104 to 126 assertions: erased only student, two tutor series cancel and move, a move across a London clock change, Not held `set_lesson_students`, Undo after Cancel them and archive |
+
+Notes:
+- `set_lesson_students` also sets `students_managed`, which the review did not list. Without it, setting the students of an older lesson would leave it reading as "whole course".
+- The series rule is not changed when a tutor's move skipped lessons, because the rule would then fit only some of them. A "following" move from the middle of a series rewrites the rule for the whole series while earlier lessons keep their old time. Nothing reads the rule yet (I32).
+- The clock change test uses next March, worked out from `now()`, so it does not go stale. It moves the series 8 days and an hour so that a UTC based shift would fail.
+- Revert check: taking out the schedule flag, the set students flag, either tutor filter, the series update, the Not held guard, the Undo course check or the wall clock shift each makes the harness fail.
 
 ## Checks run in this review
 
@@ -38,7 +62,7 @@ CI is the first run on real Postgres 15. The SQL tests are CI only, run here on 
 | 02 setup row text "your student gets their join link" | "so your student can see it" | The join link is hidden. Spec 02 line 260 not edited (read only) |
 | DM-06 store the seven statuses | The eight stored statuses stay. The new words are worked out when read. Nothing marks Not held, so it shows when a scheduled lesson's end has passed | Classroom and jobs depend on the stored values. Stored in step 5 |
 | DM-06 recurrence and zone on the lesson, series rule table | New `lesson_series` table, `live_classes.timezone`, `series_id` | `class_timetable_slots` needs a published slot and a unique index per weekday and time |
-| 05 lesson students | New `lesson_students`. Older lessons have no rows and fall back to the course's students for display (I5) | A backfill would guess |
+| 05 lesson students | New `lesson_students`. Older lessons (`students_managed` false) have no rows and fall back to the course's students for display (I5) | A backfill would guess |
 | 05 LW-3 student time zone rows, daylight saving notice | Not built (I8) | Options carry no student zone |
 | 05 LP-01 Duplicate, LP-02 Mark as cancelled, two date-time pickers | Not built (I9, I10, I11) | Size |
 | 05 LP-01 tabs Summary, Session, Share, Homework card, Write summary, Kavi | Hidden | Steps 5, 6, 10 and homework |
@@ -77,7 +101,7 @@ Roll the code back first (deploy the previous API and web), then the database. E
 
 | Migration | Rollback |
 |---|---|
-| `20261209090000_lessons_model.sql` | Drop the 13 functions listed in the header (`schedule_lessons`, `reschedule_lessons`, `cancel_lessons`, `cancel_lessons_by_ids`, `cancel_course_lessons`, `restore_lessons`, `set_lesson_students`, `set_lesson_tutor`, `save_lesson_notes`, `erase_student_lesson_data`, `lesson_clashes`, `lesson_occurrences`, `lesson_actor_role`). Drop `lesson_notes`, `lesson_activity`, `lesson_students`, `lesson_series`, and the added `live_classes` columns. Put the old overlap rule back (cancel or move overlapping lessons first or it fails). Export `lesson_students` and `lesson_notes` first, because lessons made with them lose their students and notes |
+| `20261209090000_lessons_model.sql` | Drop the 13 functions listed in the header (`schedule_lessons`, `reschedule_lessons`, `cancel_lessons`, `cancel_lessons_by_ids`, `cancel_course_lessons`, `restore_lessons`, `set_lesson_students`, `set_lesson_tutor`, `save_lesson_notes`, `erase_student_lesson_data`, `lesson_clashes`, `lesson_occurrences`, `lesson_actor_role`). Drop `lesson_notes`, `lesson_activity`, `lesson_students`, `lesson_series`, and the added `live_classes` columns (including `students_managed`). Put the old overlap rule back (cancel or move overlapping lessons first or it fails). Export `lesson_students` and `lesson_notes` first, because lessons made with them lose their students and notes |
 
 Only one migration shipped (the optional second one was not needed).
 
@@ -87,4 +111,4 @@ Only one migration shipped (the optional second one was not needed).
 2. **Emails before step 5.** Only the cancellation notice goes out. Accept, or hold lessons back from students until step 5?
 3. **Setup row wording.** Spec 02 line 260 says the student gets their join link. Update the spec, or keep the row as now until step 5?
 4. **Calendar.** Keep the month only view for now, or schedule Week and Day (CAL-02, CAL-03) into a later step?
-5. **Issues.** Which of I1 to I31 in `pr-summary.md` should I apply?
+5. **Issues.** Which of I1 to I32 in `pr-summary.md` should I apply?

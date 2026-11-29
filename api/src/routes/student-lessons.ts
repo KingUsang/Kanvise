@@ -37,8 +37,9 @@ type Mine = { account: { id: string; name: string }; rows: LessonRow[] }
 /**
  * The student's lessons in each account they are an active student of. A lesson
  * made by the lesson commands is theirs when they have a row on it that was not
- * removed. An older lesson has no student rows and belongs to every student of
- * its course (design D6).
+ * removed. An older lesson (students_managed false) belongs to every student of
+ * its course (design D6). The flag, not the absence of rows, tells them apart,
+ * so a lesson whose students were all erased is not shown to the course.
  */
 async function loadMine(studentId: string, accountId?: string): Promise<Mine[]> {
   const memberships = (rethrow(await db.from('account_memberships').select('school_id')
@@ -57,15 +58,9 @@ async function loadMine(studentId: string, accountId?: string): Promise<Mine[]> 
     const courseIds = await loadStudentCourseIds(studentId, school.id)
     for (const part of chunks(courseIds)) {
       const older = (rethrow(await db.from('live_classes').select(LESSON_COLUMNS)
-        .eq('school_id', school.id).in('course_id', part).order('scheduled_at', { ascending: false }).limit(MAX_LESSONS)) as LessonRow[] | null) || []
+        .eq('school_id', school.id).eq('students_managed', false).in('course_id', part).order('scheduled_at', { ascending: false }).limit(MAX_LESSONS)) as LessonRow[] | null) || []
       const known = new Set(rows.map((row) => row.id))
-      const candidates = older.filter((row) => !known.has(row.id))
-      if (!candidates.length) continue
-      const managed = new Set<string>()
-      for (const ids of chunks(candidates.map((row) => row.id))) {
-        for (const row of (rethrow(await db.from('lesson_students').select('lesson_id').eq('school_id', school.id).in('lesson_id', ids)) as Array<{ lesson_id: string }> | null) || []) managed.add(row.lesson_id)
-      }
-      rows.push(...candidates.filter((row) => !managed.has(row.id)))
+      rows.push(...older.filter((row) => !row.students_managed && !known.has(row.id)))
     }
     if (rows.length) out.push({ account: school, rows })
   }

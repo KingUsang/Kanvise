@@ -14,7 +14,7 @@ import { loadClassroomOpensMinutes } from './account-settings'
 const db = supabase as any
 
 export const LESSON_COLUMNS =
-  'id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, timezone, plan_topic_id, series_id, occurrence_date, cancelled_at, started_at, ended_at, created_at, access_mode'
+  'id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, timezone, plan_topic_id, series_id, occurrence_date, cancelled_at, started_at, ended_at, created_at, access_mode, students_managed'
 
 export type LessonRow = {
   id: string
@@ -34,6 +34,7 @@ export type LessonRow = {
   ended_at: string | null
   created_at: string
   access_mode: string
+  students_managed: boolean
 }
 
 export type PersonOut = { id: string; first_name: string; last_name: string }
@@ -68,9 +69,10 @@ async function loadCourses(accountId: string, ids: string[]) {
 }
 
 /**
- * The students of each lesson. A lesson made by the lesson commands has its own
- * rows. An older lesson has none, so it falls back to the enrolled students of
- * its course (design D6). A person who was taken off a lesson is not returned.
+ * The students of each lesson. A lesson made by the lesson commands
+ * (students_managed) has its own rows, even when none are left. An older lesson
+ * has none, so it falls back to the enrolled students of its course (design
+ * D6). A person who was taken off a lesson is not returned.
  */
 async function loadLessonStudents(accountId: string, rows: LessonRow[]) {
   const out = new Map<string, PersonCard[]>()
@@ -82,13 +84,13 @@ async function loadLessonStudents(accountId: string, rows: LessonRow[]) {
       rowsByLesson.set(row.lesson_id, [...(rowsByLesson.get(row.lesson_id) || []), row.student_id])
     }
   }
-  const legacy = rows.filter((row) => row.course_id && !rowsByLesson.has(row.id))
+  const legacy = rows.filter((row) => row.course_id && !row.students_managed && !rowsByLesson.has(row.id))
   const people = legacy.length ? await loadCoursePeople(accountId, [...new Set(legacy.map((row) => row.course_id as string))]) : null
   const cards = await loadStudentCards(accountId, [...new Set([...rowsByLesson.values()].flat())])
   for (const row of rows) {
     const list = rowsByLesson.get(row.id)
     if (list) out.set(row.id, list.flatMap((id) => (cards.has(id) ? [cards.get(id) as PersonCard] : [])))
-    else if (people && row.course_id) out.set(row.id, (people.students.get(row.course_id) || []).filter((student) => student.state === 'enrolled'))
+    else if (!row.students_managed && people && row.course_id) out.set(row.id, (people.students.get(row.course_id) || []).filter((student) => student.state === 'enrolled'))
     else out.set(row.id, [])
   }
   for (const list of out.values()) list.sort((a, b) => `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`) || a.id.localeCompare(b.id))
