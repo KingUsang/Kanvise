@@ -5,6 +5,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import ClassroomLayout from './ClassroomLayout'
+import ReportConcern from './ReportConcern'
+import StudentBar from './StudentBar'
+import { useOnline } from '@/lib/offline/use-online'
 import { buildPlugNmeetConfig } from './plugnmeet-config'
 
 type Props = {
@@ -18,6 +21,30 @@ type Props = {
   shareUrl?: string
   /** The Lesson tools for a tutor or admin. Students pass nothing and see the room alone. */
   tools?: ReactNode
+  /** Students only (07 CR-04): the slim bar above the room and the Report a concern it opens. */
+  studentBar?: { recorded: boolean; adminLine: string | null; toAdmins: boolean; sendConcern: (input: { what_happened: string; send_to: 'admins' | 'support' }) => Promise<unknown> }
+  /** Where Leave class goes. Without it the person goes to their dashboard. */
+  onLeft?: () => void
+}
+
+/** CR-05: a dropped connection says so, and says when it is back. PlugNMeet reconnects the room itself. */
+function ReconnectBanner() {
+  const online = useOnline()
+  const [back, setBack] = useState(false)
+  const wasOffline = useRef(false)
+  useEffect(() => {
+    if (!online) { wasOffline.current = true; setBack(false); return }
+    if (!wasOffline.current) return
+    wasOffline.current = false
+    setBack(true)
+    const timer = window.setTimeout(() => setBack(false), 3_000)
+    return () => window.clearTimeout(timer)
+  }, [online])
+  return (
+    <div role="status" className="pointer-events-none absolute inset-x-0 top-0 z-[55] flex justify-center px-3 pt-2 font-sans">
+      {!online ? <p className="rounded-lg bg-[#1b1840] px-4 py-2 text-sm font-semibold text-white shadow-lg">Reconnecting…</p> : back ? <p className="rounded-lg bg-[#1e5d3a] px-4 py-2 text-sm font-semibold text-white shadow-lg">You&apos;re back.</p> : null}
+    </div>
+  )
 }
 
 declare global {
@@ -29,13 +56,14 @@ function assetUrl(serverUrl: string, kind: 'css' | 'js', file: string) {
   return `${serverUrl.replace(/\/$/, '')}/assets/${kind}/${file.replace(/^\//, '')}`
 }
 
-export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clientFiles, classId, classTitle, isHost, shareUrl = '', tools = null }: Props) {
+export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clientFiles, classId, classTitle, isHost, shareUrl = '', tools = null, studentBar, onLeft }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
   const [issue, setIssue] = useState<string | null>(null)
   const [mounting, setMounting] = useState(true)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [copied, setCopied] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
+  const [concernOpen, setConcernOpen] = useState(false)
   const toolsOpenRef = useRef(false)
   const toolsClosedAt = useRef(0)
   const router = useRouter()
@@ -62,6 +90,7 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
 
   const leaveClass = () => {
     try { window.plugNmeet?.leave?.() } catch { /* best effort */ }
+    if (onLeft) { onLeft(); return }
     router.replace(isHost ? '/dashboard' : '/dashboard/student/classes')
   }
 
@@ -144,7 +173,12 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
   }, [clientFiles.css_files, clientFiles.js_files, joinToken, roomId, serverUrl, shareUrl])
 
   return (
-    <ClassroomLayout tools={tools} toolsOpen={toolsOpen} onToolsOpenChange={changeToolsOpen}>
+    <ClassroomLayout
+      tools={tools} toolsOpen={toolsOpen} onToolsOpenChange={changeToolsOpen}
+      bar={studentBar ? <StudentBar title={classTitle} recorded={studentBar.recorded} adminLine={studentBar.adminLine} onReportConcern={() => setConcernOpen(true)} onLeave={() => setConfirmLeave(true)} /> : null}
+    >
+      <ReconnectBanner />
+      {concernOpen && studentBar ? <ReportConcern toAdmins={studentBar.toAdmins} send={studentBar.sendConcern} onClose={() => setConcernOpen(false)} /> : null}
       {/* PlugNmeet's own CSS establishes the document and mount height, including
           its mobile safe-area behaviour. Do not wrap this in a Kanvise viewport. */}
       <div ref={rootRef} id="plugNmeet-app" data-kanvise-class-id={classId} aria-label={`${classTitle} classroom`} />
@@ -167,7 +201,7 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
         </main>
       ) : null}
       {issue ? <section className="fixed inset-x-4 top-24 z-20 mx-auto max-w-md rounded-xl bg-white p-6 text-center text-[#180d62] shadow-xl"><h1 className="text-lg font-bold">Couldn&apos;t load the classroom</h1><p className="mt-2 text-sm text-slate-600">{issue}</p><Link href={isHost ? '/dashboard' : '/dashboard/student/classes'} className="mt-5 inline-flex rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-semibold text-white">Back to classes</Link></section> : null}
-      {confirmLeave ? <Dialog labelledBy="leave-class-title" onClose={() => setConfirmLeave(false)} className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-5" panelClassName="w-full max-w-sm outline-none"><div className="w-full rounded-2xl bg-white p-6 shadow-2xl"><h1 id="leave-class-title" className="text-lg font-bold text-[#180d62]">Leave class?</h1><p className="mt-2 text-sm text-slate-600">You will leave the live classroom.</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setConfirmLeave(false)} className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-700">Stay</button><button type="button" onClick={leaveClass} className="rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-semibold text-white">Leave class</button></div></div></Dialog> : null}
+      {confirmLeave ? <Dialog labelledBy="leave-class-title" onClose={() => setConfirmLeave(false)} className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-5" panelClassName="w-full max-w-sm outline-none"><div className="w-full rounded-2xl bg-white p-6 shadow-2xl"><h1 id="leave-class-title" className="text-lg font-bold text-[#180d62]">Leave lesson?</h1><p className="mt-2 text-sm text-slate-600">You will leave the classroom. You can come back while the lesson is running.</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setConfirmLeave(false)} className="min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-slate-700">Stay</button><button type="button" onClick={leaveClass} className="min-h-11 rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-semibold text-white">Leave lesson</button></div></div></Dialog> : null}
     </ClassroomLayout>
   )
 }

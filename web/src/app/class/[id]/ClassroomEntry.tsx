@@ -1,135 +1,320 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { accountContextHeaders } from "@/lib/account-preference";
 import { accountScopedFetch } from "@/lib/authenticated-fetch";
+import { ApiRequestError } from "@/lib/api-request";
+import {
+  chooseAdminMode, closeWithoutSummary, fetchClassroomAttendance, fetchClassroomState, fetchStudentState, restartLesson, sendConcern, startLesson,
+  type LessonAttendance, type RoomToken, type StaffClassroomState, type StudentLinkState,
+} from "@/lib/classroom-api";
+import { fetchLesson, type LessonDetail } from "@/lib/lessons-api";
+import { toast } from "@/lib/toast";
+import AdminJoinDialog from "./AdminJoinDialog";
+import LessonTools from "./LessonTools";
+import { StudentLessonEnded, TutorLessonEnded, type TutorEndedView } from "./LessonEnded";
 import PlugNmeetClassroom from "./PlugNmeetClassroom";
-import LessonToolsHost from "./LessonToolsHost";
+import PreEntry, { type PreEntryLesson, type PreEntryView } from "./PreEntry";
+import StudentWaiting, { type StudentWaitingView } from "./StudentWaiting";
+import { useLessonTools, type ToolsRole } from "./useLessonTools";
 
-type ClassroomToken = {
-  provider?: "plugnmeet"; is_host: boolean; class_title: string;
-  course_name: string | null; room_id?: string; join_token?: string;
-  server_url?: string; share_url?: string | null;
-  client_files?: { css_files: string[]; js_files: string[] };
-};
-type Phase = "connecting" | "waiting_for_host" | "recovering" | "offline";
+const RETRY_MS = 4_000;
+const STUDENT_POLL_MS = 5_000;
+const ENDED_POLL_MS = 20_000;
 
-export default function ClassroomEntry({ classId, classTitle, courseName }: {
-  classId: string; classTitle: string; courseName: string | null;
-}) {
-  const [phase, setPhase] = useState<Phase>("connecting");
-  const [error, setError] = useState<string | null>(null);
-  const [ready, setReady] = useState<ClassroomToken | null>(null);
-  const [canTakeover, setCanTakeover] = useState(false);
+type Who = "unknown" | "staff" | "student";
+type Load = "loading" | "offline" | "unavailable" | "not_found" | "ready";
+
+function adminLine(admins: Array<{ name: string; mode: "lead" | "watch" }>) {
+  return admins.map((item) => (item.mode === "watch" ? `${item.name} (admin) is watching` : `${item.name} (admin) is leading`)).join(". ") || null;
+}
+
+/**
+ * The page behind /class/:id. A tutor or admin sees the pre-entry card (CR-01), an admin first chooses Lead or Watch
+ * (CR-09), a student waits for the tutor (CR-02). Then the room, with Lesson tools for staff and the slim bar for
+ * students. When the lesson ends, the ended screens (CR-07, CR-08) take over.
+ */
+export default function ClassroomEntry({ classId, classTitle }: { classId: string; classTitle: string; courseName: string | null }) {
+  const router = useRouter();
+  const [who, setWho] = useState<Who>("unknown");
+  const [load, setLoad] = useState<Load>("loading");
   const [retryKey, setRetryKey] = useState(0);
-  const requestRef = useRef<Promise<ClassroomToken | null> | null>(null);
-  const takeoverRef = useRef(false);
-  const supabaseRef = useRef(createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  ));
+  const [staff, setStaff] = useState<StaffClassroomState | null>(null);
+  const [lesson, setLesson] = useState<LessonDetail | null>(null);
+  const [student, setStudent] = useState<StudentLinkState | null>(null);
+  const [ready, setReady] = useState<RoomToken | null>(null);
+  const [busy, setBusy] = useState<"start" | "enter" | "restart" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [choiceBusy, setChoiceBusy] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [endedView, setEndedView] = useState<TutorEndedView>({ kind: "loading" });
+  const [waitingConnect, setWaitingConnect] = useState(false);
+  const supabaseRef = useRef(createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!));
+  const requestRef = useRef<Promise<RoomToken | null> | null>(null);
+  const autoEntered = useRef(false);
 
-  const enter = useCallback(async (signal: AbortSignal) => {
+  const mode = staff?.admin_mode ?? null;
+  const role: ToolsRole = staff?.viewer === "admin" ? (mode === "watch" ? "watch" : "lead") : "tutor";
+
+  // ── Asking for the room token. One request at a time. ─────────────────────
+  const requestToken = useCallback((takeover: boolean, signal?: AbortSignal) => {
     if (requestRef.current) return requestRef.current;
     const request = (async () => {
-      if (!navigator.onLine) { setPhase("offline"); return null; }
       const { data: { session } } = await supabaseRef.current.auth.getSession();
       if (!session) throw new Error("Your session has expired. Sign in again to continue.");
-      const takeover = takeoverRef.current ? "?takeover=1" : "";
-      const response = await accountScopedFetch(`${process.env.NEXT_PUBLIC_API_URL}/live-classes/${classId}/enter${takeover}`, {
+      const response = await accountScopedFetch(`${process.env.NEXT_PUBLIC_API_URL}/live-classes/${classId}/enter${takeover ? "?takeover=1" : ""}`, {
         method: "POST",
         headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json", ...accountContextHeaders() },
         cache: "no-store", signal,
       });
       const body = await response.json().catch(() => null);
-      if (response.status === 202) {
-        setPhase(body?.data?.state === "recovering" ? "recovering" : "connecting");
-        return null;
-      }
-      if (response.status === 409 && body?.data?.state === "waiting_for_host") {
-        setCanTakeover(Boolean(body?.data?.can_takeover));
-        setPhase("waiting_for_host");
-        return null;
-      }
+      if (response.status === 202) return null;
+      if (response.status === 409 && body?.data?.state === "waiting_for_host") return null;
       if (!response.ok) throw new Error(body?.error || "We could not open the classroom.");
-      return body.data as ClassroomToken;
+      return body.data as RoomToken;
     })().finally(() => { requestRef.current = null; });
     requestRef.current = request;
     return request;
   }, [classId]);
 
+  /** Keeps asking until the room is open: the double-click guard and a restored room both answer "not yet". */
+  const openRoom = useCallback(async (takeover: boolean) => {
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      const token = await requestToken(takeover);
+      if (token) return token;
+      await new Promise((resolve) => window.setTimeout(resolve, RETRY_MS));
+    }
+    throw new Error("The classroom is taking a little longer to open. Try again in a moment.");
+  }, [requestToken]);
+
+  // ── First look: who is this, and what is the lesson doing? ────────────────
   useEffect(() => {
-    const controller = new AbortController();
-    let timeout: number | undefined;
     let stopped = false;
-    setError(null);
-    const attempt = async () => {
-      if (stopped) return;
+    const run = async () => {
+      if (!navigator.onLine) { setLoad("offline"); return; }
+      setLoad("loading");
       try {
-        const token = await enter(controller.signal);
-        if (token) return setReady(token);
+        const state = await fetchClassroomState(classId);
+        if (stopped) return;
+        setStaff(state);
+        setWho("staff");
+        setLoad("ready");
+        void fetchLesson(classId).then((detail) => { if (!stopped) setLesson(detail); }).catch(() => undefined);
       } catch (cause) {
-        if (controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : "We could not connect to the classroom.");
-        return;
+        if (stopped) return;
+        if (cause instanceof ApiRequestError && cause.status === 403) {
+          setWho("student");
+          setLoad("ready");
+          return;
+        }
+        if (cause instanceof ApiRequestError && cause.status === 404) { setLoad("not_found"); return; }
+        setLoad(navigator.onLine ? "unavailable" : "offline");
       }
-      timeout = window.setTimeout(attempt, 4_000);
     };
-    const onOnline = () => { setPhase("connecting"); setError(null); void attempt(); };
-    const onOffline = () => setPhase("offline");
+    void run();
+    const onOnline = () => void run();
+    const onOffline = () => setLoad("offline");
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
-    void attempt();
-    return () => {
-      stopped = true; controller.abort();
-      if (timeout) window.clearTimeout(timeout);
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
-  }, [enter, retryKey]);
+    return () => { stopped = true; window.removeEventListener("online", onOnline); window.removeEventListener("offline", onOffline); };
+  }, [classId, retryKey]);
 
-  const startAsAdministrator = () => {
-    takeoverRef.current = true;
-    setCanTakeover(false);
+  // ── Staff: a lesson already running goes straight in. An admin chooses first. ─
+  const goIn = useCallback(async (takeover: boolean) => {
     setError(null);
-    setPhase("connecting");
-    setRetryKey((value) => value + 1);
+    try { setReady(await openRoom(takeover)); } catch (cause) { setBusy(null); setError(cause instanceof Error ? cause.message : "We could not open the classroom."); }
+  }, [openRoom]);
+
+  const isAdminViewer = staff?.viewer === "admin";
+  useEffect(() => {
+    if (who !== "staff" || !staff || ready || ended) return;
+    if (isAdminViewer && staff.admin_mode === null && (staff.state === "ready" || staff.state === "running")) { setChoosing(true); return; }
+    if (isAdminViewer && staff.admin_mode === "watch" && staff.state === "ready") { setChoosing(true); return; }
+    if (staff.state === "running" && !autoEntered.current) {
+      autoEntered.current = true;
+      toast.info("Back in your lesson.");
+      void goIn(isAdminViewer);
+    }
+  }, [who, staff, ready, ended, isAdminViewer, goIn]);
+
+  const chooseMode = async (picked: "lead" | "watch") => {
+    setChoiceBusy(true);
+    setError(null);
+    try {
+      await chooseAdminMode(classId, picked);
+      setStaff((value) => (value ? { ...value, admin_mode: picked } : value));
+      setChoosing(false);
+      setChoiceBusy(false);
+      if (picked === "watch" || staff?.state === "running") { autoEntered.current = true; void goIn(true); }
+    } catch (cause) {
+      setChoiceBusy(false);
+      setError(cause instanceof Error ? cause.message : "We couldn't save your choice.");
+    }
   };
 
+  const start = async () => {
+    setBusy("start");
+    setError(null);
+    try {
+      const token = await openRoom(isAdminViewer);
+      await startLesson(classId);
+      setReady(token);
+    } catch (cause) {
+      setBusy(null);
+      setError(cause instanceof Error ? cause.message : "We couldn't start the lesson.");
+    }
+  };
+  const enterOnly = async () => { setBusy("enter"); await goIn(isAdminViewer); };
+  const restart = async () => {
+    setBusy("restart");
+    setError(null);
+    try {
+      await restartLesson(classId);
+      setBusy(null);
+      setRetryKey((value) => value + 1);
+    } catch (cause) {
+      setBusy(null);
+      setError(cause instanceof Error ? cause.message : "We couldn't restart the lesson.");
+    }
+  };
+
+  // ── Student: waiting for the tutor ────────────────────────────────────────
+  useEffect(() => {
+    if (who !== "student" || ready || ended) return;
+    let stopped = false;
+    let timer: number | undefined;
+    const tick = async () => {
+      if (stopped) return;
+      if (!navigator.onLine) { setLoad("offline"); timer = window.setTimeout(tick, STUDENT_POLL_MS); return; }
+      try {
+        const current = await fetchStudentState(classId);
+        if (stopped) return;
+        setStudent(current);
+        setLoad("ready");
+        if (current.state === "ended") { setEnded(true); return; }
+        if (current.state === "go_in") {
+          setWaitingConnect(true);
+          const token = await requestToken(false);
+          if (stopped) return;
+          if (token) { setReady(token); return; }
+        } else setWaitingConnect(false);
+      } catch (cause) {
+        if (stopped) return;
+        if (cause instanceof ApiRequestError && cause.status === 404) { setLoad("not_found"); return; }
+        setLoad("unavailable");
+        return;
+      }
+      timer = window.setTimeout(tick, STUDENT_POLL_MS);
+    };
+    void tick();
+    const onOnline = () => { window.clearTimeout(timer); void tick(); };
+    window.addEventListener("online", onOnline);
+    return () => { stopped = true; window.clearTimeout(timer); window.removeEventListener("online", onOnline); };
+  }, [who, classId, ready, ended, requestToken, retryKey]);
+
+  // A student in the room learns the lesson ended (CR-08).
+  useEffect(() => {
+    if (who !== "student" || !ready || ended) return;
+    const timer = window.setInterval(() => {
+      void fetchStudentState(classId).then((current) => { setStudent(current); if (current.state === "ended") setEnded(true); }).catch(() => undefined);
+    }, ENDED_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [who, ready, ended, classId]);
+
+  // ── Tutor: End lesson, then who came ──────────────────────────────────────
+  const loadEnded = useCallback(async () => {
+    setEndedView({ kind: "loading" });
+    try {
+      const [attendance, state] = await Promise.all([fetchClassroomAttendance(classId), fetchClassroomState(classId).catch(() => null)]);
+      setEndedView(endedReady(attendance, state));
+    } catch (cause) {
+      setEndedView({ kind: "error", message: cause instanceof Error ? cause.message : "We couldn't load who came." });
+    }
+  }, [classId]);
+  const onEnded = useCallback(() => { setEnded(true); void loadEnded(); }, [loadEnded]);
+
+  const tools = useLessonTools({ classId, role, enabled: who === "staff" && Boolean(ready) && !ended, onEnded });
+
+  // ── What to show ──────────────────────────────────────────────────────────
+  if (ended) {
+    if (who === "staff") return <TutorLessonEnded lessonId={classId} view={endedView} onRetry={() => void loadEnded()} onClose={async (input) => { await closeWithoutSummary(classId, input); }} />;
+    return <StudentLessonEnded tutorName={student?.tutor_first_name ?? null} />;
+  }
+
   if (ready?.provider === "plugnmeet" && ready.join_token && ready.server_url && ready.client_files) {
+    const isStudent = who === "student";
     return <PlugNmeetClassroom
       roomId={ready.room_id || classId} joinToken={ready.join_token}
       serverUrl={ready.server_url} clientFiles={ready.client_files}
-      classId={classId} isHost={ready.is_host}
+      classId={classId} isHost={!isStudent}
       classTitle={ready.class_title || classTitle}
       shareUrl={ready.share_url || undefined}
-      tools={ready.is_host ? <LessonToolsHost classId={classId} /> : null}
+      tools={isStudent ? null : <LessonTools model={tools} />}
+      studentBar={isStudent ? {
+        recorded: Boolean(student?.recording), adminLine: adminLine(student?.admins ?? []),
+        toAdmins: Boolean(student?.concern_to_admins), sendConcern: (input) => sendConcern(classId, input),
+      } : undefined}
     />;
   }
 
-  const status = phase === "offline" ? "You’re offline"
-    : phase === "waiting_for_host" ? "Waiting for your tutor"
-    : phase === "recovering" ? "Restoring the classroom"
-    : "Connecting to class";
+  if (load !== "ready" && !(load === "loading" && who === "student")) {
+    if (who === "student") return <StudentWaiting lesson={null} view={waitingView(load)} onRetry={() => setRetryKey((value) => value + 1)} />;
+    const view: PreEntryView = load === "loading" ? { kind: "loading" } : load === "offline" ? { kind: "offline" } : load === "not_found" ? { kind: "not_found" } : { kind: "unavailable" };
+    return <PreEntry lessonId={classId} lesson={null} view={view} onRetry={() => setRetryKey((value) => value + 1)} />;
+  }
 
-  return <main className="flex min-h-[100dvh] items-center justify-center bg-[#fbf9f8] px-6 font-sans">
-    <section className="w-full max-w-sm text-center" aria-live="polite">
-      <Image src="/kanvise_logo_small_blue.png" alt="Kanvise" width={48} height={48} className="mx-auto h-12 w-12 object-contain" priority />
-      <h1 className="mt-6 text-xl font-semibold text-[#180d62]">{classTitle}</h1>
-      {courseName ? <p className="mt-1 text-sm text-[#66616c]">{courseName}</p> : null}
-      <div className="mt-8 flex items-center justify-center gap-3 text-sm font-medium text-[#474551]">
-        {!error && phase !== "offline" ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#d9d5e8] border-t-[#312783]" aria-hidden="true" /> : null}
-        <span>{error || status}</span>
-      </div>
-      {phase === "offline" ? <p className="mt-2 text-sm text-[#77727e]">We’ll reconnect when your connection returns.</p> : null}
-      <div className="mt-8 flex justify-center gap-3">
-        {canTakeover && phase === "waiting_for_host" ? <button type="button" onClick={startAsAdministrator} className="rounded-lg bg-[#312783] px-4 py-2.5 text-sm font-semibold text-white">Start as administrator</button> : null}
-        {error ? <button type="button" onClick={() => { setError(null); setPhase("connecting"); setRetryKey((value) => value + 1); }} className="rounded-lg bg-[#312783] px-4 py-2.5 text-sm font-semibold text-white">Try again</button> : null}
-        <Link href="/dashboard" className="rounded-lg border border-[#d8d3d0] px-4 py-2.5 text-sm font-semibold text-[#312783]">Back</Link>
-      </div>
-    </section>
-  </main>;
+  if (who === "student") {
+    return <StudentWaiting
+      lesson={student ? { title: student.title, startsAt: student.scheduled_at, timezone: student.timezone, tutorFirstName: student.tutor_first_name, recorded: student.recording } : null}
+      view={student ? studentView(student, waitingConnect) : { kind: "loading" }}
+      onRetry={() => setRetryKey((value) => value + 1)}
+    />;
+  }
+
+  const preLesson: PreEntryLesson | null = lesson ? { title: lesson.title, startsAt: lesson.scheduled_at, endsAt: lesson.ends_at, timezone: lesson.timezone } : null;
+  let view: PreEntryView = { kind: "loading" };
+  if (staff) {
+    if (staff.state === "cancelled") view = { kind: "cancelled" };
+    else if (staff.state === "ended") view = { kind: "ended" };
+    else if (staff.state === "ended_automatically") view = { kind: "ended_automatically", endedAt: staff.ended_at };
+    else if (staff.state === "ready") view = { kind: "ready", joinFrom: staff.students_can_join_from, recording: staff.recording, canStart: mode !== "watch" };
+    else view = { kind: "loading" };
+  }
+  return <>
+    <PreEntry lessonId={classId} lesson={preLesson} view={view} busy={busy} error={error} onStart={() => void start()} onEnter={() => void enterOnly()} onRestart={() => void restart()} onRetry={() => setRetryKey((value) => value + 1)} />
+    {choosing ? <AdminJoinDialog
+      tutorName={lesson?.tutor?.first_name ?? null} tutorInRoom={staff?.state === "running"} busy={choiceBusy} error={error}
+      onJoin={(picked) => void chooseMode(picked)} onCancel={() => { router.push(`/dashboard/lessons/${encodeURIComponent(classId)}`); }}
+    /> : null}
+  </>;
+}
+
+function waitingView(load: Load): StudentWaitingView {
+  if (load === "offline") return { kind: "offline" };
+  if (load === "not_found") return { kind: "error", message: "We can't find this lesson." };
+  if (load === "unavailable") return { kind: "error", message: "We can't open your lesson right now. Try again in a minute.", canRetry: true };
+  return { kind: "loading" };
+}
+
+function studentView(student: StudentLinkState, connecting: boolean): StudentWaitingView {
+  switch (student.state) {
+    case "cancelled": return { kind: "cancelled" };
+    case "ended": return { kind: "ended" };
+    case "opens_later": return { kind: "opens_later", opensAt: student.opens_at };
+    case "go_in": return { kind: "going_in" };
+    case "waiting": return { kind: "waiting", runningLate: student.running_late, connecting };
+    default: return { kind: "loading" };
+  }
+}
+
+function endedReady(attendance: LessonAttendance, state: StaffClassroomState | null): TutorEndedView {
+  const started = state?.lesson_started_at ? Date.parse(state.lesson_started_at) : null;
+  const finished = state?.lesson_ended_at ? Date.parse(state.lesson_ended_at) : Date.now();
+  return {
+    kind: "ready", attendance, closed: false, recorded: state?.recording.decision === "recorded",
+    durationSeconds: started ? Math.max(0, Math.round((finished - started) / 1000)) : null,
+  };
 }

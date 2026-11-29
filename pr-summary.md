@@ -6,7 +6,7 @@ Built in this step (parts land one by one; this list is the full target):
 - Classroom entry without any waking or warming screen (part 1, done).
 - The rest of the classroom scope from `docs/design/redesign/07-classroom.md`, 17, 08 (SM-07) and 18, as listed in the task. Later parts will add to this list.
 
-In scope (owner steer, part 2): CR-09 Watch is built in the API (Lead or Watch). The Last lesson shortcut stays in scope and is not part of part 2 (planner to assign it).
+In scope (owner steer): CR-09 admin Lead and Watch and the Last lesson shortcut. Built in parts 2 and 4.
 
 Hidden, not disabled. Listed here as later work:
 - CR-10 device check page (only the browser microphone prompt PlugNMeet triggers stays)
@@ -75,8 +75,40 @@ Verification: api vitest 1997 passed, api build pass, SQL harness `--all` pass.
 - The room is branded for PlugNMeet's dark theme: indigo buttons (the old orange is gone), dark header, footer and side panel, the Kanvise logo and a public style sheet `web/public/plugnmeet-kanvise-dark.css` that sets colours only. Logo and style sheet addresses are HTTPS only.
 - Tests check the config uses https addresses and indigo, never orange, and that the style sheet has no layout rules.
 - Only checked against mocks: the real PlugNMeet client (docking with its own CSS, the style sheet selectors, whether it starts in the dark theme). See `REVIEW.md` for the fallback switch.
-- The Lesson tools content is the next part; `LessonToolsHost.tsx` is only a heading for now. Last lesson goes there.
+- The Lesson tools content is part 4 (`LessonToolsHost.tsx` was replaced by `LessonTools.tsx` and `useLessonTools.ts`).
 - Verification: web lint 0 errors (212 warnings, same as baseline), type-check pass, web vitest 2075 passed, web build pass.
+
+## Part 4: classroom screens (web)
+
+Screens, all in `web/src/app/class/[id]/` unless noted. Every one has loading, error and offline states where it fetches. Controls are at least 44px, spinners and pulses stop under reduced motion, dialogs and sheets close with Close, Escape and the Back gesture, and nothing uses the banned words in 00 section 13a.
+
+- CR-01 `PreEntry.tsx`: Start your 4:00 PM lesson, Start lesson, Enter without starting a lesson, the "Students can join from" line, the recording line with Why?, Unavailable (Try again, Contact support), ended, cancelled, not found, and offline. No waking state. Start opens the room, then calls start; Enter only opens the room. A lesson already running goes straight in with the toast "Back in your lesson."
+- CR-06 after an automatic end: "This lesson ended at 4:42 PM because everyone had left." with Restart this lesson (60 minute window comes from the API).
+- CR-02 `StudentWaiting.tsx`: waiting, running late (10 minutes after start), opens later with Add to calendar (an .ics data link), going in, cancelled, ended, link problems, "You're already in this lesson on another device" with Join here instead and Cancel, left, sign in. Used by a signed-in student at `/class/:id` and by a personal link at `/join/lesson/:token` (`join/lesson/[token]/LessonJoin.tsx`, public, noindex, no referrer). One connection id per tab; the page asks the API each 5 seconds and sends the waiting heartbeat.
+- CR-03 `LessonTools.tsx` with state in `useLessonTools.ts` (kept above the panel, so closing the phone sheet loses nothing): first-visit welcome, header with Invite, sound and collapse (docked only, with a tab to bring it back), the Lesson card (not started with Start, Running · N min, Recording or "Not recording: Casey hasn't consented."), Lesson plan, Last lesson, Notes (autosave after 800 ms, Saved, offline and error lines, one note per lesson via `PUT /lesson-hub/:id/notes`, private-notes line), inline End lesson, Today's objectives, Students (In the lesson, Waiting to join, Left at, Not here yet; Copy link, WhatsApp, Email, Remind; "Casey's link was just opened on another device" with Get a new link), the Alerts tip (Turn on alerts, Not now), Report a concern.
+- CR-04 `StudentBar.tsx` (topic, Recording dot, who is watching or leading, Report a concern, Leave lesson) and CR-05 reconnecting banner ("Reconnecting…", "You're back.") in `PlugNmeetClassroom.tsx`. The leave dialog now says Leave lesson (13a).
+- CR-07 and CR-08 `LessonEnded.tsx`: Lesson ended with duration, Who came, Back to dashboard, **No summary needed** (SM-07 dialog with reason chips, then the Complete line); student "That's the end of the lesson." Students learn of the end by polling every 20 seconds.
+- CR-09 `AdminJoinDialog.tsx`: Join as an admin?, Lead selected first, Watch only while the tutor is in the lesson. Lead and Watch tools: Watch is read-only (no start, end, Remind, ticking or notes editing) and has **Lead the room**. The Lesson tools line names who is watching or leading.
+- CR-13 `ReportConcern.tsx`: agency admins or Kanvise support; independent tutors see support only.
+- Design preview: `/design-preview/classroom?role=independent|admin|tutor|student&state=...&open=1` (404 unless `NEXT_PUBLIC_ENABLE_DESIGN_PREVIEW=1`). State ids are listed in the page's header comment: cr-01..cr-13, about 90 states.
+
+API changes made for this part (tests added):
+- `live-classes.ts`: an admin who chose Watch gets a token without moderator rights; an admin who chose Lead may open the room and enters with `?takeover=1`. Both look the choice up in `lesson_join_links`.
+- `lesson-classroom.ts`: state now returns `viewer`, `lesson_started_at`, `lesson_ended_at`, `concern_to_admins`; new `GET /:id/last-lesson`, `GET /:id/student-state`, `POST /:id/concern`, `POST /:id/remind/:studentId`, `POST /public/lesson-links/:token/concern`; links return `other_device_opened_at`; the student state includes who is in the room as admin.
+- Report a concern is sent by email (support address or the agency's other admins, never the tutor for a student's concern). It is not stored.
+- Remind (NTF-210) is a new event `lesson_remind`; migration `20261212090000_lesson_remind.sql` widens two CHECK lists (additive, rollback in header). The ledger sends it once per student per lesson, not once every 5 minutes as the spec says.
+
+Hidden entirely (nothing in the DOM, tested): CR-10 device check and Test your microphone, REC-05 Export CSV, CR-14 Add a device, CR-12 chips and their alerts, Quick check, Set homework, Write summary, the CR-08 homework line, and Materials.
+
+Gaps and differences, for the owner:
+- Objective ticks are kept in this browser only (`localStorage`). There is no server record, so the summary step cannot show "Ticked in the lesson" yet. Needs a table or column in the summary step.
+- Last lesson shows the earlier lesson's published recap text. The "What went well / What to work on" sections need the summary editor (step 6).
+- The "Add yourself as a tutor first" ending of the admin dialog is not built (needs the admin's can-teach flag). Names come from the API as first names, so lines read "Chidi is watching." not the full name. Students' account waiting screen has no tutor-name avatar beyond the first letter.
+- The displaced device does not yet see "You joined from another device." (the API holds the old device out only at connect time).
+- Spec 07 asks the (Admin watching) suffix in the PlugNMeet name; not built, the Kanvise lines are used (the spec fallback).
+- Not checked: the real PlugNMeet client, a real push subscription, real email delivery. All run against mocks. Contact support is a mailto to hello@kanvise.com.
+
+Verification (foreground): web lint 0 errors (223 warnings, baseline 212; the new ones are `any` in tests and the same set-state-in-effect rule the codebase already trips), type-check pass, web vitest 2175 passed, api vitest 2006 passed, api build and web build pass (with `NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=dummy`), SQL harness `--all` pass. Chromium at 360 and 1280 on about 35 preview states: no sideways scroll, no control under 44px, no banned words.
 
 ## Issues found, for the owner
 

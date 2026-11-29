@@ -43,3 +43,7 @@ The room already asks "Leave class?" on Back. When the tools sheet is open, Back
 
 - The tools content: `LessonToolsHost.tsx` is a heading only. It is where the lesson card, Lesson plan, **Last lesson** (in scope by owner steer), Notes, Students and the admin line go.
 - Tools for an admin who is not the tutor: the enter response only says `is_host`, so only the tutor gets the tools slot for now. Admin Lead and Watch need the admin mode from the classroom state API.
+
+## Update (step 5, part 4)
+
+`LessonToolsHost.tsx` is gone. The tools are `LessonTools.tsx` with state in `useLessonTools.ts`, rendered by `ClassroomEntry.tsx`. Admins (Lead and Watch) now get the tools slot using `admin_mode` and `viewer` from the classroom state API. See `pr-summary.md` part 4 for the gaps.

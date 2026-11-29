@@ -36,11 +36,11 @@ describe('PlugNmeetClassroom lifecycle', () => {
     expect(leave).not.toHaveBeenCalled()
   })
 
-  it('still leaves after the user confirms the explicit Leave class action', () => {
+  it('still leaves after the user confirms the explicit Leave lesson action', () => {
     render(<PlugNmeetClassroom {...props} />)
     act(() => window.dispatchEvent(new PopStateEvent('popstate')))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Leave class' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Leave lesson' }))
 
     expect(leave).toHaveBeenCalledOnce()
     expect(replace).toHaveBeenCalledWith('/dashboard')
@@ -68,7 +68,7 @@ describe('PlugNmeetClassroom with Lesson tools', () => {
   it('still asks to leave the class on Back when the tools are docked', () => {
     render(<PlugNmeetClassroom {...props} tools={<p>Plan</p>} />)
     act(() => window.dispatchEvent(new PopStateEvent('popstate')))
-    expect(screen.getByRole('dialog', { name: 'Leave class?' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Leave lesson?' })).toBeInTheDocument()
   })
 
   it('Back closes the tools sheet on a phone instead of asking to leave', () => {
@@ -76,7 +76,7 @@ describe('PlugNmeetClassroom with Lesson tools', () => {
     render(<PlugNmeetClassroom {...props} tools={<p>Plan</p>} />)
     fireEvent.click(screen.getByRole('button', { name: /Lesson tools/ }))
     act(() => window.dispatchEvent(new PopStateEvent('popstate')))
-    expect(screen.queryByRole('dialog', { name: 'Leave class?' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Leave lesson?' })).toBeNull()
     expect(screen.queryByText('Plan')).toBeNull()
   })
 })

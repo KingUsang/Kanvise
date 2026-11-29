@@ -1,0 +1,107 @@
+import { getApiUrl } from '@/config/api'
+import { apiRequest, ApiRequestError } from '@/lib/api-request'
+
+/*
+ * The classroom around a lesson (07). Staff screens talk to /lesson-classroom with their account. A student who opens a
+ * personal link talks to /public/lesson-links with the token in the address, with no sign-in.
+ */
+
+export type RecordingLine = { decision: 'recorded' | 'consent_missing' | 'recording_off'; missing_names: string[]; message: string | null }
+export type WaitingStudent = { student_id: string; name: string; since: string }
+export type AdminMode = 'lead' | 'watch' | null
+
+export type StaffClassroomState = (
+  | { state: 'cancelled' }
+  | { state: 'ended' }
+  | { state: 'ended_automatically'; ended_at: string | null; restart_until: string }
+  | { state: 'running' }
+  | { state: 'ready'; students_can_join_from: string | null }
+) & { recording: RecordingLine; waiting: WaitingStudent[]; admin_mode: AdminMode; viewer: 'tutor' | 'admin'; concern_to_admins: boolean; lesson_started_at: string | null; lesson_ended_at: string | null }
+
+export type StudentLinkState = { first_name: string | null; tutor_first_name: string | null; title: string; scheduled_at: string; timezone: string | null; recording: boolean; concern_to_admins: boolean; admins: Array<{ name: string; mode: 'lead' | 'watch' }> } & (
+  | { role: 'student'; state: 'cancelled' | 'ended' | 'go_in' }
+  | { role: 'student'; state: 'opens_later'; starts_at: string; opens_at: string }
+  | { role: 'student'; state: 'waiting'; running_late: boolean }
+  | { role: string; state: 'sign_in' }
+)
+
+export type LinkItem = { student_id: string; name: string; url: string; whatsapp_url: string | null; email_url: string | null; other_device_opened_at: string | null }
+
+export type AttendanceRow = {
+  person_id: string | null
+  name: string | null
+  role: 'tutor' | 'admin_lead' | 'admin_watch' | 'student'
+  deleted: boolean
+  status: 'attended' | 'late' | 'left_early' | 'missed' | 'tutor_didnt_join' | 'in_progress'
+  first_joined_at: string | null
+  last_left_at: string | null
+  seconds_connected: number
+}
+export type LessonAttendance = { rows: AttendanceRow[]; people: { kind: string; count?: number }; missing_consent: string | null }
+
+export type LastLesson = { lesson: { id: string; title: string; scheduled_at: string; timezone: string | null } | null; summary: { text: string } | null }
+
+export type RoomToken = {
+  provider?: 'plugnmeet'
+  is_host?: boolean
+  class_title: string
+  course_name: string | null
+  room_id?: string
+  join_token?: string
+  server_url?: string
+  share_url?: string | null
+  client_files?: { css_files: string[]; js_files: string[] }
+}
+
+const staffBase = () => `${getApiUrl()}/lesson-classroom`
+const publicBase = () => `${getApiUrl()}/public/lesson-links`
+const enc = encodeURIComponent
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: body === undefined ? undefined : JSON.stringify(body),
+})
+const staffCall = <T,>(path: string, fallback: string, init?: RequestInit) => apiRequest<{ data: T }>(`${staffBase()}${path}`, fallback, init).then((body) => body.data)
+
+export type LinkRoom = RoomToken & { state?: string; recording?: boolean; took_over?: boolean }
+
+export const fetchClassroomState = (id: string) => staffCall<StaffClassroomState>(`/${enc(id)}/state`, "We couldn't open the classroom.")
+export const fetchStudentState = (id: string) => staffCall<StudentLinkState>(`/${enc(id)}/student-state`, "We couldn't check the lesson.")
+export const fetchClassroomLinks = (id: string) => staffCall<{ items: LinkItem[] }>(`/${enc(id)}/links`, "We couldn't load the student links.")
+export const fetchNewLink = (id: string, studentId: string) => staffCall<{ student_id: string; url: string }>(`/${enc(id)}/links/${enc(studentId)}/new`, "We couldn't make a new link.", json('POST'))
+export const fetchClassroomAttendance = (id: string) => staffCall<LessonAttendance>(`/${enc(id)}/attendance`, "We couldn't load who is here.")
+export const fetchLastLesson = (id: string) => staffCall<LastLesson>(`/${enc(id)}/last-lesson`, "We couldn't load the last lesson.")
+export const chooseAdminMode = (id: string, mode: 'lead' | 'watch') => staffCall<{ mode: 'lead' | 'watch' }>(`/${enc(id)}/admin-mode`, "We couldn't save your choice.", json('POST', { mode }))
+export const startLesson = (id: string) => staffCall<{ started_at: string; first_start: boolean; recording: unknown }>(`/${enc(id)}/start`, "We couldn't start the lesson.", json('POST'))
+export const remindStudent = (id: string, studentId: string) => staffCall<{ reminded_at: string }>(`/${enc(id)}/remind/${enc(studentId)}`, "We couldn't send the reminder.", json('POST'))
+export const endLesson = (id: string) => staffCall<{ ending: boolean }>(`/${enc(id)}/end`, "We couldn't end the lesson.", json('POST'))
+export const restartLesson = (id: string) => staffCall<unknown>(`/${enc(id)}/restart`, "We couldn't restart the lesson.", json('POST'))
+
+export type NoSummaryReason = 'trial' | 'cut_short' | 'covered' | 'other'
+export const closeWithoutSummary = (id: string, input: { reason: NoSummaryReason | null; note?: string | null }) =>
+  staffCall<unknown>(`/${enc(id)}/no-summary-needed`, "We couldn't close this lesson.", json('POST', input))
+
+export type ConcernInput = { what_happened: string; send_to: 'admins' | 'support' }
+export const sendConcern = (id: string, input: ConcernInput) => staffCall<{ sent_to: 'admins' | 'support' }>(`/${enc(id)}/concern`, "We couldn't send your concern.", json('POST', input))
+
+/** A person on a personal link has no account. Errors keep the API's plain message (4xx) so a replaced link says so. */
+async function publicCall<T>(token: string, path: string, fallback: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${publicBase()}/${enc(token)}${path}`, { cache: 'no-store', ...init })
+  } catch {
+    throw new ApiRequestError(0, fallback)
+  }
+  const body = await response.json().catch(() => null) as { data?: T; error?: string; code?: string } | null
+  if (response.status === 409 && body?.data) return body.data
+  if (!response.ok) throw new ApiRequestError(response.status, response.status < 500 && body?.error ? body.error : fallback, { code: body?.code ?? null })
+  if (!body?.data) throw new ApiRequestError(response.status, fallback)
+  return body.data
+}
+
+export const fetchLinkState = (token: string) => publicCall<StudentLinkState>(token, '', "We couldn't open your link.")
+export const sendWaiting = (token: string) => publicCall<{ state: string }>(token, '/waiting', "We couldn't check the lesson.", json('POST'))
+export const connectWithLink = (token: string, connectionId: string, replace = false) =>
+  publicCall<LinkRoom>(token, '/connect', "We couldn't open the classroom.", json('POST', replace ? { connection_id: connectionId, replace: true } : { connection_id: connectionId }))
+export const disconnectWithLink = (token: string, connectionId: string) => publicCall<{ released: boolean }>(token, '/disconnect', "We couldn't leave the lesson.", json('POST', { connection_id: connectionId }))
+export const sendLinkConcern = (token: string, input: ConcernInput) => publicCall<{ sent_to: 'admins' | 'support' }>(token, '/concern', "We couldn't send your concern.", json('POST', input))
