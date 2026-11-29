@@ -102,7 +102,7 @@ export function StudentMe() {
       email={profile.email}
       pendingEmail={pendingEmail}
       onSaveProfile={async (values) => {
-        const saved = await saveStudentProfile({ first_name: values.first_name, last_name: values.last_name, phone: values.phone, timezone: values.timezone })
+        const saved = await saveStudentProfile({ first_name: values.first_name, last_name: values.last_name, ...(values.phone === undefined ? {} : { phone: values.phone }), timezone: values.timezone })
         queryClient.setQueryData(studentQueryKeys.settings, (current: typeof settings.data) => current ? { ...current, profile: { ...current.profile, ...saved } } : current)
         await queryClient.invalidateQueries({ queryKey: studentDashboardQueryKey })
         toast.success('Saved.')

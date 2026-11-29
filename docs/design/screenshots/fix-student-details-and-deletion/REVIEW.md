@@ -21,7 +21,7 @@ Rule from PR #83: nobody is told whether a person also uses Kanvise elsewhere, a
 | Edit student, new-invite line | "We'll send {First} a new invite at this address. The link we sent before stops working." | No. Shown when the student had an invitation sent and the address is changed. It never depends on whether the new address is known. |
 | Edit student, no line | The usual hint "Invites and lesson emails go to this address." | No. The same screen whether the new address is free or belongs to someone who uses Kanvise: the save answer is the same too. |
 | Edit student, add email | "We'll email {First} an invite to set a password and sign in. Lesson emails reach them once they accept." (unchanged) | No. |
-| Delete a student's data | Same dialog for every student. Second line: "{First}'s name, contact details and sign-in are deleted as well once nothing else in Kanvise depends on them." | No. No block, no alert, no mention of other accounts. This line is a known soft spot, see owner question 4 in the pull request summary. |
+| Delete a student's data | Same dialog and same answer for every student (the answer's numbers are the same too: the shared avatar is not counted). Second line: "{First}'s name, contact details and sign-in are deleted as well once nothing else in Kanvise depends on them." | No. No block, no alert, no mention of other accounts. This line is a known soft spot, see owner question 4 in the pull request summary (open, to be answered with question 3 before shipping). |
 | Me, Phone | "Phone (optional)", hint "Your tutor can use it to message you on WhatsApp." | No. |
 
 Text check at 360 px found none of the forbidden phrases on any page. The tests also pin it (`student-dialogs.test.tsx`, `settings-sections.test.tsx`, the three preview tests).
@@ -58,6 +58,7 @@ Text check at 360 px found none of the forbidden phrases on any page. The tests 
 
 - Phone sits in the Your details card after the names and before Timezone, labelled "Phone (optional)", type tel (phone keyboard on a phone), with the hint "Your tutor can use it to message you on WhatsApp." It is the same label as the Add student form. The field has its own row, wider than the name pair; on a phone it looks the same as the name fields.
 - Save changes stays off until something changes; the error shot (a number without a country code) shows the field's own red message "That phone number doesn't look right. Include the country code." under it, the same words as the roster form.
+- A phone already stored that does not fit the rule (for example one imported without a country code) is shown as it is. If the student changes only their name or timezone it is neither checked nor sent, so Save works. If they edit the phone, the same check applies as for any new number. No separate screenshot: the field looks the same.
 - Bobbin has no student app, so no side-by-side.
 
 ## 360 px audit
@@ -94,13 +95,15 @@ Each of these is a result of the chosen design (the cheap fix) and is listed in 
 
 | Area | What can still be noticed | Why it was left |
 | --- | --- | --- |
-| Replace path changes the student id | When the corrected address belongs to a person who already has a profile (or the student was waiting on this account's invitation), the student is added again for the new address and the old row is retired. The student page then opens at a new id. When the profile is this account's own and the address is free, the id stays. A technical person watching the address bar can tell the two apart. | Hiding it needs per-account contact records (OQ-20). Owner question 7. |
+| Replace path changes the student id | When the corrected address belongs to a person who already has a profile (or the student was waiting on this account's invitation), the student is added again for the new address and the old row is retired. The student page then opens at a new id. When the profile is this account's own and the address is free, the id stays. A technical person watching the address bar can tell the two apart. | Hiding it needs per-account contact records (OQ-20). Owner question 8. |
 | Records beyond courses, notes, goal and consent stay with the old row | Attendance taken through a join link, quiz attempts, homework and submissions are not moved to the new student. Nothing is deleted, the old profile is kept. | Moving them is a larger, riskier change. |
 | An unjoined person with no sign-in attached from another account | An edit of name, phone or timezone still answers 200 and saves no shared field (the goal saves). The same corner as before this change. | Pinned by a test as a known limit. The fix is OQ-20. |
 | Tutors whose home is another account | `team-roster.ts` has the same silent no-op, and a tutor's email stays locked there (`EMAIL_LOCKED`). | Out of scope: this change is about students. Owner question 2. |
-| Attendance rows keep the real name after a kept profile | When a person keeps their profile because they are in another account, this account's past attendance lists still show their real name, where a fully deleted student shows as "Deleted student". | Attendance is kept on purpose (spec 06 STU-11). Owner question 3. |
+| Attendance rows keep the real name after a kept profile | When a person keeps their profile because they are in another account, this account's past attendance lists still show their real name, where a fully deleted student shows as "Deleted student". | Attendance is kept on purpose (spec 06 STU-11). **Open owner question 3, to be answered before shipping:** until then an admin can tell this case from a fully deleted student, which the owner rule says must not happen. Behaviour left as it is. |
 | Superseded: the fix-second-invitations note | The table "Neutral wording" and "Known differences that are not fixed" in `docs/design/screenshots/fix-second-invitations/REVIEW.md` say a student's data "can't be deleted from here" and that the delete is blocked for a person in other accounts (in the code, the `STUDENT_NOT_DELETABLE` answer and the preview's `blocked` flag), and that an unjoined student's email cannot be edited. This change replaces that behaviour: the block, the flag and the answer are gone, and the email can be corrected. The older file is left as it was, as a record of that pull request. | This file is the current word. |
 
 ## Owner questions
 
-The full numbered list, with these and the ones about the database, is in the pull request summary. The ones that came out of this review: whether the second "Deleted straight away" line should stay (question 4), and whether the id change is acceptable (question 7).
+The full numbered list, with these and the ones about the database, is in the pull request summary. The ones that came out of this review: whether the second "Deleted straight away" line should stay (question 4), and whether the id change is acceptable (question 8).
+
+Two of them must be answered before this ships: question 3 (attendance still shows the real name of a person who keeps a profile, so an admin can tell the two kinds of delete apart) and question 4 (the second "Deleted straight away" line hints that something could depend on the person).

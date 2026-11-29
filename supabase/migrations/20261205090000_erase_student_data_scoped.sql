@@ -15,12 +15,16 @@
 --     raises UNSCOPED_TABLE, so a future table can never delete across
 --     accounts without someone writing its scope here;
 --   * avatar_configs holds one row per person (UNIQUE (user_id)), so it is
---     deleted only when the person's profile is cleared;
+--     deleted only when the person's profile is cleared. It is left out of
+--     the returned and stored counts in both cases: its count (0 when the
+--     profile is kept, 1 when cleared) would tell the admin whether the
+--     person is in another account;
 --   * the profile and the sign-in are shared. They are cleared only when no
 --     other account (active or paused) still has the person. Otherwise they
 --     are left as they are, and only the home pointer is reset when it
 --     pointed at this account (what remove_user_from_school does).
--- The answer has the same keys in both cases. The function stores nothing
+-- The answer has the same keys and the same values for the same data in both
+-- cases. The function stores nothing
 -- new and adds no table, column or constraint.
 --
 -- Previous body: 20261203090000_account_settings.sql
@@ -120,12 +124,11 @@ BEGIN
 
     IF v_table = 'avatar_configs' THEN
       -- One row per person, shared by every account the person is in.
-      IF v_keeps_profile THEN
-        removed := 0;
-      ELSE
+      -- Not counted: the number would differ by whether the profile is kept.
+      IF NOT v_keeps_profile THEN
         DELETE FROM public.avatar_configs WHERE user_id = target.id;
-        GET DIAGNOSTICS removed = ROW_COUNT;
       END IF;
+      CONTINUE;
     ELSIF v_table = 'mock_access_offer_students' THEN
       -- No school_id here: the offer carries it.
       DELETE FROM public.mock_access_offer_students AS offer_student

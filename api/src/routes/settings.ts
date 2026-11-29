@@ -271,6 +271,9 @@ const studentDetails = (row: StudentRow) => ({
 const nameOf = (row: { first_name: string; last_name: string }) => `${row.first_name} ${row.last_name}`.trim()
 
 const SEARCH_LIMIT = 8
+// Each membership query is cut at this many rows before the merge sorts by name and keeps eight, so it is kept well above eight.
+// The order below makes the cut the same on every call.
+const MEMBER_QUERY_LIMIT = 200
 
 settingsRouter.get('/data/students', adminOnly, async (c) => {
   const account = c.get('account') as AccountContext
@@ -289,7 +292,9 @@ settingsRouter.get('/data/students', adminOnly, async (c) => {
     .eq('school_id', account.id).eq('role', 'learner').in('status', ['active', 'suspended'])
     .eq('person.is_active', true)
     .ilike(`person.${column}`, pattern)
-    .limit(50)
+    .order('joined_at', { ascending: false })
+    .order('person_id', { ascending: true })
+    .limit(MEMBER_QUERY_LIMIT)
   const [homeResult, ...memberResults] = await Promise.all([home, members('first_name'), members('last_name'), members('email')])
   const failed = [homeResult, ...memberResults].find((result: any) => result.error)
   if (failed) return unavailable(c, failed.error, 'student_search')
@@ -389,5 +394,8 @@ settingsRouter.post('/data/students/:id/delete', adminOnly, async (c) => {
     // keep pointing at this one. The tutor sees the same answer either way.
     await syncSignInHint('settings', student.supabase_auth_id, data.remaining_school_id ?? null)
   }
-  return c.json({ data: { deleted: true, counts: data.counts } })
+  // The avatar belongs to the shared profile, and an older database function counted it only when the profile was cleared.
+  // Leaving it out keeps every value in the answer the same whether or not the person is in another account.
+  const counts = Object.fromEntries(Object.entries(data.counts as Record<string, number>).filter(([table]) => table !== 'avatar_configs'))
+  return c.json({ data: { deleted: true, counts } })
 })

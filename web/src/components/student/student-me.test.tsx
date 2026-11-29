@@ -69,7 +69,8 @@ describe('StudentMe (SA-10)', () => {
     fireEvent.change(screen.getByLabelText('Search timezone by city'), { target: { value: 'London' } })
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'Europe/London' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledWith({ first_name: 'Cas', last_name: 'Davis', phone: '+2348012345678', timezone: 'Europe/London' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledWith({ first_name: 'Cas', last_name: 'Davis', timezone: 'Europe/London' }))
+    expect(api.saveProfile.mock.calls[0][0]).not.toHaveProperty('phone')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled())
     expect(screen.getByLabelText('First name')).toHaveValue('Cas')
   })
@@ -110,6 +111,33 @@ describe('StudentMe (SA-10)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText("That phone number doesn't look right. Include the country code.")).toBeInTheDocument()
     expect(api.saveProfile).not.toHaveBeenCalled()
+  })
+
+  it('saves a new name and timezone when the stored phone does not fit the current rules, without sending or checking the phone', async () => {
+    api.settings.mockResolvedValue({ profile: { ...profile, phone: '0801 234 5678' }, school: null })
+    mount()
+    const first = await screen.findByLabelText('First name')
+    expect(screen.getByLabelText('Phone (optional)')).toHaveValue('0801 234 5678')
+    fireEvent.change(first, { target: { value: 'Cas' } })
+    fireEvent.change(screen.getByLabelText('Search timezone by city'), { target: { value: 'London' } })
+    fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'Europe/London' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledWith({ first_name: 'Cas', last_name: 'Davis', timezone: 'Europe/London' }))
+    expect(api.saveProfile.mock.calls[0][0]).not.toHaveProperty('phone')
+    expect(screen.queryByText("That phone number doesn't look right. Include the country code.")).not.toBeInTheDocument()
+  })
+
+  it('still checks a phone the student changes, even when the stored one did not fit', async () => {
+    api.settings.mockResolvedValue({ profile: { ...profile, phone: '0801 234 5678' }, school: null })
+    mount()
+    const phone = await screen.findByLabelText('Phone (optional)')
+    fireEvent.change(phone, { target: { value: '0801 234 9999' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText("That phone number doesn't look right. Include the country code.")).toBeInTheDocument()
+    expect(api.saveProfile).not.toHaveBeenCalled()
+    fireEvent.change(phone, { target: { value: '+2348012349999' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledWith({ first_name: 'Casey', last_name: 'Davis', phone: '+2348012349999', timezone: 'Africa/Lagos' }))
   })
 
   it('asks for both names before saving', async () => {

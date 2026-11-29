@@ -212,6 +212,22 @@ describe('settings API', () => {
       expect(names).toEqual([...names].sort((left: string, right: string) => left.localeCompare(right)))
     })
 
+    it('cuts each membership search at a stable order and a limit well above the eight shown', async () => {
+      mocks.rows.user_profiles = () => []
+      mocks.rows.account_memberships = () => []
+      await request('/data/students?q=dara')
+      const members = mocks.recorded.filter((entry) => entry.table === 'account_memberships')
+      expect(members).toHaveLength(3)
+      for (const query of members) {
+        expect(query.calls.filter((call) => call.method === 'order').map((call) => call.args)).toEqual([
+          ['joined_at', { ascending: false }],
+          ['person_id', { ascending: true }],
+        ])
+        const limit = query.calls.find((call) => call.method === 'limit')?.args[0] as number
+        expect(limit).toBeGreaterThanOrEqual(100)
+      }
+    })
+
     it('answers the preview for a membership-only student with the same shape and no blocked key', async () => {
       const home = await request(`/data/students/${STUDENT}/preview`)
       mocks.rows.user_profiles = () => ({ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'old@example.com', supabase_auth_id: 'auth-1', school_id: 'account-2', role: 'student' })
@@ -272,6 +288,19 @@ describe('settings API', () => {
       expect(shared.body).toEqual(alone.body)
       expect(shared.body).toEqual({ data: { deleted: true, counts: { student_notes: 2 } } })
       expect(JSON.stringify(shared.body)).not.toMatch(/blocked|STUDENT_NOT_DELETABLE|other account|another account|can't be deleted/i)
+    })
+
+    it('returns the same counts, value for value, whether or not the person is in another account, even from a function that counts the shared avatar only when the profile is cleared', async () => {
+      const del = () => request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      const counts = { student_notes: 2, enrolments: 1 }
+      mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: 'auth-1', remaining_school_id: null, counts: { ...counts, avatar_configs: 1 } }, error: null })
+      const alone = await del()
+      mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: null, remaining_school_id: 'account-2', counts: { ...counts, avatar_configs: 0 } }, error: null })
+      const shared = await del()
+      expect(shared.body).toEqual(alone.body)
+      expect(JSON.stringify(shared.body)).toBe(JSON.stringify(alone.body))
+      expect(alone.body).toEqual({ data: { deleted: true, counts } })
+      expect(JSON.stringify(alone.body)).not.toContain('avatar')
     })
 
     it('removes the sign-in only when the function says nothing else depends on it', async () => {

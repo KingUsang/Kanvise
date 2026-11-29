@@ -18,6 +18,9 @@ describe('student profile updates', () => {
   it('accepts a phone number with a country code, dropping spaces, dashes and brackets', () => {
     expect(validateStudentProfileUpdate({ phone: '+234 (801) 234-5678' })).toEqual({ errors: [], updates: { phone: '+2348012345678' } })
   })
+  it('leaves the stored phone alone when the update does not mention it, so an older number never blocks a name or timezone change', () => {
+    expect(validateStudentProfileUpdate({ first_name: 'Cas', timezone: 'Europe/London' })).toEqual({ errors: [], updates: { first_name: 'Cas', timezone: 'Europe/London' } })
+  })
   it('clears the phone number when it is empty', () => {
     expect(validateStudentProfileUpdate({ phone: '' }).updates).toEqual({ phone: null })
     expect(validateStudentProfileUpdate({ phone: '   ' }).updates).toEqual({ phone: null })

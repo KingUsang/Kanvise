@@ -11,7 +11,7 @@
 --   U  no home, paused learner in A only    found through the membership
 BEGIN;
 
-SELECT plan(69);
+SELECT plan(71);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000f5a01', 'Scope agency A', 'es-agency-a', 'centre'),
@@ -143,6 +143,19 @@ SELECT ok(
   strpos(pg_get_functiondef('public.erase_student_data(uuid, uuid, uuid)'::regprocedure), 'UNSCOPED_TABLE') > 0,
   'a listed table with no school_id and no parent scope raises UNSCOPED_TABLE'
 );
+-- Behavioural check of the guard, against the real function: a listed table
+-- whose school_id is gone must stop the erasure before anything is deleted.
+-- student_notes is first in the list. The column is renamed for the test only
+-- and renamed back, and the whole file rolls back anyway.
+ALTER TABLE public.student_notes RENAME COLUMN school_id TO school_id_hidden;
+SELECT throws_ok(
+  $$ SELECT public.erase_student_data('00000000-0000-4000-8000-0000000f5a01', '00000000-0000-4000-8000-0000000f5b01', '00000000-0000-4000-8000-0000000f5a10') $$,
+  'P0001',
+  'UNSCOPED_TABLE: student_notes',
+  'a listed table without school_id raises UNSCOPED_TABLE instead of deleting across accounts'
+);
+ALTER TABLE public.student_notes RENAME COLUMN school_id_hidden TO school_id;
+SELECT is((SELECT count(*)::int FROM public.student_notes WHERE student_id = '00000000-0000-4000-8000-0000000f5b01'), 2, 'the refused erasure deleted nothing');
 SELECT ok(
   strpos(pg_get_functiondef('public.erase_student_data(uuid, uuid, uuid)'::regprocedure), 'other_accounts') = 0,
   'the other_accounts block is gone'
@@ -183,7 +196,7 @@ SELECT results_eq(
   $$ VALUES ('Pia'::text, 'Prior'::text, 'es-p@example.invalid'::text, '+2348010000001'::text, 'Africa/Lagos'::text, 'Pia bio'::text, 'photos/es-p.png'::text, 'https://files.invalid/es-p.png'::text, '00000000-0000-4000-8000-0000000f5c01'::uuid, NULL::uuid, 'active'::text) $$,
   'P: name, email, phone, timezone, photo and sign-in are unchanged, only the home pointer is cleared');
 SELECT is((SELECT count(*)::int FROM public.avatar_configs WHERE user_id = '00000000-0000-4000-8000-0000000f5b01'), 1, 'P: the avatar is kept');
-SELECT is((SELECT (r -> 'counts' ->> 'avatar_configs')::int FROM res WHERE label = 'P'), 0, 'P: the avatar count in the answer is 0');
+SELECT is((SELECT (r -> 'counts') ? 'avatar_configs' FROM res WHERE label = 'P'), false, 'P: the answer has no avatar count (it would differ from the cleared case)');
 SELECT is((SELECT (r -> 'counts' ->> 'mock_access_offer_students')::int FROM res WHERE label = 'P'), 1, 'P: the answer counts only the offer row of A');
 SELECT is((SELECT status FROM public.account_memberships WHERE person_id = '00000000-0000-4000-8000-0000000f5b01' AND school_id = '00000000-0000-4000-8000-0000000f5a01'), 'revoked', 'P: the membership in A ends');
 SELECT is((SELECT status FROM public.account_memberships WHERE person_id = '00000000-0000-4000-8000-0000000f5b01' AND school_id = '00000000-0000-4000-8000-0000000f5a02'), 'active', 'P: the membership in B stays active');
@@ -210,7 +223,7 @@ SELECT results_eq(
   $$ VALUES ('Deleted'::text, 'student'::text, 'deleted-00000000-0000-4000-8000-0000000f5b02@deleted.invalid'::text, NULL::text, NULL::text, NULL::text, NULL::text, NULL::text, NULL::text, NULL::text, NULL::uuid, NULL::uuid, 'not_invited'::text) $$,
   'R: the profile is blanked and detached, photo key included');
 SELECT is((SELECT count(*)::int FROM public.avatar_configs WHERE user_id = '00000000-0000-4000-8000-0000000f5b02'), 0, 'R: the avatar is deleted with the profile');
-SELECT is((SELECT (r -> 'counts' ->> 'avatar_configs')::int FROM res WHERE label = 'R'), 1, 'R: the avatar count in the answer is 1');
+SELECT is((SELECT (r -> 'counts') ? 'avatar_configs' FROM res WHERE label = 'R'), false, 'R: the answer has no avatar count either, although the avatar was deleted');
 SELECT is((SELECT status FROM public.account_memberships WHERE person_id = '00000000-0000-4000-8000-0000000f5b02' AND school_id = '00000000-0000-4000-8000-0000000f5a01'), 'revoked', 'R: the membership in A ends');
 SELECT is((SELECT status FROM public.account_memberships WHERE person_id = '00000000-0000-4000-8000-0000000f5b02' AND school_id = '00000000-0000-4000-8000-0000000f5a02'), 'revoked', 'R: the ended membership in B is left as it was');
 
@@ -223,7 +236,7 @@ SELECT is((SELECT count(*)::int FROM pg_temp.person_rows('00000000-0000-4000-800
 SELECT is((SELECT first_name FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000f5b03'), 'Deleted', 'Q: the profile is blanked');
 SELECT is((SELECT ARRAY(SELECT jsonb_object_keys(r) ORDER BY 1) FROM res WHERE label = 'Q'), (SELECT ARRAY(SELECT jsonb_object_keys(r) ORDER BY 1) FROM res WHERE label = 'P'), 'the answer has the same keys whether or not the person has another account');
 SELECT is((SELECT ARRAY(SELECT jsonb_object_keys(r -> 'counts') ORDER BY 1) FROM res WHERE label = 'Q'), (SELECT ARRAY(SELECT jsonb_object_keys(r -> 'counts') ORDER BY 1) FROM res WHERE label = 'P'), 'the counts have the same keys in both cases');
-SELECT is((SELECT count(*)::int FROM jsonb_object_keys((SELECT r -> 'counts' FROM res WHERE label = 'P'))), 17, 'the counts hold all 17 tables');
+SELECT is((SELECT count(*)::int FROM jsonb_object_keys((SELECT r -> 'counts' FROM res WHERE label = 'P'))), 16, 'the counts hold the 16 account-scoped tables, not the shared avatar');
 SELECT is((SELECT (r -> 'counts' ->> 'student_notes')::int FROM res WHERE label = 'Q'), (SELECT (r -> 'counts' ->> 'student_notes')::int FROM res WHERE label = 'P'), 'the counts for one note are the same in both cases');
 
 -- ---------------------------------------------------------------------------
