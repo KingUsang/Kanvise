@@ -367,10 +367,31 @@ describe('who is looking (CR-09) and the Lesson tools extras', () => {
     expect((await staff(`/${LESSON}/last-lesson`)).body.data).toEqual({ lesson: null, summary: null })
     const before = new Date(Date.now() - 86_400_000).toISOString()
     mocks.db.tables.live_classes.push(lesson({ id: '20000000-0000-4000-8000-000000000002', status: 'completed', scheduled_at: before, title: 'Factorising' }))
-    mocks.db.tables.live_class_recaps = [{ live_class_id: '20000000-0000-4000-8000-000000000002', status: 'published', published_body: 'Good on factors.' }]
+    mocks.db.tables.lesson_summaries = [{ lesson_id: '20000000-0000-4000-8000-000000000002', status: 'draft', went_well: 'Draft only.', work_on: '' }]
+    expect((await staff(`/${LESSON}/last-lesson`)).body.data.summary).toBeNull()
+    mocks.db.tables.lesson_summaries = [{ lesson_id: '20000000-0000-4000-8000-000000000002', status: 'complete', went_well: 'Good on factors.', work_on: 'Signs.' }]
+    mocks.db.tables.lesson_notes = [{ school_id: A, lesson_id: '20000000-0000-4000-8000-000000000002', body: 'PRIVATE note' }]
     const body = (await staff(`/${LESSON}/last-lesson`)).body.data
     expect(body.lesson.title).toBe('Factorising')
-    expect(body.summary).toEqual({ text: 'Good on factors.' })
+    expect(body.summary).toEqual({ text: 'What went well: Good on factors.\n\nWhat to work on: Signs.' })
+    expect(JSON.stringify(body)).not.toContain('PRIVATE')
+  })
+  it('keeps the objectives ticked in the lesson, for the summary to start from', async () => {
+    as('tutor', TUTOR)
+    mocks.db.tables.lesson_objective_ticks = [{ school_id: A, lesson_id: LESSON, objective_id: '60000000-0000-4000-8000-000000000001' }]
+    expect((await staff(`/${LESSON}/objective-ticks`)).body.data).toEqual({ objective_ids: ['60000000-0000-4000-8000-000000000001'] })
+    mocks.db.rpcHandlers.save_objective_ticks = () => ({ data: 2 })
+    const saved = await staff(`/${LESSON}/objective-ticks`, { method: 'PUT', body: { objective_ids: ['60000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000002'] } })
+    expect(saved.body.data).toEqual({ count: 2 })
+    expect(mocks.db.rpcCalls.find((entry: any) => entry.name === 'save_objective_ticks').args).toMatchObject({ p_lesson_id: LESSON, p_actor_id: TUTOR })
+    expect((await staff(`/${LESSON}/objective-ticks`, { method: 'PUT', body: { objective_ids: ['nope'] } })).status).toBe(400)
+  })
+  it('undoes No summary needed through the database rule', async () => {
+    as('tutor', TUTOR)
+    mocks.db.rpcHandlers.undo_close_lesson_without_summary = () => ({ data: { reopened: true } })
+    expect((await staff(`/${LESSON}/no-summary-needed/undo`, { method: 'POST' })).body.data).toEqual({ reopened: true })
+    mocks.db.rpcHandlers.undo_close_lesson_without_summary = () => ({ error: { message: 'UNDO_EXPIRED' } })
+    expect((await staff(`/${LESSON}/no-summary-needed/undo`, { method: 'POST' })).status).toBe(409)
   })
 })
 

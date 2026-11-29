@@ -3,7 +3,7 @@
 -- Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(38);
+SELECT plan(42);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000fa001', 'Summary A', 'ls-a', 'centre');
@@ -140,6 +140,15 @@ SELECT throws_ok($$ SELECT public.mark_lesson_missed('00000000-0000-4000-8000-00
 SELECT throws_ok($$ SELECT public.save_lesson_summary('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa103', (SELECT id FROM ls_m), '{}'::jsonb) $$, 'P0001', 'SUMMARY_NOT_AVAILABLE', 'Missed is final');
 SELECT is((SELECT (public.lesson_hub_list('00000000-0000-4000-8000-0000000fa001', NULL, NULL, NULL, NULL, NULL, 'missed', NULL, NULL, 1, 50) -> 'counts' ->> 'missed')::int), 1, 'the Missed tab counts it');
 SELECT is((SELECT public.lesson_hub_list('00000000-0000-4000-8000-0000000fa001', NULL, NULL, NULL, NULL, NULL, 'awaiting_summary', NULL, NULL, 1, 50) -> 'counts' ->> 'awaiting_summary')::int, 1, 'and only the reopened lesson is still Awaiting summary');
+
+-- No summary needed can be undone for 5 minutes (08 SM-07).
+CREATE TEMP TABLE ls_c AS SELECT pg_temp.lesson('Lesson three', 7, 10) AS id;
+UPDATE public.live_classes SET status = 'completed', lesson_started_at = now() - interval '2 hours', ended_at = now() - interval '1 hour' WHERE id = (SELECT id FROM ls_c);
+SELECT public.close_lesson_without_summary('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa103', (SELECT id FROM ls_c), 'trial', NULL);
+SELECT throws_ok($$ SELECT public.undo_close_lesson_without_summary('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa104', (SELECT id FROM ls_c)) $$, 'P0001', 'NOT_ALLOWED', 'another tutor cannot undo the close');
+SELECT lives_ok($$ SELECT public.undo_close_lesson_without_summary('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa103', (SELECT id FROM ls_c)) $$, 'the tutor undoes the close');
+SELECT is((SELECT count(*)::int FROM public.live_class_recaps WHERE live_class_id = (SELECT id FROM ls_c) AND published_at IS NOT NULL), 0, 'and the lesson is Awaiting summary again');
+SELECT throws_ok($$ SELECT public.undo_close_lesson_without_summary('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa103', (SELECT id FROM ls_c)) $$, 'P0001', 'NOT_COMPLETE', 'a lesson that is not closed has nothing to undo');
 
 SELECT * FROM finish();
 ROLLBACK;

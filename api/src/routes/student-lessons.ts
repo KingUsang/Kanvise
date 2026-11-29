@@ -6,6 +6,7 @@ import { chunks, rethrow, UUID_PATTERN } from '../lib/product-courses'
 import { loadStudentCourseIds } from '../lib/student-course-access'
 import { LESSON_COLUMNS, loadLessonContext, shapeLesson, type LessonRow } from '../lib/lessons'
 import { isUpcoming } from '../lib/lesson-status'
+import { loadStudentSummary } from '../lib/lesson-summary'
 import type { AppVariables } from '../types'
 
 /*
@@ -15,8 +16,8 @@ import type { AppVariables } from '../types'
  * person or account answers 404, the same as one that does not exist.
  *
  * What a student never receives: the other students, the tutor's notes, any
- * join link or classroom data (those come with the classroom step), and a
- * summary (step 6). Join and Add to calendar are not here yet.
+ * join link or classroom data (those come with the classroom step). A completed
+ * summary is returned to the student it includes (lesson-summary.ts). Join and Add to calendar are not here yet.
  */
 
 const db = supabase as any
@@ -142,10 +143,15 @@ studentLessonsRouter.get('/:id', async (c) => {
         .order('created_at', { ascending: false }).limit(1).maybeSingle()) as { details?: { reason?: unknown } } | null
       cancelReason = typeof event?.details?.reason === 'string' ? event.details.reason : null
     }
+    // The summary appears only once the tutor has completed it, and only for a student it includes (08 SM-04, 09 SA-05).
+    const summary = lesson.status === 'complete'
+      ? await loadStudentSummary({ id: row.id, school_id: row.school_id, course_id: row.course_id, tutor_id: row.tutor_id, status: row.status, students_managed: row.students_managed }, c.get('user').id)
+      : null
     return c.json({ data: {
       ...lesson,
       cancelled_at: row.cancelled_at,
       cancel_reason: cancelReason,
+      summary,
     } })
   } catch (error) {
     return failed(c, error, 'load the lesson')
