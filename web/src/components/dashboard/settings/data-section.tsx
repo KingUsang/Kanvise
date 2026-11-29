@@ -124,18 +124,16 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
       size="lg"
       title={`Delete ${first}'s data`}
       subtitle="This can't be undone."
-      footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button variant="danger" pending={pending} disabled={!matches || !preview || Boolean(preview.blocked)} onClick={() => void remove()}>Delete data</Button></>}
+      footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button variant="danger" pending={pending} disabled={!matches || !preview} onClick={() => void remove()}>Delete data</Button></>}
     >
       <div className="space-y-4 text-sm">
         {failure ? <Alert>{failure}</Alert> : null}
-        {preview?.blocked ? <Alert>{first}&apos;s data can&apos;t be deleted from here. Remove them from your students instead.</Alert> : null}
         {loadFailed ? <Alert>We couldn&apos;t load what would be deleted. Close this and try again.</Alert> : null}
         <section aria-labelledby="deleted-heading">
           <h3 id="deleted-heading" className="font-semibold">Deleted straight away</h3>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-dashboard-muted">
-            <li>The profile: name, email, phone, timezone, goal and sign-in.</li>
-            <li>Notes about {first}, enrolments, homework and quiz answers, and notifications.</li>
-            <li>Their sign-in and push subscriptions.</li>
+            <li>{first} is removed from your students, and everything your account holds about them is deleted: notes, courses, homework and quiz answers, notifications and push subscriptions.</li>
+            <li>{first}&apos;s name, contact details and sign-in are deleted as well once nothing else in Kanvise depends on them.</li>
           </ul>
           {counts.length ? <p className="mt-2 font-medium">{counts.join(' · ')}</p> : preview ? <p className="mt-2 text-dashboard-muted">No notes, courses, homework or quizzes found.</p> : null}
         </section>

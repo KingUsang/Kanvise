@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 type Call = { method: string; args: unknown[] }
 const ADMIN = '00000000-0000-4000-8000-000000000001'
 const STUDENT = '00000000-0000-4000-8000-000000000006'
+const OTHER = '00000000-0000-4000-8000-000000000007'
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   rpc: vi.fn(),
   deleteUser: vi.fn(),
+  hint: vi.fn(),
   signIn: vi.fn(),
   updateUser: vi.fn(),
   signOut: vi.fn(),
@@ -23,6 +25,7 @@ vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({ auth: { signInWithPassword: mocks.signIn, updateUser: mocks.updateUser, signOut: mocks.signOut } }),
 }))
+vi.mock('../lib/account-hint', () => ({ syncSignInHint: mocks.hint }))
 vi.mock('../emails/send-email-change-notice', () => ({ sendEmailChangeNotice: mocks.notice }))
 vi.mock('../middleware/auth', () => ({
   jwtVerificationMiddleware: async (_c: any, next: () => Promise<void>) => { await next() },
@@ -44,7 +47,7 @@ function builder(table: string) {
     then: (resolve: (v: any) => void, reject: (e: unknown) => void) => Promise.resolve(result()).then(resolve, reject),
     maybeSingle: async () => { const data = result().data as any; return { data: Array.isArray(data) ? data[0] ?? null : data, error: null } },
   }
-  for (const method of ['select', 'eq', 'neq', 'in', 'or', 'order', 'limit', 'insert', 'update']) {
+  for (const method of ['select', 'eq', 'neq', 'in', 'or', 'ilike', 'order', 'limit', 'insert', 'update']) {
     value[method] = (...args: unknown[]) => { record.calls.push({ method, args }); return value }
   }
   return value
@@ -76,7 +79,7 @@ describe('settings API', () => {
       account_onboarding_answers: () => ({ audience: 'children_teens', class_format: 'one_to_one', subjects: ['Maths'] }),
       user_profiles: (calls) => (calls.some((call) => call.method === 'or')
         ? [{ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'casey@example.com' }]
-        : { id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'old@example.com' }),
+        : { id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'old@example.com', phone: '+2348012345678', timezone: 'Africa/Lagos', created_at: '2026-01-01T00:00:00Z', supabase_auth_id: 'auth-1', school_id: 'account-1', role: 'student' }),
     }
     mocks.from.mockImplementation((table: string) => builder(table))
     mocks.signIn.mockResolvedValue({ data: { session: { access_token: 't' } }, error: null })
@@ -85,6 +88,7 @@ describe('settings API', () => {
     mocks.notice.mockResolvedValue({ id: 'n', provider: 'resend' })
     mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: 'auth-1', counts: { student_notes: 2 } }, error: null })
     mocks.deleteUser.mockResolvedValue({ error: null })
+    mocks.hint.mockResolvedValue(true)
   })
 
   it('returns the same settings for an independent tutor and an agency admin, with spec defaults', async () => {
@@ -182,14 +186,57 @@ describe('settings API', () => {
       expect(preview.body.data.counts).toMatchObject({ notes: 3, homework: 3 })
     })
 
-    it('tells the preview when the data cannot be deleted from here, without naming why', async () => {
-      expect((await request(`/data/students/${STUDENT}/preview`)).body.data.blocked).toBeNull()
-      mocks.rows.account_memberships = () => [{ id: 'other' }]
-      const preview = await request(`/data/students/${STUDENT}/preview`)
-      expect(preview.body.data.blocked).toBe('not_deletable')
-      const calls = mocks.recorded.filter((entry) => entry.table === 'account_memberships').flatMap((entry) => entry.calls)
-      expect(calls).toContainEqual({ method: 'neq', args: ['school_id', 'account-1'] })
-      expect(calls).toContainEqual({ method: 'in', args: ['status', ['active', 'suspended']] })
+    it('finds a student who belongs to this account through a membership, even when their home is another account', async () => {
+      mocks.rows.user_profiles = () => []
+      mocks.rows.account_memberships = () => [{ person: { id: OTHER, first_name: 'Dara', last_name: 'Obi', email: 'dara@example.com' } }]
+      const found = await request('/data/students?q=dara')
+      expect(found.body.data.students).toEqual([{ id: OTHER, name: 'Dara Obi', email: 'dara@example.com' }])
+      const calls = wrote('account_memberships', 'eq').map((call) => call.args)
+      expect(calls).toContainEqual(['school_id', 'account-1'])
+      expect(calls).toContainEqual(['role', 'learner'])
+      expect(calls).toContainEqual(['person.is_active', true])
+      expect(wrote('account_memberships', 'in').map((call) => call.args)).toContainEqual(['status', ['active', 'suspended']])
+      expect(wrote('account_memberships', 'ilike').map((call) => call.args[0]).sort()).toEqual(['person.email', 'person.first_name', 'person.last_name'])
+    })
+
+    it('lists a student once when both searches find them, in name order, at most eight', async () => {
+      mocks.rows.user_profiles = () => [{ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'casey@example.com' }]
+      mocks.rows.account_memberships = () => [
+        { person: { id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'casey@example.com' } },
+        ...Array.from({ length: 10 }, (_, index) => ({ person: { id: `00000000-0000-4000-8000-0000000000${20 + index}`, first_name: `Ann${index}`, last_name: 'Kay', email: null } })),
+      ]
+      const found = await request('/data/students?q=ay')
+      expect(found.body.data.students).toHaveLength(8)
+      expect(found.body.data.students.filter((student: any) => student.id === STUDENT).length).toBeLessThanOrEqual(1)
+      const names = found.body.data.students.map((student: any) => student.name)
+      expect(names).toEqual([...names].sort((left: string, right: string) => left.localeCompare(right)))
+    })
+
+    it('answers the preview for a membership-only student with the same shape and no blocked key', async () => {
+      const home = await request(`/data/students/${STUDENT}/preview`)
+      mocks.rows.user_profiles = () => ({ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'old@example.com', supabase_auth_id: 'auth-1', school_id: 'account-2', role: 'student' })
+      mocks.rows.account_memberships = () => [{ id: 'membership-here' }]
+      const member = await request(`/data/students/${STUDENT}/preview`)
+      expect(member.status).toBe(200)
+      expect(member.body).toEqual(home.body)
+      expect(member.body.data).not.toHaveProperty('blocked')
+      expect(JSON.stringify(member.body)).not.toMatch(/blocked|not_deletable|other account|another account/i)
+      const lookup = wrote('account_memberships', 'eq').map((call) => call.args)
+      expect(lookup).toContainEqual(['person_id', STUDENT])
+      expect(lookup).toContainEqual(['school_id', 'account-1'])
+      expect(lookup).toContainEqual(['role', 'learner'])
+      expect(wrote('account_memberships', 'in').map((call) => call.args)).toContainEqual(['status', ['active', 'suspended']])
+    })
+
+    it('does not find someone whose home is another account and who has no learner membership here, or a staff member of this account', async () => {
+      mocks.rows.user_profiles = () => ({ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'old@example.com', supabase_auth_id: 'auth-1', school_id: 'account-2', role: 'student' })
+      mocks.rows.account_memberships = () => []
+      expect((await request(`/data/students/${STUDENT}/preview`)).status).toBe(404)
+      expect((await request(`/data/students/${STUDENT}/export`)).status).toBe(404)
+      expect((await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })).status).toBe(404)
+      mocks.rows.user_profiles = () => ({ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'old@example.com', supabase_auth_id: 'auth-1', school_id: 'account-1', role: 'admin' })
+      expect((await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })).status).toBe(404)
+      expect(mocks.rpc).not.toHaveBeenCalled()
     })
 
     it('needs the student\'s name typed before it deletes anything', async () => {
@@ -206,12 +253,64 @@ describe('settings API', () => {
       expect(mocks.deleteUser).toHaveBeenCalledWith('auth-1')
     })
 
-    it('does not delete a student whose data is kept elsewhere, and does not say so', async () => {
-      mocks.rpc.mockResolvedValue({ data: { found: true, blocked: 'other_accounts' }, error: null })
-      const blocked = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
-      expect(blocked).toMatchObject({ status: 409, body: { code: 'STUDENT_NOT_DELETABLE' } })
-      expect(JSON.stringify(blocked.body)).not.toMatch(/another account|other account|already use/i)
+    it('deletes a membership-only student the same way', async () => {
+      mocks.rows.user_profiles = () => ({ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'old@example.com', supabase_auth_id: 'auth-1', school_id: 'account-2', role: 'student' })
+      mocks.rows.account_memberships = () => [{ id: 'membership-here' }]
+      const done = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(done).toMatchObject({ status: 200, body: { data: { deleted: true } } })
+      expect(mocks.rpc).toHaveBeenCalledWith('erase_student_data', { p_school_id: 'account-1', p_student_id: STUDENT, p_deleted_by: ADMIN })
+    })
+
+    it('answers the same for a person with and without another account, and never refuses', async () => {
+      const del = () => request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: 'auth-1', remaining_school_id: null, counts: { student_notes: 2 } }, error: null })
+      const alone = await del()
+      mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: null, remaining_school_id: 'account-2', counts: { student_notes: 2 } }, error: null })
+      const shared = await del()
+      expect(alone.status).toBe(200)
+      expect(shared.status).toBe(200)
+      expect(shared.body).toEqual(alone.body)
+      expect(shared.body).toEqual({ data: { deleted: true, counts: { student_notes: 2 } } })
+      expect(JSON.stringify(shared.body)).not.toMatch(/blocked|STUDENT_NOT_DELETABLE|other account|another account|can't be deleted/i)
+    })
+
+    it('removes the sign-in only when the function says nothing else depends on it', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: 'auth-1', remaining_school_id: null, counts: {} }, error: null })
+      await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(mocks.deleteUser).toHaveBeenCalledWith('auth-1')
+      expect(mocks.hint).not.toHaveBeenCalled()
+    })
+
+    it('keeps the sign-in and points its account hint at the remaining account when the person is still in another account', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: null, remaining_school_id: 'account-2', counts: {} }, error: null })
+      const done = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(done.status).toBe(200)
       expect(mocks.deleteUser).not.toHaveBeenCalled()
+      expect(mocks.hint).toHaveBeenCalledWith('settings', 'auth-1', 'account-2')
+    })
+
+    it('clears the account hint when no active account is left and the sign-in stays', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true, supabase_auth_id: null, counts: {} }, error: null })
+      expect((await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })).status).toBe(200)
+      expect(mocks.hint).toHaveBeenCalledWith('settings', 'auth-1', null)
+    })
+
+    it('never reports a delete as done when the function answers without counts, as an older refusing version would', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      mocks.rpc.mockResolvedValue({ data: { found: true, blocked: 'other_accounts' }, error: null })
+      const refused = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(refused.status).toBe(503)
+      expect(refused.body).not.toHaveProperty('data')
+      expect(mocks.deleteUser).not.toHaveBeenCalled()
+      expect(mocks.hint).not.toHaveBeenCalled()
+    })
+
+    it('does not touch the sign-in or the hint when the function fails or finds nobody', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      mocks.rpc.mockResolvedValue({ data: { found: false }, error: null })
+      expect((await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })).status).toBe(503)
+      expect(mocks.deleteUser).not.toHaveBeenCalled()
+      expect(mocks.hint).not.toHaveBeenCalled()
     })
 
     it('logs the sign-in id when the sign-in cannot be removed, so it can be cleaned up', async () => {
@@ -236,6 +335,17 @@ describe('settings API', () => {
         const calls = mocks.recorded.filter((entry) => entry.table === table).flatMap((entry) => entry.calls)
         expect(calls).toContainEqual({ method: 'eq', args: ['school_id', 'account-1'] })
       }
+    })
+
+    it('exports a membership-only student with the same shape, without the sign-in id or account pointers', async () => {
+      const home = await request(`/data/students/${STUDENT}/export`)
+      mocks.rows.user_profiles = () => ({ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: 'old@example.com', phone: '+2348012345678', timezone: 'Africa/Lagos', created_at: '2026-01-01T00:00:00Z', supabase_auth_id: 'auth-1', school_id: 'account-2', role: 'student' })
+      mocks.rows.account_memberships = () => [{ id: 'membership-here' }]
+      const member = await request(`/data/students/${STUDENT}/export`)
+      expect(member.status).toBe(200)
+      expect(Object.keys(member.body).sort()).toEqual(Object.keys(home.body).sort())
+      expect(member.body.student).toEqual(home.body.student)
+      expect(Object.keys(member.body.student).sort()).toEqual(['created_at', 'email', 'first_name', 'id', 'last_name', 'phone', 'timezone'])
     })
 
     it('fails the export when one table cannot be read, instead of leaving it out', async () => {

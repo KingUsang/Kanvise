@@ -256,15 +256,30 @@ describe('Data and privacy (CFG-D, STU-11)', () => {
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith('Casey Davis'))
   })
 
-  it('says so, without saying why, and keeps Delete data off when the data cannot be deleted from here', async () => {
-    render(<DataSection api={api({ preview: vi.fn().mockResolvedValue({ student: { id: 's-1', name: 'Casey Davis' }, counts: { notes: 4 }, blocked: 'not_deletable' }) })} />)
+  it('says the same to everyone: what goes straight away, with no mention of other accounts and no block', async () => {
+    render(<DataSection api={api()} />)
     const row = await pickStudent('row-delete-student')
     fireEvent.click(within(row).getByRole('button', { name: 'Delete data…' }))
     const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByText(/Casey's data can't be deleted from here/)).toBeInTheDocument()
-    expect(dialog.textContent).not.toMatch(/another account|already use/i)
+    await within(dialog).findByText('4 notes · 12 homework · 1 quiz')
+    expect(within(dialog).getByText("Casey is removed from your students, and everything your account holds about them is deleted: notes, courses, homework and quiz answers, notifications and push subscriptions.")).toBeInTheDocument()
+    expect(within(dialog).getByText("Casey's name, contact details and sign-in are deleted as well once nothing else in Kanvise depends on them.")).toBeInTheDocument()
+    expect(dialog.textContent).not.toMatch(/another account|other account|already use|can't be deleted|remove them from your students/i)
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+  })
+
+  it('turns Delete data on once the name matches and the preview has loaded, and not before', async () => {
+    let resolvePreview: (value: { student: { id: string; name: string }; counts: Record<string, number> }) => void = () => undefined
+    const preview = vi.fn().mockReturnValue(new Promise((resolve) => { resolvePreview = resolve }))
+    render(<DataSection api={api({ preview })} />)
+    const row = await pickStudent('row-delete-student')
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete data…' }))
+    const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Type Casey Davis to confirm'), { target: { value: 'Casey Davis' } })
     expect(within(dialog).getByRole('button', { name: 'Delete data' })).toBeDisabled()
+    resolvePreview({ student: { id: 's-1', name: 'Casey Davis' }, counts: { notes: 4 } })
+    await within(dialog).findByText('4 notes')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Delete data' })).toBeEnabled())
   })
 
   it('says nothing was deleted when deleting fails', async () => {
