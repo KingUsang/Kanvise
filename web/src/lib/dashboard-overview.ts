@@ -19,6 +19,12 @@ export type DashboardSuggestion =
   | { kind: 'next_lesson_no_topic'; lesson_id: string; lesson_title: string; scheduled_at: string; course_id: string; course_name: string; topic: { id: string; title: string } }
   | { kind: 'nothing_booked_next_week'; course_id: string; course_name: string }
 
+export type LinksToSend = {
+  count: number
+  students: Array<{ first_name: string; lessons: number }>
+  lesson_id: string
+}
+
 export type DashboardOverview = {
   view: 'independent' | 'agency_tutor' | 'agency_admin'
   teaches: boolean
@@ -36,6 +42,10 @@ export type DashboardOverview = {
     /** Agency admins only, and only when there is something. */
     lessons_without_tutor?: { count: number; courses: Array<{ id: string; name: string; lessons: number }> }
   } | null
+  /** DB-05 Links to send: students without an email with a lesson in the next 7 days, whose link nobody has copied or sent. Null when none. */
+  links_to_send?: LinksToSend | null
+  /** DB-08 Live now: lessons running in the account. Agency admins only; null for everyone else. */
+  live_count?: number | null
   /** DB-06 cards for the courses this person teaches. At most three. */
   suggestions?: DashboardSuggestion[]
   /** DB-02 Welcome banner: an invited tutor or admin's first visit. Null when none. */
@@ -167,4 +177,28 @@ export function suggestionText(suggestion: DashboardSuggestion, timeZone: string
   if (suggestion.kind === 'nothing_booked_next_week') return `${suggestion.course_name} has nothing booked next week. Schedule a lesson?`
   const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone }).format(new Date(suggestion.scheduled_at))
   return `${day}'s lesson has no topic yet. Use the next topic in the plan, ${suggestion.topic.title}?`
+}
+
+/** DB-05 "2 join links to send" */
+export function linksToSendLabel(count: number) {
+  return count === 1 ? '1 join link to send' : `${count} join links to send`
+}
+
+/** DB-05 second line: "Alex has no email. Send Alex's links for this week's 2 lessons." */
+export function linksToSendDetail(links: LinksToSend) {
+  if (links.students.length === 1) {
+    const [only] = links.students
+    return `${only.first_name} has no email. Send ${only.first_name}'s ${only.lessons === 1 ? 'link for this week\'s lesson' : `links for this week's ${only.lessons} lessons`}.`
+  }
+  return `${links.students.length} students have no email. Send their links for this week's lessons.`
+}
+
+/** Join button: shown on every lesson that has not ended (03 DB-03). Planned is quieter than Starting soon and Live. */
+export function canJoinLesson(status: LessonDisplayStatus) {
+  return status === 'planned' || status === 'starting-soon' || status === 'live'
+}
+
+/** "Live now ›" or "Live now (2) ›" (03 DB-08). */
+export function liveNowLabel(count: number | null | undefined) {
+  return count && count > 0 ? `Live now (${count})` : 'Live now'
 }

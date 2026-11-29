@@ -127,6 +127,7 @@ type RouteRule = { href: string; access: DashboardAccess; agencyOnly?: boolean; 
 /** Access rules and phone titles for every staff route, linked or not. */
 export const dashboardRouteRules: RouteRule[] = [
   ...[...dashboardNavItems, ...retiredNavItems].map(({ href, access, agencyOnly, label }) => ({ href, access, agencyOnly, title: label })),
+  { href: '/dashboard/lessons/live', access: 'admin', title: 'Live lessons' },
   { href: '/dashboard/setup', access: 'admin', title: 'Setup' },
   { href: '/dashboard/profile', access: 'shared', title: 'My profile' },
   { href: '/dashboard/school-setup', access: 'admin', title: 'Set up tutoring agency' },

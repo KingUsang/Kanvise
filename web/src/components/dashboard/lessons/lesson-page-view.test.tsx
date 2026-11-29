@@ -41,7 +41,7 @@ describe('Lesson page, planned (LP-01)', () => {
     expect(screen.getByText('Lesson 3 of 10')).toBeInTheDocument()
   })
 
-  it('has the Lesson plan and Notes tabs only (Summary and Session come later)', () => {
+  it('has the Lesson plan and Notes tabs before the lesson starts (Session comes with the lesson, Summary later)', () => {
     const { onTab } = setup(ready())
     const tabs = within(screen.getByRole('tablist', { name: 'Lesson' })).getAllByRole('tab')
     expect(tabs.map((tab) => tab.textContent)).toEqual(['Lesson plan', 'Notes'])
@@ -52,8 +52,9 @@ describe('Lesson page, planned (LP-01)', () => {
     expect(parseLessonTab(null)).toBe('plan')
   })
 
-  it('has Reschedule as the one primary action and Cancel lesson in the menu', () => {
+  it('has Join classroom as the primary action, Reschedule beside it and Cancel lesson in the menu', () => {
     const { handlers } = setup(ready())
+    expect(screen.getAllByRole('link', { name: 'Join classroom' })[0]).toHaveAttribute('href', '/class/l-1')
     fireEvent.click(screen.getAllByRole('button', { name: 'Reschedule' })[0])
     expect(handlers.onReschedule).toHaveBeenCalled()
     fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
@@ -320,7 +321,7 @@ describe('Lesson page states', () => {
  * belongs to a later step has appeared.
  */
 describe('hidden until later steps', () => {
-  const HIDDEN = /Join classroom|Rejoin|Join link|join link|Get a new link|Copy link|WhatsApp|Before this lesson|Write summary|No summary needed|Restart this lesson|Start anyway|Mark as missed|Kavi|Draft lesson plan|Write my own|Session transcript|Share/
+  const HIDDEN = /Before this lesson|Write summary|No summary needed|Restart this lesson|Start anyway|Mark as missed|Kavi|Draft lesson plan|Write my own|Session transcript|Export|Let .* know|Share/
 
   const states: Array<[string, Partial<LessonDetail>]> = [
     ['planned', {}],
@@ -341,16 +342,124 @@ describe('hidden until later steps', () => {
         for (const control of screen.queryAllByRole('button')) expect(control.getAttribute('aria-label') ?? control.textContent ?? '').not.toMatch(HIDDEN)
         for (const link of screen.queryAllByRole('link')) {
           expect(link.textContent ?? '').not.toMatch(HIDDEN)
-          expect(link.getAttribute('href') ?? '').not.toMatch(/classroom|join|summary|kavi/i)
+          expect(link.getAttribute('href') ?? '').not.toMatch(/summary|kavi/i)
         }
-        expect(screen.queryByRole('tab', { name: /Summary|Session/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('tab', { name: /Summary/ })).not.toBeInTheDocument()
       })
     }
   }
 
-  it('names no join data even for a student without an email', () => {
+  it('names no join data when the page has no links to show', () => {
     setup(ready())
     expect(document.body.textContent).not.toMatch(/https?:\/\//)
     expect(document.body.textContent).not.toMatch(/No email/i)
+  })
+})
+
+
+import type { LinkItem } from '@/lib/classroom-api'
+import { StudentLinkBlock, type StudentLinksState } from './student-links'
+
+const LINK: LinkItem = { student_id: 's-1', name: 'Alex Thompson', url: 'https://app.example/join/lesson/abc', whatsapp_url: 'https://wa.me/2348012345678?text=hi', email_url: 'mailto:alex@example.com', other_device_opened_at: null, shared_at: null }
+function linksState(over: Partial<StudentLinksState> = {}, item: Partial<LinkItem> = {}): StudentLinksState {
+  return { kind: 'ready', items: { 's-1': { ...LINK, ...item } }, online: true, onRetry: vi.fn(), onShared: vi.fn(), onNewLink: vi.fn().mockResolvedValue(undefined), onRemove: vi.fn(), ...over }
+}
+
+describe('Join links on the lesson page (LP-05)', () => {
+  it('shows each student their link with Copy, WhatsApp and Email, and the honest line', () => {
+    render(<LessonPageView state={ready()} actions={actions()} tab="plan" onTab={vi.fn()} plan={null} viewerIsAdmin zone="Africa/Lagos" links={linksState()} />)
+    expect(screen.getByLabelText('Join link for Alex')).toHaveValue('https://app.example/join/lesson/abc')
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/2348012345678?text=hi')
+    expect(screen.getByRole('link', { name: 'Email' })).toHaveAttribute('href', 'mailto:alex@example.com')
+    expect(screen.getByText('Anyone with this link joins as Alex, so send it only to Alex.')).toBeInTheDocument()
+  })
+
+  it('hides WhatsApp without a phone number and Email without an address', () => {
+    render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={linksState({}, { whatsapp_url: null, email_url: null })} />)
+    expect(screen.queryByRole('link', { name: 'WhatsApp' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Email' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
+  })
+
+  it('counts Copy, WhatsApp and Email as sent', async () => {
+    const links = linksState()
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={links} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    await waitFor(() => expect(links.onShared).toHaveBeenCalledWith('s-1'))
+    fireEvent.click(screen.getByRole('link', { name: 'Email' }))
+    expect(links.onShared).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks before Get a new link and says the old one stops working', async () => {
+    const links = linksState()
+    render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={links} />)
+    fireEvent.click(screen.getByRole('button', { name: "More for Alex's link" }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Get a new link' }))
+    expect(screen.getByText('The old link stops working at once. Send Alex the new one.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Get a new link' }))
+    await waitFor(() => expect(links.onNewLink).toHaveBeenCalledWith('s-1'))
+  })
+
+  it('opens Edit students from Remove from this lesson', () => {
+    const links = linksState()
+    render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={links} />)
+    fireEvent.click(screen.getByRole('button', { name: "More for Alex's link" }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from this lesson' }))
+    expect(links.onRemove).toHaveBeenCalled()
+  })
+
+  it('tells the tutor when the link was opened on another device', () => {
+    render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={linksState({}, { other_device_opened_at: '2037-03-02T15:00:00Z' })} />)
+    expect(screen.getByRole('status')).toHaveTextContent("Alex's link was just opened on another device.")
+  })
+
+  it('has loading, error and offline states', () => {
+    const { rerender } = render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={linksState({ kind: 'loading', items: {} })} />)
+    expect(screen.getByRole('status', { name: "Loading Alex's link" })).toBeInTheDocument()
+    const links = linksState({ kind: 'error', items: {} })
+    rerender(<StudentLinkBlock studentId="s-1" firstName="Alex" links={links} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(links.onRetry).toHaveBeenCalled()
+    rerender(<StudentLinkBlock studentId="s-1" firstName="Alex" links={linksState({ online: false })} />)
+    fireEvent.click(screen.getByRole('button', { name: "More for Alex's link" }))
+    expect(screen.getByRole('menuitem', { name: /Get a new link/ })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('shows links only while a lesson is coming, running or not held', () => {
+    for (const [status, shown] of [['planned', true], ['live', true], ['not_held', true], ['awaiting_summary', false], ['complete', false], ['cancelled', false]] as const) {
+      cleanup()
+      render(<LessonPageView state={ready({ status })} actions={actions()} tab="plan" onTab={vi.fn()} plan={null} viewerIsAdmin zone="Africa/Lagos" links={linksState()} />)
+      expect(Boolean(screen.queryByLabelText('Join link for Alex'))).toBe(shown)
+    }
+  })
+})
+
+describe('Join classroom and the Session tab (LP-01, LP-02)', () => {
+  it('says Rejoin classroom while the lesson is live, and has no Join once it ended or was cancelled', () => {
+    setup(ready({ status: 'live' }))
+    expect(screen.getAllByRole('link', { name: 'Rejoin classroom' })[0]).toHaveAttribute('href', '/class/l-1')
+    cleanup()
+    for (const status of ['awaiting_summary', 'complete', 'not_held', 'cancelled'] as const) {
+      setup(ready({ status }))
+      expect(screen.queryByRole('link', { name: /Join classroom|Rejoin classroom/ })).not.toBeInTheDocument()
+      cleanup()
+    }
+  })
+
+  it('adds a Session tab once the lesson has started, and shows what the page gives it', () => {
+    for (const status of ['live', 'awaiting_summary', 'missed', 'complete'] as const) {
+      cleanup()
+      render(<LessonPageView state={ready({ status })} actions={actions()} tab="session" onTab={vi.fn()} plan={null} viewerIsAdmin zone="Africa/Lagos" session={<p>Who came</p>} />)
+      expect(within(screen.getByRole('tablist', { name: 'Lesson' })).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Session', 'Lesson plan', 'Notes'])
+      expect(screen.getByText('Who came')).toBeVisible()
+    }
+  })
+
+  it('has no Session tab before the lesson, and falls back to the plan if the URL asks for it', () => {
+    render(<LessonPageView state={ready()} actions={actions()} tab="session" onTab={vi.fn()} plan={null} viewerIsAdmin zone="Africa/Lagos" session={<p>Who came</p>} />)
+    expect(screen.queryByRole('tab', { name: 'Session' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Lesson plan' })).toHaveAttribute('aria-selected', 'true')
   })
 })

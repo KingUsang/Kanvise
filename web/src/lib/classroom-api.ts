@@ -25,7 +25,7 @@ export type StudentLinkState = { first_name: string | null; tutor_first_name: st
   | { role: string; state: 'sign_in' }
 )
 
-export type LinkItem = { student_id: string; name: string; url: string; whatsapp_url: string | null; email_url: string | null; other_device_opened_at: string | null }
+export type LinkItem = { student_id: string; name: string; url: string; whatsapp_url: string | null; email_url: string | null; other_device_opened_at: string | null; shared_at?: string | null }
 
 export type AttendanceRow = {
   person_id: string | null
@@ -36,6 +36,9 @@ export type AttendanceRow = {
   first_joined_at: string | null
   last_left_at: string | null
   seconds_connected: number
+  late?: boolean
+  left_early?: boolean
+  rejoin_count?: number
 }
 export type LessonAttendance = { rows: AttendanceRow[]; people: { kind: string; count?: number }; missing_consent: string | null }
 
@@ -69,6 +72,21 @@ export const fetchClassroomState = (id: string) => staffCall<StaffClassroomState
 export const fetchStudentState = (id: string) => staffCall<StudentLinkState>(`/${enc(id)}/student-state`, "We couldn't check the lesson.")
 export const fetchClassroomLinks = (id: string) => staffCall<{ items: LinkItem[] }>(`/${enc(id)}/links`, "We couldn't load the student links.")
 export const fetchNewLink = (id: string, studentId: string) => staffCall<{ student_id: string; url: string }>(`/${enc(id)}/links/${enc(studentId)}/new`, "We couldn't make a new link.", json('POST'))
+/** Copy, WhatsApp or Email was pressed on this link (03 DB-05 Links to send). */
+export const markLinkShared = (id: string, studentId: string) => staffCall<{ shared: boolean }>(`/${enc(id)}/links/${enc(studentId)}/shared`, "We couldn't save that.", json('POST'))
+
+export type LiveLesson = {
+  lesson_id: string
+  title: string
+  course_id: string | null
+  course_name: string | null
+  tutor_name: string | null
+  scheduled_at: string
+  timezone: string | null
+  started_at: string | null
+  people: Array<{ name: string | null; role: 'tutor' | 'student'; deleted: boolean; joined: boolean }>
+}
+export const fetchLiveLessons = () => staffCall<{ items: LiveLesson[]; updated_at: string }>('/live', "We couldn't load the live lessons.")
 export const fetchClassroomAttendance = (id: string) => staffCall<LessonAttendance>(`/${enc(id)}/attendance`, "We couldn't load who is here.")
 export const fetchLastLesson = (id: string) => staffCall<LastLesson>(`/${enc(id)}/last-lesson`, "We couldn't load the last lesson.")
 export const chooseAdminMode = (id: string, mode: 'lead' | 'watch') => staffCall<{ mode: 'lead' | 'watch' }>(`/${enc(id)}/admin-mode`, "We couldn't save your choice.", json('POST', { mode }))

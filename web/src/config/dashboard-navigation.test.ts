@@ -81,7 +81,8 @@ describe('dashboard navigation groups (SH-02)', () => {
       for (const route of laterStepRoutes) expect(hrefs).not.toContain(route)
       expect(hrefs.every((href) => href === '/dashboard' || href.startsWith('/dashboard/'))).toBe(true)
       const labels = getDashboardNavItems(capabilities).map((item) => item.label)
-      for (const hidden of ['Setup', 'Recordings']) expect(labels).not.toContain(hidden)
+      // Recordings ships in step 5 (spec 17); Setup only shows while the checklist has rows.
+      expect(labels).not.toContain('Setup')
     }
   })
 
