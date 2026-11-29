@@ -8,7 +8,18 @@ vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQue
 vi.mock('@/lib/account-preference', () => ({ useActiveAccountId: () => 'account-1' }))
 vi.mock('@/lib/dashboard-session', () => ({ useDashboardSession: () => ({ data: { user: { first_name: 'Michael' } } }) }))
 
-const mocks = vi.hoisted(() => ({ setup: {} as unknown, onboarding: {} as unknown, shipped: 2 }))
+const mocks = vi.hoisted(() => ({
+  setup: {} as unknown,
+  onboarding: {} as unknown,
+  shipped: 2,
+  sample: null as { id: string; name: string } | null,
+  planTarget: null as { id: string } | null,
+  planTargetAsked: false,
+}))
+vi.mock('@/lib/use-sample-course', () => ({
+  useSampleCourse: () => ({ sample: mocks.sample, loading: false, isError: false }),
+  useHasRealCourse: (enabled: boolean) => { mocks.planTargetAsked = enabled; return { hasCourse: Boolean(mocks.planTarget), firstCourseToPlan: enabled ? mocks.planTarget : null, loading: false } },
+}))
 vi.mock('@/lib/onboarding-api', () => ({
   onboardingQueryKeys: { setup: ['s'], state: ['o'] },
   setStepSkipped: vi.fn(),
@@ -24,7 +35,7 @@ import { SetupPageClient } from './setup-page-client'
 
 const owner = (facts: Partial<Extract<SetupState, { eligible: true }>['facts']> = {}): SetupState => ({
   eligible: true, accountType: 'independent', skippedSteps: [], hasStudentsAnswer: false,
-  facts: { students: 0, courses: 0, lessons: 0, tutors: 0, ...facts },
+  facts: { students: 0, courses: 0, coursePlans: 0, lessons: 0, tutors: 0, ...facts },
 })
 
 function load(data: SetupState, onboarding: unknown = { data: null }) {
@@ -37,6 +48,9 @@ describe('SetupPageClient', () => {
     vi.clearAllMocks()
     window.localStorage.clear()
     mocks.shipped = 2
+    mocks.sample = null
+    mocks.planTarget = null
+    mocks.planTargetAsked = false
   })
   afterEach(cleanup)
 
@@ -81,5 +95,30 @@ describe('SetupPageClient', () => {
     expect(screen.getByText('We used the default settings.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByText('We used the default settings.')).toBeNull()
+  })
+
+  it('opens the plan of a course with no plan from Build plan, and asks for it only once a course exists', () => {
+    mocks.shipped = 4
+    load(owner({ students: 1 }))
+    render(<SetupPageClient />)
+    expect(mocks.planTargetAsked).toBe(false)
+    cleanup()
+    mocks.planTarget = { id: 'course-9' }
+    load(owner({ students: 1, courses: 1 }))
+    render(<SetupPageClient />)
+    expect(mocks.planTargetAsked).toBe(true)
+    expect(screen.getByRole('link', { name: 'Build plan' })).toHaveAttribute('href', '/dashboard/courses/course-9?tab=plan')
+  })
+
+  it('shows Explore the sample course while a sample exists and not after it is deleted', () => {
+    mocks.shipped = 4
+    mocks.sample = { id: 'sample-1', name: 'Algebra 1 Small Group' }
+    load(owner({ students: 1 }))
+    render(<SetupPageClient />)
+    expect(screen.getByRole('link', { name: 'Open sample course' })).toHaveAttribute('href', '/dashboard/courses/sample-1')
+    cleanup()
+    mocks.sample = null
+    render(<SetupPageClient />)
+    expect(screen.queryByText('Explore the sample course')).toBeNull()
   })
 })

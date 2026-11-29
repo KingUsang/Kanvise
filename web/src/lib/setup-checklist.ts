@@ -10,13 +10,23 @@ export type SetupAccountType = 'independent' | 'centre'
 /**
  * The highest build step whose screens are live. Step 3 ships Add students and
  * Add a tutor, step 4 courses and lessons, step 5 the classroom check.
- * Raise this when those steps merge.
+ *
+ * 4 is only half of build step 4: courses and the course plan ship (4a), lessons
+ * do not (4b). A row ships when `row.ships <= SETUP_SHIPPED_STEP`, so Create a
+ * course and Build the course plan have `ships: 4` and Schedule your first
+ * lesson has `ships: 4.5`, above this number, until 4b raises it to 4.5.
  */
-export const SETUP_SHIPPED_STEP = 3
+export const SETUP_SHIPPED_STEP = 4
+
+/** Lessons ship after courses (4b). Kept as a named value so the rows and the 4b change read the same. */
+const LESSONS_SHIP_STEP = 4.5
 
 export type SetupFacts = {
   students: number | null
+  /** Courses of the account's own, never the sample. */
   courses: number | null
+  /** Courses whose plan is Active with at least one topic, never the sample. Null until the plan API reports it. */
+  coursePlans: number | null
   lessons: number | null
   tutors: number | null
 }
@@ -47,18 +57,18 @@ const addStudents: SetupRowDefinition = {
 
 export const independentSetupRows: SetupRowDefinition[] = [
   addStudents,
-  { id: 'create_course', title: 'Create a course', time: '2 mins', ships: 4, href: '/dashboard/classes', reason: 'A course pairs a student with you over time.', button: 'Create course' },
-  { id: 'course_plan', title: 'Build the course plan', time: '2 mins', ships: 4, href: '/dashboard/classes', reason: "The topics you'll teach, so every lesson and summary ticks them off.", button: 'Build plan', skippable: true, needsCourse: true },
-  { id: 'schedule_lesson', title: 'Schedule your first lesson', time: '1 min', ships: 4, href: '/dashboard/schedule', reason: 'Put it on the calendar and your student gets their join link.', button: 'Schedule lesson', needsCourse: true },
+  { id: 'create_course', title: 'Create a course', time: '2 mins', ships: 4, href: '/dashboard/courses?new=1', reason: 'A course pairs a student with you over time.', button: 'Create course' },
+  { id: 'course_plan', title: 'Build the course plan', time: '2 mins', ships: 4, href: '/dashboard/courses', reason: "The topics you'll teach, so every lesson and summary ticks them off.", button: 'Build plan', skippable: true, needsCourse: true },
+  { id: 'schedule_lesson', title: 'Schedule your first lesson', time: '1 min', ships: LESSONS_SHIP_STEP, href: '/dashboard/schedule', reason: 'Put it on the calendar and your student gets their join link.', button: 'Schedule lesson', needsCourse: true },
   { id: 'check_classroom', title: 'Check your classroom', time: '1 min', ships: 5, href: '/dashboard', reason: 'Test your camera, microphone and speakers before a student is waiting.', button: 'Test classroom' },
 ]
 
 export const agencySetupRows: SetupRowDefinition[] = [
   { id: 'add_tutor', title: 'Add a tutor', time: '1 min', ships: 3, href: '/dashboard/tutors?add=tutor', reason: 'Tutors run the lessons. Add a colleague, or add yourself if you teach.', button: 'Add tutor', secondary: { label: 'Add me as a tutor', href: '/dashboard/tutors?add=me' } },
   addStudents,
-  { id: 'create_course', title: 'Create a course', time: '2 mins', ships: 4, href: '/dashboard/classes', reason: 'A course pairs a student with a tutor over time.', button: 'Create course' },
-  { id: 'course_plan', title: 'Build the course plan', time: '2 mins', ships: 4, href: '/dashboard/classes', reason: 'The topics the course will cover, so lessons and summaries tick them off.', button: 'Build plan', skippable: true, needsCourse: true },
-  { id: 'schedule_lesson', title: 'Schedule the first lesson', time: '1 min', ships: 4, href: '/dashboard/schedule', reason: 'Put it on the calendar; the tutor and students get their links.', button: 'Schedule lesson', needsCourse: true },
+  { id: 'create_course', title: 'Create a course', time: '2 mins', ships: 4, href: '/dashboard/courses?new=1', reason: 'A course pairs a student with a tutor over time.', button: 'Create course' },
+  { id: 'course_plan', title: 'Build the course plan', time: '2 mins', ships: 4, href: '/dashboard/courses', reason: 'The topics the course will cover, so lessons and summaries tick them off.', button: 'Build plan', skippable: true, needsCourse: true },
+  { id: 'schedule_lesson', title: 'Schedule the first lesson', time: '1 min', ships: LESSONS_SHIP_STEP, href: '/dashboard/schedule', reason: 'Put it on the calendar; the tutor and students get their links.', button: 'Schedule lesson', needsCourse: true },
 ]
 
 export type SetupRowState = 'done' | 'skipped' | 'todo'
@@ -90,9 +100,9 @@ function isDone(id: SetupStepId, facts: SetupFacts) {
     case 'add_tutor': return (facts.tutors ?? 0) > 0
     case 'create_course': return (facts.courses ?? 0) > 0
     case 'schedule_lesson': return (facts.lessons ?? 0) > 0
-    // The course plan and classroom check have no stored fact yet. They ship with
-    // build steps 4 and 5, which add the topic and device check reads.
-    case 'course_plan':
+    // Ticks when a course's plan is Active and has a topic (02 SET-01). The sample course never counts.
+    case 'course_plan': return (facts.coursePlans ?? 0) > 0
+    // The classroom check has no stored fact yet. It ships with build step 5.
     case 'check_classroom':
       return false
   }

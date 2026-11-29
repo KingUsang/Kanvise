@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QueryErrorState, QueryFailure } from "@/components/common/query-error-state";
 import {
   DashboardHomeSkeleton,
@@ -11,8 +11,12 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { getApiUrl } from "@/config/api";
 import { useActiveAccountId } from "@/lib/account-preference";
 import { createClient } from "@/lib/supabase/client";
+import { toast } from "@/lib/toast";
 import { dashboardQueryKeys, useDashboardSession } from "@/lib/dashboard-session";
 import type { DashboardOverview } from "@/lib/dashboard-overview";
+import { courseQueryKeys, deleteSampleCourse } from "@/lib/courses-api";
+import { onboardingQueryKeys } from "@/lib/onboarding-api";
+import { useHasRealCourse, useSampleCourse } from "@/lib/use-sample-course";
 
 function browserTimezone() {
   try {
@@ -26,6 +30,13 @@ export function DashboardHomeClient() {
   const sessionQuery = useDashboardSession();
   const activeAccountId = useActiveAccountId();
   const supabase = createClient();
+  const queryClient = useQueryClient();
+  // The sample course banner is for admins in the admin view. Agency tutors never get a sample.
+  const adminView = Boolean(sessionQuery.data?.capabilities.isAdmin && sessionQuery.data.view.active === "admin");
+  const sampleQuery = useSampleCourse(adminView);
+  const realCourse = useHasRealCourse(adminView && Boolean(sampleQuery.sample));
+  const sampleLoading = adminView && (sampleQuery.loading || (Boolean(sampleQuery.sample) && realCourse.loading));
+  const showSample = Boolean(sampleQuery.sample) && realCourse.hasCourse === false;
   const [weekOffset, setWeekOffset] = useState(0);
   const [mineOnly, setMineOnly] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -79,6 +90,14 @@ export function DashboardHomeClient() {
         mineOnly={mineOnly}
         onMineOnlyChange={setMineOnly}
         onWeekChange={setWeekOffset}
+        sampleCourse={showSample ? sampleQuery.sample : null}
+        sampleLoading={sampleLoading}
+        onDeleteSample={async () => {
+          await deleteSampleCourse();
+          toast.success("Sample data deleted.");
+          void queryClient.invalidateQueries({ queryKey: courseQueryKeys.all(activeAccountId) });
+          void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup });
+        }}
       />
     </div>
   );
