@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { studentHasCourseAccess } from '../lib/student-course-access'
 import { verifyPlugNmeetWebhook } from '../plugnmeet/client'
 import { createPresignedUpload, verifyPrivateUpload } from '../storage/r2'
+import { enqueueKaviRecordingPipelineSafe } from '../kavi/jobs/recording-summary'
 
 /**
  * Records the tutor's or an admin's time in the room. An admin's role is the choice they made for this lesson (Lead or
@@ -246,11 +247,19 @@ webhooksRouter.post('/plugnmeet', async (c) => {
         const { data: uploaded } = check(await db.from('live_class_recording_segments')
           .select('r2_file_key, content_type, file_size_bytes, checksum, ended_at').eq('provider_recording_id', recordingId).eq('status', 'uploaded').maybeSingle())
         if (uploaded?.r2_file_key) {
-          check(await db.from('live_class_recordings').update({
+          const { data: readyRecording } = check(await db.from('live_class_recordings').update({
             r2_file_key: uploaded.r2_file_key, status: 'ready', content_type: uploaded.content_type,
             file_size_bytes: uploaded.file_size_bytes, checksum: uploaded.checksum, ended_at: uploaded.ended_at || new Date().toISOString(), updated_at: new Date().toISOString(),
-          }).eq('live_class_id', liveClass.id))
-          check(await db.from('live_class_jobs').upsert({ job_type: 'recording_process', live_class_id: liveClass.id, payload: {}, status: 'pending', available_at: new Date().toISOString() }, { onConflict: 'job_type,live_class_id' }))
+          }).eq('live_class_id', liveClass.id).select('id, recording_version, delete_after').maybeSingle())
+          if (liveClass.course_id && readyRecording?.id) {
+            await enqueueKaviRecordingPipelineSafe({
+              schoolId: liveClass.school_id,
+              lessonId: liveClass.id,
+              recordingId: String(readyRecording.id),
+              recordingVersion: typeof readyRecording.recording_version === 'number' ? readyRecording.recording_version : 1,
+              deleteAfter: typeof readyRecording.delete_after === 'string' ? readyRecording.delete_after : null,
+            })
+          }
         }
         // Complete the merge job last. Until then a replayed delivery still finds
         // it waiting and repeats the idempotent steps above.
@@ -317,7 +326,7 @@ webhooksRouter.post('/plugnmeet-recording-upload', async (c) => {
   }, { onConflict: 'provider_recording_id' })
   if (error) throw error
   const { data: finalRecording } = await (supabase as any).from('live_class_recordings')
-    .select('id').eq('live_class_id', liveClass.id).eq('provider_recording_id', recordingId).maybeSingle()
+    .select('id, recording_version, delete_after').eq('live_class_id', liveClass.id).eq('provider_recording_id', recordingId).maybeSingle()
   if (finalRecording) {
     const { error: finalError } = await (supabase as any).from('live_class_recordings').update({
       r2_file_key: fileKey, status: 'ready', content_type: contentType, file_size_bytes: fileSizeBytes,
@@ -325,10 +334,13 @@ webhooksRouter.post('/plugnmeet-recording-upload', async (c) => {
     }).eq('id', finalRecording.id)
     if (finalError) throw finalError
     if (liveClass.course_id) {
-      const { error: jobError } = await (supabase as any).from('live_class_jobs').upsert({
-        job_type: 'recording_process', live_class_id: liveClass.id, payload: {}, status: 'pending', available_at: new Date().toISOString(),
-      }, { onConflict: 'job_type,live_class_id' })
-      if (jobError) throw jobError
+      await enqueueKaviRecordingPipelineSafe({
+        schoolId: liveClass.school_id,
+        lessonId: liveClass.id,
+        recordingId: String(finalRecording.id),
+        recordingVersion: typeof finalRecording.recording_version === 'number' ? finalRecording.recording_version : 1,
+        deleteAfter: typeof finalRecording.delete_after === 'string' ? finalRecording.delete_after : null,
+      })
     }
   }
   if (liveClass.status === 'completed' && !finalRecording) {

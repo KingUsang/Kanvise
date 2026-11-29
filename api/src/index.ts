@@ -43,6 +43,7 @@ app.use("/*", async (c, next) => {
 app.use("/*", cors({
   origin: (origin) => resolveCorsOrigin(origin),
   credentials: true,
+  exposeHeaders: ["X-Request-Id", "X-Kavi-Request-Id"],
 }));
 app.onError(mapApiError);
 app.notFound(notFoundHandler);
@@ -101,6 +102,7 @@ import { jobOpsRouter } from './routes/job-ops';
 import { searchRouter } from './routes/search';
 import { heldMessagesRouter } from './routes/held-messages';
 import { unsubscribeRouter } from './routes/unsubscribe';
+import { kaviRouter } from './routes/kavi';
 
 app.route('/auth', publicRegistrationRouter);
 app.route("/auth", authRouter);
@@ -166,6 +168,7 @@ app.route("/students/me/courses", studentCoursesRouter);
 app.route("/students/me/lessons", studentLessonsRouter);
 app.route("/students/me", studentMembershipsRouter);
 app.route("/admin/jobs", jobOpsRouter);
+app.route("/kavi", kaviRouter);
 
 const landingEventNames = new Set([
   'landing_view',

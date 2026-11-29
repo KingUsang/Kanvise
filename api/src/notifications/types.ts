@@ -9,6 +9,8 @@ export const notificationEmailEvents = {
   class_cancelled: 'class_cancellation',
   // Recap publication is in-app and push only: it has no email template.
   class_recap_ready: null,
+  // NTF-305 Kavi's draft is ready (08 and 04): in-app and push only (email default off, no email template).
+  kavi_draft_ready: null,
   // 18 NTF-207 to NTF-212. The two reminders reuse the live class reminder email. The other three never send email
   // from this part: NTF-209 is never emailed, NTF-211 has no email, and the NTF-212 email is not built yet (push only).
   lesson_reminder: 'live_class_reminder',

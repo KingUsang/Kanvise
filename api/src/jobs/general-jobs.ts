@@ -1,11 +1,45 @@
+import { supabase } from '../lib/supabase'
+import { loadKaviConfig } from '../kavi/config'
+import {
+  SupabaseInsightsDataSource,
+  createKaviSuggestionRefreshJobHandlers,
+} from '../kavi/features/insights'
+import { KaviService } from '../kavi/service'
+import { SupabaseKaviStore } from '../kavi/store'
 import { runDurableJobs } from './durable-jobs'
 import { createNotificationJobHandlers } from './runners'
 import { storageCleanupHandlers } from './storage-cleanup'
 import { createHeldMessageJobHandlers } from '../notifications/held-messages'
 
+function buildDefaultSuggestionHandlers() {
+  const config = loadKaviConfig()
+  const store = new SupabaseKaviStore(supabase as any)
+  const service = new KaviService({ config, store })
+  const dataSource = new SupabaseInsightsDataSource(supabase as any)
+  return createKaviSuggestionRefreshJobHandlers({
+    service,
+    dataSource,
+    resolveActorRole: async (schoolId, personId) => {
+      const { data } = await (supabase as any)
+        .from('account_memberships')
+        .select('role')
+        .eq('school_id', schoolId)
+        .eq('person_id', personId)
+        .eq('status', 'active')
+        .maybeSingle()
+      return data?.role === 'admin' ? 'admin' : 'tutor'
+    },
+  })
+}
+
 export function runGeneralDurableJobs() {
   return runDurableJobs({
-    handlers: { ...createNotificationJobHandlers(), ...storageCleanupHandlers, ...createHeldMessageJobHandlers() },
+    handlers: {
+      ...createNotificationJobHandlers(),
+      ...storageCleanupHandlers,
+      ...createHeldMessageJobHandlers(),
+      ...buildDefaultSuggestionHandlers(),
+    },
     limit: 10,
   })
 }

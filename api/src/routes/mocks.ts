@@ -20,11 +20,6 @@ import {
   parseMockAudienceScope,
   validateCentreMockAudience,
 } from "../domain/mock-audience";
-import {
-  importQuestionsFromPdf,
-  importQuestionsFromDocumentText,
-  MAX_MOCK_PDF_SIZE_BYTES,
-} from "../domain/mock-pdf-import";
 
 export const mocksRouter = new Hono<{ Variables: TenantVariables }>();
 
@@ -239,114 +234,21 @@ mocksRouter.get("/ungraded-count", requireTutorOrAdmin, async (c) => {
   return c.json({ data: { count } });
 });
 
-// POST /mocks/import/pdf — extract editable questions from a text-based PDF.
-// This deliberately returns a draft for tutor review; it never publishes or
-// persists imported questions by itself.
-type ImportFailure = {
-  error: string;
-  code: string;
-  retryable: boolean;
-};
+// Retired mock PDF and Word document AI import (`20 DM-20`, `20 DM-21`).
+// Quiz questions are now drafted through Kavi (`POST /kavi/quiz_questions/stream`).
+const retiredMockImportBody = {
+  error:
+    "Document question import has been retired. Draft quiz questions with Kavi inside a course instead.",
+  code: "MOCK_IMPORT_RETIRED",
+  retryable: false,
+} as const;
 
-// Model and document-parser errors are diagnostic information, not product
-// copy. In particular, a provider message can be confusing, leak provider
-// implementation details, or change without warning. Keep it in server logs
-// and return an actionable Kanvise-owned problem to the editor instead.
-function importFailure(error: unknown, source: "PDF" | "Word document"): ImportFailure {
-  const raw = error instanceof Error ? error.message : String(error || "");
-  const normalized = raw.toLowerCase();
-  if (/gemini_api_key|not configured|api key/i.test(raw)) {
-    return { error: "Document import is not available right now. Please use the question editor or contact your administrator.", code: "IMPORT_UNAVAILABLE", retryable: false };
-  }
-  if (/quota|rate limit|resource exhausted|too many requests|429/i.test(normalized)) {
-    return { error: "Kanvise is processing too many document imports right now. Your mock has not changed—try this file again in a few minutes.", code: "IMPORT_RATE_LIMITED", retryable: true };
-  }
-  if (/timeout|timed out|high demand|temporar|503|502|504|network/i.test(normalized)) {
-    return { error: "The document reader is temporarily unavailable. Your mock has not changed—try again shortly.", code: "IMPORT_TEMPORARILY_UNAVAILABLE", retryable: true };
-  }
-  if (/too large|2_000_000|15 mb/i.test(normalized)) {
-    return { error: `${source} is too large to import. Use a smaller file or split it into separate documents.`, code: "IMPORT_TOO_LARGE", retryable: false };
-  }
-  if (/password|encrypted/i.test(normalized)) {
-    return { error: "This PDF is password-protected. Remove the password, then upload it again.", code: "PASSWORD_PROTECTED_PDF", retryable: false };
-  }
-  if (/no questions|readable text|invalid pdf|could not parse|document has no pages/i.test(normalized)) {
-    return { error: `Kanvise could not find usable questions in this ${source.toLowerCase()}. Check the file contains the question paper, then try again.`, code: "IMPORT_CONTENT_NOT_RECOGNISED", retryable: false };
-  }
-  return { error: `Kanvise could not import this ${source.toLowerCase()}. Your mock has not changed. Try another file or add questions manually.`, code: "IMPORT_FAILED", retryable: true };
-}
-
-mocksRouter.post("/import/pdf", requireTutorOrAdmin, async (c) => {
-  const jobId = /^[a-zA-Z0-9_-]{6,64}$/.test(c.req.header("x-import-job-id") || "") ? c.req.header("x-import-job-id")! : crypto.randomUUID();
-  c.header("X-Import-Job-ID", jobId);
-  const contentLength = Number(c.req.header("content-length") || 0);
-  if (contentLength > MAX_MOCK_PDF_SIZE_BYTES + 1024 * 1024) {
-    return c.json({ error: "PDFs must be 15 MB or smaller", code: "PDF_TOO_LARGE" }, 413);
-  }
-
-  try {
-    const body = await c.req.parseBody();
-    const file = body.file;
-    if (!(file instanceof File)) {
-      return c.json({ error: "Choose a PDF file to import", code: "PDF_REQUIRED" }, 400);
-    }
-    if (file.size > MAX_MOCK_PDF_SIZE_BYTES) {
-      return c.json({ error: "PDFs must be 15 MB or smaller", code: "PDF_TOO_LARGE" }, 413);
-    }
-    const looksLikePdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    if (!looksLikePdf) {
-      return c.json({ error: "Only PDF files can be imported here", code: "INVALID_PDF_TYPE" }, 400);
-    }
-
-    console.info("[mocks] PDF import started", { job_id: jobId, file_size_bytes: file.size });
-    const result = await importQuestionsFromPdf(new Uint8Array(await file.arrayBuffer()));
-    if (result.questions.length === 0) {
-      return c.json({
-        error: result.warnings[0] || "No questions could be recognised in this PDF",
-        code: "NO_QUESTIONS_FOUND",
-      }, 422);
-    }
-    console.info("[mocks] PDF import completed", { job_id: jobId, question_count: result.questions.length });
-    return c.json({ data: { ...result, job_id: jobId } });
-  } catch (error) {
-    const problem = importFailure(error, "PDF");
-    console.error("[mocks] PDF import failed", {
-      code: problem.code,
-      retryable: problem.retryable,
-      diagnostic: error instanceof Error ? error.message : String(error),
-    });
-    return c.json(problem, 422);
-  }
-});
-
-// POST /mocks/import/document-text — parse text extracted from a Word document.
-// The browser only extracts the document's readable text; Gemini decides how
-// questions, options, answer keys, and rubrics are organised.
-mocksRouter.post("/import/document-text", requireTutorOrAdmin, async (c) => {
-  const jobId = /^[a-zA-Z0-9_-]{6,64}$/.test(c.req.header("x-import-job-id") || "") ? c.req.header("x-import-job-id")! : crypto.randomUUID();
-  c.header("X-Import-Job-ID", jobId);
-  try {
-    const body = await c.req.json<{ document_text?: unknown; file_name?: unknown }>();
-    if (typeof body.document_text !== "string" || !body.document_text.trim()) {
-      return c.json({ error: "The Word document did not contain readable text", code: "DOCUMENT_TEXT_REQUIRED" }, 400);
-    }
-    console.info("[mocks] document import started", { job_id: jobId, character_count: body.document_text.length });
-    const result = await importQuestionsFromDocumentText(body.document_text, typeof body.file_name === "string" ? body.file_name : undefined);
-    if (result.questions.length === 0) {
-      return c.json({ error: result.warnings[0] || "No questions could be recognised in this document", code: "NO_QUESTIONS_FOUND" }, 422);
-    }
-    console.info("[mocks] document import completed", { job_id: jobId, question_count: result.questions.length });
-    return c.json({ data: { ...result, job_id: jobId } });
-  } catch (error) {
-    const problem = importFailure(error, "Word document");
-    console.error("[mocks] document import failed", {
-      code: problem.code,
-      retryable: problem.retryable,
-      diagnostic: error instanceof Error ? error.message : String(error),
-    });
-    return c.json(problem, 422);
-  }
-});
+mocksRouter.all("/import/pdf", requireTutorOrAdmin, (c) =>
+  c.json(retiredMockImportBody, 410),
+);
+mocksRouter.all("/import/document-text", requireTutorOrAdmin, (c) =>
+  c.json(retiredMockImportBody, 410),
+);
 
 // GET /mocks/:id/results — tutor/admin review workspace data.
 mocksRouter.get("/:id/results", requireTutorOrAdmin, async (c) => {

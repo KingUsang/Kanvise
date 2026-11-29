@@ -166,6 +166,7 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/', 'suggestionsRouter', 'src/routes/suggestions.ts', 'public', []),
   router('/schools/me/promos', 'promosRouter', 'src/routes/promos.ts', 'protected-account', membershipSequence),
   router('/admin/jobs', 'jobOpsRouter', 'src/routes/job-ops.ts', 'protected-account', membershipSequence),
+  router('/kavi', 'kaviRouter', 'src/routes/kavi.ts', 'protected-account', membershipSequence),
   router('/students/me/courses', 'studentCoursesRouter', 'src/routes/student-courses.ts', 'authenticated-pre-account', jwtAndProfile, {
     exception: 'Spans every tutoring account the person is an active student of, so it names no account. Each course is checked against the person\'s own enrolment and answers 404 otherwise.',
   }),

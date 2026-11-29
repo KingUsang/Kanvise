@@ -3,6 +3,7 @@ import { runAssignmentDeadlineJob, runMockPublicationJob, runTimetableMaterializ
 import { runLessonAlertsJob } from './lesson-alerts'
 import { runLessonAutoEnd, runRecordingRetention } from './lesson-auto-end'
 import { runLiveClassRecordingJob } from './live-class-recording'
+import { runKaviRecordingDurableJobs } from '../kavi/jobs/recording-summary'
 import { reconcileRecorderFleet } from '../recording/recorder-fleet'
 import { reconcileInactivePlugNmeetClasses } from '../plugnmeet/room-lifecycle'
 import { runGeneralDurableJobs } from './general-jobs'
@@ -34,6 +35,7 @@ export function startScheduledJobs() {
     { expression: '17 */6 * * *', guarded: createGuardedJob('timetable_materialization', () => runTimetableMaterializationJob()) },
     { expression: '*/5 * * * *', guarded: createGuardedJob('plugnmeet_room_lifecycle', () => reconcileInactivePlugNmeetClasses()) },
     { expression: '* * * * *', guarded: createGuardedJob('live_class_recording', () => runLiveClassRecordingJob()) },
+    { expression: '* * * * *', guarded: createGuardedJob('kavi_recording_jobs', () => runKaviRecordingDurableJobs()) },
     { expression: '* * * * *', guarded: createGuardedJob('presentation_processing', () => runPresentationRecoveryJob()) },
     { expression: '* * * * *', guarded: createGuardedJob('recorder_fleet', () => reconcileRecorderFleet()) },
   ]
