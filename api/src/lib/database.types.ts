@@ -1368,6 +1368,58 @@ isOneToOne: false
     }
                   ]
                 },
+                "lesson_join_links": {
+                  Row: {
+                    "active_connection_id": string | null,"active_connection_seen_at": string | null,"created_at": string,"created_by": string | null,"id": string,"last_opened_at": string | null,"lesson_id": string,"open_count": number,"other_device_opened_at": string | null,"person_id": string,"revoked_at": string | null,"role": string,"school_id": string,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active_connection_id"?: string | null,"active_connection_seen_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_opened_at"?: string | null,"lesson_id": string,"open_count"?: number,"other_device_opened_at"?: string | null,"person_id": string,"revoked_at"?: string | null,"role": string,"school_id": string,"token_hash": string
+                  }
+                  Update: {
+                    "active_connection_id"?: string | null,"active_connection_seen_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_opened_at"?: string | null,"lesson_id"?: string,"open_count"?: number,"other_device_opened_at"?: string | null,"person_id"?: string,"revoked_at"?: string | null,"role"?: string,"school_id"?: string,"token_hash"?: string
+                  }
+                  Relationships: []
+                },
+                "lesson_presence": {
+                  Row: {
+                    "id": string,"joined_at": string,"left_at": string | null,"lesson_id": string,"person_id": string,"role": string,"school_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"joined_at": string,"left_at"?: string | null,"lesson_id": string,"person_id": string,"role": string,"school_id": string
+                  }
+                  Update: {
+                    "id"?: string,"joined_at"?: string,"left_at"?: string | null,"lesson_id"?: string,"person_id"?: string,"role"?: string,"school_id"?: string
+                  }
+                  Relationships: []
+                },
+                "lesson_waiting": {
+                  Row: {
+                    "first_seen_at": string,"last_seen_at": string,"lesson_id": string,"school_id": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "first_seen_at"?: string,"last_seen_at"?: string,"lesson_id": string,"school_id": string,"student_id": string
+                  }
+                  Update: {
+                    "first_seen_at"?: string,"last_seen_at"?: string,"lesson_id"?: string,"school_id"?: string,"student_id"?: string
+                  }
+                  Relationships: []
+                },
+                "recording_consent_history": {
+                  Row: {
+                    "consent": boolean,"id": string,"recorded_at": string,"recorded_by": string | null,"school_id": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "consent": boolean,"id"?: string,"recorded_at"?: string,"recorded_by"?: string | null,"school_id": string,"student_id": string
+                  }
+                  Update: {
+                    "consent"?: boolean,"id"?: string,"recorded_at"?: string,"recorded_by"?: string | null,"school_id"?: string,"student_id"?: string
+                  }
+                  Relationships: []
+                },
                 "lesson_notes": {
                   Row: {
                     "body": string,"lesson_id": string,"school_id": string,"updated_at": string,"updated_by": string | null
@@ -1500,14 +1552,14 @@ isOneToOne: false
                   ]
                 },"live_class_recaps": {
                   Row: {
-                    "approved_by": string | null,"course_id": string | null,"created_at": string,"draft_body": string | null,"failure_reason": string | null,"id": string,"live_class_id": string,"model_metadata": Json | null,"published_at": string | null,"published_body": string | null,"raw_transcript_key": string | null,"school_id": string,"status": string,"tutor_id": string | null,"updated_at": string
+                    "approved_by": string | null,"course_id": string | null,"created_at": string,"draft_body": string | null,"failure_reason": string | null,"id": string,"live_class_id": string,"model_metadata": Json | null,"published_at": string | null,"published_body": string | null,"raw_transcript_key": string | null,"school_id": string,"status": string,"tutor_id": string | null,"updated_at": string,"closed_by": string | null,"closed_note": string | null,"closed_reason": string | null,"closed_without_summary": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_by"?: string | null,"course_id"?: string | null,"created_at"?: string,"draft_body"?: string | null,"failure_reason"?: string | null,"id"?: string,"live_class_id": string,"model_metadata"?: Json | null,"published_at"?: string | null,"published_body"?: string | null,"raw_transcript_key"?: string | null,"school_id": string,"status"?: string,"tutor_id"?: string | null,"updated_at"?: string
+                    "approved_by"?: string | null,"course_id"?: string | null,"created_at"?: string,"draft_body"?: string | null,"failure_reason"?: string | null,"id"?: string,"live_class_id": string,"model_metadata"?: Json | null,"published_at"?: string | null,"published_body"?: string | null,"raw_transcript_key"?: string | null,"school_id": string,"status"?: string,"tutor_id"?: string | null,"updated_at"?: string,"closed_by"?: string | null,"closed_note"?: string | null,"closed_reason"?: string | null,"closed_without_summary"?: boolean
                   }
                   Update: {
-                    "approved_by"?: string | null,"course_id"?: string | null,"created_at"?: string,"draft_body"?: string | null,"failure_reason"?: string | null,"id"?: string,"live_class_id"?: string,"model_metadata"?: Json | null,"published_at"?: string | null,"published_body"?: string | null,"raw_transcript_key"?: string | null,"school_id"?: string,"status"?: string,"tutor_id"?: string | null,"updated_at"?: string
+                    "approved_by"?: string | null,"course_id"?: string | null,"created_at"?: string,"draft_body"?: string | null,"failure_reason"?: string | null,"id"?: string,"live_class_id"?: string,"model_metadata"?: Json | null,"published_at"?: string | null,"published_body"?: string | null,"raw_transcript_key"?: string | null,"school_id"?: string,"status"?: string,"tutor_id"?: string | null,"updated_at"?: string,"closed_by"?: string | null,"closed_note"?: string | null,"closed_reason"?: string | null,"closed_without_summary"?: boolean
                   }
                   Relationships: [
                     {
@@ -1605,14 +1657,14 @@ isOneToOne: false
         ]
       },"live_class_recordings": {
                   Row: {
-                    "checksum": string | null,"content_type": string | null,"created_at": string,"ended_at": string | null,"file_size_bytes": number | null,"id": string,"live_class_id": string,"provider_recording_id": string | null,"r2_file_key": string | null,"started_at": string | null,"status": string,"updated_at": string
+                    "checksum": string | null,"content_type": string | null,"created_at": string,"ended_at": string | null,"file_size_bytes": number | null,"id": string,"live_class_id": string,"provider_recording_id": string | null,"r2_file_key": string | null,"started_at": string | null,"status": string,"updated_at": string,"delete_after": string | null,"deleted_at": string | null,"deleted_by": string | null,"deleted_reason": string | null,"duration_seconds": number | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "checksum"?: string | null,"content_type"?: string | null,"created_at"?: string,"ended_at"?: string | null,"file_size_bytes"?: number | null,"id"?: string,"live_class_id": string,"provider_recording_id"?: string | null,"r2_file_key"?: string | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string
+                    "checksum"?: string | null,"content_type"?: string | null,"created_at"?: string,"ended_at"?: string | null,"file_size_bytes"?: number | null,"id"?: string,"live_class_id": string,"provider_recording_id"?: string | null,"r2_file_key"?: string | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"delete_after"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"deleted_reason"?: string | null,"duration_seconds"?: number | null,"version"?: number
                   }
                   Update: {
-                    "checksum"?: string | null,"content_type"?: string | null,"created_at"?: string,"ended_at"?: string | null,"file_size_bytes"?: number | null,"id"?: string,"live_class_id"?: string,"provider_recording_id"?: string | null,"r2_file_key"?: string | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string
+                    "checksum"?: string | null,"content_type"?: string | null,"created_at"?: string,"ended_at"?: string | null,"file_size_bytes"?: number | null,"id"?: string,"live_class_id"?: string,"provider_recording_id"?: string | null,"r2_file_key"?: string | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"delete_after"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"deleted_reason"?: string | null,"duration_seconds"?: number | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1665,7 +1717,7 @@ isOneToOne: true
                   ]
                 },live_classes: {
         Row: {
-          access_mode: string
+          access_mode: string,"ended_automatically_at": string | null,"ended_by": string | null,"lesson_started_at": string | null,"lesson_started_by": string | null,"recording_decided_at": string | null,"recording_decision": string | null,"recording_missing_student_ids": (string)[],"restart_until": string | null
           cancelled_at: string | null
           cancelled_by: string | null
           classroom_provider: string
@@ -1706,7 +1758,7 @@ isOneToOne: true
           updated_at: string
         }
         Insert: {
-          access_mode?: string
+          access_mode?: string,"ended_automatically_at"?: string | null,"ended_by"?: string | null,"lesson_started_at"?: string | null,"lesson_started_by"?: string | null,"recording_decided_at"?: string | null,"recording_decision"?: string | null,"recording_missing_student_ids"?: (string)[],"restart_until"?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
           classroom_provider?: string
@@ -1747,7 +1799,7 @@ isOneToOne: true
           updated_at?: string
         }
         Update: {
-          access_mode?: string
+          access_mode?: string,"ended_automatically_at"?: string | null,"ended_by"?: string | null,"lesson_started_at"?: string | null,"lesson_started_by"?: string | null,"recording_decided_at"?: string | null,"recording_decision"?: string | null,"recording_missing_student_ids"?: (string)[],"restart_until"?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
           classroom_provider?: string
@@ -3956,6 +4008,36 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+"claim_lesson_connection":
+{ Args: { "p_connection_id": string,"p_link_id": string,"p_replace": boolean }; Returns: Json
+                           },
+"close_lesson_without_summary":
+{ Args: { "p_actor_id": string,"p_lesson_id": string,"p_note": string,"p_reason": string,"p_school_id": string }; Returns: Json
+                           },
+"decide_lesson_recording":
+{ Args: { "p_lesson_id": string,"p_school_id": string }; Returns: Json
+                           },
+"end_lesson":
+{ Args: { "p_actor_id": string,"p_automatic": boolean,"p_lesson_id": string,"p_school_id": string }; Returns: Json
+                           },
+"issue_lesson_join_link":
+{ Args: { "p_actor_id": string,"p_lesson_id": string,"p_link_id": string,"p_person_id": string,"p_role": string,"p_school_id": string,"p_token_hash": string }; Returns: string
+                           },
+"lesson_link_state":
+{ Args: { "p_token_hash": string }; Returns: Json
+                           },
+"lesson_recording_decision":
+{ Args: { "p_lesson_id": string,"p_school_id": string }; Returns: Json
+                           },
+"release_lesson_connection":
+{ Args: { "p_connection_id": string,"p_link_id": string }; Returns: undefined
+                           },
+"restart_lesson":
+{ Args: { "p_actor_id": string,"p_lesson_id": string,"p_school_id": string }; Returns: Json
+                           },
+"start_lesson":
+{ Args: { "p_actor_id": string,"p_lesson_id": string,"p_school_id": string }; Returns: Json
+                           },
             "acquire_scheduler_lease":
 { Args: { "p_holder": string,"p_name": string,"p_ttl_seconds": number }; Returns: boolean
                            },

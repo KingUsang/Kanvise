@@ -84,15 +84,15 @@ UPDATE public.student_details SET recording_consent = true WHERE student_id = '0
 
 CREATE TEMP TABLE cm_link AS
   SELECT public.issue_lesson_join_link('00000000-0000-4000-8000-0000000f8a01', '00000000-0000-4000-8000-0000000f8b03', (SELECT id FROM cm_l),
-    '00000000-0000-4000-8000-0000000f8b10', 'student', repeat('a', 64)) AS id;
+    '00000000-0000-4000-8000-0000000f8b10', 'student', gen_random_uuid(), repeat('a', 64)) AS id;
 SELECT ok((SELECT id FROM cm_link) IS NOT NULL, 'the tutor makes a student link');
 SELECT is((SELECT public.lesson_link_state(repeat('a', 64)) ->> 'valid')::boolean, true, 'the link works before the lesson');
 SELECT is((SELECT public.lesson_link_state(repeat('a', 64)) ->> 'role'), 'student', 'and says who it is for');
 SELECT is((SELECT public.lesson_link_state(repeat('z', 64)) ->> 'reason'), 'unknown', 'an unknown token is refused');
 SELECT throws_ok($$ SELECT public.issue_lesson_join_link('00000000-0000-4000-8000-0000000f8a01', '00000000-0000-4000-8000-0000000f8b03', (SELECT id FROM cm_l),
-  '00000000-0000-4000-8000-0000000f8b12', 'student', repeat('b', 64)) $$, 'P0001', 'LINK_PERSON_NOT_ON_LESSON', 'a student who is not on the lesson gets no link');
+  '00000000-0000-4000-8000-0000000f8b12', 'student', gen_random_uuid(), repeat('b', 64)) $$, 'P0001', 'LINK_PERSON_NOT_ON_LESSON', 'a student who is not on the lesson gets no link');
 SELECT throws_ok($$ SELECT public.issue_lesson_join_link('00000000-0000-4000-8000-0000000f8a01', '00000000-0000-4000-8000-0000000f8b04', (SELECT id FROM cm_l),
-  '00000000-0000-4000-8000-0000000f8b10', 'student', repeat('b', 64)) $$, 'P0001', 'NOT_ALLOWED', 'another tutor cannot make links for this lesson');
+  '00000000-0000-4000-8000-0000000f8b10', 'student', gen_random_uuid(), repeat('b', 64)) $$, 'P0001', 'NOT_ALLOWED', 'another tutor cannot make links for this lesson');
 
 -- Two devices (07 CR-05).
 SELECT is((SELECT public.claim_lesson_connection((SELECT id FROM cm_link), '00000000-0000-4000-8000-0000000f8d01', false) ->> 'claimed')::boolean, true, 'the first device is let in');
@@ -123,7 +123,7 @@ SELECT is((SELECT public.lesson_link_state(repeat('a', 64)) ->> 'valid')::boolea
 -- Get a new link.
 UPDATE public.live_classes SET status = 'scheduled', ended_at = NULL, lesson_started_at = NULL, scheduled_at = pg_temp.fut(5, 10) AT TIME ZONE 'UTC' WHERE id = (SELECT id FROM cm_l);
 SELECT lives_ok($$ SELECT public.issue_lesson_join_link('00000000-0000-4000-8000-0000000f8a01', '00000000-0000-4000-8000-0000000f8b01', (SELECT id FROM cm_l),
-  '00000000-0000-4000-8000-0000000f8b10', 'student', repeat('c', 64)) $$, 'an admin makes a new link');
+  '00000000-0000-4000-8000-0000000f8b10', 'student', gen_random_uuid(), repeat('c', 64)) $$, 'an admin makes a new link');
 SELECT is((SELECT public.lesson_link_state(repeat('a', 64)) ->> 'reason'), 'replaced', 'the old link stops at once');
 SELECT is((SELECT public.lesson_link_state(repeat('c', 64)) ->> 'valid')::boolean, true, 'the new link works');
 SELECT is((SELECT count(*)::int FROM public.lesson_activity WHERE lesson_id = (SELECT id FROM cm_l) AND event = 'link_replaced'), 1, 'Activity says the link was replaced');

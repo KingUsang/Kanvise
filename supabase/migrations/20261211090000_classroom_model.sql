@@ -58,7 +58,7 @@
 --   DROP FUNCTION IF EXISTS public.release_lesson_connection(uuid, uuid);
 --   DROP FUNCTION IF EXISTS public.claim_lesson_connection(uuid, uuid, boolean);
 --   DROP FUNCTION IF EXISTS public.lesson_link_state(text);
---   DROP FUNCTION IF EXISTS public.issue_lesson_join_link(uuid, uuid, uuid, uuid, text, text);
+--   DROP FUNCTION IF EXISTS public.issue_lesson_join_link(uuid, uuid, uuid, uuid, text, uuid, text);
 --   DROP FUNCTION IF EXISTS public.decide_lesson_recording(uuid, uuid);
 --   DROP FUNCTION IF EXISTS public.lesson_recording_decision(uuid, uuid);
 --   DROP TABLE IF EXISTS public.recording_consent_history;
@@ -384,7 +384,7 @@ $$;
 -- ---------------------------------------------------------------------------
 
 -- Makes a person's link for a lesson, and stops the one they had (Get a new link). The caller (the API) made the token
--- and passes only its hash. A student must be on the lesson; the tutor and admin links are for the lesson's own tutor
+-- from the link's id and a server secret (so Copy can show the link again), and passes the id and the hash. A student must be on the lesson; the tutor and admin links are for the lesson's own tutor
 -- and for admins. Who may ask is checked by the API; this only protects the data.
 CREATE OR REPLACE FUNCTION public.issue_lesson_join_link(
   p_school_id uuid,
@@ -392,6 +392,7 @@ CREATE OR REPLACE FUNCTION public.issue_lesson_join_link(
   p_lesson_id uuid,
   p_person_id uuid,
   p_role text,
+  p_link_id uuid,
   p_token_hash text
 )
 RETURNS uuid
@@ -423,8 +424,8 @@ BEGIN
   WHERE lesson_id = p_lesson_id AND person_id = p_person_id AND role = p_role AND revoked_at IS NULL
   RETURNING id INTO v_old;
 
-  INSERT INTO public.lesson_join_links (school_id, lesson_id, person_id, role, token_hash, created_by)
-  VALUES (p_school_id, p_lesson_id, p_person_id, p_role, p_token_hash, p_actor_id)
+  INSERT INTO public.lesson_join_links (id, school_id, lesson_id, person_id, role, token_hash, created_by)
+  VALUES (p_link_id, p_school_id, p_lesson_id, p_person_id, p_role, p_token_hash, p_actor_id)
   RETURNING id INTO v_id;
 
   IF v_old IS NOT NULL THEN
@@ -711,7 +712,7 @@ REVOKE ALL ON FUNCTION public.student_details_consent_history() FROM PUBLIC, ano
 REVOKE ALL ON FUNCTION public.live_class_recordings_retention() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.lesson_recording_decision(uuid, uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.decide_lesson_recording(uuid, uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.issue_lesson_join_link(uuid, uuid, uuid, uuid, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.issue_lesson_join_link(uuid, uuid, uuid, uuid, text, uuid, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.lesson_link_state(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.claim_lesson_connection(uuid, uuid, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.release_lesson_connection(uuid, uuid) FROM PUBLIC, anon, authenticated;
@@ -722,7 +723,7 @@ REVOKE ALL ON FUNCTION public.close_lesson_without_summary(uuid, uuid, uuid, tex
 REVOKE ALL ON FUNCTION public.erase_student_lesson_data(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.lesson_recording_decision(uuid, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.decide_lesson_recording(uuid, uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION public.issue_lesson_join_link(uuid, uuid, uuid, uuid, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.issue_lesson_join_link(uuid, uuid, uuid, uuid, text, uuid, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.lesson_link_state(text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.claim_lesson_connection(uuid, uuid, boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.release_lesson_connection(uuid, uuid) TO service_role;

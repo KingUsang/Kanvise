@@ -645,6 +645,21 @@ describe('changing a lesson', () => {
     expect(mocks.db.rpcCalls).toHaveLength(0)
   })
 
+  it('maps a move into a slot another lesson of the tutor just took (N8): the second of two moves fails', async () => {
+    let taken = false
+    mocks.db.rpcHandlers.reschedule_lessons = () => {
+      if (taken) return { error: { message: 'SLOT_TAKEN' } }
+      taken = true
+      return { data: { lesson_ids: [MINE] } }
+    }
+    const body = { starts_at_local: '2031-03-05T11:00' }
+    const first = await request(`/${MINE}/reschedule`, { method: 'POST', body })
+    const second = await request(`/${NEXT}/reschedule`, { method: 'POST', body })
+    expect([first.status, second.status]).toEqual([200, 409])
+    expect(second.body.code).toBe('SLOT_TAKEN')
+    expect(second.body.error).toBe('That time is already taken by another lesson of this tutor. Choose a different time.')
+  })
+
   it('maps a move to the past', async () => {
     mocks.db.rpcHandlers.reschedule_lessons = () => ({ error: { message: 'NOT_IN_FUTURE' } })
     const { status, body } = await request(`/${MINE}/reschedule`, { method: 'POST', body: { starts_at_local: '2020-01-01T10:00' } })
