@@ -69,6 +69,15 @@ N8 race: PGlite runs one connection, so the SQL test makes the check immediate t
 
 Verification: api vitest 1997 passed, api build pass, SQL harness `--all` pass.
 
+## Part 3: room, branding and docking
+
+- Lesson tools docks beside the room from 1024px; below that a Lesson tools button above the room opens it in a sheet (side drawer from 640px, bottom sheet on a phone). The room is not reloaded when the window resizes or the lesson starts.
+- The room is branded for PlugNMeet's dark theme: indigo buttons (the old orange is gone), dark header, footer and side panel, the Kanvise logo and a public style sheet `web/public/plugnmeet-kanvise-dark.css` that sets colours only. Logo and style sheet addresses are HTTPS only.
+- Tests check the config uses https addresses and indigo, never orange, and that the style sheet has no layout rules.
+- Only checked against mocks: the real PlugNMeet client (docking with its own CSS, the style sheet selectors, whether it starts in the dark theme). See `REVIEW.md` for the fallback switch.
+- The Lesson tools content is the next part; `LessonToolsHost.tsx` is only a heading for now. Last lesson goes there.
+- Verification: web lint 0 errors (212 warnings, same as baseline), type-check pass, web vitest 2075 passed, web build pass.
+
 ## Issues found, for the owner
 
 - Recorder wake-up kept. `api/src/recording/recorder-fleet.ts` still starts and stops the separate AWS recorder instance from a scheduler job every minute (T-10 minutes until 45 minutes after a Lesson). The briefing listed this file, but the owner statement covers the PlugNMeet server, not the recorder. I removed only the extra request-time wake call, so a Lesson started with Start now can wait up to a minute for the scheduler tick. Nothing in `infra/plugnmeet-recorder/` was touched.
