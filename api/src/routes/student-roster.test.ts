@@ -506,21 +506,22 @@ describe('student roster API', () => {
 
     it('shows a course waiting for an invited student, and an older programme link marked as one', async () => {
       mocks.rows.pending_student_enrolments = (filters) => (filters.some((call) => call.method === 'not' && call.args[0] === 'course_id')
-        ? [{ student_profile_id: STUDENT_C, course: { id: COURSE_ID, name: 'Algebra 1' } }]
+        ? [{ student_profile_id: STUDENT_C, course: { id: COURSE_ID, name: 'Algebra 1', colour: 'rose' } }]
         : [{ student_profile_id: STUDENT_C, programme_id: 'p1', programmes: { id: 'p1', name: 'Old programme' } }])
       const { body } = await request(base)
-      expect(body.data.find((row: any) => row.id === STUDENT_C).courses).toEqual([{ id: 'p1', name: 'Old programme', legacy: true }, { id: COURSE_ID, name: 'Algebra 1' }])
+      expect(body.data.find((row: any) => row.id === STUDENT_C).courses).toEqual([{ id: 'p1', name: 'Old programme', legacy: true }, { id: COURSE_ID, name: 'Algebra 1', colour: 'rose' }])
     })
 
     it('marks an enrolment on an older subject or programme, not on a product course', async () => {
       mocks.rows.enrolments = () => [
-        { student_id: STUDENT_A, programme_id: null, sub_programme_id: null, course_id: COURSE_ID, programmes: null, sub_programmes: null, courses: { id: COURSE_ID, name: 'Algebra 1', programme_id: null, kind: 'course' } },
-        { student_id: STUDENT_A, programme_id: null, sub_programme_id: null, course_id: 's9', programmes: null, sub_programmes: null, courses: { id: 's9', name: 'Standalone subject', programme_id: null, kind: 'subject' } },
+        { student_id: STUDENT_A, programme_id: null, sub_programme_id: null, course_id: COURSE_ID, programmes: null, sub_programmes: null, courses: { id: COURSE_ID, name: 'Algebra 1', programme_id: null, kind: 'course', colour: 'cyan' } },
+        { student_id: STUDENT_A, programme_id: null, sub_programme_id: null, course_id: 's9', programmes: null, sub_programmes: null, courses: { id: 's9', name: 'Standalone subject', programme_id: null, kind: 'subject', colour: 'teal' } },
         { student_id: STUDENT_A, programme_id: 'p1', sub_programme_id: null, course_id: null, programmes: { id: 'p1', name: 'Old programme' }, sub_programmes: null, courses: null },
       ]
       const { body } = await request(base)
+      // Only a product course carries its colour; an older link has no course page to match.
       expect(body.data.find((row: any) => row.id === STUDENT_A).courses).toEqual([
-        { id: COURSE_ID, name: 'Algebra 1' },
+        { id: COURSE_ID, name: 'Algebra 1', colour: 'cyan' },
         { id: 's9', name: 'Standalone subject', legacy: true },
         { id: 'p1', name: 'Old programme', legacy: true },
       ])

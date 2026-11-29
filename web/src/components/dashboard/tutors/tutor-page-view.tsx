@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Mail } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
+import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { staffName, type StaffRow } from '@/lib/team-api'
@@ -61,8 +61,8 @@ export function TutorPageView({ state, onAction, onRetry }: {
             <ul className="mt-3 divide-y divide-dashboard-outline">
               {row.courses.map((course) => (
                 <li key={course.id} className="flex items-center gap-3 py-3">
-                  <CourseSwatch color={courseColorFor(course.id)} />
-                  <Link href={`/dashboard/classes/${course.id}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">{course.name}</Link>
+                  <CourseSwatch color={courseColorOf(course)} />
+                  <Link href={`/dashboard/courses/${course.id}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">{course.name}</Link>
                 </li>
               ))}
             </ul>

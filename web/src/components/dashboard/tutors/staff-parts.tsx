@@ -2,7 +2,7 @@
 
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
+import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { staffName, type StaffRow } from '@/lib/team-api'
 
 /** Chips beside a name on Tutors and Team: invite state first, then You, Admin, Teaches too. */
@@ -41,7 +41,7 @@ export function CoursesCell({ row }: { row: StaffRow }) {
   return (
     <span className="inline-flex items-center gap-2">
       <span className="inline-flex items-center gap-1">
-        {row.courses.slice(0, 2).map((course) => <CourseSwatch key={course.id} color={courseColorFor(course.id)} />)}
+        {row.courses.slice(0, 2).map((course) => <CourseSwatch key={course.id} color={courseColorOf(course)} />)}
       </span>
       <span>{row.courses.length} {row.courses.length === 1 ? 'course' : 'courses'}</span>
     </span>

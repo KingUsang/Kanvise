@@ -59,7 +59,7 @@ type Invitation = {
   created_at: string
   metadata: Record<string, unknown> | null
 }
-type Link = { id: string; name: string }
+type Link = { id: string; name: string; colour?: string }
 
 export type PersonStatus = 'active' | 'invited' | 'declined' | 'removed'
 export type StaffRow = {
@@ -132,17 +132,17 @@ async function loadCourses(accountId: string, personIds: string[]) {
     assignments.push(...((rethrow(await supabase.from('tutor_course_assignments').select('tutor_id, course_id')
       .eq('school_id', accountId).in('tutor_id', chunk)) as typeof assignments | null) || []))
   }
-  const names = new Map<string, string>()
+  const names = new Map<string, Link>()
   for (const chunk of chunks([...new Set(assignments.map((row) => row.course_id))])) {
-    for (const course of (rethrow(await supabase.from('courses').select('id, name, status').eq('school_id', accountId).in('id', chunk)) as Array<Link & { status?: string }> | null) || []) {
+    for (const course of (rethrow(await supabase.from('courses').select('id, name, status, colour').eq('school_id', accountId).in('id', chunk)) as Array<Link & { status?: string; colour?: string | null }> | null) || []) {
       // An archived course is not taught any more, so nobody is asked to take it over.
-      if (course.status !== 'archived') names.set(course.id, course.name)
+      if (course.status !== 'archived') names.set(course.id, { id: course.id, name: course.name, ...(course.colour ? { colour: course.colour } : {}) })
     }
   }
   for (const row of assignments) {
-    const name = names.get(row.course_id)
-    if (!name) continue
-    byPerson.set(row.tutor_id, [...(byPerson.get(row.tutor_id) || []), { id: row.course_id, name }])
+    const course = names.get(row.course_id)
+    if (!course) continue
+    byPerson.set(row.tutor_id, [...(byPerson.get(row.tutor_id) || []), course])
   }
   return byPerson
 }

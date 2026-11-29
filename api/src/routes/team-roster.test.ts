@@ -147,7 +147,7 @@ describe('tutors and team API', () => {
       courses: (calls) => {
         const ids = filterValue(calls, 'in', 'id') as string[] | undefined
         const all: Array<Record<string, unknown>> = [
-          { id: COURSE, name: 'Algebra 1', kind: 'course', status: 'active', is_sample: false },
+          { id: COURSE, name: 'Algebra 1', kind: 'course', status: 'active', is_sample: false, colour: 'rose' },
           { id: COURSE_2, name: 'Biology', kind: 'course', status: 'active', is_sample: false },
           { id: COURSE_ARCHIVED, name: 'Old course', kind: 'course', status: 'archived', is_sample: false },
           { id: COURSE_SAMPLE, name: 'Algebra 1 Small Group', kind: 'course', status: 'active', is_sample: true },
@@ -200,7 +200,7 @@ describe('tutors and team API', () => {
       const byEmail = Object.fromEntries(body.data.map((row: any) => [row.email, row]))
       expect(byEmail['michael@example.com']).toMatchObject({ is_admin: true, is_you: true, status: 'active' })
       expect(byEmail['ada@example.com']).toBeUndefined()
-      expect(byEmail['priya@example.com'].courses).toEqual([{ id: COURSE, name: 'Algebra 1' }])
+      expect(byEmail['priya@example.com'].courses).toEqual([{ id: COURSE, name: 'Algebra 1', colour: 'rose' }])
       expect(byEmail['old@example.com'].status).toBe('removed')
       expect(byEmail['new@example.com']).toMatchObject({ kind: 'invitation', status: 'invited', first_name: 'Nia' })
       expect(byEmail['late@example.com'].status).toBe('declined')
@@ -342,7 +342,7 @@ describe('tutors and team API', () => {
     it('asks for a new tutor on each course before removing a tutor', async () => {
       const { status, body } = await request(`/tutors/${TUTOR}/remove`, { method: 'POST', body: {} })
       expect(status).toBe(409)
-      expect(body).toMatchObject({ code: 'REASSIGN_REQUIRED', details: { courses: [{ id: COURSE, name: 'Algebra 1' }] } })
+      expect(body).toMatchObject({ code: 'REASSIGN_REQUIRED', details: { courses: [{ id: COURSE, name: 'Algebra 1', colour: 'rose' }] } })
       expect(mocks.rpc).not.toHaveBeenCalled()
     })
 

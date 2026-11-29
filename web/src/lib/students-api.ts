@@ -4,7 +4,7 @@ import type { StudentExportRow } from '@/lib/student-roster'
 
 export type StudentStatus = 'joined' | 'invited' | 'no_email'
 /** A course on a student. `legacy` marks the older programme links: shown, never added. */
-export type CourseLink = { id: string; name: string; legacy?: boolean }
+export type CourseLink = { id: string; name: string; colour?: string | null; legacy?: boolean }
 
 export type StudentListRow = {
   id: string
@@ -99,6 +99,17 @@ export async function fetchStudents(filters: StudentFilters): Promise<StudentLis
   const body = await send<{ data: StudentListRow[]; pagination: { total: number; page: number; page_count: number }; has_students: boolean }>(
     query(filters), "We couldn't load your students.")
   return { rows: body.data, total: body.pagination.total, page: body.pagination.page, pageCount: body.pagination.page_count, hasStudents: body.has_students }
+}
+
+/** Every student the person can see, page by page (the course wizard and the Courses filter pick from the whole list). */
+export async function fetchAllStudents(): Promise<StudentListRow[]> {
+  const rows: StudentListRow[] = []
+  for (let page = 1; page <= 40; page += 1) {
+    const list = await fetchStudents({ status: 'all', q: '', course_id: '', tutor_id: '', page })
+    rows.push(...list.rows)
+    if (page >= list.pageCount) break
+  }
+  return rows
 }
 
 export async function fetchStudentExport(filters: StudentFilters) {

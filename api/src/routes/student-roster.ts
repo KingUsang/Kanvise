@@ -78,7 +78,7 @@ type Details = {
   can_watch_recordings: boolean
 }
 /** `legacy` marks a link to a programme or an older subject; only product courses can be added (04). */
-type Link = { id: string; name: string; legacy?: true }
+type Link = { id: string; name: string; colour?: string; legacy?: true }
 
 const db = supabase as any
 
@@ -215,7 +215,7 @@ async function loadCourseLinks(accountId: string, ids: string[]) {
       student_id, programme_id, sub_programme_id, course_id,
       programmes!enrolments_programme_id_fkey (id, name),
       sub_programmes!enrolments_sub_programme_id_fkey (id, name),
-      courses!enrolments_course_id_fkey (id, name, programme_id, kind)
+      courses!enrolments_course_id_fkey (id, name, programme_id, kind, colour)
     `).eq('school_id', accountId).in('student_id', chunk)) as unknown as EnrolmentRow[] | null) || [])
   }
   for (const row of enrolments) {
@@ -227,7 +227,9 @@ async function loadCourseLinks(accountId: string, ids: string[]) {
     const list = courses.get(row.student_id) || []
     // Only a link to a product course can be changed from here; the older ones are shown as they were.
     const legacy = !(link === subject && subject?.kind === 'course')
-    if (!list.some((item) => item.id === link.id)) list.push({ id: link.id, name: link.name, ...(legacy ? { legacy: true as const } : {}) })
+    // A product course carries its colour so every list shows the swatch the course page does.
+    const colour = !legacy && subject?.colour ? { colour: subject.colour } : {}
+    if (!list.some((item) => item.id === link.id)) list.push({ id: link.id, name: link.name, ...colour, ...(legacy ? { legacy: true as const } : {}) })
     courses.set(row.student_id, list)
   }
 

@@ -30,7 +30,7 @@ beforeEach(() => {
       { school_id: A, student_id: S2, course_id: C2 }, { school_id: OTHER, student_id: S1, course_id: FOREIGN },
     ],
     pending_student_enrolments: [
-      { school_id: A, student_profile_id: S2, course_id: C1, course: { id: C1, name: 'Algebra 1' } },
+      { school_id: A, student_profile_id: S2, course_id: C1, course: { id: C1, name: 'Algebra 1', colour: 'lime' } },
       { school_id: A, student_profile_id: S2, programme_id: C2 },
     ],
   })
@@ -78,7 +78,7 @@ describe('course links', () => {
 
   it('lists the product courses a student is waiting on', async () => {
     const links = await loadWaitingCourseLinks(A, [S1, S2])
-    expect(links.get(S2)).toEqual([{ id: C1, name: 'Algebra 1' }])
+    expect(links.get(S2)).toEqual([{ id: C1, name: 'Algebra 1', colour: 'lime' }])
     expect(links.has(S1)).toBe(false)
   })
 })

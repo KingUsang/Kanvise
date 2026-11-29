@@ -31,10 +31,10 @@ describe('team api helpers', () => {
     beforeEach(() => vi.clearAllMocks())
 
     it('reads the running courses and who already teaches each', async () => {
-      mocks.apiRequest.mockResolvedValue({ data: [{ id: 'c1', name: 'Algebra 1', tutors: [{ first_name: 'Priya', last_name: 'Shah' }, { first_name: '', last_name: '' }] }, { id: 'c2', name: 'Biology' }] })
+      mocks.apiRequest.mockResolvedValue({ data: [{ id: 'c1', name: 'Algebra 1', colour: 'rose', tutors: [{ first_name: 'Priya', last_name: 'Shah' }, { first_name: '', last_name: '' }] }, { id: 'c2', name: 'Biology' }] })
       await expect(fetchCourseChoices()).resolves.toEqual([
-        { id: 'c1', name: 'Algebra 1', otherTutors: ['Priya Shah'] },
-        { id: 'c2', name: 'Biology', otherTutors: [] },
+        { id: 'c1', name: 'Algebra 1', colour: 'rose', otherTutors: ['Priya Shah'] },
+        { id: 'c2', name: 'Biology', colour: null, otherTutors: [] },
       ])
       expect(mocks.apiRequest).toHaveBeenCalledWith('https://api.example.test/course-hub/options', "We couldn't load your courses.")
     })

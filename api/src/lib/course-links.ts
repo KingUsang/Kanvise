@@ -16,7 +16,7 @@ import { chunks, rethrow, UUID_PATTERN } from './product-courses'
 
 const db = supabase as any
 
-export type CourseLink = { id: string; name: string }
+export type CourseLink = { id: string; name: string; colour?: string }
 
 // The id goes into a PostgREST or() filter, so it must be a UUID and nothing else.
 function assertUuid(value: string) {
@@ -88,7 +88,7 @@ export async function loadWaitingCourseLinks(accountId: string, studentIds: stri
   const links = new Map<string, CourseLink[]>()
   for (const part of chunks(studentIds)) {
     const rows = rethrow(await db.from('pending_student_enrolments')
-      .select('student_profile_id, course:courses!pending_student_enrolments_school_course_fkey(id, name)')
+      .select('student_profile_id, course:courses!pending_student_enrolments_school_course_fkey(id, name, colour)')
       .eq('school_id', accountId).not('course_id', 'is', null).in('student_profile_id', part)) as Array<{
         student_profile_id: string
         course: CourseLink | CourseLink[] | null
@@ -96,7 +96,7 @@ export async function loadWaitingCourseLinks(accountId: string, studentIds: stri
     for (const row of rows || []) {
       const course = Array.isArray(row.course) ? row.course[0] : row.course
       if (!course) continue
-      links.set(row.student_profile_id, [...(links.get(row.student_profile_id) || []), { id: course.id, name: course.name }])
+      links.set(row.student_profile_id, [...(links.get(row.student_profile_id) || []), { id: course.id, name: course.name, ...(course.colour ? { colour: course.colour } : {}) }])
     }
   }
   return links
