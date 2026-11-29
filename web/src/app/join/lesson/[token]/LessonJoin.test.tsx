@@ -61,6 +61,19 @@ describe('personal link page', () => {
       expect(m.api.keepConnection.mock.calls.length).toBeGreaterThanOrEqual(4)
     } finally { vi.useRealTimers() }
   })
+  it('a device replaced through Join here instead leaves its room when the keep-alive says it no longer holds the link', async () => {
+    m.api.fetchLinkState = vi.fn(async () => ({ ...base, state: 'go_in' }))
+    m.api.keepConnection = vi.fn(async () => ({ held: false }))
+    m.api.connectWithLink = vi.fn().mockResolvedValueOnce(roomToken).mockResolvedValue({ state: 'open_elsewhere' })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      render(<LessonJoin token={TOKEN} />)
+      await screen.findByTestId('room')
+      await vi.advanceTimersByTimeAsync(20_000)
+      await waitFor(() => expect(screen.queryByTestId('room')).toBeNull())
+      expect(await screen.findByRole('button', { name: 'Join here instead' })).toBeInTheDocument()
+    } finally { vi.useRealTimers() }
+  })
   it('leaving lets go of this device and offers Join again', async () => {
     m.api.fetchLinkState = vi.fn(async () => ({ ...base, state: 'go_in' }))
     render(<LessonJoin token={TOKEN} />)

@@ -83,6 +83,16 @@ describe('ClassroomEntry by role', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Open the classroom first')
     expect(screen.queryByTestId('room')).toBeNull()
   })
+  it('when the server closes the room because consent changed, the tutor goes back to the pre-entry screen with the reason', async () => {
+    m.api.startLesson = vi.fn(async () => { throw new ApiRequestError(409, 'A student\'s recording consent changed, so the classroom was closed.', { code: 'RECORDING_CHANGED' }) })
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Enter without starting a lesson' }))
+    await screen.findByTestId('room')
+    fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('recording consent changed')
+    expect(screen.queryByTestId('room')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Start lesson' })).toBeInTheDocument()
+  })
   it('after an automatic end, Restart this lesson calls restart and looks again', async () => {
     m.api.fetchClassroomState = vi.fn().mockResolvedValueOnce(staffState({ state: 'ended_automatically', ended_at: '2037-03-02T16:42:00Z', restart_until: '2037-03-02T17:42:00Z' })).mockResolvedValue(staffState())
     open()

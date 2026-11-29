@@ -76,38 +76,42 @@ export async function deleteRecording(recording: RecordingRow, schoolId: string,
 }
 
 /** One batch of the retention sweep: up to `limit` expired recordings. */
-async function sweepExpiredBatch(now: Date, limit: number, deps: { db: any; deleteRecording: typeof deleteRecording }) {
+async function sweepExpiredBatch(now: Date, limit: number, deps: { db: any; deleteRecording: typeof deleteRecording }, failedIds: Set<string>) {
   const { data, error } = await deps.db.from('live_class_recordings')
     .select(`${RECORDING_COLUMNS}, live_classes!inner(school_id)`)
-    .is('deleted_at', null).not('delete_after', 'is', null).lte('delete_after', now.toISOString()).limit(limit)
+    .is('deleted_at', null).not('delete_after', 'is', null).lte('delete_after', now.toISOString()).order('delete_after', { ascending: true }).limit(limit + failedIds.size)
   if (error) throw error
   let removed = 0
   let failures = 0
-  for (const row of data || []) {
+  // Rows that already failed in this run are skipped, so a few permanent failures cannot use up every batch.
+  const rows = ((data || []) as Array<{ id: string }>).filter((row) => !failedIds.has(row.id)).slice(0, limit) as any[]
+  for (const row of rows) {
     try {
       const { live_classes: lesson, ...recording } = row
       if (await deps.deleteRecording(recording as RecordingRow, lesson.school_id, 'retention', null)) removed += 1
     } catch (failure) {
       failures += 1
+      failedIds.add(row.id)
       console.error('job.recording_retention.item_failed', { recordingId: row.id, error: failure })
     }
   }
-  return { fetched: (data || []).length, removed, failures }
+  return { fetched: (data || []).length, usable: rows.length, removed, failures }
 }
 
 /**
  * The scheduled retention sweep. Works through batches until nothing expired is left, so a backlog or a large account
- * does not fall behind an hourly run. It stops after `maxBatches`, or when a full batch removed nothing (every item failed
- * and the same rows would come back). Returns how many recordings were removed.
+ * does not fall behind an hourly run. It stops after `maxBatches`, or when a batch has no rows left that have not failed (rows that failed
+ * in this run are skipped). Returns how many recordings were removed.
  */
 export async function deleteExpiredRecordings(now = new Date(), limit = 50, deps = { db, deleteRecording }, maxBatches = 40) {
   let removed = 0
   let failures = 0
+  const failedIds = new Set<string>()
   for (let batch = 0; batch < maxBatches; batch += 1) {
-    const result = await sweepExpiredBatch(now, limit, deps)
+    const result = await sweepExpiredBatch(now, limit, deps, failedIds)
     removed += result.removed
     failures += result.failures
-    if (result.fetched < limit || result.removed === 0) break
+    if (result.usable < limit || (result.removed === 0 && result.failures === 0)) break
   }
   return { removed, failures }
 }

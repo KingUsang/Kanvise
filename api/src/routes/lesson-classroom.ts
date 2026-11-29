@@ -311,7 +311,10 @@ lessonClassroomRouter.post('/:id/start', staff, async (c) => {
     if ('error' in found) return found.error
     const { lesson } = found
     if (accountOf(c).role === 'admin' && lesson.tutor_id !== userOf(c).id && await adminMode(lesson.id, userOf(c).id) === 'watch') return watching(c)
-    const settled = await settleRecording(lesson)
+    // A lesson that has already started is never reset by a repeated Start: the room and its stored decision stay as they are.
+    const settled = lesson.lesson_started_at
+      ? { reopen: false as const, recording: { ...(await currentRecordingLine(lesson)), recordingAllowed: lesson.recording_decision === 'recorded' } }
+      : await settleRecording(lesson)
     if (settled.reopen) return recordingChanged(c)
     const { recording } = settled
     const { data, error } = await db.rpc('start_lesson', { p_school_id: lesson.school_id, p_actor_id: userOf(c).id, p_lesson_id: lesson.id })

@@ -112,7 +112,12 @@ export default function LessonJoin({ token }: { token: string | null }) {
     if (!token || !room) return
     const timer = window.setInterval(() => {
       // Keeps this device's hold on the link, so a second device is still asked first after the first 90 seconds.
-      if (connection.current) void keepConnection(token, connection.current).catch(() => undefined)
+      if (connection.current) {
+        // Another device took this link over ("Join here instead"): let this one go back to the "open elsewhere" screen.
+        void keepConnection(token, connection.current).then((kept) => {
+          if (kept && kept.held === false) { setRoom(null); setElsewhere(true) }
+        }).catch(() => undefined)
+      }
       void fetchLinkState(token).then((current) => { setState(current); if (current.state === 'ended') setEnded(true) }).catch(() => undefined)
     }, ENDED_POLL_MS)
     const release = () => {

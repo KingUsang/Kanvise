@@ -90,8 +90,8 @@ Web build and tests use `NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PU
 |---|---|---|
 | web lint | 0 errors, 212 warnings | 0 errors, 223 warnings |
 | web type-check | pass | pass |
-| web vitest | pass | 219 files, 2282 tests passed |
-| api vitest | 1908 passed | 172 files, 2044 tests passed |
+| web vitest | pass | 219 files, 2284 tests passed |
+| api vitest | 1908 passed | 172 files, 2046 tests passed |
 | api build | pass | pass |
 | web build | pass | pass |
 | SQL harness `--all` | pass | pass: 124 migrations applied, 30 files (classroom_model.sql 67 assertions) |
@@ -113,15 +113,19 @@ Other findings:
 
 | Finding | Outcome |
 |---|---|
+| Start lesson on a lesson that already started could close the room if consent had been withdrawn | Fixed: a repeated Start (second tab, retry, Lead and tutor both pressing it) never runs the consent check once `lesson_started_at` is set. What a withdrawal during a running lesson should do is a product call, not decided here (owner question 4 area) | `lesson-classroom.test.ts` |
+| `RECORDING_CHANGED` shown as a generic error beside a dead room | Fixed: the tutor goes back to the pre-entry screen with the server message and can open the room again | `ClassroomEntry.test.tsx` |
+| Keep-alive `held: false` ignored | Fixed: a device that lost the link to "Join here instead" leaves its room and sees the "open on another device" screen | `LessonJoin.test.tsx` |
 | Unchecked revoke in admin-mode | Fixed: the error is raised and the route answers 503 (test added) |
-| Retention sweep cap of 50 per hour | Fixed: the sweep works in batches of 50 until nothing expired is left, up to 40 batches, and stops when a whole batch fails (tests added) |
+| Retention sweep cap of 50 per hour | Fixed: the sweep works in batches of 50 until nothing expired is left, up to 40 batches, oldest first, and skips rows that already failed in this run so a few permanent failures cannot use up the batches (test added) |
 | Student downloads | Fixed: REC-08 lets students watch only, so `?download=1` is ignored for students and they get the inline link (test added) |
 | 24 hour reminder starved by the 200 lesson cap | Fixed: the reminder job reads every page of 200, up to 25 pages (test added) |
 | Auto end with no tutor presence row | Fixed: a lesson is not ended automatically unless the tutor has a presence row that shows they left. A missed webhook now leaves the lesson running until the room closes. I did not add a provider participant check because it cannot be tested without a live PlugNMeet (tests added) |
 | No retention backfill | Not changed on purpose. Giving old recordings a `delete_after` would schedule deletion of files the owner has not said may expire. Old recordings are kept until the owner decides (owner question 5) |
 | `student_erased` has no producer | Not changed. The recording is shared by every student on a group lesson, so erasing one student should not delete it. The value is only reachable from a database row, so no one sees the copy. Owner question 6 |
-| Notifier calls repeat each minute in the 30 minute window | Not changed. The notification ledger drops repeats, so the cost is queries, not duplicate messages. Skipping them needs a ledger lookup per lesson that is about as expensive |
+| Notifier calls repeat each minute in the 30 minute window (second review item 5) | Not changed. The notification ledger drops repeats, so the cost is queries, not duplicate messages. Skipping them needs a ledger lookup per lesson that is about as expensive |
 | Query volume: `/links` creates links on a poll, per-lesson queries in lists | Not changed. Behaviour is correct and the volumes are small (one tutor, up to 50 lessons). Moving link creation out of the GET changes the Links to send flow and belongs in a performance pass. `/state` no longer writes once a room exists |
+| Auto end needs a tutor presence row (second review item 8) | Unchanged by design: when an admin led the lesson without the tutor, the room closing path completes the lesson. |
 | In-memory concern rate limit | Not changed. It limits one person on one link; a shared store is not worth a new dependency for that. Noted for scale-out |
 | Deploy ordering | Added to the release steps below |
 | Link secret falls back to `CLASS_LINK_ENCRYPTION_KEY` | Not changed. Set `LESSON_LINK_SECRET` explicitly in production so the two can be rotated apart |

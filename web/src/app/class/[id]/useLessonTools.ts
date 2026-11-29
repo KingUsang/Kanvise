@@ -6,6 +6,7 @@ import {
   type LastLesson, type LessonAttendance, type LinkItem, type StaffClassroomState,
 } from '@/lib/classroom-api'
 import { fetchLesson, saveLessonNotes, type LessonDetail } from '@/lib/lessons-api'
+import { ApiRequestError } from '@/lib/api-request'
 import { useOnline } from '@/lib/offline/use-online'
 
 export type ToolsRole = 'tutor' | 'lead' | 'watch'
@@ -20,7 +21,7 @@ const message = (cause: unknown, fallback: string) => (cause instanceof Error &&
  * Everything the Lesson tools show and do (07 CR-03). It lives above the panel so closing the sheet on a phone does not
  * lose what the tutor typed or restart the polling. Watch is read-only: no start, end, remind, notes or ticking.
  */
-export function useLessonTools({ classId, role, enabled, onEnded }: { classId: string; role: ToolsRole; enabled: boolean; onEnded?: () => void }) {
+export function useLessonTools({ classId, role, enabled, onEnded, onRoomClosed }: { classId: string; role: ToolsRole; enabled: boolean; onEnded?: () => void; onRoomClosed?: (message: string) => void }) {
   const online = useOnline()
   const readOnly = role === 'watch'
   const [lesson, setLesson] = useState<Load<LessonDetail>>({ status: 'idle', data: null, error: null })
@@ -141,10 +142,16 @@ export function useLessonTools({ classId, role, enabled, onEnded }: { classId: s
       await after?.()
       return true
     } catch (cause) {
+      // The server closed the room because recording consent changed: leave the dead room and say why.
+      if (cause instanceof ApiRequestError && cause.code === 'RECORDING_CHANGED') {
+        setAction({ busy: null, error: null })
+        onRoomClosed?.(cause.message)
+        return false
+      }
       setAction({ busy: null, error: message(cause, 'Something went wrong. Try again.') })
       return false
     }
-  }, [])
+  }, [onRoomClosed])
 
   const start = useCallback(() => run('start', () => startLesson(classId), refresh), [classId, run, refresh])
   const end = useCallback(async () => {

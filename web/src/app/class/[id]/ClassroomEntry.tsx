@@ -236,7 +236,9 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
   }, [classId]);
   const onEnded = useCallback(() => { setEnded(true); void loadEnded(); }, [loadEnded]);
 
-  const tools = useLessonTools({ classId, role, enabled: who === "staff" && Boolean(ready) && !ended, onEnded });
+  // The server closed the room (a student's recording consent changed): back to the pre-entry screen with the reason.
+  const onRoomClosed = useCallback((reason: string) => { setReady(null); setBusy(null); setError(reason); }, []);
+  const tools = useLessonTools({ classId, role, enabled: who === "staff" && Boolean(ready) && !ended, onEnded, onRoomClosed });
 
   // ── What to show ──────────────────────────────────────────────────────────
   if (ended) {

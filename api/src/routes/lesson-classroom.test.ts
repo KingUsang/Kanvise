@@ -158,6 +158,18 @@ describe('the consent rule once a room exists (CR-01)', () => {
     expect(mocks.db.tables.live_classes[0]).toMatchObject({ status: 'scheduled', provider_room_id: null, provider_generation: 2 })
     expect(mocks.db.rpcCalls.some((call: any) => call.name === 'start_lesson')).toBe(false)
   })
+  it('a repeated Start on a lesson that already started leaves the room alone even if consent was withdrawn', async () => {
+    withRoom('recorded')
+    mocks.db.tables.live_classes[0].status = 'live'
+    mocks.db.tables.live_classes[0].lesson_started_at = '2037-03-02T16:00:00Z'
+    mocks.db.rpcHandlers.lesson_recording_decision = () => ({ data: { decision: 'consent_missing', missing_student_ids: [CASEY] } })
+    as('tutor', TUTOR)
+    const { status, body } = await staff(`/${LESSON}/start`, { method: 'POST' })
+    expect(status).toBe(200)
+    expect(body.data.first_start).toBeDefined()
+    expect(mocks.endRoom).not.toHaveBeenCalled()
+    expect(mocks.db.tables.live_classes[0]).toMatchObject({ status: 'live', provider_room_id: `${LESSON}-g1`, provider_generation: 1 })
+  })
   it('consent added after a room opened without recording does not change the room or what is shown', async () => {
     withRoom('consent_missing')
     mocks.db.rpcHandlers.lesson_recording_decision = () => ({ data: { decision: 'recorded', missing_student_ids: [] } })
