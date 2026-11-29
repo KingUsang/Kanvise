@@ -102,16 +102,22 @@ export type CourseConfirmation =
   | { kind: 'removeTutor'; tutor: { id: string; first_name: string; last_name: string } }
 
 /** The confirmations on the course page: Archive course, Delete course (04, copied from Bobbin), and taking a person off the course. */
-export function CourseConfirmDialog({ confirmation, course, pending, failure, onConfirm, onCancel }: {
+export function CourseConfirmDialog({ confirmation, course, pending, failure, futureLessons = null, onConfirm, onCancel }: {
   confirmation: CourseConfirmation | null
   course: Pick<CourseDetail, 'name'>
   pending: boolean
+  /** Set after Archive was refused because lessons are still to come: the question becomes Cancel them and archive. */
+  futureLessons?: number | null
   /** Shown under the question when the action failed, for example lessons still scheduled. */
   failure?: string | null
   onConfirm: () => void
   onCancel: () => void
 }) {
-  const copy = !confirmation ? null : confirmation.kind === 'delete' ? {
+  const copy = !confirmation ? null : confirmation.kind === 'archive' && futureLessons !== null ? {
+    title: 'Cancel lessons and archive?',
+    description: `${course.name} still has ${futureLessons} ${futureLessons === 1 ? 'lesson' : 'lessons'} to come. ${futureLessons === 1 ? 'It is' : 'They are'} cancelled, then the course is archived. Students get a cancellation notice.`,
+    confirm: 'Cancel them and archive', tone: 'danger' as const,
+  } : confirmation.kind === 'delete' ? {
     title: 'Delete course?',
     description: `This will permanently delete ${course.name} and can't be undone. Files shared to it stay in your library. A course can't be deleted once any of its lessons has started or been marked complete.`,
     confirm: 'Delete course', tone: 'danger' as const,

@@ -59,12 +59,13 @@ describe('question-bank authoring helpers', () => {
     expect(canAccessDashboardPath('/dashboard/notes', { isAdmin: true, isTutor: false })).toBe(true)
   })
 
-  it('keeps the operational timetable centre-only', () => {
+  it('keeps the operational timetable centre-only and out of the sidebar', () => {
     const independent = { isAdmin: true, isTutor: true, organisationType: 'independent' as const }
     const centre = { isAdmin: true, isTutor: false, organisationType: 'centre' as const }
     expect(getDashboardNavItems(independent).some(item => item.href === '/dashboard/timetable')).toBe(false)
     expect(canAccessDashboardPath('/dashboard/timetable', independent)).toBe(false)
-    expect(getDashboardNavItems(centre).some(item => item.href === '/dashboard/timetable')).toBe(true)
+    // The owner took Timetable out of the sidebar in step 4b; the page still opens by URL for a centre.
+    expect(getDashboardNavItems(centre).some(item => item.href === '/dashboard/timetable')).toBe(false)
     expect(canAccessDashboardPath('/dashboard/timetable', centre)).toBe(true)
   })
 

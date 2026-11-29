@@ -164,12 +164,12 @@ export function StudentPageView({ state, actions, resendBlockedUntil }: {
                     <span className="block font-semibold">{new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(student.next_lesson.scheduled_at))}</span>
                     {student.next_lesson.title ? <span className="block truncate text-dashboard-muted">{student.next_lesson.title}</span> : null}
                   </p>
-                  <LinkButton href={`/dashboard/schedule/${student.next_lesson.id}`} variant="outline">Open</LinkButton>
+                  <LinkButton href={`/dashboard/lessons/${student.next_lesson.id}`} variant="outline">Open</LinkButton>
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-dashboard-muted">No lesson scheduled.</p>
-                  {manage ? <LinkButton href="/dashboard/schedule" variant="outline">Schedule lesson</LinkButton> : null}
+                  {manage ? <LinkButton href="/dashboard/lessons?new=1" variant="outline">Schedule lesson</LinkButton> : null}
                 </div>
               )}
             </Card>

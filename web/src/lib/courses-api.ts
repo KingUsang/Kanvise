@@ -84,6 +84,8 @@ export type CourseDetail = CourseFields & {
   /** Null with no plan or a Draft. An Active plan with no topics has an outline with topics 0. `average` is true when `covered` is the mean of several students (a group). */
   plan_outline: { modules: number; topics: number; objectives: number; covered: number; students?: number; average?: boolean } | null
   future_lessons: number
+  /** The next lesson still to come, with the zone it was set in. Null when there is none. */
+  next_lesson?: { id: string; title: string; scheduled_at: string; timezone: string | null } | null
   has_taught_lessons: boolean
   permissions: CoursePermissions
 }
@@ -176,8 +178,9 @@ export async function editCourse(id: string, input: EditCourseInput) {
   return (await send<{ data: CourseDetail }>(`/${enc(id)}`, "We couldn't save these changes. Try again.", json('PATCH', input))).data
 }
 
-export async function archiveCourse(id: string) {
-  return (await send<{ data: CourseDetail }>(`/${enc(id)}/archive`, "We couldn't archive this course. Try again.", json('POST'))).data
+/** `cancelLessons` is Cancel them and archive: the lessons still to come are cancelled first and their students told. */
+export async function archiveCourse(id: string, options: { cancelLessons?: boolean } = {}) {
+  return (await send<{ data: CourseDetail }>(`/${enc(id)}/archive`, "We couldn't archive this course. Try again.", json('POST', options.cancelLessons ? { cancel_lessons: true } : undefined))).data
 }
 
 export async function restoreCourse(id: string) {

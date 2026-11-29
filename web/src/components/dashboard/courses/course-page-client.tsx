@@ -8,7 +8,7 @@ import { useActiveAccountId } from '@/lib/account-preference'
 import { ApiRequestError } from '@/lib/api-request'
 import {
   addCourseStudents, addCourseTutors, archiveCourse, courseQueryKeys, deleteCourse, deleteSampleCourse, fetchCourse, removeCourseStudent,
-  removeCourseTutor, restoreCourse, type CourseDetail,
+  removeCourseTutor, restoreCourse, futureLessonsOf, type CourseDetail,
 } from '@/lib/courses-api'
 import { personName } from '@/lib/courses-api'
 import { useDashboardSession } from '@/lib/dashboard-session'
@@ -21,6 +21,7 @@ import { withSearchParams } from '@/lib/use-url-state'
 import { AddStudentsDialog, AddTutorsDialog, archiveFailureMessage, CourseConfirmDialog, EditCourseDialog, type CourseConfirmation } from './course-dialogs'
 import { CourseResourcesTab } from '@/components/dashboard/resources/course-resources'
 import { useCoursePlan } from './plan/use-course-plan'
+import { HandOffLessonsDialog } from '@/components/dashboard/lessons/hand-off-lessons-dialog'
 import { subjectOptions } from './course-wizard-model'
 import { CoursePageView, parseCourseTab, type CoursePageState, type CourseTab } from './course-page-view'
 
@@ -52,10 +53,14 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
   const [editing, setEditing] = useState(false)
   const [confirmation, setConfirmation] = useState<CourseConfirmation | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  /** Archive was refused for lessons still to come: the number, so the question can offer Cancel them and archive. */
+  const [futureLessons, setFutureLessons] = useState<number | null>(null)
   const [pending, setPending] = useState(false)
   const [addingTutors, setAddingTutors] = useState(false)
   const [addingTutor, setAddingTutor] = useState(false)
   const [addingStudents, setAddingStudents] = useState(false)
+  /** A tutor who still has lessons: they are handed to another tutor, then the removal is tried again (4b). */
+  const [handingOff, setHandingOff] = useState<{ id: string; first_name: string; last_name: string } | null>(null)
 
   const students = useQuery({ queryKey: ['students', accountId, 'all'], queryFn: fetchAllStudents, enabled: canStudents && addingStudents })
   const tutors = useQuery({ queryKey: ['team-roster', accountId, 'tutors', 'active', ''], queryFn: () => fetchTutors({ status: 'active', q: '' }), enabled: canTutors && addingTutors })
@@ -85,6 +90,7 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
   function closeConfirmation() {
     setConfirmation(null)
     setFailure(null)
+    setFutureLessons(null)
   }
 
   async function confirm() {
@@ -93,8 +99,9 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
     setFailure(null)
     try {
       if (confirmation.kind === 'archive') {
-        setCourse(await archiveCourse(detail.id))
-        toast.success('Course archived.')
+        const cancelling = futureLessons !== null
+        setCourse(await archiveCourse(detail.id, { cancelLessons: cancelling }))
+        toast.success(cancelling ? 'Lessons cancelled and course archived.' : 'Course archived.')
       } else if (confirmation.kind === 'delete') {
         await deleteCourse(detail.id)
         toast.success('Course deleted.')
@@ -115,7 +122,21 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
         toast.success(`${confirmation.tutor.first_name || personName(confirmation.tutor)} removed from ${detail.name}.`)
       }
       setConfirmation(null)
+      setFutureLessons(null)
     } catch (error) {
+      if (confirmation.kind === 'archive' && futureLessonsOf(error) !== null) {
+        // The question changes to Cancel them and archive, with the count.
+        setFutureLessons(futureLessonsOf(error))
+        setFailure(null)
+        setPending(false)
+        return
+      }
+      if (confirmation.kind === 'removeTutor' && error instanceof ApiRequestError && error.code === 'TUTOR_HAS_LESSONS') {
+        // Not a dead end: the lessons move to another tutor first.
+        setHandingOff(confirmation.tutor)
+        closeConfirmation()
+        return
+      }
       if (confirmation.kind === 'archive') setFailure(archiveFailureMessage(error))
       else if (confirmation.kind === 'delete' && error instanceof ApiRequestError && error.code === 'COURSE_HAS_TAUGHT_LESSONS') {
         // Someone else taught a lesson meanwhile: show the menu reason by reloading.
@@ -177,7 +198,21 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
             onClose={() => setEditing(false)}
             onSaved={setCourse}
           />
-          <CourseConfirmDialog confirmation={confirmation} course={detail} pending={pending} failure={failure} onConfirm={() => void confirm()} onCancel={closeConfirmation} />
+          {handingOff ? (
+            <HandOffLessonsDialog
+              open
+              course={detail}
+              tutor={handingOff}
+              otherTutors={detail.tutors.filter((tutor) => tutor.id !== handingOff.id).map((tutor) => ({ id: tutor.id, name: personName(tutor) }))}
+              onClose={() => setHandingOff(null)}
+              onMoved={async () => {
+                setCourse(await removeCourseTutor(detail.id, handingOff.id))
+                void queryClient.invalidateQueries({ queryKey: ['lessons', accountId] })
+                toast.success(`${handingOff.first_name || personName(handingOff)} removed from ${detail.name}.`)
+              }}
+            />
+          ) : null}
+          <CourseConfirmDialog confirmation={confirmation} course={detail} pending={pending} failure={failure} futureLessons={futureLessons} onConfirm={() => void confirm()} onCancel={closeConfirmation} />
           <AddStudentsDialog
             open={addingStudents}
             students={everyone.filter((student) => !onCourse.has(student.id))}

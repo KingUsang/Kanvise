@@ -89,8 +89,8 @@ describe('ShellFrame', () => {
   })
 
   it('marks the active item with aria-current and the location bar', () => {
-    renderShell({ pathname: '/dashboard/mocks/abc' })
-    const active = sidebar().getByRole('link', { name: /Quizzes/ })
+    renderShell({ pathname: '/dashboard/lessons/abc' })
+    const active = sidebar().getByRole('link', { name: /Lessons/ })
     expect(active).toHaveAttribute('aria-current', 'page')
     expect(active.querySelector('[data-location-bar]')).not.toBeNull()
     const other = sidebar().getByRole('link', { name: 'Dashboard' })
@@ -98,21 +98,10 @@ describe('ShellFrame', () => {
     expect(other.querySelector('[data-location-bar]')).toBeNull()
   })
 
-  it('names the marking count instead of showing a bare number', () => {
-    renderShell()
-    expect(sidebar().getByRole('link', { name: /Quizzes.*3 to mark/ })).toBeInTheDocument()
-  })
-
-  it('shows nothing while the count is still loading', () => {
-    renderShell({ data: adminData({ badges: { ungradedQuizzes: null } }) })
-    const link = sidebar().getByRole('link', { name: 'Quizzes' })
-    expect(link).not.toHaveTextContent('?')
-    expect(link).not.toHaveTextContent('unavailable')
-  })
-
-  it('shows an unavailable marker when the count could not load (DEV-QUIZ-034)', () => {
-    renderShell({ data: adminData({ badges: { ungradedQuizzes: null, ungradedQuizzesUnavailable: true } }) })
-    expect(sidebar().getByRole('link', { name: /Quizzes.*marking count unavailable/ })).toBeInTheDocument()
+  it('has no Quizzes, Homework, Timetable or Question banks item, so no marking count either (owner, step 4b)', () => {
+    renderShell({ data: adminData({ badges: { ungradedQuizzes: 3 } }) })
+    for (const label of ['Quizzes', 'Homework', 'Timetable', 'Question banks']) expect(sidebar().queryByRole('link', { name: new RegExp(label) })).toBeNull()
+    expect(sidebar().queryByText(/to mark/)).toBeNull()
   })
 
   it('toggles the collapse button and remembers it on this device', () => {
@@ -128,31 +117,32 @@ describe('ShellFrame', () => {
     expect(sidebar().getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('shows Today, Calendar, Students and More to an agency admin', () => {
+  it('shows Today, Calendar, Lessons, Students and More to an agency admin', () => {
     renderShell()
     const bar = within(screen.getByRole('navigation', { name: 'Bottom bar' }))
-    expect(bar.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Today', 'Calendar', 'Students', 'More'])
+    expect(bar.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Today', 'Calendar', 'Lessons', 'Students', 'More'])
     expect(bar.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
     expect(bar.getByRole('link', { name: 'Today' }).querySelector('[data-location-bar]')).not.toBeNull()
   })
 
-  it('shows Today, Calendar, Students and More to an agency tutor', () => {
+  it('shows Today, Calendar, Lessons, Students and More to an agency tutor', () => {
     renderShell({ data: tutorData() })
     const bar = within(screen.getByRole('navigation', { name: 'Bottom bar' }))
-    expect(bar.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Today', 'Calendar', 'Students', 'More'])
+    expect(bar.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Today', 'Calendar', 'Lessons', 'Students', 'More'])
   })
 
   it('opens More as a sheet with every visible group, the account card and the user card', () => {
     renderShell()
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Bottom bar' })).getByRole('button', { name: 'More' }))
     const sheet = within(screen.getByRole('dialog', { name: 'More' }))
-    for (const label of ['Dashboard', 'Calendar', 'Timetable', 'Courses', 'Students', 'Tutors', 'Team', 'Homework', 'Resources', 'Settings', 'Payments']) {
+    for (const label of ['Dashboard', 'Calendar', 'Lessons', 'Courses', 'Students', 'Tutors', 'Team', 'Resources', 'Settings', 'Payments']) {
       expect(sheet.getByRole('link', { name: label })).toBeInTheDocument()
     }
-    for (const group of ['People', 'Work', 'Library', 'Account']) expect(sheet.getByText(group)).toBeInTheDocument()
+    for (const group of ['People', 'Library', 'Account']) expect(sheet.getByText(group)).toBeInTheDocument()
+    for (const gone of ['Timetable', 'Homework', 'Quizzes', 'Question banks', 'Work']) expect(sheet.queryByText(gone)).toBeNull()
     expect(sheet.getByRole('button', { name: /switch tutoring account/i })).toBeInTheDocument()
     expect(sheet.getByRole('button', { name: /Chidi Okafor/ })).toBeInTheDocument()
-    expect(sheet.queryByText(/Lessons|Recordings/)).toBeNull()
+    expect(sheet.queryByText(/Recordings/)).toBeNull()
   })
 
   it('hides Help guide when there is no help site', () => {

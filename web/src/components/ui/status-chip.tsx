@@ -1,7 +1,7 @@
-import { Check } from 'lucide-react'
+import { Check, Pencil, UserX } from 'lucide-react'
 
 /** Lesson statuses from 01-app-shell SH-15 and SH-12: always a dot or icon plus a word. */
-export type LessonStatus = 'planned' | 'starting-soon' | 'live' | 'complete' | 'not-held' | 'cancelled'
+export type LessonStatus = 'planned' | 'starting-soon' | 'live' | 'complete' | 'not-held' | 'cancelled' | 'awaiting-summary' | 'missed'
 
 const statusConfig: Record<LessonStatus, { label: string; dot: string }> = {
   planned: { label: 'Planned', dot: 'bg-dashboard-status-planned' },
@@ -10,6 +10,8 @@ const statusConfig: Record<LessonStatus, { label: string; dot: string }> = {
   complete: { label: 'Complete', dot: '' },
   'not-held': { label: 'Not held', dot: 'bg-dashboard-outline-strong' },
   cancelled: { label: 'Cancelled', dot: 'bg-dashboard-outline-strong' },
+  'awaiting-summary': { label: 'Awaiting summary', dot: '' },
+  missed: { label: 'Missed', dot: '' },
 }
 
 export function lessonStatusLabel(status: LessonStatus) {
@@ -30,7 +32,11 @@ export function StatusChip({ status, label, className = '' }: { status: LessonSt
     >
       {status === 'complete'
         ? <Check aria-hidden="true" className="size-3.5 text-dashboard-muted" strokeWidth={2.5} />
-        : <span aria-hidden="true" className={`size-2 rounded-full ${config.dot}`} />}
+        : status === 'awaiting-summary'
+          ? <Pencil aria-hidden="true" className="size-3.5 text-dashboard-muted" strokeWidth={2.5} />
+          : status === 'missed'
+            ? <UserX aria-hidden="true" className="size-3.5 text-dashboard-muted" strokeWidth={2.5} />
+            : <span aria-hidden="true" className={`size-2 rounded-full ${config.dot}`} />}
       {label ?? config.label}
     </span>
   )

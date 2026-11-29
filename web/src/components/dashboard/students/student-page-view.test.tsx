@@ -150,7 +150,7 @@ describe('Student page (STU-05)', () => {
 
   it('shows the next lesson with Open when there is one', () => {
     setup(ready(student({ next_lesson: { id: 'l-1', title: 'Quadratics', scheduled_at: '2026-11-30T10:00:00Z' } })))
-    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/dashboard/schedule/l-1')
+    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/dashboard/lessons/l-1')
     expect(screen.getByText('Quadratics')).toBeInTheDocument()
   })
 

@@ -16,6 +16,7 @@ import { TabPanel, UnderlineTabs } from '@/components/ui/tabs'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { personName, type CourseDetail, type CourseStudent, type CourseTutor } from '@/lib/courses-api'
 import { canOpenStudent, studentStatusLine, tutorsLabel } from '@/lib/courses-format'
+import { formatMoment, viewerZone } from '@/lib/lessons-format'
 import { BuildPlanCardSlot, PlanSummarySlot, PlanTabSlot } from './course-plan-slots'
 
 export type CoursePageState =
@@ -26,7 +27,7 @@ export type CoursePageState =
 
 export type CourseTab = 'summary' | 'plan' | 'resources'
 
-/** Tabs built so far (04 CRS-05). Lessons, Homework and Quizzes are left out (not disabled) until those screens exist. */
+/** Tabs built so far (04 CRS-05). Homework and Quizzes are left out (not disabled) until those screens exist. */
 export const COURSE_TABS: Array<{ id: CourseTab; label: string }> = [
   { id: 'summary', label: 'Summary' },
   { id: 'plan', label: 'Course plan' },
@@ -151,10 +152,10 @@ export function courseActionItems(course: CourseDetail, actions: Pick<CoursePage
 }
 
 /**
- * Course page (CRS-03), Summary, Course plan and Resources tabs. Lessons, Homework,
- * Quizzes, Latest lessons, Next lesson, Total lessons, New lesson and the
- * starting check are left out until their screens exist: absent from the
- * page, never disabled. The course plan cards are slots (course-plan-slots).
+ * Course page (CRS-03), Summary, Course plan and Resources tabs. Homework,
+ * Quizzes and the starting check are left out until their screens exist:
+ * absent from the page, never disabled. The Lessons card has Next lesson,
+ * New lesson and All lessons (4b). The course plan cards are slots (course-plan-slots).
  */
 export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan, resources }: {
   /** The Resources tab body, built by CourseResourcesTab (15). Without it the tab shows nothing. */
@@ -249,6 +250,21 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
                 <div><dt className="text-dashboard-muted">Students</dt><dd className="text-dashboard-section-title font-semibold text-dashboard-foreground">{course.counts.students}</dd></div>
                 <div><dt className="text-dashboard-muted">Tutors</dt><dd className="text-dashboard-section-title font-semibold text-dashboard-foreground">{course.counts.tutors}</dd></div>
               </dl>
+            </Card>
+
+            <Card aria-labelledby="course-lessons">
+              <SectionTitle id="course-lessons">Lessons</SectionTitle>
+              {course.next_lesson ? (
+                <p className="text-dashboard-foreground">
+                  <span className="block text-dashboard-small text-dashboard-muted">Next lesson</span>
+                  <Link href={`/dashboard/lessons/${course.next_lesson.id}`} className="inline-flex min-h-11 items-center font-semibold hover:underline">{course.next_lesson.title}</Link>
+                  <span className="block text-dashboard-small text-dashboard-muted">{formatMoment(course.next_lesson.scheduled_at, course.next_lesson.timezone || viewerZone())}</span>
+                </p>
+              ) : <p className="text-dashboard-muted">No lesson scheduled.</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {course.status === 'active' && !course.is_sample ? <LinkButton href={`/dashboard/lessons?new=1&course=${course.id}`} variant="primary">New lesson</LinkButton> : null}
+                {!course.is_sample ? <LinkButton href={`/dashboard/lessons?course_id=${course.id}`} variant="outline">All lessons</LinkButton> : null}
+              </div>
             </Card>
 
             <Card aria-labelledby="course-tutors">

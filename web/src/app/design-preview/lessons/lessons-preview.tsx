@@ -1,0 +1,240 @@
+'use client'
+
+import { useState, type ReactNode } from 'react'
+import { HandOffLessonsDialog } from '@/components/dashboard/lessons/hand-off-lessons-dialog'
+import { fixtureCourse, fixtureDetail, fixtureLesson, fixtureList } from '@/components/dashboard/lessons/lesson-fixtures'
+import { CancelLessonDialog, RescheduleDialog } from '@/components/dashboard/lessons/lesson-dialogs'
+import { LessonPageView, type LessonPageActions, type LessonPageState, type LessonTabId } from '@/components/dashboard/lessons/lesson-page-view'
+import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from '@/components/dashboard/lessons/lesson-people-dialogs'
+import { LessonsListView, type LessonsListState } from '@/components/dashboard/lessons/lessons-list-view'
+import { NewLessonWizard, type LessonWizardData, type NewLessonWizardProps } from '@/components/dashboard/lessons/new-lesson-wizard'
+import { emptyLessonFilters, type LessonDetail, type LessonFilters, type LessonList, type LessonPlanOptions, type LessonRow } from '@/lib/lessons-api'
+import { ShellPreview } from '../shell/shell-preview'
+
+type Role = 'admin' | 'independent' | 'tutor'
+
+const noop = () => undefined
+const asyncNoop = async () => undefined
+
+const PRIYA = { id: 't-1', first_name: 'Priya', last_name: 'Shah' }
+const SAM = { id: 't-2', first_name: 'Sam', last_name: 'Lee' }
+const ALEX = { id: 's-1', first_name: 'Alex', last_name: 'Thompson' }
+const CASEY = { id: 's-2', first_name: 'Casey', last_name: 'Davis' }
+
+/** A day in 2037 keeps the previews fixed: every lesson is in the future, so Reschedule always validates. */
+const at = (day: number, hour: number) => new Date(Date.UTC(2037, 2, day, hour, 0, 0)).toISOString()
+const lesson = (over: Partial<LessonRow>): LessonRow => {
+  const start = over.scheduled_at ?? at(2, 15)
+  const end = new Date(new Date(start).getTime() + (over.duration_minutes ?? 60) * 60_000).toISOString()
+  return fixtureLesson({ scheduled_at: start, ends_at: end, ...over })
+}
+const ROWS: LessonRow[] = [
+  lesson({ id: 'l-1', title: 'Quadratic equations', scheduled_at: at(2, 15), students: { count: 1, items: [ALEX] } }),
+  lesson({ id: 'l-2', title: 'Indices and surds', scheduled_at: at(3, 9), starting_soon: true, course: { id: 'c-2', name: 'Physics Foundations', subject: 'Physics', colour: 'rose' }, tutor: SAM, students: { count: 3, items: [ALEX, CASEY, { id: 's-3', first_name: 'Dana', last_name: 'Lee' }] } }),
+  lesson({ id: 'l-3', title: 'Forces and motion', scheduled_at: at(1, 10), status: 'awaiting_summary', course: { id: 'c-2', name: 'Physics Foundations', subject: 'Physics', colour: 'rose' }, tutor: SAM, students: { count: 1, items: [CASEY] } }),
+  lesson({ id: 'l-4', title: 'Cell structure', scheduled_at: at(1, 8), status: 'not_held', course: { id: 'c-3', name: 'Biology Basics', subject: 'Biology', colour: 'lime' }, students: { count: 2, items: [ALEX, CASEY] } }),
+  lesson({ id: 'l-5', title: 'Essay planning', scheduled_at: at(4, 13), status: 'cancelled', cancelled_at: at(1, 9), course: { id: 'c-4', name: 'Trial: Casey Davis', subject: 'English', colour: 'cyan' }, students: { count: 1, items: [CASEY] } }),
+]
+const COUNTS = { all: 5, upcoming: 2, awaiting_summary: 1, not_held: 1, missed: 0, complete: 0, cancelled: 1 }
+const list = (rows: LessonRow[], over: Partial<LessonList> = {}): LessonList => fixtureList(rows, { counts: COUNTS, ...over })
+
+const STUDENTS = [{ id: 's-1', name: 'Alex Thompson' }, { id: 's-2', name: 'Casey Davis' }]
+const COURSES = [{ id: 'c-1', name: 'Algebra 1' }, { id: 'c-2', name: 'Physics Foundations' }, { id: 'c-3', name: 'Biology Basics' }]
+const TUTORS = [{ id: 't-1', name: 'Priya Shah' }, { id: 't-2', name: 'Sam Lee' }]
+
+const PLAN: LessonPlanOptions = {
+  course_id: 'c-1', status: 'active',
+  topics: [{ id: 'p-1', title: 'Factorising', module_title: 'Algebra' }, { id: 'p-2', title: 'Indices', module_title: 'Algebra' }, { id: 'p-3', title: 'Surds', module_title: 'Number' }],
+  next: [{ topic_id: 'p-1', title: 'Factorising', student_ids: ['s-1'] }, { topic_id: 'p-2', title: 'Indices', student_ids: ['s-2'] }],
+}
+const PLAN_NONE: LessonPlanOptions = { course_id: 'c-1', status: 'none', topics: [], next: [] }
+
+const wizardData = (over: Partial<LessonWizardData> = {}): LessonWizardData => ({
+  coursesState: 'ready',
+  courses: [fixtureCourse(), fixtureCourse({ id: 'c-2', name: 'Physics Foundations', colour: 'rose', tutors: [SAM], students: [{ ...CASEY, state: 'enrolled' }] })],
+  defaults: { timezone: 'Africa/Lagos', duration_minutes: 60, tutor_id: 't-1', independent: false },
+  plan: PLAN,
+  planState: 'ready',
+  ...over,
+})
+
+const FILLED = { courseId: 'c-1', studentIds: ['s-1', 's-2'], tutorId: 't-1', topic: 'Quadratic equations', date: '2037-03-02', start: '16:00', end: '17:00' }
+const CLASH = {
+  kind: 'tutor' as const, for_start: at(2, 15), scheduled_at: at(2, 15), ends_at: at(2, 16), lesson_id: 'l-9', title: 'Algebra 1 Small Group',
+  course_name: null, tutor: PRIYA, student: null,
+}
+
+const WIZARD_STATES: Record<string, { props: Partial<NewLessonWizardProps>; data?: Partial<LessonWizardData> }> = {
+  'lw-1': { props: {} },
+  'lw-1-errors': { props: { preview: { step: 0, errors: { course: 'Choose a course.' } } } },
+  'lw-1-locked': { props: { lockedCourseId: 'c-1', preview: { step: 0, values: { courseId: 'c-1', studentIds: ['s-1', 's-2'], tutorId: 't-1' } } } },
+  'lw-1-loading': { props: {}, data: { coursesState: 'loading', courses: [], defaults: null } },
+  'lw-1-error': { props: {}, data: { coursesState: 'error', courses: [], defaults: null } },
+  'lw-1-no-courses': { props: {}, data: { courses: [] } },
+  'lw-2': { props: { preview: { step: 1, values: { ...FILLED, topic: '' } } } },
+  'lw-2-errors': { props: { preview: { step: 1, values: { ...FILLED, topic: '' }, errors: { topic: 'Add a lesson topic.', time: 'The lesson must end after it starts.' } } } },
+  'lw-2-plan': { props: { preview: { step: 1, values: { ...FILLED, topic: 'Factorising', planTopicId: 'p-1', planTopicTitle: 'Factorising' } } } },
+  'lw-2-no-plan': { props: { preview: { step: 1, values: { ...FILLED, topic: '' } } }, data: { plan: PLAN_NONE } },
+  'lw-2-repeat': { props: { preview: { step: 1, values: { ...FILLED, repeat: 'weekly', weekdays: [1, 4], after: 10 } } } },
+  'lw-2-clash': { props: { preview: { step: 1, values: FILLED, clash: { kind: 'ready', clashes: [CLASH], occurrences: 1 } } } },
+  'lw-2-clash-checking': { props: { preview: { step: 1, values: FILLED, clash: { kind: 'checking' } } } },
+  'lw-3': { props: { preview: { step: 2, values: FILLED, clash: { kind: 'ready', clashes: [], occurrences: 1 } } } },
+  'lw-3-series': { props: { preview: { step: 2, values: { ...FILLED, repeat: 'weekly', weekdays: [1], after: 10 }, clash: { kind: 'ready', clashes: [], occurrences: 10 } } } },
+  'lw-3-failed': { props: { preview: { step: 2, values: FILLED, failure: true } } },
+  'lw-3-offline': { props: { preview: { step: 2, values: FILLED, offline: true } } },
+  'lw-discard': { props: { preview: { step: 0, values: { courseId: 'c-1' }, discard: true } } },
+}
+
+function Frame({ role, path, connection, children }: { role: Role; path: string; connection?: string; children: ReactNode }) {
+  return (
+    <ShellPreview
+      options={{ role, rail: false, long: false, read: true, pending: 0, signedOut: false, path, badge: '0', connection }}
+      content={children}
+    />
+  )
+}
+
+const actions: LessonPageActions = {
+  onReschedule: noop, onCancel: noop, onUndo: noop, onEditStudents: noop, onChangeTutor: noop, onLinkTopic: asyncNoop, onRetry: noop,
+}
+const LOCKED = { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: false }
+
+function Wizard({ role, state, connection }: { role: Role; state: string; connection?: string }) {
+  const config = WIZARD_STATES[state] ?? WIZARD_STATES['lw-1']
+  return (
+    <Frame role={role} path="/dashboard/lessons" connection={connection}>
+      <LessonsListView
+        state={{ kind: 'ready', list: list(ROWS) }} filters={emptyLessonFilters} canSchedule canCreateCourse showTutors={role === 'admin'}
+        tutors={TUTORS} students={STUDENTS} courses={COURSES} pathname="/dashboard/lessons" search="" onFiltersChange={noop} onRetry={noop} onNew={noop}
+      />
+      <NewLessonWizard
+        open
+        data={wizardData(config.data)}
+        viewerId="t-1"
+        askTutor={role === 'admin'}
+        canCreateCourse={role !== 'tutor'}
+        onClose={noop}
+        onCreated={noop}
+        onCourseChange={noop}
+        onRetryCourses={noop}
+        create={async () => ({ first_lesson_id: 'l-new', count: 1 })}
+        checkClashes={async () => ({ occurrences: 1, clashes: [] })}
+        {...config.props}
+      />
+    </Frame>
+  )
+}
+
+const detail = (over: Partial<LessonDetail> = {}): LessonDetail => fixtureDetail({
+  id: 'l-1',
+  students: { count: 2, items: [{ ...ALEX, has_email: true, timezone: null }, { ...CASEY, has_email: false, timezone: null }] },
+  activity: [{ id: 'a-1', event: 'created', at: at(1, 9), actor: PRIYA, details: {} }],
+  ...over,
+})
+
+function pageDetail(state: string): LessonDetail {
+  switch (state) {
+    case 'lp-01-objectives': return detail({ topic: { id: 'p-1', title: 'Factorising' }, objectives: [{ id: 'o-1', text: 'Factorise a quadratic with a leading coefficient of 1' }, { id: 'o-2', text: 'Check the factors by expanding' }] })
+    case 'lp-01-series': return detail({ series: { id: 'sr-1', position: 3, total: 10, following: 7 }, occurrence_date: '2037-03-02' })
+    case 'lp-01-zones': return detail({ students: { count: 2, items: [{ ...ALEX, has_email: true, timezone: null }, { ...CASEY, has_email: false, timezone: 'Europe/London' }] } })
+    case 'lp-01-notes': return detail({ notes: { body: 'Start with the homework from last week.\nCasey finds factorising hard.', updated_at: at(1, 11), updated_by: PRIYA } })
+    case 'lp-02-starting': return detail({ starting_soon: true })
+    case 'lp-02-live': return detail({ status: 'live', permissions: { ...LOCKED, can_edit_students: true } })
+    case 'lp-02-not-held': return detail({ status: 'not_held', activity: [{ id: 'a-1', event: 'created', at: at(1, 9), actor: PRIYA, details: {} }] })
+    case 'lp-02-awaiting': return detail({ status: 'awaiting_summary', permissions: LOCKED })
+    case 'lp-02-cancelled': return detail({ status: 'cancelled', cancelled_at: at(1, 9), permissions: LOCKED, activity: [{ id: 'a-2', event: 'cancelled', at: at(1, 9), actor: PRIYA, details: { reason: 'Tutor unwell' } }, { id: 'a-1', event: 'created', at: at(1, 8), actor: PRIYA, details: {} }] })
+    case 'lp-02-cancelled-undo': return detail({ status: 'cancelled', cancelled_at: at(1, 9), permissions: { ...LOCKED, can_undo: true } })
+    case 'lp-02-complete': return detail({ status: 'complete', permissions: LOCKED })
+    default: return detail()
+  }
+}
+
+function Page({ role, state, connection }: { role: Role; state: string; connection?: string }) {
+  const [tab, setTab] = useState<LessonTabId>(state === 'lp-01-notes' ? 'notes' : 'plan')
+  const shown = pageDetail(state)
+  const pageState: LessonPageState = state === 'lp-loading' ? { kind: 'loading' } : state === 'lp-error' || state === 'lp-offline' ? { kind: 'error' } : state === 'lp-not-found' ? { kind: 'notFound' } : { kind: 'ready', lesson: shown }
+  const course = fixtureCourse()
+  return (
+    <Frame role={role} path="/dashboard/lessons/l-1" connection={state === 'lp-offline' ? 'offline' : connection}>
+      <LessonPageView
+        state={pageState}
+        actions={actions}
+        tab={tab}
+        onTab={setTab}
+        plan={state === 'lp-01-objectives' || state === 'lp-01' ? PLAN : null}
+        viewerIsAdmin={role !== 'tutor'}
+        zone="Europe/London"
+      />
+      <RescheduleDialog
+        open={state.startsWith('lp-03')}
+        lesson={state === 'lp-03-series' ? detail({ series: { id: 'sr-1', position: 3, total: 10, following: 7 } }) : shown}
+        viewerId="t-1"
+        onClose={noop}
+        onMoved={noop}
+        preview={{
+          clash: state === 'lp-03-clash' ? { kind: 'ready', clashes: [CLASH], occurrences: 1 } : { kind: 'ready', clashes: [], occurrences: 1 },
+          failure: state === 'lp-03-failed',
+          offline: state === 'lp-03-offline',
+        }}
+      />
+      <CancelLessonDialog
+        open={state.startsWith('lp-04')}
+        lesson={state === 'lp-04-series' ? detail({ series: { id: 'sr-1', position: 3, total: 10, following: 7 } }) : shown}
+        onClose={noop}
+        onCancelled={noop}
+        preview={{ failure: state === 'lp-04-failed' }}
+      />
+      <EditLessonStudentsDialog open={state === 'lp-students'} lesson={shown} course={course} state="ready" onRetry={noop} onClose={noop} onSaved={noop} />
+      <ChangeLessonTutorDialog open={state === 'lp-tutor'} lesson={shown} course={course} state="ready" onRetry={noop} onClose={noop} onSaved={noop} />
+      <HandOffLessonsDialog
+        open={state === 'lp-handoff'}
+        course={{ id: 'c-1', name: 'Algebra 1' }}
+        tutor={SAM}
+        otherTutors={[{ id: 't-1', name: 'Priya Shah' }]}
+        onClose={noop}
+        onMoved={asyncNoop}
+        read={async () => ({ ...list([ROWS[0], ROWS[1], ROWS[4]]), pageCount: 1 })}
+        change={async () => ({ lesson_ids: [] })}
+      />
+    </Frame>
+  )
+}
+
+export function LessonsPreview({ role, state, connection }: { role: Role; state: string; connection?: string }) {
+  if (state.startsWith('lw-')) return <Wizard role={role} state={state} connection={connection} />
+  if (state.startsWith('lp-')) return <Page role={role} state={state} connection={connection} />
+
+  let listState: LessonsListState = { kind: 'ready', list: list(ROWS) }
+  let filters: LessonFilters = emptyLessonFilters
+  let canCreateCourse = role !== 'tutor'
+  if (state === 'll-01-loading') listState = { kind: 'loading' }
+  else if (state === 'll-01-error') listState = { kind: 'error' }
+  else if (state === 'll-01-no-results') { listState = { kind: 'ready', list: list([]) }; filters = { ...emptyLessonFilters, q: 'chem' } }
+  else if (state === 'll-01-stale') listState = { kind: 'ready', list: list(ROWS), refreshFailed: true }
+  else if (state === 'll-01-truncated') listState = { kind: 'ready', list: list(ROWS, { truncated: true }) }
+  else if (state === 'll-01-sorted') { listState = { kind: 'ready', list: list([...ROWS].sort((a, b) => a.title.localeCompare(b.title))) }; filters = { ...emptyLessonFilters, sort: 'lesson' } }
+  else if (state === 'll-01-tab-awaiting') { listState = { kind: 'ready', list: list([], { counts: { ...COUNTS, awaiting_summary: 0 } }) }; filters = { ...emptyLessonFilters, tab: 'awaiting_summary' } }
+  else if (state === 'll-01-tab-not-held') { listState = { kind: 'ready', list: list([], { counts: { ...COUNTS, not_held: 0 } }) }; filters = { ...emptyLessonFilters, tab: 'not_held' } }
+  else if (state === 'll-01-empty') listState = { kind: 'ready', list: list([], { hasLessons: false, counts: { ...COUNTS, all: 0, upcoming: 0, awaiting_summary: 0, not_held: 0, cancelled: 0 } }) }
+  else if (state === 'll-01-empty-no-course') listState = { kind: 'ready', list: list([], { hasLessons: false, hasCourses: false }) }
+  if (state === 'll-01-empty-no-course' && role === 'tutor') canCreateCourse = false
+  return (
+    <Frame role={role} path="/dashboard/lessons" connection={connection}>
+      <LessonsListView
+        state={listState}
+        filters={filters}
+        canSchedule={state !== 'll-01-empty-no-course'}
+        canCreateCourse={canCreateCourse}
+        showTutors={role === 'admin'}
+        tutors={TUTORS}
+        students={STUDENTS}
+        courses={COURSES}
+        pathname="/dashboard/lessons"
+        search=""
+        onFiltersChange={noop}
+        onRetry={noop}
+        onNew={noop}
+      />
+    </Frame>
+  )
+}
