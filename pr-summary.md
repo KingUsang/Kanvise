@@ -6,14 +6,14 @@ Built in this step (parts land one by one; this list is the full target):
 - Classroom entry without any waking or warming screen (part 1, done).
 - The rest of the classroom scope from `docs/design/redesign/07-classroom.md`, 17, 08 (SM-07) and 18, as listed in the task. Later parts will add to this list.
 
+In scope (owner steer, part 2): CR-09 Watch is built in the API (Lead or Watch). The Last lesson shortcut stays in scope and is not part of part 2 (planner to assign it).
+
 Hidden, not disabled. Listed here as later work:
 - CR-10 device check page (only the browser microphone prompt PlugNMeet triggers stays)
 - REC-05 Export CSV
-- CR-09 Watch mode (Lead only is built, Watch stays hidden)
 - CR-14 Add a device
 - CR-12 "Let {student} know" chips both ways, and the alerts tied to them
 - Quick check in Lesson tools (and its spike)
-- Last lesson shortcut
 - Set homework (step 7)
 - Write summary (step 6)
 
@@ -44,6 +44,30 @@ Verification (all against mocks; no live PlugNMeet):
 | api vitest | 1908 passed | 1906 passed (2 removed tests) |
 | api build, web build | pass | pass |
 | SQL harness `--all` | pass | pass |
+
+## Part 2: classroom data model and API
+
+Migration `supabase/migrations/20261211090000_classroom_model.sql` (additive, rollback plan in the header, only helpers made in the file). It adds:
+- Columns on `live_classes` (lesson start, automatic end and restart window, recording decision), `live_class_recordings` (version, duration, delete_after, deleted_*), `live_class_recaps` (No summary needed).
+- Tables `lesson_join_links`, `lesson_presence`, `lesson_waiting`, `recording_consent_history` (service role only).
+- Functions: consent decision, join link issue and state, one device at a time, start, end, restart (60 minutes), close without summary, erase student data.
+- Triggers: N8 same-slot guard (a lock per tutor, checked again when the transaction ends), consent history, recording retention date.
+- Differences from spec 20: link expiry and attendance status are worked out when read, not stored (a start, end, restart, cancel or Undo never rewrites rows).
+
+API (`api/src`):
+- `routes/lesson-classroom.ts`: `/lesson-classroom/:id/{state,links,start,end,restart,no-summary-needed,attendance,admin-mode}` for staff and `/public/lesson-links/:token/{,waiting,connect,disconnect}` for the personal link. Links are made from the link id and a server secret (`LESSON_LINK_SECRET`, falls back to `CLASS_LINK_ENCRYPTION_KEY`), so Copy shows the same link again; only a hash is stored. Get a new link revokes the old one.
+- `routes/recordings.ts`: list, play (students only if the account and the student allow it), delete.
+- Consent rule: `routes/live-classes.ts` creates the room with recording on only when the account records and every student has consent. The pre-entry state says who is missing.
+- Attendance rules from 17 in `lib/attendance-rules.ts`; tutor and admin time comes from webhooks into `lesson_presence`.
+- CR-09: an admin chooses Lead or Watch; Watch cannot start or end and never counts as the tutor.
+- N8: `SLOT_TAKEN` is a plain 409 on a move.
+- Jobs (`jobs/lesson-alerts.ts`, `jobs/lesson-auto-end.ts`, every minute; retention hourly): student reminder 30 minutes before (and 24 hours when on), a student is waiting, not started 10 minutes after the start time, automatic end after everyone left, recording retention. "Michael has started your lesson. Join now." goes out when Start lesson is pressed. The older 15 minute `live_class_reminder` tick is no longer scheduled, so students get one reminder.
+- Notifications: five new events (`lesson_reminder`, `lesson_reminder_day`, `lesson_started`, `student_waiting`, `lesson_not_started`) on the existing in-app, push and email channels, with a `staffIds` recipient selector for tutors.
+
+Checked only against mocks (no live PlugNMeet, no Docker): room tokens, ending the room, push delivery. Tutor email for NTF-212 is not built (push and bell only). The "moved lesson keeps one reminder" rule uses the lesson's last created or rescheduled time; a lesson moved after its reminder was sent is not reminded again for the new time.
+N8 race: PGlite runs one connection, so the SQL test makes the check immediate to show what the second mover sees; the API test shows the second move answering 409.
+
+Verification: api vitest 1997 passed, api build pass, SQL harness `--all` pass.
 
 ## Issues found, for the owner
 

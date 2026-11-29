@@ -1,0 +1,276 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryDb } from '../test/memory-db'
+import { hashToken, linkToken } from '../lib/join-links'
+
+const A = 'account-1'
+const ADMIN = '00000000-0000-4000-8000-000000000001'
+const TUTOR = '00000000-0000-4000-8000-000000000002'
+const TUTOR_2 = '00000000-0000-4000-8000-000000000003'
+const CASEY = '00000000-0000-4000-8000-000000000012'
+const LESSON = '20000000-0000-4000-8000-000000000001'
+const LINK = '30000000-0000-4000-8000-000000000001'
+
+const mocks = vi.hoisted(() => ({
+  db: null as any,
+  user: { id: '' } as any,
+  account: { id: 'account-1', membershipId: 'm-1', role: 'admin', membershipRole: 'admin', canTeach: false } as any,
+  started: vi.fn(async () => ({ failures: [] })),
+  waiting: vi.fn(async () => ({ failures: [] })),
+  config: vi.fn(async () => ({ token: 'room-token', server_url: 'https://mock.example' })),
+  ready: vi.fn(async () => ({ state: 'ready' })),
+  endRoom: vi.fn(async () => undefined),
+}))
+
+vi.mock('../lib/supabase', () => ({
+  supabase: { from: (table: string) => mocks.db.from(table), rpc: (name: string, args: unknown) => mocks.db.rpc(name, args) },
+}))
+vi.mock('../middleware/auth', () => ({
+  jwtVerificationMiddleware: async (_c: any, next: () => Promise<void>) => { await next() },
+  profileResolutionMiddleware: async (c: any, next: () => Promise<void>) => { c.set('user', mocks.user); await next() },
+  accountContextMiddleware: async (c: any, next: () => Promise<void>) => { c.set('account', mocks.account); await next() },
+  requireMembershipRole: (...roles: string[]) => async (c: any, next: () => Promise<void>) => {
+    if (!roles.includes(c.get('account')?.role)) return c.json({ error: 'Insufficient role', code: 'INSUFFICIENT_ROLE' }, 403)
+    await next()
+  },
+}))
+vi.mock('../notifications/triggers', () => ({
+  notifyLessonStarted: mocks.started,
+  notifyStudentWaiting: mocks.waiting,
+}))
+vi.mock('../plugnmeet/classroom-lifecycle', () => ({ ensurePlugNmeetReady: mocks.ready }))
+vi.mock('../plugnmeet/provider', () => ({ getPlugNmeetClientConfig: mocks.config }))
+vi.mock('../plugnmeet/client', () => ({ plugNmeet: { endRoom: mocks.endRoom } }))
+
+import { lessonClassroomRouter, publicLessonLinksRouter } from './lesson-classroom'
+
+process.env.LESSON_LINK_SECRET = 'test-secret-with-enough-length'
+process.env.FRONTEND_URL = 'https://app.example'
+const TOKEN = linkToken(LINK)
+
+const lesson = (over: Record<string, unknown> = {}) => ({
+  id: LESSON, school_id: A, course_id: 'c1', tutor_id: TUTOR, title: 'Quadratics', scheduled_at: new Date(Date.now() + 3_600_000).toISOString(),
+  duration_minutes: 60, status: 'scheduled', timezone: 'Africa/Lagos', started_at: null, ended_at: null, access_mode: 'enrolled_learners',
+  lesson_started_at: null, ended_automatically_at: null, restart_until: null, recording_decision: null, recording_missing_student_ids: [], students_managed: true,
+  provider_room_id: null, ...over,
+})
+
+function seed(over: Record<string, any[]> = {}) {
+  const db = createMemoryDb({
+    schools: [{ id: A, timezone: 'Africa/Lagos', classroom_opens_minutes: 15 }],
+    user_profiles: [
+      { id: ADMIN, first_name: 'Ada', last_name: 'Admin' }, { id: TUTOR, first_name: 'Michael', last_name: 'Chen' },
+      { id: CASEY, first_name: 'Casey', last_name: 'Davis', email: 'casey@example.com', phone: '+234 801 234 5678' },
+    ],
+    live_classes: [lesson()],
+    lesson_students: [{ school_id: A, lesson_id: LESSON, student_id: CASEY, removed_at: null }],
+    lesson_join_links: [], lesson_waiting: [], lesson_presence: [], attendance_records: [],
+    ...over,
+  })
+  db.rpcHandlers.issue_lesson_join_link = (args) => {
+    const rows = db.tables.lesson_join_links
+    for (const row of rows) if (row.lesson_id === args.p_lesson_id && row.person_id === args.p_person_id && row.role === args.p_role && !row.revoked_at) row.revoked_at = new Date().toISOString()
+    rows.push({ id: args.p_link_id, school_id: args.p_school_id, lesson_id: args.p_lesson_id, person_id: args.p_person_id, role: args.p_role, token_hash: args.p_token_hash, revoked_at: null, created_at: new Date().toISOString() })
+    return { data: args.p_link_id }
+  }
+  db.rpcHandlers.decide_lesson_recording = () => ({ data: { decision: 'consent_missing', missing_student_ids: [CASEY] } })
+  db.rpcHandlers.lesson_link_state = (args) => {
+    const row = db.tables.lesson_links_override ?? null
+    return { data: row ?? { valid: args.p_token_hash === hashToken(TOKEN), reason: args.p_token_hash === hashToken(TOKEN) ? null : 'unknown', link_id: LINK, lesson_id: LESSON, school_id: A, person_id: CASEY, role: 'student' } }
+  }
+  db.rpcHandlers.claim_lesson_connection = () => ({ data: { claimed: true, held: false } })
+  db.rpcHandlers.start_lesson = () => ({ data: { first_start: true, started_at: '2026-12-01T16:00:00Z' } })
+  return db
+}
+
+async function call(router: any, path: string, init?: { method?: string; body?: unknown }) {
+  const response = await router.request(path, {
+    method: init?.method || 'GET', headers: { 'Content-Type': 'application/json' }, body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+  })
+  const text = await response.text()
+  return { status: response.status, body: text ? JSON.parse(text) as any : null }
+}
+const staff = (path: string, init?: { method?: string; body?: unknown }) => call(lessonClassroomRouter, path, init)
+const link = (path: string, init?: { method?: string; body?: unknown }) => call(publicLessonLinksRouter, path, init)
+const as = (role: 'admin' | 'tutor' | 'learner', id = ADMIN) => {
+  mocks.user = { id }
+  mocks.account = { id: A, membershipId: 'm-1', role, membershipRole: role, canTeach: false }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.db = seed()
+  as('admin')
+})
+
+describe('staff access', () => {
+  it('turns a student away', async () => {
+    as('learner', CASEY)
+    expect((await staff(`/${LESSON}/state`)).status).toBe(403)
+  })
+  it("answers 404 for another tutor's lesson", async () => {
+    as('tutor', TUTOR_2)
+    expect((await staff(`/${LESSON}/state`)).status).toBe(404)
+    expect((await staff(`/${LESSON}/start`, { method: 'POST' })).status).toBe(404)
+  })
+})
+
+describe('pre-entry state and the consent rule', () => {
+  it('says a lesson with a non-consenting student will not be recorded, and names the student', async () => {
+    mocks.db.tables.live_classes[0].recording_decision = null
+    mocks.db.rpcHandlers.decide_lesson_recording = (args: any) => {
+      mocks.db.tables.live_classes[0].recording_decision = 'consent_missing'
+      mocks.db.tables.live_classes[0].recording_missing_student_ids = [CASEY]
+      return { data: { decision: 'consent_missing', missing_student_ids: [CASEY] } }
+    }
+    as('tutor', TUTOR)
+    const { status, body } = await staff(`/${LESSON}/state`)
+    expect(status).toBe(200)
+    expect(body.data.recording).toMatchObject({ decision: 'consent_missing', missing_names: ['Casey'] })
+    expect(body.data.recording.message).toBe("This lesson won't be recorded: Casey hasn't consented.")
+  })
+  it('start decides the recording again and reports that nothing is recorded', async () => {
+    as('tutor', TUTOR)
+    const { status, body } = await staff(`/${LESSON}/start`, { method: 'POST' })
+    expect(status).toBe(200)
+    expect(body.data.recording).toMatchObject({ recordingAllowed: false, decision: 'consent_missing' })
+  })
+})
+
+describe('links', () => {
+  it('gives each student a link with Copy, WhatsApp and Email, and keeps it the same on the next read', async () => {
+    as('tutor', TUTOR)
+    const first = (await staff(`/${LESSON}/links`)).body.data.items[0]
+    expect(first.url).toMatch(/^https:\/\/app\.example\/join\/lesson\/[A-Za-z0-9_-]{43}$/)
+    expect(first.whatsapp_url).toContain('https://wa.me/2348012345678?text=')
+    expect(first.email_url).toContain('mailto:casey@example.com')
+    const second = (await staff(`/${LESSON}/links`)).body.data.items[0]
+    expect(second.url).toBe(first.url)
+    expect(mocks.db.rpcCalls.filter((call: any) => call.name === 'issue_lesson_join_link')).toHaveLength(1)
+  })
+  it('Get a new link makes a different link', async () => {
+    as('tutor', TUTOR)
+    const before = (await staff(`/${LESSON}/links`)).body.data.items[0].url
+    const renewed = await staff(`/${LESSON}/links/${CASEY}/new`, { method: 'POST' })
+    expect(renewed.status).toBe(200)
+    expect(renewed.body.data.url).not.toBe(before)
+  })
+  it('maps a person who is not on the lesson to a plain answer', async () => {
+    as('tutor', TUTOR)
+    mocks.db.rpcHandlers.issue_lesson_join_link = () => ({ error: { message: 'LINK_PERSON_NOT_ON_LESSON' } })
+    const { status, body } = await staff(`/${LESSON}/links/${CASEY}/new`, { method: 'POST' })
+    expect(status).toBe(400)
+    expect(body.code).toBe('LINK_PERSON_NOT_ON_LESSON')
+  })
+})
+
+describe('start, end and restart', () => {
+  it('Start lesson tells students who are not in yet, and skips the ones waiting', async () => {
+    as('tutor', TUTOR)
+    mocks.db.tables.lesson_waiting.push({ lesson_id: LESSON, student_id: CASEY, last_seen_at: new Date().toISOString(), first_seen_at: new Date().toISOString() })
+    expect((await staff(`/${LESSON}/start`, { method: 'POST' })).status).toBe(200)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mocks.started).not.toHaveBeenCalled()
+    mocks.db.tables.lesson_waiting.length = 0
+    await staff(`/${LESSON}/start`, { method: 'POST' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mocks.started).toHaveBeenCalledWith(expect.objectContaining({ studentIds: [CASEY], tutorFirstName: 'Michael' }))
+  })
+  it('a restart after the time is refused', async () => {
+    as('tutor', TUTOR)
+    mocks.db.rpcHandlers.restart_lesson = () => ({ error: { message: 'RESTART_EXPIRED' } })
+    const { status, body } = await staff(`/${LESSON}/restart`, { method: 'POST' })
+    expect(status).toBe(409)
+    expect(body.code).toBe('RESTART_EXPIRED')
+  })
+  it('End lesson asks the room to close', async () => {
+    as('tutor', TUTOR)
+    mocks.db.rpcHandlers.end_lesson = () => ({ data: { ending: true } })
+    expect((await staff(`/${LESSON}/end`, { method: 'POST' })).status).toBe(202)
+    expect(mocks.endRoom).toHaveBeenCalled()
+  })
+  it('an admin who chose Watch can neither start nor end', async () => {
+    as('admin', ADMIN)
+    expect((await staff(`/${LESSON}/admin-mode`, { method: 'POST', body: { mode: 'watch' } })).status).toBe(200)
+    expect((await staff(`/${LESSON}/start`, { method: 'POST' })).body.code).toBe('WATCH_ONLY')
+    expect((await staff(`/${LESSON}/end`, { method: 'POST' })).body.code).toBe('WATCH_ONLY')
+    expect((await staff(`/${LESSON}/admin-mode`, { method: 'POST', body: { mode: 'lead' } })).status).toBe(200)
+    expect((await staff(`/${LESSON}/start`, { method: 'POST' })).status).toBe(200)
+  })
+})
+
+describe('No summary needed (SM-07)', () => {
+  it('passes the reason and the note to the database', async () => {
+    as('tutor', TUTOR)
+    mocks.db.rpcHandlers.close_lesson_without_summary = (args: any) => ({ data: { closed: true, reason: args.p_reason } })
+    const { status, body } = await staff(`/${LESSON}/no-summary-needed`, { method: 'POST', body: { reason: 'other', note: 'Fire drill' } })
+    expect(status).toBe(200)
+    expect(body.data.reason).toBe('other')
+    expect(mocks.db.rpcCalls.at(-1).args).toMatchObject({ p_reason: 'other', p_note: 'Fire drill' })
+  })
+  it('refuses a reason that is not in the list', async () => {
+    as('tutor', TUTOR)
+    expect((await staff(`/${LESSON}/no-summary-needed`, { method: 'POST', body: { reason: 'bored' } })).status).toBe(400)
+  })
+})
+
+describe('the link a student opens', () => {
+  it('shows when the classroom opens, then waiting, then go in', async () => {
+    expect((await link(`/${TOKEN}`)).body.data.state).toBe('opens_later')
+    mocks.db.tables.live_classes[0].scheduled_at = new Date(Date.now() - 60_000).toISOString()
+    expect((await link(`/${TOKEN}`)).body.data).toMatchObject({ state: 'waiting', running_late: false, tutor_first_name: 'Michael' })
+    mocks.db.tables.live_classes[0].lesson_started_at = new Date().toISOString()
+    mocks.db.tables.live_classes[0].status = 'live'
+    expect((await link(`/${TOKEN}`)).body.data.state).toBe('go_in')
+  })
+  it('says the tutor is running late 10 minutes after the start time', async () => {
+    mocks.db.tables.live_classes[0].scheduled_at = new Date(Date.now() - 11 * 60_000).toISOString()
+    expect((await link(`/${TOKEN}`)).body.data).toMatchObject({ state: 'waiting', running_late: true })
+  })
+  it('refuses an unknown or malformed link without saying more', async () => {
+    const bad = await link('/not-a-token')
+    expect(bad.status).toBe(404)
+    expect(bad.body.error).toBe("This link doesn't work. Ask your tutor for a new one.")
+  })
+  it('the waiting heartbeat records the student, and alerts the tutor once the start time has passed', async () => {
+    mocks.db.tables.live_classes[0].scheduled_at = new Date(Date.now() - 60_000).toISOString()
+    expect((await link(`/${TOKEN}/waiting`, { method: 'POST' })).status).toBe(200)
+    expect(mocks.db.tables.lesson_waiting).toHaveLength(1)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mocks.waiting).toHaveBeenCalledWith(expect.objectContaining({ tutorId: TUTOR, studentFirstName: 'Casey' }))
+  })
+  it('does not alert the tutor before the start time', async () => {
+    mocks.db.tables.live_classes[0].scheduled_at = new Date(Date.now() + 5 * 60_000).toISOString()
+    await link(`/${TOKEN}/waiting`, { method: 'POST' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mocks.waiting).not.toHaveBeenCalled()
+  })
+  it('gives the room token only once the lesson has started (mock PlugNMeet)', async () => {
+    const body = { connection_id: '40000000-0000-4000-8000-000000000001' }
+    expect((await link(`/${TOKEN}/connect`, { method: 'POST', body })).status).toBe(409)
+    expect(mocks.config).not.toHaveBeenCalled()
+    mocks.db.tables.live_classes[0].lesson_started_at = new Date().toISOString()
+    mocks.db.tables.live_classes[0].status = 'live'
+    const ok = await link(`/${TOKEN}/connect`, { method: 'POST', body })
+    expect(ok.status).toBe(200)
+    expect(ok.body.data.token).toBe('room-token')
+    expect(mocks.config).toHaveBeenCalledWith(expect.objectContaining({ userId: CASEY, isHost: false, isModerator: false }))
+  })
+  it('a link opened on another device is held out until it asks to take over', async () => {
+    mocks.db.tables.live_classes[0].lesson_started_at = new Date().toISOString()
+    mocks.db.tables.live_classes[0].status = 'live'
+    mocks.db.rpcHandlers.claim_lesson_connection = (args: any) => (args.p_replace ? { data: { claimed: true, held: true } } : { data: { claimed: false, held: true } })
+    const body = { connection_id: '40000000-0000-4000-8000-000000000002' }
+    const held = await link(`/${TOKEN}/connect`, { method: 'POST', body })
+    expect(held.status).toBe(409)
+    expect(held.body.data.state).toBe('open_elsewhere')
+    const taken = await link(`/${TOKEN}/connect`, { method: 'POST', body: { ...body, replace: true } })
+    expect(taken.status).toBe(200)
+    expect(taken.body.data.took_over).toBe(true)
+  })
+  it('a replaced link never works', async () => {
+    mocks.db.rpcHandlers.lesson_link_state = () => ({ data: { valid: false, reason: 'replaced' } })
+    const { status, body } = await link(`/${TOKEN}`)
+    expect(status).toBe(410)
+    expect(body.code).toBe('LINK_REPLACED')
+  })
+})

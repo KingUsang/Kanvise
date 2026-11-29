@@ -17,6 +17,7 @@ import { ensurePlugNmeetReady, isPlugNmeetHealthy } from '../plugnmeet/classroom
 import { createPlugNmeetRoom, getPlugNmeetClientConfig, providerForClass, persistProvider } from '../plugnmeet/provider'
 import { publishClassRecap } from '../jobs/live-class-recording'
 import { recorderFleetReadiness, recordingAdmission } from '../recording/recorder-fleet'
+import { decideRecording } from '../lib/lesson-classroom'
 import { classShareUrl, encryptClassLinkToken } from '../lib/class-links'
 import { parseOffsetPagination } from '../lib/api-contract'
 import { recordingLifecycle, recordingLifecycleFailure } from '../lib/recording-lifecycle'
@@ -686,12 +687,15 @@ liveClassesRouter.post('/:id/start', requireRole('tutor', 'admin'), async (c) =>
       if (claimError) throw claimError
       if (!claimed) return c.json({ data: { id, state: 'preparing', class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, is_host: true } }, 202)
       const admission = await recordingAdmission(liveClass.id)
-      await createRoomIdempotent({ roomId, title: liveClass.title, schoolId: user.school_id, courseId: liveClass.course_id, accessMode: liveClass.access_mode, recordingAllowed: admission.admitted })
+      // Recorded only when the account records and every student on the lesson has consent (00 section 14d, 07 CR-01).
+      // A lesson with no course (a shared class) keeps the old rule: it has no students to ask.
+      const consent = liveClass.course_id ? await decideRecording(user.school_id, liveClass.id) : null
+      await createRoomIdempotent({ roomId, title: liveClass.title, schoolId: user.school_id, courseId: liveClass.course_id, accessMode: liveClass.access_mode, recordingAllowed: admission.admitted && (consent ? consent.recordingAllowed : true) })
       const readyAt = new Date().toISOString()
       const { data: updated, error } = await (supabase as any).from('live_classes').update({ status: 'ready', classroom_provider: 'plugnmeet', provider_room_id: roomId, room_ready_at: readyAt, provider_room_status: 'ready', provider_room_checked_at: readyAt, updated_at: readyAt }).eq('id', liveClass.id).eq('school_id', user.school_id).eq('status', 'starting').select('id, title, course_id, tutor_id, duration_minutes, status, scheduled_at, started_at, classroom_provider, provider_room_id, provider_room_status, provider_room_checked_at').single()
       if (error || !updated) throw error || new Error('CLASS_UPDATE_FAILED')
       const config = await getPlugNmeetClientConfig({ roomId, userId: user.id, name: await getParticipantDisplayName(user, 'Tutor'), isHost: true, schoolId: user.school_id, accessMode: liveClass.access_mode })
-      return c.json({ data: { ...updated, ...config, ...recordingFlag(admission), class_title: updated.title, course_name: (liveClass.courses as any)?.name || null, share_url: classShareUrl(liveClass) } })
+      return c.json({ data: { ...updated, ...config, ...recordingFlag(admission), ...(consent ? { recording_decision: consent.decision, recording_message: consent.message } : {}), class_title: updated.title, course_name: (liveClass.courses as any)?.name || null, share_url: classShareUrl(liveClass) } })
     } catch (error) {
       console.error('[live-classes] plugnmeet start failed:', error)
       return c.json({ error: 'We could not get your classroom ready just now. Please try again in a moment.', code: 'CLASS_START_FAILED' }, 503)
@@ -753,7 +757,7 @@ liveClassesRouter.get('/:id/recording', async (c) => {
   if (access.liveClass.classroom_provider !== 'plugnmeet' || (sharedClass && !access.isHost && user.role !== 'admin')) {
     return c.json({ error: 'Recording is not available for this class', code: 'RECORDING_UNAVAILABLE' }, 404)
   }
-  const { data: rows, error } = await (supabase as any).from('live_class_recordings').select('id, status, provider_recording_id, r2_file_key, content_type, file_size_bytes, started_at, ended_at').eq('live_class_id', access.liveClass.id).order('created_at', { ascending: false }).limit(10)
+  const { data: rows, error } = await (supabase as any).from('live_class_recordings').select('id, status, provider_recording_id, r2_file_key, content_type, file_size_bytes, started_at, ended_at').eq('live_class_id', access.liveClass.id).is('deleted_at', null).order('created_at', { ascending: false }).limit(10)
   if (error) return c.json({ error: 'Could not load recording', code: 'RECORDING_UNAVAILABLE' }, 500)
   const lifecycle = recordingLifecycle(rows)
   const data = lifecycle.ready
