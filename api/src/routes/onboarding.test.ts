@@ -7,10 +7,13 @@ const mocks = vi.hoisted(() => ({
   account: { id: 'account-1', membershipId: 'm-1', role: 'admin' } as any,
   failUpdate: false,
   eqCalls: [] as Array<{ table: string; column: string; value: unknown }>,
+  rpcCalls: [] as Array<{ name: string; args: any }>,
+  rpcResult: { data: 1, error: null } as { data: any; error: any },
 }))
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
+    rpc: async (name: string, args: any) => { mocks.rpcCalls.push({ name, args }); return mocks.rpcResult },
     from: (table: string) => {
       const builder: any = {}
       for (const op of ['select', 'order', 'limit']) builder[op] = vi.fn(() => builder)
@@ -56,6 +59,8 @@ function setup(opts: { role?: 'admin' | 'tutor'; owner?: boolean; accountType?: 
   mocks.writes.length = 0
   mocks.failUpdate = false
   mocks.eqCalls.length = 0
+  mocks.rpcCalls.length = 0
+  mocks.rpcResult = { data: 1, error: null }
   mocks.tables = {
     account_memberships: { data: { person_id: opts.owner === false ? 'person-0' : 'person-1' }, error: null, count: 2 },
     account_onboarding_answers: { data: opts.saved ?? null, error: null },
@@ -167,7 +172,24 @@ describe('onboarding routes', () => {
     const body = (await (await onboardingRouter.request('/setup')).json()).data
     expect(body).toMatchObject({ eligible: true, account_type: 'independent', skipped_steps: ['course_plan'] })
     // The mock answers every membership count with 2: tutors plus admins who teach.
-    expect(body.facts).toEqual({ students: 2, courses: 1, lessons: 0, tutors: 4 })
+    expect(body.facts).toEqual({ students: 2, courses: 1, course_plans: 1, lessons: 0, tutors: 4 })
+  })
+
+  it('counts courses with an Active plan that has a topic, for this account, through the database count', async () => {
+    mocks.rpcResult = { data: 3, error: null }
+    setup({ saved: answers() })
+    mocks.rpcResult = { data: 3, error: null }
+    const body = (await (await onboardingRouter.request('/setup')).json()).data
+    expect(body.facts.course_plans).toBe(3)
+    expect(mocks.rpcCalls).toEqual([{ name: 'count_courses_with_active_plan', args: { p_school_id: 'account-1' } }])
+  })
+
+  it('leaves the plan fact empty (the row stays unticked) when the count cannot be read', async () => {
+    setup({ saved: answers() })
+    mocks.rpcResult = { data: null, error: { code: 'XX000' } }
+    const body = (await (await onboardingRouter.request('/setup')).json()).data
+    expect(body.facts.course_plans).toBeNull()
+    expect(body.facts.courses).toBe(1)
   })
 
   it('counts only the courses the owner made: not the sample and not the older subjects', async () => {

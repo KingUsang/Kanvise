@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import type { StatusRow } from './topic-status'
 
 /*
  * The sample course (04, 02 ONB-06, 03 DB-02): Algebra 1 Small Group, a
@@ -138,21 +139,28 @@ export const SAMPLE_TUTOR: SamplePerson = { id: 'sample-tutor', first_name: 'Mic
 export type SampleTopicStatus = 'taught' | 'knows_it' | 'needs_work' | 'next'
 
 /**
- * The fixed statuses the sample students have, by topic key. Alex has been
- * through modules 1 to 3; Casey is further on (modules 1 to 4 and half of 5).
- * Both are "covered" (taught or knows it). The sample's progress line, "12 of
- * 32 topics covered", is the topics every student has covered.
+ * The fixed statuses the sample students have, by topic key. Alex has covered
+ * 6 topics (module 1 and the start of module 2) and Casey 18 (modules 1 to 4
+ * and the start of module 5), so the group's bar, the average of the two, is
+ * "12 of 32 topics covered". Next, Needs work and Taught all appear, so the
+ * chips and the Review changes sheet can be seen on the sample.
  */
 export function sampleTopicStatuses(): Record<string, Record<string, SampleTopicStatus>> {
   const alex: Record<string, SampleTopicStatus> = {}
   const casey: Record<string, SampleTopicStatus> = {}
   SAMPLE_PLAN.forEach((module, moduleIndex) => {
     module.topics.forEach((topic, topicIndex) => {
-      if (moduleIndex < 3) {
+      if (moduleIndex === 0) {
         alex[topic.key] = topicIndex === 3 ? 'taught' : 'knows_it'
-        casey[topic.key] = 'knows_it'
-      } else if (moduleIndex === 3) {
-        alex[topic.key] = topicIndex === 0 ? 'needs_work' : 'next'
+      } else if (moduleIndex === 1) {
+        if (topicIndex === 0) alex[topic.key] = 'knows_it'
+        else if (topicIndex === 1) alex[topic.key] = 'taught'
+        else if (topicIndex === 2) alex[topic.key] = 'needs_work'
+        else alex[topic.key] = 'next'
+      } else if (moduleIndex === 2 && topicIndex < 2) {
+        alex[topic.key] = 'next'
+      }
+      if (moduleIndex < 4) {
         casey[topic.key] = 'knows_it'
       } else if (moduleIndex === 4) {
         if (topicIndex < 2) casey[topic.key] = 'taught'
@@ -163,11 +171,101 @@ export function sampleTopicStatuses(): Record<string, Record<string, SampleTopic
   return { 'sample-alex': alex, 'sample-casey': casey }
 }
 
-export function sampleCoveredEveryone(): { covered: number; total: number } {
+const COVERED = new Set<string>(['taught', 'knows_it'])
+
+/** When a sample status was last set, and by what: fixed, so the same line shows every time. */
+export function sampleLastChange(status: SampleTopicStatus) {
+  if (status === 'needs_work') return { source: 'starting_check' as const, changed_at: '2026-11-26T10:00:00.000Z', why: null }
+  if (status === 'next') return { source: 'by_hand' as const, changed_at: '2026-12-01T10:00:00.000Z', why: null }
+  return { source: 'lesson_summary' as const, changed_at: '2026-11-30T10:00:00.000Z', why: null }
+}
+
+/**
+ * Topics covered by each sample student, among the topic keys that are still in
+ * the plan (an owner who removes a topic lowers the numbers, as for a real course).
+ */
+export function sampleCoveredPerStudent(presentKeys: Iterable<string>) {
+  const keys = new Set(presentKeys)
   const statuses = sampleTopicStatuses()
-  const keys = SAMPLE_PLAN.flatMap((module) => module.topics.map((topic) => topic.key))
-  const covered = keys.filter((key) => Object.values(statuses).every((byTopic) => byTopic[key] === 'taught' || byTopic[key] === 'knows_it'))
-  return { covered: covered.length, total: keys.length }
+  return SAMPLE_STUDENTS.map((student) => ({
+    student_id: student.id,
+    covered: Object.entries(statuses[student.id] || {}).filter(([key, status]) => keys.has(key) && COVERED.has(status)).length,
+  }))
+}
+
+/** The plan as the JSON the plan-creating database function takes; each topic keeps its fixture key. */
+export function samplePlanJson() {
+  return SAMPLE_PLAN.map((module) => ({
+    title: module.title,
+    description: module.description,
+    topics: module.topics.map((topic) => ({ title: topic.title, seed_key: topic.key, objectives: topic.objectives })),
+  }))
+}
+
+/**
+ * The sample students' statuses as database-shaped rows, given the topic id of
+ * each fixture key (a topic the owner removed is simply absent). Next places
+ * follow the fixture order per student.
+ */
+export function sampleStatusRows(topicIdByKey: Map<string, string>): StatusRow[] {
+  const rows: StatusRow[] = []
+  for (const [studentId, byTopic] of Object.entries(sampleTopicStatuses())) {
+    let place = 0
+    for (const [key, status] of Object.entries(byTopic)) {
+      const topicId = topicIdByKey.get(key)
+      if (!topicId) continue
+      const change = sampleLastChange(status)
+      rows.push({
+        topic_id: topicId,
+        student_id: studentId,
+        status,
+        source: change.source,
+        next_position: status === 'next' ? (place += 1) : null,
+        changed_at: change.changed_at,
+        why: change.why,
+      })
+    }
+  }
+  return rows
+}
+
+export type SampleProposal = {
+  id: string
+  student_id: string
+  topic_key: string
+  proposed_status: 'taught' | 'needs_work' | 'knows_it'
+  source: 'lesson_summary' | 'homework' | 'quiz'
+  days_ago: number
+}
+
+/**
+ * Review changes rows the sample shows (CRS-08): Alex has a lesson summary and
+ * an older quiz result on one topic (so the older one shows as replaced by the
+ * newer), a homework result, and Casey has a lesson summary that would replace
+ * a status the tutor set by hand. Never stored; accepting is refused.
+ */
+export const SAMPLE_PROPOSALS: SampleProposal[] = [
+  { id: 'sample-proposal-1', student_id: 'sample-alex', topic_key: 'm2t4', proposed_status: 'taught', source: 'lesson_summary', days_ago: 1 },
+  { id: 'sample-proposal-2', student_id: 'sample-alex', topic_key: 'm2t4', proposed_status: 'knows_it', source: 'quiz', days_ago: 3 },
+  { id: 'sample-proposal-3', student_id: 'sample-alex', topic_key: 'm2t3', proposed_status: 'knows_it', source: 'homework', days_ago: 2 },
+  { id: 'sample-proposal-4', student_id: 'sample-casey', topic_key: 'm5t3', proposed_status: 'taught', source: 'lesson_summary', days_ago: 1 },
+]
+
+/** The proposals above as database-shaped rows (never stored), dated relative to now. */
+export function sampleProposalRows(topicIdByKey: Map<string, string>, now = new Date()) {
+  return SAMPLE_PROPOSALS.flatMap((proposal) => {
+    const topicId = topicIdByKey.get(proposal.topic_key)
+    if (!topicId) return []
+    return [{
+      id: proposal.id,
+      topic_id: topicId,
+      student_id: proposal.student_id,
+      proposed_status: proposal.proposed_status,
+      source: proposal.source,
+      source_id: null,
+      created_at: new Date(now.getTime() - proposal.days_ago * 86_400_000).toISOString(),
+    }]
+  })
 }
 
 const db = supabase as any
@@ -236,4 +334,29 @@ export async function deleteSampleCourse(accountId: string) {
   const dismissed = await db.from('account_onboarding_answers')
     .update({ sample_dismissed_at: new Date().toISOString() }).eq('school_id', accountId)
   if (dismissed.error) throw dismissed.error
+}
+
+/**
+ * Gives the sample course its plan (8 modules, 32 topics, 96 objectives) when
+ * it has none. The plan is real rows, so the owner can try editing it; only
+ * the students' progress stays fixed. Safe to call twice at once: the second
+ * call loses to the one-plan-per-course rule and does nothing.
+ */
+export async function ensureSamplePlan(accountId: string, course: { id: string; created_by: string }) {
+  const { error } = await db.rpc('create_course_plan', {
+    p_school_id: accountId,
+    p_course_id: course.id,
+    p_created_by: course.created_by,
+    p_status: 'active',
+    p_modules: samplePlanJson(),
+    p_copied_from: null,
+  })
+  if (error && !String(error.message || '').includes('PLAN_EXISTS')) throw error
+}
+
+/** The fixture keys of the sample topics still in its plan. */
+export async function sampleKeysInPlan(accountId: string, courseId: string): Promise<string[]> {
+  const { data, error } = await db.from('plan_topics').select('seed_key').eq('school_id', accountId).eq('course_id', courseId).not('seed_key', 'is', null)
+  if (error) throw error
+  return ((data || []) as Array<{ seed_key: string }>).map((row) => row.seed_key)
 }

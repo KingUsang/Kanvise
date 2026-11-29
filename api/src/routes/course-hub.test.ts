@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryDb, type MemoryDb } from '../test/memory-db'
+import { installPlanRpc } from '../test/plan-rpc'
 
 const A = 'account-1'
 const OTHER = 'account-2'
@@ -48,7 +49,7 @@ const profile = (id: string, first: string, last: string, over: Record<string, u
 })
 
 function seed(over: Record<string, any[]> = {}, options: Parameters<typeof createMemoryDb>[1] = {}) {
-  return createMemoryDb({
+  const db = createMemoryDb({
     schools: [{ id: A, account_type: 'centre' }, { id: OTHER, account_type: 'centre' }],
     user_profiles: [
       profile(ADMIN, 'Ada', 'Admin', { role: 'admin' }),
@@ -94,6 +95,7 @@ function seed(over: Record<string, any[]> = {}, options: Parameters<typeof creat
     account_onboarding_answers: [{ school_id: A, has_students: true, sample_dismissed_at: null }],
     ...over,
   }, options)
+  return installPlanRpc(db)
 }
 
 async function request(path: string, init?: { method?: string; body?: unknown }) {
@@ -539,7 +541,7 @@ describe('students on a course', () => {
   it('adds students through the database command', async () => {
     const response = await request(`/${COURSE_2}/students`, { method: 'POST', body: { student_ids: [CASEY, CASEY, WAITING] } })
     expect(response.status).toBe(201)
-    expect(mocks.db.rpcCalls).toEqual([{ name: 'attach_students_to_course', args: { p_school_id: A, p_invited_by: ADMIN, p_course_id: COURSE_2, p_student_ids: [CASEY, WAITING] } }])
+    expect(mocks.db.rpcCalls.filter((call: any) => call.name === 'attach_students_to_course')).toEqual([{ name: 'attach_students_to_course', args: { p_school_id: A, p_invited_by: ADMIN, p_course_id: COURSE_2, p_student_ids: [CASEY, WAITING] } }])
   })
 
   it('refuses a student from another account and sends nothing', async () => {
@@ -660,5 +662,89 @@ describe('the sample course routes', () => {
     await request('/sample')
     expect((await request('/')).body.data).toEqual([])
     expect((await request('/options')).body.data).toEqual([])
+  })
+})
+
+describe('course plan numbers on the list and the Summary card', () => {
+  const PLAN_1 = '20000000-0000-4000-8000-000000000001'
+  const topic = (n: number, courseId = COURSE) => ({ id: `30000000-0000-4000-8000-00000000000${n}`, school_id: A, module_id: 'm1', course_id: courseId, title: `Topic ${n}`, position: n, seed_key: null })
+  const covered = (n: number, student: string, value = 'taught', courseId = COURSE) => ({ topic_id: topic(n).id, student_id: student, school_id: A, course_id: courseId, status: value, source: 'by_hand', next_position: null })
+  const planOf = (courseId: string, planStatus = 'active') => ({ id: `plan-${courseId.slice(-1)}`, school_id: A, course_id: courseId, status: planStatus })
+
+  function withPlans(extra: Record<string, any[]> = {}) {
+    mocks.db = seed({
+      course_plans: [planOf(COURSE), planOf(COURSE_2, 'draft'), planOf(TRIAL), planOf(ARCHIVED)],
+      plan_modules: [{ id: 'm1', school_id: A, plan_id: 'plan-1', title: 'Module', description: null, position: 1 }],
+      plan_topics: [topic(1), topic(2), topic(3), topic(4), topic(5, COURSE_2)],
+      plan_objectives: [{ id: 'o1', school_id: A, topic_id: topic(1).id, text: 'One', position: 1 }, { id: 'o2', school_id: A, topic_id: topic(2).id, text: 'Two', position: 1 }],
+      topic_statuses: [covered(1, CASEY), covered(2, CASEY, 'knows_it'), covered(3, CASEY, 'needs_work'), covered(1, ALEX, 'next'), covered(2, ALEX, 'taught')],
+      ...extra,
+    })
+  }
+  const row = (body: any, courseId: string) => body.data.find((item: any) => item.id === courseId)
+
+  it('shows topics covered of topics on each list row, as the average of the students', async () => {
+    withPlans()
+    const { body } = await request('/')
+    // Casey covered 2 (Taught, Knows it; Needs work does not count), Alex covered 1 (Next does not count): average 1.5, shown as 2.
+    expect(row(body, COURSE)).toMatchObject({ plan: { covered: 2, total: 4 }, plan_status: 'active' })
+  })
+
+  it('shows nothing for a course with no plan, an empty plan or a draft, and says which it is', async () => {
+    withPlans({ course_plans: [planOf(COURSE), planOf(COURSE_2, 'draft'), planOf(TRIAL)] })
+    const { body } = await request('/')
+    expect(row(body, COURSE_2)).toMatchObject({ plan: null, plan_status: 'draft' })
+    expect(row(body, TRIAL)).toMatchObject({ plan: null, plan_status: 'active' })
+    mocks.db = seed()
+    expect(row((await request('/')).body, COURSE)).toMatchObject({ plan: null, plan_status: 'none' })
+  })
+
+  it('reads the plan of an archived course as archived, with its progress kept', async () => {
+    withPlans({ plan_topics: [topic(1, ARCHIVED), topic(2, ARCHIVED)], topic_statuses: [{ ...covered(1, ALEX, 'taught', ARCHIVED) }] })
+    mocks.db.rows('enrolments').push({ school_id: A, student_id: ALEX, course_id: ARCHIVED })
+    const { body } = await request('/?status=archived')
+    expect(row(body, ARCHIVED)).toMatchObject({ plan: { covered: 1, total: 2 }, plan_status: 'archived' })
+  })
+
+  it('does not count another account\'s plans or another course\'s statuses', async () => {
+    withPlans({ course_plans: [planOf(COURSE), { ...planOf(COURSE_2), school_id: OTHER }] })
+    const { body } = await request('/')
+    expect(row(body, COURSE_2)).toMatchObject({ plan: null, plan_status: 'none' })
+  })
+
+  it('gives the Summary card its counts and progress, and the plan status', async () => {
+    withPlans()
+    const { body } = await request(`/${COURSE}`)
+    expect(body.data.plan_status).toBe('active')
+    expect(body.data.plan_outline).toEqual({ modules: 1, topics: 4, objectives: 2, covered: 2, students: 2, average: true })
+  })
+
+  it('has no outline and says "none" for a course without a plan, and "draft" for a draft', async () => {
+    withPlans()
+    expect((await request(`/${TRIAL}`)).body.data).toMatchObject({ plan_status: 'active', plan_outline: { topics: 0, covered: 0 } })
+    expect((await request(`/${COURSE_2}`)).body.data).toMatchObject({ plan_status: 'draft', plan_outline: null })
+    mocks.db = seed()
+    expect((await request(`/${COURSE}`)).body.data).toMatchObject({ plan_status: 'none', plan_outline: null })
+  })
+
+  it('reads an archived course\'s plan as archived on the Summary card', async () => {
+    withPlans()
+    expect((await request(`/${ARCHIVED}`)).body.data.plan_status).toBe('archived')
+  })
+
+  it('counts the sample\'s plan from its own rows: removing a topic lowers the numbers', async () => {
+    const first = (await request(`/${SAMPLE}`)).body.data.plan_outline
+    expect(first).toEqual({ modules: 8, topics: 32, objectives: 96, covered: 12, students: 2, average: true })
+    const removed = mocks.db.rows('plan_topics').find((t: any) => t.seed_key === 'm1t1')
+    mocks.db.tables.plan_topics = mocks.db.rows('plan_topics').filter((t: any) => t !== removed)
+    const after = (await request(`/${SAMPLE}`)).body.data.plan_outline
+    expect(after).toMatchObject({ topics: 31, covered: 11 })
+  })
+
+  it('answers 503 and not "no plan" when the numbers cannot be read', async () => {
+    withPlans()
+    mocks.db.rpcHandlers.course_plan_stats = () => ({ error: { code: 'XX000', message: 'boom' } })
+    expect((await request('/')).status).toBe(503)
+    expect((await request(`/${COURSE}`)).status).toBe(503)
   })
 })

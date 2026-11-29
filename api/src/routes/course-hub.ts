@@ -7,7 +7,7 @@ import {
   profileResolutionMiddleware,
   requireMembershipRole,
 } from '../middleware/auth'
-import { tutorCanManageCourse } from '../lib/course-management-access'
+import { loadProductCourse, reachProductCourse } from '../lib/course-reach'
 import { COURSE_COLOURS, leastUsedColour } from '../lib/course-palette'
 import {
   COURSE_COLUMNS,
@@ -26,13 +26,16 @@ import { attachStudentsToCourse, detachStudentFromCourse } from '../lib/course-l
 import {
   deleteSampleCourse,
   ensureSampleCourse,
+  ensureSamplePlan,
   findSampleCourse,
-  sampleCoveredEveryone,
-  SAMPLE_PLAN,
+  sampleCoveredPerStudent,
+  sampleKeysInPlan,
   SAMPLE_STUDENTS,
   SAMPLE_TUTOR,
   type SampleCourseRow,
 } from '../lib/sample-course'
+import { effectivePlanStatus, loadPlanStats, type PlanStat } from '../lib/course-plan'
+import { progressOf } from '../lib/topic-status'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
 /*
@@ -84,28 +87,13 @@ async function accountIsIndependent(accountId: string) {
 }
 
 async function loadCourse(accountId: string, id: string): Promise<CourseRow | null> {
-  if (!UUID_PATTERN.test(id)) return null
-  return rethrow(await db.from('courses').select(COURSE_COLUMNS)
-    .eq('school_id', accountId).eq('id', id).eq('kind', 'course').maybeSingle()) as CourseRow | null
+  return loadProductCourse(accountId, id)
 }
 
-/**
- * The course, if the caller may reach it. An admin reaches every course. An
- * admin working in the tutor view, and an agency tutor, reach only the
- * courses they are assigned to, and never the sample.
- */
+/** The course, if the caller may reach it (see course-reach.ts); otherwise the 404 to send. */
 async function reach(c: any, id: string): Promise<{ course: CourseRow } | { error: Response }> {
-  const account = accountOf(c)
-  const course = await loadCourse(account.id, id)
-  if (!course) return { error: notFound(c) as Response }
-  if (account.role !== 'admin') {
-    if (course.is_sample) return { error: notFound(c) as Response }
-    const user = c.get('user') as TenantUser
-    const access = await tutorCanManageCourse({ ...user, school_id: account.id, role: 'tutor' }, id)
-    if (access.error) throw access.error
-    if (!access.allowed) return { error: notFound(c) as Response }
-  }
-  return { course }
+  const course = await reachProductCourse(c, id)
+  return course ? { course } : { error: notFound(c) as Response }
 }
 
 const futureStatuses = ['scheduled', 'starting', 'ready']
@@ -161,26 +149,63 @@ function permissionsFor(account: AccountContext, course: CourseRow) {
   }
 }
 
+/**
+ * What a list row shows: topics covered of topics (the average over the
+ * students), or null while there is nothing to show yet: no plan, a Draft, or
+ * an Active plan with no topic. `plan_status` tells those apart.
+ */
+function planColumns(course: CourseRow, stat: PlanStat | undefined) {
+  if (!stat) return { plan: null, plan_status: 'none' as const }
+  const status = effectivePlanStatus(stat.plan_status, course.status)
+  if (status === 'draft' || stat.topics === 0) return { plan: null, plan_status: status }
+  const progress = progressOf(stat.students.map((student) => student.covered), stat.topics)
+  return { plan: { covered: progress.covered, total: progress.total }, plan_status: status }
+}
+
+/**
+ * The Course plan card on Summary (CRS-03 item 4) and the state of the plan.
+ * `plan_outline` is null until the course has a plan that students could see
+ * (no plan, or a Draft); `plan_status` says which of the two it is. The sample
+ * course's progress comes from its fixture, counted over the topics still in
+ * its plan; every other course counts the statuses stored for its students.
+ */
+async function planFields(accountId: string, course: CourseRow) {
+  let stat: PlanStat | undefined = (await loadPlanStats(accountId, [course.id])).get(course.id)
+  if (!stat && course.is_sample) {
+    await ensureSamplePlan(accountId, course)
+    stat = (await loadPlanStats(accountId, [course.id])).get(course.id)
+  }
+  if (!stat) return { plan_status: 'none' as const, plan_outline: null }
+  const status = effectivePlanStatus(stat.plan_status, course.status)
+  if (status === 'draft') return { plan_status: 'draft' as const, plan_outline: null }
+  const students = course.is_sample ? sampleCoveredPerStudent(await sampleKeysInPlan(accountId, course.id)) : stat.students
+  const progress = progressOf(students.map((student) => student.covered), stat.topics)
+  return {
+    plan_status: status,
+    plan_outline: { modules: stat.modules, topics: stat.topics, objectives: stat.objectives, covered: progress.covered, students: progress.students, average: progress.average },
+  }
+}
+
 /** Facts, students with their invite state, tutors and counts (CRS-03). Lessons are 4b, so only what blocks Archive and Delete is read. */
 async function courseDetail(c: any, course: CourseRow) {
   const account = accountOf(c)
   if (course.is_sample) {
-    const progress = sampleCoveredEveryone()
     return {
       ...courseFields(course),
       students: SAMPLE_STUDENTS.map((student): StudentOut => ({ ...student, state: 'enrolled' })),
       tutors: [{ id: SAMPLE_TUTOR.id, first_name: SAMPLE_TUTOR.first_name, last_name: SAMPLE_TUTOR.last_name, is_demo: true as const }],
       counts: { students: SAMPLE_STUDENTS.length, tutors: 1 },
-      plan_outline: { modules: SAMPLE_PLAN.length, topics: progress.total, objectives: SAMPLE_PLAN.reduce((sum, module) => sum + module.topics.length * 3, 0), covered: progress.covered },
+      ...(await planFields(account.id, course)),
       future_lessons: 0,
       has_taught_lessons: false,
       permissions: permissionsFor(account, course),
     }
   }
-  const [people, future, taught] = await Promise.all([
+  const [people, future, taught, plan] = await Promise.all([
     loadCoursePeople(account.id, [course.id]),
     futureLessonCount(account.id, course.id),
     hasTaughtLessons(account.id, course.id),
+    planFields(account.id, course),
   ])
   const students = people.students.get(course.id) || []
   const tutors = (people.tutors.get(course.id) || []).map(tutorOut)
@@ -189,7 +214,7 @@ async function courseDetail(c: any, course: CourseRow) {
     students,
     tutors,
     counts: { students: students.length, tutors: tutors.length },
-    plan_outline: null,
+    ...plan,
     future_lessons: future,
     has_taught_lessons: taught,
     permissions: permissionsFor(account, course),
@@ -276,6 +301,7 @@ courseHubRouter.get('/', staff, async (c) => {
     const page = Math.min(query.page, pageCount)
     const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
     const people = await loadCoursePeople(account.id, slice.map((row) => row.id))
+    const planStats = await loadPlanStats(account.id, slice.map((row) => row.id))
     const sample = await sampleFor(c).catch((error) => {
       console.error('[course-hub] sample lookup failed', { code: (error as any)?.code })
       return null
@@ -288,8 +314,8 @@ courseHubRouter.get('/', staff, async (c) => {
           tutors: (people.tutors.get(row.id) || []).map(tutorOut),
           students: students.slice(0, 4),
           student_count: students.length,
-          // Wired by the course plan work; lessons come with 4b.
-          plan: null,
+          ...planColumns(row, planStats.get(row.id)),
+          // Lessons come with 4b.
           next_lesson: null,
         }
       }),
