@@ -1,7 +1,7 @@
 import { Context, Next } from 'hono'
 import * as Sentry from '@sentry/node'
 import { supabase } from '../lib/supabase'
-import type { AccountContext, MembershipRole } from '../types'
+import type { AccountContext, MembershipRole, RequestView } from '../types'
 
 import { createJwtVerifier } from './jwt-verifier'
 
@@ -96,6 +96,7 @@ export const tenantMiddleware = async (c: Context, next: Next) => {
   const user = c.get('user')
   const allowedWithoutSchool = [
     'POST /auth/profile/init',
+    'POST /auth/invitation/accept',
     'POST /schools',
     'GET /auth/me',
     'PATCH /auth/me'
@@ -114,10 +115,39 @@ export const tenantMiddleware = async (c: Context, next: Next) => {
 }
 
 export const ACCOUNT_CONTEXT_HEADER = 'X-Kanvise-Account-Id'
+export const VIEW_HEADER = 'X-Kanvise-View'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function isMembershipRole(value: unknown): value is MembershipRole {
   return value === 'admin' || value === 'tutor' || value === 'learner'
+}
+
+export type ViewDecision = { ok: true; role: MembershipRole } | { ok: false; status: 400 | 403; code: string; error: string }
+
+/**
+ * Picks the role a request acts as (Switch role, 20 DM-01). With no requested
+ * view the person acts with their membership role. A requested view can only
+ * narrow: an admin may ask for the tutor view when can_teach is on, a tutor may
+ * ask for the tutor view, and nobody can ask for a view their membership does
+ * not hold. The client's choice is a hint that is checked here on every request.
+ */
+export function resolveRequestedView(
+  requested: string | undefined,
+  membershipRole: MembershipRole,
+  canTeach: boolean,
+): ViewDecision {
+  if (requested === undefined) return { ok: true, role: membershipRole }
+  const view = requested.trim().toLowerCase()
+  if (view !== 'admin' && view !== 'tutor') {
+    return { ok: false, status: 400, code: 'VIEW_INVALID', error: 'The requested view is not valid' }
+  }
+  const allowed = (view as RequestView) === 'admin'
+    ? membershipRole === 'admin'
+    : membershipRole === 'tutor' || (membershipRole === 'admin' && canTeach)
+  if (!allowed) {
+    return { ok: false, status: 403, code: 'VIEW_NOT_AVAILABLE', error: 'You do not have access to that view in this tutoring account' }
+  }
+  return { ok: true, role: view }
 }
 
 /**
@@ -197,7 +227,7 @@ export const resolveAccountContext = async (c: Context, next: Next, accountId: s
 
   const { data: membership, error: membershipError } = await supabase
     .from('account_memberships')
-    .select('id, school_id, role, status')
+    .select('id, school_id, role, status, can_teach')
     .eq('person_id', user.id)
     .eq('school_id', accountId)
     .eq('status', 'active')
@@ -224,10 +254,16 @@ export const resolveAccountContext = async (c: Context, next: Next, accountId: s
     return c.json({ error: 'This tutoring account is unavailable', code: 'ACCOUNT_ACCESS_DENIED' }, 403)
   }
 
+  const canTeach = membership.role === 'admin' && (membership as { can_teach?: boolean }).can_teach === true
+  const view = resolveRequestedView(c.req.header(VIEW_HEADER), membership.role, canTeach)
+  if (!view.ok) return c.json({ error: view.error, code: view.code }, view.status)
+
   const context: AccountContext = {
     id: account.id,
     membershipId: membership.id,
-    role: membership.role,
+    role: view.role,
+    membershipRole: membership.role,
+    canTeach,
   }
   c.set('account', context)
   c.set('tenant', { id: context.id })

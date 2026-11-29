@@ -205,4 +205,14 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   class_recap_ready: { push: 'student_push', email: 'always' },
   // NTF-305 Kavi's draft is ready: push follows CFG-N kavi_draft_ready switch; no email template.
   kavi_draft_ready: { push: 'kavi_draft_ready', email: 'kavi_draft_ready' },
+  // NTF-207: students switch Push and Email reminders in SA-10. The 24 hour one follows the same two switches.
+  lesson_reminder: { push: 'student_push', email: 'lesson_reminders' },
+  lesson_reminder_day: { push: 'student_push', email: 'lesson_reminders' },
+  // NTF-209: students' Push; never emailed.
+  lesson_started: { push: 'student_push', email: 'always' },
+  // NTF-210: a person sent it, so it always goes.
+  lesson_remind: { push: 'always', email: 'always' },
+  // NTF-211 and NTF-212 go to the tutor and follow their CFG-N rows.
+  student_waiting: { push: 'student_waiting', email: 'always' },
+  lesson_not_started: { push: 'lesson_not_started', email: 'lesson_not_started' },
 }

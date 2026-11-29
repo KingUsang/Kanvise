@@ -1,0 +1,45 @@
+/*
+ * Kanvise colours for the PlugNMeet room, dark theme only.
+ * Loaded through designCustomization.custom_css_url. It changes colours,
+ * backgrounds and the logo and nothing else: no sizes, positions, display
+ * rules or hidden controls. Indigo only, never orange.
+ * The selectors rely on PlugNMeet's class based dark mode (html.dark). They
+ * have not been checked against a live PlugNMeet client (see REVIEW.md).
+ */
+html.dark {
+  --kanvise-room-bg: #12102a;
+  --kanvise-room-surface: #1b1840;
+  --kanvise-room-surface-raised: #26225a;
+  --kanvise-room-border: #3a3580;
+  --kanvise-room-text: #ece9fb;
+  --kanvise-room-primary: #312783;
+  --kanvise-room-accent: #a9a2f0;
+}
+
+html.dark body,
+html.dark #plugNmeet-app {
+  background-color: var(--kanvise-room-bg);
+  color: var(--kanvise-room-text);
+}
+
+html.dark #plugNmeet-app header,
+html.dark #plugNmeet-app footer {
+  background-color: var(--kanvise-room-surface);
+  border-color: var(--kanvise-room-border);
+}
+
+html.dark #plugNmeet-app aside,
+html.dark #plugNmeet-app [role="dialog"] {
+  background-color: var(--kanvise-room-surface);
+  border-color: var(--kanvise-room-border);
+}
+
+html.dark #plugNmeet-app button.bg-primaryColor,
+html.dark #plugNmeet-app .bg-primaryColor {
+  background-color: var(--kanvise-room-primary);
+  color: #ffffff;
+}
+
+html.dark #plugNmeet-app a {
+  color: var(--kanvise-room-accent);
+}

@@ -5,7 +5,10 @@ import { jwtVerificationMiddleware, profileResolutionMiddleware, tenantMiddlewar
 import { ensureWelcomeEmail } from '../emails/ensure-welcome-email'
 import type { TablesUpdate } from '../lib/database.types'
 import { createHash } from 'node:crypto'
-import { accountInvitationStatus, consumeAccountInvitation, findAccountInvitation, invitationFailureResponse, invitationTokenHash } from '../lib/account-invitations'
+import { isTimezone } from '../lib/account-settings'
+import { normalizeInternationalPhone } from '../lib/school-profile'
+import { acceptAccountInvitationForPerson, accountInvitationStatus, consumeAccountInvitation, findAccountInvitation, invitationFailureResponse, invitationTokenHash } from '../lib/account-invitations'
+import { syncSignInHint } from '../lib/account-hint'
 
 export const authRouter = new Hono<{ Variables: Variables }>()
 
@@ -25,6 +28,16 @@ const profileEditSchema = z.object({
   first_name: profileNameSchema.min(1),
   last_name: profileNameSchema.min(1),
   bio: z.string().trim().max(2000),
+  // 12 CFG-P: what students see, the person's own timezone and WhatsApp number.
+  // An empty value clears the field.
+  display_name: z.string().trim().max(60).transform((value) => value || null),
+  timezone: z.string().trim().max(64).refine((value) => !value || isTimezone(value)).transform((value) => value || null),
+  whatsapp_number: z.string().trim().max(30).transform((value, ctx) => {
+    try { return normalizeInternationalPhone(value, 'whatsapp_number') } catch (error) {
+      ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'Invalid number' })
+      return z.NEVER
+    }
+  }),
 }).partial().strict()
 
 const invitationTokenBodySchema = z.object({ token: z.string().max(256) })
@@ -69,6 +82,66 @@ async function lookupInvitation(label: string, token: string): Promise<Invitatio
   }
 }
 
+/**
+ * The admin picked a timezone and courses when adding the tutor (19 TM-03).
+ * They apply once the tutor accepts. A failure here never blocks the sign-up.
+ * A person who already had a profile keeps their own timezone: only the
+ * course assignments for the inviting account are applied for them.
+ */
+async function applyInvitedTutorSetup(
+  invitation: { school_id: string; invited_by?: string | null; metadata?: unknown },
+  profile: { id: string },
+  options: { timezone: boolean } = { timezone: true },
+) {
+  const metadata = (invitation.metadata || {}) as { timezone?: unknown; course_ids?: unknown }
+  try {
+    if (options.timezone && typeof metadata.timezone === 'string' && metadata.timezone) {
+      await supabase.from('user_profiles').update({ timezone: metadata.timezone } as any).eq('id', profile.id)
+    }
+    const courseIds = Array.isArray(metadata.course_ids) ? metadata.course_ids.filter((id): id is string => typeof id === 'string').slice(0, 100) : []
+    if (courseIds.length) {
+      // Only running product courses can be taught: not the sample, an archived course or an older subject.
+      const { data: courses } = await supabase.from('courses').select('id')
+        .eq('school_id', invitation.school_id).eq('kind', 'course').eq('status', 'active').eq('is_sample', false).in('id', courseIds)
+      const rows = (courses || []).map((course) => ({
+        school_id: invitation.school_id, course_id: course.id, tutor_id: profile.id, assigned_by: invitation.invited_by,
+      }))
+      if (rows.length) await supabase.from('tutor_course_assignments').upsert(rows as any, { onConflict: 'tutor_id,course_id', ignoreDuplicates: true })
+    }
+  } catch (error) {
+    console.error('[auth/profile/init] Invited tutor setup failed', { message: error instanceof Error ? error.message : 'unknown' })
+  }
+}
+
+type PersonLookup = { ok: true; needsSignIn: boolean } | { ok: false }
+
+/**
+ * Whether the invited person must sign in to accept instead of setting a new
+ * password: a finished profile with a sign-in exists for this invitation's
+ * email (the profile is active and, for a student, the invitation was already
+ * accepted once). The answer only ever goes back for a valid, email-bound
+ * invitation token, which only the invited address receives, and only to choose
+ * controls on that person's own invitation page. No inviter-facing route
+ * returns it. The email match is case-insensitive and escapes `%`, `_` and `\`
+ * so the address matches literally.
+ */
+async function invitedPersonNeedsSignIn(email: string): Promise<PersonLookup> {
+  try {
+    const exact = email.trim().replace(/[\\%_]/g, (char) => `\\${char}`)
+    const { data, error } = await supabase.from('user_profiles')
+      .select('id, supabase_auth_id, is_active, role, onboarding_status')
+      .ilike('email', exact)
+      .limit(5)
+    if (error) throw error
+    const needsSignIn = (data || []).some((profile: any) =>
+      Boolean(profile.supabase_auth_id) && profile.is_active === true && (profile.role !== 'student' || profile.onboarding_status === 'active'))
+    return { ok: true, needsSignIn }
+  } catch (error) {
+    console.error('[auth/invitation] Sign-in lookup failed', { message: error instanceof Error ? error.message : 'unknown' })
+    return { ok: false }
+  }
+}
+
 const invitationStarts = new Map<string, { count: number; resetAt: number }>()
 
 // The legacy signed tutor invite (POST /auth/tutor-invite/preview and the
@@ -84,7 +157,10 @@ authRouter.post('/invitation/preview', async (c) => {
 
   const status = accountInvitationStatus(invitation)
   const school = Array.isArray(invitation.school) ? invitation.school[0] : invitation.school
+  const person = await invitedPersonNeedsSignIn(String(invitation.email))
+  if (!person.ok) return c.json(INVITATION_LOOKUP_UNAVAILABLE, 503)
   return c.json({ data: {
+    sign_in_required: person.needsSignIn,
     role: invitation.role,
     email: invitation.email,
     school_name: school?.name || 'your tutoring agency',
@@ -92,6 +168,21 @@ authRouter.post('/invitation/preview', async (c) => {
     expires_at: invitation.expires_at,
     metadata: invitation.metadata || {},
   } })
+})
+
+// A person declines an invitation by its link (19 TM-11). Final for that link.
+authRouter.post('/invitation/decline', async (c) => {
+  const parsedToken = invitationTokenBodySchema.safeParse(await c.req.json().catch(() => null))
+  const token = parsedToken.success ? parsedToken.data.token : ''
+  const lookup = await lookupInvitation('auth/invitation/decline', token)
+  if (!lookup.ok) return c.json(INVITATION_LOOKUP_UNAVAILABLE, 503)
+  if (!lookup.invitation) return c.json({ error: 'This invitation link is invalid', code: 'INVITATION_INVALID' }, 404)
+  const { data, error } = await (supabase as any).rpc('decline_account_invitation', { p_token_hash: invitationTokenHash(token) })
+  if (error) {
+    console.error('[auth/invitation/decline] Decline failed', { code: error.code })
+    return c.json(INVITATION_LOOKUP_UNAVAILABLE, 503)
+  }
+  return c.json({ data: { status: data } })
 })
 
 authRouter.post('/invitation/start', async (c) => {
@@ -115,6 +206,12 @@ authRouter.post('/invitation/start', async (c) => {
     await (supabase as any).from('account_invitations').update({ status: 'expired', updated_at: new Date().toISOString() }).eq('id', invitation.id).eq('status', 'pending')
     return c.json({ error: 'This invitation has expired', code: 'INVITATION_EXPIRED' }, 410)
   }
+
+  // Someone who must sign in accepts by signing in. A magic link would send
+  // them through the new-person form and replace their password.
+  const person = await invitedPersonNeedsSignIn(String(invitation.email))
+  if (!person.ok) return c.json(INVITATION_LOOKUP_UNAVAILABLE, 503)
+  if (person.needsSignIn) return c.json({ error: 'Sign in to accept this invitation.', code: 'INVITATION_SIGN_IN_REQUIRED' }, 409)
 
   const frontendUrl = process.env.FRONTEND_URL?.replace(/\/$/, '')
   if (!frontendUrl) return c.json({ error: 'Invitations are temporarily unavailable' }, 503)
@@ -197,6 +294,54 @@ authRouter.use('*', jwtVerificationMiddleware)
 authRouter.use('*', profileResolutionMiddleware)
 authRouter.use('*', tenantMiddleware)
 
+type AcceptedInvitation = Awaited<ReturnType<typeof acceptAccountInvitationForPerson>>
+
+/**
+ * Joins a signed-in person to the inviting account. `person` comes from the
+ * verified token and the profile it resolves to, never from a request body.
+ * `alreadyAccepted` is true for a replay of a link that was answered before:
+ * the join is a success that changes nothing, so the invited courses are not
+ * given back a second time.
+ */
+async function acceptForPerson(
+  label: string,
+  person: { id: string; supabase_auth_id: string },
+  token: string,
+  alreadyAccepted: boolean,
+): Promise<{ ok: true; accepted: AcceptedInvitation } | { ok: false; failure: ReturnType<typeof invitationFailureResponse> }> {
+  let accepted: AcceptedInvitation
+  try {
+    accepted = await acceptAccountInvitationForPerson(token, person.id)
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== 'InvitationRejectedError') {
+      console.error(`[${label}] Accept failed`, { message: (error as any)?.message || 'unknown' })
+    }
+    return { ok: false, failure: invitationFailureResponse(error) }
+  }
+  if (accepted.role === 'tutor' && !alreadyAccepted) {
+    await applyInvitedTutorSetup({ school_id: accepted.school_id, invited_by: accepted.invited_by, metadata: accepted.metadata }, person, { timezone: false })
+  }
+  await syncSignInHint(label, person.supabase_auth_id, accepted.school_id, { onlyIfEmpty: true })
+  return { ok: true, accepted }
+}
+
+// A person who already has a Kanvise sign-in accepts an invitation from
+// another account (19 TM-08, 21 AU-07). The person is the verified user: the
+// body carries only the link token. Answering the same link twice is a success.
+authRouter.post('/invitation/accept', async (c) => {
+  const parsedToken = invitationTokenBodySchema.safeParse(await c.req.json().catch(() => null))
+  const token = parsedToken.success ? parsedToken.data.token : ''
+  const lookup = await lookupInvitation('auth/invitation/accept', token)
+  if (!lookup.ok) return c.json(INVITATION_LOOKUP_UNAVAILABLE, 503)
+  const invitation = lookup.invitation
+  if (!invitation) return c.json({ error: 'This invitation link is invalid', code: 'INVITATION_INVALID' }, 404)
+  const user = c.get('user')
+  const result = await acceptForPerson('auth/invitation/accept', { id: user.id, supabase_auth_id: user.supabase_auth_id }, token, invitation.status === 'accepted')
+  if (!result.ok) return c.json(result.failure.body, result.failure.status)
+  const { accepted } = result
+  return c.json({ data: { status: 'accepted', role: accepted.role, school_id: accepted.school_id, school_name: accepted.school_name } })
+})
+
 authRouter.post('/profile/init', async (c) => {
   const parsedBody = profileInitSchema.safeParse(await c.req.json().catch(() => null))
   if (!parsedBody.success) return c.json({ error: 'Invalid registration details', code: 'VALIDATION_ERROR' }, 400)
@@ -220,7 +365,7 @@ authRouter.post('/profile/init', async (c) => {
   if (account_invitation_token) {
     accountInvitation = await findAccountInvitation(String(account_invitation_token)).catch(() => null)
     if (!accountInvitation) return c.json({ error: 'This invitation is invalid' }, 400)
-    if ((flow === 'student' || flow === 'tutor') && accountInvitation.role !== flow) return c.json({ error: 'This invitation does not match the requested account type' }, 400)
+    if (((flow === 'student' || flow === 'tutor') && accountInvitation.role !== flow) || (flow === 'team' && accountInvitation.role !== 'admin')) return c.json({ error: 'This invitation does not match the requested account type' }, 400)
     if (String(accountInvitation.email).toLowerCase() !== String(email).toLowerCase()) return c.json({ error: 'This invitation was sent to a different email address' }, 403)
     const replay = accountInvitation.status === 'accepted' && accountInvitation.supabase_auth_id === supabaseAuthId
     if (!replay && (accountInvitation.status !== 'pending' || new Date(accountInvitation.expires_at).getTime() <= Date.now())) return c.json({ error: 'This invitation is no longer active' }, 400)
@@ -230,6 +375,7 @@ authRouter.post('/profile/init', async (c) => {
   let studentIntent: any = null
   if (flow === 'centre' || flow === 'independent') role = 'admin'
   else if (flow === 'tutor') role = 'tutor'
+  else if (flow === 'team' && accountInvitation?.role === 'admin') role = 'admin'
   else if (flow === 'student' && accountInvitation?.role === 'student') role = 'student'
   else if (flow === 'student' && typeof student_registration_token === 'string') {
     const tokenHash = createHash('sha256').update(student_registration_token).digest('hex')
@@ -244,6 +390,9 @@ authRouter.post('/profile/init', async (c) => {
     role = 'student'
   } else return c.json({ error: 'A valid registration flow is required' }, 400)
 
+  // A team member joins an existing account (19 TM-08), unlike the flows
+  // above that create a new one for the admin.
+  const joinsAsTeamMember = role === 'admin' && accountInvitation?.role === 'admin'
   if (role === 'tutor' && (!accountInvitation || accountInvitation.role !== 'tutor')) {
     return c.json({ error: 'A tutor invitation from your tutoring agency is required', code: 'TUTOR_INVITATION_REQUIRED' }, 400)
   }
@@ -255,8 +404,34 @@ authRouter.post('/profile/init', async (c) => {
     .maybeSingle()
 
   if (existingProfile) {
+    // A finished person (not a student who has yet to accept) answering an
+    // invitation from another account joins it. Their profile, role and other
+    // accounts are not touched, so the one-account checks below do not apply.
+    // The self sign-up flows (centre, independent, student registration) still
+    // keep them: those belong to the sign-up redesign.
+    const completedPerson = existingProfile.role !== 'student' || existingProfile.onboarding_status === 'active'
+    if (accountInvitation && completedPerson && (flow === 'tutor' || flow === 'team' || flow === 'student')) {
+      const joined = await acceptForPerson(
+        'auth/profile/init',
+        { id: existingProfile.id, supabase_auth_id: supabaseAuthId },
+        String(account_invitation_token),
+        accountInvitation.status === 'accepted',
+      )
+      if (!joined.ok) return c.json(joined.failure.body, joined.failure.status)
+      return c.json({
+        profile: existingProfile,
+        created: false,
+        invitation: { status: 'accepted', role: joined.accepted.role, school_id: joined.accepted.school_id, school_name: joined.accepted.school_name },
+        welcome_email_sent: false,
+        welcome_email_id: null,
+        welcome_email_already_sent: false,
+      })
+    }
     const invitedSchoolId = accountInvitation?.school_id
     if (role === 'tutor' && (existingProfile.role !== 'tutor' || existingProfile.school_id !== invitedSchoolId)) {
+      return c.json({ error: 'This Kanvise account already belongs to a different tutoring agency' }, 409)
+    }
+    if (joinsAsTeamMember && (existingProfile.role !== 'admin' || existingProfile.school_id !== invitedSchoolId)) {
       return c.json({ error: 'This Kanvise account already belongs to a different tutoring agency' }, 409)
     }
     if (role !== 'tutor' && existingProfile.role !== role) {
@@ -305,7 +480,7 @@ authRouter.post('/profile/init', async (c) => {
     return c.json({ profile: rosterProfile, created: false, welcome_email_sent: welcome.sent, welcome_email_id: welcome.id, welcome_email_already_sent: welcome.alreadySent })
   }
 
-  const schoolId: string | null = role === 'tutor' ? accountInvitation.school_id : null
+  const schoolId: string | null = role === 'tutor' || joinsAsTeamMember ? accountInvitation.school_id : null
 
   // One transaction consumes the registration intent or tutor invitation,
   // allocates the Kanvise ID and inserts the profile. A failure at any step
@@ -363,6 +538,7 @@ authRouter.post('/profile/init', async (c) => {
   }
   const profile = registered.profile
   const kanviseUserId = profile.kanvise_user_id
+  if (accountInvitation?.role === 'tutor') await applyInvitedTutorSetup(accountInvitation, profile)
 
   // Keep editable presentation data in user_metadata. Authorisation claims
   // belong in app_metadata, which cannot be changed by the signed-in user.

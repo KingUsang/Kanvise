@@ -1,5 +1,7 @@
-import { AccountProfileSettings } from '@/components/dashboard/settings/account-profile-settings'
+import { Suspense } from 'react'
+import { SettingsClient } from '@/components/dashboard/settings/settings-client'
 
+/** My profile is the first section of Settings (12 CFG-P); the account menu still links here. */
 export default function ProfilePage() {
-  return <div className="animate-in fade-in duration-500"><AccountProfileSettings /></div>
+  return <Suspense><SettingsClient initialSection="profile" /></Suspense>
 }

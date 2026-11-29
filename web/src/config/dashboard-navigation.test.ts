@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canAccessDashboardPath,
+  isActiveNavHref,
   deniedReason,
   getBottomBarArea,
   getBottomBarTabs,
@@ -21,42 +22,44 @@ function groups(capabilities: DashboardCapabilities) {
 }
 
 // Screens from later build steps are hidden, not disabled (HANDOFF "Build order").
-const laterStepRoutes = ['/setup', '/lessons', '/team', '/recordings', '/profile', '/calendar', '/courses', '/students', '/homework', '/quizzes', '/resources', '/settings', '/tutors', '/dashboard/more']
+const laterStepRoutes = ['/setup', '/lessons', '/recordings', '/profile', '/calendar', '/courses', '/students', '/homework', '/quizzes', '/resources', '/settings', '/tutors', '/dashboard/more']
+// Old pages the owner took out of the sidebar in step 4b. They still open by URL.
+const retiredHrefs = ['/dashboard/timetable', '/dashboard/assignments', '/dashboard/mocks', '/dashboard/question-banks']
+const retiredLabels = ['Timetable', 'Homework', 'Quizzes', 'Question banks']
 
 describe('dashboard navigation groups (SH-02)', () => {
   it('gives an agency admin who teaches every group', () => {
     expect(groups(agencyAdminTutor)).toEqual([
-      [null, ['Dashboard', 'Calendar', 'Timetable', 'Courses']],
-      ['People', ['Students', 'Tutors']],
-      ['Work', ['Homework', 'Quizzes', 'Question banks']],
-      ['Library', ['Resources']],
+      [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
+      ['People', ['Students', 'Tutors', 'Team']],
+      ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
   })
 
-  it('leaves out groups with nothing visible for an admin who does not teach', () => {
+  it('gives an admin who does not teach the same groups', () => {
     expect(groups(agencyAdmin)).toEqual([
-      [null, ['Dashboard', 'Calendar', 'Timetable', 'Courses']],
-      ['People', ['Students', 'Tutors']],
-      ['Work', ['Quizzes', 'Question banks']],
+      [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
+      ['People', ['Students', 'Tutors', 'Team']],
+      ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
   })
 
-  it('keeps today\'s tutor access: no People or Account group for an agency tutor', () => {
+  it('gives an agency tutor the read-only Students list and Settings, which shows them only the PERSONAL group', () => {
     expect(groups(agencyTutor)).toEqual([
-      [null, ['Dashboard', 'Calendar', 'Courses']],
-      ['Work', ['Homework', 'Quizzes', 'Question banks']],
-      ['Library', ['Resources']],
+      [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
+      ['People', ['Students']],
+      ['Library', ['Recordings', 'Resources']],
+      ['Account', ['Settings']],
     ])
   })
 
   it('hides agency-only pages from independent tutors', () => {
     expect(groups(independentTutor)).toEqual([
-      [null, ['Dashboard', 'Calendar', 'Courses']],
+      [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
       ['People', ['Students']],
-      ['Work', ['Homework', 'Quizzes', 'Question banks']],
-      ['Library', ['Resources']],
+      ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
     expect(canAccessDashboardPath('/dashboard/tutors', independentTutor)).toBe(false)
@@ -78,7 +81,8 @@ describe('dashboard navigation groups (SH-02)', () => {
       for (const route of laterStepRoutes) expect(hrefs).not.toContain(route)
       expect(hrefs.every((href) => href === '/dashboard' || href.startsWith('/dashboard/'))).toBe(true)
       const labels = getDashboardNavItems(capabilities).map((item) => item.label)
-      for (const hidden of ['Setup', 'Lessons', 'Team', 'Recordings']) expect(labels).not.toContain(hidden)
+      // Recordings ships in step 5 (spec 17); Setup only shows while the checklist has rows.
+      expect(labels).not.toContain('Setup')
     }
   })
 
@@ -93,6 +97,39 @@ describe('dashboard navigation groups (SH-02)', () => {
     expect(canAccessDashboardPath('/dashboard/setup', agencyTutor)).toBe(false)
   })
 
+  it('points Courses at the new Courses page for every role that sees it, and keeps the old Classes page out of the sidebar', () => {
+    for (const capabilities of [agencyAdmin, agencyAdminTutor, agencyTutor, independentTutor]) {
+      const items = getDashboardNavItems(capabilities)
+      expect(items.find((item) => item.label === 'Courses')?.href).toBe('/dashboard/courses')
+      expect(items.map((item) => item.href)).not.toContain('/dashboard/classes')
+      expect(items.map((item) => item.label)).not.toContain('Classes')
+    }
+    // Courses is not one of the five phone tabs; it lives behind More.
+    for (const capabilities of [agencyAdmin, agencyTutor, independentTutor]) expect(getBottomBarTabs(capabilities).map((tab) => tab.href)).not.toContain('/dashboard/courses')
+    expect(getBottomBarArea('/dashboard/courses')).toBe('more')
+    expect(getBottomBarArea('/dashboard/courses/abc')).toBe('more')
+  })
+
+  it('highlights Courses on a course page, and titles the page on phones', () => {
+    expect(isActiveNavHref('/dashboard/courses/abc', '/dashboard/courses')).toBe(true)
+    expect(isActiveNavHref('/dashboard/students', '/dashboard/courses')).toBe(false)
+    expect(getDashboardPageTitle('/dashboard/courses')).toBe('Courses')
+    expect(getDashboardPageTitle('/dashboard/courses/abc')).toBe('Courses')
+  })
+
+  it('keeps the old Classes pages reachable by URL for staff, titled Classes', () => {
+    expect(canAccessDashboardPath('/dashboard/classes', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/classes/abc', agencyAdmin)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/classes', { isAdmin: false, isTutor: false })).toBe(false)
+    expect(getDashboardPageTitle('/dashboard/classes/abc')).toBe('Classes')
+  })
+
+  it('shows Courses to agency tutors and admins, and refuses people with no staff role', () => {
+    expect(canAccessDashboardPath('/dashboard/courses', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/courses/abc', agencyAdmin)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/courses', { isAdmin: false, isTutor: false })).toBe(false)
+  })
+
   it('uses the redesign words', () => {
     const labels = getDashboardNavItems(agencyAdminTutor).map((item) => item.label).join(' ')
     expect(labels).not.toMatch(/Learner|Class|Session|Assignment|Material/)
@@ -100,25 +137,36 @@ describe('dashboard navigation groups (SH-02)', () => {
 })
 
 describe('phone bottom bar (R-02)', () => {
-  it('shows Today, Calendar, Students and More to an agency admin', () => {
-    expect(getBottomBarTabs(agencyAdmin).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'Students', 'More'])
+  it('shows Today, Calendar, Lessons, Students and More to an agency admin', () => {
+    expect(getBottomBarTabs(agencyAdmin).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'Lessons', 'Students', 'More'])
   })
 
-  it('shows Today, Calendar and More to an agency tutor', () => {
-    expect(getBottomBarTabs(agencyTutor).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'More'])
+  it('shows the same five tabs to an agency tutor and an independent tutor (R-02)', () => {
+    expect(getBottomBarTabs(agencyTutor).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'Lessons', 'Students', 'More'])
+    expect(getBottomBarTabs(independentTutor).map((tab) => tab.label)).toEqual(['Today', 'Calendar', 'Lessons', 'Students', 'More'])
+    expect(getBottomBarTabs(agencyAdminTutor)).toHaveLength(5)
+    expect(getBottomBarTabs(agencyAdmin).find((tab) => tab.area === 'lessons')?.href).toBe('/dashboard/lessons')
   })
 
-  it('never shows Lessons, Setup, Team or Recordings', () => {
+  it('never shows Setup, Team or Recordings', () => {
     for (const capabilities of [agencyAdmin, agencyTutor, independentTutor]) {
       const labels = getBottomBarTabs(capabilities).map((tab) => tab.label)
-      for (const hidden of ['Lessons', 'Setup', 'Team', 'Recordings']) expect(labels).not.toContain(hidden)
+      for (const hidden of ['Setup', 'Team', 'Recordings']) expect(labels).not.toContain(hidden)
     }
+  })
+
+  it('has one tab per area, and the setup-required bar stays a single tab', () => {
+    const areas = getBottomBarTabs(agencyAdminTutor).map((tab) => tab.area)
+    expect(new Set(areas).size).toBe(areas.length)
+    expect(getBottomBarTabs(setupRequired)).toHaveLength(1)
   })
 
   it('maps pages to their tab, everything else to More', () => {
     expect(getBottomBarArea('/dashboard')).toBe('today')
     expect(getBottomBarArea('/dashboard/schedule/abc')).toBe('calendar')
     expect(getBottomBarArea('/dashboard/students')).toBe('students')
+    expect(getBottomBarArea('/dashboard/lessons')).toBe('lessons')
+    expect(getBottomBarArea('/dashboard/lessons/abc')).toBe('lessons')
     expect(getBottomBarArea('/dashboard/mocks')).toBe('more')
   })
 
@@ -126,6 +174,42 @@ describe('phone bottom bar (R-02)', () => {
     expect(getDashboardPageTitle('/dashboard')).toBe('Today')
     expect(getDashboardPageTitle('/dashboard/assignments/1/submissions')).toBe('Homework')
     expect(getDashboardPageTitle('/dashboard/question-banks')).toBe('Question banks')
+  })
+})
+
+describe('old pages taken out of the sidebar (step 4b)', () => {
+  it('shows no Timetable, Homework, Quizzes or Question banks item, in the sidebar, the bottom bar or the search types', () => {
+    for (const capabilities of [agencyAdmin, agencyAdminTutor, agencyTutor, independentTutor]) {
+      const items = getDashboardNavItems(capabilities)
+      for (const label of retiredLabels) expect(items.map((item) => item.label)).not.toContain(label)
+      for (const href of retiredHrefs) {
+        expect(items.map((item) => item.href)).not.toContain(href)
+        expect(getBottomBarTabs(capabilities).map((tab) => tab.href)).not.toContain(href)
+      }
+      expect(groups(capabilities).map(([label]) => label)).not.toContain('Work')
+    }
+  })
+
+  it('still opens them by URL with today\'s access rules and phone titles', () => {
+    expect(canAccessDashboardPath('/dashboard/mocks', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/assignments/1/submissions', agencyAdminTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/assignments', agencyAdmin)).toBe(false)
+    expect(canAccessDashboardPath('/dashboard/timetable', agencyAdmin)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/timetable', independentTutor)).toBe(false)
+    expect(getDashboardPageTitle('/dashboard/mocks/abc')).toBe('Quizzes')
+    expect(getDashboardPageTitle('/dashboard/timetable')).toBe('Timetable')
+  })
+
+  it('keeps Calendar pointing at the page that exists, and adds Lessons to every staff role', () => {
+    for (const capabilities of [agencyAdmin, agencyAdminTutor, agencyTutor, independentTutor]) {
+      const items = getDashboardNavItems(capabilities)
+      expect(items.find((item) => item.label === 'Calendar')?.href).toBe('/dashboard/schedule')
+      expect(items.find((item) => item.label === 'Lessons')?.href).toBe('/dashboard/lessons')
+    }
+    expect(getDashboardPageTitle('/dashboard/lessons/abc')).toBe('Lessons')
+    expect(canAccessDashboardPath('/dashboard/lessons', { isAdmin: false, isTutor: false })).toBe(false)
+    expect(canAccessDashboardPath('/dashboard/lessons/abc', agencyTutor)).toBe(true)
+    expect(isActiveNavHref('/dashboard/lessons/abc', '/dashboard/lessons')).toBe(true)
   })
 })
 
@@ -138,7 +222,9 @@ describe('route access keeps today\'s rules', () => {
 
   it('refuses admin pages to tutors and names the reason', () => {
     expect(canAccessDashboardPath('/dashboard/tutors', agencyTutor)).toBe(false)
-    expect(canAccessDashboardPath('/dashboard/students', agencyTutor)).toBe(false)
+    expect(canAccessDashboardPath('/dashboard/students', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/students/abc', agencyTutor)).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/students', { isAdmin: false, isTutor: false })).toBe(false)
     expect(deniedReason('/dashboard/tutors', agencyTutor)).toBe('admin')
     expect(deniedReason('/dashboard/tutors', independentTutor)).toBe('unavailable')
     expect(deniedReason('/dashboard/assignments', agencyAdmin)).toBe('unavailable')

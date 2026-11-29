@@ -21,7 +21,7 @@ Where the redesign differs from the standard, the change is listed in
 | Region | Desktop (≥ 1024px) | Tablet (768–1023px) | Phone (< 768px) |
 |---|---|---|---|
 | Sidebar | Fixed, 264px, full height, always visible | Collapsed to a 64px icon rail; expands over the page on tap, click or keyboard (SH-02 item 6) | Replaced by the bottom bar (SH-16) |
-| Top bar | None. The page header sits at the top of the content area | None | 56px bar: page title, search icon, avatar |
+| Top bar | None. The page header sits at the top of the content area | None | 56px bar: Kanvise logo and name at the left, search icon, avatar |
 | Content | Max width 1200px, 40px gutters | 16px gutters | 16px gutters |
 
 - **Gutters:** the shell owns the page gutters, 16px on narrow screens (below
@@ -119,12 +119,16 @@ text label. Setup sits above Dashboard while it is unfinished.
 Every page uses the same header:
 
 1. **Title**, 24px on phones and 30px on desktop, in the foreground colour
-   (standard 07 page title). One `h1` per page.
+   (standard 07 page title), medium weight (not bold). One `h1` per page.
 2. **One line under it** that explains the page in plain words, for example
    "A course pairs a student with a tutor over time." Never decorative.
 3. **One primary action** on the right, in indigo, for example **New course**.
    Secondary actions are outline buttons to its left. Anything else goes in a
    **⋯** menu.
+4. **A thin divider line** under the header (1px, the outline colour, across
+   the content width, 16px below the last header line). Pages with underline
+   tabs use the tab underline instead. Owner approved this change, after seeing
+   the line under Bobbin's page headers.
 
 Detail pages (a course, a lesson, a student) add:
 - the course colour swatch (SH-15) or the person's avatar before the title;
@@ -506,8 +510,11 @@ Spec 16 wins on phone behaviour; this is the shell's part of it.
 - **Bottom bar:** **Today** (the dashboard), **Calendar**, **Lessons**,
   **Students**, **More**. **More** opens the full sidebar as a sheet, with the
   same groups and icons as desktop. There is no hamburger menu.
-- On the dashboard, the phone top bar's title reads **Today**, the same word
-  as the tab. The desktop sidebar item keeps Bobbin's word, **Dashboard**.
+- The phone top bar shows the Kanvise logo and the word **Kanvise** at the top
+  left, on every page, in the staff app and the student app. It does not show
+  the page name: the page's `h1` and the browser tab title carry it. The
+  desktop sidebar item keeps Bobbin's word, **Dashboard**; the tab is **Today**.
+  Owner approved this change.
 - The More sheet shows, top to bottom: the account card (and switcher), the
   setup card while unfinished, every navigation group from SH-02 item 4, and
   the user card with the account menu and help menu. Its focus and Escape

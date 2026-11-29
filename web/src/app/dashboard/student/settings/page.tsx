@@ -1,5 +1,6 @@
-import { StudentSettingsClient } from '@/components/student/student-settings-client'
+import { redirect } from 'next/navigation'
 
-export default async function StudentSettingsPage() {
-  return <StudentSettingsClient />
+// Settings became Me (09 SA-10). Old links and bookmarks land there.
+export default function StudentSettingsPage() {
+  redirect('/dashboard/student/me')
 }

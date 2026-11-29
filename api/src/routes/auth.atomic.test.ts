@@ -284,12 +284,14 @@ describe('POST /auth/invitation/start (DEV-AUTH-006)', () => {
   it('records the provider result for the invitation and roster profile in one call', async () => {
     mocks.generateLink.mockResolvedValue(link)
     mocks.rpc.mockResolvedValue({ data: { recorded: true }, error: null })
+    mocks.from.mockReturnValue(chain({ data: [], error: null }))
 
     const response = await start('b')
 
     expect(response.status).toBe(200)
     expect(mocks.rpc).toHaveBeenCalledWith('record_invitation_start', { p_invitation_id: 'inv-start', p_supabase_auth_id: 'auth-new' })
-    expect(mocks.from).not.toHaveBeenCalled()
+    // The only table read is the check for an existing sign-in; every write goes through the one rpc.
+    expect(mocks.from.mock.calls.map((call) => call[0])).toEqual(['user_profiles'])
   })
 
   it('does not hand out the link when the start could not be recorded', async () => {

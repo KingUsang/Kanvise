@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { toast as sonnerToast } from 'sonner'
-import { getDashboardPageTitle } from '@/config/dashboard-navigation'
 import { AlertDialog } from '@/components/ui/dialog'
 import { SkipLink } from '@/components/ui/live-region'
 import { OfflineBanner, type OfflineBannerMode } from '@/components/ui/offline-banner'
@@ -220,6 +219,9 @@ export function ShellFrame({
   const switchAccount = (account: ShellAccount) => {
     void actions.switchAccount(account)
   }
+  const roleSwitch = shellData.roles && actions.switchRole
+    ? { ...shellData.roles, onSwitch: (view: 'admin' | 'tutor') => void actions.switchRole?.(view) }
+    : undefined
 
   const chrome = useMemo<ShellChrome>(() => ({ capabilities: shellData.capabilities, hideBottomBar }), [shellData.capabilities, hideBottomBar])
 
@@ -232,13 +234,15 @@ export function ShellFrame({
     initialOverlay,
     searchSlot,
     onSwitchAccount: switchAccount,
+    onCreateAccount: actions.createAccount,
+    roleSwitch,
     onOpenWhatsNew: openWhatsNew,
     onOpenFeedback: openFeedback,
     onSignOut: () => void requestSignOut(),
   }
 
   const phoneMenuItems = [
-    ...accountMenuItems({ onSignOut: () => void requestSignOut(), signingOut }),
+    ...accountMenuItems({ onSignOut: () => void requestSignOut(), signingOut, roles: roleSwitch }),
     { type: 'separator' as const },
     ...helpMenuItems({ unread, helpUrl: links.helpUrl, onWhatsNew: openWhatsNew, onFeedback: openFeedback }),
   ]
@@ -261,7 +265,6 @@ export function ShellFrame({
         />
         <div className={`md:ml-dashboard-rail ${collapsed ? 'lg:ml-dashboard-rail' : 'lg:ml-dashboard-sidebar'}`}>
           <PhoneTopBar
-            title={getDashboardPageTitle(pathname)}
             person={shellData.person}
             unread={unread}
             items={phoneMenuItems}

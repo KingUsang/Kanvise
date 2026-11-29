@@ -1,0 +1,66 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { StudentNotificationsView } from './student-notifications-view'
+
+const api = vi.hoisted(() => ({ fetch: vi.fn(), read: vi.fn() }))
+vi.mock('@/lib/student-app-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/student-app-api')>()),
+  fetchStudentNotifications: api.fetch,
+  markStudentNotificationsRead: api.read,
+}))
+
+import { StudentNotifications } from './student-notifications'
+
+const now = new Date('2026-12-02T12:00:00Z')
+const items = [
+  { id: 'a', type: 'class_cancelled', title: 'Your lesson on Mon was cancelled.', body: 'Physics', is_read: false, created_at: '2026-12-02T09:02:00Z' },
+  { id: 'b', type: 'mock_published', title: 'New quiz: Simultaneous equations check.', body: '', is_read: true, created_at: '2026-12-01T09:00:00Z' },
+]
+
+describe('StudentNotificationsView (SA-09)', () => {
+  it('lists the events newest first with when they happened and no links', () => {
+    render(<StudentNotificationsView items={items} now={now} />)
+    expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Your lesson on Mon was cancelled.')
+    expect(rows[0]).toHaveAttribute('data-unread', 'true')
+    expect(rows[1]).toHaveTextContent('Yesterday')
+    expect(rows[1]).not.toHaveAttribute('data-unread')
+    expect(screen.queryAllByRole('link')).toHaveLength(0)
+  })
+
+  it('has an empty state, a loading state and a failed state with Try again', () => {
+    const { rerender } = render(<StudentNotificationsView items={[]} />)
+    expect(screen.getByText('Nothing new yet.')).toBeInTheDocument()
+    rerender(<StudentNotificationsView items={[]} loading />)
+    expect(screen.getByRole('status', { name: 'Loading notifications' })).toBeInTheDocument()
+    const retry = vi.fn()
+    rerender(<StudentNotificationsView items={[]} error onRetry={retry} />)
+    expect(screen.getByText("We couldn't load your notifications.")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+})
+
+describe('StudentNotifications', () => {
+  beforeEach(() => { vi.clearAllMocks(); api.read.mockResolvedValue(undefined) })
+
+  function mount() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(<QueryClientProvider client={client}><StudentNotifications /></QueryClientProvider>)
+  }
+
+  it('marks the list as read once when there is something new', async () => {
+    api.fetch.mockResolvedValue({ items, unread_count: 1 })
+    mount()
+    expect(await screen.findByText('Your lesson on Mon was cancelled.')).toBeInTheDocument()
+    await waitFor(() => expect(api.read).toHaveBeenCalledTimes(1))
+  })
+
+  it('does not mark anything when nothing is new', async () => {
+    api.fetch.mockResolvedValue({ items: [], unread_count: 0 })
+    mount()
+    expect(await screen.findByText('Nothing new yet.')).toBeInTheDocument()
+    expect(api.read).not.toHaveBeenCalled()
+  })
+})

@@ -18,10 +18,14 @@ export type MenuItem =
       icon?: ReactNode
       /** Small trailing detail such as a "New" badge. */
       detail?: ReactNode
+      /** Why the item is disabled, as a second line of text under the label (SH-12). */
+      reason?: ReactNode
       tone?: 'default' | 'danger' | 'subtle'
       disabled?: boolean
     }
   | { type: 'separator' }
+  /** A small-caps group label such as SWITCH ROLE. Not focusable. */
+  | { type: 'heading'; label: string }
 
 const placementClasses = {
   'bottom-end': 'right-0 top-full mt-1',
@@ -166,10 +170,16 @@ export function Menu({
           {header ? <div className="border-b border-dashboard-outline px-3 pb-2 pt-1.5">{header}</div> : null}
           {items.map((item, index) => {
             if (item.type === 'separator') return <div key={`sep-${index}`} role="separator" className="my-1 h-px bg-dashboard-outline" />
+            if (item.type === 'heading') return <p key={`heading-${item.label}`} role="presentation" className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-dashboard-muted">{item.label}</p>
             const content = (
               <>
                 {item.icon ? <span aria-hidden="true" className="inline-flex size-5 shrink-0 items-center justify-center text-dashboard-muted">{item.icon}</span> : null}
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {item.reason ? (
+                  <span className="min-w-0 flex-1 py-1.5">
+                    <span className="block truncate">{item.label}</span>
+                    <span className="block whitespace-normal text-dashboard-secondary font-normal text-dashboard-muted">{item.reason}</span>
+                  </span>
+                ) : <span className="min-w-0 flex-1 truncate">{item.label}</span>}
                 {item.detail ? <span className="shrink-0">{item.detail}</span> : null}
                 {item.external ? <ExternalLink aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" /> : null}
               </>

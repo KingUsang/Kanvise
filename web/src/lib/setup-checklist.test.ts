@@ -1,24 +1,74 @@
 import { describe, expect, it } from 'vitest'
 import { buildSetupChecklist, SETUP_SHIPPED_STEP, type SetupFacts } from './setup-checklist'
 
-const none: SetupFacts = { students: 0, courses: 0, lessons: 0, tutors: 0 }
+const none: SetupFacts = { students: 0, courses: 0, coursePlans: 0, lessons: 0, tutors: 0 }
 const build = (overrides: Partial<Parameters<typeof buildSetupChecklist>[0]> = {}) =>
   buildSetupChecklist({ accountType: 'independent', facts: none, skippedSteps: [], ...overrides })
 
 describe('setup checklist', () => {
-  it('shows no rows yet, because every row opens a screen from a later build step', () => {
-    expect(SETUP_SHIPPED_STEP).toBe(2)
+  it('shows only the rows whose screens have shipped, and none before step 3', () => {
+    expect(SETUP_SHIPPED_STEP).toBe(4.5)
     for (const accountType of ['independent', 'centre'] as const) {
-      const checklist = build({ accountType })
+      const checklist = build({ accountType, shippedStep: 2 })
       expect(checklist.rows).toEqual([])
       expect(checklist.total).toBe(0)
       expect(checklist.allDone).toBe(false)
     }
   })
 
-  it('shows Add your students and Add a tutor once step 3 ships', () => {
+  it('shows Add your students, and for an agency Add a tutor first, with the real step', () => {
     expect(build({ shippedStep: 3 }).rows.map((row) => row.id)).toEqual(['add_students'])
     expect(build({ accountType: 'centre', shippedStep: 3 }).rows.map((row) => row.id)).toEqual(['add_tutor', 'add_students'])
+    expect(build({ shippedStep: 3 }).label).toBe('0/1 completed')
+    expect(build({ accountType: 'centre', shippedStep: 3 }).label).toBe('0/2 completed')
+  })
+
+  it('shows Schedule your first lesson now that lessons ship, and keeps Check your classroom hidden until step 5', () => {
+    expect(build().rows.map((row) => row.id)).toEqual(['add_students', 'create_course', 'course_plan', 'schedule_lesson'])
+    expect(build({ accountType: 'centre' }).rows.map((row) => row.id)).toEqual(['add_tutor', 'add_students', 'create_course', 'course_plan', 'schedule_lesson'])
+    expect(build().label).toBe('0/4 completed')
+    expect(build({ accountType: 'centre' }).label).toBe('0/5 completed')
+    const lesson = build({ shippedStep: 5 }).rows.find((row) => row.id === 'schedule_lesson')
+    expect(lesson?.ships).toBe(SETUP_SHIPPED_STEP)
+    expect(build().rows.some((row) => row.id === 'check_classroom')).toBe(false)
+  })
+
+  it('opens the New lesson wizard from Schedule lesson, disabled with a reason until a course exists', () => {
+    for (const accountType of ['independent', 'centre'] as const) {
+      const row = build({ accountType }).rows.find((item) => item.id === 'schedule_lesson')
+      expect(row).toMatchObject({ href: '/dashboard/lessons?new=1', button: 'Schedule lesson', disabledReason: 'Create a course first.' })
+      const ready = build({ accountType, facts: { ...none, courses: 1 } }).rows.find((item) => item.id === 'schedule_lesson')
+      expect(ready?.disabledReason).toBeNull()
+    }
+  })
+
+  it('opens the New course wizard from Create course and the Courses page from Build plan, with the reason in text until a course exists', () => {
+    const rows = build({ facts: { ...none, students: 1 } }).rows
+    expect(rows.find((row) => row.id === 'create_course')).toMatchObject({ href: '/dashboard/courses?new=1', button: 'Create course', disabledReason: null })
+    expect(rows.find((row) => row.id === 'course_plan')).toMatchObject({ href: '/dashboard/courses', button: 'Build plan', disabledReason: 'Create a course first.' })
+    for (const accountType of ['independent', 'centre'] as const) {
+      for (const row of build({ accountType, shippedStep: 5 }).rows) expect(row.href, `${accountType} ${row.id}`).not.toContain('/dashboard/classes')
+    }
+  })
+
+  it('ticks Create a course for a real course and Build the course plan for a real plan, never for the sample', () => {
+    // The API counts only real courses and plans (the sample course is left out), so zero means untouched.
+    expect(build({ facts: { ...none, courses: 0, coursePlans: 0 } }).rows.filter((row) => row.state === 'done')).toEqual([])
+    const withCourse = build({ facts: { ...none, courses: 1 } }).rows
+    expect(withCourse.find((row) => row.id === 'create_course')?.state).toBe('done')
+    expect(withCourse.find((row) => row.id === 'course_plan')?.state).toBe('todo')
+    const withPlan = build({ facts: { ...none, courses: 1, coursePlans: 1 } }).rows
+    expect(withPlan.find((row) => row.id === 'course_plan')?.state).toBe('done')
+    // A plan count the API has not reported yet leaves the row unticked.
+    expect(build({ facts: { ...none, courses: 1, coursePlans: null } }).rows.find((row) => row.id === 'course_plan')?.state).toBe('todo')
+  })
+
+  it('says Add me as a tutor, never I teach too, and offers it beside Add tutor (19 TM-10)', () => {
+    const [tutor] = build({ accountType: 'centre' }).rows
+    expect(tutor.button).toBe('Add tutor')
+    expect(tutor.secondary).toEqual({ label: 'Add me as a tutor', href: '/dashboard/tutors?add=me' })
+    expect(tutor.reason).not.toMatch(/I teach too/i)
+    expect(tutor.href).toBe('/dashboard/tutors?add=tutor')
   })
 
   it('counts n of the rows shown, not of five', () => {
@@ -55,5 +105,10 @@ describe('setup checklist', () => {
   it('leaves a row unticked when its count could not be read', () => {
     const checklist = build({ shippedStep: 3, facts: { ...none, students: null } })
     expect(checklist.rows[0].state).toBe('todo')
+  })
+
+  it('does not mention join links before the classroom ships (step 5)', () => {
+    const checklist = build({ shippedStep: 5, facts: none })
+    for (const row of checklist.rows) expect(`${row.title} ${row.reason} ${row.button}`).not.toMatch(/join/i)
   })
 })

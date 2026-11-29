@@ -48,7 +48,7 @@ follow 01 SH-15.
 | Planned, Starting soon, Not held | Planned | Rescheduled to a future time (LP-03) |
 | Planned, Starting soon | Cancelled | Cancelled (LP-04) |
 | Starting soon | Not held | The scheduled end passes without a start |
-| Not held | Live | **Start anyway**, until midnight of that day in the lesson's timezone. Starting extends every student's join link (LP-05) |
+| Not held | Live | **Start anyway**, at any time later. Starting extends every student's join link (LP-05) |
 | Not held | Cancelled | **Mark as cancelled** (nobody is told unless the tutor chooses to) |
 | Live | Awaiting summary | **End lesson**, or the automatic end after everyone leaves |
 | Awaiting summary | Live | **Restart this lesson**, within 60 minutes of an automatic end and before a summary is started (00 section 14e, 07 CR-06) |
@@ -311,7 +311,7 @@ part of a series).
 - **Live:** the chip pulses green, the button reads **Rejoin classroom**, and
   the activity timeline updates as people join and leave.
 - **Not held:** a grey banner: **This lesson didn't take place. It was due at
-  4:00 PM and wasn't started.** with **Reschedule**, **Start anyway** (same day
+  4:00 PM and wasn't started.** with **Reschedule**, **Start anyway** (at any
   only) and **Mark as cancelled**. Choosing **Mark as cancelled** offers **Let
   students know** (unticked).
 - **Awaiting summary:** a banner at the top of the main column: **This lesson

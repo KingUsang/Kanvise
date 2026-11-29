@@ -4,6 +4,10 @@ import {
   notifyAssignmentDeadline,
   notifyClassRecapPublished,
   notifyLiveClassReminder,
+  notifyLessonNotStarted,
+  notifyLessonReminder,
+  notifyLessonStarted,
+  notifyStudentWaiting,
   notifyMockFullyGraded,
   notifyMockPublished,
   notifySubmissionGraded,
@@ -69,6 +73,21 @@ describe('route notification triggers', () => {
     }))
   })
 
+  it('words the cancellation notice as a lesson, not a class (I7)', async () => {
+    const deliver = vi.fn(async () => ({ ...result, event: 'class_cancelled' as const }))
+    await notifyClassCancelled({ id: 'class-1', schoolId: 'school-1', schoolName: 'K School', courseId: 'course-1', title: 'Revision', scheduledAt: '2026-07-21T10:00:00Z' }, deliver as any)
+    const request = (deliver.mock.calls as any)[0][0]
+    expect(request.title).toBe('Lesson cancelled')
+    expect(request.body).toBe('Revision on 2026-07-21T10:00:00Z has been cancelled.')
+    expect(JSON.stringify([request.title, request.body, request.push.body])).not.toMatch(/class/i)
+  })
+
+  it('tells only the lesson\'s own students when it has them (step 4b lessons)', async () => {
+    const deliver = vi.fn(async () => ({ ...result, event: 'class_cancelled' as const }))
+    await notifyClassCancelled({ id: 'class-1', schoolId: 'school-1', schoolName: 'K School', courseId: 'course-1', title: 'Revision', scheduledAt: '2026-07-21T10:00:00Z', studentIds: ['s-1', 's-2'] }, deliver as any)
+    expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ event: 'class_cancelled', recipients: { recipientIds: ['s-1', 's-2'] } }))
+  })
+
   it('routes the recap through the shared orchestrator with its own push link and no email (DEV-NTF-003)', async () => {
     const deliver = vi.fn(async () => result)
     await notifyClassRecapPublished({ id: 'class-1', schoolId: 'school-1', courseId: 'course-1', title: 'Physics' }, deliver as any)
@@ -87,5 +106,46 @@ describe('route notification triggers', () => {
     expect(graded.submissionUrl).toBe('https://kanvise.test/dashboard/student/assignments')
     expect(mock.resultsUrl).toBe('https://kanvise.test/dashboard/student/mocks/result/att1')
     expect(deadline.assignmentUrl).toBe('https://kanvise.test/dashboard/student/assignments')
+  })
+})
+
+describe('lesson alerts (07 CR-11, 18 NTF-207 to NTF-212)', () => {
+  const deliver = vi.fn(async () => result as any)
+  beforeEach(() => deliver.mockClear())
+
+  it('student reminder: the 30 minute wording, to the students on the lesson', async () => {
+    await notifyLessonReminder({ id: 'l1', schoolId: 's1', studentIds: ['a', 'b'], tutorFirstName: 'Michael', title: 'Quadratics', courseName: 'Algebra', startsAt: '2026-12-01T15:00:00Z', time: '4:00 PM', day: false, joinUrlFor: (id) => `https://x/${id}` }, deliver as any)
+    const request = (deliver.mock.calls[0] as any[])[0]
+    expect(request).toMatchObject({ event: 'lesson_reminder', recipients: { recipientIds: ['a', 'b'] }, title: 'Lesson at 4:00 PM', body: 'Your lesson starts in 30 minutes.' })
+    expect(request.push.body).toBe('Your lesson with Michael starts at 4:00 PM.')
+    expect(request.emailInput({ id: 'b', firstName: 'Bo' }).joinUrl).toBe('https://x/b')
+  })
+
+  it('student reminder: the 24 hour one is its own event', async () => {
+    await notifyLessonReminder({ id: 'l1', schoolId: 's1', studentIds: ['a'], tutorFirstName: 'Michael', title: 'Q', courseName: 'A', startsAt: 'x', time: '4:00 PM', day: true, joinUrlFor: () => '' }, deliver as any)
+    expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ event: 'lesson_reminder_day', body: 'Your lesson with Michael is tomorrow at 4:00 PM.' }))
+  })
+
+  it('lesson started: "Michael has started your lesson. Join now."', async () => {
+    await notifyLessonStarted({ id: 'l1', schoolId: 's1', studentIds: ['a'], tutorFirstName: 'Michael' }, deliver as any)
+    const request = (deliver.mock.calls[0] as any[])[0]
+    expect(request).toMatchObject({ event: 'lesson_started', title: 'Your lesson has started', body: 'Michael has started your lesson. Join now.' })
+    expect(request.emailInput).toBeUndefined()
+  })
+
+  it('a student is waiting: goes to the tutor only', async () => {
+    await notifyStudentWaiting({ id: 'l1', schoolId: 's1', tutorId: 't1', studentFirstName: 'Casey', time: '4:00 PM' }, deliver as any)
+    expect(deliver).toHaveBeenCalledWith(expect.objectContaining({
+      event: 'student_waiting', recipients: { staffIds: ['t1'] }, title: 'Casey is waiting', body: 'Casey is waiting for your 4:00 PM lesson.',
+    }))
+  })
+
+  it('not started on time: names who is waiting, or says students can join once the tutor starts', async () => {
+    await notifyLessonNotStarted({ id: 'l1', schoolId: 's1', tutorId: 't1', time: '4:00 PM', waitingFirstNames: ['Casey'] }, deliver as any)
+    await notifyLessonNotStarted({ id: 'l1', schoolId: 's1', tutorId: 't1', time: '4:00 PM', waitingFirstNames: [] }, deliver as any)
+    const [first, second] = deliver.mock.calls.map((call: any[]) => call[0])
+    expect(first).toMatchObject({ event: 'lesson_not_started', title: "Your 4:00 PM lesson hasn't started", recipients: { staffIds: ['t1'] } })
+    expect(first.push.body).toBe('Casey is waiting.')
+    expect(second.push.body).toBe('Students can join once you start.')
   })
 })

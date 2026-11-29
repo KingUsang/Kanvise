@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QueryErrorState, QueryFailure } from "@/components/common/query-error-state";
 import {
   DashboardHomeSkeleton,
@@ -9,9 +9,16 @@ import {
 } from "@/components/dashboard/home/dashboard-home-view";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { getApiUrl } from "@/config/api";
+import { useActiveAccountId } from "@/lib/account-preference";
 import { createClient } from "@/lib/supabase/client";
+import { toast } from "@/lib/toast";
+import { lessonQueryKeys, setLessonTopic } from "@/lib/lessons-api";
+import { useOnline } from "@/lib/offline/use-online";
 import { dashboardQueryKeys, useDashboardSession } from "@/lib/dashboard-session";
 import type { DashboardOverview } from "@/lib/dashboard-overview";
+import { courseQueryKeys, deleteSampleCourse } from "@/lib/courses-api";
+import { onboardingQueryKeys } from "@/lib/onboarding-api";
+import { useHasRealCourse, useSampleCourse } from "@/lib/use-sample-course";
 
 function browserTimezone() {
   try {
@@ -23,7 +30,16 @@ function browserTimezone() {
 
 export function DashboardHomeClient() {
   const sessionQuery = useDashboardSession();
+  const activeAccountId = useActiveAccountId();
   const supabase = createClient();
+  const queryClient = useQueryClient();
+  // The sample course banner is for admins in the admin view. Agency tutors never get a sample.
+  const adminView = Boolean(sessionQuery.data?.capabilities.isAdmin && sessionQuery.data.view.active === "admin");
+  const sampleQuery = useSampleCourse(adminView);
+  const realCourse = useHasRealCourse(adminView && Boolean(sampleQuery.sample));
+  const sampleLoading = adminView && (sampleQuery.loading || (Boolean(sampleQuery.sample) && realCourse.loading));
+  const showSample = Boolean(sampleQuery.sample) && realCourse.hasCourse === false;
+  const online = useOnline();
   const [weekOffset, setWeekOffset] = useState(0);
   const [mineOnly, setMineOnly] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -55,12 +71,15 @@ export function DashboardHomeClient() {
   if (sessionQuery.isError || (overviewQuery.isError && !overviewQuery.data)) {
     const retry = sessionQuery.isError ? sessionQuery : overviewQuery;
     return (
-      <QueryErrorState
-        error={retry.error}
-        fallback="We could not load your dashboard."
-        retrying={retry.isFetching}
-        onRetry={() => void retry.refetch()}
-      />
+      <>
+        <h1 className="sr-only">Today</h1>
+        <QueryErrorState
+          error={retry.error}
+          fallback="We could not load your dashboard."
+          retrying={retry.isFetching}
+          onRetry={() => void retry.refetch()}
+        />
+      </>
     );
   }
   if (!sessionQuery.data || !overviewQuery.data) return <DashboardHomeSkeleton />;
@@ -71,10 +90,42 @@ export function DashboardHomeClient() {
       <DashboardHomeView
         overview={overviewQuery.data}
         firstName={sessionQuery.data.user.first_name}
+        agencyName={sessionQuery.data.account.name ?? ""}
+        welcomeKey={`${sessionQuery.data.user.id}:${activeAccountId ?? ""}`}
         now={now}
         mineOnly={mineOnly}
         onMineOnlyChange={setMineOnly}
         onWeekChange={setWeekOffset}
+        sampleCourse={showSample ? sampleQuery.sample : null}
+        sampleLoading={sampleLoading}
+        online={online}
+        onUseSuggestion={async (suggestion) => {
+          try {
+            await setLessonTopic(suggestion.lesson_id, { plan_topic_id: suggestion.topic.id });
+          } catch {
+            toast.info("We couldn't set the topic. Try again.");
+            throw new Error("topic_failed");
+          }
+          void queryClient.invalidateQueries({ queryKey: lessonQueryKeys.all(activeAccountId) });
+          void queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.summary });
+          toast.undo({
+            text: `Topic set to ${suggestion.topic.title}.`,
+            onUndo: () => {
+              void setLessonTopic(suggestion.lesson_id, { plan_topic_id: null })
+                .catch(() => toast.info("We couldn't undo that. Open the lesson to change the topic."))
+                .finally(() => {
+                  void queryClient.invalidateQueries({ queryKey: lessonQueryKeys.all(activeAccountId) });
+                  void queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.summary });
+                });
+            },
+          });
+        }}
+        onDeleteSample={async () => {
+          await deleteSampleCourse();
+          toast.success("Sample data deleted.");
+          void queryClient.invalidateQueries({ queryKey: courseQueryKeys.all(activeAccountId) });
+          void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup });
+        }}
       />
     </div>
   );

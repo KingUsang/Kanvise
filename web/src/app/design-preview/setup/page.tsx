@@ -13,11 +13,11 @@ function one(value: string | string[] | undefined) {
 
 /**
  * Dev-only preview of /dashboard/setup (02 SET-01 to SET-03) with sample data.
- * A 404 unless NEXT_PUBLIC_ENABLE_DESIGN_PREVIEW=1. The preview raises the
- * shipped step so every row shows; the real SETUP_SHIPPED_STEP is not changed.
+ * A 404 unless NEXT_PUBLIC_ENABLE_DESIGN_PREVIEW=1. The preview shows the
+ * rows the real SETUP_SHIPPED_STEP shows.
  *
  * Query: role=independent|admin, state=fresh|some|done|skipped, banner=1
- * (the "We used the default settings" notice), loading=1 (the loading state).
+ * (the "We used the default settings" notice), loading=1 (the loading state), sample=1 (Explore the sample course card).
  */
 export default async function SetupPreviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (process.env.NEXT_PUBLIC_ENABLE_DESIGN_PREVIEW !== '1') notFound()
@@ -29,6 +29,7 @@ export default async function SetupPreviewPage({ searchParams }: { searchParams:
       state={state === 'some' || state === 'done' || state === 'skipped' ? state : 'fresh'}
       banner={one(params.banner) === '1'}
       loading={one(params.loading) === '1'}
+      sample={one(params.sample) === '1'}
     />
   )
 }

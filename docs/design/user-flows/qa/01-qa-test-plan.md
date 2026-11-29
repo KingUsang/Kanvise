@@ -176,7 +176,7 @@ Real audio and video are checked manually. Automated runs use fake media devices
 | TC-CLS-003 | Tutor not started | Student waits | Waiting for tutor, tutor gets NTF-211 | P1 | E2E |
 | TC-CLS-004 | Running late | 10 minutes pass | Student card says late, tutor push and email (NTF-212) | P1 | API |
 | TC-CLS-005 | Auto-end and restart | Everyone leaves | Ends after N minutes, restart within 60 minutes, one attendance record | P0 | E2E, API |
-| TC-CLS-006 | Not held | Scheduled end, never started | Not held, tutor notified (D-09), Start anyway until midnight | P0 | API |
+| TC-CLS-006 | Not held | Scheduled end, never started | Not held, tutor notified (D-09), Start anyway at any time | P0 | API |
 | TC-CLS-007 | Not held actions | Reschedule, Mark as cancelled | Planned, or Cancelled with "Let students know" unticked | P1 | E2E |
 | TC-CLS-008 | Second device | Open link on a second device | "Join here instead", first device told, tutor notified | P1 | E2E |
 | TC-CLS-009 | Admin joins | Admin opens a lesson they do not teach | "Join as an admin?", Lead preselected, attendance not counted as tutor | P0 | E2E |

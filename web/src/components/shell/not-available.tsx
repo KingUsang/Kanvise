@@ -23,7 +23,7 @@ export function NotAvailable({ reason = 'unavailable', independent }: {
       <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-full bg-dashboard-surface-subtle text-dashboard-muted">
         <Icon className="size-6" />
       </span>
-      <h1 className="mt-5 text-dashboard-page-title font-bold text-dashboard-foreground">
+      <h1 className="mt-5 text-dashboard-page-title font-medium text-dashboard-foreground">
         {reason === 'admin' ? 'This page is for admins' : "We can't show this page"}
       </h1>
       <p className="mt-2 text-dashboard-small leading-6 text-dashboard-muted">

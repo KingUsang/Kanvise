@@ -84,6 +84,7 @@ The spec checker (`history/check.py`) passes.
 | OQ-17 | How does a signed-in person create a second account? | **Answered 28 Nov (D-34):** a **Create another account** item in the account switcher; signing up again with another email stays possible |
 | OQ-18 | Search: agency tutors get no Students group in the build, but the spec says they find their own students. Which is right? | The spec: tutors should find their students. Ask the builders for a small change |
 | OQ-19 | Search leaves out cancelled lessons. Keep that? | Keep, and show them under the Lessons list's Cancelled tab |
+| OQ-20 | Student contact details (name, phone, timezone as each tutor knows them) could be stored per account instead of one shared profile. That would remove the need to lock a joined student's details in the tutor's Edit dialog (06 STU-07). The cost: a new per-account record, a migration copying existing data, the roster API and screens reading from it, and a decision on what the student's Me page (09 SA-10) edits | Revisit if students with several tutors become common. Until then the details stay on one shared profile, locked for tutors once the student has joined, and the student keeps them on their Me page |
 
 ## Contradictions found in the specs
 

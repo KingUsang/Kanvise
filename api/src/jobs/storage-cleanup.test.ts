@@ -36,8 +36,9 @@ describe('storage cleanup jobs', () => {
   })
 
   it('sweeps expired upload intents and unattached question media', async () => {
-    const rpc = vi.fn(async (name: string) => ({ data: name === 'sweep_upload_intents' ? 3 : name === 'sweep_orphan_question_media' ? 2 : 1, error: null }))
-    await expect(runUploadOrphanSweep({ rpc } as any)).resolves.toEqual({ expiredIntents: 3, orphanQuestionMedia: 2, unregisteredIntents: 1 })
+    const rpc = vi.fn(async (name: string) => ({ data: name === 'sweep_upload_intents' ? 3 : name === 'sweep_orphan_question_media' ? 2 : name === 'purge_deleted_resources' ? 4 : 1, error: null }))
+    await expect(runUploadOrphanSweep({ rpc } as any)).resolves.toEqual({ expiredIntents: 3, orphanQuestionMedia: 2, unregisteredIntents: 1, purgedResources: 4 })
+    expect(rpc).toHaveBeenCalledWith('purge_deleted_resources', { p_limit: 100 })
     expect(rpc).toHaveBeenCalledWith('sweep_unregistered_upload_intents', { p_limit: 100 })
     expect(rpc).toHaveBeenCalledWith('sweep_upload_intents', { p_limit: 200 })
     expect(rpc).toHaveBeenCalledWith('sweep_orphan_question_media', { p_limit: 100 })

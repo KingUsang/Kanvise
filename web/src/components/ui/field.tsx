@@ -1,6 +1,6 @@
 import { useId, type ReactElement, cloneElement } from 'react'
 
-export const fieldControlClassName = 'w-full rounded-dashboard-control border border-dashboard-outline bg-transparent px-3 py-2 text-base outline-none focus:border-dashboard-primary sm:text-sm'
+export const fieldControlClassName = 'min-h-11 w-full rounded-dashboard-control border border-dashboard-outline bg-transparent px-3 py-2 text-base outline-none focus:border-dashboard-primary sm:text-sm'
 
 /** Label + control + hint/error, wired with ids so assistive tech reads them together. */
 export function Field({ label, hint, error, children }: {

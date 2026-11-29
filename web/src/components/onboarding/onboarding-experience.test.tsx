@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const replace = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: vi.fn() }) }))
 const saveOnboarding = vi.fn()
+const createAnotherAccount = vi.fn()
 vi.mock('@/lib/onboarding-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/onboarding-api')>()),
   saveOnboarding: (payload: Record<string, unknown>) => saveOnboarding(payload),
+  createAnotherAccount: (payload: Record<string, unknown>) => createAnotherAccount(payload),
 }))
 
 import { OnboardingExperience } from './onboarding-experience'
@@ -52,7 +54,7 @@ describe('OnboardingExperience with plain text (reduced motion)', () => {
     click("Let's go")
     expect(screen.getByText('Do you teach on your own or with a team?')).toBeTruthy()
     click('On my own')
-    expect(screen.getByText("Okay. I'll leave out the team features for now.")).toBeTruthy()
+    expect(screen.getByText("Okay. I'll leave out the team features.")).toBeTruthy()
     click('Children and teens')
     click('Small groups')
     fireEvent.click(screen.getByRole('button', { name: 'Mathematics' }))
@@ -198,5 +200,69 @@ describe('OnboardingExperience with motion', () => {
     expect(document.querySelector('p[aria-live="polite"] .sr-only')).toBeNull()
     act(() => { vi.advanceTimersByTime(1100) })
     expect(document.querySelector('p[aria-live="polite"] .sr-only')?.textContent).toBe("Hi Michael, I'm Kavi.")
+  })
+})
+
+
+describe('ONB-02 account type line (D-33)', () => {
+  beforeEach(() => { vi.clearAllMocks(); setMotion({ reduced: true }) })
+  afterEach(cleanup)
+
+  it('says the choice cannot be changed later, under the chips', () => {
+    mount()
+    click("Let's go")
+    expect(screen.getByText("You can't change this later. If you start an agency, create a separate account for it.")).toBeTruthy()
+    click('On my own')
+    expect(screen.queryByText(/You can't change this later/)).toBeNull()
+  })
+})
+
+describe('Create another account (ONB-12)', () => {
+  const assign = vi.fn()
+  const original = window.location
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setMotion({ reduced: true })
+    createAnotherAccount.mockResolvedValue({ id: '22222222-2222-4222-8222-222222222222', name: 'Bright Path Tutors' })
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, assign } })
+  })
+  afterEach(() => {
+    cleanup()
+    Object.defineProperty(window, 'location', { configurable: true, value: original })
+  })
+
+  function mountAnother() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><OnboardingExperience firstName="Michael" another /></QueryClientProvider>)
+  }
+
+  it('opens at ONB-02 without the hello and has a Cancel link back to the current account', () => {
+    mountAnother()
+    expect(screen.queryByText("Hi Michael, I'm Kavi.")).toBeNull()
+    expect(screen.getByText('Do you teach on your own or with a team?')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/dashboard')
+  })
+
+  it('creates the account with the answers, makes it the active one and opens its setup', async () => {
+    mountAnother()
+    click('With a team')
+    click('Adults')
+    click('One-to-one')
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    click('Not yet')
+    fireEvent.change(screen.getByLabelText('Agency name'), { target: { value: 'Bright Path Tutors' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/dashboard/setup'))
+    expect(createAnotherAccount).toHaveBeenCalledWith(expect.objectContaining({ teaching_mode: 'team', agency_name: 'Bright Path Tutors' }))
+    expect(saveOnboarding).not.toHaveBeenCalled()
+    expect(document.cookie).toContain('kanvise_account=22222222-2222-4222-8222-222222222222')
+    expect(window.sessionStorage.getItem('kanvise:account-switched:v1')).toBe('Bright Path Tutors')
+  })
+
+  it('creates nothing until the last answer: Skip setup applies the defaults', async () => {
+    mountAnother()
+    expect(createAnotherAccount).not.toHaveBeenCalled()
+    click('Skip setup')
+    await waitFor(() => expect(createAnotherAccount).toHaveBeenCalledWith({ use_defaults: true }))
   })
 })

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   rpc: vi.fn(),
   user: { id: 'admin-1', school_id: 'legacy-school', role: 'admin' } as any,
-  account: { id: 'account-1', membershipId: 'membership-1', role: 'admin' } as any,
+  account: { id: 'account-1', membershipId: 'membership-1', role: 'admin', membershipRole: 'admin', canTeach: false } as any,
 }))
 
 vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc } }))
@@ -64,7 +64,7 @@ describe('dashboard account policy', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.user = { id: 'admin-1', school_id: 'legacy-school', role: 'admin' }
-    mocks.account = { id: 'account-1', membershipId: 'membership-1', role: 'admin' }
+    mocks.account = { id: 'account-1', membershipId: 'membership-1', role: 'admin', membershipRole: 'admin', canTeach: false }
   })
 
   it('requires a selected active account for account-backed capabilities', async () => {
@@ -114,6 +114,9 @@ describe('dashboard account policy', () => {
         profile_id: 'admin-1',
         is_admin: true,
         is_tutor: true,
+        can_teach: false,
+        active_view: 'admin',
+        available_views: ['admin'],
         organisation_type: 'centre',
         account_name: 'Science Students Academy',
         account_logo_url: 'https://cdn.example.com/logo.png',
@@ -122,6 +125,44 @@ describe('dashboard account policy', () => {
     })
     expect(schoolQuery.select).toHaveBeenCalledWith('account_type, name, logo_url')
     expect(profileQuery.eq).toHaveBeenCalledWith('id', 'admin-1')
+  })
+
+  function mockCapabilityTables() {
+    mocks.from.mockImplementation((table: string) => {
+      if (table === 'tutor_course_assignments') return query({ data: null, error: null })
+      if (table === 'schools') return query({ data: { account_type: 'independent', name: 'Solo', logo_url: null }, error: null })
+      if (table === 'user_profiles') return query({ data: null, error: null })
+      throw new Error(`Unexpected table ${table}`)
+    })
+  }
+
+  it('reports can_teach and both views for an admin who teaches', async () => {
+    mocks.account = { id: 'account-1', membershipId: 'membership-1', role: 'admin', membershipRole: 'admin', canTeach: true }
+    mockCapabilityTables()
+
+    const response = await dashboardRouter.request('/capabilities')
+
+    expect(await response.json()).toMatchObject({ data: { is_admin: true, can_teach: true, active_view: 'admin', available_views: ['admin', 'tutor'] } })
+  })
+
+  it('reports the tutor view as the active view and no admin capability after Switch role', async () => {
+    mocks.user = { id: 'admin-1', school_id: 'legacy-school', role: 'tutor' }
+    mocks.account = { id: 'account-1', membershipId: 'membership-1', role: 'tutor', membershipRole: 'admin', canTeach: true }
+    mockCapabilityTables()
+
+    const response = await dashboardRouter.request('/capabilities')
+
+    expect(await response.json()).toMatchObject({ data: { is_admin: false, is_tutor: true, can_teach: true, active_view: 'tutor', available_views: ['admin', 'tutor'] } })
+  })
+
+  it('offers a tutor only the tutor view', async () => {
+    mocks.user = { id: 'tutor-1', school_id: 'legacy-school', role: 'tutor' }
+    mocks.account = { id: 'account-1', membershipId: 'membership-2', role: 'tutor', membershipRole: 'tutor', canTeach: false }
+    mockCapabilityTables()
+
+    const response = await dashboardRouter.request('/capabilities')
+
+    expect(await response.json()).toMatchObject({ data: { is_admin: false, can_teach: false, active_view: 'tutor', available_views: ['tutor'] } })
   })
 
   it('still answers when the profile photo cannot be read', async () => {
@@ -252,5 +293,49 @@ describe('dashboard /stats data_status', () => {
     expect(new Date(body.data.reporting.today_end).getTime() - new Date(body.data.reporting.today_start).getTime()).toBe(24 * 3600_000 - 1)
     const fallback = await (await dashboardRouter.request('/stats?tz=nope')).json() as any
     expect(fallback.data.reporting.timezone).toBe('Africa/Lagos')
+  })
+})
+
+function anyQuery(result: any, onEq?: (column: unknown) => void) {
+  const b: any = new Proxy({}, {
+    get: (_t, prop) => {
+      if (prop === 'then') return (resolve: (v: any) => void) => Promise.resolve(result).then(resolve)
+      if (prop === 'maybeSingle' || prop === 'single') return async () => result
+      if (prop === 'eq') return (column: unknown) => { onEq?.(column); return b }
+      return () => b
+    },
+  })
+  return b
+}
+
+describe('GET /student account and time zone (I22, I23)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.user = { id: 'student-1', school_id: 'legacy-school', role: 'student' }
+    mocks.account = { id: 'account-2', membershipId: 'membership-2', role: 'learner', membershipRole: 'learner', canTeach: false }
+  })
+
+  it('returns the selected account id and the time zone saved in the profile', async () => {
+    mocks.from.mockImplementation((table: string) => anyQuery(
+      table === 'user_profiles' ? { data: { first_name: 'Casey', last_name: 'Davis', timezone: 'Asia/Tokyo' }, error: null }
+        : table === 'schools' ? { data: { name: 'Okoro Tutoring' }, error: null }
+          : { data: [], error: null, count: 0 }))
+    const response = await dashboardRouter.request('/student')
+    expect(response.status).toBe(200)
+    const body = await response.json() as any
+    expect(body.data.timezone).toBe('Asia/Tokyo')
+    expect(body.data.school).toEqual({ id: 'account-2', name: 'Okoro Tutoring' })
+  })
+
+  it('reads the profile by person, so a second account still finds the name and zone', async () => {
+    const profileFilters: string[] = []
+    mocks.from.mockImplementation((table: string) => {
+      return anyQuery(table === 'user_profiles' ? { data: { first_name: 'Casey', last_name: 'Davis', timezone: null }, error: null } : table === 'schools' ? { data: { name: 'X' }, error: null } : { data: [], error: null, count: 0 },
+        table === 'user_profiles' ? (column) => profileFilters.push(String(column)) : undefined)
+    })
+    const body = await (await dashboardRouter.request('/student')).json() as any
+    expect(profileFilters).toEqual(['id'])
+    expect(body.data.student.first_name).toBe('Casey')
+    expect(body.data.timezone).toBeNull()
   })
 })

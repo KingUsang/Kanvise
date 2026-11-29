@@ -36,8 +36,9 @@ Home ─┬─ Lessons (SA-04) → lesson (SA-05) → classroom (spec 07)
   homework and what Michael says after each lesson." Button **Accept invitation**.
 - The link opens **Set your password** with the student's name and email
   already filled in: **Password** (8+ characters, a show/hide eye), **Create
-  account**. A line: **Already use Kanvise? Sign in instead.** for students
-  invited by a second tutor.
+  account**. There is no sign-in line here: a student who must sign in to
+  accept sees **Sign in to accept** on the invitation page instead (21 AU-07),
+  and nothing says whether they have used Kanvise before.
 - On success: a one-screen welcome, typed in line by line as in onboarding (a
   fixed script, not an AI call): **Hi Casey, I'm Kavi. This is where your
   lessons with Michael live.** with **Let's go**, then Home.
@@ -240,8 +241,12 @@ default, is the matrix in 18 NTF-01. This section is the student's view.
 
 ## SA-10 · Me
 
-- Profile: photo, name, email, **Timezone** (with current local time). Line:
-  **Lesson times are shown in this timezone.**
+- Profile: photo, name, email, **Phone** (optional, with the line **Your tutor
+  can use it to message you on WhatsApp.**), **Timezone** (with current local
+  time). Line: **Lesson times are shown in this timezone.** The student keeps
+  name, phone and timezone here. Tutors see these details but can't change them
+  once the student has joined (06 STU-07). The email is changed in the
+  student's own sign-in settings.
 - **Password:** change it.
 - **Notifications:** push on/off; email reminders on/off.
 - **Your tutors:** each tutor or agency the student belongs to, for students

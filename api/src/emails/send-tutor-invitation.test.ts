@@ -33,6 +33,18 @@ describe('sendTutorInvitation', () => {
     expect(sent?.text).toContain(input.inviteUrl)
   })
 
+  it('words a team member invitation for running the agency, not teaching', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test')
+    vi.stubEnv('EMAIL_FROM', 'Kanvise <noreply@kanvise.com>')
+    vi.stubEnv('FRONTEND_URL', 'https://kanvise.com')
+    let sent: Parameters<EmailTransport['send']>[0] | undefined
+    const transport: EmailTransport = { async send(payload) { sent = payload; return { data: { id: 'email_2' }, error: null } } }
+    await sendTutorInvitation({ ...input, role: 'admin' }, transport)
+    expect(sent?.subject).toBe('You’re invited to help run Bright Minds Academy')
+    expect(sent?.text).toContain('manage the agency')
+    expect(sent?.text).not.toContain('teaching tools')
+  })
+
   it('turns provider failures into an actionable error', async () => {
     vi.stubEnv('RESEND_API_KEY', 're_test')
     vi.stubEnv('EMAIL_FROM', 'Kanvise <noreply@kanvise.com>')

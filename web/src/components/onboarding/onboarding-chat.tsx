@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import {
+  ACCOUNT_TYPE_LINE,
   AGENCY_ASK,
   choiceQuestions,
   GREETING_LINES,
@@ -57,8 +58,10 @@ function Exchange({ id, answers }: { id: QuestionId; answers: OnboardingAnswers 
   )
 }
 
-export function OnboardingChat({ firstName, saving, saveError, onSubmit, onRetry, onUseDefaults, onUseForm }: {
+export function OnboardingChat({ firstName, skipHello = false, saving, saveError, onSubmit, onRetry, onUseDefaults, onUseForm }: {
   firstName: string
+  /** Create another account (ONB-12) opens at the first question, without the hello. */
+  skipHello?: boolean
   /** The last button reads Saving… and cannot be pressed twice (ONB-08). */
   saving: boolean
   saveError: boolean
@@ -69,7 +72,7 @@ export function OnboardingChat({ firstName, saving, saveError, onSubmit, onRetry
   /** ONB-11 */
   onUseForm: () => void
 }) {
-  const [state, dispatch] = useReducer(onboardingReducer, initialOnboardingState)
+  const [state, dispatch] = useReducer(onboardingReducer, skipHello ? { ...initialOnboardingState, step: 'teaching_mode' as const } : initialOnboardingState)
   const [agency, setAgency] = useState('')
   const [agencyError, setAgencyError] = useState<string | null>(null)
   const [subjects, setSubjects] = useState<string[]>([])
@@ -147,6 +150,7 @@ export function OnboardingChat({ firstName, saving, saveError, onSubmit, onRetry
               })}
             </ul>
           )}
+          {current === 'teaching_mode' ? <p className="text-sm text-dashboard-muted">{ACCOUNT_TYPE_LINE}</p> : null}
           <button type="button" onClick={() => dispatch({ type: 'skip-question' })} className="inline-flex min-h-11 items-center text-sm text-dashboard-muted underline underline-offset-2 hover:text-dashboard-foreground">
             Skip this question
           </button>

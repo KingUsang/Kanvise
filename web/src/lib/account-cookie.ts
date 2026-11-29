@@ -15,6 +15,47 @@ export const ACCOUNT_CONTEXT_HEADER = 'X-Kanvise-Account-Id'
 export const ACCOUNT_COOKIE_NAME = 'kanvise_account'
 export const ACCOUNT_COOKIE_MAX_AGE_SECONDS = 180 * 24 * 60 * 60
 
+/**
+ * Second first-party cookie: which app the selected account opens, `student`
+ * for the student app or `staff` for /dashboard. A person can be a student in
+ * one tutoring account and a tutor in another, so the single sign-in role claim
+ * cannot decide this. Like kanvise_account it is a redirect hint only: the API
+ * and page code enforce access from the membership, never from this value.
+ */
+export const ACCOUNT_APP_COOKIE_NAME = 'kanvise_account_app'
+
+export type AccountApp = 'student' | 'staff'
+
+export function parseAccountApp(value: unknown): AccountApp | null {
+  return value === 'student' || value === 'staff' ? value : null
+}
+
+/** The app a membership role opens. `learner` is the membership word for a student. */
+export function appForMembershipRole(role: string | null | undefined): AccountApp {
+  return role === 'learner' || role === 'student' ? 'student' : 'staff'
+}
+
+/** Where the selected account's app starts. */
+export function appHome(app: AccountApp) {
+  return app === 'student' ? '/dashboard/student' : '/dashboard'
+}
+
+/** True when `pathname` belongs to the student app. */
+export function isStudentAppPath(pathname: string) {
+  return pathname === '/dashboard/student' || pathname.startsWith('/dashboard/student/')
+}
+
+/**
+ * The role that decides the app. The hint wins when present; without it the
+ * sign-in claim decides, as before. A staff hint for a person whose claim is
+ * `student` means a tutor-level role (the real role comes from the membership).
+ */
+export function appRole<R extends string>(claimRole: R, hint: AccountApp | null): R | 'tutor' | 'student' {
+  if (hint === 'student') return 'student'
+  if (hint === 'staff') return claimRole === 'student' ? 'tutor' : claimRole
+  return claimRole
+}
+
 /** API code returned when a person with several active memberships sends no account. */
 export const ACCOUNT_SELECTION_REQUIRED = 'ACCOUNT_SELECTION_REQUIRED'
 /** API code returned when the named account is not one of the caller's active memberships. */

@@ -6,14 +6,19 @@ const mocks = vi.hoisted(() => ({
   user: { id: 'person-1', school_id: 'legacy', role: 'admin' } as any,
   account: { id: 'account-1', membershipId: 'm-1', role: 'admin' } as any,
   failUpdate: false,
+  eqCalls: [] as Array<{ table: string; column: string; value: unknown }>,
+  rpcCalls: [] as Array<{ name: string; args: any }>,
+  rpcResult: { data: 1, error: null } as { data: any; error: any },
 }))
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
+    rpc: async (name: string, args: any) => { mocks.rpcCalls.push({ name, args }); return mocks.rpcResult },
     from: (table: string) => {
       const builder: any = {}
-      for (const op of ['select', 'eq', 'order', 'limit']) builder[op] = vi.fn(() => builder)
-      for (const op of ['upsert', 'update']) {
+      for (const op of ['select', 'order', 'limit', 'neq', 'not']) builder[op] = vi.fn(() => builder)
+      builder.eq = vi.fn((column: string, value: unknown) => { mocks.eqCalls.push({ table, column, value }); return builder })
+      for (const op of ['upsert', 'update', 'insert']) {
         builder[op] = vi.fn((payload: any) => {
           mocks.writes.push({ table, op, payload })
           if (op === 'update') builder.isUpdate = true
@@ -22,6 +27,7 @@ vi.mock('../lib/supabase', () => ({
       }
       const result = () => (builder.isUpdate && mocks.failUpdate ? { data: null, error: { code: 'XX000' } } : mocks.tables[table]) ?? { data: null, error: null, count: 0 }
       builder.maybeSingle = async () => result()
+      builder.single = builder.maybeSingle
       builder.then = (resolve: (value: any) => void) => Promise.resolve(result()).then(resolve)
       return builder
     },
@@ -52,6 +58,9 @@ function setup(opts: { role?: 'admin' | 'tutor'; owner?: boolean; accountType?: 
   mocks.account = { id: 'account-1', membershipId: 'm-1', role }
   mocks.writes.length = 0
   mocks.failUpdate = false
+  mocks.eqCalls.length = 0
+  mocks.rpcCalls.length = 0
+  mocks.rpcResult = { data: 1, error: null }
   mocks.tables = {
     account_memberships: { data: { person_id: opts.owner === false ? 'person-0' : 'person-1' }, error: null, count: 2 },
     account_onboarding_answers: { data: opts.saved ?? null, error: null },
@@ -92,6 +101,27 @@ describe('onboarding routes', () => {
     const upsert = mocks.writes.find((w) => w.op === 'upsert')!
     expect(upsert.payload).toMatchObject({ school_id: 'account-1', audience: 'adults', subjects: ['Coding'], used_defaults: false, answered_by: 'person-1' })
     expect(mocks.writes.some((w) => w.table === 'schools')).toBe(false)
+  })
+
+  it('creates the sample course when the owner has no students yet (ONB-06)', async () => {
+    const res = await onboardingRouter.request('/', json({ teaching_mode: 'solo', audience: 'adults', class_format: 'both', has_students: false }))
+    expect(res.status).toBe(200)
+    const insert = mocks.writes.find((w) => w.table === 'courses' && w.op === 'insert')
+    expect(insert?.payload).toMatchObject({ school_id: 'account-1', kind: 'course', is_sample: true, name: 'Algebra 1 Small Group', created_by: 'person-1' })
+  })
+
+  it('does not create the sample course for an owner who has students', async () => {
+    await onboardingRouter.request('/', json({ teaching_mode: 'solo', audience: 'adults', class_format: 'both', has_students: true }))
+    expect(mocks.writes.some((w) => w.table === 'courses')).toBe(false)
+  })
+
+  it('still saves the answers when the sample course cannot be created', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.tables.courses = { data: null, error: { code: 'XX000' } }
+    const res = await onboardingRouter.request('/', json({ teaching_mode: 'solo', audience: 'adults', class_format: 'both', has_students: false }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).data).toMatchObject({ saved: true })
+    expect(mocks.writes.some((w) => w.table === 'account_onboarding_answers' && w.op === 'upsert')).toBe(true)
   })
 
   it('saves a team and renames the agency', async () => {
@@ -141,7 +171,39 @@ describe('onboarding routes', () => {
     setup({ saved: answers({ skipped_steps: ['course_plan'] }) })
     const body = (await (await onboardingRouter.request('/setup')).json()).data
     expect(body).toMatchObject({ eligible: true, account_type: 'independent', skipped_steps: ['course_plan'] })
-    expect(body.facts).toEqual({ students: 2, courses: 1, lessons: 0, tutors: 2 })
+    // The mock answers every membership count with 2: tutors plus admins who teach.
+    expect(body.facts).toEqual({ students: 2, courses: 1, course_plans: 1, lessons: 0, tutors: 4 })
+  })
+
+  it('counts courses with an Active plan that has a topic, for this account, through the database count', async () => {
+    mocks.rpcResult = { data: 3, error: null }
+    setup({ saved: answers() })
+    mocks.rpcResult = { data: 3, error: null }
+    const body = (await (await onboardingRouter.request('/setup')).json()).data
+    expect(body.facts.course_plans).toBe(3)
+    expect(mocks.rpcCalls).toEqual([{ name: 'count_courses_with_active_plan', args: { p_school_id: 'account-1' } }])
+  })
+
+  it('leaves the plan fact empty (the row stays unticked) when the count cannot be read', async () => {
+    setup({ saved: answers() })
+    mocks.rpcResult = { data: null, error: { code: 'XX000' } }
+    const body = (await (await onboardingRouter.request('/setup')).json()).data
+    expect(body.facts.course_plans).toBeNull()
+    expect(body.facts.courses).toBe(1)
+  })
+
+  it('counts only the courses the owner made: not the sample and not the older subjects', async () => {
+    setup({ saved: answers() })
+    await onboardingRouter.request('/setup')
+    expect(mocks.eqCalls).toContainEqual({ table: 'courses', column: 'kind', value: 'course' })
+    expect(mocks.eqCalls).toContainEqual({ table: 'courses', column: 'is_sample', value: false })
+  })
+
+  it('counts an admin who added themselves as a tutor, so Add a tutor ticks (19 TM-10)', async () => {
+    setup({ accountType: 'centre', saved: answers() })
+    await onboardingRouter.request('/setup')
+    expect(mocks.eqCalls).toContainEqual({ table: 'account_memberships', column: 'can_teach', value: true })
+    expect(mocks.eqCalls).toContainEqual({ table: 'account_memberships', column: 'role', value: 'tutor' })
   })
 
   it('gives no checklist to invited staff or to an account that never answered', async () => {

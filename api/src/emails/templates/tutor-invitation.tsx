@@ -7,6 +7,7 @@ export type TutorInvitationProps = EmailChrome & {
   invitedByName: string
   schoolName: string
   expiresAt: string
+  role?: 'tutor' | 'admin'
 }
 
 export function TutorInvitationEmail({
@@ -14,6 +15,7 @@ export function TutorInvitationEmail({
   invitedByName,
   schoolName,
   expiresAt,
+  role,
   logoUrl,
   footer,
   timeZone,
@@ -31,7 +33,9 @@ export function TutorInvitationEmail({
         Kavi here. {invitedByName} just added you to <strong>{schoolName}</strong> on Kanvise.
       </Text>
       <Text style={styles.copy}>
-        We've set up your space so you can access your classes, students, and teaching tools.
+        {role === 'admin'
+          ? "You'll be able to manage the agency's courses, lessons, tutors and students."
+          : "We've set up your space so you can access your classes, students, and teaching tools."}
       </Text>
       <Text style={styles.copy}>
         Hit the button below to get in.

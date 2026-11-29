@@ -14,11 +14,11 @@ export type DashboardNavGroupId = 'top' | 'people' | 'work' | 'library' | 'accou
 
 /** Icon names; the shell maps them to Lucide outline icons. */
 export type DashboardNavIcon =
-  | 'dashboard' | 'calendar' | 'timetable' | 'courses' | 'students' | 'tutors'
-  | 'homework' | 'quizzes' | 'questionBanks' | 'resources' | 'settings' | 'payments' | 'setup'
+  | 'dashboard' | 'calendar' | 'lessons' | 'timetable' | 'courses' | 'students' | 'tutors' | 'team'
+  | 'homework' | 'quizzes' | 'questionBanks' | 'recordings' | 'resources' | 'settings' | 'payments' | 'setup'
 
 /** Phone bottom bar areas (R-02). Everything else lives behind More. */
-export type BottomBarArea = 'today' | 'calendar' | 'students' | 'more'
+export type BottomBarArea = 'today' | 'calendar' | 'lessons' | 'students' | 'more'
 
 export type DashboardNavItem = {
   label: string
@@ -58,20 +58,20 @@ export const dashboardNavGroupLabels: Record<DashboardNavGroupId, string | null>
  * |------------|--------------------------|--------------------------------------------------|
  * | Setup      | /dashboard/setup         | account owner, while the checklist has rows to do |
  * | Dashboard  | /dashboard               | all staff                                        |
- * | Calendar   | /dashboard/schedule      | shared                                           |
- * | Lessons    | HIDDEN (step 4)          | no lessons list yet                              |
- * | Courses    | /dashboard/classes       | shared (replaced in step 4)                      |
- * | Students   | /dashboard/students      | admins only, as today (tutor list in step 3)     |
+ * | Calendar   | /dashboard/schedule      | shared (the new calendar replaces the page at this address in step 4b) |
+ * | Lessons    | /dashboard/lessons       | shared: admins see all, agency tutors their own (05) |
+ * | Courses    | /dashboard/courses       | shared: admins see all, agency tutors their own (04) |
+ * | Students   | /dashboard/students      | shared: admins see all, agency tutors their own (06) |
  * | Tutors     | /dashboard/tutors        | agency admins only, as today                     |
- * | Team       | HIDDEN (step 3)          |                                                  |
- * | Homework   | /dashboard/assignments   | tutor access, as today                           |
- * | Quizzes    | /dashboard/mocks         | shared; badge = quizzes waiting to be marked     |
- * | Question banks | /dashboard/question-banks | transitional, WORK, shared (retires in step 7) |
- * | Recordings | HIDDEN (step 5)          |                                                  |
- * | Resources  | /dashboard/notes         | tutor access, as today                           |
- * | Settings   | /dashboard/settings      | access as today (admins)                         |
+ * | Team       | /dashboard/team          | agency admins only                               |
+ * | Homework   | HIDDEN (owner, step 4b)  | still reachable by URL, see retiredNavItems      |
+ * | Quizzes    | HIDDEN (owner, step 4b)  | still reachable by URL, see retiredNavItems      |
+ * | Question banks | HIDDEN (owner, step 4b) | still reachable by URL, see retiredNavItems   |
+ * | Recordings | /dashboard/recordings    | shared: admins see every lesson, agency tutors their own (17) |
+ * | Resources  | /dashboard/resources     | shared: admins see every file, agency tutors their own and the team's (15) |
+ * | Settings   | /dashboard/settings      | shared: admins see every section, agency tutors only PERSONAL (12) |
  * | Payments   | /dashboard/payments      | transitional, ACCOUNT, admins (payments on hold) |
- * | Timetable  | /dashboard/timetable     | transitional, agency admins (merges into Calendar in step 4) |
+ * | Timetable  | HIDDEN (owner, step 4b)  | still reachable by URL, see retiredNavItems      |
  *
  * Profile (/dashboard/profile, from the account menu) and tutoring agency
  * setup stay reachable as today through dashboardRouteRules.
@@ -79,17 +79,27 @@ export const dashboardNavGroupLabels: Record<DashboardNavGroupId, string | null>
 export const dashboardNavItems: DashboardNavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: 'dashboard', group: 'top', access: 'all', keywords: ['home', 'overview', 'today'] },
   { label: 'Calendar', href: '/dashboard/schedule', icon: 'calendar', group: 'top', access: 'shared', keywords: ['schedule', 'calendar', 'lessons'] },
-  { label: 'Timetable', href: '/dashboard/timetable', icon: 'timetable', group: 'top', access: 'admin', agencyOnly: true, keywords: ['timetable', 'recurring', 'weekly'] },
-  { label: 'Courses', href: '/dashboard/classes', icon: 'courses', group: 'top', access: 'shared', keywords: ['courses', 'subjects'] },
-  { label: 'Students', href: '/dashboard/students', icon: 'students', group: 'people', access: 'admin', keywords: ['students', 'enrolments', 'invitations'] },
+  { label: 'Lessons', href: '/dashboard/lessons', icon: 'lessons', group: 'top', access: 'shared', keywords: ['lessons', 'schedule', 'upcoming', 'new lesson'] },
+  { label: 'Courses', href: '/dashboard/courses', icon: 'courses', group: 'top', access: 'shared', keywords: ['courses', 'subjects'] },
+  { label: 'Students', href: '/dashboard/students', icon: 'students', group: 'people', access: 'shared', keywords: ['students', 'enrolments', 'invitations'] },
   { label: 'Tutors', href: '/dashboard/tutors', icon: 'tutors', group: 'people', access: 'admin', agencyOnly: true, keywords: ['tutors', 'invites'] },
+  { label: 'Team', href: '/dashboard/team', icon: 'team', group: 'people', access: 'admin', agencyOnly: true, keywords: ['team', 'admins'] },
+  { label: 'Recordings', href: '/dashboard/recordings', icon: 'recordings', group: 'library', access: 'shared', keywords: ['recordings', 'attendance', 'who came', 'watch'] },
+  { label: 'Resources', href: '/dashboard/resources', icon: 'resources', group: 'library', access: 'shared', keywords: ['resources', 'notes', 'materials'] },
+  { label: 'Settings', href: '/dashboard/settings', icon: 'settings', group: 'account', access: 'shared', keywords: ['settings', 'profile', 'password', 'timezone'] },
+  { label: 'Payments', href: '/dashboard/payments', icon: 'payments', group: 'account', access: 'admin', keywords: ['payments', 'payouts'] },
+]
+
+/**
+ * Old pages the owner took out of the sidebar in step 4b (04a open items):
+ * nothing links to them, but the URLs still open with today's access rules
+ * and phone titles. Quizzes keeps its `badge`, which no sidebar item shows now.
+ */
+export const retiredNavItems: DashboardNavItem[] = [
+  { label: 'Timetable', href: '/dashboard/timetable', icon: 'timetable', group: 'top', access: 'admin', agencyOnly: true, keywords: ['timetable', 'recurring', 'weekly'] },
   { label: 'Homework', href: '/dashboard/assignments', icon: 'homework', group: 'work', access: 'tutor', keywords: ['homework', 'submissions', 'marking'] },
   { label: 'Quizzes', href: '/dashboard/mocks', icon: 'quizzes', group: 'work', access: 'shared', keywords: ['quizzes', 'tests', 'marking'], badge: 'ungradedQuizzes' },
-  // transitional: question banks retire in step 7 (14-old-flows-inventory)
   { label: 'Question banks', href: '/dashboard/question-banks', icon: 'questionBanks', group: 'work', access: 'shared', keywords: ['question banks', 'questions'] },
-  { label: 'Resources', href: '/dashboard/notes', icon: 'resources', group: 'library', access: 'tutor', keywords: ['resources', 'notes', 'materials'] },
-  { label: 'Settings', href: '/dashboard/settings', icon: 'settings', group: 'account', access: 'admin', keywords: ['settings', 'branding'] },
-  { label: 'Payments', href: '/dashboard/payments', icon: 'payments', group: 'account', access: 'admin', keywords: ['payments', 'payouts'] },
 ]
 
 /** The only item a new agency admin sees until the agency exists. */
@@ -116,10 +126,15 @@ type RouteRule = { href: string; access: DashboardAccess; agencyOnly?: boolean; 
 
 /** Access rules and phone titles for every staff route, linked or not. */
 export const dashboardRouteRules: RouteRule[] = [
-  ...dashboardNavItems.map(({ href, access, agencyOnly, label }) => ({ href, access, agencyOnly, title: label })),
+  ...[...dashboardNavItems, ...retiredNavItems].map(({ href, access, agencyOnly, label }) => ({ href, access, agencyOnly, title: label })),
+  { href: '/dashboard/lessons/live', access: 'admin', title: 'Live lessons' },
   { href: '/dashboard/setup', access: 'admin', title: 'Setup' },
   { href: '/dashboard/profile', access: 'shared', title: 'My profile' },
   { href: '/dashboard/school-setup', access: 'admin', title: 'Set up tutoring agency' },
+  // The older Classes pages leave the sidebar but stay reachable by URL until the old flows are cleaned up (04, DM-20).
+  { href: '/dashboard/classes', access: 'shared', title: 'Classes' },
+  // The old course files page redirects to Resources (15); the rule keeps its phone title and access.
+  { href: '/dashboard/notes', access: 'shared', title: 'Resources' },
 ]
 
 function matchRule(pathname: string) {
@@ -156,14 +171,15 @@ export function getDashboardNavGroups(capabilities: DashboardCapabilities): Dash
 export type BottomBarTab = { area: BottomBarArea; label: string; href?: string; icon: DashboardNavIcon | 'more' }
 
 /**
- * Phone bottom bar (R-02): Today, Calendar, Students (when the person sees
- * the Students item), More. Lessons is hidden until build step 4.
+ * Phone bottom bar (R-02): Today, Calendar, Lessons, Students, More. Every
+ * staff role sees all five; a tab appears only when its page is in the sidebar.
  */
 export function getBottomBarTabs(capabilities: DashboardCapabilities): BottomBarTab[] {
   if (capabilities.setupRequired) return [{ area: 'today', label: setupNavItem.label, href: setupNavItem.href, icon: 'setup' }]
   const visible = new Set(getDashboardNavItems(capabilities).map((item) => item.href))
   const tabs: BottomBarTab[] = [{ area: 'today', label: 'Today', href: '/dashboard', icon: 'dashboard' }]
   if (visible.has('/dashboard/schedule')) tabs.push({ area: 'calendar', label: 'Calendar', href: '/dashboard/schedule', icon: 'calendar' })
+  if (visible.has('/dashboard/lessons')) tabs.push({ area: 'lessons', label: 'Lessons', href: '/dashboard/lessons', icon: 'lessons' })
   if (visible.has('/dashboard/students')) tabs.push({ area: 'students', label: 'Students', href: '/dashboard/students', icon: 'students' })
   tabs.push({ area: 'more', label: 'More', icon: 'more' })
   return tabs
@@ -173,6 +189,7 @@ export function getBottomBarTabs(capabilities: DashboardCapabilities): BottomBar
 export function getBottomBarArea(pathname: string): BottomBarArea {
   if (pathname === '/dashboard' || pathname === '/dashboard/school-setup') return 'today'
   if (pathname === '/dashboard/schedule' || pathname.startsWith('/dashboard/schedule/')) return 'calendar'
+  if (pathname === '/dashboard/lessons' || pathname.startsWith('/dashboard/lessons/')) return 'lessons'
   if (pathname === '/dashboard/students' || pathname.startsWith('/dashboard/students/')) return 'students'
   return 'more'
 }

@@ -4,6 +4,15 @@ import { describe, expect, it } from 'vitest'
 import { PageHeader, WorkspaceHeader } from './page-header'
 
 describe('canonical dashboard headers', () => {
+  it('draws the thin divider under the header and sets the title lighter than bold at 24 and 30 px', () => {
+    const { container } = render(<PageHeader title="Courses" />)
+    const divider = container.querySelector('[data-page-header-divider]')
+    expect(divider).toHaveClass('h-px', 'w-full', 'bg-dashboard-outline')
+    const title = screen.getByRole('heading', { level: 1 })
+    expect(title).toHaveClass('font-medium', 'text-dashboard-page-title', 'sm:text-dashboard-page-title-desktop')
+    expect(title).not.toHaveClass('font-bold')
+  })
+
   it('keeps one heading and wraps mobile actions without a fixed grid', () => {
     render(
       <PageHeader
@@ -20,7 +29,7 @@ describe('canonical dashboard headers', () => {
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Classes' })).toBeInTheDocument()
-    expect(screen.getByRole('banner')).toHaveClass('flex-col')
+    expect(screen.getByRole('banner').firstElementChild).toHaveClass('flex-col')
     expect(screen.getByRole('button', { name: 'Create class' })).toHaveClass('min-h-11')
     expect(screen.getByRole('button', { name: 'More actions' })).toHaveClass('min-h-11')
   })

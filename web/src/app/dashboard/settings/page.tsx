@@ -1,5 +1,6 @@
-import { SchoolSetupRouteClient } from '@/components/dashboard/setup/school-setup-route-client'
+import { Suspense } from 'react'
+import { SettingsClient } from '@/components/dashboard/settings/settings-client'
 
 export default function SettingsPage() {
-  return <SchoolSetupRouteClient mode="settings" />
+  return <Suspense><SettingsClient /></Suspense>
 }

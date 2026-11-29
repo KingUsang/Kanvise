@@ -26,6 +26,12 @@ export type ShellData = {
    * an "unavailable" marker instead of hiding the badge (DEV-QUIZ-034).
    */
   badges: { ungradedQuizzes: number | null; ungradedQuizzesUnavailable?: boolean }
+  /**
+   * The roles this person holds in the selected account (SH-06). With both
+   * admin and tutor the account menu shows Switch role; `active` is the view
+   * the page is working in.
+   */
+  roles?: { active: 'admin' | 'tutor'; available: Array<'admin' | 'tutor'> }
   /** Setup card progress (SH-02 item 3). Null or missing hides the card. */
   setup?: { completed: number; total: number; label: string } | null
   /** Capabilities still loading: the nav shows skeleton rows. */
@@ -34,6 +40,10 @@ export type ShellData = {
 
 export type ShellActions = {
   switchAccount: (account: ShellAccount) => Promise<void>
+  /** Switch role (SH-06): remembers the view on this device and reloads in it. */
+  switchRole?: (view: 'admin' | 'tutor') => Promise<void>
+  /** Create another account (SH-07, ONB-12). Left out where it is not offered. */
+  createAccount?: () => void
   signOut: () => Promise<void>
   sendFeedback: (message: string) => Promise<void>
   getPendingUploadCount: () => Promise<number>

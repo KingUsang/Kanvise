@@ -64,6 +64,23 @@ describe('ShellFrame', () => {
   beforeEach(() => window.localStorage.clear())
   afterEach(cleanup)
 
+  it('puts the Kanvise logo and name at the top left of the phone top bar, not the page name', () => {
+    renderShell({ pathname: '/dashboard/courses' })
+    const bar = screen.getAllByRole('banner').find((header) => header.className.includes('md:hidden'))!
+    const brand = within(bar).getByRole('link', { name: 'Kanvise' })
+    expect(brand).toHaveAttribute('href', '/dashboard')
+    expect(brand.querySelector('img')).not.toBeNull()
+    expect(within(bar).queryByText('Courses')).toBeNull()
+  })
+
+  it('keeps every desktop sidebar row at 44 px (I29)', () => {
+    renderShell()
+    for (const link of sidebar().getAllByRole('link', { name: 'Courses' })) {
+      expect(link).toHaveClass('min-h-11')
+      expect(link.className).not.toMatch(/lg:min-h-9/)
+    }
+  })
+
   it('shows the setup card with its count until setup is finished (SH-02)', () => {
     renderShell({ data: adminData({ capabilities: { isAdmin: true, isTutor: true, organisationType: 'centre', setupVisible: true }, setup: { completed: 2, total: 5, label: '2/5 completed' } }) })
     const card = sidebar().getByRole('link', { name: /Set up your account/ })
@@ -89,8 +106,8 @@ describe('ShellFrame', () => {
   })
 
   it('marks the active item with aria-current and the location bar', () => {
-    renderShell({ pathname: '/dashboard/mocks/abc' })
-    const active = sidebar().getByRole('link', { name: /Quizzes/ })
+    renderShell({ pathname: '/dashboard/lessons/abc' })
+    const active = sidebar().getByRole('link', { name: /Lessons/ })
     expect(active).toHaveAttribute('aria-current', 'page')
     expect(active.querySelector('[data-location-bar]')).not.toBeNull()
     const other = sidebar().getByRole('link', { name: 'Dashboard' })
@@ -98,21 +115,10 @@ describe('ShellFrame', () => {
     expect(other.querySelector('[data-location-bar]')).toBeNull()
   })
 
-  it('names the marking count instead of showing a bare number', () => {
-    renderShell()
-    expect(sidebar().getByRole('link', { name: /Quizzes.*3 to mark/ })).toBeInTheDocument()
-  })
-
-  it('shows nothing while the count is still loading', () => {
-    renderShell({ data: adminData({ badges: { ungradedQuizzes: null } }) })
-    const link = sidebar().getByRole('link', { name: 'Quizzes' })
-    expect(link).not.toHaveTextContent('?')
-    expect(link).not.toHaveTextContent('unavailable')
-  })
-
-  it('shows an unavailable marker when the count could not load (DEV-QUIZ-034)', () => {
-    renderShell({ data: adminData({ badges: { ungradedQuizzes: null, ungradedQuizzesUnavailable: true } }) })
-    expect(sidebar().getByRole('link', { name: /Quizzes.*marking count unavailable/ })).toBeInTheDocument()
+  it('has no Quizzes, Homework, Timetable or Question banks item, so no marking count either (owner, step 4b)', () => {
+    renderShell({ data: adminData({ badges: { ungradedQuizzes: 3 } }) })
+    for (const label of ['Quizzes', 'Homework', 'Timetable', 'Question banks']) expect(sidebar().queryByRole('link', { name: new RegExp(label) })).toBeNull()
+    expect(sidebar().queryByText(/to mark/)).toBeNull()
   })
 
   it('toggles the collapse button and remembers it on this device', () => {
@@ -128,31 +134,33 @@ describe('ShellFrame', () => {
     expect(sidebar().getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('shows Today, Calendar, Students and More to an agency admin', () => {
+  it('shows Today, Calendar, Lessons, Students and More to an agency admin', () => {
     renderShell()
     const bar = within(screen.getByRole('navigation', { name: 'Bottom bar' }))
-    expect(bar.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Today', 'Calendar', 'Students', 'More'])
+    expect(bar.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Today', 'Calendar', 'Lessons', 'Students', 'More'])
     expect(bar.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
     expect(bar.getByRole('link', { name: 'Today' }).querySelector('[data-location-bar]')).not.toBeNull()
   })
 
-  it('shows Today, Calendar and More to an agency tutor', () => {
+  it('shows Today, Calendar, Lessons, Students and More to an agency tutor', () => {
     renderShell({ data: tutorData() })
     const bar = within(screen.getByRole('navigation', { name: 'Bottom bar' }))
-    expect(bar.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Today', 'Calendar', 'More'])
+    expect(bar.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Today', 'Calendar', 'Lessons', 'Students', 'More'])
   })
 
   it('opens More as a sheet with every visible group, the account card and the user card', () => {
     renderShell()
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Bottom bar' })).getByRole('button', { name: 'More' }))
     const sheet = within(screen.getByRole('dialog', { name: 'More' }))
-    for (const label of ['Dashboard', 'Calendar', 'Timetable', 'Courses', 'Students', 'Tutors', 'Homework', 'Resources', 'Settings', 'Payments']) {
+    for (const label of ['Dashboard', 'Calendar', 'Lessons', 'Courses', 'Students', 'Tutors', 'Team', 'Resources', 'Settings', 'Payments']) {
       expect(sheet.getByRole('link', { name: label })).toBeInTheDocument()
     }
-    for (const group of ['People', 'Work', 'Library', 'Account']) expect(sheet.getByText(group)).toBeInTheDocument()
+    for (const group of ['People', 'Library', 'Account']) expect(sheet.getByText(group)).toBeInTheDocument()
+    for (const gone of ['Timetable', 'Homework', 'Quizzes', 'Question banks', 'Work']) expect(sheet.queryByText(gone)).toBeNull()
     expect(sheet.getByRole('button', { name: /switch tutoring account/i })).toBeInTheDocument()
     expect(sheet.getByRole('button', { name: /Chidi Okafor/ })).toBeInTheDocument()
-    expect(sheet.queryByText(/Lessons|Recordings|Team/)).toBeNull()
+    // Recordings ships in step 5 (spec 17), so it is a linked Library item now.
+    expect(sheet.getByRole('link', { name: /Recordings/ })).toHaveAttribute('href', '/dashboard/recordings')
   })
 
   it('hides Help guide when there is no help site', () => {
@@ -281,10 +289,55 @@ describe('ShellFrame', () => {
     expect(shellActions.switchAccount).toHaveBeenCalledWith(expect.objectContaining({ id: 'a-2' }))
   })
 
-  it('shows a plain account card without a switcher for one account', () => {
+  it('always shows the chevron and opens the switcher for tutors and admins, even with one account (SH-02)', () => {
     renderShell({ data: tutorData() })
-    expect(sidebar().queryByRole('button', { name: /switch tutoring account/i })).toBeNull()
+    const card = sidebar().getByRole('button', { name: /switch tutoring account/i })
+    expect(card.querySelector('svg')).not.toBeNull()
     expect(sidebar().getByText('Tutoring agency')).toBeInTheDocument()
+    expect(sidebar().getByText('Tutor · Science Students Academy')).toBeInTheDocument()
+    fireEvent.click(card)
+    const menu = within(screen.getByRole('menu', { name: 'Switch tutoring account' }))
+    expect(menu.getAllByRole('menuitem')).toHaveLength(1)
+    expect(menu.getByText('(current)')).toBeInTheDocument()
+  })
+
+  it('puts Create another account at the bottom of the switcher (SH-07)', () => {
+    const createAccount = vi.fn()
+    renderShell({ data: adminData(), shellActions: actions({ createAccount }) })
+    fireEvent.click(sidebar().getByRole('button', { name: /switch tutoring account/i }))
+    const items = within(screen.getByRole('menu', { name: 'Switch tutoring account' })).getAllByRole('menuitem')
+    expect(items.map((item) => item.textContent)).toEqual(expect.arrayContaining(['Create another account']))
+    expect(items[items.length - 1]).toHaveTextContent('Create another account')
+    fireEvent.click(items[items.length - 1])
+    expect(createAccount).toHaveBeenCalled()
+  })
+
+  it('leaves Create another account out when it is not offered', () => {
+    renderShell({ data: adminData() })
+    fireEvent.click(sidebar().getByRole('button', { name: /switch tutoring account/i }))
+    expect(screen.queryByRole('menuitem', { name: 'Create another account' })).toBeNull()
+  })
+
+  it('shows Switch role in the account menu only for someone who holds both roles, with the active one ticked (SH-06)', () => {
+    const switchRole = vi.fn(async () => undefined)
+    renderShell({ data: adminData({ roles: { active: 'admin', available: ['admin', 'tutor'] } }), shellActions: actions({ switchRole }) })
+    fireEvent.click(sidebar().getByRole('button', { name: /Chidi Okafor/ }))
+    const menu = within(screen.getByRole('menu', { name: 'Account menu' }))
+    expect(menu.getByText('Switch role')).toBeInTheDocument()
+    expect(menu.getByRole('menuitem', { name: /Admin/ })).toHaveTextContent('(current)')
+    expect(menu.getByRole('menuitem', { name: 'Tutor' })).not.toHaveTextContent('(current)')
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Tutor' }))
+    expect(switchRole).toHaveBeenCalledWith('tutor')
+  })
+
+  it('hides Switch role for someone with one role', () => {
+    renderShell({ data: adminData({ roles: { active: 'admin', available: ['admin'] } }), shellActions: actions({ switchRole: vi.fn(async () => undefined) }) })
+    fireEvent.click(sidebar().getByRole('button', { name: /Chidi Okafor/ }))
+    expect(screen.queryByText('Switch role')).toBeNull()
+  })
+
+  it('shows the active role on the user card for someone who holds both (SH-02)', () => {
+    renderShell({ data: adminData({ capabilities: { isAdmin: false, isTutor: true, organisationType: 'centre' }, roles: { active: 'tutor', available: ['admin', 'tutor'] } }) })
     expect(sidebar().getByText('Tutor · Science Students Academy')).toBeInTheDocument()
   })
 

@@ -92,7 +92,7 @@ is the starting value of a switch. **Setting** names where the switch is.
 - **Email:** subject **Michael has invited you to Kanvise.** · button
   **Accept invitation**.
 - **Opens:** **Set your password** (09 SA-01) with the name and email filled
-  in. A person who already uses Kanvise follows **Sign in instead** and lands
+  in. A person who has to sign in to accept follows **Sign in to accept** and lands
   on Home (09 SA-03) with the new tutor added to **Your tutors** (09 SA-10).
 - **Link life:** the link works for 7 days and once, as tutor invitations do
   (19 TM-11). After that: **This invitation has expired. Ask Michael to send a

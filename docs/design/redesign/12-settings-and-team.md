@@ -10,10 +10,14 @@ Status: draft for owner review. Builds on `00-decisions.md` (§9, §14c, §14d,
 ## Layout
 
 Checked against `14-settings/screenshots/page--default.png`,
-`settings-jump-to.png` and `settings-search-recording.png`.
+`settings-jump-to.png` and `settings-search-recording.png`. The owner then
+removed Jump to (see Search).
 
 Route `/settings`. Header **Settings** · "Set up Kanvise the way you teach." On
-the right: **Jump to ▾** and **Find a setting** (search), as in Bobbin.
+the right: **Find a setting** (search), as in Bobbin. There is no Jump to. The
+owner decided to remove it because each section is short enough to read
+without it. If a section grows longer than the cards listed in this spec, tell
+the owner.
 
 - **Left list** of sections under small group labels (PERSONAL, LESSONS,
   ACCOUNT). The current section carries the orange "you are here" marker (01
@@ -299,21 +303,29 @@ Checked against `14-settings/screenshots/settings-data-export--full.png`.
 - **Export everything:** all students, courses, lessons, summaries and
   homework as CSV files in a ZIP. **Request export** emails a download link
   when ready.
-- **Delete a student's data:** pick a student; the dialog follows 06 STU-11
-  (what is deleted, what is kept, including group recordings with the
-  student's name removed, and the copies held by the services in CFG-K).
-  Confirmation requires typing the student's name.
+- **Delete a student's data:** pick a student; the dialog follows 06 STU-11.
+  It is never blocked and reads the same for every student. Under **Deleted
+  straight away**: **Casey is removed from your students, and everything your
+  account holds about them is deleted: notes, courses, homework and quiz
+  answers, notifications and push subscriptions.** with the counts line, then
+  **Casey's name, contact details and sign-in are deleted as well once nothing
+  else in Kanvise depends on them.** Under **What stays**: recordings of
+  lessons that other students were in (Casey's name is removed), anonymous
+  counts, and a short log line. **Export Casey's data first**, then type the
+  student's name to confirm. The copies held by the services in CFG-K are
+  covered there.
 - **Close account:** later (owner deferred the account-closure policy).
 
-## Search and Jump to
+## Search
 
 - **Find a setting** replaces the content with a results card, as in Bobbin:
   **3 settings matching "record"**, each row with the setting's title, its
   line, and where it lives on the right (**Lessons and classroom ›
   Recordings**). Choosing a row opens that section and highlights the row for
   two seconds. No results: **No settings match "zoom".**
-- **Jump to ▾** lists the cards in the current section (for Lessons and
-  classroom: **Lessons**, **Recordings**) and scrolls to the one chosen.
+- There is no Jump to. The owner removed it. Each section shows its cards one
+  after the other, and Find a setting reaches any row directly.
+- If Kavi ends up longer when step 10 builds it, tell the owner.
 
 ## Data needed (for the build)
 
@@ -329,11 +341,11 @@ unsubscribe tokens DM-15, people DM-01.
 
 ## Checked against Bobbin
 
-- `14-settings/screenshots/page--default.png`: header, Jump to and Find a
-  setting top right, grouped left list, cards with **Show details**, toggle
+- `14-settings/screenshots/page--default.png`: header, Find a
+  setting top right (Bobbin also shows Jump to), grouped left list, cards with **Show details**, toggle
   rows with title and line.
-- `14-settings/screenshots/settings-jump-to.png`: Jump to lists the cards in
-  the current section (was "every section" here; corrected).
+- `14-settings/screenshots/settings-jump-to.png`: Bobbin has Jump to, listing
+  the cards in the current section. Kanvise does not, by owner decision.
 - `14-settings/screenshots/settings-search-recording.png`: search shows a
   results card with a count and a breadcrumb per row (was "filters the left
   list"; corrected).

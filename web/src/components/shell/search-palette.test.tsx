@@ -90,19 +90,19 @@ describe('search palette (SH-05, SH-12)', () => {
     expect(trigger).toHaveFocus()
   })
 
-  it('lists only the types this person can open, never Lessons', () => {
+  it('lists only the types this person can open (Homework and Quizzes are out of the sidebar)', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: /Search/ }))
     const group = screen.getByRole('group', { name: 'Browse by type' })
     expect(within(group).getAllByRole('option').map((option) => option.textContent)).toEqual(
-      ['Students', 'Tutors', 'Courses', 'Homework', 'Quizzes', 'Resources', 'Settings'],
+      ['Students', 'Tutors', 'Courses', 'Lessons', 'Resources', 'Settings'],
     )
   })
 
-  it('hides Students and Tutors from an agency tutor', () => {
+  it('shows Students but hides Tutors from an agency tutor', () => {
     setup({ capabilities: agencyTutor })
     fireEvent.click(screen.getByRole('button', { name: /Search/ }))
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Courses', 'Homework', 'Quizzes', 'Resources'])
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Students', 'Courses', 'Lessons', 'Resources', 'Settings'])
   })
 
   it('opens a browse type with Enter', () => {
@@ -142,6 +142,19 @@ describe('search palette (SH-05, SH-12)', () => {
     fireEvent.keyDown(field(), { key: 'ArrowUp' })
     fireEvent.keyDown(field(), { key: 'Enter' })
     expect(push).toHaveBeenCalledWith('/dashboard/schedule/l1')
+  })
+
+  it('shows a settings result with where it lives and opens that section and row', async () => {
+    const settings: SearchResponse = {
+      query: 'record',
+      groups: [{ type: 'setting', label: 'Settings', results: [{ id: 'record-lessons', type: 'setting', name: 'Record lessons', detail: 'Lessons and classroom › Recordings', href: '/dashboard/settings?section=lessons&row=record-lessons' }] }],
+    }
+    setup({ search: vi.fn<SearchFunction>(async () => settings) })
+    fireEvent.click(screen.getByRole('button', { name: /Search/ }))
+    await type('record')
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Lessons and classroom › Recordings')
+    fireEvent.click(screen.getAllByRole('option')[0])
+    expect(push).toHaveBeenCalledWith('/dashboard/settings?section=lessons&row=record-lessons')
   })
 
   it('waits for two characters before searching', async () => {
@@ -199,6 +212,6 @@ describe('search helpers', () => {
   })
 
   it('leaves Tutors out of Browse by type for independent tutors', () => {
-    expect(getBrowseTypes(independent).map((type) => type.label)).toEqual(['Students', 'Courses', 'Homework', 'Quizzes', 'Resources', 'Settings'])
+    expect(getBrowseTypes(independent).map((type) => type.label)).toEqual(['Students', 'Courses', 'Lessons', 'Resources', 'Settings'])
   })
 })

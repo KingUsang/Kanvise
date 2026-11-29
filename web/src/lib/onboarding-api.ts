@@ -71,6 +71,7 @@ export async function fetchSetupState(): Promise<SetupState> {
   const facts: SetupFacts = {
     students: toFact(data.facts?.students),
     courses: toFact(data.facts?.courses),
+    coursePlans: toFact(data.facts?.course_plans),
     lessons: toFact(data.facts?.lessons),
     tutors: toFact(data.facts?.tutors),
   }
@@ -111,4 +112,16 @@ export function useOnboardingState(enabled = true) {
     staleTime: 60_000,
     retry: 1,
   })
+}
+
+/** ONB-12. Creates the account only now, so leaving the flow earlier creates nothing. */
+export async function createAnotherAccount(payload: Record<string, unknown>): Promise<{ id: string; name: string }> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/onboarding/another-account`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await readJson(response)
+  if (!response.ok || !body?.data?.school?.id) throw new Error(typeof body?.error === 'string' ? body.error : "We couldn't create your account. Try again.")
+  return { id: String(body.data.school.id), name: String(body.data.school.name ?? '') }
 }

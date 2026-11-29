@@ -24,7 +24,7 @@ const cases: Array<{
   {
     event: 'student_invitation',
     input: { inviteUrl: 'https://kanvise.com/invite?token=abc', invitedByName: 'Ada Okafor', schoolName: 'Bright Minds', programmeName: 'WAEC Physics', expiresAt: '2026-07-27T12:00:00Z' },
-    expected: ['Ada Okafor', 'Bright Minds', 'WAEC Physics', 'reopen this same link'],
+    expected: ['Ada Okafor has invited you to Kanvise.', 'your lessons, homework and what Ada Okafor says after each lesson', 'Accept invitation', 'reopen this same link'],
     link: 'https://kanvise.com/invite?token=abc',
   },
   {
@@ -119,6 +119,19 @@ describe('initial email templates', () => {
       firstName: 'Chidi',
       dashboardUrl: 'javascript:alert(1)',
     }, logoUrl)).rejects.toThrow('dashboardUrl must be an absolute HTTP(S) URL')
+  })
+
+  it('subjects the student invitation with the person who invited them (09 SA-01)', () => {
+    const input = cases.find((item) => item.event === 'student_invitation')!.input
+    expect(emailSubjects.student_invitation(input as never)).toBe('Ada Okafor has invited you to Kanvise')
+  })
+
+  it('calls a cancelled lesson a lesson in the subject and the email, never a class (I7)', async () => {
+    const input = cases.find((item) => item.event === 'class_cancellation')!.input
+    expect(emailSubjects.class_cancellation(input as never)).toBe('Lesson cancelled: Organic Chemistry')
+    const result = await renderEmail('class_cancellation', input as never, logoUrl)
+    expect(result.text.toLowerCase()).toContain('this lesson has been cancelled.')
+    expect(result.text).not.toMatch(/\bclass\b/i)
   })
 
   it('removes control characters from centrally generated subjects', () => {

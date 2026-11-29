@@ -17,6 +17,7 @@ import {
 import { z } from 'zod'
 import { loadStudentCourseIds } from '../lib/student-course-access'
 import { tutorCanManageCourse } from '../lib/course-management-access'
+import { canOpenNote, loadActor, NOTE_COLUMNS } from '../lib/resources'
 import type { TablesUpdate } from '../lib/database.types'
 import { consumeUploadIntent, recordUploadIntent, releaseUploadIntent } from '../storage/upload-intents'
 import { enqueuePublicObjectDeletion } from '../jobs/storage-cleanup'
@@ -196,11 +197,18 @@ async function authorizePrivateDownload(user: AppVariables['user'], fileKey: str
     return (await canUploadQuestionMedia(user, contextId)) ? 'allowed' : 'denied'
   }
   if (entityType === 'note') {
-    const { data, error } = await supabase.from('notes').select('course_id')
+    const { data, error } = await supabase.from('notes').select(NOTE_COLUMNS)
       .eq('school_id', schoolId).eq('file_key', fileKey).maybeSingle()
     if (error) lookupFailed(error)
     if (!data) return 'not_found'
-    return (await manages(data.course_id) || await enrolled(data.course_id)) ? 'allowed' : 'denied'
+    // Library rules (lib/resources.ts): the owner, the team, staff of an attached
+    // course, and students on an attached course. Deleted files open for nobody else.
+    try {
+      const actor = await loadActor({ id: schoolId, role: user.role === 'student' ? 'learner' : user.role }, user.id)
+      return (await canOpenNote(actor, data as any)) ? 'allowed' : 'denied'
+    } catch (lookupError) {
+      return lookupFailed(lookupError)
+    }
   }
   if (entityType === 'assignment_attachment') {
     const { data, error } = await supabase.from('assignments').select('course_id, is_published')

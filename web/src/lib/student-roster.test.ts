@@ -1,25 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
 import { clampRosterPage, downloadStudentRosterCsv, neutralizeSpreadsheetFormula, serializeStudentRosterCsv } from './student-roster'
 
-describe('learner roster export', () => {
+const row = { first_name: 'Ada', last_name: 'Okafor', email: 'ada@example.com', phone: '', timezone: 'Africa/Lagos', recording_consent: 'no', courses: 'Algebra 1; Physics', status: 'invited' }
+
+describe('student export', () => {
   it('clamps a removed final page to the new valid range', () => {
     expect(clampRosterPage(10, 9)).toBe(9)
     expect(clampRosterPage(1, 0)).toBe(1)
   })
 
-  it('quotes cells and neutralizes spreadsheet formulas in the displayed projection', () => {
-    expect(neutralizeSpreadsheetFormula('=HYPERLINK("https://evil.test")')).toBe("'=HYPERLINK(\"https://evil.test\")")
-    expect(serializeStudentRosterCsv([{
-      kanvise_user_id: 'KNV-STU-1',
-      first_name: 'Ada,',
-      last_name: '"Okafor"',
-      email: '=evil@example.test',
-      enrolments: [{ id: 'enrolment-1' }],
-    }])).toBe([
-      '"Kanvise ID","First Name","Last Name","Email","Enrolments Count"',
-      '"KNV-STU-1","Ada,","""Okafor""","\'=evil@example.test","1"',
+  it('writes the template columns, then courses and status', () => {
+    expect(serializeStudentRosterCsv([row])).toBe([
+      '"First name","Last name","Email","Phone","Timezone","Recording consent","Courses","Status"',
+      '"Ada","Okafor","ada@example.com","","Africa/Lagos","no","Algebra 1; Physics","Invited"',
       '',
     ].join('\r\n'))
+  })
+
+  it('quotes cells and neutralizes spreadsheet formulas', () => {
+    expect(neutralizeSpreadsheetFormula('=HYPERLINK("https://evil.test")')).toBe("'=HYPERLINK(\"https://evil.test\")")
+    expect(serializeStudentRosterCsv([{ ...row, first_name: 'Ada,', last_name: '"Okafor"', email: '=evil@example.test' }]))
+      .toContain('"Ada,","""Okafor""","\'=evil@example.test"')
   })
 
   it('downloads through a Blob URL and revokes the URL', () => {
@@ -31,9 +32,10 @@ describe('learner roster export', () => {
     vi.spyOn(document.body, 'appendChild').mockImplementation((node) => node)
     vi.spyOn(document.body, 'removeChild').mockImplementation((node) => node)
 
-    expect(downloadStudentRosterCsv([{ first_name: 'Ada', enrolments: [] }])).toBe(true)
+    expect(downloadStudentRosterCsv([row])).toBe(true)
     expect(click).toHaveBeenCalledOnce()
-    expect(URL.createObjectURL).toHaveBeenCalledOnce()
+    expect(link.download).toBe('students.csv')
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(url)
+    expect(downloadStudentRosterCsv([])).toBe(false)
   })
 })

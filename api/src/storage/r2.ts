@@ -62,8 +62,16 @@ export const MATERIAL_VIDEO_CONTENT_TYPES = {
   'video/quicktime': 'mov',
 } as const
 
+// Older Word and PowerPoint files (.doc, .ppt) are accepted for course files and
+// the library (15 Upload limits). Assignment attachments keep the narrower list.
+export const LEGACY_OFFICE_CONTENT_TYPES = {
+  'application/msword': 'doc',
+  'application/vnd.ms-powerpoint': 'ppt',
+} as const
+
 export const MATERIAL_CONTENT_TYPES = {
   ...DOCUMENT_CONTENT_TYPES,
+  ...LEGACY_OFFICE_CONTENT_TYPES,
   ...MATERIAL_VIDEO_CONTENT_TYPES,
 } as const
 
@@ -443,6 +451,10 @@ function signatureMatches(contentType: string, bytes: Uint8Array) {
   }
   if (contentType === 'video/webm') {
     return Buffer.from(bytes).subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))
+  }
+  // DOC and PPT are OLE compound files.
+  if (contentType === 'application/msword' || contentType === 'application/vnd.ms-powerpoint') {
+    return Buffer.from(bytes).subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))
   }
   // DOCX and PPTX are ZIP-based Open XML documents. This rejects renamed
   // executables; deeper package validation can be added if document processing is introduced.

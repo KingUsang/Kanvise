@@ -4,8 +4,8 @@ import type { Entity } from '@/components/ui/entity-icon'
 import type { LessonStatus } from '@/components/ui/status-chip'
 import { apiRequest } from '@/lib/api-request'
 
-/** Result types GET /search returns in build step 1 (SH-05). */
-export type SearchType = 'student' | 'tutor' | 'course' | 'lesson'
+/** Result types GET /search returns (SH-05). Settings results are the sections that exist (12). */
+export type SearchType = 'student' | 'tutor' | 'course' | 'lesson' | 'setting'
 
 export type SearchResult = {
   id: string
@@ -43,14 +43,13 @@ export const fetchSearch: SearchFunction = async (query) => {
 
 export type BrowseType = { entity: Entity; label: string; href: string }
 
-// SH-05 order. Lessons are left out until build step 4 adds a lessons list.
+// SH-05 order. Homework and Quizzes are out of the sidebar (step 4b), so they are not browsed either.
 const browseOrder: BrowseType[] = [
   { entity: 'student', label: 'Students', href: '/dashboard/students' },
   { entity: 'tutor', label: 'Tutors', href: '/dashboard/tutors' },
-  { entity: 'course', label: 'Courses', href: '/dashboard/classes' },
-  { entity: 'homework', label: 'Homework', href: '/dashboard/assignments' },
-  { entity: 'quiz', label: 'Quizzes', href: '/dashboard/mocks' },
-  { entity: 'resource', label: 'Resources', href: '/dashboard/notes' },
+  { entity: 'course', label: 'Courses', href: '/dashboard/courses' },
+  { entity: 'lesson', label: 'Lessons', href: '/dashboard/lessons' },
+  { entity: 'resource', label: 'Resources', href: '/dashboard/resources' },
   { entity: 'settings', label: 'Settings', href: '/dashboard/settings' },
 ]
 
@@ -65,6 +64,7 @@ export const searchEntity: Record<SearchType, Entity> = {
   tutor: 'tutor',
   course: 'course',
   lesson: 'lesson',
+  setting: 'settings',
 }
 
 function escapeRegExp(value: string) {

@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AccountSwitcher } from './account-switcher'
-import { clearActiveAccountId, getActiveAccountId, setActiveAccountId } from '@/lib/account-preference'
+import { clearActiveAccountId, getActiveAccountApp, getActiveAccountId, setActiveAccountId } from '@/lib/account-preference'
 
 const mocks = vi.hoisted(() => ({
   authenticatedApiFetch: vi.fn(),
   replace: vi.fn(),
+  assign: vi.fn(),
 }))
 
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedApiFetch: mocks.authenticatedApiFetch }))
@@ -15,6 +16,7 @@ vi.mock('@/config/api', () => ({ getApiUrl: () => 'https://api.example.test' }))
 vi.mock('next/navigation', () => ({ usePathname: () => '/dashboard', useRouter: () => ({ replace: mocks.replace }) }))
 
 const firstAccount = { id: 'membership-1', school_id: '11111111-1111-4111-8111-111111111111', role: 'admin', joined_at: '2026-01-01T00:00:00.000Z', school: { id: '11111111-1111-4111-8111-111111111111', name: 'First Account' }, active: true }
+const studentAccount = { id: 'membership-3', school_id: '33333333-3333-4333-8333-333333333333', role: 'learner', joined_at: '2026-01-03T00:00:00.000Z', school: { id: '33333333-3333-4333-8333-333333333333', name: 'Maths with Michael' }, active: false }
 const secondAccount = { id: 'membership-2', school_id: '22222222-2222-4222-8222-222222222222', role: 'tutor', joined_at: '2026-01-02T00:00:00.000Z', school: { id: '22222222-2222-4222-8222-222222222222', name: 'Second Account' }, active: false }
 
 function response(body: unknown, status = 200) {
@@ -101,5 +103,45 @@ describe('AccountSwitcher', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('That tutoring account is no longer available.')
     expect(getActiveAccountId()).toBe(firstAccount.school_id)
+  })
+
+  it('names the role in each account in words, with Student for a learner membership', async () => {
+    mocks.authenticatedApiFetch.mockImplementationOnce(() => response({ data: [firstAccount, secondAccount, studentAccount] }))
+    renderSwitcher()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose tutoring account' }))
+
+    expect(within(await screen.findByRole('option', { name: /First Account/ })).getByText('Admin')).toBeInTheDocument()
+    expect(within(screen.getByRole('option', { name: /Second Account/ })).getByText('Tutor')).toBeInTheDocument()
+    expect(within(screen.getByRole('option', { name: /Maths with Michael/ })).getByText('Student')).toBeInTheDocument()
+    expect(screen.queryByText(/learner/i)).not.toBeInTheDocument()
+  })
+
+  it('opens the student app when the chosen account is a student one, and remembers the app', async () => {
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign: mocks.assign, search: '' } as unknown as Location)
+    setActiveAccountId(firstAccount.school_id, 'admin')
+    mocks.authenticatedApiFetch.mockImplementationOnce(() => response({ data: [firstAccount, studentAccount] }))
+      .mockImplementationOnce(() => response({ data: { school_id: studentAccount.school_id } }))
+    renderSwitcher()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose tutoring account' }))
+    fireEvent.click(await screen.findByRole('option', { name: /Maths with Michael/ }))
+
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('/dashboard/student'))
+    expect(getActiveAccountId()).toBe(studentAccount.school_id)
+    expect(getActiveAccountApp()).toBe('student')
+  })
+
+  it('stays on the page when the chosen account opens the same app', async () => {
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign: mocks.assign, search: '' } as unknown as Location)
+    mocks.authenticatedApiFetch.mockImplementationOnce(() => response({ data: [firstAccount, secondAccount] }))
+      .mockImplementationOnce(() => response({ data: { school_id: secondAccount.school_id } }))
+    renderSwitcher()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose tutoring account' }))
+    fireEvent.click(await screen.findByRole('option', { name: /Second Account/ }))
+
+    await waitFor(() => expect(getActiveAccountApp()).toBe('staff'))
+    expect(mocks.assign).not.toHaveBeenCalled()
   })
 })

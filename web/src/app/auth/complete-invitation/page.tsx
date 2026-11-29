@@ -8,8 +8,10 @@ import { createClient } from "@/lib/supabase/client"
 import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "@/lib/password-policy"
 import { AuthAlert, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { passwordUpdateErrorMessage } from '@/lib/auth-error-message'
+import { StudentSetPassword, StudentWelcome } from '@/components/student/student-invitation-flow'
+import { inviterFirstName, splitFullName, studentExpiredMessage, type StudentInviteMetadata } from '@/lib/student-invitation'
 
-type Invitation = { role: 'tutor' | 'student'; email: string; school_name: string; status: string; metadata?: { first_name?: string; last_name?: string; programme_name?: string } }
+type Invitation = { role: 'tutor' | 'student' | 'admin'; email: string; school_name: string; status: string; metadata?: StudentInviteMetadata }
 
 function CompleteInvitationContent() {
   const token = useSearchParams().get('token') || ''
@@ -23,6 +25,7 @@ function CompleteInvitationContent() {
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmation, setShowConfirmation] = useState(false)
+  const [welcome, setWelcome] = useState<{ firstName: string; tutor: string } | null>(null)
 
   useEffect(() => {
     let live = true
@@ -31,6 +34,7 @@ function CompleteInvitationContent() {
       supabase.auth.getUser(),
     ]).then(([preview, auth]) => {
       if (!preview.response.ok || !preview.body?.data) throw new Error('invitation_unavailable')
+      if (preview.body.data.role === 'student' && preview.body.data.status === 'expired') throw new Error(`student_expired:${inviterFirstName(preview.body.data.metadata)}`)
       if (!auth.data.user?.email) throw new Error('session_unavailable')
       if (auth.data.user.email.toLowerCase() !== preview.body.data.email.toLowerCase()) throw new Error('email_mismatch')
       if (!live) return
@@ -39,7 +43,7 @@ function CompleteInvitationContent() {
     }).catch(reason => {
       if (!live) return
       const code = reason instanceof Error ? reason.message : ''
-      setError(code === 'email_mismatch'
+      setError(code.startsWith('student_expired:') ? studentExpiredMessage(code.slice('student_expired:'.length)) : code === 'email_mismatch'
         ? 'This invitation was sent to a different email address. Sign in with the invited account to continue.'
         : code === 'session_unavailable'
           ? "Your sign-in didn't finish. Open the invitation again to continue."
@@ -49,8 +53,12 @@ function CompleteInvitationContent() {
     return () => { live = false }
   }, [supabase, token])
 
-  const nameParts = fullName.trim().split(/\s+/), firstName = nameParts.slice(0, -1).join(' '), lastName = nameParts.at(-1) || ''
-  const valid = firstName && lastName && meetsPasswordPolicy(password) && password === confirmation
+  // A full page load, so the new student role is read from the refreshed session.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  const goHome = () => window.location.assign('/dashboard/student')
+  const { firstName, lastName } = splitFullName(fullName)
+  const isStudent = invitation?.role === 'student'
+  const valid = firstName && lastName && meetsPasswordPolicy(password) && (isStudent || password === confirmation)
   async function complete(event: React.FormEvent) {
     event.preventDefault()
     if (!invitation || !valid) return
@@ -64,9 +72,10 @@ function CompleteInvitationContent() {
       }
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) throw new Error('session_unavailable')
-      const endpoint = invitation.role === 'tutor' ? '/auth/profile/init' : '/auth/profile/activate'
-      const body = invitation.role === 'tutor'
-        ? { flow: 'tutor', first_name: firstName.trim(), last_name: lastName.trim(), account_invitation_token: token }
+      const staff = invitation.role !== 'student'
+      const endpoint = staff ? '/auth/profile/init' : '/auth/profile/activate'
+      const body = staff
+        ? { flow: invitation.role === 'admin' ? 'team' : 'tutor', first_name: firstName.trim(), last_name: lastName.trim(), account_invitation_token: token }
         : { first_name: firstName.trim(), last_name: lastName.trim(), account_invitation_token: token }
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) })
       if (!response.ok) throw new Error('invitation_completion_failed')
@@ -76,7 +85,10 @@ function CompleteInvitationContent() {
         window.location.assign('/auth/login')
         return
       }
-      window.location.assign(invitation.role === 'student' ? '/dashboard/student' : '/dashboard')
+      if (invitation.role === 'student') { setWelcome({ firstName: firstName.trim(), tutor: inviterFirstName(invitation.metadata) }); setSaving(false); return }
+      // A full page load, so the refreshed session's role is used.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign('/dashboard')
     } catch (reason) {
       setError(reason instanceof Error && reason.message === 'session_unavailable'
         ? "Your sign-in didn't finish. Open the invitation again to continue."
@@ -87,7 +99,9 @@ function CompleteInvitationContent() {
 
   return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8"><section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12"><Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/kanvise_logo_small_blue.png" alt="" className="h-11 w-11 object-contain" /></Link>
     {loading ? <div className="flex justify-center gap-3 py-16"><Loader2 className="animate-spin"/>Checking invitation…</div>
+      : welcome ? <StudentWelcome firstName={welcome.firstName} tutor={welcome.tutor} onContinue={goHome} />
       : !invitation ? <div className="py-6 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mt-3 text-sm leading-6 text-[#625e6e]">{error}</p><Link href={token ? `/invite?token=${encodeURIComponent(token)}` : '/auth/login'} className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#994704] px-6 text-sm font-semibold text-white">{token ? 'Return to invitation' : 'Back to sign in'}</Link></div>
+      : isStudent ? <StudentSetPassword email={invitation.email} fullName={fullName} onFullName={setFullName} password={password} onPassword={setPassword} error={error} saving={saving} valid={Boolean(valid)} onSubmit={complete} />
       : <><header className="mb-7 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Complete your account creation</h1><p className="mt-3 text-sm leading-6 text-[#625e6e]">Create your password to join {invitation.school_name}.</p></header>{error && <AuthAlert>{error}</AuthAlert>}<form onSubmit={complete} className="space-y-5"><Field label="Full name" value={fullName} onChange={setFullName}/><PasswordField label="Create password" value={password} onChange={setPassword} visible={showPassword} onToggle={() => setShowPassword(value => !value)}/><p className="-mt-3 text-xs leading-5 text-[#716d78]">{PASSWORD_REQUIREMENTS}</p><PasswordField label="Confirm password" value={confirmation} onChange={setConfirmation} visible={showConfirmation} onToggle={() => setShowConfirmation(value => !value)}/>{confirmation && password !== confirmation && <p className="text-sm text-[#a33a2b]">Passwords do not match.</p>}<button disabled={!valid || saving} className={authPrimaryButtonClass}>{saving ? <><Loader2 className="animate-spin" size={18}/>Completing account…</> : <>Complete account<ArrowRight size={16}/></>}</button></form></>}
   </section></main>
 }

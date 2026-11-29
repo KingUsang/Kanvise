@@ -112,15 +112,6 @@ test('records the current Kanvise class workspace story', async ({ browser, requ
   const sessionId = scheduled.data.id as string
   console.log('[demo] session prepared', sessionId)
 
-  // Wake the real staging classroom worker before any recording context is
-  // opened. This is environment preparation, not part of the tutor story.
-  await expect.poll(async () => {
-    const response = await request.get(`${apiURL}/live-classes/${sessionId}/readiness`, { headers })
-    const body = await response.json().catch(() => null)
-    return response.ok() ? body?.data?.state : body?.data?.state || 'unavailable'
-  }, { timeout: 6 * 60_000, intervals: [5_000, 8_000, 12_000] }).toBe('ready')
-  console.log('[demo] classroom worker ready')
-
   const tutorContext = await browser.newContext({ baseURL, storageState: tutor.state, viewport, permissions: ['camera', 'microphone'], recordVideo: { dir: testInfo.outputPath('tutor'), size: videoSize } })
   await recordingAffordances(tutorContext)
   const tutorPage = await tutorContext.newPage()

@@ -337,6 +337,19 @@ Colour tokens only apply to light theme — dark mode falls back to their defaul
 
 This is the actual "Powered by plugNmeet" removal switch — no CSS hacking needed. `display: true` with custom `text` (limited HTML: `b`, `i`, `em`, `strong`, `a`) also works if partial attribution is wanted. Only available if the server's own `config.yaml` has `client.copyright_conf.allow_override: true` — confirm this is set during server setup.
 
+### What Kanvise sets (step 5)
+
+PlugNMeet is not forked or patched. Kanvise brands the room with colours and the logo only, and docks its own Lesson tools beside the room (or in a drawer on narrow screens).
+
+- **Colours:** `buildDesignCustomization()` in `web/src/app/class/[id]/plugnmeet-config.ts`. Buttons are Kanvise indigo `#312783`; header, footer and side panel are the dark room colours in `KANVISE_ROOM_COLOURS`. No orange anywhere: a test fails if the old orange `#994704` or any orange value returns.
+- **Logo:** `custom_logo` is `<site>/kanvise_logo_small_blue.png`.
+- **Style sheet:** `custom_css_url` is `<site>/plugnmeet-kanvise-dark.css` (`web/public/`). It sets colours and backgrounds only, because PlugNMeet applies the colour tokens in its light theme only. A test fails if it contains layout properties (`display`, `position`, `width`, `height`).
+- **HTTPS only:** both addresses are built from the page address and left out on a plain `http` page (local development), since PlugNMeet rejects non-HTTPS values.
+- **Dark theme:** `disableDarkMode` is `false` so the dark theme can show.
+- **Attribution:** `copyright_conf: { display: false }` on every room (`api/src/plugnmeet/client.ts`). The server's `client.copyright_conf.allow_override` must be `true`.
+
+Not yet checked on a live PlugNMeet server (the step 5 sandbox had none): the style sheet selectors (`html.dark`, `.bg-primaryColor`), whether the client starts in the dark theme, and docking with the client's own CSS. If docking misbehaves on staging, set `DOCK_QUERY` in `web/src/app/class/[id]/ClassroomLayout.tsx` to a media query that never matches; every screen then gets the drawer.
+
 ## Get Client Files — `/getClientFiles`
 
 Returns `{ css_files: [...], js_files: [...] }` — filenames to construct `<link>`/`<script>` tags against `{PLUGNMEET_SERVER_URL}/assets/{css|js}/{filename}`. Their own example code explicitly recommends this be the only thing on the page it's injected into, to avoid conflicts — matches the "dedicated route" decision already made.

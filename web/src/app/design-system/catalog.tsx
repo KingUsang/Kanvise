@@ -198,7 +198,7 @@ export function DesignSystemCatalog() {
           </Row>
           <Row label="Type: page title 24/30, section 18, body 16, small 14, secondary 13">
             <div className="space-y-1">
-              <p className="text-dashboard-page-title font-bold md:text-dashboard-page-title-desktop">Page title</p>
+              <p className="text-dashboard-page-title font-medium md:text-dashboard-page-title-desktop">Page title</p>
               <p className="text-dashboard-section-title font-semibold">Section title</p>
               <p className="text-dashboard-body">Body text for phones, 16px.</p>
               <p className="text-dashboard-small text-dashboard-muted">Small text, 14px.</p>

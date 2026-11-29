@@ -32,6 +32,8 @@ export type PreviewOptions = {
   search?: string
   connection?: string
   toast?: 'undo'
+  /** Adds a second account where the person is a student (SH-07 with two accounts, see design-preview/invite). */
+  studentAccount?: boolean
 }
 
 const overlays: ShellOverlay[] = ['more', 'help', 'account-menu', 'switcher', 'whats-new', 'feedback', 'sign-out-confirm', 'phone-menu']
@@ -92,6 +94,8 @@ function fixture(options: PreviewOptions): ShellData {
       { id: 'acct-ssa', name: agency, role: 'admin' },
       { id: 'acct-bright', name: 'Bright Path Tutors', role: 'tutor' },
     ],
+    // An admin who also teaches sees Switch role (SH-06).
+    roles: { active: 'admin', available: ['admin', 'tutor'] },
     badges,
   }
 }
@@ -105,16 +109,16 @@ function sampleGroups(role: PreviewOptions['role']): SearchGroup[] {
   const groups: SearchGroup[] = [
     {
       type: 'student', label: 'Students', results: [
-        { id: 's1', type: 'student', name: 'Ada Okonkwo', detail: 'ada.okonkwo@example.com', href: '/dashboard/students' },
-        { id: 's2', type: 'student', name: 'Adaeze Nwosu', detail: 'No email', href: '/dashboard/students' },
+        { id: 's1', type: 'student', name: 'Ada Okonkwo', detail: 'ada.okonkwo@example.com', href: '/dashboard/students/s1' },
+        { id: 's2', type: 'student', name: 'Adaeze Nwosu', detail: 'No email', href: '/dashboard/students/s2' },
       ],
     },
     { type: 'tutor', label: 'Tutors', results: [{ id: 't1', type: 'tutor', name: 'Adam Bello', detail: 'adam.bello@example.com', href: '/dashboard/tutors' }] },
     { type: 'course', label: 'Courses', results: [{ id: 'c1', type: 'course', name: 'Adaptive Maths Revision', detail: null, href: '/dashboard/classes/c1' }] },
     {
       type: 'lesson', label: 'Lessons', results: [
-        { id: 'l1', type: 'lesson', name: 'Ada catch-up: simultaneous equations', detail: `Adaptive Maths Revision · ${new Date(inDays(1)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, href: '/dashboard/schedule/l1', status: 'planned', scheduled_at: inDays(1) },
-        { id: 'l2', type: 'lesson', name: 'Adaptive Maths: quadratics', detail: `Adaptive Maths Revision · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, href: '/dashboard/schedule/l2', status: 'live', scheduled_at: inDays(0) },
+        { id: 'l1', type: 'lesson', name: 'Ada catch-up: simultaneous equations', detail: `Adaptive Maths Revision · ${new Date(inDays(1)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, href: '/dashboard/lessons/l1', status: 'planned', scheduled_at: inDays(1) },
+        { id: 'l2', type: 'lesson', name: 'Adaptive Maths: quadratics', detail: `Adaptive Maths Revision · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, href: '/dashboard/lessons/l2', status: 'live', scheduled_at: inDays(0) },
       ],
     },
   ]
@@ -151,7 +155,10 @@ export function ShellPreview({ options, content: contentOverride, setup }: {
   // Render on the client only: overlays that start open are portals, which
   // the server cannot render, so hydrating them would not match.
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false)
-  const data = fixture(options)
+  const base = fixture(options)
+  const data: ShellData = options.studentAccount
+    ? { ...base, accounts: [...base.accounts, { id: 'acct-chen', name: 'Chen Maths', role: 'learner' }] }
+    : base
   const loading = options.page === 'loading'
   const shellData: ShellData = {
     ...data,
@@ -256,6 +263,8 @@ export function ShellPreview({ options, content: contentOverride, setup }: {
       }}
       actions={{
         switchAccount: async (account) => { toast.success(`Now in ${account.name}.`) },
+        switchRole: async (view) => { toast.success(view === 'tutor' ? 'Now working as a tutor.' : 'Now working as an admin.') },
+        createAccount: () => { toast.info('In the app this starts Create another account (ONB-12).') },
         signOut: async () => { await wait(300); toast.info('In the app you would be signed out now.') },
         sendFeedback: async (message) => {
           await wait(400)

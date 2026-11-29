@@ -1,5 +1,7 @@
 # LiveKit on-demand Azure worker
 
+> Historical. This describes the retired LiveKit setup. The PlugNMeet classroom server now runs all the time and the API no longer wakes or stops it. See `plugnmeet-enrolled-pilot.md`.
+
 ## Behaviour
 
 - The API VM stays online; the LiveKit VM may be Azure-deallocated.

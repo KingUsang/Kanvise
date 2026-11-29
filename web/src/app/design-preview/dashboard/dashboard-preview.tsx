@@ -7,7 +7,7 @@ import type { DashboardOverview, LessonDisplayStatus, OverviewLesson } from '@/l
 import { ShellPreview } from '../shell/shell-preview'
 
 type Role = 'independent' | 'tutor' | 'admin'
-type DataState = 'populated' | 'empty' | 'quiet-today' | 'loading'
+type DataState = 'populated' | 'empty' | 'quiet-today' | 'loading' | 'attention' | 'classroom'
 
 const TIMEZONE = 'Africa/Lagos'
 const OFFSET = '+01:00'
@@ -65,7 +65,9 @@ function buildOverview(role: Role, data: DataState, mine: boolean): DashboardOve
   const keep = (sample: Sample) => scope === 'all' || role === 'independent' || sample.tutor === ownName
 
   const empty = data === 'empty'
-  const todayLessons = empty || data === 'quiet-today' ? [] : todaySamples.filter(keep).map((sample, index) => toLesson(sample, `today-${index}`, today))
+  // Step 5 (DB-03, DB-05, DB-08): the 11:00 lesson is running, so it shows Live and Join.
+  const live = data === 'classroom'
+  const todayLessons = empty || data === 'quiet-today' ? [] : todaySamples.filter(keep).map((sample, index) => toLesson(live && sample.time === '11:00' ? { ...sample, status: 'live' } : sample, `today-${index}`, today))
   const weekLessons: Array<OverviewLesson & { day_index: number }> = empty
     ? []
     : [
@@ -77,9 +79,30 @@ function buildOverview(role: Role, data: DataState, mine: boolean): DashboardOve
           .map(({ sample, index, day_index }) => ({ ...toLesson(sample, `later-${index}`, dates[day_index]), day_index })),
       ]
   const nextLesson = empty ? null : weekLessons.find((lesson) => lesson.day_index > todayIndex) ?? null
+  const extras = data === 'attention'
   return {
     view,
     teaches: true,
+    needs_attention: extras
+      ? {
+          students_not_joined: { count: 2, oldest_invited_at: at(lagosDate(-3), '09:00') },
+          ...(role === 'admin'
+            ? {
+                tutors_not_joined: { count: 1, oldest_invited_at: at(lagosDate(-6), '09:00') },
+                lessons_not_started: { count: 1, latest: { id: 'missed-1', title: 'Quadratics revision', course_name: 'Algebra 1 Small Group', scheduled_at: at(lagosDate(-2), '16:00') } },
+                lessons_without_tutor: { count: 2, courses: [{ id: 'course-a', name: 'Algebra 1 Small Group', lessons: 2 }] },
+              }
+            : {}),
+        }
+      : undefined,
+    suggestions: extras
+      ? [
+          { kind: 'next_lesson_no_topic', lesson_id: 'later-0', lesson_title: 'Lesson', scheduled_at: at(lagosDate(1), '10:00'), course_id: 'course-a', course_name: 'Algebra 1 Small Group', topic: { id: 'topic-1', title: 'Quadratic graphs' } },
+          { kind: 'nothing_booked_next_week', course_id: 'course-b', course_name: 'Biology Basics' },
+        ]
+      : [],
+    links_to_send: live ? { count: 2, students: [{ first_name: 'Alex', lessons: 2 }], lesson_id: 'later-0' } : null,
+    live_count: live && role === 'admin' ? 2 : null,
     scope,
     timezone: TIMEZONE,
     classroom_opens_minutes: 15,
@@ -99,7 +122,7 @@ function buildOverview(role: Role, data: DataState, mine: boolean): DashboardOve
 function sampleSetup(role: Role) {
   const checklist = buildSetupChecklist({
     accountType: role === 'independent' ? 'independent' : 'centre',
-    facts: { students: 2, courses: 0, lessons: 0, tutors: 2 },
+    facts: { students: 2, courses: 0, coursePlans: 0, lessons: 0, tutors: 2 },
     skippedSteps: [],
     shippedStep: 5,
   })
@@ -122,6 +145,7 @@ export function DashboardPreview({ role, data, setup, mine }: { role: Role; data
         mineOnly={mineOnly}
         onMineOnlyChange={setMineOnly}
         onWeekChange={noop}
+        onUseSuggestion={async () => undefined}
       />
     )
   return (

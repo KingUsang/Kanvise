@@ -6,6 +6,8 @@ import {
   jwtVerificationMiddleware,
   profileResolutionMiddleware,
 } from '../middleware/auth'
+import { isReservedSchoolSlug, schoolSlugCandidates } from '../lib/school-profile'
+import { ensureSampleCourse } from '../lib/sample-course'
 import { defaultLessonMinutes, onboardingBodySchema, resolveOnboardingAnswers, SKIPPABLE_STEPS, type Audience } from '../lib/onboarding'
 import type { AccountContext, AppVariables } from '../types'
 
@@ -106,6 +108,16 @@ onboardingRouter.put('/', async (c) => {
     return unavailable(c)
   }
 
+  // ONB-06 "Not yet" (or skipped): the sample course is created now. A failure
+  // here never fails the save; the Courses page creates it on its first visit.
+  if (resolved.has_students === false) {
+    try {
+      await ensureSampleCourse(account.id, user.id)
+    } catch (sampleError) {
+      console.error('[onboarding] Creating the sample course failed', { code: (sampleError as any)?.code })
+    }
+  }
+
   // ONB-07: a team's name is what tutors and students see. An independent
   // account keeps the name it was created with.
   let nameSaved = true
@@ -121,6 +133,52 @@ onboardingRouter.put('/', async (c) => {
   }
 
   return c.json({ data: { saved: true, name_saved: nameSaved, used_defaults: resolved.used_defaults } })
+})
+
+// ONB-12: Create another account. The person is signed in already, so nothing
+// else is asked. Nothing is created until the answers are sent, so cancelling
+// the flow creates nothing. The new account's owner is the person (admin).
+onboardingRouter.post('/another-account', async (c) => {
+  const user = c.get('user')
+  const account = c.get('account') as AccountContext
+  if (account.membershipRole === 'learner') return c.json({ error: 'Students cannot create an account', code: 'INSUFFICIENT_ROLE' }, 403)
+
+  const parsed = onboardingBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0]
+    return c.json({ error: field === 'agency_name' ? "Add your agency's name." : 'Check your answers and try again', code: field === 'agency_name' ? 'INVALID_AGENCY_NAME' : 'VALIDATION_ERROR' }, 400)
+  }
+  const body = parsed.data
+  const resolved = resolveOnboardingAnswers(body)
+  const team = resolved.teaching_mode === 'team'
+  if (team && !body.use_defaults && !body.agency_name) return c.json({ error: "Add your agency's name.", code: 'INVALID_AGENCY_NAME' }, 400)
+
+  // An agency uses the name from ONB-07; an independent tutor, their own name.
+  const personName = `${user.first_name || ''} ${user.last_name || ''}`.trim()
+  const name = team ? (body.agency_name ?? '') : personName
+  if (!name) return c.json({ error: 'Add a name for the account.', code: 'INVALID_NAME' }, 400)
+  const accountType = team ? 'centre' : 'independent'
+
+  let school: { id: string; name: string } | null = null
+  let failure: { code?: string } | null = null
+  for (const slug of schoolSlugCandidates(name)) {
+    if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || isReservedSchoolSlug(slug)) continue
+    const { data, error } = await db.rpc('create_additional_account', {
+      p_person_id: user.id,
+      p_name: name,
+      p_account_type: accountType,
+      p_slug: slug,
+      p_answers: resolved,
+    })
+    failure = error
+    school = data?.school ?? null
+    if (!error || error.code !== '23505') break
+  }
+  if (!school) {
+    console.error('[onboarding] Creating another account failed', { code: failure?.code })
+    return c.json({ error: "We couldn't create your account. Try again.", code: 'ACCOUNT_CREATE_UNAVAILABLE' }, 503)
+  }
+  return c.json({ data: { school: { id: school.id, name: school.name } } }, 201)
 })
 
 async function countRows(table: string, schoolId: string, filter?: (query: any) => any) {
@@ -144,12 +202,17 @@ onboardingRouter.get('/setup', async (c) => {
   // An account that never answered the questions has no checklist.
   if (!loaded.answers) return c.json({ data: { eligible: false } })
 
-  const [students, courses, lessons, tutors] = await Promise.all([
-    // Real students only. Sample data does not exist yet; when it does it must be excluded here.
+  const [students, courses, coursePlans, lessons, tutors] = await Promise.all([
+    // Real students only. The sample course's students are never stored, so they are never counted.
     countRows('account_memberships', account.id, (q) => q.eq('role', 'learner').eq('status', 'active')),
-    countRows('courses', account.id),
-    countRows('live_classes', account.id, (q) => q.eq('status', 'scheduled')),
-    countRows('account_memberships', account.id, (q) => q.eq('role', 'tutor').eq('status', 'active')),
+    // Courses the owner made: not the sample, not the older subjects. Archived ones still count.
+    countRows('courses', account.id, (q) => q.eq('kind', 'course').eq('is_sample', false)),
+    // Courses whose plan is Active with at least one topic (not the sample): the Build the course plan row.
+    countCoursePlans(account.id),
+    // A lesson on a course counts once made, even after it was held or cancelled (Schedule your first lesson stays ticked).
+    countRows('live_classes', account.id, (q) => q.not('course_id', 'is', null).neq('status', 'cancelled')),
+    // Tutors, and admins who added themselves as a tutor (19 TM-10), so Add a tutor counts as done.
+    countTutors(account.id),
   ])
   return c.json({
     data: {
@@ -158,10 +221,24 @@ onboardingRouter.get('/setup', async (c) => {
       has_students_answer: loaded.answers.has_students === true,
       skipped_steps: loaded.answers.skipped_steps ?? [],
       // null means that count could not be read; the row stays unticked.
-      facts: { students, courses, lessons, tutors },
+      facts: { students, courses, course_plans: coursePlans, lessons, tutors },
     },
   })
 })
+
+/** null when the count cannot be read, like every other fact: the row stays unticked. */
+async function countCoursePlans(schoolId: string) {
+  const { data, error } = await db.rpc('count_courses_with_active_plan', { p_school_id: schoolId })
+  return error || typeof data !== 'number' ? null : data
+}
+
+async function countTutors(schoolId: string) {
+  const [tutors, admins] = await Promise.all([
+    countRows('account_memberships', schoolId, (q) => q.eq('role', 'tutor').eq('status', 'active')),
+    countRows('account_memberships', schoolId, (q) => q.eq('role', 'admin').eq('status', 'active').eq('can_teach', true)),
+  ])
+  return tutors === null || admins === null ? null : tutors + admins
+}
 
 const skipSchema = z.object({ step: z.enum(SKIPPABLE_STEPS), skipped: z.boolean() }).strict()
 

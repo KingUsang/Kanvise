@@ -41,13 +41,16 @@ function Row({ row, busy, onToggleSkip }: { row: SetupRow; busy: boolean; onTogg
         </div>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           {row.state === 'done' ? (
-            <Link href={row.href} className="inline-flex min-h-11 items-center text-sm font-semibold text-dashboard-primary underline underline-offset-2">View<span className="sr-only">, {row.title}</span></Link>
+            <Link href={row.href} className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-semibold text-dashboard-primary underline underline-offset-2">View<span className="sr-only">, {row.title}</span></Link>
           ) : row.state === 'skipped' ? (
             <Button variant="outline" disabled={busy} onClick={() => onToggleSkip(row.id, false)}>Do this step</Button>
           ) : row.disabledReason ? (
             <Button variant={row.next ? 'primary' : 'outline'} disabledReason={row.disabledReason}>{row.button}</Button>
           ) : (
-            <LinkButton href={row.href} variant={row.next ? 'primary' : 'outline'}>{row.button}</LinkButton>
+            <span className="flex flex-wrap gap-2 sm:justify-end">
+              <LinkButton href={row.href} variant={row.next ? 'primary' : 'outline'}>{row.button}</LinkButton>
+              {row.secondary ? <LinkButton href={row.secondary.href} variant="outline">{row.secondary.label}</LinkButton> : null}
+            </span>
           )}
           {row.skippable && row.state === 'todo' ? (
             <button type="button" disabled={busy} onClick={() => onToggleSkip(row.id, true)} className="inline-flex min-h-11 items-center text-sm text-dashboard-muted underline underline-offset-2 hover:text-dashboard-foreground disabled:opacity-60">
@@ -78,10 +81,12 @@ export function DefaultsBanner({ onDismiss }: { onDismiss: () => void }) {
  * SET-01 to SET-03. `checklist` has rows only for steps whose screens have
  * shipped, so the count reads {n}/{rows shown} completed.
  */
-export function SetupView({ firstName, checklist, helpUrl, showDefaultsBanner, onDismissBanner, onToggleSkip, busyStep, onFinish }: {
+export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showDefaultsBanner, onDismissBanner, onToggleSkip, busyStep, onFinish }: {
   firstName: string
   checklist: SetupChecklist
   helpUrl?: string
+  /** The account's sample course, while it exists (the owner said "Not yet" and has not deleted it). */
+  sampleCourseId?: string | null
   showDefaultsBanner: boolean
   onDismissBanner: () => void
   onToggleSkip: (id: SetupStepId, skipped: boolean) => void
@@ -117,13 +122,24 @@ export function SetupView({ firstName, checklist, helpUrl, showDefaultsBanner, o
             </>
           )}
         </Card>
-        {helpUrl ? (
-          <Card className="h-fit space-y-3">
-            <h2 className="text-base font-semibold text-dashboard-foreground">Get started with confidence</h2>
-            <a href={helpUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dashboard-primary underline underline-offset-2">
-              <CircleHelp aria-hidden="true" className="size-4" />Visit the help guide<ExternalLink aria-hidden="true" className="size-4" /><span className="sr-only">(opens in a new tab)</span>
-            </a>
-          </Card>
+        {helpUrl || sampleCourseId ? (
+          <div className="h-fit space-y-6">
+            {helpUrl ? (
+              <Card className="h-fit space-y-3">
+                <h2 className="text-base font-semibold text-dashboard-foreground">Get started with confidence</h2>
+                <a href={helpUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dashboard-primary underline underline-offset-2">
+                  <CircleHelp aria-hidden="true" className="size-4" />Visit the help guide<ExternalLink aria-hidden="true" className="size-4" /><span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </Card>
+            ) : null}
+            {sampleCourseId ? (
+              <Card className="h-fit space-y-3" aria-labelledby="setup-sample">
+                <h2 id="setup-sample" className="text-base font-semibold text-dashboard-foreground">Explore the sample course</h2>
+                <p className="text-sm text-dashboard-muted">See a course with a course plan before you add your own.</p>
+                <LinkButton href={`/dashboard/courses/${sampleCourseId}`} variant="outline">Open sample course</LinkButton>
+              </Card>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </div>

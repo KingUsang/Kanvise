@@ -43,6 +43,10 @@ const REJECTION_RESPONSES: Record<string, { status: 404 | 403 | 409 | 410; error
   INVITATION_AUTH_USER_MISMATCH: { status: 409, error: 'This invitation is already linked to another sign-in' },
   INVITATION_PROFILE_MISMATCH: { status: 409, error: 'This invitation no longer matches its student profile' },
   INVITATION_ROLE_MISMATCH: { status: 409, error: 'This invitation does not match the requested account type' },
+  PERSON_NOT_FOUND: { status: 403, error: 'Your Kanvise profile is not ready to accept this invitation' },
+  INVITATION_ROLE_CONFLICT: { status: 409, error: 'This email is already a different kind of member of this tutoring agency. Use a different email for this invitation.' },
+  MEMBERSHIP_SUSPENDED: { status: 403, error: 'Your access to this tutoring agency is suspended. Ask its admin for help.' },
+  ACCOUNT_UNAVAILABLE: { status: 409, error: 'This tutoring agency is not available right now' },
   TUTOR_INVITATION_REQUIRED: { status: 409, error: 'A tutor invitation from your tutoring agency is required' },
 }
 
@@ -92,6 +96,43 @@ export async function createAccountInvitation(input: {
   }
 }
 
+const HELD_MARKER = { not_sent: true } as const
+
+/**
+ * The marker as JSON, for a jsonb filter: `.not('metadata', 'cs', HELD_INVITATION_JSON)`
+ * leaves held records out of a count of invitations sent.
+ */
+export const HELD_INVITATION_JSON = JSON.stringify(HELD_MARKER)
+
+/**
+ * A student invitation record that is never emailed. A person who has to accept
+ * (they already use another account) must still show in Students when the
+ * inviter switched invitations off, the same as a new person does. The record
+ * is marked `not_sent` in its metadata, its link is generated and thrown away
+ * (nobody can open it, and the accept function refuses it), and sending later
+ * issues a new record. `isHeldInvitation` is how readers tell it apart.
+ */
+export async function holdStudentInvitation(input: {
+  schoolId: string
+  invitedBy: string
+  email: string
+  studentProfileId: string
+  metadata?: Record<string, unknown>
+}) {
+  await createAccountInvitation({
+    schoolId: input.schoolId,
+    invitedBy: input.invitedBy,
+    role: 'student',
+    email: input.email,
+    studentProfileId: input.studentProfileId,
+    metadata: { ...(input.metadata || {}), ...HELD_MARKER },
+  })
+}
+
+export function isHeldInvitation(invitation: { metadata?: Record<string, unknown> | null }) {
+  return invitation.metadata?.not_sent === true
+}
+
 export async function consumeAccountInvitation(token: string, email: string, authUserId: string) {
   const { data, error } = await (supabase as any).rpc('consume_account_invitation', {
     p_token_hash: invitationTokenHash(token),
@@ -104,4 +145,32 @@ export async function consumeAccountInvitation(token: string, email: string, aut
     throw new InvitationRejectedError(data.status === 'expired' ? 'INVITATION_EXPIRED' : 'INVITATION_NOT_PENDING')
   }
   return data
+}
+
+/**
+ * A signed-in person with a Kanvise profile joins the inviting account. The
+ * person id is the verified profile id, never a request field. The function
+ * only adds or reopens a membership and never writes the person's profile.
+ * Replaying an accepted link succeeds without changing anything.
+ */
+export async function acceptAccountInvitationForPerson(token: string, personId: string) {
+  const { data, error } = await (supabase as any).rpc('accept_account_invitation_for_person', {
+    p_token_hash: invitationTokenHash(token),
+    p_person_id: personId,
+  })
+  if (error || !data) throw error || new Error('Invitation could not be accepted')
+  // Expired, declined and revoked links are returned, not raised.
+  if (data.status !== 'accepted') {
+    throw new InvitationRejectedError(data.status === 'expired' ? 'INVITATION_EXPIRED' : 'INVITATION_NOT_PENDING')
+  }
+  return data as {
+    status: 'accepted'
+    role: 'tutor' | 'admin' | 'student'
+    school_id: string
+    school_name: string | null
+    membership_id: string
+    remaining_school_id: string | null
+    invited_by: string | null
+    metadata: Record<string, unknown> | null
+  }
 }

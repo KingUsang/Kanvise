@@ -105,7 +105,7 @@ built last, so every screen must work without it.
 - If everyone leaves, the room ends itself after 5 to 30 minutes (default 10).
   The tutor can restart within 60 minutes.
 - A lesson nobody started becomes **Not held** at its scheduled end. The tutor
-  can still **Start anyway** until midnight in the lesson's timezone.
+  can still **Start anyway** at any time later.
 - An admin who is not the lesson's tutor sees **Join as an admin?** and chooses
   Lead or Watch. Their attendance does not count as the tutor's.
 - Specs: 07 (CR-01 to CR-14), 17, 18 (NTF-209 to NTF-218), 12 (CFG-L).

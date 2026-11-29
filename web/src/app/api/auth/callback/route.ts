@@ -5,7 +5,7 @@ import { OAUTH_CONTEXT_COOKIE, readOAuthContext } from '@/lib/auth/oauth-context
 import { postAuthDestination, type KanviseRole } from '@/lib/auth-continuation'
 import { getApiUrl } from '@/config/api'
 import { safeRedirectPath } from '@/lib/safe-redirect'
-import { ACCOUNT_COOKIE_NAME } from '@/lib/account-cookie'
+import { ACCOUNT_APP_COOKIE_NAME, ACCOUNT_COOKIE_NAME } from '@/lib/account-cookie'
 
 const PROFILE_INIT_TIMEOUT_MS = 10_000
 
@@ -70,6 +70,7 @@ export async function GET(request: Request) {
     response.cookies.delete(OAUTH_CONTEXT_COOKIE)
     // A new sign-in starts without a previously selected account (DEV-SEC-005).
     response.cookies.delete(ACCOUNT_COOKIE_NAME)
+    response.cookies.delete(ACCOUNT_APP_COOKIE_NAME)
     return response
   }
 

@@ -64,20 +64,22 @@ export function WizardStep({ stepKey, title, direction = 'forward', children }: 
  * right. On phones the bar is fixed above the keyboard by its container
  * (ModalDialog footer, or `sticky` here when used on a page).
  */
-export function WizardNav({ current, onBack, onContinue, continueLabel = 'Continue', pending = false, sticky = false }: {
+export function WizardNav({ current, onBack, onContinue, continueLabel = 'Continue', pending = false, sticky = false, continueDisabledReason }: {
   current: number
   onBack: () => void
   onContinue: () => void
   continueLabel?: string
   pending?: boolean
   sticky?: boolean
+  /** Why Continue is off, shown as text under it, for example the offline reason on the last step (SH-13). */
+  continueDisabledReason?: string
 }) {
   return (
     <div className={`flex w-full items-center justify-between gap-3 ${sticky ? 'max-md:sticky max-md:bottom-0 max-md:bg-dashboard-surface max-md:py-3' : ''}`}>
       {current > 0
-        ? <IconButton variant="outline" label="Back" onClick={onBack} className="rounded-full" disabled={pending}><ArrowLeft aria-hidden="true" className="size-5" /></IconButton>
+        ? <IconButton variant="outline" label="Back" onClick={onBack} className="shrink-0 rounded-full" disabled={pending}><ArrowLeft aria-hidden="true" className="size-5" /></IconButton>
         : <span aria-hidden="true" />}
-      <Button variant="primary" onClick={onContinue} pending={pending} className="max-md:flex-1">{continueLabel}</Button>
+      <Button variant="primary" onClick={onContinue} pending={pending} disabledReason={continueDisabledReason} className="max-md:flex-1">{continueLabel}</Button>
     </div>
   )
 }

@@ -11,7 +11,9 @@ import {
 import { accountUserProjection } from '../middleware/account-projection'
 import type { AppVariables } from '../types'
 import {
+  DELETED_STUDENT_NAME,
   attendancePairKey,
+  isAnonymisedAttendance,
   summariseStudentEvents,
   uniqueAttendancePairCount,
 } from '../domain/attendance'
@@ -181,15 +183,17 @@ attendanceRouter.get('/metrics', async (c) => {
   // 3. Fetch actual attendance records
   const { data: records, error: recordsError } = await supabase
     .from('attendance_records')
-    .select('student_id, live_class_id')
+    .select('student_id, live_class_id, student_anonymised_at')
     .eq('school_id', schoolId)
     .in('live_class_id', classIds)
   if (recordsError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
 
   // Calculate Metrics
   let totalExpectedAttendees = 0
+  // Rows of a deleted student stay in the totals but never count for a person
+  // who is enrolled again later.
   const attendedClassPairs = new Set(
-    (records || []).map(attendancePairKey),
+    (records || []).filter(record => !isAnonymisedAttendance(record)).map(attendancePairKey),
   )
   const totalActualAttendees = uniqueAttendancePairCount(records || [])
 
@@ -347,6 +351,9 @@ attendanceRouter.get('/records', async (c) => {
           (courseInfo?.effective_programme_id && e.programme_id === courseInfo.effective_programme_id)
       ) || []
       const classRecords = records?.filter(r => r.live_class_id === lc.id) || []
+      // Rows of a deleted student are shown as "Deleted student" below and are
+      // never matched to a person who is enrolled now.
+      const personRecords = classRecords.filter(r => !isAnonymisedAttendance(r))
       
       // Deduplicate enrolments to prevent rendering a student twice if they enrolled in both course and programme
       const uniqueStudentIds = new Set()
@@ -360,7 +367,7 @@ attendanceRouter.get('/records', async (c) => {
           uniqueStudentIds.add(enr.student_id);
 
           const studentProfile = enr.user_profiles as any
-          const studentRecords = classRecords.filter(r => r.student_id === enr.student_id)
+          const studentRecords = personRecords.filter(r => r.student_id === enr.student_id)
           const attendanceSummary = summariseStudentEvents(studentRecords)
           const record = attendanceSummary?.earliest
           
@@ -403,6 +410,36 @@ attendanceRouter.get('/records', async (c) => {
               join_time: joinedStr,
               duration: durationStr,
               status: status
+          })
+      }
+
+      // Students whose data was deleted from this account: same row, no name,
+      // and no person id. The record id stands in so the list can key its rows.
+      const deletedByStudent = new Map<string, typeof classRecords>()
+      for (const record of classRecords) {
+          if (!isAnonymisedAttendance(record)) continue
+          deletedByStudent.set(record.student_id, [...(deletedByStudent.get(record.student_id) || []), record])
+      }
+      for (const deletedRecords of deletedByStudent.values()) {
+          const deletedSummary = summariseStudentEvents(deletedRecords)
+          if (!deletedSummary) continue
+          const deletedJoinedAt = new Date(deletedSummary.earliest.joined_at)
+          const deletedMins = (deletedJoinedAt.getTime() - new Date(lc.scheduled_at).getTime()) / (1000 * 60)
+          const deletedSeconds = deletedSummary.totalDurationSeconds
+          roster.push({
+              id: deletedSummary.earliest.id,
+              student_id: deletedSummary.earliest.id,
+              student_name: DELETED_STUDENT_NAME,
+              avatar_url: null,
+              course_name: courseName,
+              programme_name: programmeName,
+              class_title: lc.title,
+              scheduled_at: lc.scheduled_at,
+              join_time: new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' }).format(deletedJoinedAt),
+              duration: deletedSeconds
+                  ? (deletedSeconds >= 3600 ? `${Math.floor(deletedSeconds / 3600)}h ${Math.floor((deletedSeconds % 3600) / 60)}m` : `${Math.floor(deletedSeconds / 60)}m`)
+                  : '--',
+              status: deletedMins > 15 ? 'Late' : 'Present'
           })
       }
   }

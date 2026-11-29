@@ -248,7 +248,7 @@ describe('class insights authorization scope', () => {
 })
 
 describe('class insights roster and attendance (DEV-CLS-017, DEV-CLS-006)', () => {
-  function install(role: 'admin' | 'tutor', filters: string[]) {
+  function install(role: 'admin' | 'tutor', filters: string[], attendance?: any[]) {
     mocks.user = { id: 'u-1', school_id: 'school-1', role }
     mocks.from.mockImplementation((table: string) => {
       if (table === 'programmes') return query({ data: { id: 'programme-1' }, error: null })
@@ -263,7 +263,7 @@ describe('class insights roster and attendance (DEV-CLS-017, DEV-CLS-006)', () =
       if (table === 'account_memberships') return query({ data: [{ person_id: 'l1' }], error: null })
       if (table === 'user_profiles') return query({ data: [{ id: 'l1', first_name: 'A', last_name: 'B' }], error: null })
       if (table === 'live_classes') return query({ data: [{ id: 's1', course_id: 'subject-1' }], error: null })
-      if (table === 'attendance_records') return query({ data: [
+      if (table === 'attendance_records') return query({ data: attendance ?? [
         { student_id: 'l1', live_class_id: 's1', joined_at: '2026-01-01T10:00:00Z' },
         { student_id: 'l1', live_class_id: 's1', joined_at: '2026-01-01T10:20:00Z' },
       ], error: null })
@@ -280,6 +280,12 @@ describe('class insights roster and attendance (DEV-CLS-017, DEV-CLS-006)', () =
     expect(filters[0]).toContain('sub_programme_id.in.(sub-1)')
     expect(filters[0]).toContain('programme_id.eq.programme-1')
     expect(body.data.learners[0]).toMatchObject({ attended: 1, scheduled_sessions: 1, attendance_rate: 100 })
+  })
+
+  it('does not count a deleted student\'s old attendance for a person enrolled again', async () => {
+    install('admin', [], [{ student_id: 'l1', live_class_id: 's1', joined_at: '2026-01-01T10:00:00Z', student_anonymised_at: '2026-02-01T00:00:00Z' }])
+    const body = await (await programmesRouter.request('/programme-1/insights')).json() as any
+    expect(body.data.learners[0]).toMatchObject({ attended: 0, attendance_rate: 0 })
   })
 
   it('keeps Class-level enrolments out of the Tutor scope', async () => {

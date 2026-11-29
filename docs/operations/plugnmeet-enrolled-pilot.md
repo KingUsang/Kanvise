@@ -21,16 +21,15 @@ RECORDER_FLEET_ENABLED=true
 RECORDER_FLEET_CONTROLLER_URL=<recorder-controller-function-url>
 RECORDER_FLEET_CONTROLLER_SECRET=<long-random-shared-secret>
 CLASS_LINK_ENCRYPTION_KEY=<base64-encoded-32-byte-key>
-PLUGNMEET_WORKER_CONTROL_ENABLED=true
 PLUGNMEET_HEALTH_URL=https://<plugnmeet-host>
-AZURE_PLUGNMEET_RESOURCE_GROUP=<azure-resource-group>
-AZURE_PLUGNMEET_VM_NAME=<repurposed-vm-name>
 ```
 
-For existing production installations where the classroom VM was provisioned
-before the PlugNmeet rename, `AZURE_LIVEKIT_RESOURCE_GROUP` and
-`AZURE_LIVEKIT_VM_NAME` are accepted as backwards-compatible identifiers. New
-deployments should use the explicit `AZURE_PLUGNMEET_*` names.
+The PlugNmeet server runs all the time. The API does not start, wake or stop
+it. Before it opens a classroom, the API only checks that the server answers at
+`PLUGNMEET_HEALTH_URL` (or `PLUGNMEET_SERVER_URL`). If it does not answer, the
+person sees "The classroom is not available right now" and can try again.
+The older `PLUGNMEET_WORKER_CONTROL_ENABLED` and `AZURE_*` variables are no
+longer read and can be removed from the API environment.
 
 Keep the flag `false` until the provider health check, webhook signature check,
 and browser smoke test pass. The API secret is server-only; never add it to
