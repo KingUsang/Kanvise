@@ -2,7 +2,7 @@
 -- Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(126);
+SELECT plan(131);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000f6a01', 'Lessons A', 'lm-a', 'centre'),
@@ -404,6 +404,18 @@ UPDATE public.courses SET status = 'archived', archived_at = now() WHERE id = (S
 SELECT throws_ok($$ SELECT public.restore_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b01', ARRAY(SELECT (jsonb_array_elements_text(res -> 'lesson_ids'))::uuid FROM lm_archived)) $$,
   'P0001', 'UNDO_EXPIRED', 'Undo is refused once the course is archived');
 SELECT is((SELECT count(*)::int FROM public.live_classes WHERE id IN (SELECT (jsonb_array_elements_text(res -> 'lesson_ids'))::uuid FROM lm_archived) AND status = 'scheduled'), 0, 'and none of the lessons came back');
+
+-- Cancelling an older lesson (students_managed false) still queues the notice, in the old shape:
+-- the course and no student list, so the runner tells the course's enrolled students.
+INSERT INTO public.live_classes (id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, created_by, status, tutor_overlap_allowed, access_mode) VALUES
+  ('00000000-0000-4000-8000-0000000f6f06', '00000000-0000-4000-8000-0000000f6a01', (SELECT id FROM lm_course WHERE k = 'c1'), '00000000-0000-4000-8000-0000000f6b03', 'Older lesson', now() + interval '70 days', 60, '00000000-0000-4000-8000-0000000f6b01', 'scheduled', true, 'enrolled_learners');
+SELECT is((SELECT students_managed FROM public.live_classes WHERE id = '00000000-0000-4000-8000-0000000f6f06'), false, 'the older lesson has no student list of its own');
+SELECT lives_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', '00000000-0000-4000-8000-0000000f6f06', 'this', 'Tutor is ill') $$, 'an older lesson can be cancelled');
+SELECT results_eq($$ SELECT payload ->> 'courseId', payload ? 'studentIds', payload ->> 'reason', status, run_at > now() + interval '4 minutes' FROM public.durable_jobs WHERE job_type = 'notify_class_cancelled' AND payload ->> 'id' = '00000000-0000-4000-8000-0000000f6f06' $$,
+  $$ VALUES ((SELECT id::text FROM lm_course WHERE k = 'c1'), false, 'Tutor is ill'::text, 'pending'::text, true) $$, 'its notice is queued with the course and no student list');
+-- A managed lesson whose students were all erased queues no notice.
+SELECT is((SELECT count(*)::int FROM public.durable_jobs WHERE job_type = 'notify_class_cancelled' AND payload ->> 'id' = ((SELECT res FROM lm_sue) -> 'lesson_ids' ->> 0)), 0, 'no notice has been queued for the managed lesson with nobody left');
+SELECT lives_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', ((SELECT res FROM lm_sue) -> 'lesson_ids' ->> 0)::uuid, 'this', NULL) $$, 'the managed lesson with nobody left can be cancelled');
 
 SELECT * FROM finish();
 ROLLBACK;

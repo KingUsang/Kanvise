@@ -10,14 +10,14 @@ Join classroom and join links stay hidden until step 5. With step 4 alone, a tut
 
 | Check | Result | Log (`final/`) |
 |---|---|---|
-| web lint | exit 0, 0 errors, 223 warnings (baseline 223) | fixreview-web-lint.log |
-| web type-check | pass | fixreview-web-tc.log |
-| web tests | 205 files, 1910 tests passed (baseline 188 files, 1581 tests) | fixreview-web-test.log |
-| api tests | 163 files, 1886 tests passed (baseline 159 files, 1789 tests) | fixreview-api-test.log |
-| api build | pass | fixreview-api-build.log |
-| web build (dummy `NEXT_PUBLIC_*`, no preview flag) | pass | fixreview-web-build.log |
-| SQL harness (PGlite, `--all`) | 28 PASS, 0 FAIL (baseline 27); includes `lessons_model.sql` (126 assertions) | fixreview-sql-harness.log |
-| libpg-query | migration and test parse, every plpgsql body ok | fixreview-libpg-query.log |
+| web lint | exit 0, 0 errors, 223 warnings (baseline 223) | fixreview2-web-lint.log |
+| web type-check | pass | fixreview2-web-tc.log |
+| web tests | 205 files, 1910 tests passed (baseline 188 files, 1581 tests) | fixreview2-web-test.log |
+| api tests | 163 files, 1886 tests passed (baseline 159 files, 1789 tests) | fixreview2-api-test.log |
+| api build | pass | fixreview2-api-build.log |
+| web build (dummy `NEXT_PUBLIC_*`, no preview flag) | pass | fixreview2-web-build.log |
+| SQL harness (PGlite, `--all`) | 28 PASS, 0 FAIL (baseline 27); includes `lessons_model.sql` (131 assertions) | fixreview2-sql-harness.log |
+| libpg-query | migration and test parse, every plpgsql body ok | fixreview2-libpg-query.log |
 
 The run before the review round is in `feat006-*.log`.
 
@@ -32,12 +32,12 @@ A semantic review of the 4b code found nine defects. All are fixed on this branc
 | 1 | Erasing a lesson's only student made it an "older lesson" visible to the whole course | New `live_classes.students_managed` (default false, so existing rows stay older lessons). `schedule_lessons` and `set_lesson_students` set it. `lessons.ts`, `student-lessons.ts` and `dashboard-lessons.ts` read the flag, not "no rows". The migration is edited in place (unmerged, unapplied) and its rollback header drops the column |
 | 2 | "This and following" cancel and move crossed tutors | A tutor changes only their own later lessons. The others are left alone and counted. `cancel_lessons` and `reschedule_lessons` return `skipped`, the API passes it on, and the toast and message say how many were left. Admins still change all |
 | 3 | Cancel returned 500 on a malformed JSON body | The parse is inside the `try`. It now answers 400 `VALIDATION_ERROR` (field `body`). Test with `{oops` |
-| 4 | Deviation rows said resolved while old code remained | DEV-LVC-014 reopened (the old composer is still reachable from `/dashboard/classes/[id]`). DEV-LVC-017 and 018 say partly addressed: the old `ClassesWorkspace` is no longer routed but its file remains. DEV-LVC-015 says its old tabs live in that unrouted component. No rows added |
+| 4 | Deviation rows said resolved while old code remained | Superseded in review round 2: DEV-LVC-014, 017 and 018 are back to their staging text (this file only closes rows). Only DEV-LVC-015 is closed. No rows added or reworded |
 | 5 | `set_lesson_students` comment said "not started" | Not held lessons stay editable, like Reschedule. The comment now says so. A live, completed or cancelled lesson is still refused. Test added |
 | 6 | `/clashes` accepted any student id | Ids are intersected with the enrolled students of the course the caller reached |
 | 7 | Student filter sent up to 1000 ids in one `.in()` | Ids go in groups of 100 and the groups are merged and sorted. The 1000 id cap is gone (the lookup still stops at 5000 lessons). Test with 250 lessons |
 | 8 | Series rule stale after a "following" move | `reschedule_lessons` updates `lesson_series` (start time, zone, length, weekdays shifted by the day change) when no lesson was skipped |
-| 9 | Tests would not catch 1 and 2 | `lessons_model.sql` grows from 104 to 126 assertions: erased only student, two tutor series cancel and move, a move across a London clock change, Not held `set_lesson_students`, Undo after Cancel them and archive |
+| 9 | Tests would not catch 1 and 2 | `lessons_model.sql` grows from 104 to 126 assertions (131 after review round 2): erased only student, two tutor series cancel and move, a move across a London clock change, Not held `set_lesson_students`, Undo after Cancel them and archive |
 
 Notes:
 - `set_lesson_students` also sets `students_managed`, which the review did not list. Without it, setting the students of an older lesson would leave it reading as "whole course".
@@ -112,3 +112,14 @@ Only one migration shipped (the optional second one was not needed).
 3. **Setup row wording.** Spec 02 line 260 says the student gets their join link. Update the spec, or keep the row as now until step 5?
 4. **Calendar.** Keep the month only view for now, or schedule Week and Day (CAL-02, CAL-03) into a later step?
 5. **Issues.** Which of I1 to I32 in `pr-summary.md` should I apply?
+
+## Review round 2
+
+| # | Defect | Fix |
+|---|---|---|
+| 1 | Cancelling an older lesson (`students_managed` false) queued no cancellation notice, so enrolled students were not told | `cancel_lessons_by_ids` now queues the job for such a lesson with the old payload (`courseId`, no `studentIds`). The runner calls `notifyClassCancelled`, which resolves the course's enrolled students when `studentIds` is absent (`triggers.ts` line 94, tested in `triggers.test.ts`). A managed lesson still sends `studentIds`, and one with nobody left sends nothing. `lessons_model.sql` grows from 126 to 131 assertions: the older lesson's job has the course, no `studentIds`, the reason, pending and five minutes out. Reverting the condition makes assertion 129 fail (checked) |
+| 2 | Deviation rows 014, 017, 018 edited while still open | Restored to the exact `origin/staging` text. DEV-LVC-015 stays closed (its old tabs are in the unrouted `ClassesWorkspace`). No row added or reworded |
+
+What stays true about the old composer files (recorded here, not in `docs/deviations.md`): `ClassSessionComposer` is still in the tree and still opens from the Class workspace page (`/dashboard/classes/[id]`, `class-workspace-client.tsx`), and it still turns failed lookups into empty lists (DEV-LVC-014, 021). `ClassesWorkspace` (`schedule/classes-workspace.tsx`) is no longer routed, but its file remains and keeps the fail-open tutor list and prerequisite handling (DEV-LVC-017, 018). Rows 014, 017 and 018 therefore stay open until I18 deletes those files.
+
+Review findings 3 and 4 are already listed and left as they are: student clashes ignore older lessons (I5, which has the student clash caveat) and the series rule rewritten from a mid-series move (I32).

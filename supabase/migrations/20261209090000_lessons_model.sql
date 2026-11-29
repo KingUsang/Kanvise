@@ -568,8 +568,11 @@ BEGIN
     INSERT INTO public.lesson_activity (school_id, lesson_id, event, actor_id, details)
     VALUES (p_school_id, v_row.id, 'cancelled', p_actor_id,
             pg_catalog.jsonb_build_object('reason', NULLIF(pg_catalog.btrim(COALESCE(p_reason, '')), '')));
+    -- A lesson with its own student list tells those students. An older lesson (students_managed false)
+    -- has no list, so its notice carries no studentIds and the runner resolves the course's enrolled
+    -- students, as the old cancel route did.
     v_students := ARRAY(SELECT member.student_id FROM public.lesson_students member WHERE member.lesson_id = v_row.id AND member.removed_at IS NULL);
-    IF v_row.course_id IS NOT NULL AND pg_catalog.cardinality(v_students) > 0 THEN
+    IF v_row.course_id IS NOT NULL AND (NOT v_row.students_managed OR pg_catalog.cardinality(v_students) > 0) THEN
       INSERT INTO public.durable_jobs (job_type, dedupe_key, payload, run_at)
       VALUES (
         'notify_class_cancelled',
@@ -577,8 +580,8 @@ BEGIN
         pg_catalog.jsonb_build_object(
           'id', v_row.id, 'schoolId', p_school_id, 'schoolName', COALESCE(v_school, 'Your school'),
           'courseId', v_row.course_id, 'title', v_row.title, 'scheduledAt', v_row.scheduled_at,
-          'reason', NULLIF(pg_catalog.btrim(COALESCE(p_reason, '')), ''), 'studentIds', pg_catalog.to_jsonb(v_students)
-        ),
+          'reason', NULLIF(pg_catalog.btrim(COALESCE(p_reason, '')), '')
+        ) || CASE WHEN v_row.students_managed THEN pg_catalog.jsonb_build_object('studentIds', pg_catalog.to_jsonb(v_students)) ELSE '{}'::jsonb END,
         v_now + interval '5 minutes'
       )
       ON CONFLICT (dedupe_key) DO NOTHING;
