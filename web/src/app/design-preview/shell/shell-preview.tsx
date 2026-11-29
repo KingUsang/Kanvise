@@ -117,8 +117,8 @@ function sampleGroups(role: PreviewOptions['role']): SearchGroup[] {
     { type: 'course', label: 'Courses', results: [{ id: 'c1', type: 'course', name: 'Adaptive Maths Revision', detail: null, href: '/dashboard/classes/c1' }] },
     {
       type: 'lesson', label: 'Lessons', results: [
-        { id: 'l1', type: 'lesson', name: 'Ada catch-up: simultaneous equations', detail: `Adaptive Maths Revision · ${new Date(inDays(1)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, href: '/dashboard/schedule/l1', status: 'planned', scheduled_at: inDays(1) },
-        { id: 'l2', type: 'lesson', name: 'Adaptive Maths: quadratics', detail: `Adaptive Maths Revision · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, href: '/dashboard/schedule/l2', status: 'live', scheduled_at: inDays(0) },
+        { id: 'l1', type: 'lesson', name: 'Ada catch-up: simultaneous equations', detail: `Adaptive Maths Revision · ${new Date(inDays(1)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, href: '/dashboard/lessons/l1', status: 'planned', scheduled_at: inDays(1) },
+        { id: 'l2', type: 'lesson', name: 'Adaptive Maths: quadratics', detail: `Adaptive Maths Revision · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, href: '/dashboard/lessons/l2', status: 'live', scheduled_at: inDays(0) },
       ],
     },
   ]

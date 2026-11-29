@@ -1,8 +1,6 @@
 "use client";
 
-import { ClassesWorkspace } from "@/components/dashboard/schedule/classes-workspace";
 import { MocksManagementClient } from "@/components/dashboard/mocks/mocks-management-client";
-import { TimetableClient } from "@/components/dashboard/timetable/centre-timetable-client";
 import { ClassWorkspaceClient } from "@/components/dashboard/classes/class-workspace-client";
 import { useDashboardSession } from "@/lib/dashboard-session";
 
@@ -42,18 +40,6 @@ function RouteError({
   );
 }
 
-export function ScheduleRouteClient() {
-  const query = useDashboardSession();
-  if (query.isPending) return <RouteLoading />;
-  if (query.isError) return <RouteError query={query} />;
-  return (
-    <ClassesWorkspace
-      capabilities={query.data.capabilities}
-      user={query.data.user}
-    />
-  );
-}
-
 export function MocksRouteClient() {
   const query = useDashboardSession();
   if (query.isPending) return <RouteLoading />;
@@ -64,13 +50,6 @@ export function MocksRouteClient() {
       user={query.data.user}
     />
   );
-}
-
-export function TimetableRouteClient() {
-  const query = useDashboardSession();
-  if (query.isPending) return <RouteLoading />;
-  if (query.isError) return <RouteError query={query} />;
-  return <TimetableClient />;
 }
 
 export function ClassWorkspaceRouteClient({ classId }: { classId: string }) {
