@@ -18,6 +18,7 @@ import { buildStudentProgress } from "../domain/student-progress";
 import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/reporting-period";
 import { loadClassroomOpensMinutes } from "../lib/account-settings";
 import { lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
+import { loadLessonAttention, loadLessonSuggestions, type DashboardSuggestion } from "../lib/dashboard-lessons";
 import { isHeldInvitation } from "../lib/account-invitations";
 import { loadWaitingInvitations } from "../lib/waiting-students";
 import { loadAttachedNotes } from "../lib/resources";
@@ -1154,6 +1155,8 @@ dashboardRouter.get("/overview", async (c) => {
   let needsAttention: {
     students_not_joined: ReturnType<typeof summariseUnjoinedStudents>;
     tutors_not_joined?: ReturnType<typeof summariseUnjoinedTutors>;
+    lessons_not_started?: Awaited<ReturnType<typeof loadLessonAttention>>["lessons_not_started"];
+    lessons_without_tutor?: Awaited<ReturnType<typeof loadLessonAttention>>["lessons_without_tutor"];
   } | null = null;
   if (view === "independent" || view === "agency_admin") {
     const { data: unjoined, error: unjoinedError } = await supabase
@@ -1212,6 +1215,29 @@ dashboardRouter.get("/overview", async (c) => {
     }
   }
 
+  // Lessons that didn't start, and Lessons without a tutor (DB-05, agency admins). The second shows only when there is something.
+  if (needsAttention && view === "agency_admin") {
+    try {
+      const attention = await loadLessonAttention(schoolId, now);
+      needsAttention.lessons_not_started = attention.lessons_not_started;
+      if (attention.lessons_without_tutor.count > 0) needsAttention.lessons_without_tutor = attention.lessons_without_tutor;
+    } catch (error) {
+      // These rows are extras: a failure leaves them out and the page still loads.
+      console.error("dashboard.lesson_attention_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+
+  // DB-06 suggestions for the courses this person teaches. A failure leaves them out; the page still loads.
+  let suggestions: DashboardSuggestion[] = [];
+  if (teaches) {
+    try {
+      const next = weekPeriods(now, timezone, 1);
+      suggestions = await loadLessonSuggestions(schoolId, user.id, { start: next.weekStart, end: next.weekEnd }, now);
+    } catch (error) {
+      console.error("dashboard.suggestions_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+
   // DB-02 Welcome banner (03): an invited tutor's first visit, an admin in the
   // Tutor view, and an invited admin (D-03). The owner who created the account
   // gets none. Dismissal is kept on the device.
@@ -1238,6 +1264,7 @@ dashboardRouter.get("/overview", async (c) => {
       view,
       welcome,
       needs_attention: needsAttention,
+      suggestions,
       teaches,
       scope: scopeAll ? "all" : "own",
       timezone,

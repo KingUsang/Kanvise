@@ -7,7 +7,7 @@ import type { DashboardOverview, LessonDisplayStatus, OverviewLesson } from '@/l
 import { ShellPreview } from '../shell/shell-preview'
 
 type Role = 'independent' | 'tutor' | 'admin'
-type DataState = 'populated' | 'empty' | 'quiet-today' | 'loading'
+type DataState = 'populated' | 'empty' | 'quiet-today' | 'loading' | 'attention'
 
 const TIMEZONE = 'Africa/Lagos'
 const OFFSET = '+01:00'
@@ -77,9 +77,28 @@ function buildOverview(role: Role, data: DataState, mine: boolean): DashboardOve
           .map(({ sample, index, day_index }) => ({ ...toLesson(sample, `later-${index}`, dates[day_index]), day_index })),
       ]
   const nextLesson = empty ? null : weekLessons.find((lesson) => lesson.day_index > todayIndex) ?? null
+  const extras = data === 'attention'
   return {
     view,
     teaches: true,
+    needs_attention: extras
+      ? {
+          students_not_joined: { count: 2, oldest_invited_at: at(lagosDate(-3), '09:00') },
+          ...(role === 'admin'
+            ? {
+                tutors_not_joined: { count: 1, oldest_invited_at: at(lagosDate(-6), '09:00') },
+                lessons_not_started: { count: 1, latest: { id: 'missed-1', title: 'Quadratics revision', course_name: 'Algebra 1 Small Group', scheduled_at: at(lagosDate(-2), '16:00') } },
+                lessons_without_tutor: { count: 2, courses: [{ id: 'course-a', name: 'Algebra 1 Small Group', lessons: 2 }] },
+              }
+            : {}),
+        }
+      : undefined,
+    suggestions: extras
+      ? [
+          { kind: 'next_lesson_no_topic', lesson_id: 'later-0', lesson_title: 'Lesson', scheduled_at: at(lagosDate(1), '10:00'), course_id: 'course-a', course_name: 'Algebra 1 Small Group', topic: { id: 'topic-1', title: 'Quadratic graphs' } },
+          { kind: 'nothing_booked_next_week', course_id: 'course-b', course_name: 'Biology Basics' },
+        ]
+      : [],
     scope,
     timezone: TIMEZONE,
     classroom_opens_minutes: 15,
@@ -122,6 +141,7 @@ export function DashboardPreview({ role, data, setup, mine }: { role: Role; data
         mineOnly={mineOnly}
         onMineOnlyChange={setMineOnly}
         onWeekChange={noop}
+        onUseSuggestion={async () => undefined}
       />
     )
   return (

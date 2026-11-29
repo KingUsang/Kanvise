@@ -85,7 +85,7 @@ function ProfileCard({ profile, onSave, onPhoto }: {
           <span className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-dashboard-highlight text-lg font-semibold text-dashboard-primary">
             {profile.profile_photo_url ? <img src={profile.profile_photo_url} alt="Your photo" className="size-full object-cover" /> : (profile.first_name || '?').charAt(0).toUpperCase()}
           </span>
-          <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-4 text-sm font-semibold disabled:opacity-50 sm:min-h-10">
+          <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-4 text-sm font-semibold disabled:opacity-50">
             {uploading ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <Camera aria-hidden="true" className="size-4" />}{profile.profile_photo_url ? 'Change photo' : 'Upload photo'}
           </button>
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Choose a photo" onChange={(event) => void pick(event.target.files?.[0])} />

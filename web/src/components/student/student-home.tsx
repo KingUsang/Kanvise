@@ -5,6 +5,9 @@ import { ErrorState, PageLoadingState } from '@/components/dashboard/async-state
 import { enableBrowserPush, getBrowserPushState } from '@/lib/push-notifications'
 import { getCurrentAccessToken } from '@/lib/auth-session'
 import { createClient } from '@/lib/supabase/client'
+import { useQuery } from '@tanstack/react-query'
+import { fetchStudentCourses, studentCourseKeys, tutorFirstName } from '@/lib/student-courses'
+import { fetchStudentLessons, studentLessonKeys, tutorFirst } from '@/lib/student-lessons'
 import { useStudentDashboard } from './student-shell'
 import { StudentHomeView } from './student-home-view'
 
@@ -58,7 +61,15 @@ function useReminderCard() {
 export function StudentHome() {
   const dashboard = useStudentDashboard()
   const reminder = useReminderCard()
+  const lessons = useQuery({ queryKey: studentLessonKeys.next, queryFn: () => fetchStudentLessons('upcoming', 1) })
+  // The tutor's name for the empty lines, when no lesson names one yet.
+  const courses = useQuery({ queryKey: studentCourseKeys.list, queryFn: fetchStudentCourses })
   if (dashboard.isPending) return <PageLoadingState label="Loading Home" />
   if (dashboard.isError || !dashboard.data) return <div className="mx-auto max-w-3xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Home." onRetry={() => void dashboard.refetch()} /></div>
-  return <StudentHomeView firstName={dashboard.data.student.first_name} tutor={dashboard.data.school?.name || 'Your tutor'} today={new Date()} reminder={reminder} />
+  const tutor = tutorFirst(lessons.data?.rows.find((row) => row.tutor)?.tutor ?? null, '') || tutorFirstName(courses.data?.find((course) => course.tutors.length)?.tutors ?? [], '') || dashboard.data.school?.name || 'Your tutor'
+  const ready = lessons.data
+  const view = lessons.isPending ? { kind: 'loading' as const }
+    : ready ? { kind: 'ready' as const, next: ready.rows[0] ?? null, more: ready.rows.slice(1, 3) }
+      : { kind: 'error' as const, onRetry: () => void lessons.refetch() }
+  return <StudentHomeView firstName={dashboard.data.student.first_name} tutor={tutor} today={new Date()} reminder={reminder} lessons={view} />
 }

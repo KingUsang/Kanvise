@@ -1,6 +1,7 @@
 import {
   BadgeQuestionMark,
   BookMarked,
+  BookOpen,
   CalendarDays,
   CalendarRange,
   ClipboardCheck,
@@ -22,6 +23,7 @@ import type { DashboardNavIcon } from '@/config/dashboard-navigation'
 export const navIcons: Record<DashboardNavIcon | 'more', LucideIcon> = {
   dashboard: House,
   calendar: CalendarDays,
+  lessons: BookOpen,
   timetable: CalendarRange,
   courses: BookMarked,
   students: GraduationCap,

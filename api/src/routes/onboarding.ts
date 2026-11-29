@@ -209,7 +209,8 @@ onboardingRouter.get('/setup', async (c) => {
     countRows('courses', account.id, (q) => q.eq('kind', 'course').eq('is_sample', false)),
     // Courses whose plan is Active with at least one topic (not the sample): the Build the course plan row.
     countCoursePlans(account.id),
-    countRows('live_classes', account.id, (q) => q.eq('status', 'scheduled')),
+    // A lesson on a course counts once made, even after it was held or cancelled (Schedule your first lesson stays ticked).
+    countRows('live_classes', account.id, (q) => q.not('course_id', 'is', null).neq('status', 'cancelled')),
     // Tutors, and admins who added themselves as a tutor (19 TM-10), so Add a tutor counts as done.
     countTutors(account.id),
   ])

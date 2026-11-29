@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   user: { id: 'tutor-1', school_id: 'legacy', role: 'tutor' } as any,
   account: { id: 'account-1', membershipId: 'm-1', role: 'tutor' } as any,
   learners: vi.fn(),
+  attention: null as null | (() => Promise<any>),
+  suggestions: null as null | (() => Promise<any>),
 }))
 
 vi.mock('../lib/supabase', () => ({
@@ -15,7 +17,7 @@ vi.mock('../lib/supabase', () => ({
       const calls: Array<{ op: string; args: any[] }> = []
       // A table can be a function of the filters this one query applied.
       const answer = () => (typeof mocks.tables[table] === 'function' ? mocks.tables[table](calls) : mocks.tables[table])
-      for (const op of ['select', 'eq', 'neq', 'gte', 'lte', 'gt', 'in', 'order', 'limit']) {
+      for (const op of ['select', 'eq', 'neq', 'gte', 'lte', 'gt', 'in', 'not', 'is', 'order', 'limit']) {
         builder[op] = vi.fn((...args: any[]) => {
           mocks.filters.push({ table, op, args })
           calls.push({ op, args })
@@ -44,6 +46,15 @@ vi.mock('../lib/student-course-access', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/student-course-access')>()),
   listCourseLearnerIds: mocks.learners,
 }))
+
+vi.mock('../lib/dashboard-lessons', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/dashboard-lessons')>()
+  return {
+    ...actual,
+    loadLessonAttention: (...args: Parameters<typeof actual.loadLessonAttention>) => (mocks.attention ? mocks.attention() : actual.loadLessonAttention(...args)),
+    loadLessonSuggestions: (...args: Parameters<typeof actual.loadLessonSuggestions>) => (mocks.suggestions ? mocks.suggestions() : actual.loadLessonSuggestions(...args)),
+  }
+})
 
 import { dashboardRouter } from './dashboard'
 
@@ -86,6 +97,8 @@ describe('GET /dashboard/overview', () => {
   beforeEach(() => {
     mocks.filters.length = 0
     mocks.learners.mockReset().mockResolvedValue(['s-1'])
+    mocks.attention = null
+    mocks.suggestions = null
   })
 
   it('returns an agency tutor only their own lessons, without tutor names', async () => {
@@ -328,5 +341,63 @@ describe('GET /dashboard/overview', () => {
     const response = await get()
     expect(response.status).toBe(500)
     expect(JSON.stringify(await response.json())).not.toContain('secret detail')
+  })
+
+  describe('lesson rows (DB-05, DB-06)', () => {
+    const attention = {
+      lessons_not_started: { count: 2, latest: { id: 'l-9', title: 'Quadratics', course_name: 'Algebra', scheduled_at: '2026-12-01T10:00:00Z' } },
+      lessons_without_tutor: { count: 1, courses: [{ id: 'c-1', name: 'Algebra', lessons: 1 }] },
+    }
+    const suggestion = { kind: 'nothing_booked_next_week', course_id: 'c-1', course_name: 'Algebra' }
+
+    it('gives an agency admin Lessons that didn\'t start and Lessons without a tutor', async () => {
+      setup({ role: 'admin' })
+      mocks.tables.user_profiles = { data: [], error: null }
+      mocks.attention = async () => attention
+      const body = (await (await get()).json()).data
+      expect(body.needs_attention.lessons_not_started).toEqual(attention.lessons_not_started)
+      expect(body.needs_attention.lessons_without_tutor).toEqual(attention.lessons_without_tutor)
+    })
+
+    it('leaves Lessons without a tutor out when there is nothing', async () => {
+      setup({ role: 'admin' })
+      mocks.tables.user_profiles = { data: [], error: null }
+      mocks.attention = async () => ({ ...attention, lessons_without_tutor: { count: 0, courses: [] } })
+      const body = (await (await get()).json()).data
+      expect(body.needs_attention.lessons_not_started.count).toBe(2)
+      expect(body.needs_attention).not.toHaveProperty('lessons_without_tutor')
+    })
+
+    it('never gives these rows to a tutor or an independent tutor', async () => {
+      mocks.attention = async () => attention
+      setup({ role: 'tutor' })
+      expect((await (await get()).json()).data.needs_attention).toBeNull()
+      setup({ role: 'admin', accountType: 'independent', teaches: true })
+      mocks.tables.user_profiles = { data: [], error: null }
+      const independent = (await (await get()).json()).data.needs_attention
+      expect(independent).not.toHaveProperty('lessons_not_started')
+    })
+
+    it('gives suggestions to someone who teaches, and none to an admin who does not', async () => {
+      mocks.suggestions = async () => [suggestion]
+      setup({ role: 'tutor' })
+      expect((await (await get()).json()).data.suggestions).toEqual([suggestion])
+      setup({ role: 'admin' })
+      mocks.tables.user_profiles = { data: [], error: null }
+      expect((await (await get()).json()).data.suggestions).toEqual([])
+    })
+
+    it('still loads the dashboard when the lesson rows or suggestions fail', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mocks.attention = async () => { throw new Error('boom') }
+      mocks.suggestions = async () => { throw new Error('boom') }
+      setup({ role: 'admin', teaches: true })
+      mocks.tables.user_profiles = { data: [], error: null }
+      const response = await get()
+      expect(response.status).toBe(200)
+      const body = (await response.json()).data
+      expect(body.suggestions).toEqual([])
+      expect(body.needs_attention).not.toHaveProperty('lessons_not_started')
+    })
   })
 })

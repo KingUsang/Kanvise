@@ -43,13 +43,12 @@ export const fetchSearch: SearchFunction = async (query) => {
 
 export type BrowseType = { entity: Entity; label: string; href: string }
 
-// SH-05 order. Lessons are left out until build step 4 adds a lessons list.
+// SH-05 order. Homework and Quizzes are out of the sidebar (step 4b), so they are not browsed either.
 const browseOrder: BrowseType[] = [
   { entity: 'student', label: 'Students', href: '/dashboard/students' },
   { entity: 'tutor', label: 'Tutors', href: '/dashboard/tutors' },
   { entity: 'course', label: 'Courses', href: '/dashboard/courses' },
-  { entity: 'homework', label: 'Homework', href: '/dashboard/assignments' },
-  { entity: 'quiz', label: 'Quizzes', href: '/dashboard/mocks' },
+  { entity: 'lesson', label: 'Lessons', href: '/dashboard/lessons' },
   { entity: 'resource', label: 'Resources', href: '/dashboard/resources' },
   { entity: 'settings', label: 'Settings', href: '/dashboard/settings' },
 ]

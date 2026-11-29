@@ -16,7 +16,7 @@ vi.mock('../lib/supabase', () => ({
     rpc: async (name: string, args: any) => { mocks.rpcCalls.push({ name, args }); return mocks.rpcResult },
     from: (table: string) => {
       const builder: any = {}
-      for (const op of ['select', 'order', 'limit']) builder[op] = vi.fn(() => builder)
+      for (const op of ['select', 'order', 'limit', 'neq', 'not']) builder[op] = vi.fn(() => builder)
       builder.eq = vi.fn((column: string, value: unknown) => { mocks.eqCalls.push({ table, column, value }); return builder })
       for (const op of ['upsert', 'update', 'insert']) {
         builder[op] = vi.fn((payload: any) => {

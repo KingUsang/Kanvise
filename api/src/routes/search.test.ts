@@ -119,7 +119,7 @@ describe('GET /search', () => {
     expect(body.data.groups.map((group: any) => group.label)).toEqual(['Students', 'Tutors', 'Courses', 'Lessons'])
     const results = body.data.groups.flatMap((group: any) => group.results)
     expect(results.map((result: any) => result.href)).toEqual([
-      '/dashboard/students/student-1', '/dashboard/tutors', '/dashboard/courses/course-1', '/dashboard/schedule/lesson-1',
+      '/dashboard/students/student-1', '/dashboard/tutors', '/dashboard/courses/course-1', '/dashboard/lessons/lesson-1',
     ])
     expect(results[0]).toMatchObject({ name: 'Ada Lovelace', detail: 'No email' })
     expect(results[3]).toMatchObject({ status: 'planned' })

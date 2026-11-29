@@ -6,7 +6,10 @@ import { ErrorState, PageLoadingState } from '@/components/dashboard/async-state
 import { STUDENT_COURSE_NO_FILES, STUDENT_COURSE_NO_PLAN, STUDENT_COURSE_PAGE, STUDENT_COURSES, STUDENT_COURSES_ONE_TUTOR } from '@/components/student/student-courses-fixtures'
 import { StudentCoursesView, type StudentCoursesState } from '@/components/student/student-courses-view'
 import { StudentCourseView, type StudentCourseState } from '@/components/student/student-course-view'
-import { StudentHomeView } from '@/components/student/student-home-view'
+import { listOf, PAST, STUDENT_LESSONS_NOW, UPCOMING, detailOf } from '@/components/student/student-lessons-fixtures'
+import { StudentLessonsView, type StudentLessonsState } from '@/components/student/student-lessons-view'
+import { StudentLessonView, type StudentLessonState } from '@/components/student/student-lesson-view'
+import { StudentHomeView, type StudentHomeLessons } from '@/components/student/student-home-view'
 import { StudentSetPassword, StudentWelcome } from '@/components/student/student-invitation-flow'
 import { StudentMeView, type StudentMeViewProps } from '@/components/student/student-me-view'
 import { StudentNotificationsView } from '@/components/student/student-notifications-view'
@@ -95,6 +98,33 @@ function CoursePreview({ state }: { state: string }) {
   return <StudentCourseView state={page} tab={tab} onOpenFile={noop} onRetry={noop} online={!state.includes('offline')} />
 }
 
+const ZONE = 'Africa/Lagos'
+
+function LessonsPreview({ state }: { state: string }) {
+  const past = state.startsWith('sa-04-past')
+  const list: StudentLessonsState = state === 'sa-04-loading' ? { kind: 'loading' }
+    : state === 'sa-04-error' || state === 'sa-04-offline-error' ? { kind: 'error' }
+      : state === 'sa-04-empty' ? { kind: 'ready', list: listOf([], { upcoming: 0, past: 0 }) }
+        : state === 'sa-04-upcoming-empty' ? { kind: 'ready', list: listOf([], { upcoming: 0, past: PAST.length }) }
+          : state === 'sa-04-past-empty' ? { kind: 'ready', list: listOf([], { upcoming: UPCOMING.length, past: 0 }) }
+            : { kind: 'ready', list: listOf(past ? PAST : UPCOMING), refreshFailed: state === 'sa-04-refresh-failed' }
+  return <StudentLessonsView state={list} tab={past ? 'past' : 'upcoming'} onTab={noop} onRetry={noop} online={!state.startsWith('sa-04-offline')} now={STUDENT_LESSONS_NOW} zone={ZONE} tutor="Michael" />
+}
+
+function LessonPreview({ state }: { state: string }) {
+  const by = (index: number, extra = {}) => ({ kind: 'ready', lesson: detailOf(index < 3 ? UPCOMING[index] : PAST[index - 3], extra) }) as StudentLessonState
+  const lesson: StudentLessonState = state === 'sa-05-loading' ? { kind: 'loading' }
+    : state === 'sa-05-error' || state === 'sa-05-offline-error' ? { kind: 'error' }
+      : state === 'sa-05-not-found' ? { kind: 'notFound' }
+        : state === 'sa-05-done' ? by(3)
+          : state === 'sa-05-not-held' ? by(5)
+            : state === 'sa-05-cancelled' ? by(6, { cancelled_at: '2026-11-22T10:00:00Z', cancel_reason: 'Michael is unwell. He will send a new time.' })
+              : state === 'sa-05-missed' ? by(7)
+                : state === 'sa-05-other-zone' ? { kind: 'ready', lesson: detailOf(UPCOMING[0], { timezone: 'America/New_York' }) }
+                  : by(0)
+  return <StudentLessonView state={lesson} onRetry={noop} online={!state.startsWith('sa-05-offline')} zone={ZONE} />
+}
+
 function meProps(state: string): StudentMeViewProps {
   const base: StudentMeViewProps = {
     profile: PROFILE,
@@ -135,6 +165,14 @@ export function StudentPreview({ state }: { state: string }) {
         : state === 'sa-09-error' ? <StudentNotificationsView items={[]} error onRetry={noop} />
           : <StudentNotificationsView items={NOTIFICATIONS} now={NOW} />
     if (state !== 'sa-09-list') unread = 0
+  } else if (state.startsWith('sa-04')) {
+    pathname = '/dashboard/student/lessons'
+    content = <LessonsPreview state={state} />
+    unread = 0
+  } else if (state.startsWith('sa-05')) {
+    pathname = '/dashboard/student/lessons/l1'
+    content = <LessonPreview state={state} />
+    unread = 0
   } else if (state.startsWith('sa-07')) {
     pathname = '/dashboard/student/courses'
     content = <CoursesPreview state={state} />
@@ -153,7 +191,11 @@ export function StudentPreview({ state }: { state: string }) {
     content = <div className="mx-auto max-w-3xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Home." onRetry={noop} /></div>
   } else {
     const reminder = state === 'sa-03-home-answered' ? null : { onTurnOn: noop, onNotNow: noop }
-    content = <StudentHomeView firstName="Casey" tutor="Michael" today={NOW} timeZone="Africa/Lagos" reminder={reminder} />
+    const lessons: StudentHomeLessons = state === 'sa-03-home-lessons' ? { kind: 'ready', next: UPCOMING[0], more: UPCOMING.slice(1, 3) }
+      : state === 'sa-03-home-lessons-loading' ? { kind: 'loading' }
+        : state === 'sa-03-home-lessons-error' ? { kind: 'error', onRetry: noop }
+          : { kind: 'ready', next: null, more: [] }
+    content = <StudentHomeView firstName="Casey" tutor="Michael" today={STUDENT_LESSONS_NOW} timeZone="Africa/Lagos" reminder={state === 'sa-03-home-lessons' ? null : reminder} lessons={lessons} />
     if (state === 'sa-03-home-answered') unread = 0
   }
   return <StudentShellFrame accountName="Chen Maths" personName="Casey Davis" unread={unread} pathname={pathname}>{content}</StudentShellFrame>

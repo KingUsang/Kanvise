@@ -122,6 +122,7 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/courses', 'coursesRouter', 'src/routes/courses.ts', 'protected-account', membershipSequence),
   router('/course-hub', 'courseHubRouter', 'src/routes/course-hub.ts', 'protected-account', membershipSequence),
   router('/course-hub', 'coursePlansRouter', 'src/routes/course-plans.ts', 'protected-account', membershipSequence),
+  router('/lesson-hub', 'lessonHubRouter', 'src/routes/lesson-hub.ts', 'protected-account', membershipSequence),
   router('/resources', 'resourcesRouter', 'src/routes/resources.ts', 'protected-account', membershipSequence),
   router('/courses', 'courseAssignmentsRouter', 'src/routes/assignments.ts', 'protected-account', membershipSequence),
   router('/assignments', 'assignmentsRouter', 'src/routes/assignments.ts', 'protected-account', membershipSequence),
@@ -162,6 +163,9 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/admin/jobs', 'jobOpsRouter', 'src/routes/job-ops.ts', 'protected-account', membershipSequence),
   router('/students/me/courses', 'studentCoursesRouter', 'src/routes/student-courses.ts', 'authenticated-pre-account', jwtAndProfile, {
     exception: 'Spans every tutoring account the person is an active student of, so it names no account. Each course is checked against the person\'s own enrolment and answers 404 otherwise.',
+  }),
+  router('/students/me/lessons', 'studentLessonsRouter', 'src/routes/student-lessons.ts', 'authenticated-pre-account', jwtAndProfile, {
+    exception: 'Spans every tutoring account the person is an active student of, so it names no account. Each lesson is checked against the person\'s own lesson rows (or, for older lessons, their course enrolment) and answers 404 otherwise.',
   }),
   router('/students/me', 'studentMembershipsRouter', 'src/routes/student-memberships.ts', 'authenticated-pre-account', jwtAndProfile),
   router('/', 'retiredQuizRouter', 'src/routes/retired-quiz.ts', 'public', [], {

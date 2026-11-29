@@ -12,7 +12,7 @@ import { loadClassroomOpensMinutes } from './account-settings'
  * | Students | admins; tutors     | /dashboard/students/{id}     |
  * | Tutors   | agency admins      | /dashboard/tutors            |
  * | Courses  | admins, tutors     | /dashboard/courses/{id}      |
- * | Lessons  | admins, tutors     | /dashboard/schedule/{id}     |
+ * | Lessons  | admins, tutors     | /dashboard/lessons/{id}      |
  * | Settings | admins; tutors see | /dashboard/settings?section= |
  * |          | only PERSONAL rows |                              |
  *
@@ -359,7 +359,7 @@ async function searchLessons(caller: SearchCaller, term: string, now: Date): Pro
       type: 'lesson',
       name: row.title?.trim() || 'Lesson',
       detail: course?.name ? `${course.name} · ${date}` : date,
-      href: `/dashboard/schedule/${encodeURIComponent(row.id)}`,
+      href: `/dashboard/lessons/${encodeURIComponent(row.id)}`,
       status: lessonChipStatus(row, now, opensMinutes),
       scheduled_at: row.scheduled_at,
     }

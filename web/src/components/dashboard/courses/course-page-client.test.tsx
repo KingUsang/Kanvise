@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   fetchAllStudents: vi.fn(),
   fetchTutors: vi.fn(),
   fetchCourseChoices: vi.fn(),
+  fetchLessons: vi.fn(),
+  changeLessonsTutor: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -32,6 +34,8 @@ vi.mock('@/lib/onboarding-api', () => ({ onboardingQueryKeys: { setup: ['s'] }, 
 vi.mock('@/lib/courses-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/courses-api')>()), ...mocks.api }))
 vi.mock('@/lib/students-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/students-api')>()), fetchAllStudents: mocks.fetchAllStudents }))
 vi.mock('@/lib/team-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/team-api')>()), fetchTutors: mocks.fetchTutors, fetchCourseChoices: mocks.fetchCourseChoices }))
+
+vi.mock('@/lib/lessons-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/lessons-api')>()), fetchLessons: mocks.fetchLessons, changeLessonsTutor: mocks.changeLessonsTutor }))
 
 import { CoursePageClient } from './course-page-client'
 
@@ -111,19 +115,36 @@ describe('Course page client', () => {
       renderClient()
       await openAction('Archive course')
       fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Archive this course?' })).getByRole('button', { name: 'Archive course' }))
-      await waitFor(() => expect(mocks.api.archiveCourse).toHaveBeenCalledWith('c-1'))
+      await waitFor(() => expect(mocks.api.archiveCourse).toHaveBeenCalledWith('c-1', { cancelLessons: false }))
       await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Course archived.'))
       expect(await screen.findByText('This course is archived. An admin can restore it.')).toBeInTheDocument()
     })
 
-    it('keeps the question open and shows the count when lessons are still scheduled', async () => {
-      mocks.api.archiveCourse.mockRejectedValue(new ApiRequestError(409, 'x', { code: 'FUTURE_LESSONS', details: { count: 3 } }))
+    it('turns the question into Cancel them and archive when lessons are still scheduled, and does it on the second yes', async () => {
+      mocks.api.archiveCourse.mockRejectedValueOnce(new ApiRequestError(409, 'x', { code: 'FUTURE_LESSONS', details: { count: 3 } }))
+      mocks.api.archiveCourse.mockResolvedValueOnce(detail({ status: 'archived' }))
       renderClient()
       await openAction('Archive course')
       fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Archive course' }))
-      expect(await screen.findByText('3 lessons are still scheduled. Cancel them first, then archive.')).toBeInTheDocument()
-      expect(screen.getByRole('alertdialog', { name: 'Archive this course?' })).toBeInTheDocument()
+      const question = await screen.findByRole('alertdialog', { name: 'Cancel lessons and archive?' })
+      expect(question).toHaveTextContent('Algebra 1 still has 3 lessons to come. They are cancelled, then the course is archived. Students get a cancellation notice.')
       expect(mocks.success).not.toHaveBeenCalled()
+      fireEvent.click(within(question).getByRole('button', { name: 'Cancel them and archive' }))
+      await waitFor(() => expect(mocks.api.archiveCourse).toHaveBeenLastCalledWith('c-1', { cancelLessons: true }))
+      await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Lessons cancelled and course archived.'))
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
+    it('goes back to the plain question after Keep, so the next archive does not cancel anything', async () => {
+      mocks.api.archiveCourse.mockRejectedValueOnce(new ApiRequestError(409, 'x', { code: 'FUTURE_LESSONS', details: { count: 1 } }))
+      renderClient()
+      await openAction('Archive course')
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Archive course' }))
+      fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Cancel lessons and archive?' })).getByRole('button', { name: 'Cancel' }))
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      mocks.api.archiveCourse.mockResolvedValueOnce(detail({ status: 'archived' }))
+      await openAction('Archive course')
+      expect(screen.getByRole('alertdialog', { name: 'Archive this course?' })).toBeInTheDocument()
     })
 
     it('Cancel closes the question without archiving', async () => {
@@ -229,6 +250,25 @@ describe('Course page client', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Remove Sam Lee from this course' }))
       fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove from course' }))
       await waitFor(() => expect(mocks.api.removeCourseTutor).toHaveBeenCalledWith('c-1', 't-2'))
+    })
+
+    it('hands a tutor\'s lessons to another tutor, then removes them (I6)', async () => {
+      mocks.api.removeCourseTutor.mockRejectedValueOnce(new ApiRequestError(409, 'This tutor has lessons still to teach on this course. Move or cancel them first.', { code: 'TUTOR_HAS_LESSONS' }))
+      mocks.api.removeCourseTutor.mockResolvedValueOnce(detail({ tutors: [{ id: 't-1', first_name: 'Priya', last_name: 'Shah' }] }))
+      mocks.fetchLessons.mockResolvedValue({ rows: [{ id: 'l-1' }, { id: 'l-2' }], pageCount: 1 })
+      mocks.changeLessonsTutor.mockResolvedValue({ lesson_ids: ['l-1', 'l-2'] })
+      renderClient()
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove Sam Lee from this course' }))
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove from course' }))
+      const dialog = await screen.findByRole('dialog', { name: "Move Sam's lessons first" })
+      expect(await within(dialog).findByText(/2 lessons go to the tutor you choose/)).toBeInTheDocument()
+      expect(mocks.fetchLessons).toHaveBeenCalledWith({ tab: 'upcoming', course_id: 'c-1', tutor_id: 't-2', page: 1 })
+      fireEvent.change(within(dialog).getByLabelText('New tutor'), { target: { value: 't-1' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Move lessons and remove' }))
+      await waitFor(() => expect(mocks.changeLessonsTutor).toHaveBeenCalledWith(['l-1', 'l-2'], 't-1'))
+      await waitFor(() => expect(mocks.api.removeCourseTutor).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Sam removed from Algebra 1.'))
+      expect(screen.queryByRole('dialog', { name: "Move Sam's lessons first" })).not.toBeInTheDocument()
     })
 
     it('has no tutor controls for an independent tutor', async () => {

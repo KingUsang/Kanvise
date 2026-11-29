@@ -201,18 +201,19 @@ describe('Summary tab (CRS-03)', () => {
 })
 
 describe('what stays hidden until later steps', () => {
-  const hidden = /lesson|homework|quiz|mock|assignment|schedule|join|kavi|starting check|classroom/i
+  // Lessons ship in step 4b, so the Lessons card and its two links are real. Everything else on the list is still hidden.
+  const hidden = /homework|quiz|mock|assignment|join|kavi|starting check|classroom/i
 
   function expectNoLaterLinks() {
     for (const link of Array.from(document.querySelectorAll('a'))) {
-      expect(link.getAttribute('href') ?? '', link.textContent ?? '').not.toMatch(/lesson|homework|assignment|quiz|mock|schedule|join|classes|kavi/i)
+      expect(link.getAttribute('href') ?? '', link.textContent ?? '').not.toMatch(/homework|assignment|quiz|mock|schedule|join|classes|kavi|classroom/i)
     }
     for (const control of screen.queryAllByRole('link').concat(screen.queryAllByRole('tab'), screen.queryAllByRole('button'), screen.queryAllByRole('menuitem'))) {
       expect(control.textContent ?? '', control.getAttribute('aria-label') ?? '').not.toMatch(hidden)
     }
   }
 
-  it('has no link, tab or button for lessons, homework, quizzes, joining or Kavi on either tab', () => {
+  it('has no link, tab or button for homework, quizzes, joining or Kavi on either tab', () => {
     for (const tab of ['summary', 'plan'] as const) {
       setup(course(), { tab })
       openActions()
@@ -239,6 +240,31 @@ describe('what stays hidden until later steps', () => {
     for (const name of ['Lessons', 'Homework', 'Quizzes']) expect(screen.queryByRole('tab', { name: new RegExp(name) })).not.toBeInTheDocument()
     expect(document.querySelectorAll('[role="tabpanel"]')).toHaveLength(3)
     expect(screen.getByRole('tab', { name: 'Resources' })).toBeInTheDocument()
+  })
+})
+
+describe('Lessons card (4b)', () => {
+  it('shows No lesson scheduled with New lesson and All lessons for the course', () => {
+    setup()
+    const card = screen.getByRole('heading', { name: 'Lessons' }).closest('section, div') as HTMLElement
+    expect(within(card.parentElement as HTMLElement).getByText('No lesson scheduled.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'New lesson' })).toHaveAttribute('href', '/dashboard/lessons?new=1&course=c-1')
+    expect(screen.getByRole('link', { name: 'All lessons' })).toHaveAttribute('href', '/dashboard/lessons?course_id=c-1')
+  })
+
+  it('shows the next lesson in its own zone, linked to the lesson page', () => {
+    setup(course({ next_lesson: { id: 'l-1', title: 'Quadratic equations', scheduled_at: '2037-03-02T15:00:00.000Z', timezone: 'Africa/Lagos' } }))
+    expect(screen.getByRole('link', { name: 'Quadratic equations' })).toHaveAttribute('href', '/dashboard/lessons/l-1')
+    expect(screen.getByText('Mon 2 Mar, 4:00 PM')).toBeInTheDocument()
+  })
+
+  it('offers no New lesson on an archived course or the sample', () => {
+    setup(course({ status: 'archived' }))
+    expect(screen.queryByRole('link', { name: 'New lesson' })).not.toBeInTheDocument()
+    cleanup()
+    setup(course({ is_sample: true }))
+    expect(screen.queryByRole('link', { name: 'New lesson' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'All lessons' })).not.toBeInTheDocument()
   })
 })
 

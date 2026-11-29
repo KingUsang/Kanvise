@@ -65,6 +65,8 @@ import { courseHubRouter } from './routes/course-hub';
 import { coursePlansRouter } from './routes/course-plans';
 import { resourcesRouter } from './routes/resources';
 import { studentCoursesRouter } from './routes/student-courses';
+import { lessonHubRouter } from './routes/lesson-hub';
+import { studentLessonsRouter } from './routes/student-lessons';
 import { usersRouter } from "./routes/users";
 import { studentRosterRouter } from './routes/student-roster';
 import { teamRosterRouter } from './routes/team-roster';
@@ -114,6 +116,7 @@ app.route("/sub-programmes", subProgrammesRouter);
 app.route("/courses", coursesRouter);
 app.route('/course-hub', courseHubRouter);
 app.route('/course-hub', coursePlansRouter);
+app.route('/lesson-hub', lessonHubRouter);
 app.route('/resources', resourcesRouter);
 app.route("/courses", courseAssignmentsRouter);
 app.route("/assignments", assignmentsRouter);
@@ -155,6 +158,7 @@ app.route('/', suggestionsRouter);
 // `/students/me/settings`.
 app.route("/schools/me/promos", promosRouter);
 app.route("/students/me/courses", studentCoursesRouter);
+app.route("/students/me/lessons", studentLessonsRouter);
 app.route("/students/me", studentMembershipsRouter);
 app.route("/admin/jobs", jobOpsRouter);
 

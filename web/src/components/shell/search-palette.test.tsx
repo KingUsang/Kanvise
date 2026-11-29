@@ -90,19 +90,19 @@ describe('search palette (SH-05, SH-12)', () => {
     expect(trigger).toHaveFocus()
   })
 
-  it('lists only the types this person can open, never Lessons', () => {
+  it('lists only the types this person can open (Homework and Quizzes are out of the sidebar)', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: /Search/ }))
     const group = screen.getByRole('group', { name: 'Browse by type' })
     expect(within(group).getAllByRole('option').map((option) => option.textContent)).toEqual(
-      ['Students', 'Tutors', 'Courses', 'Homework', 'Quizzes', 'Resources', 'Settings'],
+      ['Students', 'Tutors', 'Courses', 'Lessons', 'Resources', 'Settings'],
     )
   })
 
   it('shows Students but hides Tutors from an agency tutor', () => {
     setup({ capabilities: agencyTutor })
     fireEvent.click(screen.getByRole('button', { name: /Search/ }))
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Students', 'Courses', 'Homework', 'Quizzes', 'Resources', 'Settings'])
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Students', 'Courses', 'Lessons', 'Resources', 'Settings'])
   })
 
   it('opens a browse type with Enter', () => {
@@ -212,6 +212,6 @@ describe('search helpers', () => {
   })
 
   it('leaves Tutors out of Browse by type for independent tutors', () => {
-    expect(getBrowseTypes(independent).map((type) => type.label)).toEqual(['Students', 'Courses', 'Homework', 'Quizzes', 'Resources', 'Settings'])
+    expect(getBrowseTypes(independent).map((type) => type.label)).toEqual(['Students', 'Courses', 'Lessons', 'Resources', 'Settings'])
   })
 })

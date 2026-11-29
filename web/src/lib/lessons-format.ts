@@ -1,0 +1,224 @@
+import type { LessonStatus as ChipStatus } from '@/components/ui/status-chip'
+import type { LessonRow, LessonStatus, LessonTab, RepeatInput } from '@/lib/lessons-api'
+
+/*
+ * How lessons read on screen (05 LL-01, LP-01, Timezones and series): wall
+ * time in the lesson's own zone, both zones when the viewer is elsewhere.
+ */
+
+const NARROW_SPACE = /[\u202f\u00a0]/g
+
+export function viewerZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  } catch {
+    return 'UTC'
+  }
+}
+
+export function isValidZone(zone: string) {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Wall-clock date (YYYY-MM-DD) and time (HH:mm) of an instant in a zone. */
+export function wallParts(instant: Date | string, zone: string) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(typeof instant === 'string' ? new Date(instant) : instant)
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? '00'
+  const hour = pick('hour') === '24' ? '00' : pick('hour')
+  return { date: `${pick('year')}-${pick('month')}-${pick('day')}`, time: `${hour}:${pick('minute')}` }
+}
+
+/** `2026-12-01T10:00`, the shape the API takes for a lesson time. */
+export function wallLocal(instant: Date | string, zone: string) {
+  const { date, time } = wallParts(instant, zone)
+  return `${date}T${time}`
+}
+
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+
+export function timeFromMinutes(total: number) {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, total))
+  return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`
+}
+
+export { minutesOf }
+
+/** "27 Nov 2026" */
+export function formatDay(instant: string, zone: string) {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(instant))
+}
+
+/** "Fri 27 Nov" */
+export function formatShortDay(instant: string, zone: string) {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(instant)).replace(',', '')
+}
+
+/** "2:00 AM" */
+export function formatClock(instant: string, zone: string) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' }).format(new Date(instant)).replace(NARROW_SPACE, ' ')
+}
+
+/** "Mon 1 Dec, 10:00 AM" */
+export function formatMoment(instant: string, zone: string) {
+  return `${formatShortDay(instant, zone)}, ${formatClock(instant, zone)}`
+}
+
+/** "1 hour", "45 minutes", "1 hour 30 minutes" */
+export function durationLabel(minutes: number) {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  const parts = [hours ? `${hours} ${hours === 1 ? 'hour' : 'hours'}` : '', rest ? `${rest} ${rest === 1 ? 'minute' : 'minutes'}` : ''].filter(Boolean)
+  return parts.join(' ') || '0 minutes'
+}
+
+/** "Lagos" from Africa/Lagos. */
+export function zoneCity(zone: string) {
+  const last = zone.split('/').pop() ?? zone
+  return last.replace(/_/g, ' ')
+}
+
+/** "Lagos time" */
+export function zoneLabel(zone: string) {
+  return `${zoneCity(zone)} time`
+}
+
+/** "WAT" or "GMT+1": the short name the browser has for the zone at that moment. */
+export function zoneAbbreviation(zone: string, at: Date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' }).formatToParts(at).find((part) => part.type === 'timeZoneName')?.value ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * The time of a lesson with both zones when they differ (05 Timezones and
+ * series): "4:00 PM Lagos · 3:00 PM your time".
+ */
+export function lessonClockText(instant: string, zone: string, viewer: string = viewerZone()) {
+  const own = formatClock(instant, zone)
+  if (!viewer || viewer === zone || wallLocal(instant, viewer) === wallLocal(instant, zone)) return own
+  return `${own} ${zoneCity(zone)} · ${formatClock(instant, viewer)} your time`
+}
+
+/** "4:00 to 5:00 PM Lagos · 3:00 to 4:00 PM your time" for the lesson page facts strip. */
+export function lessonTimeFact(lesson: Pick<LessonRow, 'scheduled_at' | 'ends_at' | 'timezone'>, viewer: string = viewerZone()) {
+  const own = lessonRangeText(lesson.scheduled_at, lesson.ends_at, lesson.timezone)
+  if (!viewer || viewer === lesson.timezone || wallLocal(lesson.scheduled_at, viewer) === wallLocal(lesson.scheduled_at, lesson.timezone)) return own
+  return `${own} ${zoneCity(lesson.timezone)} · ${lessonRangeText(lesson.scheduled_at, lesson.ends_at, viewer)} your time`
+}
+
+/** "2:00 AM · 1 hour" under the date in the list. */
+export function lessonTimeAndLength(lesson: Pick<LessonRow, 'scheduled_at' | 'timezone' | 'duration_minutes'>) {
+  return `${formatClock(lesson.scheduled_at, lesson.timezone)} · ${durationLabel(lesson.duration_minutes)}`
+}
+
+/** "10:00 to 11:00 AM" style range used by Reschedule and clash lines. */
+export function lessonRangeText(startIso: string, endIso: string, zone: string) {
+  const start = formatClock(startIso, zone)
+  const end = formatClock(endIso, zone)
+  const startPart = start.slice(-2)
+  const endPart = end.slice(-2)
+  return startPart === endPart ? `${start.slice(0, -3)} to ${end}` : `${start} to ${end}`
+}
+
+const STATUS_WORDS: Record<LessonStatus, string> = {
+  planned: 'Planned',
+  live: 'Live',
+  not_held: 'Not held',
+  awaiting_summary: 'Awaiting summary',
+  missed: 'Missed',
+  complete: 'Complete',
+  cancelled: 'Cancelled',
+}
+
+export function statusWord(lesson: Pick<LessonRow, 'status' | 'starting_soon'>) {
+  return lesson.status === 'planned' && lesson.starting_soon ? 'Starting soon' : STATUS_WORDS[lesson.status]
+}
+
+/** The chip for a lesson (SH-15). */
+export function chipStatus(lesson: Pick<LessonRow, 'status' | 'starting_soon'>): ChipStatus {
+  switch (lesson.status) {
+    case 'planned': return lesson.starting_soon ? 'starting-soon' : 'planned'
+    case 'live': return 'live'
+    case 'not_held': return 'not-held'
+    case 'awaiting_summary': return 'awaiting-summary'
+    case 'missed': return 'missed'
+    case 'complete': return 'complete'
+    case 'cancelled': return 'cancelled'
+  }
+}
+
+export const LESSON_TABS: Array<{ id: LessonTab; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'upcoming', label: 'Upcoming' },
+  { id: 'awaiting_summary', label: 'Awaiting summary' },
+  { id: 'not_held', label: 'Not held' },
+  { id: 'missed', label: 'Missed' },
+  { id: 'complete', label: 'Complete' },
+  { id: 'cancelled', label: 'Cancelled' },
+]
+
+/** The empty-tab line from 05 LL-01. */
+export function emptyTabText(tab: LessonTab) {
+  if (tab === 'awaiting_summary') return 'No summaries to write.'
+  if (tab === 'not_held') return 'Every lesson went ahead.'
+  return 'No lessons here.'
+}
+
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+export const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+export function dayName(weekday: number) {
+  return DAY_NAMES[weekday - 1] ?? ''
+}
+
+/** ISO weekday (1 = Monday) of a YYYY-MM-DD date. */
+export function weekdayOf(date: string) {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay()
+  return day === 0 ? 7 : day
+}
+
+/** "Every Monday, 10 lessons" / "Every 2 weeks on Monday and Thursday, until 2 Feb 2027". Empty when it does not repeat. */
+export function repeatText(repeat: RepeatInput | null | undefined) {
+  if (!repeat) return ''
+  const days = [...repeat.weekdays].sort((a, b) => a - b).map(dayName)
+  const list = days.length <= 1 ? days.join('') : `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}`
+  const lead = repeat.every_weeks === 1 ? `Every ${list}` : `Every ${repeat.every_weeks} weeks on ${list}`
+  if (repeat.after) return `${lead}, ${repeat.after} ${repeat.after === 1 ? 'lesson' : 'lessons'}`
+  if (repeat.until) {
+    const until = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${repeat.until}T12:00:00Z`))
+    return `${lead}, until ${until}`
+  }
+  return lead
+}
+
+/** The next whole hour after `now` in a zone, as wall date and time. */
+export function nextWholeHour(now: Date, zone: string) {
+  const later = new Date(now.getTime() + 60 * 60_000)
+  const { date, time } = wallParts(later, zone)
+  return { date, time: `${time.slice(0, 2)}:00` }
+}
+
+/** What a student's clash reads as: "Casey has Algebra 1 from 10:00 to 11:00 AM." Other tutors' lessons come without a title. */
+export function activityText(event: string, details: { from?: string | null; to?: string | null; timezone?: string | null; added?: number; removed?: number }, zone: string) {
+  switch (event) {
+    case 'created': return 'Lesson created'
+    case 'rescheduled': return details.from ? `Rescheduled from ${formatMoment(details.from, details.timezone || zone)}` : 'Rescheduled'
+    case 'cancelled': return 'Lesson cancelled'
+    case 'restored': return 'Cancel undone'
+    case 'students_changed': {
+      const bits = [details.added ? `${details.added} added` : '', details.removed ? `${details.removed} removed` : ''].filter(Boolean)
+      return bits.length ? `Students changed: ${bits.join(', ')}` : 'Students changed'
+    }
+    case 'tutor_changed': return 'Tutor changed'
+    default: return 'Lesson updated'
+  }
+}

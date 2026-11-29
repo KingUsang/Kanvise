@@ -494,6 +494,47 @@ describe('archive, restore and delete', () => {
     expect(mocks.db.rows('courses').find((row: any) => row.id === COURSE).status).toBe('active')
   })
 
+  it('cancels the lessons still to come first when asked (Cancel them and archive), then archives', async () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString()
+    mocks.db = seed({ live_classes: [{ id: 'l1', school_id: A, course_id: COURSE, status: 'scheduled', scheduled_at: future }] })
+    mocks.db.rpcHandlers.cancel_course_lessons = (_args: any, db: any) => {
+      db.rows('live_classes').forEach((row: any) => { row.status = 'cancelled' })
+      return { data: { lesson_ids: ['l1'] } }
+    }
+    const response = await request(`/${COURSE}/archive`, { method: 'POST', body: { cancel_lessons: true } })
+    expect(response.status).toBe(200)
+    expect(response.body.data.status).toBe('archived')
+    expect(mocks.db.rpcCalls[0]).toMatchObject({ name: 'cancel_course_lessons', args: { p_school_id: A, p_actor_id: ADMIN, p_course_id: COURSE } })
+  })
+
+  it('does not archive when cancelling the lessons fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.db.rpcHandlers.cancel_course_lessons = () => ({ error: { code: 'XX000', message: 'boom' } })
+    const response = await request(`/${COURSE}/archive`, { method: 'POST', body: { cancel_lessons: true } })
+    expect(response.status).toBe(503)
+    expect(mocks.db.rows('courses').find((row: any) => row.id === COURSE).status).toBe('active')
+  })
+
+  it('never calls the cancel function unless asked, and rejects other fields', async () => {
+    await request(`/${COURSE}/archive`, { method: 'POST' })
+    expect(mocks.db.rpcCalls.some((call: any) => call.name === 'cancel_course_lessons')).toBe(false)
+    expect((await request(`/${COURSE_2}/archive`, { method: 'POST', body: { cancel_lessons: 'yes' } })).status).toBe(400)
+  })
+
+  it('shows the next lesson of a course in the list and on the course page', async () => {
+    const soon = new Date(Date.now() + 86_400_000).toISOString()
+    const later = new Date(Date.now() + 5 * 86_400_000).toISOString()
+    mocks.db = seed({ live_classes: [
+      { id: 'l-later', school_id: A, course_id: COURSE, status: 'scheduled', scheduled_at: later, title: 'Later', timezone: null },
+      { id: 'l-soon', school_id: A, course_id: COURSE, status: 'scheduled', scheduled_at: soon, title: 'Soon', timezone: 'Africa/Lagos' },
+      { id: 'l-cancelled', school_id: A, course_id: COURSE_2, status: 'cancelled', scheduled_at: soon, title: 'Called off', timezone: null },
+    ] })
+    const list = await request('/')
+    expect(list.body.data.find((row: any) => row.id === COURSE).next_lesson).toEqual({ id: 'l-soon', title: 'Soon', scheduled_at: soon, timezone: 'Africa/Lagos' })
+    expect(list.body.data.find((row: any) => row.id === COURSE_2).next_lesson).toBeNull()
+    expect((await request(`/${COURSE}`)).body.data.next_lesson).toMatchObject({ id: 'l-soon' })
+  })
+
   it('is for admins; a tutor cannot archive, restore or delete', async () => {
     as('tutor', TUTOR)
     for (const [method, path] of [['POST', `/${COURSE}/archive`], ['POST', `/${ARCHIVED}/restore`], ['DELETE', `/${COURSE}`]]) {

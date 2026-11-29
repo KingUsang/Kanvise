@@ -1,0 +1,321 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({ online: true }))
+vi.mock('@/lib/offline/use-online', () => ({ useOnline: () => mocks.online }))
+
+import type { LessonDetail, LessonPlanOptions } from '@/lib/lessons-api'
+import { fixtureDetail } from './lesson-fixtures'
+import { LessonNotes, LessonPageSkeleton, LessonPageView, parseLessonTab, type LessonPageActions, type LessonPageState, type LessonTabId } from './lesson-page-view'
+
+afterEach(cleanup)
+beforeEach(() => { mocks.online = true })
+
+function actions(over: Partial<LessonPageActions> = {}): LessonPageActions {
+  return { onReschedule: vi.fn(), onCancel: vi.fn(), onUndo: vi.fn(), onEditStudents: vi.fn(), onChangeTutor: vi.fn(), onLinkTopic: vi.fn().mockResolvedValue(undefined), onRetry: vi.fn(), ...over }
+}
+
+function setup(state: LessonPageState, props: { tab?: LessonTabId; plan?: LessonPlanOptions | null; viewerIsAdmin?: boolean; actions?: LessonPageActions } = {}) {
+  const handlers = props.actions ?? actions()
+  const onTab = vi.fn()
+  render(<LessonPageView state={state} actions={handlers} tab={props.tab ?? 'plan'} onTab={onTab} plan={props.plan ?? null} viewerIsAdmin={props.viewerIsAdmin ?? true} zone="Africa/Lagos" />)
+  return { handlers, onTab }
+}
+
+const ready = (over: Partial<LessonDetail> = {}): LessonPageState => ({ kind: 'ready', lesson: fixtureDetail(over) })
+
+describe('Lesson page, planned (LP-01)', () => {
+  it('has the topic, the status chip and the facts strip', () => {
+    setup(ready())
+    expect(screen.getByRole('heading', { level: 1, name: 'Quadratic equations' })).toBeInTheDocument()
+    expect(screen.getAllByText('Planned').length).toBeGreaterThan(0)
+    const facts = screen.getByRole('list', { name: 'Details' })
+    expect(within(facts).getByText('2 Mar 2037')).toBeInTheDocument()
+    expect(within(facts).getByText('4:00 to 5:00 PM')).toBeInTheDocument()
+    expect(within(facts).getByRole('link', { name: 'Algebra 1' })).toHaveAttribute('href', '/dashboard/courses/c-1')
+  })
+
+  it('shows both zones when the viewer is elsewhere, and the series position', () => {
+    render(<LessonPageView state={ready({ series: { id: 'sr', position: 3, total: 10, following: 7 } })} actions={actions()} tab="plan" onTab={vi.fn()} plan={null} viewerIsAdmin zone="Europe/London" />)
+    expect(screen.getByText('4:00 to 5:00 PM Lagos · 3:00 to 4:00 PM your time')).toBeInTheDocument()
+    expect(screen.getByText('Lesson 3 of 10')).toBeInTheDocument()
+  })
+
+  it('has the Lesson plan and Notes tabs only (Summary and Session come later)', () => {
+    const { onTab } = setup(ready())
+    const tabs = within(screen.getByRole('tablist', { name: 'Lesson' })).getAllByRole('tab')
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Lesson plan', 'Notes'])
+    fireEvent.click(tabs[1])
+    expect(onTab).toHaveBeenCalledWith('notes')
+    expect(parseLessonTab('notes')).toBe('notes')
+    expect(parseLessonTab('summary')).toBe('plan')
+    expect(parseLessonTab(null)).toBe('plan')
+  })
+
+  it('has Reschedule as the one primary action and Cancel lesson in the menu', () => {
+    const { handlers } = setup(ready())
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reschedule' })[0])
+    expect(handlers.onReschedule).toHaveBeenCalled()
+    fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel lesson' }))
+    expect(handlers.onCancel).toHaveBeenCalled()
+  })
+
+  it('leaves out Reschedule and Cancel when the person cannot do them', () => {
+    setup(ready({ permissions: { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: false } }))
+    expect(screen.queryByRole('button', { name: 'Reschedule' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit students' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
+  })
+
+  it('shows the tutor with Change for an admin, and the students with Edit', () => {
+    const { handlers } = setup(ready())
+    expect(screen.getByText('Priya Shah')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect(handlers.onChangeTutor).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit students' }))
+    expect(handlers.onEditStudents).toHaveBeenCalled()
+    const students = screen.getByRole('heading', { name: 'Students' }).closest('section, div') as HTMLElement
+    expect(within(students.parentElement as HTMLElement).getByRole('link', { name: 'Alex Thompson' })).toHaveAttribute('href', '/dashboard/students/s-1')
+  })
+
+  it('hides Change tutor from an agency tutor', () => {
+    setup(ready(), { viewerIsAdmin: false })
+    expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
+  })
+
+  it('shows a student\'s own time when their zone differs', () => {
+    setup(ready())
+    expect(screen.getByText('3:00 PM London time')).toBeInTheDocument()
+  })
+
+  it('lists activity oldest first, with the person, and collapses a long history', () => {
+    const many = Array.from({ length: 9 }, (_, index) => ({
+      id: `a-${index}`, event: index === 0 ? 'created' : 'students_changed', at: `2037-02-${String(20 + index).padStart(2, '0')}T09:00:00.000Z`, actor: null, details: { added: 1 },
+    }))
+    setup(ready({ activity: [...many].reverse() }))
+    expect(screen.getAllByText(/Students changed|Lesson created/)).toHaveLength(5)
+    fireEvent.click(screen.getByRole('button', { name: 'Show 4 more' }))
+    expect(screen.getAllByText(/Students changed|Lesson created/)).toHaveLength(9)
+    expect(screen.getAllByText(/Students changed|Lesson created/)[0]).toHaveTextContent('Lesson created')
+  })
+
+  it('shows the reason a cancel was given, quoted', () => {
+    setup(ready({ activity: [{ id: 'a', event: 'cancelled', at: '2037-02-21T09:00:00.000Z', actor: null, details: { reason: 'Tutor unwell' } }] }))
+    expect(screen.getByText('“Tutor unwell”')).toBeInTheDocument()
+  })
+})
+
+describe('tap targets (R-10)', () => {
+  it('gives every small control on the page a 44 px target', () => {
+    setup(ready())
+    for (const name of ['Change', 'Edit students']) expect(screen.getByRole('button', { name })).toHaveClass('min-h-11')
+    expect(screen.getByRole('link', { name: 'Alex Thompson' })).toHaveClass('min-h-11')
+    expect(screen.getByRole('link', { name: 'Algebra 1' })).toHaveClass('min-h-11')
+    for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveClass('min-h-11')
+  })
+})
+
+describe('Lesson plan tab', () => {
+  const plan: LessonPlanOptions = { course_id: 'c-1', status: 'active', topics: [{ id: 'p-1', title: 'Factorising', module_title: 'Algebra' }], next: [] }
+
+  it('says the course has no plan, with a link to add one', () => {
+    setup(ready())
+    expect(screen.getByText(/This course has no plan yet/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add a course plan ›' })).toHaveAttribute('href', '/dashboard/courses/c-1?tab=plan')
+  })
+
+  it('shows the learning objectives from the linked topic', () => {
+    setup(ready({ topic: { id: 'p-1', title: 'Factorising' }, objectives: [{ id: 'o-1', text: 'Factorise a quadratic' }] }), { plan })
+    expect(screen.getByText('Learning objectives for this lesson')).toBeInTheDocument()
+    expect(screen.getByText('Factorise a quadratic')).toBeInTheDocument()
+  })
+
+  it('says a linked topic has no objectives, and offers Unlink', async () => {
+    const { handlers } = setup(ready({ topic: { id: 'p-1', title: 'Factorising' } }), { plan })
+    expect(screen.getByText('This topic has no objectives yet.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink this topic' }))
+    await waitFor(() => expect(handlers.onLinkTopic).toHaveBeenCalledWith(null))
+  })
+
+  it('offers to link a topic when the plan is active, and says when saving failed', async () => {
+    const onLinkTopic = vi.fn().mockRejectedValue(new Error('x'))
+    setup(ready(), { plan, actions: actions({ onLinkTopic }) })
+    expect(screen.getByText("This lesson isn't linked to a topic in the course plan.")).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Link a topic'), { target: { value: 'p-1' } })
+    await waitFor(() => expect(onLinkTopic).toHaveBeenCalledWith('p-1'))
+    expect(await screen.findByText(/couldn't save that/)).toBeInTheDocument()
+  })
+
+  it('does not offer linking on a lesson that can no longer change', () => {
+    setup(ready({ status: 'complete', permissions: { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: false } }), { plan })
+    expect(screen.queryByLabelText('Link a topic')).not.toBeInTheDocument()
+  })
+})
+
+describe('Lesson notes tab', () => {
+  it('shows the privacy line, the placeholder and the saved text', () => {
+    setup(ready({ notes: { body: 'Revise indices', updated_at: '2037-02-21T09:00:00.000Z', updated_by: null } }), { tab: 'notes' })
+    expect(screen.getByText('Only you, your admins and the course\'s tutors can see these. Students never do.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Lesson notes' })).toHaveValue('Revise indices')
+  })
+
+  it('saves as you type, after a pause, once for a burst of typing', async () => {
+    vi.useFakeTimers()
+    try {
+      const save = vi.fn().mockResolvedValue({})
+      render(<LessonNotes lessonId="l-1" initial="" save={save} delayMs={500} />)
+      const box = screen.getByRole('textbox', { name: 'Lesson notes' })
+      expect(box).toHaveAttribute('placeholder', 'No notes yet. Jot down anything to remember for this lesson.')
+      fireEvent.change(box, { target: { value: 'Hel' } })
+      fireEvent.change(box, { target: { value: 'Hello' } })
+      expect(save).not.toHaveBeenCalled()
+      await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(save).toHaveBeenCalledWith('l-1', 'Hello')
+      expect(screen.getByRole('button', { name: /Saved/ })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says it could not save, and Retry tries again', async () => {
+    vi.useFakeTimers()
+    try {
+      const save = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue({})
+      render(<LessonNotes lessonId="l-1" initial="" save={save} delayMs={100} />)
+      fireEvent.change(screen.getByRole('textbox', { name: 'Lesson notes' }), { target: { value: 'A' } })
+      await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+      expect(screen.getAllByText("Couldn't save.").length).toBeGreaterThan(0)
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      await act(async () => { await vi.advanceTimersByTimeAsync(10) })
+      expect(save).toHaveBeenCalledTimes(2)
+      expect(screen.getByRole('button', { name: /Saved/ })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not call save when offline, and says so', async () => {
+    vi.useFakeTimers()
+    try {
+      mocks.online = false
+      const save = vi.fn().mockResolvedValue({})
+      render(<LessonNotes lessonId="l-1" initial="" save={save} delayMs={100} />)
+      fireEvent.change(screen.getByRole('textbox', { name: 'Lesson notes' }), { target: { value: 'A' } })
+      await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+      expect(save).not.toHaveBeenCalled()
+      expect(screen.getAllByText("Couldn't save.").length).toBeGreaterThan(0)
+      expect(screen.getByText(/You're offline/)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('Lesson page in other statuses (LP-02)', () => {
+  it('Not held: the grey banner with Reschedule', () => {
+    const { handlers } = setup(ready({ status: 'not_held' }))
+    expect(screen.getByText("This lesson didn't take place. It was due at 4:00 PM and wasn't started.")).toBeInTheDocument()
+    const banner = screen.getByText(/didn't take place/).closest('div') as HTMLElement
+    fireEvent.click(within(banner).getByRole('button', { name: 'Reschedule' }))
+    expect(handlers.onReschedule).toHaveBeenCalled()
+  })
+
+  it('Awaiting summary: says it has ended, with no way to write a summary yet', () => {
+    setup(ready({ status: 'awaiting_summary', permissions: { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: false } }))
+    expect(screen.getByText('This lesson has ended.')).toBeInTheDocument()
+    expect(screen.getAllByText('Awaiting summary').length).toBeGreaterThan(0)
+  })
+
+  it('Cancelled: says when, offers Undo while allowed and Schedule a replacement', () => {
+    const { handlers } = setup(ready({ status: 'cancelled', cancelled_at: '2037-02-25T10:00:00.000Z', permissions: { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: true } }))
+    expect(screen.getByText('This lesson was cancelled on Wed 25 Feb.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo cancel' }))
+    expect(handlers.onUndo).toHaveBeenCalled()
+    expect(screen.getByRole('link', { name: 'Schedule a replacement' })).toHaveAttribute('href', '/dashboard/lessons?new=1&course=c-1')
+  })
+
+  it('Cancelled with the undo window closed: no Undo', () => {
+    setup(ready({ status: 'cancelled', cancelled_at: '2037-02-25T10:00:00.000Z', permissions: { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: false } }))
+    expect(screen.queryByRole('button', { name: 'Undo cancel' })).not.toBeInTheDocument()
+  })
+
+  it('Live and Starting soon show their chip words', () => {
+    setup(ready({ status: 'live' }))
+    expect(screen.getAllByText('Live').length).toBeGreaterThan(0)
+    cleanup()
+    setup(ready({ starting_soon: true }))
+    expect(screen.getAllByText('Starting soon').length).toBeGreaterThan(0)
+  })
+})
+
+describe('Lesson page states', () => {
+  it('has a loading skeleton', () => {
+    setup({ kind: 'loading' })
+    expect(screen.getByRole('status', { name: 'Loading lesson' })).toBeInTheDocument()
+    cleanup()
+    render(<LessonPageSkeleton />)
+    expect(screen.getByRole('status', { name: 'Loading lesson' })).toBeInTheDocument()
+  })
+
+  it('has an error state with Try again, and says so when offline', () => {
+    const { handlers } = setup({ kind: 'error' })
+    expect(screen.getByText("We couldn't load this lesson.")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Try again|Retry/ }))
+    expect(handlers.onRetry).toHaveBeenCalled()
+    cleanup()
+    mocks.online = false
+    setup({ kind: 'error' })
+    expect(screen.getByText("You're offline. Reconnect to load this lesson.")).toBeInTheDocument()
+  })
+
+  it('has a not-found state that links back to the list', () => {
+    setup({ kind: 'notFound' })
+    expect(screen.getByText("We couldn't find this lesson.")).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to lessons' })).toHaveAttribute('href', '/dashboard/lessons')
+  })
+})
+
+/*
+ * Hidden, not disabled (HANDOFF build order). Nothing on a lesson page may
+ * mention the classroom entry, join links, the homework card, the summary
+ * actions or Kavi until their steps ship. If this test fails, a control that
+ * belongs to a later step has appeared.
+ */
+describe('hidden until later steps', () => {
+  const HIDDEN = /Join classroom|Rejoin|Join link|join link|Get a new link|Copy link|WhatsApp|Before this lesson|Write summary|No summary needed|Restart this lesson|Start anyway|Mark as cancelled|Mark as missed|Kavi|Draft lesson plan|Write my own|Session transcript|Share|Duplicate/
+
+  const states: Array<[string, Partial<LessonDetail>]> = [
+    ['planned', {}],
+    ['starting soon', { starting_soon: true }],
+    ['live', { status: 'live' }],
+    ['not held', { status: 'not_held' }],
+    ['awaiting summary', { status: 'awaiting_summary' }],
+    ['missed', { status: 'missed' }],
+    ['complete', { status: 'complete' }],
+    ['cancelled', { status: 'cancelled', cancelled_at: '2037-02-25T10:00:00.000Z', permissions: { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: true } }],
+  ]
+
+  for (const [name, over] of states) {
+    for (const tab of ['plan', 'notes'] as const) {
+      it(`${name}, ${tab} tab: no hidden control or word`, () => {
+        setup(ready(over), { tab, plan: { course_id: 'c-1', status: 'active', topics: [{ id: 'p-1', title: 'T', module_title: '' }], next: [] } })
+        expect(document.body.textContent).not.toMatch(HIDDEN)
+        for (const control of screen.queryAllByRole('button')) expect(control.getAttribute('aria-label') ?? control.textContent ?? '').not.toMatch(HIDDEN)
+        for (const link of screen.queryAllByRole('link')) {
+          expect(link.textContent ?? '').not.toMatch(HIDDEN)
+          expect(link.getAttribute('href') ?? '').not.toMatch(/classroom|join|summary|kavi/i)
+        }
+        expect(screen.queryByRole('tab', { name: /Summary|Session/ })).not.toBeInTheDocument()
+      })
+    }
+  }
+
+  it('names no join data even for a student without an email', () => {
+    setup(ready())
+    expect(document.body.textContent).not.toMatch(/https?:\/\//)
+    expect(document.body.textContent).not.toMatch(/No email/i)
+  })
+})

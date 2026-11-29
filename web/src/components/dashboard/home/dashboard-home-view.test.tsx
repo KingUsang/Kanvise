@@ -81,7 +81,7 @@ describe('Today (DB-03)', () => {
   it('says when there are no lessons today and names the next one', () => {
     renderView(overview({ has_any_lesson: true, next_lesson: lesson({ scheduled_at: '2026-11-30T09:00:00Z' }) }))
     expect(screen.getByText('No lessons today.')).toBeInTheDocument()
-    expect(screen.getByText('Your next lesson is Monday, 10:00 AM · Algebra 1 Small Group.')).toBeInTheDocument()
+    expect(screen.getByText(/^Your next lesson is/)).toHaveTextContent('Your next lesson is Monday, 10:00 AM · Algebra 1 Small Group.')
   })
 
   it('says nothing is scheduled when no lesson exists at all', () => {
@@ -163,14 +163,120 @@ describe('This week (DB-04)', () => {
 })
 
 describe('links to unshipped screens stay hidden', () => {
-  it('renders none of the later-step controls', () => {
-    renderView(overview({ view: 'agency_admin', scope: 'all', today: [lesson({ status: 'starting-soon' })] }))
-    for (const name of [/Schedule lesson/, /^Join/, /Live now/, /Needs attention/, /Suggestions/, /sample course/i, /All lessons/, /Write summary/]) {
+  it('renders none of the step 5 and 6 controls, and every link goes to a screen that exists', () => {
+    renderView(overview({
+      view: 'agency_admin', scope: 'all', today: [lesson({ status: 'starting-soon' })],
+      needs_attention: {
+        students_not_joined: { count: 0, oldest_invited_at: null },
+        tutors_not_joined: { count: 0, oldest_invited_at: null },
+        lessons_not_started: { count: 1, latest: { id: 'l-9', title: 'Missed', course_name: 'Algebra 1 Small Group', scheduled_at: '2026-11-24T15:00:00Z' } },
+      },
+    }))
+    for (const name of [/^Join/, /Live now/, /Links to send/, /Write summary/, /Lesson summaries to write/, /Summaries overdue/, /sample course/i]) {
       expect(screen.queryByText(name)).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     }
-    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(hrefs.every((href) => href === '/dashboard/schedule')).toBe(true)
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '')
+    expect(hrefs.every((href) => /^\/dashboard\/(schedule|lessons|students|tutors)/.test(href))).toBe(true)
+  })
+})
+
+describe('Schedule lesson (DB-01, DB-03)', () => {
+  it('puts Schedule lesson in the header, pointing at the New lesson wizard', () => {
+    renderView(overview({ has_any_lesson: true, today: [lesson()] }))
+    // The header draws the action once for wide screens and once under the description on phones.
+    const links = screen.getAllByRole('link', { name: 'Schedule lesson' })
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) expect(link).toHaveAttribute('href', '/dashboard/lessons?new=1')
+  })
+
+  it('offers Schedule lesson in the empty Today panel when nothing is booked at all', () => {
+    renderView(overview())
+    const today = screen.getByRole('region', { name: /Today/ })
+    expect(within(today).getByRole('link', { name: 'Schedule lesson' })).toHaveAttribute('href', '/dashboard/lessons?new=1')
+  })
+
+  it('opens the lesson page from a Today row, a This week row and the next lesson line', () => {
+    renderView(overview({
+      today: [lesson()],
+      week: { offset: 0, today_index: 4, days: days.map((date) => ({ date, lesson_count: date === '2026-11-27' ? 1 : 0 })), lessons: [{ ...lesson({ id: 'l-2', title: 'Graphs' }), day_index: 4 }] },
+    }))
+    expect(screen.getByRole('link', { name: 'Quadratics' })).toHaveAttribute('href', '/dashboard/lessons/l-1')
+    expect(screen.getByRole('link', { name: 'Graphs' })).toHaveAttribute('href', '/dashboard/lessons/l-2')
+    expect(screen.getByRole('link', { name: 'All lessons ›' })).toHaveAttribute('href', '/dashboard/lessons')
+    cleanup()
+    renderView(overview({ has_any_lesson: true, next_lesson: lesson({ id: 'l-3', scheduled_at: '2026-11-30T09:00:00Z' }) }))
+    expect(screen.getByRole('link', { name: 'Monday, 10:00 AM · Algebra 1 Small Group' })).toHaveAttribute('href', '/dashboard/lessons/l-3')
+  })
+})
+
+describe('Needs attention lesson rows (DB-05)', () => {
+  const attention = (extra: Partial<NonNullable<DashboardOverview['needs_attention']>>) => overview({
+    view: 'agency_admin', scope: 'all', needs_attention: { ...extra, students_not_joined: extra.students_not_joined ?? { count: 0, oldest_invited_at: null } },
+  })
+
+  it('shows Lessons that didn\'t start with the latest one, and opens Lessons filtered to Not held', () => {
+    renderView(attention({ lessons_not_started: { count: 1, latest: { id: 'l-9', title: 'Quadratics', course_name: 'Algebra 1 Small Group', scheduled_at: '2026-11-24T15:00:00Z' } } }))
+    const row = screen.getByRole('link', { name: /1 lesson didn't start/ })
+    expect(row).toHaveAttribute('href', '/dashboard/lessons?tab=not_held')
+    expect(row).toHaveTextContent('Not held · Algebra 1 Small Group, Tue 4:00 PM')
+  })
+
+  it('shows Lessons without a tutor with the course names and Choose who teaches them', () => {
+    renderView(attention({ lessons_without_tutor: { count: 2, courses: [{ id: 'c-1', name: 'Algebra 1 Small Group', lessons: 2 }] } }))
+    const row = screen.getByRole('link', { name: /2 lessons without a tutor/ })
+    expect(row).toHaveAttribute('href', '/dashboard/courses/c-1')
+    expect(row).toHaveTextContent('Algebra 1 Small Group. Choose who teaches them.')
+  })
+
+  it('shows neither row when there is nothing to show', () => {
+    renderView(attention({ lessons_not_started: { count: 0, latest: null }, lessons_without_tutor: { count: 0, courses: [] } }))
+    expect(screen.queryByText(/didn't start/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/without a tutor/)).not.toBeInTheDocument()
+    cleanup()
+    renderView(attention({}))
+    expect(screen.queryByText(/didn't start/)).not.toBeInTheDocument()
+  })
+})
+
+describe('Suggestions (DB-06)', () => {
+  const noTopic = { kind: 'next_lesson_no_topic' as const, lesson_id: 'l-5', lesson_title: 'Lesson', scheduled_at: '2026-11-30T09:00:00Z', course_id: 'c-1', course_name: 'Algebra 1 Small Group', topic: { id: 'p-1', title: 'Quadratic graphs' } }
+  const nothing = { kind: 'nothing_booked_next_week' as const, course_id: 'c-2', course_name: 'Biology Basics' }
+
+  it('is hidden when there are no suggestions', () => {
+    renderView(overview())
+    expect(screen.queryByText('Suggestions')).not.toBeInTheDocument()
+    cleanup()
+    renderView(overview({ suggestions: [] }))
+    expect(screen.queryByText('Suggestions')).not.toBeInTheDocument()
+  })
+
+  it('words the two cards and sends Schedule a lesson to the wizard on that course', () => {
+    renderView(overview({ suggestions: [noTopic, nothing] }))
+    expect(screen.getByText("Monday's lesson has no topic yet. Use the next topic in the plan, Quadratic graphs?")).toBeInTheDocument()
+    expect(screen.getByText('Biology Basics has nothing booked next week. Schedule a lesson?')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Schedule a lesson' })).toHaveAttribute('href', '/dashboard/lessons?new=1&course=c-2')
+    expect(screen.getByRole('link', { name: 'Open lesson' })).toHaveAttribute('href', '/dashboard/lessons/l-5')
+  })
+
+  it('Use this sets the topic and the card goes; a failure keeps the card', async () => {
+    const onUseSuggestion = vi.fn().mockRejectedValueOnce(new Error('no')).mockResolvedValue(undefined)
+    renderView(overview({ suggestions: [noTopic] }), { onUseSuggestion })
+    fireEvent.click(screen.getByRole('button', { name: 'Use this' }))
+    await waitFor(() => expect(onUseSuggestion).toHaveBeenCalledTimes(1))
+    expect(await screen.findByRole('button', { name: 'Use this' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Use this' }))
+    await waitFor(() => expect(screen.queryByText('Suggestions')).not.toBeInTheDocument())
+    expect(onUseSuggestion).toHaveBeenLastCalledWith(noTopic)
+  })
+
+  it('Not now hides the card, and offline turns Use this off with the reason in text', () => {
+    renderView(overview({ suggestions: [noTopic, nothing] }), { online: false })
+    expect(screen.getByRole('button', { name: 'Use this' })).toBeDisabled()
+    expect(screen.getByText("You're offline.")).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Not now' })[1])
+    expect(screen.queryByText(/nothing booked next week/)).not.toBeInTheDocument()
+    expect(screen.getByText(/has no topic yet/)).toBeInTheDocument()
   })
 })
 

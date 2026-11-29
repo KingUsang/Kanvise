@@ -84,3 +84,17 @@ export function weekPeriods(now: Date, timeZone: string, weekOffset = 0) {
     todayIndex: days.findIndex((item) => item.date === todayDate),
   }
 }
+
+/** The local calendar date (YYYY-MM-DD) of an instant in the given zone. */
+export function localDateString(at: Date, timeZone: string) {
+  const { year, month, day } = localDate(at, timeZone)
+  return new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10)
+}
+
+/** UTC bounds of one local calendar day (YYYY-MM-DD) in the zone: start inclusive, end is the last millisecond. */
+export function localDayRange(date: string, timeZone: string) {
+  const [year, month, day] = date.split('-').map(Number)
+  const start = localMidnight(year, month - 1, day, timeZone)
+  const next = localMidnight(year, month - 1, day + 1, timeZone)
+  return { start, end: new Date(next.getTime() - 1) }
+}

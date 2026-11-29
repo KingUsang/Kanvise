@@ -386,6 +386,9 @@ settingsRouter.post('/data/students/:id/delete', adminOnly, async (c) => {
   // (the profile is updated, not deleted, so no cascade runs). Idempotent, so a retry is safe.
   const { error: courseError } = await db.rpc('erase_student_course_data', { p_school_id: account.id, p_student_id: student.id })
   if (courseError) return saveFailed(c, courseError, 'student_course_data_delete')
+  // Lesson rows (who was on a lesson) are student-keyed too, and no cascade runs for the same reason.
+  const { error: lessonError } = await db.rpc('erase_student_lesson_data', { p_school_id: account.id, p_student_id: student.id })
+  if (lessonError) return saveFailed(c, lessonError, 'student_lesson_data_delete')
   if (data.supabase_auth_id) {
     // Nothing else in Kanvise depends on this person, so the sign-in goes too.
     const { error: authError } = await supabase.auth.admin.deleteUser(data.supabase_auth_id)

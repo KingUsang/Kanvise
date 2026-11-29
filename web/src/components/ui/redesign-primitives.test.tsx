@@ -51,6 +51,13 @@ describe('StatusChip and CountBadge', () => {
     expect(screen.getByText('Complete').querySelector('svg')).not.toBeNull()
   })
 
+  it('shows Awaiting summary with a pen and Missed with a person icon, never colour alone (05 Lesson statuses)', () => {
+    render(<><StatusChip status="awaiting-summary" /><StatusChip status="missed" /><StatusChip status="not-held" /></>)
+    expect(screen.getByText('Awaiting summary').querySelector('svg')).not.toBeNull()
+    expect(screen.getByText('Missed').querySelector('svg')).not.toBeNull()
+    expect(screen.getByText('Not held').querySelector('svg')).toBeNull()
+  })
+
   it('names a count badge in words and hides it at zero', () => {
     const { container } = render(<><CountBadge count={3} label="3 to mark" /><CountBadge count={0} label="none" /></>)
     expect(screen.getByText('3 to mark')).toHaveClass('sr-only')

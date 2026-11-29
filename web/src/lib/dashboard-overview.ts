@@ -15,6 +15,10 @@ export type OverviewLesson = {
   tutor_name: string | null
 }
 
+export type DashboardSuggestion =
+  | { kind: 'next_lesson_no_topic'; lesson_id: string; lesson_title: string; scheduled_at: string; course_id: string; course_name: string; topic: { id: string; title: string } }
+  | { kind: 'nothing_booked_next_week'; course_id: string; course_name: string }
+
 export type DashboardOverview = {
   view: 'independent' | 'agency_tutor' | 'agency_admin'
   teaches: boolean
@@ -27,7 +31,13 @@ export type DashboardOverview = {
     students_not_joined: { count: number; oldest_invited_at: string | null }
     /** Agency admins only (DB-05). */
     tutors_not_joined?: { count: number; oldest_invited_at: string | null }
+    /** Agency admins only: scheduled lessons from the last 30 days whose time passed. */
+    lessons_not_started?: { count: number; latest: { id: string; title: string; course_name: string | null; scheduled_at: string } | null }
+    /** Agency admins only, and only when there is something. */
+    lessons_without_tutor?: { count: number; courses: Array<{ id: string; name: string; lessons: number }> }
   } | null
+  /** DB-06 cards for the courses this person teaches. At most three. */
+  suggestions?: DashboardSuggestion[]
   /** DB-02 Welcome banner: an invited tutor or admin's first visit. Null when none. */
   welcome?: 'tutor' | 'admin' | null
   today: OverviewLesson[]
@@ -127,4 +137,34 @@ export function tutorsNotJoinedLabel(count: number) {
 /** DB-05 second line for tutors: "Invited 6 days ago", or "all caught up" at zero. */
 export function tutorsNotJoinedDetail(count: number, oldestInvitedAt: string | null, now: Date) {
   return studentsNotJoinedDetail(count, oldestInvitedAt, now)
+}
+
+/** DB-05 "1 lesson didn't start" */
+export function lessonsNotStartedLabel(count: number) {
+  return count === 1 ? "1 lesson didn't start" : `${count} lessons didn't start`
+}
+
+/** DB-05 second line: "Not held · Algebra 1 Small Group, Tue 4:00 PM" */
+export function lessonsNotStartedDetail(latest: { course_name: string | null; title: string; scheduled_at: string }, timeZone: string) {
+  const day = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone }).format(new Date(latest.scheduled_at))
+  return `Not held · ${latest.course_name ?? latest.title}, ${day} ${formatTime(latest.scheduled_at, timeZone)}`
+}
+
+/** DB-05 "2 lessons without a tutor" */
+export function lessonsWithoutTutorLabel(count: number) {
+  return count === 1 ? '1 lesson without a tutor' : `${count} lessons without a tutor`
+}
+
+/** DB-05 second line: the courses, then what to do. */
+export function lessonsWithoutTutorDetail(courses: Array<{ name: string }>) {
+  const names = courses.slice(0, 2).map((course) => course.name).filter(Boolean).join(', ')
+  const more = courses.length > 2 ? ` and ${courses.length - 2} more` : ''
+  return `${names ? `${names}${more}. ` : ''}Choose who teaches them.`
+}
+
+/** DB-06 card text, for example "Monday's lesson has no topic yet. Use the next topic in the plan, Quadratic graphs?" */
+export function suggestionText(suggestion: DashboardSuggestion, timeZone: string) {
+  if (suggestion.kind === 'nothing_booked_next_week') return `${suggestion.course_name} has nothing booked next week. Schedule a lesson?`
+  const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone }).format(new Date(suggestion.scheduled_at))
+  return `${day}'s lesson has no topic yet. Use the next topic in the plan, ${suggestion.topic.title}?`
 }
