@@ -20,6 +20,7 @@ import { loadClassroomOpensMinutes } from "../lib/account-settings";
 import { lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
 import { isHeldInvitation } from "../lib/account-invitations";
 import { loadWaitingInvitations } from "../lib/waiting-students";
+import { loadAttachedNotes } from "../lib/resources";
 
 export const dashboardRouter = new Hono<{ Variables: Variables }>();
 
@@ -394,13 +395,17 @@ dashboardRouter.get("/student", async (c) => {
       .eq("school_id", schoolId)
       .eq("student_id", user.id),
     courseIds.length
-      ? supabase
-          .from("notes")
-          .select("id, course_id, title, file_type, created_at")
-          .eq("school_id", schoolId)
-          .in("course_id", courseIds)
-          .order("created_at", { ascending: false })
-          .limit(6)
+      ? loadAttachedNotes(schoolId, courseIds).then((attached) => attached.size
+          ? supabase
+              .from("notes")
+              .select("id, course_id, title, file_type, created_at")
+              .eq("school_id", schoolId)
+              .in("id", [...attached.keys()])
+              .is("deleted_at", null)
+              .order("created_at", { ascending: false })
+              .limit(6)
+              .then((result: any) => ({ ...result, data: (result.data || []).map((row: any) => ({ ...row, course_id: attached.get(row.id) ?? row.course_id })) }))
+          : { data: [], error: null })
       : empty,
     supabase
       .from("mock_exams")
@@ -482,7 +487,7 @@ dashboardRouter.get("/student", async (c) => {
       occurred_at: item.created_at,
       href: `/dashboard/student/assignments`,
     })),
-    ...(notes || []).map((item) => ({
+    ...(notes || []).map((item: any) => ({
       id: item.id,
       type: "material",
       title: item.title,

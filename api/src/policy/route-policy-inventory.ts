@@ -122,6 +122,7 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/courses', 'coursesRouter', 'src/routes/courses.ts', 'protected-account', membershipSequence),
   router('/course-hub', 'courseHubRouter', 'src/routes/course-hub.ts', 'protected-account', membershipSequence),
   router('/course-hub', 'coursePlansRouter', 'src/routes/course-plans.ts', 'protected-account', membershipSequence),
+  router('/resources', 'resourcesRouter', 'src/routes/resources.ts', 'protected-account', membershipSequence),
   router('/courses', 'courseAssignmentsRouter', 'src/routes/assignments.ts', 'protected-account', membershipSequence),
   router('/assignments', 'assignmentsRouter', 'src/routes/assignments.ts', 'protected-account', membershipSequence),
   router('/direct-assignments', 'directAssignmentsRouter', 'src/routes/direct-assignments.ts', 'protected-account', membershipSequence),

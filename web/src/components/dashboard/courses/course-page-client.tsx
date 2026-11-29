@@ -19,6 +19,7 @@ import { fetchCourseChoices, fetchTutors, staffName } from '@/lib/team-api'
 import { toast } from '@/lib/toast'
 import { withSearchParams } from '@/lib/use-url-state'
 import { AddStudentsDialog, AddTutorsDialog, archiveFailureMessage, CourseConfirmDialog, EditCourseDialog, type CourseConfirmation } from './course-dialogs'
+import { CourseResourcesTab } from '@/components/dashboard/resources/course-resources'
 import { useCoursePlan } from './plan/use-course-plan'
 import { subjectOptions } from './course-wizard-model'
 import { CoursePageView, parseCourseTab, type CoursePageState, type CourseTab } from './course-page-view'
@@ -152,6 +153,7 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
         viewerIsAdmin={viewerIsAdmin}
         independent={independent}
         plan={coursePlan}
+        resources={detail ? <CourseResourcesTab courseId={detail.id} courseName={detail.name} canEdit={detail.permissions.can_edit} active={tab === 'resources'} /> : undefined}
         actions={{
           onEdit: () => setEditing(true),
           onArchive: () => setConfirmation({ kind: 'archive' }),

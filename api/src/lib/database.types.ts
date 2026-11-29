@@ -470,7 +470,118 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"course_plans": {
+                },"course_resources": {
+        Row: {
+          attached_by: string | null
+          course_id: string
+          created_at: string
+          folder_id: string | null
+          id: string
+          note_id: string | null
+          school_id: string
+        }
+        Insert: {
+          attached_by?: string | null
+          course_id: string
+          created_at?: string
+          folder_id?: string | null
+          id?: string
+          note_id?: string | null
+          school_id: string
+        }
+        Update: {
+          attached_by?: string | null
+          course_id?: string
+          created_at?: string
+          folder_id?: string | null
+          id?: string
+          note_id?: string | null
+          school_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_resources_attached_by_fkey"
+            columns: ["attached_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "course_resources_course_fkey"
+            columns: ["school_id", "course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["school_id", "id"]
+          },
+          {
+            foreignKeyName: "course_resources_folder_fkey"
+            columns: ["school_id", "folder_id"]
+            isOneToOne: false
+            referencedRelation: "resource_folders"
+            referencedColumns: ["school_id", "id"]
+          },
+          {
+            foreignKeyName: "course_resources_note_fkey"
+            columns: ["school_id", "note_id"]
+            isOneToOne: false
+            referencedRelation: "notes"
+            referencedColumns: ["school_id", "id"]
+          },
+          {
+            foreignKeyName: "course_resources_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      },
+      "resource_folders": {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          owner_id: string
+          school_id: string
+          team_shared: boolean
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          owner_id: string
+          school_id: string
+          team_shared?: boolean
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          owner_id?: string
+          school_id?: string
+          team_shared?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resource_folders_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "resource_folders_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      },
+      "course_plans": {
         Row: {
           activated_at: string | null
           copied_from_plan_id: string | null
@@ -2176,14 +2287,14 @@ isOneToOne: false
                   ]
                 },"notes": {
                   Row: {
-                    "course_id": string,"created_at": string,"description": string | null,"file_key": string,"file_name": string,"file_size_bytes": number,"file_type": string,"id": string,"school_id": string,"title": string,"tutor_id": string,"updated_at": string
+                    "course_id": string | null,"created_at": string,"deleted_at": string | null,"description": string | null,"file_key": string,"file_name": string,"file_size_bytes": number,"file_type": string,"folder_id": string | null,"id": string,"origin": string,"school_id": string,"team_shared": boolean,"title": string,"tutor_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "course_id": string,"created_at"?: string,"description"?: string | null,"file_key": string,"file_name": string,"file_size_bytes": number,"file_type": string,"id"?: string,"school_id": string,"title": string,"tutor_id": string,"updated_at"?: string
+                    "course_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"file_key": string,"file_name": string,"file_size_bytes": number,"file_type": string,"folder_id"?: string | null,"id"?: string,"origin"?: string,"school_id": string,"team_shared"?: boolean,"title": string,"tutor_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "course_id"?: string,"created_at"?: string,"description"?: string | null,"file_key"?: string,"file_name"?: string,"file_size_bytes"?: number,"file_type"?: string,"id"?: string,"school_id"?: string,"title"?: string,"tutor_id"?: string,"updated_at"?: string
+                    "course_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"file_key"?: string,"file_name"?: string,"file_size_bytes"?: number,"file_type"?: string,"folder_id"?: string | null,"id"?: string,"origin"?: string,"school_id"?: string,"team_shared"?: boolean,"title"?: string,"tutor_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -2192,6 +2303,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "courses"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notes_folder_fkey"
+      columns: ["school_id", "folder_id"]
+isOneToOne: false
+      referencedRelation: "resource_folders"
+      referencedColumns: ["school_id", "id"]
     },{
       foreignKeyName: "notes_school_id_fkey"
       columns: ["school_id"]
@@ -3872,6 +3989,12 @@ isOneToOne: false
                            },
 "release_upload_intent":
 { Args: { "p_file_key": string,"p_requester_id": string,"p_school_id": string }; Returns: undefined
+                           },
+"resource_usage":
+{ Args: { "p_school_id": string }; Returns: Json
+                           },
+"purge_deleted_resources":
+{ Args: { "p_limit"?: number }; Returns: number
                            },
 "sweep_upload_intents":
 { Args: { "p_limit"?: number }; Returns: number

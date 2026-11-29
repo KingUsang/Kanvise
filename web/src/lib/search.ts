@@ -50,7 +50,7 @@ const browseOrder: BrowseType[] = [
   { entity: 'course', label: 'Courses', href: '/dashboard/courses' },
   { entity: 'homework', label: 'Homework', href: '/dashboard/assignments' },
   { entity: 'quiz', label: 'Quizzes', href: '/dashboard/mocks' },
-  { entity: 'resource', label: 'Resources', href: '/dashboard/notes' },
+  { entity: 'resource', label: 'Resources', href: '/dashboard/resources' },
   { entity: 'settings', label: 'Settings', href: '/dashboard/settings' },
 ]
 

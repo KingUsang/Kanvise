@@ -364,7 +364,7 @@ coursesRouter.get("/:id", async (c) => {
     }
 
     const [notes, assignments, mocks, liveClasses] = await Promise.all([
-      supabase.from("notes").select("*", { count: "exact", head: true }).eq("course_id", id).eq("school_id", profile.school_id),
+      supabase.from("course_resources").select("*", { count: "exact", head: true }).eq("course_id", id).eq("school_id", profile.school_id),
       supabase.from("assignments").select("*", { count: "exact", head: true }).eq("course_id", id).eq("school_id", profile.school_id),
       supabase.from("mock_exams").select("*", { count: "exact", head: true }).eq("course_id", id).eq("school_id", profile.school_id),
       supabase.from("live_classes").select("*", { count: "exact", head: true }).eq("course_id", id).eq("school_id", profile.school_id),

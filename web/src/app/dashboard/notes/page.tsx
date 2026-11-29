@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { NotesClient } from '@/components/dashboard/notes/notes-client'
 
 export default async function NotesPage() {
   const supabase = await createClient()
@@ -18,13 +17,6 @@ export default async function NotesPage() {
      redirect('/dashboard') // Students can't access this page yet, though they can fetch notes in their view.
   }
 
-  const profileId = typeof claims.app_metadata?.profile_id === 'string'
-    ? claims.app_metadata.profile_id
-    : null
-
-  return (
-    <div className="animate-in fade-in duration-500 h-full">
-      <NotesClient role={role} profileId={profileId} />
-    </div>
-  )
+  // The course files page became the Resources library (15). Old links and bookmarks land there.
+  redirect('/dashboard/resources')
 }

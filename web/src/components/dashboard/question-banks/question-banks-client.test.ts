@@ -53,8 +53,10 @@ describe('question-bank authoring helpers', () => {
     expect(getDashboardAccess('/dashboard/mocks/mock-1/results')).toBe('shared')
     expect(getDashboardAccess('/dashboard/assignments/assignment-1/submissions')).toBe('tutor')
     expect(canAccessDashboardPath('/dashboard/payments', { isAdmin: false, isTutor: true })).toBe(false)
-    expect(canAccessDashboardPath('/dashboard/notes', { isAdmin: true, isTutor: false })).toBe(false)
-    expect(canAccessDashboardPath('/dashboard/notes', { isAdmin: true, isTutor: true })).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/assignments', { isAdmin: true, isTutor: false })).toBe(false)
+    expect(canAccessDashboardPath('/dashboard/assignments', { isAdmin: true, isTutor: true })).toBe(true)
+    // The old course files page redirects to Resources, which every staff member reaches (15).
+    expect(canAccessDashboardPath('/dashboard/notes', { isAdmin: true, isTutor: false })).toBe(true)
   })
 
   it('keeps the operational timetable centre-only', () => {

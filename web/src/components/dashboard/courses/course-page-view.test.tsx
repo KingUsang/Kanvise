@@ -48,16 +48,19 @@ describe('Course page header (04)', () => {
     expect(screen.getByText('This course is archived. Restore it from Actions to change it.')).toBeInTheDocument()
   })
 
-  it('has only the tabs that are built: Summary and Course plan', () => {
+  it('has only the tabs that are built: Summary, Course plan and Resources', () => {
     const { onTab } = setup()
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Summary', 'Course plan'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Summary', 'Course plan', 'Resources'])
     fireEvent.click(screen.getByRole('tab', { name: 'Course plan' }))
     expect(onTab).toHaveBeenCalledWith('plan')
+    fireEvent.click(screen.getByRole('tab', { name: 'Resources' }))
+    expect(onTab).toHaveBeenCalledWith('resources')
   })
 
   it('reads the tab from the URL, and an unknown or later tab falls back to Summary', () => {
     expect(parseCourseTab('plan')).toBe('plan')
-    for (const other of [null, '', 'lessons', 'homework', 'quizzes', 'resources']) expect(parseCourseTab(other)).toBe('summary')
+    expect(parseCourseTab('resources')).toBe('resources')
+    for (const other of [null, '', 'lessons', 'homework', 'quizzes']) expect(parseCourseTab(other)).toBe('summary')
   })
 })
 
@@ -233,8 +236,9 @@ describe('what stays hidden until later steps', () => {
 
   it('leaves the tab panels for later tabs out of the page entirely', () => {
     setup()
-    for (const name of ['Lessons', 'Homework', 'Quizzes', 'Resources']) expect(screen.queryByRole('tab', { name: new RegExp(name) })).not.toBeInTheDocument()
-    expect(document.querySelectorAll('[role="tabpanel"]')).toHaveLength(2)
+    for (const name of ['Lessons', 'Homework', 'Quizzes']) expect(screen.queryByRole('tab', { name: new RegExp(name) })).not.toBeInTheDocument()
+    expect(document.querySelectorAll('[role="tabpanel"]')).toHaveLength(3)
+    expect(screen.getByRole('tab', { name: 'Resources' })).toBeInTheDocument()
   })
 })
 

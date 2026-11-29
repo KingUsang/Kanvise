@@ -39,7 +39,7 @@ const COURSE = '11111111-1111-4111-8111-111111111111'
 
 function query(result: any, rangeSpy = vi.fn()) {
   const value: any = {
-    select: () => value, eq: () => value, in: () => value, order: () => value, insert: () => value, delete: () => value,
+    select: () => value, eq: () => value, in: () => value, is: () => value, order: () => value, insert: () => value, delete: () => value,
     range: (...args: any[]) => { rangeSpy(...args); return value },
     maybeSingle: async () => result, single: async () => result,
     then: (resolve: (value: any) => void) => Promise.resolve(result).then(resolve),
@@ -115,7 +115,9 @@ describe('notes routes', () => {
     const rangeSpy = vi.fn()
     // The route reads one extra row to learn whether another page exists.
     const rows = [{ id: 'n1', file_key: 'k1' }, { id: 'n2', file_key: 'k2' }, { id: 'n3', file_key: 'k3' }]
-    mocks.from.mockImplementation(() => query({ data: rows, error: null }, rangeSpy))
+    mocks.from.mockImplementation((table: string) => table === 'course_resources'
+      ? query({ data: rows.map((row) => ({ course_id: COURSE, note_id: row.id, folder_id: null })), error: null })
+      : query({ data: rows, error: null }, rangeSpy))
     const response = await notesRouter.request(`/${COURSE}?page=2&page_size=2`)
     const body = await response.json() as any
     expect(response.status).toBe(200)
@@ -128,7 +130,9 @@ describe('notes routes', () => {
 
   it('reports no further page when the total is an exact multiple of the page size', async () => {
     const rows = [{ id: 'n1', file_key: 'k1' }, { id: 'n2', file_key: 'k2' }]
-    mocks.from.mockImplementation(() => query({ data: rows, error: null }, vi.fn()))
+    mocks.from.mockImplementation((table: string) => table === 'course_resources'
+      ? query({ data: rows.map((row) => ({ course_id: COURSE, note_id: row.id, folder_id: null })), error: null })
+      : query({ data: rows, error: null }, vi.fn()))
     const response = await notesRouter.request(`/${COURSE}?page=1&page_size=2`)
     expect((await response.json() as any).pagination.has_more).toBe(false)
   })

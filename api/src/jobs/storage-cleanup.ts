@@ -52,8 +52,11 @@ export async function runUploadOrphanSweep(client: Pick<typeof supabase, 'rpc'> 
   // Consumed intents whose registering row never appeared (DEV-UPL-003).
   const unregistered = await client.rpc('sweep_unregistered_upload_intents', { p_limit: 100 })
   if (unregistered.error) throw unregistered.error
+  // Library files deleted more than 30 days ago (15 RS-06).
+  const purged = await client.rpc('purge_deleted_resources', { p_limit: 100 })
+  if (purged.error) throw purged.error
   return {
     expiredIntents: Number(intents.data ?? 0), orphanQuestionMedia: Number(media.data ?? 0),
-    unregisteredIntents: Number(unregistered.data ?? 0),
+    unregisteredIntents: Number(unregistered.data ?? 0), purgedResources: Number(purged.data ?? 0),
   }
 }

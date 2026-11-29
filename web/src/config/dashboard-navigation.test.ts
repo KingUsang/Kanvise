@@ -35,11 +35,12 @@ describe('dashboard navigation groups (SH-02)', () => {
     ])
   })
 
-  it('leaves out groups with nothing visible for an admin who does not teach', () => {
+  it('gives an admin who does not teach every group except Homework', () => {
     expect(groups(agencyAdmin)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Timetable', 'Courses']],
       ['People', ['Students', 'Tutors', 'Team']],
       ['Work', ['Quizzes', 'Question banks']],
+      ['Library', ['Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
   })

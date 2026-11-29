@@ -24,12 +24,13 @@ export type CoursePageState =
   | { kind: 'notFound' }
   | { kind: 'ready'; course: CourseDetail }
 
-export type CourseTab = 'summary' | 'plan'
+export type CourseTab = 'summary' | 'plan' | 'resources'
 
-/** Tabs built so far. Lessons, Homework and Quizzes are left out (not disabled) until those screens exist. */
+/** Tabs built so far (04 CRS-05). Lessons, Homework and Quizzes are left out (not disabled) until those screens exist. */
 export const COURSE_TABS: Array<{ id: CourseTab; label: string }> = [
   { id: 'summary', label: 'Summary' },
   { id: 'plan', label: 'Course plan' },
+  { id: 'resources', label: 'Resources' },
 ]
 
 export function parseCourseTab(value: string | null): CourseTab {
@@ -150,12 +151,14 @@ export function courseActionItems(course: CourseDetail, actions: Pick<CoursePage
 }
 
 /**
- * Course page (CRS-03), Summary and Course plan tabs. Lessons, Homework,
+ * Course page (CRS-03), Summary, Course plan and Resources tabs. Lessons, Homework,
  * Quizzes, Latest lessons, Next lesson, Total lessons, New lesson and the
  * starting check are left out until their screens exist: absent from the
  * page, never disabled. The course plan cards are slots (course-plan-slots).
  */
-export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan }: {
+export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan, resources }: {
+  /** The Resources tab body, built by CourseResourcesTab (15). Without it the tab shows nothing. */
+  resources?: ReactNode
   /** The plan pieces from useCoursePlan. Without them the page shows the placeholders (tests). */
   plan?: { build: ReactNode; summary: ReactNode; tab: ReactNode }
   state: CoursePageState
@@ -293,6 +296,10 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
 
       <TabPanel idPrefix="course" id="plan" active={tab === 'plan'}>
         {plan ? plan.tab : <PlanTabSlot course={course} />}
+      </TabPanel>
+
+      <TabPanel idPrefix="course" id="resources" active={tab === 'resources'}>
+        {resources}
       </TabPanel>
     </div>
   )
