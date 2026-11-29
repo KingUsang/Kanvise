@@ -198,7 +198,7 @@ export async function loadRecapStates(accountId: string, lessons: Array<{ id: st
   return out
 }
 
-export type SummariesToWrite = { count: number; lesson_id: string }
+export type SummariesToWrite = { count: number; lesson_id: string | null }
 
 /** Ended lessons with no summary, no No summary needed and not marked missed, for the lessons with this tutor, oldest first. */
 async function loadAwaitingSummary(accountId: string, tutorId: string | null) {
@@ -216,10 +216,10 @@ async function loadAwaitingSummary(accountId: string, tutorId: string | null) {
   return lessons.filter((lesson) => !closed.has(lesson.id))
 }
 
-/** DB-05 Lesson summaries to write: the lessons of this tutor that have ended and still need a summary. Null at 0. */
-export async function loadSummariesToWrite(accountId: string, tutorId: string): Promise<SummariesToWrite | null> {
+/** DB-05 Lesson summaries to write: the lessons of this tutor that have ended and still need a summary. At 0 the row stays, quiet. */
+export async function loadSummariesToWrite(accountId: string, tutorId: string): Promise<SummariesToWrite> {
   const waiting = await loadAwaitingSummary(accountId, tutorId)
-  return waiting.length ? { count: waiting.length, lesson_id: waiting[0].id } : null
+  return { count: waiting.length, lesson_id: waiting[0]?.id ?? null }
 }
 
 export type SummariesOverdue = { count: number; tutors: Array<{ id: string; name: string; count: number }> }

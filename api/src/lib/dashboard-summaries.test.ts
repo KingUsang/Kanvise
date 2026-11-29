@@ -45,7 +45,7 @@ describe('Lesson summaries to write and Summaries overdue', () => {
       { live_class_id: 'missed', school_id: A, published_at: null, missed_at: ago(20) },
     ] })
     expect(await loadSummariesToWrite(A, MICHAEL)).toEqual({ count: 2, lesson_id: 'open2' })
-    expect(await loadSummariesToWrite(A, '00000000-0000-4000-8000-0000000000ff')).toBeNull()
+    expect(await loadSummariesToWrite(A, '00000000-0000-4000-8000-0000000000ff')).toEqual({ count: 0, lesson_id: null })
   })
 
   it('counts a summary overdue after 48 hours, grouped by tutor', async () => {
