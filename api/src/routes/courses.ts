@@ -64,6 +64,23 @@ const subjectCreateSchema = z.object({
   sort_order: z.number().int().min(0).max(100000).optional(),
 }).strict();
 
+// Product courses (kind = 'course', the Courses pages) are changed through
+// /course-hub, which keeps their people, plan and archive rules. This router is
+// the older subject contract, so it refuses to change one.
+async function refuseProductCourse(c: any, schoolId: string, id: string) {
+  const { data, error } = await supabase
+    .from("courses")
+    .select("kind")
+    .eq("id", id)
+    .eq("school_id", schoolId)
+    .maybeSingle();
+  if (error) throw error;
+  if (data?.kind === "course") {
+    return c.json({ error: "Use the course page to change this course", code: "USE_COURSE_PAGE" }, 409);
+  }
+  return null;
+}
+
 // Create a new course
 coursesRouter.post("/", enforceAdmin, async (c) => {
   try {
@@ -185,12 +202,17 @@ coursesRouter.get("/", enforceAdminOrTutor, async (c) => {
     let query = supabase
       .from("courses")
       .select("*, programme:programmes!courses_programme_id_fkey(name)")
-      .eq("school_id", profile.school_id);
+      .eq("school_id", profile.school_id)
+      // The sample course is only ever opened from its own page, and an archived
+      // course is no longer offered when something is scheduled or uploaded.
+      .eq("is_sample", false)
+      .eq("status", "active");
 
     if (programme_id) query = query.eq("programme_id", programme_id);
     if (sub_programme_id) query = query.eq("sub_programme_id", sub_programme_id);
     if (parsedStandalone.success && parsedStandalone.data === "true") {
-      query = query.is("programme_id", null).is("sub_programme_id", null);
+      // Standalone subjects only: a product course has no parents either, but is not for sale.
+      query = query.is("programme_id", null).is("sub_programme_id", null).eq("kind", "subject");
     }
     if (parsedIsPublished.success) {
       query = query.eq("is_published", parsedIsPublished.data === "true");
@@ -237,7 +259,7 @@ coursesRouter.get("/assignment-overview", enforceAdmin, async (c) => {
   try {
     const profile = c.get("user");
     const [{ data: courses, error: coursesError }, { data: assignments, error: assignmentsError }] = await Promise.all([
-      supabase.from("courses").select("id, name, is_published").eq("school_id", profile.school_id).order("name"),
+      supabase.from("courses").select("id, name, is_published").eq("school_id", profile.school_id).eq("is_sample", false).order("name"),
       supabase.from("tutor_course_assignments").select("course_id, tutor_id").eq("school_id", profile.school_id),
     ]);
     if (coursesError) throw coursesError;
@@ -388,6 +410,8 @@ coursesRouter.patch("/:id", enforceAdmin, async (c) => {
     if (!parsedUpdates.success) {
       return c.json({ error: "Invalid subject update", code: "INVALID_SUBJECT_UPDATE" }, 400);
     }
+    const refused = await refuseProductCourse(c, profile.school_id, id);
+    if (refused) return refused;
     const updates: Record<string, any> = { ...parsedUpdates.data };
     if (updates.is_available_separately === false) updates.price = 0;
     if (updates.is_available_separately === true && (updates.price === '' || !Number.isFinite(parseFloat(updates.price)) || parseFloat(updates.price) < 0)) {
@@ -431,6 +455,8 @@ coursesRouter.post("/:id/publish", enforceAdmin, async (c) => {
   try {
     const profile = c.get("user");
     const id = c.req.param("id");
+    const refused = await refuseProductCourse(c, profile.school_id, id);
+    if (refused) return refused;
 
     // Guardrail: Check if at least one tutor is assigned
     const { count, error: countError } = await supabase
@@ -468,6 +494,8 @@ coursesRouter.delete("/:id", enforceAdmin, async (c) => {
     const id = c.req.param("id");
 
     if (!z.string().uuid().safeParse(id).success) return c.json({ error: "Subject not found", code: "NOT_FOUND" }, 404);
+    const refused = await refuseProductCourse(c, profile.school_id, id);
+    if (refused) return refused;
     const { data: deleted, error } = await supabase
       .from("courses")
       .delete()
@@ -498,11 +526,14 @@ coursesRouter.post("/:id/tutors", enforceAdmin, async (c) => {
 
     const { data: course } = await supabase
       .from("courses")
-      .select("id")
+      .select("id, kind")
       .eq("id", id)
       .eq("school_id", profile.school_id)
       .single();
     if (!course) return c.json({ error: "Subject not found in this school", code: "COURSE_NOT_FOUND" }, 404);
+    if (course.kind === "course") {
+      return c.json({ error: "Use the course page to change this course", code: "USE_COURSE_PAGE" }, 409);
+    }
 
     // Course assignments store user_profiles.id. The dashboard sends that UUID
     // directly; retain Kanvise-ID support for older clients without trying to
@@ -555,12 +586,15 @@ coursesRouter.delete("/:id/tutors/:tutorId", enforceAdmin, async (c) => {
     // Guardrail: If course is published, prevent removing the last tutor
     const { data: course, error: courseError } = await supabase
       .from("courses")
-      .select("is_published")
+      .select("is_published, kind")
       .eq("id", courseId)
       .eq("school_id", profile.school_id)
       .single();
 
     if (courseError) throw courseError;
+    if (course.kind === "course") {
+      return c.json({ error: "Use the course page to change this course", code: "USE_COURSE_PAGE" }, 409);
+    }
 
     if (course.is_published) {
       const { count, error: countError } = await supabase

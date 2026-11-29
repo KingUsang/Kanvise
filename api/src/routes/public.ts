@@ -55,6 +55,8 @@ publicRouter.get('/schools/:slug', async (c) => {
       .is('sub_programme_id', null)
       .eq('is_published', true)
       .eq('is_available_separately', true)
+      // Product courses (the Courses pages) are never for sale.
+      .eq('kind', 'subject')
 
     // 4. Fetch Tutors associated with this school (user_profiles where role='tutor' and school_id matches)
     const { data: tutors, error: tutorsError } = await supabase
@@ -234,6 +236,7 @@ publicRouter.get('/courses/:slug', async (c) => {
       .eq('slug', slug)
       .eq('is_published', true)
       .eq('is_available_separately', true)
+      .eq('kind', 'subject')
       .single()
 
     if (courseError || !course) {

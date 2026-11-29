@@ -9,6 +9,7 @@ import {
 } from '../middleware/auth'
 import { createAccountInvitation, holdStudentInvitation, isHeldInvitation } from '../lib/account-invitations'
 import { syncSignInHint } from '../lib/account-hint'
+import { attachStudentsToCourse, detachStudentFromCourse, loadWaitingCourseLinks, productCourseName, studentIdsOnCourse } from '../lib/course-links'
 import { loadWaitingInvitations } from '../lib/waiting-students'
 import { sendStudentInvitation } from '../emails/send-student-invitation'
 import { tutorStudentIds, tutorTeaching, type SearchCaller } from '../lib/global-search'
@@ -76,7 +77,8 @@ type Details = {
   recording_consent_at: string | null
   can_watch_recordings: boolean
 }
-type Link = { id: string; name: string }
+/** `legacy` marks a link to a programme or an older subject; only product courses can be added (04). */
+type Link = { id: string; name: string; legacy?: true }
 
 const db = supabase as any
 
@@ -195,7 +197,7 @@ type EnrolmentRow = {
   course_id: string | null
   programmes: Link | Link[] | null
   sub_programmes: (Link & { programme_id?: string | null }) | Array<Link & { programme_id?: string | null }> | null
-  courses: (Link & { programme_id?: string | null }) | Array<Link & { programme_id?: string | null }> | null
+  courses: (Link & { programme_id?: string | null; kind?: string | null }) | Array<Link & { programme_id?: string | null; kind?: string | null }> | null
 }
 const one = <T,>(value: T | T[] | null | undefined) => (Array.isArray(value) ? value[0] : value) ?? null
 
@@ -213,7 +215,7 @@ async function loadCourseLinks(accountId: string, ids: string[]) {
       student_id, programme_id, sub_programme_id, course_id,
       programmes!enrolments_programme_id_fkey (id, name),
       sub_programmes!enrolments_sub_programme_id_fkey (id, name),
-      courses!enrolments_course_id_fkey (id, name, programme_id)
+      courses!enrolments_course_id_fkey (id, name, programme_id, kind)
     `).eq('school_id', accountId).in('student_id', chunk)) as unknown as EnrolmentRow[] | null) || [])
   }
   for (const row of enrolments) {
@@ -223,21 +225,29 @@ async function loadCourseLinks(accountId: string, ids: string[]) {
     const link = programme || (subject?.programme_id ? { id: subject.programme_id, name: subject.name } : null) || sub || subject
     if (!link) continue
     const list = courses.get(row.student_id) || []
-    if (!list.some((item) => item.id === link.id)) list.push({ id: link.id, name: link.name })
+    // Only a link to a product course can be changed from here; the older ones are shown as they were.
+    const legacy = !(link === subject && subject?.kind === 'course')
+    if (!list.some((item) => item.id === link.id)) list.push({ id: link.id, name: link.name, ...(legacy ? { legacy: true as const } : {}) })
     courses.set(row.student_id, list)
   }
 
   // Courses waiting for an invited student to accept also show on their row.
   for (const chunk of chunks(ids)) {
     const pending = rethrow(await db.from('pending_student_enrolments').select('student_profile_id, programme_id, programmes(id, name)')
-      .eq('school_id', accountId).in('student_profile_id', chunk)) as Array<{ student_profile_id: string; programmes: Link | Link[] | null }> | null
+      .eq('school_id', accountId).not('programme_id', 'is', null).in('student_profile_id', chunk)) as Array<{ student_profile_id: string; programmes: Link | Link[] | null }> | null
     for (const target of pending || []) {
       const programme = one(target.programmes)
       if (!programme) continue
       const list = courses.get(target.student_profile_id) || []
-      if (!list.some((item) => item.id === programme.id)) list.push({ id: programme.id, name: programme.name })
+      if (!list.some((item) => item.id === programme.id)) list.push({ id: programme.id, name: programme.name, legacy: true })
       courses.set(target.student_profile_id, list)
     }
+  }
+  // Product courses a student has not accepted yet show on their row too.
+  for (const [studentId, waiting] of await loadWaitingCourseLinks(accountId, ids)) {
+    const list = courses.get(studentId) || []
+    for (const link of waiting) if (!list.some((item) => item.id === link.id)) list.push(link)
+    courses.set(studentId, list)
   }
 
   const programmeIds = [...new Set(enrolments.map((row) => row.programme_id).filter((id): id is string => Boolean(id)))]
@@ -307,9 +317,8 @@ async function filteredPeople(c: any, query: z.infer<typeof listQuerySchema>) {
     allowed = theirs
   }
   if (query.course_id) {
-    const rows = rethrow(await supabase.from('enrolments').select('student_id')
-      .eq('school_id', caller.accountId).eq('programme_id', query.course_id)) as Array<{ student_id: string }> | null
-    const onCourse = new Set((rows || []).map((row) => row.student_id))
+    // A product course (enrolled or waiting to accept) or, as before, a programme.
+    const onCourse = await studentIdsOnCourse(caller.accountId, query.course_id)
     allowed = (allowed ?? [...onCourse]).filter((id) => onCourse.has(id))
   }
   let people = await loadPeople(caller.accountId, allowed)
@@ -466,12 +475,6 @@ async function sendInvitation(ctx: CreateContext, student: InvitedStudent, cours
   return durable.expiresAt
 }
 
-async function courseNameOf(accountId: string, courseId: string | null) {
-  if (!courseId) return null
-  const row = rethrow(await supabase.from('programmes').select('id, name').eq('school_id', accountId).eq('id', courseId).maybeSingle()) as { id: string; name: string } | null
-  return row?.name ?? null
-}
-
 async function saveDetails(accountId: string, studentId: string, patch: Record<string, unknown>) {
   const { error } = await db.from('student_details').upsert(
     { school_id: accountId, student_id: studentId, updated_at: new Date().toISOString(), ...patch },
@@ -498,7 +501,7 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
     const { data, error } = await db.rpc('import_roster_students', {
       p_school_id: ctx.accountId,
       p_invited_by: ctx.actorId,
-      p_rows: [{ row: 1, first_name: input.first_name, last_name: input.last_name, email: input.email, phone: input.phone, programme_id: options.courseId }],
+      p_rows: [{ row: 1, first_name: input.first_name, last_name: input.last_name, email: input.email, phone: input.phone }],
     })
     const result = Array.isArray(data) ? data[0] : null
     if (error || !result?.ok || !result.student_profile_id) throw error || new Error('Roster import failed')
@@ -529,14 +532,6 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
     if (inserted.error || !inserted.data) throw inserted.error || new Error('Could not add student')
     id = inserted.data.id
     profileCreated = true
-    if (options.courseId) {
-      // A student with no email never accepts an invitation, so the course is
-      // theirs straight away instead of waiting as a pending target.
-      const { error } = await supabase.from('enrolments').insert({
-        school_id: ctx.accountId, student_id: id, programme_id: options.courseId, source: 'admin_import', granted_by: ctx.actorId, imported_at: new Date().toISOString(),
-      } as any)
-      if (error) throw error
-    }
   }
   if (profileCreated && input.timezone) {
     const { error } = await supabase.from('user_profiles').update({ timezone: input.timezone }).eq('id', id)
@@ -571,6 +566,13 @@ async function createStudent(ctx: CreateContext, input: StudentInput, options: {
       console.error('[student-roster] Invitation delivery failed', { message: error instanceof Error ? error.message : 'unknown' })
       invitationFailed = true
     }
+  }
+  if (options.courseId) {
+    // After the invitation record exists, so a person who has to accept can wait on the
+    // course. The database decides: a student with no email, or who already joined,
+    // is on the course at once; anyone else waits until they accept.
+    const attached = await attachStudentsToCourse(ctx.accountId, ctx.actorId, options.courseId, [id])
+    if (attached.skipped > 0) throw new Error('The student could not be put on the course')
   }
   // A student record was added for this account, whether or not the person's
   // profile existed before. Duplicates are rejected before this function runs.
@@ -607,7 +609,7 @@ studentRosterRouter.post('/', adminOnly, async (c) => {
       return c.json({ error: `${fullName(input)} is already a student`, code: 'DUPLICATE_STUDENT', details: { student_id: duplicateOf, name: fullName(input) } }, 409)
     }
     const courseId = parsed.data.course_id ?? null
-    const courseName = await courseNameOf(account.id, courseId)
+    const courseName = await productCourseName(account.id, courseId)
     if (courseId && !courseName) return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
     const result = await createStudent(ctx, input, { courseId, courseName, invite: true })
     return c.json({ data: result }, 201)
@@ -674,7 +676,7 @@ studentRosterRouter.post('/import', adminOnly, async (c) => {
     const ctx = await invitationContext(c, sendInvitations)
     if ('error' in ctx) return ctx.error
     const courseId = parsed.data.course_id ?? null
-    const courseName = await courseNameOf(account.id, courseId)
+    const courseName = await productCourseName(account.id, courseId)
     if (courseId && !courseName) return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
     const index = await existingIndex(account.id)
     const { inputs, checks } = checkRows(rows, index)
@@ -967,7 +969,7 @@ studentRosterRouter.delete('/:id', adminOnly, async (c) => {
 })
 
 // POST /student-roster/:id/courses: put the student on a course (STU-05 Courses card).
-// A student who can accept an invitation waits as a pending target, like an import.
+// Product courses only. A student who still has to accept an invitation waits on it.
 studentRosterRouter.post('/:id/courses', adminOnly, async (c) => {
   const parsed = z.object({ course_id: z.string().regex(UUID_PATTERN) }).safeParse(await c.req.json().catch(() => null))
   if (!parsed.success) return c.json({ error: 'Choose a course', code: 'VALIDATION_ERROR' }, 400)
@@ -976,19 +978,14 @@ studentRosterRouter.post('/:id/courses', adminOnly, async (c) => {
     if ('error' in found) return found.error
     const { person } = found
     const account = c.get('account') as AccountContext
-    const courseName = await courseNameOf(account.id, parsed.data.course_id)
+    const courseName = await productCourseName(account.id, parsed.data.course_id)
     if (!courseName) return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
-    const links = await loadCourseLinks(account.id, [person.id])
-    if (!(links.courses.get(person.id) || []).some((course) => course.id === parsed.data.course_id)) {
-      const waits = Boolean(person.email) && person.onboarding_status !== 'active'
-      const { error } = waits
-        ? await db.from('pending_student_enrolments').upsert(
-          { school_id: account.id, student_profile_id: person.id, programme_id: parsed.data.course_id, invited_by: c.get('user').id },
-          { onConflict: 'student_profile_id,programme_id', ignoreDuplicates: true })
-        : await supabase.from('enrolments').insert({
-          school_id: account.id, student_id: person.id, programme_id: parsed.data.course_id, source: 'admin_import', granted_by: c.get('user').id, imported_at: new Date().toISOString(),
-        } as any)
-      if (error) throw error
+    try {
+      const attached = await attachStudentsToCourse(account.id, c.get('user').id, parsed.data.course_id, [person.id])
+      if (attached.skipped > 0) throw new Error('The student could not be put on the course')
+    } catch (error) {
+      if (String((error as any)?.message) === 'COURSE_NOT_AVAILABLE') return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
+      throw error
     }
     return c.json({ data: await studentPayload(c, person) }, 201)
   } catch (error) {
@@ -1006,12 +1003,7 @@ studentRosterRouter.delete('/:id/courses/:courseId', adminOnly, async (c) => {
     const found = await findStudent(c, c.req.param('id') as string)
     if ('error' in found) return found.error
     const account = c.get('account') as AccountContext
-    const removed = await supabase.from('enrolments').delete()
-      .eq('school_id', account.id).eq('student_id', found.person.id).eq('programme_id', courseId)
-    if (removed.error) throw removed.error
-    const pending = await db.from('pending_student_enrolments').delete()
-      .eq('school_id', account.id).eq('student_profile_id', found.person.id).eq('programme_id', courseId)
-    if (pending.error) throw pending.error
+    await detachStudentFromCourse(account.id, found.person.id, courseId)
     return c.json({ data: await studentPayload(c, found.person) })
   } catch (error) {
     console.error('[student-roster] remove from course failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })

@@ -134,8 +134,9 @@ async function loadCourses(accountId: string, personIds: string[]) {
   }
   const names = new Map<string, string>()
   for (const chunk of chunks([...new Set(assignments.map((row) => row.course_id))])) {
-    for (const course of (rethrow(await supabase.from('courses').select('id, name').eq('school_id', accountId).in('id', chunk)) as Link[] | null) || []) {
-      names.set(course.id, course.name)
+    for (const course of (rethrow(await supabase.from('courses').select('id, name, status').eq('school_id', accountId).in('id', chunk)) as Array<Link & { status?: string }> | null) || []) {
+      // An archived course is not taught any more, so nobody is asked to take it over.
+      if (course.status !== 'archived') names.set(course.id, course.name)
     }
   }
   for (const row of assignments) {
@@ -403,9 +404,11 @@ async function setCanTeach(accountId: string, personId: string, value: boolean) 
   if (error) throw error
 }
 
+// A tutor is added to running product courses of this account: not an older subject, an archived course or the sample.
 const courseChecks = async (accountId: string, ids: string[]) => {
   if (!ids.length) return true
-  const found = (rethrow(await supabase.from('courses').select('id').eq('school_id', accountId).in('id', ids)) as Array<{ id: string }> | null) || []
+  const found = (rethrow(await supabase.from('courses').select('id')
+    .eq('school_id', accountId).eq('kind', 'course').eq('status', 'active').eq('is_sample', false).in('id', ids)) as Array<{ id: string }> | null) || []
   return found.length === new Set(ids).size
 }
 
@@ -661,7 +664,8 @@ async function removePerson(c: any, kind: 'tutors' | 'team') {
       if (lessons.error) throw lessons.error
       moved.push({ course_id: course.id, course_name: course.name, tutor_id: target, tutor_name: fullName(people.get(target) as StaffRow) })
     }
-    if (taught.length) {
+    // Every assignment goes, including those on archived courses nobody was asked about.
+    {
       const { error } = await supabase.from('tutor_course_assignments').delete().eq('school_id', account.id).eq('tutor_id', row.id)
       if (error) throw error
     }

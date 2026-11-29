@@ -11,7 +11,7 @@ import { loadClassroomOpensMinutes } from './account-settings'
  * |----------|--------------------|------------------------------|
  * | Students | admins; tutors     | /dashboard/students/{id}     |
  * | Tutors   | agency admins      | /dashboard/tutors            |
- * | Courses  | admins, tutors     | /dashboard/classes/{id}      |
+ * | Courses  | admins, tutors     | /dashboard/courses/{id}      |
  * | Lessons  | admins, tutors     | /dashboard/schedule/{id}     |
  * | Settings | admins; tutors see | /dashboard/settings?section= |
  * |          | only PERSONAL rows |                              |
@@ -249,11 +249,6 @@ export async function tutorTeaching(caller: SearchCaller): Promise<Teaching | nu
   return { subjectIds, programmeIds: [...ids], subProgrammeIds: [...subProgrammeIds] }
 }
 
-async function tutorCourseIds(caller: SearchCaller) {
-  const teaching = await tutorTeaching(caller)
-  return teaching ? teaching.programmeIds : null
-}
-
 /**
  * The people enrolled on what a tutor teaches ("the students on your
  * courses", 06 STU-01): an enrolment in one of their subjects, in the Course
@@ -274,21 +269,32 @@ export async function tutorStudentIds(caller: SearchCaller, teaching: Teaching) 
   return [...new Set((rows || []).map((row) => row.student_id))]
 }
 
+/**
+ * Courses are the product courses of the account (04): not the sample course,
+ * not the older subjects and programmes. A tutor finds only those assigned to
+ * them. Archived courses are found too, marked Archived.
+ */
 async function searchCourses(caller: SearchCaller, term: string): Promise<SearchResult[]> {
-  const visibleIds = await tutorCourseIds(caller)
-  if (visibleIds && !visibleIds.length) return []
-  let query = supabase.from('programmes')
-    .select('id, name')
+  let visibleIds: string[] | null = null
+  if (caller.role === 'tutor') {
+    const teaching = await tutorTeaching(caller)
+    visibleIds = teaching ? teaching.subjectIds : []
+    if (!visibleIds.length) return []
+  }
+  let query = supabase.from('courses')
+    .select('id, name, subject, status')
     .eq('school_id', caller.accountId)
+    .eq('kind', 'course')
+    .eq('is_sample', false)
     .ilike('name', containsPattern(term))
   if (visibleIds) query = query.in('id', visibleIds)
-  const rows = rethrow(await query.order('name', { ascending: true }).limit(SEARCH_GROUP_LIMIT)) as Array<{ id: string; name: string }> | null
+  const rows = rethrow(await query.order('name', { ascending: true }).limit(SEARCH_GROUP_LIMIT)) as Array<{ id: string; name: string; subject: string | null; status: string }> | null
   return (rows || []).map((row) => ({
     id: row.id,
     type: 'course',
     name: row.name,
-    detail: null,
-    href: `/dashboard/classes/${encodeURIComponent(row.id)}`,
+    detail: row.status === 'archived' ? 'Archived' : row.subject,
+    href: `/dashboard/courses/${encodeURIComponent(row.id)}`,
   }))
 }
 

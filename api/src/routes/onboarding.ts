@@ -7,6 +7,7 @@ import {
   profileResolutionMiddleware,
 } from '../middleware/auth'
 import { isReservedSchoolSlug, schoolSlugCandidates } from '../lib/school-profile'
+import { ensureSampleCourse } from '../lib/sample-course'
 import { defaultLessonMinutes, onboardingBodySchema, resolveOnboardingAnswers, SKIPPABLE_STEPS, type Audience } from '../lib/onboarding'
 import type { AccountContext, AppVariables } from '../types'
 
@@ -107,6 +108,16 @@ onboardingRouter.put('/', async (c) => {
     return unavailable(c)
   }
 
+  // ONB-06 "Not yet" (or skipped): the sample course is created now. A failure
+  // here never fails the save; the Courses page creates it on its first visit.
+  if (resolved.has_students === false) {
+    try {
+      await ensureSampleCourse(account.id, user.id)
+    } catch (sampleError) {
+      console.error('[onboarding] Creating the sample course failed', { code: (sampleError as any)?.code })
+    }
+  }
+
   // ONB-07: a team's name is what tutors and students see. An independent
   // account keeps the name it was created with.
   let nameSaved = true
@@ -192,9 +203,10 @@ onboardingRouter.get('/setup', async (c) => {
   if (!loaded.answers) return c.json({ data: { eligible: false } })
 
   const [students, courses, lessons, tutors] = await Promise.all([
-    // Real students only. Sample data does not exist yet; when it does it must be excluded here.
+    // Real students only. The sample course's students are never stored, so they are never counted.
     countRows('account_memberships', account.id, (q) => q.eq('role', 'learner').eq('status', 'active')),
-    countRows('courses', account.id),
+    // Courses the owner made: not the sample, not the older subjects. Archived ones still count.
+    countRows('courses', account.id, (q) => q.eq('kind', 'course').eq('is_sample', false)),
     countRows('live_classes', account.id, (q) => q.eq('status', 'scheduled')),
     // Tutors, and admins who added themselves as a tutor (19 TM-10), so Add a tutor counts as done.
     countTutors(account.id),

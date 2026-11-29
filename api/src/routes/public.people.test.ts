@@ -51,4 +51,17 @@ describe('public tutoring-account people projections', () => {
     expect(body.data.course).toEqual({ id: 'c1', name: 'Maths', slug: 'maths', description: null, price: 0 })
     expect(body.data.course).not.toHaveProperty('school_id')
   })
+
+  it('never serves a product course on the public pages', async () => {
+    const queries: any[] = []
+    mocks.from.mockImplementation((table: string) => {
+      if (table === 'schools') return query({ data: { id: 'school-1', name: 'Bright', slug: 'bright', is_active: true }, error: null })
+      if (table === 'courses') { const q = query({ data: [{ id: 'c1', name: 'Maths', slug: 'maths', description: null, price: 0, school_id: 'school-1' }], error: null }); queries.push(q); return q }
+      return query({ data: [], error: null })
+    })
+    await publicRouter.request('/schools/bright')
+    await publicRouter.request('/courses/maths')
+    expect(queries.length).toBeGreaterThanOrEqual(2)
+    for (const q of queries) expect(q.eq).toHaveBeenCalledWith('kind', 'subject')
+  })
 })

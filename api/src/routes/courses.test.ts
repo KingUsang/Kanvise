@@ -205,3 +205,56 @@ describe('subject create and delete contract', () => {
   })
 })
 
+
+describe('product courses stay out of the older subject routes', () => {
+  beforeEach(() => { vi.clearAllMocks(); mocks.accountRole = 'admin' })
+  const ID = '11111111-1111-4111-8111-111111111111'
+
+  it('lists neither the sample course nor archived courses, and standalone means subjects only', async () => {
+    const calls: Array<[string, ...any[]]> = []
+    mocks.from.mockReturnValue(query({ data: [], error: null }, calls))
+    const response = await coursesRouter.request('/?standalone=true')
+    expect(response.status).toBe(200)
+    expect(calls).toContainEqual(['eq', 'is_sample', false])
+    expect(calls).toContainEqual(['eq', 'status', 'active'])
+    expect(calls).toContainEqual(['eq', 'kind', 'subject'])
+  })
+
+  it('leaves the sample course out of the assignment overview', async () => {
+    const calls: Array<[string, ...any[]]> = []
+    mocks.from.mockImplementation(() => query({ data: [], error: null }, calls))
+    await coursesRouter.request('/assignment-overview')
+    expect(calls).toContainEqual(['eq', 'is_sample', false])
+  })
+
+  it.each([
+    ['edit', 'PATCH', `/${ID}`, { name: 'New name' }],
+    ['publish', 'POST', `/${ID}/publish`, undefined],
+    ['delete', 'DELETE', `/${ID}`, undefined],
+  ])('refuses to %s a product course and writes nothing', async (_label, method, path, body) => {
+    const writes = vi.fn()
+    mocks.from.mockImplementation(() => {
+      const b: any = query({ data: { kind: 'course' }, error: null }, [])
+      for (const write of ['update', 'delete', 'insert']) b[write] = (...args: any[]) => { writes(write, ...args); return b }
+      return b
+    })
+    const response = await coursesRouter.request(path, {
+      method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+    })
+    expect(response.status).toBe(409)
+    await expect(response.json()).resolves.toMatchObject({ code: 'USE_COURSE_PAGE' })
+    expect(writes).not.toHaveBeenCalled()
+  })
+
+  it('still edits an ordinary subject', async () => {
+    const update = vi.fn()
+    mocks.from.mockImplementation(() => {
+      const b: any = query({ data: { id: ID, kind: 'subject' }, error: null }, [])
+      b.update = (u: any) => { update(u); return b }
+      return b
+    })
+    const response = await coursesRouter.request(`/${ID}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Maths' }) })
+    expect(response.status).toBe(200)
+    expect(update).toHaveBeenCalledWith({ name: 'Maths' })
+  })
+})

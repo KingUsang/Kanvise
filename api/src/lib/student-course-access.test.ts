@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ from: vi.fn() }))
 vi.mock('./supabase', () => ({ supabase: { from: mocks.from } }))
 
-import { courseAccessEnrolmentFilter, loadStudentCourseIds } from './student-course-access'
+import { courseAccessEnrolmentFilter, loadStudentCourseIds, resolveStudentCourses } from './student-course-access'
 
 function query(result: any, eqSpy: ReturnType<typeof vi.fn>, maybeSingleResult = result) {
   const value: any = {
@@ -85,5 +85,23 @@ describe('course notification recipient filters', () => {
     expect(courseAccessEnrolmentFilter({
       id: 'course-1', programme_id: 'programme-1', sub_programme_id: null,
     })).toBe('course_id.eq.course-1,programme_id.eq.programme-1')
+  })
+})
+
+describe('product courses (04) and student access', () => {
+  const product = (id: string) => ({ id, programme_id: null, sub_programme_id: null })
+
+  it('gives a student access to the product course they are enrolled on, and no other', () => {
+    const enrolments = [{ programme_id: null, sub_programme_id: null, course_id: 'course-a' }]
+    expect(resolveStudentCourses(enrolments, [product('course-a'), product('course-b')]).map((course) => course.id)).toEqual(['course-a'])
+  })
+
+  it('does not widen access: a programme enrolment grants nothing on a product course', () => {
+    const enrolments = [{ programme_id: 'programme-1', sub_programme_id: null, course_id: null }]
+    expect(resolveStudentCourses(enrolments, [product('course-a')])).toEqual([])
+  })
+
+  it('notifies only the students enrolled on the product course itself', () => {
+    expect(courseAccessEnrolmentFilter(product('course-a'))).toBe('course_id.eq.course-a')
   })
 })

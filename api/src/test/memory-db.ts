@@ -62,7 +62,7 @@ export function createMemoryDb(seed: Record<string, Row[]> = {}, options: { uniq
       calls.push({ table, op, payload })
       const rows = rowsOf(table)
       if (op === 'insert' || op === 'upsert') {
-        const list = (Array.isArray(payload) ? payload : [payload]).map((row: Row) => ({ id: randomUUID(), created_at: new Date().toISOString(), ...row }))
+        const list: Row[] = (Array.isArray(payload) ? payload : [payload]).map((row: Row): Row => ({ id: randomUUID(), created_at: new Date().toISOString(), ...row }))
         const inserted: Row[] = []
         for (const row of list) {
           const clash = (options.unique?.[table] || []).find((columns) => rows.some((existing) => columns.every((column) => existing[column] === row[column] && row[column] != null)))

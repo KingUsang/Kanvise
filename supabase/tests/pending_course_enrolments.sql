@@ -38,7 +38,7 @@ INSERT INTO public.courses (id, school_id, kind, name, slug, created_by, is_samp
   ('00000000-0000-4000-8000-0000000f1e06', '00000000-0000-4000-8000-0000000f1a02', 'course', 'Other account course', 'pce-b-course', '00000000-0000-4000-8000-0000000f1b01', false, 'active', NULL);
 
 SELECT has_column('public', 'pending_student_enrolments', 'course_id', 'a waiting row can name a course');
-SELECT has_index('public', 'pending_student_enrolments', 'uq_pending_student_course', 'one waiting row per student and course');
+SELECT ok(EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'pending_student_enrolments' AND indexname = 'uq_pending_student_course'), 'one waiting row per student and course');
 SELECT ok(
   (SELECT is_nullable = 'YES' FROM information_schema.columns
    WHERE table_schema = 'public' AND table_name = 'pending_student_enrolments' AND column_name = 'programme_id'),

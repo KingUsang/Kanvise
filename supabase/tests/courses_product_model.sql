@@ -24,9 +24,9 @@ SELECT has_column('public', 'courses', 'status', 'courses.status exists');
 SELECT has_column('public', 'courses', 'archived_at', 'courses.archived_at exists');
 SELECT has_column('public', 'courses', 'is_sample', 'courses.is_sample exists');
 SELECT has_column('public', 'account_onboarding_answers', 'sample_dismissed_at', 'the sample can be dismissed for good');
-SELECT has_index('public', 'courses', 'courses_one_sample_per_account', 'one sample per account is indexed');
-SELECT has_index('public', 'courses', 'courses_product_list_idx', 'the Courses list is indexed');
-SELECT has_index('public', 'enrolments', 'uq_admin_import_course_enrolment', 'one enrolment per student and course is indexed');
+SELECT ok(EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'courses' AND indexname = 'courses_one_sample_per_account'), 'one sample per account is indexed');
+SELECT ok(EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'courses' AND indexname = 'courses_product_list_idx'), 'the Courses list is indexed');
+SELECT ok(EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'enrolments' AND indexname = 'uq_admin_import_course_enrolment'), 'one enrolment per student and course is indexed');
 
 -- A row written the old way is a subject and stays one: a standalone priced subject is not a product course.
 INSERT INTO public.courses (id, school_id, name, slug, created_by, price, is_available_separately)
