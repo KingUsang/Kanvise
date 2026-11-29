@@ -4,6 +4,7 @@ import { hashToken, linkToken } from '../lib/join-links'
 
 const A = 'account-1'
 const ADMIN = '00000000-0000-4000-8000-000000000001'
+const ADMIN_2 = '00000000-0000-4000-8000-000000000004'
 const TUTOR = '00000000-0000-4000-8000-000000000002'
 const TUTOR_2 = '00000000-0000-4000-8000-000000000003'
 const CASEY = '00000000-0000-4000-8000-000000000012'
@@ -64,8 +65,12 @@ function seed(over: Record<string, any[]> = {}) {
   const db = createMemoryDb({
     schools: [{ id: A, timezone: 'Africa/Lagos', classroom_opens_minutes: 15 }],
     user_profiles: [
-      { id: ADMIN, first_name: 'Ada', last_name: 'Admin' }, { id: TUTOR, first_name: 'Michael', last_name: 'Chen' },
+      { id: ADMIN, first_name: 'Ada', last_name: 'Admin' }, { id: ADMIN_2, first_name: 'Alex', last_name: 'Admin' }, { id: TUTOR, first_name: 'Michael', last_name: 'Chen' },
       { id: CASEY, first_name: 'Casey', last_name: 'Davis', email: 'casey@example.com', phone: '+234 801 234 5678' },
+    ],
+    account_memberships: [
+      { school_id: A, person_id: ADMIN, role: 'admin', status: 'active', joined_at: '2026-01-01T00:00:00Z' },
+      { school_id: A, person_id: ADMIN_2, role: 'admin', status: 'active', joined_at: '2026-02-01T00:00:00Z' },
     ],
     live_classes: [lesson()],
     lesson_students: [{ school_id: A, lesson_id: LESSON, student_id: CASEY, removed_at: null }],
@@ -495,6 +500,13 @@ describe('Test classroom (CR-10)', () => {
     as('learner', CASEY)
     expect((await staff('/test-room', { method: 'POST' })).status).toBe(403)
     expect(mocks.testRoom).not.toHaveBeenCalled()
+  })
+  it('lets a secondary admin open the room without ticking the owner\'s setup state', async () => {
+    mocks.db = seed({ account_onboarding_answers: [{ school_id: A, classroom_checked_at: null }] })
+    as('admin', ADMIN_2)
+    const response = await staff('/test-room', { method: 'POST' })
+    expect(response.status).toBe(200)
+    expect(mocks.db.tables.account_onboarding_answers[0].classroom_checked_at).toBeNull()
   })
   it('answers 503 and ticks nothing when the room is not ready', async () => {
     mocks.db = seed({ account_onboarding_answers: [{ school_id: A, classroom_checked_at: null }] })
