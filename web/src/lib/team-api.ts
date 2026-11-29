@@ -109,10 +109,10 @@ export async function removePerson(kind: 'tutors' | 'team', id: string, reassign
 
 export type CourseChoice = { id: string; name: string; otherTutors: string[] }
 
-/** The agency's courses with who already teaches each (Add tutor, TM-03). */
+/** The agency's running courses with who already teaches each (Add tutor, TM-03). */
 export async function fetchCourseChoices(): Promise<CourseChoice[]> {
   const body = await apiRequest<{ data?: Array<{ id: string; name: string; tutors?: Array<{ first_name: string; last_name: string }> }> }>(
-    `${getApiUrl()}/courses/assignment-overview?limit=200`, "We couldn't load your courses.")
+    `${getApiUrl()}/course-hub/options`, "We couldn't load your courses.")
   return (body.data || []).map((course) => ({
     id: course.id,
     name: course.name,

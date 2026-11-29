@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/lib/api-request'
-import { adminConfirmOf, existingPersonOf, reassignNeeded, removedMessage, staffName } from './team-api'
+
+const mocks = vi.hoisted(() => ({ apiRequest: vi.fn() }))
+vi.mock('@/lib/api-request', async () => ({ ...(await vi.importActual<typeof import('@/lib/api-request')>('@/lib/api-request')), apiRequest: mocks.apiRequest }))
+vi.mock('@/config/api', () => ({ getApiUrl: () => 'https://api.example.test' }))
+
+import { adminConfirmOf, existingPersonOf, fetchCourseChoices, reassignNeeded, removedMessage, staffName } from './team-api'
 
 describe('team api helpers', () => {
   it('words the toast after Remove (TM-06)', () => {
@@ -20,5 +25,18 @@ describe('team api helpers', () => {
 
   it('falls back to the email when a name is missing', () => {
     expect(staffName({ first_name: '', last_name: '', email: 'a@b.co' })).toBe('a@b.co')
+  })
+
+  describe('course choices for Add tutor', () => {
+    beforeEach(() => vi.clearAllMocks())
+
+    it('reads the running courses and who already teaches each', async () => {
+      mocks.apiRequest.mockResolvedValue({ data: [{ id: 'c1', name: 'Algebra 1', tutors: [{ first_name: 'Priya', last_name: 'Shah' }, { first_name: '', last_name: '' }] }, { id: 'c2', name: 'Biology' }] })
+      await expect(fetchCourseChoices()).resolves.toEqual([
+        { id: 'c1', name: 'Algebra 1', otherTutors: ['Priya Shah'] },
+        { id: 'c2', name: 'Biology', otherTutors: [] },
+      ])
+      expect(mocks.apiRequest).toHaveBeenCalledWith('https://api.example.test/course-hub/options', "We couldn't load your courses.")
+    })
   })
 })

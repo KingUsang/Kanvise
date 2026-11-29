@@ -3,7 +3,8 @@ import { apiRequest, ApiRequestError } from '@/lib/api-request'
 import type { StudentExportRow } from '@/lib/student-roster'
 
 export type StudentStatus = 'joined' | 'invited' | 'no_email'
-export type CourseLink = { id: string; name: string }
+/** A course on a student. `legacy` marks the older programme links: shown, never added. */
+export type CourseLink = { id: string; name: string; legacy?: boolean }
 
 export type StudentListRow = {
   id: string
@@ -163,8 +164,9 @@ export async function deleteNote(id: string, noteId: string) {
   await send(`/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`, "We couldn't delete this note. Try again.", json('DELETE'))
 }
 
+/** The account's running courses (04), for the Course field, the filter and the import. */
 export async function fetchCourseOptions() {
-  const body = await apiRequest<{ data?: Array<{ id: string; name: string }> }>(`${getApiUrl()}/programmes`, "We couldn't load your courses.")
+  const body = await apiRequest<{ data?: Array<{ id: string; name: string }> }>(`${getApiUrl()}/course-hub/options`, "We couldn't load your courses.")
   return (body.data || []).map((course) => ({ id: course.id, name: course.name }))
 }
 
