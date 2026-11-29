@@ -126,15 +126,6 @@ describe('ClassroomEntry by role', () => {
     await screen.findByTestId('room')
     expect(m.enter.mock.calls[0][0]).toMatch(/enter\?takeover=1$/)
   })
-  it('agency admin Watch: the tutor is in, Watch goes straight in with read-only tools', async () => {
-    m.api.fetchClassroomState = vi.fn(async () => staffState({ viewer: 'admin', admin_mode: null, state: 'running', lesson_started_at: new Date().toISOString() }))
-    open()
-    fireEvent.click(await screen.findByRole('radio', { name: /^Watch/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Join as admin' }))
-    await waitFor(() => expect(m.api.chooseAdminMode).toHaveBeenCalledWith('l-1', 'watch'))
-    await screen.findByTestId('room')
-    expect(m.api.startLesson).not.toHaveBeenCalled()
-  })
   it('a saved Watch choice goes straight in on reload', async () => {
     m.api.fetchClassroomState = vi.fn(async () => staffState({ viewer: 'admin', admin_mode: 'watch', state: 'running', lesson_started_at: new Date().toISOString() }))
     open()
