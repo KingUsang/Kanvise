@@ -21,10 +21,26 @@ import {
   suggestionCardsScopeSchema,
 } from '../kavi/contracts'
 import {
+  SupabaseAssessmentsDataSource,
+  createQuizQuestionsContextBuilder,
+  createStartingCheckQuestionsContextBuilder,
+  createSuggestedTopicOrderContextBuilder,
+} from '../kavi/features/assessments'
+import {
   SupabaseCoursePlanDataSource,
   createCoursePlanContextBuilder,
   createRegenerateUntouchedModulesContextBuilder,
 } from '../kavi/features/course-plan'
+import {
+  SupabaseHomeworkDataSource,
+  createHomeworkFeedbackContextBuilder,
+  createHomeworkSuggestionContextBuilder,
+} from '../kavi/features/homework'
+import {
+  SupabaseLessonsDataSource,
+  createLessonPlanContextBuilder,
+  createSummaryFromNotesContextBuilder,
+} from '../kavi/features/lessons'
 import { notifyKaviDraftReady } from '../kavi/notifier'
 import type { FakeScenario } from '../kavi/providers/types'
 import {
@@ -79,13 +95,30 @@ export function createKaviRouter(serviceInstance?: KaviService) {
 
   const getService = (): KaviService => {
     if (!lazyService) {
+      const store = new SupabaseKaviStore(supabase as any)
       const coursePlanDataSource = new SupabaseCoursePlanDataSource(supabase as any)
+      const assessmentsDataSource = new SupabaseAssessmentsDataSource(supabase as any)
+      const lessonsDataSource = new SupabaseLessonsDataSource(supabase as any)
+      const homeworkDataSource = new SupabaseHomeworkDataSource(supabase as any)
+
       lazyService = new KaviService({
-        store: new SupabaseKaviStore(supabase as any),
+        store,
         contextBuilders: {
           course_plan: createCoursePlanContextBuilder(coursePlanDataSource),
           regenerate_untouched_modules:
             createRegenerateUntouchedModulesContextBuilder(coursePlanDataSource),
+          starting_check_questions:
+            createStartingCheckQuestionsContextBuilder(assessmentsDataSource),
+          suggested_topic_order:
+            createSuggestedTopicOrderContextBuilder(assessmentsDataSource),
+          quiz_questions: createQuizQuestionsContextBuilder(assessmentsDataSource),
+          lesson_plan: createLessonPlanContextBuilder(lessonsDataSource),
+          summary_from_notes: createSummaryFromNotesContextBuilder(lessonsDataSource),
+          homework_suggestion: createHomeworkSuggestionContextBuilder(
+            homeworkDataSource,
+            store,
+          ),
+          homework_feedback: createHomeworkFeedbackContextBuilder(homeworkDataSource),
         },
         onBackgroundDraftReady: async ({
           schoolId,
