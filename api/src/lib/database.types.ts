@@ -101,14 +101,14 @@ isOneToOne: false
         ]
       },"account_onboarding_answers": {
                   Row: {
-                    "answered_by": string | null,"audience": string,"class_format": string,"created_at": string,"has_students": boolean,"school_id": string,"skipped_steps": string[],"subjects": string[],"teaching_mode": string,"updated_at": string,"used_defaults": boolean
+                    "answered_by": string | null,"audience": string,"class_format": string,"created_at": string,"has_students": boolean,"sample_dismissed_at": string | null,"school_id": string,"skipped_steps": string[],"subjects": string[],"teaching_mode": string,"updated_at": string,"used_defaults": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "answered_by"?: string | null,"audience"?: string,"class_format"?: string,"created_at"?: string,"has_students"?: boolean,"school_id": string,"skipped_steps"?: string[],"subjects"?: string[],"teaching_mode"?: string,"updated_at"?: string,"used_defaults"?: boolean
+                    "answered_by"?: string | null,"audience"?: string,"class_format"?: string,"created_at"?: string,"has_students"?: boolean,"sample_dismissed_at"?: string | null,"school_id": string,"skipped_steps"?: string[],"subjects"?: string[],"teaching_mode"?: string,"updated_at"?: string,"used_defaults"?: boolean
                   }
                   Update: {
-                    "answered_by"?: string | null,"audience"?: string,"class_format"?: string,"created_at"?: string,"has_students"?: boolean,"school_id"?: string,"skipped_steps"?: string[],"subjects"?: string[],"teaching_mode"?: string,"updated_at"?: string,"used_defaults"?: boolean
+                    "answered_by"?: string | null,"audience"?: string,"class_format"?: string,"created_at"?: string,"has_students"?: boolean,"sample_dismissed_at"?: string | null,"school_id"?: string,"skipped_steps"?: string[],"subjects"?: string[],"teaching_mode"?: string,"updated_at"?: string,"used_defaults"?: boolean
                   }
                   Relationships: [
                     {
@@ -472,6 +472,8 @@ isOneToOne: false
                   ]
                 },courses: {
         Row: {
+          archived_at: string | null
+          colour: string | null
           created_at: string
           created_by: string
           currency: string
@@ -479,16 +481,24 @@ isOneToOne: false
           id: string
           is_available_separately: boolean
           is_published: boolean
+          is_sample: boolean
+          is_trial: boolean
+          kind: string
+          level: string | null
           name: string
           price: number
           programme_id: string | null
           school_id: string
           slug: string
           sort_order: number
+          status: string
           sub_programme_id: string | null
+          subject: string | null
           updated_at: string
         }
         Insert: {
+          archived_at?: string | null
+          colour?: string | null
           created_at?: string
           created_by: string
           currency?: string
@@ -496,16 +506,24 @@ isOneToOne: false
           id?: string
           is_available_separately?: boolean
           is_published?: boolean
+          is_sample?: boolean
+          is_trial?: boolean
+          kind?: string
+          level?: string | null
           name: string
           price?: number
           programme_id?: string | null
           school_id: string
           slug: string
           sort_order?: number
+          status?: string
           sub_programme_id?: string | null
+          subject?: string | null
           updated_at?: string
         }
         Update: {
+          archived_at?: string | null
+          colour?: string | null
           created_at?: string
           created_by?: string
           currency?: string
@@ -513,13 +531,19 @@ isOneToOne: false
           id?: string
           is_available_separately?: boolean
           is_published?: boolean
+          is_sample?: boolean
+          is_trial?: boolean
+          kind?: string
+          level?: string | null
           name?: string
           price?: number
           programme_id?: string | null
           school_id?: string
           slug?: string
           sort_order?: number
+          status?: string
           sub_programme_id?: string | null
+          subject?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2224,26 +2248,29 @@ isOneToOne: true
                   ]
                 },pending_student_enrolments: {
         Row: {
+          course_id: string | null
           created_at: string
           id: string
           invited_by: string | null
-          programme_id: string
+          programme_id: string | null
           school_id: string
           student_profile_id: string
         }
         Insert: {
+          course_id?: string | null
           created_at?: string
           id?: string
           invited_by?: string | null
-          programme_id: string
+          programme_id?: string | null
           school_id: string
           student_profile_id: string
         }
         Update: {
+          course_id?: string | null
           created_at?: string
           id?: string
           invited_by?: string | null
-          programme_id?: string
+          programme_id?: string | null
           school_id?: string
           student_profile_id?: string
         }
@@ -2261,6 +2288,13 @@ isOneToOne: true
             isOneToOne: false
             referencedRelation: "programmes"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_student_enrolments_school_course_fkey"
+            columns: ["school_id", "course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["school_id", "id"]
           },
           {
             foreignKeyName: "pending_student_enrolments_school_id_fkey"
@@ -3179,8 +3213,14 @@ isOneToOne: false
 "activate_presentation":
 { Args: { "p_live_class_id": string,"p_presentation_id": string,"p_school_id": string }; Returns: Json
                            },
+"add_course_tutors":
+{ Args: { "p_assigned_by": string,"p_course_id": string,"p_school_id": string,"p_tutor_ids": (string)[] }; Returns: number
+                           },
 "add_programme_subject":
 { Args: { "p_created_by": string,"p_description": string,"p_name": string,"p_programme_id": string,"p_school_id": string,"p_slug": string,"p_tutor_ids": (string)[] }; Returns: Json
+                           },
+"attach_students_to_course":
+{ Args: { "p_course_id": string,"p_invited_by": string,"p_school_id": string,"p_student_ids": (string)[] }; Returns: Json
                            },
 "bind_question_block_media":
 { Args: { "p_blocks": Json,"p_question_version_id": string,"p_school_id": string,"p_usage_prefix": string }; Returns: undefined
@@ -3252,6 +3292,12 @@ isOneToOne: false
 "consume_tutor_invite":
 { Args: { "p_email": string,"p_invite_id": string,"p_supabase_auth_id": string }; Returns: string
                            },
+"course_tutor_is_eligible":
+{ Args: { "p_person_id": string,"p_school_id": string }; Returns: boolean
+                           },
+"create_product_course":
+{ Args: { "p_colour": string,"p_created_by": string,"p_description": string,"p_is_trial": boolean,"p_level": string,"p_name": string,"p_school_id": string,"p_slug": string,"p_student_ids": (string)[],"p_subject": string,"p_tutor_ids": (string)[] }; Returns: Json
+                           },
 "create_bank_question_versioned":
 { Args: { "p_author_id": string,"p_bank_id": string,"p_content_blocks": Json,"p_course_id": string,"p_explanation_blocks": Json,"p_grading_rubric_blocks": Json,"p_marks": number,"p_options": Json,"p_plain_text": string,"p_question_type": string,"p_school_id": string,"p_stimulus_id": string,"p_subject_name": string,"p_subtopic": string,"p_topic": string }; Returns: {
               "question_id": string,"version_id": string
@@ -3265,6 +3311,9 @@ isOneToOne: false
                            },
 "create_school_for_admin":
 { Args: { "p_account_type": string,"p_admin_id": string,"p_contact_email"?: string,"p_contact_phone"?: string,"p_description"?: string,"p_name": string,"p_slug": string }; Returns: Json
+                           },
+"delete_product_course":
+{ Args: { "p_course_id": string,"p_school_id": string }; Returns: string
                            },
 "delete_assignment_guarded":
 { Args: { "p_assignment_id": string,"p_school_id": string }; Returns: Json
@@ -3384,6 +3433,9 @@ isOneToOne: false
                            },
 "release_scheduler_lease":
 { Args: { "p_holder": string,"p_name": string }; Returns: undefined
+                           },
+"remove_course_tutor":
+{ Args: { "p_course_id": string,"p_school_id": string,"p_tutor_id": string }; Returns: string
                            },
 "remove_user_from_school":
 { Args: { "p_school_id": string,"p_target_user_id": string }; Returns: Json
