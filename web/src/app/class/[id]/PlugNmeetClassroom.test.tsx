@@ -46,3 +46,37 @@ describe('PlugNmeetClassroom lifecycle', () => {
     expect(replace).toHaveBeenCalledWith('/dashboard')
   })
 })
+
+describe('PlugNmeetClassroom with Lesson tools', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(min-width: 1024px)' || query === '(min-width: 640px)',
+      media: query, addEventListener: () => undefined, removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia
+  })
+
+  it('writes the branded config once and keeps it when the tools change', () => {
+    const view = render(<PlugNmeetClassroom {...props} tools={<p>Not started</p>} />)
+    const first = window.plugNmeetConfig
+    expect((first?.designCustomization as Record<string, string>).primary_btn_bg_color).toBe('#312783')
+    view.rerender(<PlugNmeetClassroom {...props} tools={<p>Running</p>} />)
+    expect(window.plugNmeetConfig).toBe(first)
+    expect(screen.getByText('Running')).toBeInTheDocument()
+  })
+
+  it('still asks to leave the class on Back when the tools are docked', () => {
+    render(<PlugNmeetClassroom {...props} tools={<p>Plan</p>} />)
+    act(() => window.dispatchEvent(new PopStateEvent('popstate')))
+    expect(screen.getByRole('dialog', { name: 'Leave class?' })).toBeInTheDocument()
+  })
+
+  it('Back closes the tools sheet on a phone instead of asking to leave', () => {
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia
+    render(<PlugNmeetClassroom {...props} tools={<p>Plan</p>} />)
+    fireEvent.click(screen.getByRole('button', { name: /Lesson tools/ }))
+    act(() => window.dispatchEvent(new PopStateEvent('popstate')))
+    expect(screen.queryByRole('dialog', { name: 'Leave class?' })).toBeNull()
+    expect(screen.queryByText('Plan')).toBeNull()
+  })
+})

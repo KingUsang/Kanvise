@@ -7,6 +7,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { accountContextHeaders } from "@/lib/account-preference";
 import { accountScopedFetch } from "@/lib/authenticated-fetch";
 import PlugNmeetClassroom from "./PlugNmeetClassroom";
+import LessonToolsHost from "./LessonToolsHost";
 
 type ClassroomToken = {
   provider?: "plugnmeet"; is_host: boolean; class_title: string;
@@ -105,6 +106,7 @@ export default function ClassroomEntry({ classId, classTitle, courseName }: {
       classId={classId} isHost={ready.is_host}
       classTitle={ready.class_title || classTitle}
       shareUrl={ready.share_url || undefined}
+      tools={ready.is_host ? <LessonToolsHost classId={classId} /> : null}
     />;
   }
 
