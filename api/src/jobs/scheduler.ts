@@ -1,9 +1,10 @@
 import cron, { type ScheduledTask } from 'node-cron'
-import { runAssignmentDeadlineJob, runLiveClassReminderJob, runMockPublicationJob, runTimetableMaterializationJob } from './runners'
+import { runAssignmentDeadlineJob, runMockPublicationJob, runTimetableMaterializationJob } from './runners'
+import { runLessonAlertsJob } from './lesson-alerts'
+import { runLessonAutoEnd, runRecordingRetention } from './lesson-auto-end'
 import { runLiveClassRecordingJob } from './live-class-recording'
 import { reconcileRecorderFleet } from '../recording/recorder-fleet'
 import { reconcileInactivePlugNmeetClasses } from '../plugnmeet/room-lifecycle'
-import { deallocateIdlePlugNmeet, warmPlugNmeetForUpcomingClasses } from '../plugnmeet/classroom-lifecycle'
 import { runGeneralDurableJobs } from './general-jobs'
 import { runUploadOrphanSweep } from './storage-cleanup'
 import { runOnboardingDripJob } from './onboarding-drip'
@@ -21,19 +22,17 @@ export function startScheduledJobs() {
   const jobs = [
     { expression: '0 * * * *', guarded: createGuardedJob('onboarding_drip', () => runOnboardingDripJob()) },
     { expression: '* * * * *', guarded: createGuardedJob('mock_publication', () => runMockPublicationJob()) },
-    { expression: '*/5 * * * *', guarded: createGuardedJob('live_class_reminder', () => runLiveClassReminderJob()) },
+    // Student reminder at the CFG-L time and the tutor's "not started" alert (07 CR-11). Replaces the older 15 minute
+    // live_class_reminder tick, which would otherwise send a second reminder for the same lesson.
+    { expression: '* * * * *', guarded: createGuardedJob('lesson_alerts', () => runLessonAlertsJob()) },
+    { expression: '* * * * *', guarded: createGuardedJob('lesson_auto_end', () => runLessonAutoEnd()) },
+    { expression: '41 * * * *', guarded: createGuardedJob('recording_retention', () => runRecordingRetention()) },
     { expression: '* * * * *', guarded: createGuardedJob('durable_jobs', () => runGeneralDurableJobs()) },
     { expression: '23 3 * * *', guarded: createGuardedJob('unsubscribe_token_purge', () => purgeUnsubscribeTokens()) },
     { expression: '*/15 * * * *', guarded: createGuardedJob('upload_orphan_sweep', () => runUploadOrphanSweep()) },
     { expression: '*/30 * * * *', guarded: createGuardedJob('assignment_deadline', () => runAssignmentDeadlineJob()) },
     { expression: '17 */6 * * *', guarded: createGuardedJob('timetable_materialization', () => runTimetableMaterializationJob()) },
-    { expression: '* * * * *', guarded: createGuardedJob('plugnmeet_classroom_warmup', () => warmPlugNmeetForUpcomingClasses()) },
-    // Reconcile first, then decide whether the VM may sleep. Separate cron
-    // callbacks could race and let stale database state keep the VM alive.
-    { expression: '*/5 * * * *', guarded: createGuardedJob('plugnmeet_room_lifecycle', async () => {
-      await reconcileInactivePlugNmeetClasses()
-      return deallocateIdlePlugNmeet()
-    }) },
+    { expression: '*/5 * * * *', guarded: createGuardedJob('plugnmeet_room_lifecycle', () => reconcileInactivePlugNmeetClasses()) },
     { expression: '* * * * *', guarded: createGuardedJob('live_class_recording', () => runLiveClassRecordingJob()) },
     { expression: '* * * * *', guarded: createGuardedJob('presentation_processing', () => runPresentationRecoveryJob()) },
     { expression: '* * * * *', guarded: createGuardedJob('recorder_fleet', () => reconcileRecorderFleet()) },

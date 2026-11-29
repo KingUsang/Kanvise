@@ -187,6 +187,7 @@ const LESSON_FAILURES: Record<string, { status: number; error: string; field?: s
   TOO_MANY_LESSONS: { status: 400, error: 'A series can have at most 52 lessons.', field: 'repeat' },
   NOT_IN_FUTURE: { status: 400, error: 'Choose a time in the future.', field: 'starts_at_local' },
   UNDO_EXPIRED: { status: 409, error: 'It is too late to undo this.' },
+  SLOT_TAKEN: { status: 409, error: 'That time is already taken by another lesson of this tutor. Choose a different time.', field: 'starts_at_local' },
   NOTES_TOO_LONG: { status: 400, error: 'Keep the note under 20,000 characters.', field: 'body' },
 }
 

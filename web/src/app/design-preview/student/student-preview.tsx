@@ -9,6 +9,7 @@ import { StudentCourseView, type StudentCourseState } from '@/components/student
 import { listOf, PAST, STUDENT_LESSONS_NOW, UPCOMING, detailOf } from '@/components/student/student-lessons-fixtures'
 import { StudentLessonsView, type StudentLessonsState } from '@/components/student/student-lessons-view'
 import { StudentLessonView, type StudentLessonState } from '@/components/student/student-lesson-view'
+import { StudentRecordingCardView, type StudentRecordingState } from '@/components/student/student-recording-card'
 import { StudentHomeView, type StudentHomeLessons } from '@/components/student/student-home-view'
 import { StudentSetPassword, StudentWelcome } from '@/components/student/student-invitation-flow'
 import { StudentMeView, type StudentMeViewProps } from '@/components/student/student-me-view'
@@ -118,13 +119,26 @@ function LessonPreview({ state }: { state: string }) {
   const lesson: StudentLessonState = state === 'sa-05-loading' ? { kind: 'loading' }
     : state === 'sa-05-error' || state === 'sa-05-offline-error' ? { kind: 'error' }
       : state === 'sa-05-not-found' ? { kind: 'notFound' }
-        : state === 'sa-05-done' ? by(3)
+        : state === 'sa-05-done' || state.startsWith('sa-05-rec') ? by(3)
           : state === 'sa-05-not-held' ? by(5)
             : state === 'sa-05-cancelled' ? by(6, { cancelled_at: '2026-11-22T10:00:00Z', cancel_reason: 'Michael is unwell. He will send a new time.' })
               : state === 'sa-05-missed' ? by(7)
                 : state === 'sa-05-other-zone' ? { kind: 'ready', lesson: detailOf(UPCOMING[0], { timezone: 'America/New_York' }) }
                   : by(0)
-  return <StudentLessonView state={lesson} onRetry={noop} online={!state.startsWith('sa-05-offline')} zone={ZONE} />
+  return <StudentLessonView state={lesson} onRetry={noop} online={!state.startsWith('sa-05-offline')} zone={ZONE} recording={recordingCard(state)} />
+}
+
+/** The Recording card on a past lesson (17 REC-08): only the student's own attendance, and the recording if they may watch it. */
+function recordingCard(state: string) {
+  if (!state.startsWith('sa-05-rec')) return undefined
+  const joined = { joined: true, joined_at: '2026-11-20T15:02:00Z', seconds: 3360 }
+  const card: StudentRecordingState = state === 'sa-05-rec-loading' ? { kind: 'loading' }
+    : state === 'sa-05-rec-error' || state === 'sa-05-rec-offline' ? { kind: 'error' }
+      : state === 'sa-05-rec-none' ? { kind: 'ready', data: { recording: null, processing: false, attendance: joined, timezone: ZONE } }
+        : state === 'sa-05-rec-processing' ? { kind: 'ready', data: { recording: null, processing: true, attendance: joined, timezone: ZONE } }
+          : state === 'sa-05-rec-missed' ? { kind: 'ready', data: { recording: { id: 'r-1', duration_seconds: 3480 }, processing: false, attendance: { joined: false, joined_at: null, seconds: 0 }, timezone: ZONE } }
+            : { kind: 'ready', data: { recording: { id: 'r-1', duration_seconds: 3480 }, processing: false, attendance: joined, timezone: ZONE } }
+  return <StudentRecordingCardView state={card} zone={ZONE} online={state !== 'sa-05-rec-offline'} onRetry={noop} onWatch={noop} />
 }
 
 function meProps(state: string): StudentMeViewProps {

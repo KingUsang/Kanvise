@@ -54,6 +54,20 @@ export const notificationRepository: NotificationRepository = {
 
     if ('recipientIds' in selector) {
       recipientIds = [...new Set(selector.recipientIds)]
+    } else if ('staffIds' in selector) {
+      const ids = [...new Set(selector.staffIds)]
+      if (ids.length === 0) return []
+      const { data, error } = await supabase.from('account_memberships')
+        .select('person_id').eq('school_id', schoolId).eq('status', 'active').in('role', ['tutor', 'admin']).in('person_id', ids)
+      if (error) throw error
+      recipientIds = [...new Set((data || []).map((row) => row.person_id as string))]
+      if (recipientIds.length === 0) return []
+      const { data: staff, error: staffError } = await supabase.from('user_profiles')
+        .select('id, school_id, email, first_name').eq('school_id', schoolId).in('id', recipientIds)
+      if (staffError) throw staffError
+      return uniqueRecipients((staff || []).map((row) => ({
+        id: row.id as string, schoolId: row.school_id as string, email: row.email as string | null, firstName: row.first_name as string,
+      })))
     } else if ('school' in selector) {
       const { data, error } = await supabase.from('user_profiles').select('id')
         .eq('school_id', schoolId).eq('role', 'student').eq('is_active', true)

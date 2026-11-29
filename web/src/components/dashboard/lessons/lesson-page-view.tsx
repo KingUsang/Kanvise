@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Pencil } from 'lucide-react'
+import { Pencil, Video } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Avatar } from '@/components/ui/avatar'
 import { Button, LinkButton } from '@/components/ui/button'
@@ -19,6 +19,7 @@ import { ErrorState } from '@/components/dashboard/async-states'
 import type { FieldState } from '@/lib/offline/save-queue'
 import { useOnline } from '@/lib/offline/use-online'
 import { lessonPersonName, saveLessonNotes, type LessonDetail, type LessonPlanOptions } from '@/lib/lessons-api'
+import { StudentLinkBlock, type StudentLinksState } from './student-links'
 import { activityText, chipStatus, formatClock, formatDay, formatShortDay, lessonTimeFact, viewerZone, zoneCity } from '@/lib/lessons-format'
 
 export type LessonPageState =
@@ -27,17 +28,27 @@ export type LessonPageState =
   | { kind: 'notFound' }
   | { kind: 'ready'; lesson: LessonDetail }
 
-export type LessonTabId = 'plan' | 'notes'
+export type LessonTabId = 'session' | 'plan' | 'notes'
 
-/** Tabs built so far (05 LP-01). Summary and Session come with the classroom and summary steps. */
+/** Tabs built so far (05 LP-01). Summary comes with the summary step; Session shows once the lesson has started. */
 export const LESSON_PAGE_TABS: Array<{ id: LessonTabId; label: string }> = [
   { id: 'plan', label: 'Lesson plan' },
   { id: 'notes', label: 'Notes' },
 ]
 
-export function parseLessonTab(value: string | null): LessonTabId {
-  return LESSON_PAGE_TABS.some((tab) => tab.id === value) ? (value as LessonTabId) : 'plan'
+const SESSION_TAB = { id: 'session' as const, label: 'Session' }
+
+/** Session (05 LP-02) is there while a lesson runs and after it ran: Live, Awaiting summary, Missed and Complete. */
+export function lessonPageTabs(status: LessonDetail['status']) {
+  return ['live', 'awaiting_summary', 'missed', 'complete'].includes(status) ? [SESSION_TAB, ...LESSON_PAGE_TABS] : LESSON_PAGE_TABS
 }
+
+export function parseLessonTab(value: string | null): LessonTabId {
+  return value === 'session' || LESSON_PAGE_TABS.some((tab) => tab.id === value) ? (value as LessonTabId) : 'plan'
+}
+
+/** Links are useful while a lesson is coming or running, and for a lesson that was never held (Start anyway keeps them). */
+export const showsJoinLinks = (status: LessonDetail['status']) => ['planned', 'live', 'not_held'].includes(status)
 
 export type LessonPageActions = {
   onReschedule: () => void
@@ -251,7 +262,7 @@ export function lessonActionItems(lesson: LessonDetail, actions: Pick<LessonPage
  * lesson, Write summary and anything Kavi are not here: they are left out
  * until their steps, never disabled.
  */
-export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone() }: {
+export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session }: {
   state: LessonPageState
   actions: LessonPageActions
   tab: LessonTabId
@@ -261,6 +272,10 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   viewerIsAdmin: boolean
   /** The viewer's own zone, for the "your time" part of the Time fact. */
   zone?: string
+  /** Each student's personal link (05 LP-05). Left out, the Students card shows names only. */
+  links?: StudentLinksState
+  /** The Session tab's content (17), made by the page that can load it. */
+  session?: ReactNode
 }) {
   const online = useOnline()
   if (state.kind === 'loading') return <LessonPageSkeleton />
@@ -299,9 +314,22 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   ]
   const cancelledOn = lesson.cancelled_at ? formatShortDay(lesson.cancelled_at, own) : null
   const replacementHref = lesson.course ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
-  const primary = permissions.can_reschedule
-    ? <Button variant="primary" onClick={actions.onReschedule}>Reschedule</Button>
-    : undefined
+  // Join classroom is the primary action while a lesson is coming or running (05 LP-01). Reschedule then moves beside it.
+  const canJoin = lesson.status === 'planned' || lesson.status === 'live'
+  const primary = canJoin
+    ? (
+      <LinkButton href={`/class/${lesson.id}`} variant="primary">
+        <Video aria-hidden="true" className="size-4" />
+        {lesson.status === 'live' ? 'Rejoin classroom' : 'Join classroom'}
+      </LinkButton>
+    )
+    : permissions.can_reschedule
+      ? <Button variant="primary" onClick={actions.onReschedule}>Reschedule</Button>
+      : undefined
+  const secondaryActions = canJoin && permissions.can_reschedule ? [{ label: 'Reschedule', onSelect: actions.onReschedule }] : undefined
+  const tabItems = lessonPageTabs(lesson.status)
+  const activeTab = tabItems.some((item) => item.id === tab) ? tab : 'plan'
+  const linksShown = Boolean(links) && showsJoinLinks(lesson.status)
 
   return (
     <div className="space-y-5">
@@ -311,9 +339,10 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
         status={<StatusChip status={chipStatus(lesson)} />}
         facts={facts}
         primaryAction={primary}
+        secondaryActions={secondaryActions}
         phonePrimary="full-width"
         menuItems={items}
-        tabs={<UnderlineTabs label="Lesson" idPrefix="lesson" items={LESSON_PAGE_TABS} value={tab} onChange={(id) => onTab(id as LessonTabId)} />}
+        tabs={<UnderlineTabs label="Lesson" idPrefix="lesson" items={tabItems} value={activeTab} onChange={(id) => onTab(id as LessonTabId)} />}
       />
 
       {lesson.status === 'cancelled' ? (
@@ -341,12 +370,17 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0">
-          <TabPanel idPrefix="lesson" id="plan" active={tab === 'plan'}>
+          {tabItems.some((item) => item.id === 'session') ? (
+            <TabPanel idPrefix="lesson" id="session" active={activeTab === 'session'}>
+              {session}
+            </TabPanel>
+          ) : null}
+          <TabPanel idPrefix="lesson" id="plan" active={activeTab === 'plan'}>
             <Card>
               <PlanTab lesson={lesson} plan={plan} canLink={permissions.can_reschedule} onLinkTopic={actions.onLinkTopic} />
             </Card>
           </TabPanel>
-          <TabPanel idPrefix="lesson" id="notes" active={tab === 'notes'}>
+          <TabPanel idPrefix="lesson" id="notes" active={activeTab === 'notes'}>
             <Card>
               <LessonNotes lessonId={lesson.id} initial={lesson.notes.body} />
             </Card>
@@ -365,7 +399,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
               </div>
             ) : <p className="text-dashboard-muted">No tutor on this lesson.</p>}
           </Card>
-          <Card aria-labelledby="lesson-students">
+          <Card aria-labelledby="lesson-students" id="join-links">
             <SectionTitle id="lesson-students" action={permissions.can_edit_students ? (
               <button type="button" onClick={actions.onEditStudents} aria-label="Edit students" className={quietButton}><Pencil aria-hidden="true" className="size-4" />Edit</button>
             ) : undefined}>Students</SectionTitle>
@@ -374,11 +408,12 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
                 {lesson.students.items.map((student) => {
                   const differs = student.timezone && student.timezone !== own
                   return (
-                    <li key={student.id} className="flex items-center gap-3 py-1.5">
-                      <Avatar name={lessonPersonName(student)} size="sm" />
+                    <li key={student.id} className="flex items-start gap-3 py-1.5">
+                      <span className="mt-1.5"><Avatar name={lessonPersonName(student)} size="sm" /></span>
                       <span className="min-w-0 flex-1">
                         <Link href={`/dashboard/students/${student.id}`} className="flex min-h-11 min-w-0 items-center font-semibold text-dashboard-foreground hover:underline"><span className="truncate">{lessonPersonName(student)}</span></Link>
                         {differs ? <span className="block text-dashboard-secondary text-dashboard-muted">{formatClock(lesson.scheduled_at, student.timezone as string)} {zoneCity(student.timezone as string)} time</span> : null}
+                        {linksShown && links ? <StudentLinkBlock studentId={student.id} firstName={student.first_name || lessonPersonName(student)} links={links} /> : null}
                       </span>
                     </li>
                   )

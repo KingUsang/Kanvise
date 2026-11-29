@@ -157,6 +157,15 @@ export const HOUR_PX = 48
 export const DAY_MINUTES = 1440
 export const GRID_PX = HOUR_PX * 24
 export const SNAP_MINUTES = 15
+/** A block on the week and day grid is never shorter than a 44px tap target (R-02). Short lessons are drawn taller than they last. */
+export const MIN_BLOCK_PX = 44
+export const MIN_BLOCK_MINUTES = Math.ceil(((MIN_BLOCK_PX + 2) / HOUR_PX) * 60)
+
+/** The part of the day a block is drawn on: the real segment, stretched to the tap target and kept inside the day. */
+export function drawnSegment(segment: Segment): Segment {
+  const length = Math.max(segment.length, MIN_BLOCK_MINUTES)
+  return { ...segment, length, top: Math.min(segment.top, DAY_MINUTES - length) }
+}
 
 /** "12 AM", "7 AM", "12 PM", "11 PM" */
 export const hourLabel = (hour: number) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? 'AM' : 'PM'}`

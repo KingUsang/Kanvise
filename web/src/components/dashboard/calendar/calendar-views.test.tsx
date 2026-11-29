@@ -74,6 +74,22 @@ describe('Week view (CAL-02)', () => {
     expect(screen.getByRole('button', { name: /Night owl/ })).toHaveStyle({ top: '1104px' })
   })
 
+  it('draws a short lesson at least 44px tall and keeps it clear of the next one', () => {
+    // 15 and 30 minute lessons start 30 minutes apart: neither may be shorter than a tap target or cover the other.
+    setup([lesson('2037-03-04', 9, { title: 'Quick check-in', minutes: 15 }), lesson('2037-03-04', 9, { id: 'l-follow-up', title: 'Follow up', minute: 30, minutes: 30 })])
+    const first = screen.getByRole('button', { name: /Quick check-in/ })
+    const second = screen.getByRole('button', { name: /Follow up/ })
+    for (const block of [first, second]) expect(parseFloat(block.style.height)).toBeGreaterThanOrEqual(44)
+    expect(first.style.left).not.toBe(second.style.left)
+  })
+
+  it('keeps a short lesson near midnight inside the day', () => {
+    setup([lesson('2037-03-04', 22, { minute: 50, title: 'Late chat', minutes: 10 })])
+    const block = screen.getByRole('button', { name: /Late chat/ })
+    expect(parseFloat(block.style.height)).toBeGreaterThanOrEqual(44)
+    expect(parseFloat(block.style.top) + parseFloat(block.style.height)).toBeLessThanOrEqual(24 * 48)
+  })
+
   it('marks today and draws the now line only in today\'s column', () => {
     setup([indices])
     expect(screen.getByRole('button', { name: 'Wednesday 4 March, today' })).toHaveAttribute('aria-current', 'date')
@@ -161,6 +177,19 @@ describe('Agenda view (CAL-09)', () => {
     expect(screen.getByRole('heading', { name: 'Tomorrow' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Mon 9 Mar' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Sat/ })).not.toBeInTheDocument()
+  })
+
+  it('has no floating New lesson button that could cover a status chip, and the header button is full width on phones', () => {
+    setup(lessons, { view: 'agenda', views: ['agenda', 'day'] })
+    // The round button is a fixed-position control; Agenda uses the full-width header button instead.
+    expect(document.querySelector('[class*="fixed"][class*="rounded-full"]')).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'New lesson' })).toHaveLength(2)
+    expect(document.documentElement.dataset.shellFab).toBeUndefined()
+  })
+
+  it('still floats the New lesson button over the Week view on phones', () => {
+    setup(lessons, { view: 'week' })
+    expect(document.querySelector('[class*="fixed"][class*="rounded-full"]')).not.toBeNull()
   })
 
   it('offers only Agenda and Day on a phone', () => {

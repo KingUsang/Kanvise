@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createServerClient } from '@supabase/ssr'
-import PreparingClassroom from './PreparingClassroom'
+import ClassroomEntry from './ClassroomEntry'
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -48,11 +48,10 @@ export default async function Page({ params, searchParams }: PageProps) {
     )
   }
 
-  // Start and join are intentionally client-side. PlugNMeet can cold-start,
-  // and awaiting that request in this server component strands the visitor on
-  // Next's non-interactive route fallback. PreparingClassroom owns readiness,
-  // retries and the eventual handoff to the provider UI.
-  return <PreparingClassroom
+  // Start and join are intentionally client-side so a slow request never strands
+  // the visitor on Next's non-interactive route fallback. ClassroomEntry owns the
+  // request, retries and the handoff to the provider UI.
+  return <ClassroomEntry
     classId={classId}
     classTitle="Your live class"
     courseName={null}

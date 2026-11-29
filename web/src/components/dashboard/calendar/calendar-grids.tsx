@@ -9,7 +9,7 @@ import type { CalendarLesson } from '@/lib/lessons-api'
 import { chipStatus, DAY_LABELS, formatClock, lessonRangeText, statusWord } from '@/lib/lessons-format'
 import { studentsText } from './calendar-popover'
 import {
-  agendaDayLabel, dayNumber, dayTitle, GRID_PX, HOUR_PX, hourLabel, initialScroll, layoutLanes,
+  agendaDayLabel, dayNumber, dayTitle, drawnSegment, GRID_PX, HOUR_PX, hourLabel, initialScroll, layoutLanes, MIN_BLOCK_PX,
   monthGrid, monthOf, segmentsOf, targetAnnouncement, weekdayShort, type Segment,
 } from './calendar-model'
 import type { useLessonMove } from './use-lesson-move'
@@ -85,7 +85,7 @@ export function TimeGrid({ days, view, selected, onOpenDay, onNewAt, loading, em
   for (const lesson of lessons) {
     for (const segment of segmentsOf(lesson, zone)) {
       if (!days.includes(segment.date)) continue
-      blocks.set(segment.date, [...(blocks.get(segment.date) ?? []), { item: lesson, segment }])
+      blocks.set(segment.date, [...(blocks.get(segment.date) ?? []), { item: lesson, segment: drawnSegment(segment) }])
     }
   }
 
@@ -179,7 +179,7 @@ export function TimeGrid({ days, view, selected, onOpenDay, onNewAt, loading, em
                   ))}
                   {list.map(({ item, segment, lane, lanes }) => {
                     const lesson = item
-                    const height = Math.max(20, (segment.length / 60) * HOUR_PX - 2)
+                    const height = Math.max(MIN_BLOCK_PX, (segment.length / 60) * HOUR_PX - 2)
                     const style = { top: (segment.top / 60) * HOUR_PX, height, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }
                     const moving = mover.move?.lessonId === lesson.id
                     if (segment.continued) {
@@ -234,7 +234,7 @@ export function TimeGrid({ days, view, selected, onOpenDay, onNewAt, loading, em
 function Ghost({ lessons, move }: { lessons: CalendarLesson[]; move: NonNullable<Mover['move']> }) {
   const lesson = lessons.find((item) => item.id === move.lessonId)
   if (!lesson) return null
-  const height = Math.max(20, (lesson.duration_minutes / 60) * HOUR_PX - 2)
+  const height = Math.max(MIN_BLOCK_PX, (lesson.duration_minutes / 60) * HOUR_PX - 2)
   return (
     <div aria-hidden="true" data-ghost="" className="pointer-events-none absolute inset-x-1 z-30 rounded-dashboard-control border-2 border-dashed border-dashboard-primary bg-dashboard-surface/90 px-1.5 py-0.5 text-dashboard-secondary font-semibold text-dashboard-foreground" style={{ top: (move.target.minutes / 60) * HOUR_PX, height }}>
       <span className="block truncate">{targetAnnouncement(move.target, true).split(', ').pop()}</span>

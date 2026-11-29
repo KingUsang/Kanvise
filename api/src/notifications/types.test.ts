@@ -11,6 +11,12 @@ describe('notification type contract', () => {
       mock_fully_graded: 'mock_fully_graded',
       class_cancelled: 'class_cancellation',
       class_recap_ready: null,
+      lesson_reminder: 'live_class_reminder',
+      lesson_reminder_day: 'live_class_reminder',
+      lesson_started: null,
+      lesson_remind: null,
+      student_waiting: null,
+      lesson_not_started: null,
     })
   })
 })

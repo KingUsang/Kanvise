@@ -24,7 +24,8 @@ function one(value: string | string[] | undefined) {
  * SA-04 lessons: sa-04-upcoming, sa-04-past, sa-04-empty, sa-04-upcoming-empty, sa-04-past-empty, sa-04-loading, sa-04-error,
  * sa-04-offline-error, sa-04-refresh-failed, sa-04-saved-zone (times in the zone saved in Me);
  * SA-05 lesson: sa-05-upcoming, sa-05-other-zone, sa-05-done, sa-05-not-held, sa-05-cancelled, sa-05-missed, sa-05-loading, sa-05-error,
- * sa-05-offline-error, sa-05-not-found;
+ * sa-05-offline-error, sa-05-not-found; Recording card (17 REC-08) on a past lesson: sa-05-rec, sa-05-rec-missed, sa-05-rec-none,
+ * sa-05-rec-processing, sa-05-rec-loading, sa-05-rec-error, sa-05-rec-offline;
  * SA-07 courses: sa-07-list (two tutors, grouped, with the tutor filter), sa-07-filtered, sa-07-one-tutor, sa-07-empty,
  * sa-07-loading, sa-07-error, sa-07-offline, sa-07-offline-error, sa-07-refresh-failed;
  * SA-08 course: sa-08-plan, sa-08-plan-empty, sa-08-resources, sa-08-resources-empty, sa-08-loading, sa-08-error,

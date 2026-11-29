@@ -18,7 +18,7 @@ import { buildStudentProgress } from "../domain/student-progress";
 import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/reporting-period";
 import { loadClassroomOpensMinutes } from "../lib/account-settings";
 import { lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
-import { loadLessonAttention, loadLessonSuggestions, type DashboardSuggestion } from "../lib/dashboard-lessons";
+import { countLiveLessons, loadLessonAttention, loadLessonSuggestions, loadLinksToSend, type DashboardSuggestion } from "../lib/dashboard-lessons";
 import { isHeldInvitation } from "../lib/account-invitations";
 import { loadWaitingInvitations } from "../lib/waiting-students";
 import { loadAttachedNotes } from "../lib/resources";
@@ -1230,6 +1230,24 @@ dashboardRouter.get("/overview", async (c) => {
     }
   }
 
+  // DB-05 Links to send (every tutor) and DB-08 Live now (agency admins). Extras: a failure leaves them out.
+  let linksToSend: Awaited<ReturnType<typeof loadLinksToSend>> = null;
+  if (teaches) {
+    try {
+      linksToSend = await loadLinksToSend(schoolId, user.id, now);
+    } catch (error) {
+      console.error("dashboard.links_to_send_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+  let liveCount: number | null = null;
+  if (view === "agency_admin") {
+    try {
+      liveCount = await countLiveLessons(schoolId);
+    } catch (error) {
+      console.error("dashboard.live_count_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+
   // DB-06 suggestions for the courses this person teaches. A failure leaves them out; the page still loads.
   let suggestions: DashboardSuggestion[] = [];
   if (teaches) {
@@ -1267,6 +1285,8 @@ dashboardRouter.get("/overview", async (c) => {
       view,
       welcome,
       needs_attention: needsAttention,
+      links_to_send: linksToSend,
+      live_count: liveCount,
       suggestions,
       teaches,
       scope: scopeAll ? "all" : "own",

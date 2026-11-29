@@ -171,3 +171,101 @@ export function notifyClassRecapPublished(input: {
     push: { body: `${input.title} summary and recording are ready to view.`, url: notificationPath('learnerRecap', input.id) },
   })
 }
+
+/* ── Lesson alerts (07 CR-11, 18 NTF-207 to NTF-212) ─────────────────────── */
+
+/** NTF-207: the reminder before the lesson. `day` is the optional 24 hours before one. */
+export function notifyLessonReminder(input: {
+  id: string; schoolId: string; studentIds: string[]; tutorFirstName: string; title: string; courseName: string
+  startsAt: string; time: string; day: boolean; joinUrlFor: (studentId: string) => string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = input.day ? `Your lesson with ${input.tutorFirstName} is tomorrow at ${input.time}.` : 'Your lesson starts in 30 minutes.'
+  return deliver({
+    schoolId: input.schoolId,
+    event: input.day ? 'lesson_reminder_day' : 'lesson_reminder',
+    recipients: { recipientIds: input.studentIds },
+    title: `Lesson at ${input.time}`,
+    body,
+    relatedEntityType: 'live_class',
+    relatedEntityId: input.id,
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName,
+      classTitle: input.title,
+      courseName: input.courseName,
+      startsAt: input.startsAt,
+      joinUrl: input.joinUrlFor(recipient.id),
+    }),
+    push: { body: `Your lesson with ${input.tutorFirstName} starts at ${input.time}.`, url: notificationPath('classroom', input.id) },
+  })
+}
+
+/** NTF-209: the tutor pressed Start lesson. Never emailed. */
+export function notifyLessonStarted(input: {
+  id: string; schoolId: string; studentIds: string[]; tutorFirstName: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.tutorFirstName} has started your lesson. Join now.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'lesson_started',
+    recipients: { recipientIds: input.studentIds },
+    title: 'Your lesson has started',
+    body,
+    relatedEntityType: 'live_class',
+    relatedEntityId: input.id,
+    push: { body, url: notificationPath('classroom', input.id) },
+  })
+}
+
+/** NTF-210: the tutor pressed Remind. The ledger sends it once per student per lesson. */
+export function notifyLessonRemind(input: {
+  id: string; schoolId: string; studentId: string; tutorFirstName: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `Your lesson with ${input.tutorFirstName} has started. Join now.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'lesson_remind',
+    recipients: { recipientIds: [input.studentId] },
+    title: `${input.tutorFirstName} is waiting for you`,
+    body,
+    relatedEntityType: 'live_class',
+    relatedEntityId: input.id,
+    push: { body, url: notificationPath('classroom', input.id) },
+  })
+}
+
+/** NTF-211: a student is on the waiting screen and the lesson has not started. Once per lesson. */
+export function notifyStudentWaiting(input: {
+  id: string; schoolId: string; tutorId: string; studentFirstName: string; time: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.studentFirstName} is waiting for your ${input.time} lesson.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'student_waiting',
+    recipients: { staffIds: [input.tutorId] },
+    title: `${input.studentFirstName} is waiting`,
+    body,
+    relatedEntityType: 'live_class',
+    relatedEntityId: input.id,
+    push: { body, url: notificationPath('classroom', input.id) },
+  })
+}
+
+/** NTF-212: 10 minutes after the start time, not started. Push only until the email is built. */
+export function notifyLessonNotStarted(input: {
+  id: string; schoolId: string; tutorId: string; time: string; waitingFirstNames: string[]
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const names = input.waitingFirstNames
+  const pushBody = names.length === 0 ? 'Students can join once you start.'
+    : names.length === 1 ? `${names[0]} is waiting.`
+      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} are waiting.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'lesson_not_started',
+    recipients: { staffIds: [input.tutorId] },
+    title: `Your ${input.time} lesson hasn't started`,
+    body: names.length === 0 ? `Your ${input.time} lesson hasn't started.` : `Your ${input.time} lesson hasn't started. ${pushBody}`,
+    relatedEntityType: 'live_class',
+    relatedEntityId: input.id,
+    push: { body: pushBody, url: notificationPath('classroom', input.id) },
+  })
+}

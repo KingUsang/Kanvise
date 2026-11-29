@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { chunks, rethrow } from './product-courses'
 import { loadPlan, loadPlanTree, loadStatusRows } from './course-plan'
+import { loadLessonStudentIds } from './lesson-classroom'
 import { coursesNothingNextWeek, lessonsWithoutTutor, pickNextTopic, summariseNotHeld } from './dashboard-overview'
 
 /*
@@ -120,4 +121,66 @@ export async function loadLessonSuggestions(
     suggestions.push({ kind: 'nothing_booked_next_week', course_id: courseId, course_name: courses.find((course) => course.id === courseId)?.name ?? '' })
   }
   return suggestions
+}
+
+const LINK_DAYS = 7
+
+export type LinksToSend = {
+  /** Links nobody has copied or sent yet. */
+  count: number
+  students: Array<{ first_name: string; lessons: number }>
+  /** The next lesson with a link still to send, where Copy, WhatsApp and Email are. */
+  lesson_id: string
+}
+
+/**
+ * Links to send (03 DB-05): students without an email who have one of this tutor's lessons in the next 7 days, where
+ * nobody has pressed Copy, WhatsApp or Email on their link yet. Students with an email get their lessons in their
+ * account, so they never appear. Null when there is nothing to send.
+ */
+export async function loadLinksToSend(accountId: string, tutorId: string, now = new Date()): Promise<LinksToSend | null> {
+  const until = new Date(now.getTime() + LINK_DAYS * 86_400_000).toISOString()
+  const lessons = (rethrow(await db.from('live_classes')
+    .select('id, school_id, course_id, students_managed, scheduled_at')
+    .eq('school_id', accountId).eq('tutor_id', tutorId).eq('status', 'scheduled').not('course_id', 'is', null)
+    .gt('scheduled_at', now.toISOString()).lte('scheduled_at', until).order('scheduled_at', { ascending: true }).limit(100)) as Array<{ id: string; school_id: string; course_id: string; students_managed: boolean; scheduled_at: string }> | null) || []
+  if (!lessons.length) return null
+  const byLesson = new Map<string, string[]>()
+  for (const lesson of lessons) byLesson.set(lesson.id, await loadLessonStudentIds(lesson))
+  const studentIds = [...new Set([...byLesson.values()].flat())]
+  if (!studentIds.length) return null
+  const noEmail = new Map<string, string>()
+  for (const part of chunks(studentIds)) {
+    for (const row of (rethrow(await db.from('user_profiles').select('id, first_name, email').in('id', part)) as Array<{ id: string; first_name: string | null; email: string | null }> | null) || []) {
+      if (!row.email) noEmail.set(row.id, row.first_name || 'A student')
+    }
+  }
+  if (!noEmail.size) return null
+  const shared = new Set<string>()
+  for (const part of chunks(lessons.map((lesson) => lesson.id))) {
+    for (const row of (rethrow(await db.from('lesson_join_links').select('lesson_id, person_id')
+      .eq('role', 'student').is('revoked_at', null).not('shared_at', 'is', null).in('lesson_id', part)) as Array<{ lesson_id: string; person_id: string }> | null) || []) {
+      shared.add(`${row.lesson_id}:${row.person_id}`)
+    }
+  }
+  const perStudent = new Map<string, number>()
+  let count = 0
+  let first: string | null = null
+  for (const lesson of lessons) {
+    for (const studentId of byLesson.get(lesson.id) || []) {
+      if (!noEmail.has(studentId) || shared.has(`${lesson.id}:${studentId}`)) continue
+      count += 1
+      first ??= lesson.id
+      perStudent.set(studentId, (perStudent.get(studentId) || 0) + 1)
+    }
+  }
+  if (!count || !first) return null
+  return { count, lesson_id: first, students: [...perStudent.entries()].map(([id, lessonsCount]) => ({ first_name: noEmail.get(id) as string, lessons: lessonsCount })) }
+}
+
+/** Lessons running now, for the Live now link (03 DB-08). */
+export async function countLiveLessons(accountId: string): Promise<number> {
+  const { count, error } = await db.from('live_classes').select('id', { count: 'exact', head: true }).eq('school_id', accountId).in('status', ['live', 'ending'])
+  if (error) throw error
+  return count ?? 0
 }

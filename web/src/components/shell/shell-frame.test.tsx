@@ -159,7 +159,8 @@ describe('ShellFrame', () => {
     for (const gone of ['Timetable', 'Homework', 'Quizzes', 'Question banks', 'Work']) expect(sheet.queryByText(gone)).toBeNull()
     expect(sheet.getByRole('button', { name: /switch tutoring account/i })).toBeInTheDocument()
     expect(sheet.getByRole('button', { name: /Chidi Okafor/ })).toBeInTheDocument()
-    expect(sheet.queryByText(/Recordings/)).toBeNull()
+    // Recordings ships in step 5 (spec 17), so it is a linked Library item now.
+    expect(sheet.getByRole('link', { name: /Recordings/ })).toHaveAttribute('href', '/dashboard/recordings')
   })
 
   it('hides Help guide when there is no help site', () => {

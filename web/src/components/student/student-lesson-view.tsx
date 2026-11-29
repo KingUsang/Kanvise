@@ -28,7 +28,7 @@ export function StudentLessonSkeleton() {
   )
 }
 
-/** The line under the facts for the states that need one (09 SA-05). Summary and recording are not here yet. */
+/** The line under the facts for the states that need one (09 SA-05). The summary is not here yet. */
 function notice(lesson: StudentLessonDetail) {
   const tutor = tutorFirst(lesson.tutor)
   switch (lesson.status) {
@@ -48,12 +48,14 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
-/** SA-05 for a lesson without a summary. No Join, no calendar file, no homework card: those arrive with later steps. */
-export function StudentLessonView({ state, onRetry, online = true, zone }: {
+/** SA-05 for a lesson without a summary. The Recording card is here (step 5). No calendar file or homework card: those arrive with later steps. */
+export function StudentLessonView({ state, onRetry, online = true, zone, recording }: {
   state: StudentLessonState
   onRetry: () => void
   online?: boolean
   zone?: string
+  /** The Recording card (17 REC-08), made by the page that can load it. Shown only once the lesson has ended. */
+  recording?: React.ReactNode
 }) {
   const back = (
     <Link href="/dashboard/student/lessons" className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
@@ -92,6 +94,7 @@ export function StudentLessonView({ state, onRetry, online = true, zone }: {
           {tutor ? <Fact label="Tutor"><span className="inline-flex items-center gap-2"><Avatar name={tutor} size="sm" />{tutor}</span></Fact> : null}
         </dl>
       </Card>
+      {lesson.status === 'awaiting_summary' || lesson.status === 'complete' ? recording : null}
     </>,
   )
 }

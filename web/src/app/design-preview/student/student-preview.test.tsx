@@ -102,4 +102,22 @@ describe('student design preview', () => {
     render(<StudentPreview state="sa-03-home-answered" />)
     expect(screen.queryByText('Get a reminder before each lesson.')).not.toBeInTheDocument()
   })
+
+  it('shows the Recording card on a past lesson with only the student\'s own attendance (17 REC-08)', () => {
+    const cases: Array<[string, RegExp]> = [
+      ['sa-05-rec', /You joined at 4:02 PM/],
+      ['sa-05-rec-missed', /You missed this lesson\./],
+      ['sa-05-rec-none', /No recording for this lesson\./],
+      ['sa-05-rec-processing', /The recording will be here soon\./],
+      ['sa-05-rec-error', /We couldn't load the recording\./],
+      ['sa-05-rec-offline', /You're offline\. Reconnect to see the recording\./],
+    ]
+    for (const [state, text] of cases) {
+      const { unmount } = render(<StudentPreview state={state} />)
+      expect(screen.getAllByText(text).length).toBeGreaterThan(0)
+      unmount()
+    }
+    render(<StudentPreview state="sa-05-rec-loading" />)
+    expect(screen.getByRole('status', { name: 'Loading the recording' })).toBeInTheDocument()
+  })
 })

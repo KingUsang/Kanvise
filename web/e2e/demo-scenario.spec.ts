@@ -153,7 +153,7 @@ test('records the Kanvise tutor insight story', async ({ browser }, testInfo) =>
 
   // Prepare the provider before recording. The usable footage begins in the
   // class workspace and shows the tutor entering the live session, without
-  // exposing account login, server wake-up, or environment setup.
+  // exposing account login or environment setup.
   const setupAuth = createClient(webEnv('NEXT_PUBLIC_SUPABASE_URL'), webEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY'), {
     auth: { persistSession: false, autoRefreshToken: false },
   })

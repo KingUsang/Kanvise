@@ -123,6 +123,11 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/course-hub', 'courseHubRouter', 'src/routes/course-hub.ts', 'protected-account', membershipSequence),
   router('/course-hub', 'coursePlansRouter', 'src/routes/course-plans.ts', 'protected-account', membershipSequence),
   router('/lesson-hub', 'lessonHubRouter', 'src/routes/lesson-hub.ts', 'protected-account', membershipSequence),
+  router('/lesson-classroom', 'lessonClassroomRouter', 'src/routes/lesson-classroom.ts', 'protected-account', membershipSequence),
+  router('/public/lesson-links', 'publicLessonLinksRouter', 'src/routes/lesson-classroom.ts', 'public', [], {
+    exception: 'The personal join link in the path is the credential (hashed, replaceable, expires with the lesson). It only opens that one lesson for that one person.',
+  }),
+  router('/recordings', 'recordingsRouter', 'src/routes/recordings.ts', 'protected-account', membershipSequence),
   router('/resources', 'resourcesRouter', 'src/routes/resources.ts', 'protected-account', membershipSequence),
   router('/courses', 'courseAssignmentsRouter', 'src/routes/assignments.ts', 'protected-account', membershipSequence),
   router('/assignments', 'assignmentsRouter', 'src/routes/assignments.ts', 'protected-account', membershipSequence),

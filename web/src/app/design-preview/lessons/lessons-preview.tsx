@@ -6,6 +6,10 @@ import { fixtureCourse, fixtureDetail, fixtureLesson, fixtureList } from '@/comp
 import { CancelLessonDialog, RescheduleDialog } from '@/components/dashboard/lessons/lesson-dialogs'
 import { LessonPageView, type LessonPageActions, type LessonPageState, type LessonTabId } from '@/components/dashboard/lessons/lesson-page-view'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from '@/components/dashboard/lessons/lesson-people-dialogs'
+import type { StudentLinksState } from '@/components/dashboard/lessons/student-links'
+import { fixtureDetail as recordingDetail } from '@/components/dashboard/recordings/recordings-fixtures'
+import { SessionTabView, type SessionTabState } from '@/components/dashboard/recordings/session-tab'
+import type { LinkItem } from '@/lib/classroom-api'
 import { LessonsListView, type LessonsListState } from '@/components/dashboard/lessons/lessons-list-view'
 import { NewLessonWizard, type LessonWizardData, type NewLessonWizardProps } from '@/components/dashboard/lessons/new-lesson-wizard'
 import { emptyLessonFilters, type LessonDetail, type LessonFilters, type LessonList, type LessonPlanOptions, type LessonRow } from '@/lib/lessons-api'
@@ -159,12 +163,36 @@ function pageDetail(state: string): LessonDetail {
     case 'lp-02-cancelled': return detail({ status: 'cancelled', cancelled_at: at(1, 9), permissions: LOCKED, activity: [{ id: 'a-2', event: 'cancelled', at: at(1, 9), actor: PRIYA, details: { reason: 'Tutor unwell' } }, { id: 'a-1', event: 'created', at: at(1, 8), actor: PRIYA, details: {} }] })
     case 'lp-02-cancelled-undo': return detail({ status: 'cancelled', cancelled_at: at(1, 9), permissions: { ...LOCKED, can_undo: true } })
     case 'lp-02-complete': return detail({ status: 'complete', permissions: LOCKED })
+    case 'lp-02-session': case 'lp-02-session-loading': case 'lp-02-session-error': case 'lp-02-session-not-recorded':
+      return detail({ status: 'complete', permissions: LOCKED })
     default: return detail()
   }
 }
 
+/** Each student's personal link (05 LP-05). Casey has no email, so only Copy and WhatsApp. */
+const LINKS: Record<string, LinkItem> = {
+  's-1': { student_id: 's-1', name: 'Alex Thompson', url: 'https://kanvise.com/l/7Kp2mQ9x', whatsapp_url: null, email_url: 'mailto:?subject=Your%20lesson%20link', other_device_opened_at: null, shared_at: at(1, 9) },
+  's-2': { student_id: 's-2', name: 'Casey Davis', url: 'https://kanvise.com/l/Qw4n8Rz1', whatsapp_url: 'https://wa.me/?text=Your%20lesson%20link', email_url: null, other_device_opened_at: null, shared_at: null },
+}
+
+function linksFor(state: string): StudentLinksState | undefined {
+  if (!state.startsWith('lp-05') && state !== 'lp-01' && state !== 'lp-02-live') return undefined
+  const kind = state === 'lp-05-loading' ? 'loading' : state === 'lp-05-error' ? 'error' : 'ready'
+  const items = state === 'lp-05-other-device' ? { ...LINKS, 's-1': { ...LINKS['s-1'], other_device_opened_at: at(2, 15) } } : LINKS
+  return { kind, items, online: state !== 'lp-05-offline', onRetry: noop, onShared: noop, onNewLink: asyncNoop, onRemove: noop }
+}
+
+function sessionFor(state: string): SessionTabState | null {
+  if (!state.startsWith('lp-02-session')) return null
+  if (state === 'lp-02-session-loading') return { kind: 'loading' }
+  if (state === 'lp-02-session-error') return { kind: 'error' }
+  if (state === 'lp-02-session-not-recorded') return { kind: 'ready', detail: recordingDetail({ state: { kind: 'not_recorded_consent', missing_names: ['Casey Davis'] }, missing_students: [{ id: 's-2', name: 'Casey Davis' }] }) }
+  return { kind: 'ready', detail: recordingDetail() }
+}
+
 function Page({ role, state, connection }: { role: Role; state: string; connection?: string }) {
-  const [tab, setTab] = useState<LessonTabId>(state === 'lp-01-notes' ? 'notes' : 'plan')
+  const session = sessionFor(state)
+  const [tab, setTab] = useState<LessonTabId>(state === 'lp-01-notes' ? 'notes' : session ? 'session' : 'plan')
   const shown = pageDetail(state)
   const pageState: LessonPageState = state === 'lp-loading' ? { kind: 'loading' } : state === 'lp-error' || state === 'lp-offline' ? { kind: 'error' } : state === 'lp-not-found' ? { kind: 'notFound' } : { kind: 'ready', lesson: shown }
   const course = fixtureCourse()
@@ -178,6 +206,8 @@ function Page({ role, state, connection }: { role: Role; state: string; connecti
         plan={state === 'lp-01-objectives' || state === 'lp-01' ? PLAN : null}
         viewerIsAdmin={role !== 'tutor'}
         zone="Europe/London"
+        links={linksFor(state)}
+        session={session ? <SessionTabView state={session} zone="Europe/London" onRetry={noop} onWatch={noop} onDelete={role === 'tutor' ? undefined : noop} online={state !== 'lp-02-session-offline'} /> : undefined}
       />
       <RescheduleDialog
         open={state.startsWith('lp-03')}

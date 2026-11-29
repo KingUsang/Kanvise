@@ -7,6 +7,8 @@ import { useOnline } from '@/lib/offline/use-online'
 import { fetchStudentLesson, fetchStudentLessons, studentLessonKeys, tutorFirst } from '@/lib/student-lessons'
 import { parseStudentLessonTab, StudentLessonsView, type StudentLessonsState } from './student-lessons-view'
 import { StudentLessonView, type StudentLessonState } from './student-lesson-view'
+import { StudentRecordingCard } from './student-recording-card'
+import { viewerZone } from '@/lib/lessons-format'
 import { useStudentDashboard } from './student-shell'
 
 /** SA-04 at /dashboard/student/lessons. Tab and page are in the URL (?tab=past&page=2). */
@@ -56,5 +58,14 @@ export function StudentLessonClient({ lessonId }: { lessonId: string }) {
     : query.data ? { kind: 'ready', lesson: query.data, refreshFailed: query.isError }
       : query.error instanceof ApiRequestError && query.error.status === 404 ? { kind: 'notFound' }
         : { kind: 'error' }
-  return <StudentLessonView state={state} onRetry={() => void query.refetch()} online={online} zone={zone} />
+  const lesson = query.data
+  return (
+    <StudentLessonView
+      state={state}
+      onRetry={() => void query.refetch()}
+      online={online}
+      zone={zone}
+      recording={lesson ? <StudentRecordingCard lessonId={lesson.id} title={lesson.topic?.title ?? lesson.title} courseName={lesson.course?.name ?? null} scheduledAt={lesson.scheduled_at} zone={zone ?? viewerZone()} /> : undefined}
+    />
+  )
 }

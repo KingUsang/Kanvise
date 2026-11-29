@@ -163,21 +163,104 @@ describe('This week (DB-04)', () => {
 })
 
 describe('links to unshipped screens stay hidden', () => {
-  it('renders none of the step 5 and 6 controls, and every link goes to a screen that exists', () => {
+  it('renders none of the step 6 to 8 controls or the device check, and every link goes to a screen that exists', () => {
     renderView(overview({
-      view: 'agency_admin', scope: 'all', today: [lesson({ status: 'starting-soon' })],
+      view: 'agency_admin', scope: 'all', live_count: 0, today: [lesson({ status: 'starting-soon' })],
       needs_attention: {
         students_not_joined: { count: 0, oldest_invited_at: null },
         tutors_not_joined: { count: 0, oldest_invited_at: null },
         lessons_not_started: { count: 1, latest: { id: 'l-9', title: 'Missed', course_name: 'Algebra 1 Small Group', scheduled_at: '2026-11-24T15:00:00Z' } },
       },
-    }))
-    for (const name of [/^Join/, /Live now/, /Links to send/, /Write summary/, /Lesson summaries to write/, /Summaries overdue/, /sample course/i]) {
+    }), { agencyName: 'Science Students Academy' })
+    for (const name of [/Write summary/, /Lesson summaries to write/, /Summaries overdue/, /Test classroom/, /Let .* know/, /Export/, /sample course/i]) {
       expect(screen.queryByText(name)).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     }
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '')
-    expect(hrefs.every((href) => /^\/dashboard\/(schedule|lessons|students|tutors)/.test(href))).toBe(true)
+    expect(hrefs.every((href) => /^\/(dashboard\/(schedule|lessons|students|tutors)|class\/)/.test(href))).toBe(true)
+  })
+})
+
+describe('Join on Today rows (DB-03)', () => {
+  const joinFor = (status: OverviewLesson['status']) => {
+    cleanup()
+    renderView(overview({ today: [lesson({ status })] }))
+    return screen.queryByRole('link', { name: 'Join classroom for Quadratics' })
+  }
+
+  it('shows Join on every lesson that has not ended, pointing at the classroom', () => {
+    for (const status of ['planned', 'starting-soon', 'live'] as const) expect(joinFor(status)).toHaveAttribute('href', '/class/l-1')
+  })
+
+  it('shows no Join once a lesson is over, cancelled or never held', () => {
+    for (const status of ['complete', 'not-held', 'cancelled'] as const) expect(joinFor(status)).toBeNull()
+  })
+
+  it('draws Planned quietly and Starting soon and Live in indigo', () => {
+    expect(joinFor('planned')?.className).toMatch(/bg-dashboard-surface /)
+    expect(joinFor('starting-soon')?.className).toMatch(/bg-dashboard-primary/)
+    expect(joinFor('live')?.className).toMatch(/bg-dashboard-primary/)
+  })
+
+  it('keeps the row link and the Join button apart, with a 44px Join', () => {
+    renderView(overview({ today: [lesson()] }))
+    expect(screen.getByRole('link', { name: 'Quadratics' })).toHaveAttribute('href', '/dashboard/lessons/l-1')
+    expect(screen.getByRole('link', { name: 'Join classroom for Quadratics' }).className).toMatch(/min-h-11/)
+  })
+
+  it('disables Join while offline and says why', () => {
+    renderView(overview({ today: [lesson()] }), { online: false })
+    const join = screen.getByRole('link', { name: 'Join classroom for Quadratics' })
+    expect(join).toHaveAttribute('aria-disabled', 'true')
+    expect(join).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByText("You're offline.")).toBeInTheDocument()
+    expect(fireEvent.click(join)).toBe(false)
+  })
+})
+
+describe('Live now (DB-08)', () => {
+  it('shows Live now beside Today for agency admins, with the count and a dot while lessons run', () => {
+    renderView(overview({ view: 'agency_admin', scope: 'all', live_count: 2 }))
+    const link = screen.getByRole('link', { name: /Live now \(2\)/ })
+    expect(link).toHaveAttribute('href', '/dashboard/lessons/live')
+    expect(link.querySelector('[class*="animate-dashboard-live-pulse"]')).not.toBeNull()
+  })
+
+  it('shows plain Live now when nothing runs, and nothing for tutors', () => {
+    renderView(overview({ view: 'agency_admin', scope: 'all', live_count: 0 }))
+    const link = screen.getByRole('link', { name: /Live now/ })
+    expect(link.textContent).toBe('Live now ›')
+    expect(link.querySelector('[class*="animate-dashboard-live-pulse"]')).toBeNull()
+    cleanup()
+    renderView(overview({ live_count: null }))
+    expect(screen.queryByRole('link', { name: /Live now/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Links to send (DB-05)', () => {
+  it('shows the row with the student and the lessons, going to the lesson page at its join links', () => {
+    renderView(overview({ links_to_send: { count: 2, lesson_id: 'l-7', students: [{ first_name: 'Alex', lessons: 2 }] } }))
+    const row = screen.getByRole('link', { name: /2 join links to send/ })
+    expect(row).toHaveAttribute('href', '/dashboard/lessons/l-7#join-links')
+    expect(row).toHaveTextContent("Alex has no email. Send Alex's links for this week's 2 lessons.")
+  })
+
+  it('says it plainly for one lesson and for several students, and never mentions another account', () => {
+    renderView(overview({ links_to_send: { count: 1, lesson_id: 'l-7', students: [{ first_name: 'Alex', lessons: 1 }] } }))
+    expect(screen.getByRole('link', { name: /1 join link to send/ })).toHaveTextContent("Alex has no email. Send Alex's link for this week's lesson.")
+    cleanup()
+    renderView(overview({ links_to_send: { count: 3, lesson_id: 'l-7', students: [{ first_name: 'Alex', lessons: 2 }, { first_name: 'Dana', lessons: 1 }] } }))
+    expect(screen.getByRole('link', { name: /3 join links to send/ })).toHaveTextContent("2 students have no email. Send their links for this week's lessons.")
+    expect(document.body.textContent).not.toMatch(/another account|uses Kanvise/i)
+  })
+
+  it('is hidden when there is nothing to send, and an agency tutor sees it without the other rows', () => {
+    renderView(overview({ links_to_send: null }))
+    expect(screen.queryByText(/join link/)).not.toBeInTheDocument()
+    cleanup()
+    renderView(overview({ needs_attention: null, links_to_send: { count: 1, lesson_id: 'l-7', students: [{ first_name: 'Alex', lessons: 1 }] } }))
+    expect(screen.getByRole('region', { name: 'Needs attention' })).toBeInTheDocument()
+    expect(screen.queryByText(/hasn't joined yet|not joined yet/)).not.toBeInTheDocument()
   })
 })
 

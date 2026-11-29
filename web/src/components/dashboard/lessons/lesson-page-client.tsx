@@ -15,8 +15,11 @@ import { withSearchParams } from '@/lib/use-url-state'
 import { CancelLessonDialog, movedToastText, RescheduleDialog, skippedText } from './lesson-dialogs'
 import { duplicateStart } from './lesson-wizard-model'
 import { NewLessonWizardContainer } from './new-lesson-wizard-container'
-import { LessonPageView, parseLessonTab, type LessonPageState, type LessonTabId } from './lesson-page-view'
+import { LessonSessionTab } from '@/components/dashboard/recordings/session-tab'
+import { useOnline } from '@/lib/offline/use-online'
+import { LessonPageView, parseLessonTab, showsJoinLinks, type LessonPageState, type LessonTabId } from './lesson-page-view'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from './lesson-people-dialogs'
+import { useLessonLinks } from './student-links'
 
 /** The lesson page at /dashboard/lessons/:id. The tab is in the URL (?tab=notes) so it can be shared. */
 export function LessonPageClient({ lessonId }: { lessonId: string }) {
@@ -47,6 +50,8 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
   const [duplicating, setDuplicating] = useState(false)
   const [editingStudents, setEditingStudents] = useState(false)
   const [changingTutor, setChangingTutor] = useState(false)
+  const online = useOnline()
+  const links = useLessonLinks(lessonId, Boolean(lesson && showsJoinLinks(lesson.status) && lesson.permissions.can_edit_students), online, () => setEditingStudents(true))
 
   // The course's plan topics, students and tutors, read once the lesson is here.
   const options = useQuery({
@@ -93,6 +98,8 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
         onTab={setTab}
         plan={options.data?.plan ?? null}
         viewerIsAdmin={viewerIsAdmin}
+        links={lesson?.permissions.can_edit_students ? links : undefined}
+        session={lesson && tab === 'session' ? <LessonSessionTab lessonId={lesson.id} title={lesson.title} courseName={lesson.course?.name ?? null} scheduledAt={lesson.scheduled_at} zone={lesson.timezone} /> : undefined}
         actions={{
           onReschedule: () => setRescheduling(true),
           onCancel: () => setCancelling(true),
