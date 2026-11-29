@@ -16,7 +16,7 @@
 --   Lesson notes are not stored here: they stay in lesson_notes, one record for the classroom, the lesson page and the summary.
 -- New functions (SECURITY DEFINER, search_path empty, service_role only):
 --   lesson_summary_audience, lesson_summary_propose, lesson_summary_ready, save_lesson_summary, complete_lesson_summary,
---   reopen_lesson_summary, mark_lesson_missed, save_objective_ticks
+--   reopen_lesson_summary, undo_close_lesson_without_summary, mark_lesson_missed, save_objective_ticks
 -- Replaced: lesson_hub_list (a lesson marked missed is shown as missed and counted on the Missed tab),
 --   erase_student_lesson_data (also removes the student's summary rows).
 --
@@ -31,6 +31,7 @@
 -- Rollback (deploy the previous API and web first). Export lesson_summaries and the child tables first if you need them
 -- (COPY ... TO), because the tables are dropped:
 --   DROP FUNCTION IF EXISTS public.save_objective_ticks(uuid, uuid, uuid, uuid[]);
+--   DROP FUNCTION IF EXISTS public.undo_close_lesson_without_summary(uuid, uuid, uuid);
 --   DROP FUNCTION IF EXISTS public.mark_lesson_missed(uuid, uuid, uuid, boolean);
 --   DROP FUNCTION IF EXISTS public.reopen_lesson_summary(uuid, uuid, uuid);
 --   DROP FUNCTION IF EXISTS public.complete_lesson_summary(uuid, uuid, uuid);
@@ -508,6 +509,35 @@ BEGIN
 END;
 $$;
 
+-- Undo on "Lesson closed." (08 SM-07), for 5 minutes after No summary needed: the lesson goes back to Awaiting summary.
+CREATE OR REPLACE FUNCTION public.undo_close_lesson_without_summary(p_school_id uuid, p_actor_id uuid, p_lesson_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_role text := public.lesson_actor_role(p_school_id, p_actor_id);
+  v_lesson public.live_classes%ROWTYPE;
+  v_recap public.live_class_recaps%ROWTYPE;
+BEGIN
+  IF v_role IS NULL THEN RAISE EXCEPTION 'NOT_ALLOWED'; END IF;
+  SELECT * INTO v_lesson FROM public.live_classes WHERE id = p_lesson_id AND school_id = p_school_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'LESSON_NOT_FOUND'; END IF;
+  IF v_role = 'tutor' AND v_lesson.tutor_id IS DISTINCT FROM p_actor_id THEN RAISE EXCEPTION 'NOT_ALLOWED'; END IF;
+  SELECT * INTO v_recap FROM public.live_class_recaps WHERE live_class_id = p_lesson_id FOR UPDATE;
+  IF NOT FOUND OR NOT v_recap.closed_without_summary THEN RAISE EXCEPTION 'NOT_COMPLETE'; END IF;
+  IF pg_catalog.now() > v_recap.published_at + interval '5 minutes' THEN RAISE EXCEPTION 'UNDO_EXPIRED'; END IF;
+  UPDATE public.live_class_recaps
+  SET closed_without_summary = false, closed_reason = NULL, closed_note = NULL, closed_by = NULL,
+      published_at = NULL, status = 'draft', updated_at = pg_catalog.now()
+  WHERE live_class_id = p_lesson_id;
+  INSERT INTO public.lesson_activity (school_id, lesson_id, event, actor_id, details)
+  VALUES (p_school_id, p_lesson_id, 'summary_reopened', p_actor_id, pg_catalog.jsonb_build_object('closed', true));
+  RETURN pg_catalog.jsonb_build_object('reopened', true);
+END;
+$$;
+
 -- The objectives ticked in the classroom (07 CR-03), saved as the whole list. Only objectives of the lesson's
 -- linked topic count, so a stray id is ignored.
 CREATE OR REPLACE FUNCTION public.save_objective_ticks(p_school_id uuid, p_actor_id uuid, p_lesson_id uuid, p_objective_ids uuid[])
@@ -710,6 +740,7 @@ REVOKE ALL ON FUNCTION public.lesson_summary_ready(uuid) FROM PUBLIC, anon, auth
 REVOKE ALL ON FUNCTION public.save_lesson_summary(uuid, uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.complete_lesson_summary(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.reopen_lesson_summary(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.undo_close_lesson_without_summary(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.mark_lesson_missed(uuid, uuid, uuid, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.save_objective_ticks(uuid, uuid, uuid, uuid[]) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.lesson_hub_list(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, integer, integer) FROM PUBLIC, anon, authenticated;
@@ -720,6 +751,7 @@ GRANT EXECUTE ON FUNCTION public.lesson_summary_ready(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.save_lesson_summary(uuid, uuid, uuid, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.complete_lesson_summary(uuid, uuid, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.reopen_lesson_summary(uuid, uuid, uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.undo_close_lesson_without_summary(uuid, uuid, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mark_lesson_missed(uuid, uuid, uuid, boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.save_objective_ticks(uuid, uuid, uuid, uuid[]) TO service_role;
 GRANT EXECUTE ON FUNCTION public.lesson_hub_list(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, integer, integer) TO service_role;

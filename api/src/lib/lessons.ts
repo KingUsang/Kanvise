@@ -51,6 +51,8 @@ export type LessonContext = {
   students: Map<string, PersonCard[]>
   topics: Map<string, { id: string; title: string }>
   recapped: Set<string>
+  /** Lessons the tutor marked missed because nobody came (08 SM-06). */
+  missed: Set<string>
 }
 
 /** The account's zone: its saved zone when valid, else Lagos. */
@@ -112,17 +114,20 @@ export async function loadLessonContext(accountId: string, rows: LessonRow[], op
       return out
     })(),
     (async () => {
-      const out = new Set<string>()
+      const out = { recapped: new Set<string>(), missed: new Set<string>() }
       const ended = rows.filter((row) => row.status === 'completed' || row.status === 'interrupted').map((row) => row.id)
       for (const part of chunks(ended)) {
-        for (const row of (rethrow(await db.from('live_class_recaps').select('live_class_id')
-          .eq('school_id', accountId).not('published_at', 'is', null).in('live_class_id', part)) as Array<{ live_class_id: string }> | null) || []) out.add(row.live_class_id)
+        for (const row of (rethrow(await db.from('live_class_recaps').select('live_class_id, published_at, missed_at')
+          .eq('school_id', accountId).in('live_class_id', part)) as Array<{ live_class_id: string; published_at: string | null; missed_at: string | null }> | null) || []) {
+          if (row.published_at) out.recapped.add(row.live_class_id)
+          if (row.missed_at) out.missed.add(row.live_class_id)
+        }
       }
       return out
     })(),
     options.students === false ? Promise.resolve(new Map<string, PersonCard[]>()) : loadLessonStudents(accountId, rows),
   ])
-  return { now: new Date(), opens, zone, courses, tutors, students, topics, recapped }
+  return { now: new Date(), opens, zone, courses, tutors, students, topics, recapped: recapped.recapped, missed: recapped.missed }
 }
 
 export type LessonOut = {
@@ -145,7 +150,7 @@ export type LessonOut = {
 
 /** One lesson as the staff pages read it. At most `studentItems` student names, the rest only counted. */
 export function shapeLesson(row: LessonRow, context: LessonContext, studentItems = 3): LessonOut {
-  const derived = lessonStatusOf(row, context.now, context.opens, context.recapped.has(row.id))
+  const derived = lessonStatusOf(row, context.now, context.opens, context.recapped.has(row.id), context.missed.has(row.id))
   const course = row.course_id ? context.courses.get(row.course_id) : undefined
   const tutor = context.tutors.get(row.tutor_id)
   const students = context.students.get(row.id) || []
@@ -188,6 +193,13 @@ const LESSON_FAILURES: Record<string, { status: number; error: string; field?: s
   NOT_IN_FUTURE: { status: 400, error: 'Choose a time in the future.', field: 'starts_at_local' },
   UNDO_EXPIRED: { status: 409, error: 'It is too late to undo this.' },
   SLOT_TAKEN: { status: 409, error: 'That time is already taken by another lesson of this tutor. Choose a different time.', field: 'starts_at_local' },
+  SUMMARY_NOT_AVAILABLE: { status: 409, error: 'This lesson cannot have a summary written now.' },
+  SUMMARY_INCOMPLETE: { status: 400, error: 'Add what you covered and at least one comment before completing.' },
+  SUMMARY_TOO_LONG: { status: 400, error: 'Keep each section under 5,000 characters.' },
+  TOPIC_NOT_FOUND: { status: 400, error: 'That topic is not in this course plan.', field: 'topic_ids' },
+  STUDENT_NOT_ON_LESSON: { status: 400, error: 'That student is not on this lesson.', field: 'students' },
+  NOT_COMPLETE: { status: 409, error: 'This summary is not complete.' },
+  NOBODY_CAME_REQUIRED: { status: 409, error: 'Somebody joined this lesson, so it cannot be marked missed.' },
   NOTES_TOO_LONG: { status: 400, error: 'Keep the note under 20,000 characters.', field: 'body' },
 }
 

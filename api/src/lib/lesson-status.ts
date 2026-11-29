@@ -7,7 +7,7 @@
  *
  * `starting_soon` is a flag on Planned, so the Upcoming tab matches the spec
  * (Planned, Starting soon and Live) and the chip can say Starting soon.
- * Missed is never produced here: nothing can set it before step 6.
+ * Missed comes from a lesson the tutor marked missed when nobody came (08 SM-06).
  */
 
 export const LESSON_STATUSES = ['planned', 'live', 'not_held', 'awaiting_summary', 'missed', 'complete', 'cancelled'] as const
@@ -26,6 +26,7 @@ export function lessonStatusOf(
   now: Date,
   opensMinutes: number = DEFAULT_CLASSROOM_OPENS_MINUTES,
   hasPublishedRecap = false,
+  markedMissed = false,
 ): { status: LessonStatus; starting_soon: boolean } {
   switch (lesson.status) {
     case 'cancelled':
@@ -37,6 +38,7 @@ export function lessonStatusOf(
       return { status: 'live', starting_soon: false }
     case 'completed':
     case 'interrupted':
+      if (markedMissed) return { status: 'missed', starting_soon: false }
       return { status: hasPublishedRecap ? 'complete' : 'awaiting_summary', starting_soon: false }
   }
   const start = new Date(lesson.scheduled_at).getTime()

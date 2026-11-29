@@ -31,6 +31,7 @@ import {
   type LessonRow,
 } from '../lib/lessons'
 import { lessonEndsAt } from '../lib/lesson-status'
+import { loadStaffSummary } from '../lib/lesson-summary'
 import { isValidTimezone, localDateString, localDayRange, resolveReportingTimezone } from '../lib/reporting-period'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
@@ -866,5 +867,100 @@ lessonHubRouter.put('/:id/notes', staff, async (c) => {
     return c.json({ data: { updated_at: data } })
   } catch (error) {
     return failed(c, error, 'save the note')
+  }
+})
+
+// ---------------------------------------------------------------------------
+// Lesson summary (08 SM-01 to SM-06)
+// ---------------------------------------------------------------------------
+
+const summaryBodySchema = z.object({
+  went_well: z.string().max(5000),
+  work_on: z.string().max(5000),
+  per_student: z.boolean().default(false),
+  no_homework: z.boolean().default(false),
+  topic_ids: z.array(uuid).max(100).default([]),
+  extra_covered: z.array(z.string().max(200)).max(20).default([]),
+  marks: z.array(z.object({ topic_id: uuid, student_id: uuid, mark: z.enum(['got_it', 'needs_more_work']) }).strict()).max(2000).default([]),
+  students: z.array(z.object({
+    student_id: uuid,
+    went_well: z.string().max(5000).nullable().optional(),
+    work_on: z.string().max(5000).nullable().optional(),
+    include_anyway: z.boolean().optional(),
+  }).strict()).max(200).default([]),
+}).strict()
+
+async function summaryOf(c: any, lesson: LessonRow) {
+  return loadStaffSummary({ id: lesson.id, school_id: lesson.school_id, course_id: lesson.course_id, tutor_id: lesson.tutor_id, status: lesson.status, students_managed: lesson.students_managed, plan_topic_id: lesson.plan_topic_id, title: lesson.title })
+}
+
+// GET /lesson-hub/:id/summary: the editor and the Summary tab read this one answer. Staff only; it carries the lesson notes.
+lessonHubRouter.get('/:id/summary', staff, async (c) => {
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    return c.json({ data: await summaryOf(c, found.lesson) })
+  } catch (error) {
+    return failed(c, error, 'load the summary')
+  }
+})
+
+// PUT /lesson-hub/:id/summary: autosave of the whole editor, and an edit after Complete.
+lessonHubRouter.put('/:id/summary', staff, async (c) => {
+  const parsed = summaryBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return invalid(c, 'summary', 'Check the summary and try again. Each section can be 5,000 characters.')
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { data, error } = await db.rpc('save_lesson_summary', {
+      p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id, p_body: parsed.data,
+    })
+    if (error) return answer(c, error, 'save the summary')
+    return c.json({ data })
+  } catch (error) {
+    return failed(c, error, 'save the summary')
+  }
+})
+
+// POST /lesson-hub/:id/summary/complete: Complete. The Review changes proposals are made in the same step.
+lessonHubRouter.post('/:id/summary/complete', staff, async (c) => {
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { data, error } = await db.rpc('complete_lesson_summary', { p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id })
+    if (error) return answer(c, error, 'complete the summary')
+    return c.json({ data })
+  } catch (error) {
+    return failed(c, error, 'complete the summary')
+  }
+})
+
+// POST /lesson-hub/:id/summary/reopen: Undo on "Lesson complete" (within 5 minutes). Withdraws and sets back its course plan changes.
+lessonHubRouter.post('/:id/summary/reopen', staff, async (c) => {
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { data, error } = await db.rpc('reopen_lesson_summary', { p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id })
+    if (error) return answer(c, error, 'reopen the lesson')
+    return c.json({ data })
+  } catch (error) {
+    return failed(c, error, 'reopen the lesson')
+  }
+})
+
+const missedBodySchema = z.object({ let_know: z.boolean().default(false) }).strict()
+
+// POST /lesson-hub/:id/missed: Mark as missed (SM-06), only when nobody joined.
+lessonHubRouter.post('/:id/missed', staff, async (c) => {
+  const parsed = missedBodySchema.safeParse(await c.req.json().catch(() => ({})))
+  if (!parsed.success) return invalid(c, 'let_know', 'Choose whether to let the student know.')
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { data, error } = await db.rpc('mark_lesson_missed', { p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id, p_let_know: parsed.data.let_know })
+    if (error) return answer(c, error, 'mark the lesson as missed')
+    return c.json({ data })
+  } catch (error) {
+    return failed(c, error, 'mark the lesson as missed')
   }
 })
