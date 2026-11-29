@@ -90,6 +90,8 @@ export const fetchLiveLessons = () => staffCall<{ items: LiveLesson[]; updated_a
 export const fetchClassroomAttendance = (id: string) => staffCall<LessonAttendance>(`/${enc(id)}/attendance`, "We couldn't load who is here.")
 export const fetchLastLesson = (id: string) => staffCall<LastLesson>(`/${enc(id)}/last-lesson`, "We couldn't load the last lesson.")
 export const chooseAdminMode = (id: string, mode: 'lead' | 'watch') => staffCall<{ mode: 'lead' | 'watch' }>(`/${enc(id)}/admin-mode`, "We couldn't save your choice.", json('POST', { mode }))
+/** CR-10: a private room for the person alone. No lesson, attendance or recording exists for it. */
+export const openTestClassroom = () => staffCall<RoomToken>('/test-room', "We couldn't open the test classroom.", json('POST'))
 export const startLesson = (id: string) => staffCall<{ started_at: string; first_start: boolean; recording: unknown }>(`/${enc(id)}/start`, "We couldn't start the lesson.", json('POST'))
 export const remindStudent = (id: string, studentId: string) => staffCall<{ reminded_at: string }>(`/${enc(id)}/remind/${enc(studentId)}`, "We couldn't send the reminder.", json('POST'))
 export const endLesson = (id: string) => staffCall<{ ending: boolean }>(`/${enc(id)}/end`, "We couldn't end the lesson.", json('POST'))
