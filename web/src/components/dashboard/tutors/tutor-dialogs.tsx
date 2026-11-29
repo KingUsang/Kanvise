@@ -31,8 +31,8 @@ export function emptyPerson(timezone = ''): AddPersonValues {
 }
 
 /** Invite line under the email field (TM-03, TM-08). */
-export function inviteLine(firstName: string) {
-  return `We'll email ${firstName.trim() || 'them'} an invite to set a password and sign in. If they already use Kanvise, they'll sign in with their existing password instead.`
+export function inviteLine(firstName: string, agencyName = '') {
+  return `We'll email ${firstName.trim() || 'them'} an invite to join ${agencyName.trim() || 'your agency'}.`
 }
 
 /** "Lagos (WAT) · 4:02 PM" style hint for the timezone field (CFG-P style). */
@@ -40,12 +40,13 @@ export function timezoneHint(timezone: string) {
   return timezone ? localTimeIn(timezone) ?? undefined : undefined
 }
 
-export function NameAndEmailFields({ values, errors, onChange, emailLocked, autoFocus }: {
+export function NameAndEmailFields({ values, errors, onChange, emailLocked, autoFocus, agencyName }: {
   values: Pick<AddPersonValues, 'first_name' | 'last_name' | 'email'>
   errors: PersonErrors
   onChange: (patch: Partial<AddPersonValues>) => void
   emailLocked?: string
   autoFocus?: boolean
+  agencyName?: string
 }) {
   return (
     <>
@@ -57,7 +58,7 @@ export function NameAndEmailFields({ values, errors, onChange, emailLocked, auto
           <input className={fieldControlClassName} autoComplete="off" value={values.last_name} onChange={(event) => onChange({ last_name: event.target.value })} />
         </Field>
       </div>
-      <Field label="Email" error={errors.email} hint={emailLocked ?? inviteLine(values.first_name)}>
+      <Field label="Email" error={errors.email} hint={emailLocked ?? inviteLine(values.first_name, agencyName)}>
         <input
           type="email"
           className={fieldControlClassName}
@@ -160,7 +161,7 @@ function AddTutorForm({ open, courses, defaultTimezone, agencyName, onClose, onA
             {existing ? <> <button type="button" className="font-semibold underline" onClick={() => onOpenPerson(existing)}>Open their page</button></> : null}
           </Alert>
         ) : null}
-        <NameAndEmailFields values={values} errors={errors} onChange={(patch) => setValues((current) => ({ ...current, ...patch }))} autoFocus />
+        <NameAndEmailFields values={values} errors={errors} onChange={(patch) => setValues((current) => ({ ...current, ...patch }))} autoFocus agencyName={agencyName} />
         <Field label="Timezone" hint={timezoneHint(values.timezone)}>
           <TimezoneInput value={values.timezone} onChange={(timezone) => setValues((current) => ({ ...current, timezone }))} />
         </Field>

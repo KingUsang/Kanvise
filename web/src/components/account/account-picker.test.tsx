@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AccountPicker } from './account-picker'
-import { clearActiveAccountId, getActiveAccountId } from '@/lib/account-preference'
+import { clearActiveAccountId, getActiveAccountApp, getActiveAccountId } from '@/lib/account-preference'
 
 const mocks = vi.hoisted(() => ({ authenticatedApiFetch: vi.fn(), assign: vi.fn() }))
 
@@ -52,5 +52,20 @@ describe('AccountPicker', () => {
 
     await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('/dashboard/payments'))
     expect(getActiveAccountId()).toBe(first.school_id)
+  })
+
+  it('opens the student app for a student account and the staff app for a tutor one, and says the role in words', async () => {
+    const student = { ...second, role: 'learner' }
+    mocks.authenticatedApiFetch
+      .mockImplementationOnce(() => json({ data: [first, student] }))
+      .mockImplementationOnce(() => json({ data: { school_id: student.school_id } }))
+    renderPicker()
+
+    expect(await screen.findByText('Tutor')).toBeInTheDocument()
+    expect(screen.getByText('Student')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /South Centre/ }))
+
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('/dashboard/student'))
+    expect(getActiveAccountApp()).toBe('student')
   })
 })

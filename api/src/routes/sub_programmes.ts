@@ -1,12 +1,17 @@
 import { Hono } from 'hono'
 import { supabase } from '../lib/supabase'
-import { jwtVerificationMiddleware, profileResolutionMiddleware, tenantMiddleware, requireRole } from '../middleware/auth'
+import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireRole } from '../middleware/auth'
+import { accountUserProjection } from '../middleware/account-projection'
 
 export const subProgrammesRouter = new Hono<{ Variables: { user: any; jwt_payload?: any } }>()
 
+// Tenant and role come from the active membership of the account named by the
+// request, not from the profile's home account. (The mounted router for
+// /sub-programmes is routes/sub-programmes.ts; this older one is kept in line.)
 subProgrammesRouter.use('*', jwtVerificationMiddleware)
 subProgrammesRouter.use('*', profileResolutionMiddleware)
-subProgrammesRouter.use('*', tenantMiddleware)
+subProgrammesRouter.use('*', accountContextMiddleware)
+subProgrammesRouter.use('*', accountUserProjection)
 
 // ---------------------------------------------------------------------------
 // 1. PATCH /:id - Update Sub-Programme (Admin Only)

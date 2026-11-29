@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { Download, FileUp, Pencil } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
@@ -15,6 +15,25 @@ import {
 } from '@/lib/student-import'
 import { checkImport, importBatch, type ImportCheck } from '@/lib/students-api'
 import { ApiRequestError } from '@/lib/api-request'
+
+const PHONE_QUERY = '(max-width: 639px)'
+
+/**
+ * True below the sm breakpoint. False on the server and where matchMedia is
+ * missing, so the table is the default and phones switch to cards.
+ */
+function useIsPhone() {
+  return useSyncExternalStore(
+    (notify) => {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => undefined
+      const query = window.matchMedia(PHONE_QUERY)
+      query.addEventListener('change', notify)
+      return () => query.removeEventListener('change', notify)
+    },
+    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  )
+}
 
 const BATCH_SIZE = 50
 const PREVIEW_ROWS = 20
@@ -42,6 +61,7 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
   /** Design preview only: start on a later step with a sample list. */
   initialStep?: { step: Step; table: ImportTable; mapping: ImportColumn[]; check?: ImportCheck; result?: { added: number; skipped: Array<{ row: number; reason: string }> } }
 }) {
+  const phone = useIsPhone()
   const [step, setStep] = useState<Step>(initialStep?.step ?? { kind: 'upload' })
   const [table, setTable] = useState<ImportTable | null>(initialStep?.table ?? null)
   const [mapping, setMapping] = useState<ImportColumn[]>(initialStep?.mapping ?? [])
@@ -199,6 +219,39 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
     return (
       <div className="space-y-4">
         <p role="status" className="text-sm font-semibold text-dashboard-foreground">{check.ready} ready · {check.need_fixing} need fixing · {check.already_added} already added.</p>
+        {phone ? (
+          <ul aria-label={`First ${PREVIEW_ROWS} rows of your list`} className="space-y-3">
+            {preview.map((row, index) => {
+              const entry = check.rows[index]
+              return (
+                <li key={index} className="rounded-dashboard-panel border border-dashboard-outline p-3">
+                  {fixing === index ? (
+                    <FixRow row={row} onCancel={() => setFixing(null)} onSave={(fixed) => { const next = rows.map((item, position) => (position === index ? fixed : item)); setRows(next); setFixing(null); void runCheck(next) }} />
+                  ) : (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs text-dashboard-muted">Row {index + 2}</p>
+                          <p className="break-words text-sm font-semibold text-dashboard-foreground">{`${row.first_name} ${row.last_name}`.trim() || <span className="text-dashboard-muted">(blank)</span>}</p>
+                          <p className="break-all text-dashboard-small text-dashboard-muted">{row.email || 'No email'}</p>
+                        </div>
+                        <span className="shrink-0">
+                          {entry?.problems.length ? <Badge tone="danger">Needs fixing</Badge> : entry?.duplicate ? <Badge>Already a student</Badge> : entry ? <Badge tone="success">Ready</Badge> : null}
+                        </span>
+                      </div>
+                      {entry?.problems.length ? (
+                        <>
+                          <ul className="mt-2 space-y-1 text-dashboard-small text-dashboard-danger">{entry.problems.map((message) => <li key={message}>{message}</li>)}</ul>
+                          <button type="button" onClick={() => setFixing(index)} className="mt-2 inline-flex min-h-11 min-w-11 items-center gap-1 font-semibold text-dashboard-primary underline underline-offset-2"><Pencil aria-hidden="true" className="size-3.5" />Fix row{' '}<span className="sr-only">{index + 2}</span></button>
+                        </>
+                      ) : null}
+                    </>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
         <div className="overflow-x-auto rounded-dashboard-panel border border-dashboard-outline">
           <table className="w-full min-w-[32rem] border-collapse text-left text-dashboard-small">
             <caption className="sr-only">First {PREVIEW_ROWS} rows of your list</caption>
@@ -232,6 +285,7 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
             </tbody>
           </table>
         </div>
+        )}
         {rows.length > PREVIEW_ROWS ? <p className="text-xs text-dashboard-muted">Showing the first {PREVIEW_ROWS} of {rows.length} rows. Every row is checked.</p> : null}
         {hasProblems ? (
           <label className="flex items-center gap-3 text-sm text-dashboard-foreground">

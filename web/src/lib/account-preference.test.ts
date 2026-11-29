@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   accountContextHeaders,
   clearActiveAccountId,
+  getActiveAccountApp,
+  readAccountAppCookie,
   getActiveAccountId,
   readAccountCookie,
   setActiveAccountId,
@@ -94,5 +96,43 @@ describe('active account preference', () => {
 
     expect(listener).toHaveBeenCalledOnce()
     unsubscribe()
+  })
+
+  describe('app hint (kanvise_account_app)', () => {
+    it('is written from the membership role: student for learner, staff for admin and tutor', () => {
+      setActiveAccountId(accountOne, 'learner')
+      expect(getActiveAccountApp()).toBe('student')
+      setActiveAccountId(accountTwo, 'tutor')
+      expect(getActiveAccountApp()).toBe('staff')
+      setActiveAccountId(accountOne, 'admin')
+      expect(getActiveAccountApp()).toBe('staff')
+    })
+
+    it('is a first-party Lax cookie like the account cookie', () => {
+      const writes = captureCookieWrites()
+      setActiveAccountId(accountOne, 'learner')
+      expect(writes[1]).toMatch(/^kanvise_account_app=student; Path=\/; Max-Age=15552000; SameSite=Lax$/)
+    })
+
+    it('is removed when an account is selected without a role, so it cannot describe another account', () => {
+      setActiveAccountId(accountOne, 'learner')
+      setActiveAccountId(accountTwo)
+      expect(getActiveAccountApp()).toBeNull()
+      expect(getActiveAccountId()).toBe(accountTwo)
+    })
+
+    it('is cleared with the selected account', () => {
+      setActiveAccountId(accountOne, 'learner')
+      clearActiveAccountId()
+      expect(getActiveAccountApp()).toBeNull()
+      expect(document.cookie).not.toContain('kanvise_account_app')
+    })
+
+    it('reads only student or staff from a cookie header', () => {
+      expect(readAccountAppCookie('a=b; kanvise_account_app=student')).toBe('student')
+      expect(readAccountAppCookie('kanvise_account_app=staff')).toBe('staff')
+      expect(readAccountAppCookie('kanvise_account_app=admin')).toBeNull()
+      expect(readAccountAppCookie(null)).toBeNull()
+    })
   })
 })

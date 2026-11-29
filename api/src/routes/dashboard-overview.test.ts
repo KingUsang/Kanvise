@@ -12,14 +12,18 @@ vi.mock('../lib/supabase', () => ({
   supabase: {
     from: (table: string) => {
       const builder: any = {}
+      const calls: Array<{ op: string; args: any[] }> = []
+      // A table can be a function of the filters this one query applied.
+      const answer = () => (typeof mocks.tables[table] === 'function' ? mocks.tables[table](calls) : mocks.tables[table])
       for (const op of ['select', 'eq', 'neq', 'gte', 'lte', 'gt', 'in', 'order', 'limit']) {
         builder[op] = vi.fn((...args: any[]) => {
           mocks.filters.push({ table, op, args })
+          calls.push({ op, args })
           return builder
         })
       }
-      builder.maybeSingle = async () => mocks.tables[table]
-      builder.then = (resolve: (value: any) => void) => Promise.resolve(mocks.tables[table]).then(resolve)
+      builder.maybeSingle = async () => answer()
+      builder.then = (resolve: (value: any) => void) => Promise.resolve(answer()).then(resolve)
       return builder
     },
     rpc: vi.fn(),
@@ -167,6 +171,89 @@ describe('GET /dashboard/overview', () => {
       expect(body.needs_attention.students_not_joined.count).toBe(2)
       expect(Date.parse(body.needs_attention.students_not_joined.oldest_invited_at)).toBeCloseTo(Date.parse(daysAgo(3)), -4)
       expect(mocks.filters.some((f) => f.table === 'user_profiles' && f.op === 'eq' && f.args[0] === 'school_id' && f.args[1] === 'account-1')).toBe(true)
+    })
+
+    describe('people who must accept an invitation from this account first', () => {
+      // Sam was added here with no sign-in. Wendy and Winnie already use Kanvise elsewhere, so they are not
+      // profiles of this account: only the invitation says they are waiting here.
+      const NEW = 's-new'
+      const WENDY = 'w-1'
+      const WINNIE = 'w-2'
+      const sent = (id: string, days: number, metadata: Record<string, unknown> = {}) => ({
+        student_profile_id: id, email: `${id}@example.com`, status: 'pending', created_at: daysAgo(days), metadata,
+      })
+      const held = (id: string) => sent(id, 1, { not_sent: true })
+      const profiles = (home: string[], joined: string[]) => (calls: Array<{ op: string; args: any[] }>) => {
+        const wantsJoined = calls.some((call) => call.op === 'eq' && call.args[0] === 'onboarding_status' && call.args[1] === 'active')
+        if (wantsJoined) return { data: joined.map((id) => ({ id })), error: null }
+        const homeOnly = calls.some((call) => call.op === 'eq' && call.args[0] === 'school_id')
+        return { data: homeOnly ? home.map((id) => waiting(id)) : [], error: null }
+      }
+      const members = (ids: string[], owner = 'tutor-1') => (calls: Array<{ op: string; args: any[] }>) =>
+        calls.some((call) => call.op === 'in') ? { data: ids.map((person_id) => ({ person_id })), error: null } : { data: { person_id: owner }, error: null }
+      const students = async () => (await (await get('?mine=1')).json()).data.needs_attention.students_not_joined
+
+      beforeEach(() => setup({ role: 'admin', accountType: 'independent', teaches: true }))
+
+      it('counts them with the students added here and dates the oldest invitation that was sent', async () => {
+        mocks.tables.user_profiles = profiles([NEW], [WENDY, WINNIE])
+        mocks.tables.account_memberships = members([])
+        mocks.tables.account_invitations = { data: [sent(NEW, 2), sent(WENDY, 6), held(WINNIE)], error: null }
+        const result = await students()
+        expect(result.count).toBe(3)
+        expect(Date.parse(result.oldest_invited_at)).toBeCloseTo(Date.parse(daysAgo(6)), -4)
+      })
+
+      it('answers the same for a person who must accept as for a student added here, with and without a sent invitation', async () => {
+        // Sent: one new person, or one person who must accept (the same moment for both).
+        const when = daysAgo(4)
+        mocks.tables.user_profiles = profiles([NEW], [])
+        mocks.tables.account_memberships = members([])
+        mocks.tables.account_invitations = { data: [{ ...sent(NEW, 4), created_at: when }], error: null }
+        const newSent = await students()
+        mocks.tables.user_profiles = profiles([], [WENDY])
+        mocks.tables.account_invitations = { data: [{ ...sent(WENDY, 4), created_at: when }], error: null }
+        const mustAcceptSent = await students()
+        expect(newSent.count).toBe(1)
+        expect(mustAcceptSent).toEqual({ count: newSent.count, oldest_invited_at: newSent.oldest_invited_at })
+        // Never sent (invitations off): a new person has no record, a person who must accept has a held one.
+        mocks.tables.user_profiles = profiles([NEW], [])
+        mocks.tables.account_invitations = { data: [], error: null }
+        const newHeld = await students()
+        mocks.tables.user_profiles = profiles([], [WENDY])
+        mocks.tables.account_invitations = { data: [held(WENDY)], error: null }
+        const mustAcceptHeld = await students()
+        expect(newHeld).toEqual({ count: 1, oldest_invited_at: null })
+        expect(mustAcceptHeld).toEqual(newHeld)
+      })
+
+      it('does not count a person twice, or someone who is already a student here', async () => {
+        // Wendy has a record and is also a profile of this account that has not joined: one person.
+        mocks.tables.user_profiles = profiles([WENDY], [WENDY, WINNIE])
+        mocks.tables.account_memberships = members([WINNIE])
+        mocks.tables.account_invitations = { data: [sent(WENDY, 3), sent(WINNIE, 5)], error: null }
+        const result = await students()
+        expect(result.count).toBe(1)
+        expect(Date.parse(result.oldest_invited_at)).toBeCloseTo(Date.parse(daysAgo(3)), -4)
+      })
+
+      it('leaves out a person whose invitation was withdrawn or who has not joined Kanvise', async () => {
+        mocks.tables.user_profiles = profiles([], [])
+        mocks.tables.account_memberships = members([])
+        mocks.tables.account_invitations = { data: [sent(WENDY, 3)], error: null }
+        expect(await students()).toEqual({ count: 0, oldest_invited_at: null })
+        // Only pending and expired invitations of this account are read.
+        expect(mocks.filters.some((f) => f.table === 'account_invitations' && f.op === 'in' && f.args[0] === 'status' && f.args[1].join() === 'pending,expired')).toBe(true)
+        expect(mocks.filters.some((f) => f.table === 'account_invitations' && f.op === 'eq' && f.args[0] === 'school_id' && f.args[1] === 'account-1')).toBe(true)
+      })
+
+      it('fails the dashboard load when the waiting people cannot be read', async () => {
+        mocks.tables.user_profiles = profiles([], [WENDY])
+        mocks.tables.account_memberships = () => { throw new Error('database down') }
+        mocks.tables.account_invitations = { data: [sent(WENDY, 3)], error: null }
+        const response = await get('?mine=1')
+        expect(response.status).toBe(500)
+      })
     })
 
     it('shows an agency admin the row at zero, quietly', async () => {

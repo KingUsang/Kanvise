@@ -42,7 +42,8 @@ describe('Add tutor (TM-03)', () => {
   it('names the person in the invite line', () => {
     renderAdd()
     fireEvent.change(screen.getByLabelText('First name (optional)'), { target: { value: 'Michael' } })
-    expect(screen.getByText("We'll email Michael an invite to set a password and sign in. If they already use Kanvise, they'll sign in with their existing password instead.")).toBeInTheDocument()
+    expect(screen.getByText("We'll email Michael an invite to join Science Students Academy.")).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/already use|existing password/i)
   })
 
   it('keeps the typed values and shows the spec errors', () => {

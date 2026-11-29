@@ -90,9 +90,9 @@ A dialog, as Bobbin's:
   paying client" is dropped: Kanvise has no clients.)
 - **First name (optional)** and **Last name** side by side.
 - **Email**, placeholder **tutor@example.com**. Line under it, Bobbin's
-  wording in Kanvise terms: **We'll email Michael an invite to set a password
-  and sign in. If they already use Kanvise, they'll sign in with their existing
-  password instead.**
+  wording in Kanvise terms: **We'll email Michael an invite to join Science
+  Students Academy.** The line is the same for everyone: nothing on this dialog
+  depends on who the person is elsewhere.
 - **Timezone**, searchable, starting at the account's timezone (12 CFG-A),
   shown as **Lagos (WAT) · 4:02 PM** (12 CFG-P style).
 - **Courses (optional):** a multi-select of the agency's courses with
@@ -240,8 +240,8 @@ Checked against `08-team/screenshots/add-team-member--dialog.png` and
 - Title **Add team member** · "Team members can manage everything in Science
   Students Academy, including every course, lesson and student."
 - **First name (optional)**, **Last name**, **Email** with the line: **We'll
-  email Ada an invite to set a password and sign in. If they already use
-  Kanvise, they'll sign in with their existing password instead.**
+  email Ada an invite to join Science Students Academy.** The line and the
+  answer after adding are the same for every address.
 - **Cancel** · **Add team member**.
 - After: the row appears at the top with **Invite not accepted**, and the
   toast **Team member added and invited. They'll get access once they
@@ -310,8 +310,9 @@ adds the teaching capability, with no email.
   you to teach on Kanvise.** with **Accept invitation**. Accepting sets a
   password and goes to the invited tutor's welcome (02 ONB-10), or signs in an
   existing Kanvise user and adds the agency to their account switcher.
-- A person who already uses Kanvise sees the agency's name and the role, with
-  **Accept** and **Decline** after signing in. A new person sets a password and
+- A person who has to sign in to answer sees the agency's name and the role,
+  with **Accept** and **Decline** after signing in. The page never says why a
+  sign-in is needed and never offers to start a new account. A new person sets a password and
   is accepted by doing so, and can still use the **Decline** link on the page.
   **Decline** is final for that link: the admin sees an amber **Invite
   declined** chip on the row, with **Invite again** and **Remove**.

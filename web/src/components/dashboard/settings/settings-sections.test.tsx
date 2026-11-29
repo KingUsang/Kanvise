@@ -256,12 +256,13 @@ describe('Data and privacy (CFG-D, STU-11)', () => {
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith('Casey Davis'))
   })
 
-  it('says so and keeps Delete data off when the student belongs to another account', async () => {
-    render(<DataSection api={api({ preview: vi.fn().mockResolvedValue({ student: { id: 's-1', name: 'Casey Davis' }, counts: { notes: 4 }, blocked: 'other_accounts' }) })} />)
+  it('says so, without saying why, and keeps Delete data off when the data cannot be deleted from here', async () => {
+    render(<DataSection api={api({ preview: vi.fn().mockResolvedValue({ student: { id: 's-1', name: 'Casey Davis' }, counts: { notes: 4 }, blocked: 'not_deletable' }) })} />)
     const row = await pickStudent('row-delete-student')
     fireEvent.click(within(row).getByRole('button', { name: 'Delete data…' }))
     const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByText(/Casey is also a student in another account/)).toBeInTheDocument()
+    expect(await within(dialog).findByText(/Casey's data can't be deleted from here/)).toBeInTheDocument()
+    expect(dialog.textContent).not.toMatch(/another account|already use/i)
     fireEvent.change(within(dialog).getByLabelText('Type Casey Davis to confirm'), { target: { value: 'Casey Davis' } })
     expect(within(dialog).getByRole('button', { name: 'Delete data' })).toBeDisabled()
   })

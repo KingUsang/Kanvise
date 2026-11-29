@@ -54,21 +54,31 @@ export type UnjoinedStudents = {
  * only those with an email count. `invitations` holds every invitation row
  * for those students, newest first or not: the latest per student counts, and
  * the oldest of those latest dates is the one shown ("Invited 3 days ago").
+ *
+ * `waiting` is the people who already have a Kanvise sign-in and have to
+ * accept this account's invitation before they are students here. The Students
+ * list shows them as Invited, so they count the same as a student who was
+ * added here. `invited_at` is the date of the invitation that was sent, or
+ * null for a held record that was never emailed, like a student added with
+ * invitations off.
  */
 export function summariseUnjoinedStudents(
   students: Array<{ id: string; email: string | null; onboarding_status: string | null }>,
   invitations: Array<{ student_profile_id: string | null; created_at: string }>,
+  waiting: Array<{ student_profile_id: string; invited_at: string | null }> = [],
 ): UnjoinedStudents {
-  const waiting = students.filter((student) => Boolean(student.email) && student.onboarding_status !== 'active')
-  const ids = new Set(waiting.map((student) => student.id))
+  const unjoined = students.filter((student) => Boolean(student.email) && student.onboarding_status !== 'active')
+  const ids = new Set(unjoined.map((student) => student.id))
   const latest = new Map<string, string>()
   for (const invitation of invitations) {
     if (!invitation.student_profile_id || !ids.has(invitation.student_profile_id)) continue
     const known = latest.get(invitation.student_profile_id)
     if (!known || invitation.created_at > known) latest.set(invitation.student_profile_id, invitation.created_at)
   }
-  const dates = [...latest.values()].sort()
-  return { count: waiting.length, oldest_invited_at: dates[0] ?? null }
+  // A person already counted above is not counted twice.
+  const extra = waiting.filter((person) => !ids.has(person.student_profile_id))
+  const dates = [...latest.values(), ...extra.flatMap((person) => (person.invited_at ? [person.invited_at] : []))].sort()
+  return { count: unjoined.length + extra.length, oldest_invited_at: dates[0] ?? null }
 }
 
 

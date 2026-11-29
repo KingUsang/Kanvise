@@ -33,6 +33,27 @@ describe('Edit student (STU-07)', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('shows no note about other accounts, and a failure is a plain error', async () => {
+    mocks.updateStudent.mockResolvedValue({ data: student(), invited: false })
+    const onClose = vi.fn()
+    const { container } = render(<EditStudentDialog open student={student()} onClose={onClose} onSaved={vi.fn()} />)
+    expect(container.ownerDocument.body.textContent).not.toMatch(/another account|already use|belongs to/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    cleanup()
+    mocks.updateStudent.mockRejectedValue(new ApiRequestError(503, "We couldn't save these changes. Try again.", { code: 'STUDENT_UPDATE_FAILED' }))
+    render(<EditStudentDialog open student={student()} onClose={vi.fn()} onSaved={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect((await screen.findByText("We couldn't save these changes. Try again.")).closest('[role="alert"]')).not.toBeNull()
+  })
+
+  it('locks the address of every student who has one and has not joined, with the same words', () => {
+    render(<EditStudentDialog open student={student({ status: 'invited' })} onClose={vi.fn()} onSaved={vi.fn()} />)
+    expect(screen.getByLabelText('Email (optional)')).toBeDisabled()
+    expect(screen.getByText('To use a different email, remove Casey and add them again.')).toBeInTheDocument()
+    expect(screen.queryByText(/We'll email Casey/)).not.toBeInTheDocument()
+  })
+
   it('shows the invite line when an email is added to a student who had none', () => {
     render(<EditStudentDialog open student={student({ email: null, status: 'no_email', first_name: 'Alex' })} focusEmail onClose={vi.fn()} onSaved={vi.fn()} />)
     expect(screen.queryByText(/We'll email Alex/)).not.toBeInTheDocument()
@@ -51,7 +72,7 @@ describe('Edit student (STU-07)', () => {
   })
 
   it('checks the details and shows a duplicate clearly', async () => {
-    render(<EditStudentDialog open student={student()} onClose={vi.fn()} onSaved={vi.fn()} />)
+    render(<EditStudentDialog open student={student({ email: null, status: 'no_email' })} onClose={vi.fn()} onSaved={vi.fn()} />)
     fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'nope' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText("That email doesn't look right.")).toBeInTheDocument()

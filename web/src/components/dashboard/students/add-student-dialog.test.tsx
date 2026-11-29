@@ -102,6 +102,19 @@ describe('Add student: One student (STU-03)', () => {
     expect(field('Course (optional)')).toHaveValue('c-1')
   })
 
+  it.each([
+    ['a new person', { id: 's-10', invited: true, created: true, invitation_failed: false }],
+    ['a person the API treats differently inside', { id: 's-11', invited: true, created: true, invitation_failed: false, needs_acceptance: true }],
+  ])('always toasts "Student added." for %s and never says whether they use Kanvise', async (_label, result) => {
+    mocks.createStudent.mockResolvedValue(result)
+    setup()
+    fireEvent.change(field('First name (optional)'), { target: { value: 'Casey' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add student' }).at(-1) as HTMLElement)
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(mocks.success).toHaveBeenCalledWith('Student added.')
+    expect(JSON.stringify(mocks.success.mock.calls)).not.toMatch(/already use|another account/i)
+  })
+
   it('names the duplicate for an independent tutor and links to their page', async () => {
     mocks.createStudent.mockRejectedValue(new ApiRequestError(409, 'dup', { code: 'DUPLICATE_STUDENT', details: { student_id: 's-1', name: 'Casey Davis' } }))
     setup()

@@ -128,7 +128,7 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
     >
       <div className="space-y-4 text-sm">
         {failure ? <Alert>{failure}</Alert> : null}
-        {preview?.blocked ? <Alert>{first} is also a student in another account, so their data can&apos;t be deleted from here. Remove them from your students instead.</Alert> : null}
+        {preview?.blocked ? <Alert>{first}&apos;s data can&apos;t be deleted from here. Remove them from your students instead.</Alert> : null}
         {loadFailed ? <Alert>We couldn&apos;t load what would be deleted. Close this and try again.</Alert> : null}
         <section aria-labelledby="deleted-heading">
           <h3 id="deleted-heading" className="font-semibold">Deleted straight away</h3>

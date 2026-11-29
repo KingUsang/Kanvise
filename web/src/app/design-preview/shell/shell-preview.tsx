@@ -32,6 +32,8 @@ export type PreviewOptions = {
   search?: string
   connection?: string
   toast?: 'undo'
+  /** Adds a second account where the person is a student (SH-07 with two accounts, see design-preview/invite). */
+  studentAccount?: boolean
 }
 
 const overlays: ShellOverlay[] = ['more', 'help', 'account-menu', 'switcher', 'whats-new', 'feedback', 'sign-out-confirm', 'phone-menu']
@@ -153,7 +155,10 @@ export function ShellPreview({ options, content: contentOverride, setup }: {
   // Render on the client only: overlays that start open are portals, which
   // the server cannot render, so hydrating them would not match.
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false)
-  const data = fixture(options)
+  const base = fixture(options)
+  const data: ShellData = options.studentAccount
+    ? { ...base, accounts: [...base.accounts, { id: 'acct-chen', name: 'Chen Maths', role: 'learner' }] }
+    : base
   const loading = options.page === 'loading'
   const shellData: ShellData = {
     ...data,

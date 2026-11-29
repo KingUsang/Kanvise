@@ -44,6 +44,7 @@ describe('Google OAuth callback', () => {
     expect(response.headers.get('location')).toBe('https://kanvise.test/dashboard/student')
     // A previous session's account selection is cleared on sign-in.
     expect(response.headers.getSetCookie().some(cookie => cookie.startsWith('kanvise_account=;'))).toBe(true)
+    expect(response.headers.getSetCookie().some(cookie => cookie.startsWith('kanvise_account_app=;'))).toBe(true)
   })
 
   it('sends a deadline with profile init and redirects to the error page when it fails', async () => {

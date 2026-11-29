@@ -1,10 +1,14 @@
 import { useSyncExternalStore } from 'react'
 import {
+  ACCOUNT_APP_COOKIE_NAME,
   ACCOUNT_CONTEXT_HEADER,
   ACCOUNT_COOKIE_MAX_AGE_SECONDS,
   ACCOUNT_COOKIE_NAME,
   accountHeadersFor,
+  appForMembershipRole,
   isValidAccountId,
+  parseAccountApp,
+  type AccountApp,
 } from './account-cookie'
 
 export { ACCOUNT_CONTEXT_HEADER, isValidAccountId }
@@ -48,11 +52,31 @@ export function readAccountCookie(cookieHeader: string | null | undefined) {
   return null
 }
 
-function writeAccountCookie(value: string, maxAge: number) {
+function writeCookie(name: string, value: string, maxAge: number) {
   const doc = browserDocument()
   if (!doc) return
   const secure = typeof window !== 'undefined' && window.location.protocol === 'https:' ? '; Secure' : ''
-  doc.cookie = `${ACCOUNT_COOKIE_NAME}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`
+  doc.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`
+}
+
+function writeAccountCookie(value: string, maxAge: number) {
+  writeCookie(ACCOUNT_COOKIE_NAME, value, maxAge)
+}
+
+/** The app hint from a cookie header (`student`, `staff`, or null when absent or unrecognised). */
+export function readAccountAppCookie(cookieHeader: string | null | undefined): AccountApp | null {
+  if (!cookieHeader) return null
+  for (const part of cookieHeader.split(';')) {
+    const [name, ...rest] = part.trim().split('=')
+    if (name !== ACCOUNT_APP_COOKIE_NAME) continue
+    return parseAccountApp(decodeURIComponent(rest.join('=')))
+  }
+  return null
+}
+
+export function getActiveAccountApp(): AccountApp | null {
+  const doc = browserDocument()
+  return doc ? readAccountAppCookie(doc.cookie) : null
 }
 
 /**
@@ -74,10 +98,21 @@ export function accountContextHeaders(): Record<string, string> {
   return accountHeadersFor(getActiveAccountId())
 }
 
-export function setActiveAccountId(accountId: string) {
+function clearAppHint() {
+  if (getActiveAccountApp() !== null) writeCookie(ACCOUNT_APP_COOKIE_NAME, '', 0)
+}
+
+/**
+ * Stores the selected account. `role` is the membership role there; it sets
+ * the app hint (student or staff). Without a role the hint is removed, so it
+ * can never describe a different account than the one just selected.
+ */
+export function setActiveAccountId(accountId: string, role?: string | null) {
   if (!isValidAccountId(accountId)) throw new Error('Invalid account identifier')
   if (!browserDocument()) return
   writeAccountCookie(accountId, ACCOUNT_COOKIE_MAX_AGE_SECONDS)
+  if (role) writeCookie(ACCOUNT_APP_COOKIE_NAME, appForMembershipRole(role), ACCOUNT_COOKIE_MAX_AGE_SECONDS)
+  else clearAppHint()
   removeLegacySessionValue()
   window.dispatchEvent(new CustomEvent(ACTIVE_ACCOUNT_CHANGED_EVENT, { detail: accountId }))
 }
@@ -85,6 +120,7 @@ export function setActiveAccountId(accountId: string) {
 export function clearActiveAccountId() {
   if (!browserDocument()) return
   writeAccountCookie('', 0)
+  clearAppHint()
   removeLegacySessionValue()
   window.dispatchEvent(new CustomEvent(ACTIVE_ACCOUNT_CHANGED_EVENT, { detail: null }))
 }

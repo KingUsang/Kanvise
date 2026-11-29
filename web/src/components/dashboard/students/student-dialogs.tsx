@@ -34,7 +34,6 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
   const first = student.first_name || 'them'
   const joined = student.status === 'joined'
   const adding = !student.email && values.email.trim() !== '' && !errors.email
-  const changing = Boolean(student.email) && !joined && values.email.trim().toLowerCase() !== student.email?.toLowerCase() && values.email.trim() !== ''
 
   async function save() {
     const found = validateStudentForm(values)
@@ -73,9 +72,9 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
           errors={errors}
           onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
           emailAutoFocus={focusEmail}
-          emailLocked={joined ? `${first} signs in with this email. They can change it in their own settings.` : undefined}
+          emailLocked={joined ? `${first} signs in with this email. They can change it in their own settings.` : student.email ? `To use a different email, remove ${first} and add them again.` : undefined}
         />
-        {adding || changing ? <p className="text-sm text-dashboard-muted">We&apos;ll email {first} an invite to set a password and sign in. Lesson emails reach them once they accept.</p> : null}
+        {adding ? <p className="text-sm text-dashboard-muted">We&apos;ll email {first} an invite to set a password and sign in. Lesson emails reach them once they accept.</p> : null}
         <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Save changes</button>
       </form>
     </ModalDialog>

@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { safeRedirectPath } from '@/lib/safe-redirect'
 import { postAuthDestination, type KanviseRole } from '@/lib/auth-continuation'
+import { ACCOUNT_APP_COOKIE_NAME, appRole, parseAccountApp } from '@/lib/account-cookie'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -76,9 +77,13 @@ export async function updateSession(request: NextRequest) {
     // Route redirects improve UX only; API/RLS still enforce permissions.
     // app_metadata is the only claim source accepted for role hints.
     const appMetadata = claims.app_metadata || {}
-    const kanvise_role = appMetadata.kanvise_role || appMetadata.role || 'student'
+    const claimRole = appMetadata.kanvise_role || appMetadata.role || 'student'
     const schoolId = appMetadata.school_id
-    const needsAdminSetup = kanvise_role === 'admin' && !schoolId
+    // A person can be a student in one account and a tutor in another, so the
+    // selected account's app hint (kanvise_account_app) decides which app the
+    // redirects below use. Without it the claim decides, as before.
+    const kanvise_role = appRole(claimRole, parseAccountApp(request.cookies.get(ACCOUNT_APP_COOKIE_NAME)?.value))
+    const needsAdminSetup = claimRole === 'admin' && !schoolId
     // Redirect logged in users away from auth routes (unless they are doing a password reset or similar)
     const isPasswordSetupRoute = request.nextUrl.pathname.includes('reset-password')
       || request.nextUrl.pathname.includes('accept-invitation')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lessonDisplayStatus } from './dashboard-overview'
+import { lessonDisplayStatus, summariseUnjoinedStudents } from './dashboard-overview'
 import { weekPeriods } from './reporting-period'
 
 const lesson = (status: string, at = '2026-11-27T10:00:00Z') => ({ status, scheduled_at: at, duration_minutes: 60 })
@@ -57,5 +57,27 @@ describe('weekPeriods (DB-04)', () => {
     const week = weekPeriods(new Date('2026-11-29T23:30:00Z'), 'Africa/Lagos')
     expect(week.days[0].date).toBe('2026-11-30')
     expect(week.todayIndex).toBe(0)
+  })
+})
+
+describe('summariseUnjoinedStudents (DB-05)', () => {
+  const added = (id: string) => ({ id, email: `${id}@example.com`, onboarding_status: 'invited' })
+
+  it('counts people who must accept with the students added here, once each', () => {
+    const result = summariseUnjoinedStudents(
+      [added('a'), added('b')],
+      [{ student_profile_id: 'a', created_at: '2026-11-20T10:00:00Z' }],
+      [
+        { student_profile_id: 'b', invited_at: '2026-11-10T10:00:00Z' },
+        { student_profile_id: 'c', invited_at: '2026-11-15T10:00:00Z' },
+        { student_profile_id: 'd', invited_at: null },
+      ],
+    )
+    // b is one of the students added here, so only c and d are extra, and b's own date is not used.
+    expect(result).toEqual({ count: 4, oldest_invited_at: '2026-11-15T10:00:00Z' })
+  })
+
+  it('has no date when nobody was sent an invitation', () => {
+    expect(summariseUnjoinedStudents([added('a')], [], [{ student_profile_id: 'c', invited_at: null }])).toEqual({ count: 2, oldest_invited_at: null })
   })
 })

@@ -27,9 +27,6 @@ export function studentExpiredMessage(tutor: string) {
   return `This invitation has expired. Ask ${tutor} to send a new one.`
 }
 
-export const STUDENT_SIGN_IN_PROMPT = 'Already use Kanvise?'
-export const STUDENT_SIGN_IN_LINK = 'Sign in instead.'
-
 /** The one-screen welcome after Create account. */
 export function studentWelcomeLine(firstName: string, tutor: string) {
   const name = firstName.trim()

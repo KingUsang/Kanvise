@@ -48,11 +48,13 @@ function SideLink({ tab, active }: { tab: StudentTab; active: boolean }) {
  * bell and the avatar (which opens Me); a bottom bar on phones and a light
  * sidebar on desktop with the same orange "you are here" marker.
  */
-export function StudentShellFrame({ accountName, personName, unread, pathname, children }: {
+export function StudentShellFrame({ accountName, personName, unread, pathname, accountSwitcher, children }: {
   accountName: string
   personName: string
   unread: number
   pathname: string
+  /** The account switcher, for a person who belongs to more than one tutoring account. */
+  accountSwitcher?: ReactNode
   children: ReactNode
 }) {
   const top = STUDENT_TABS.filter((tab) => !tab.bottom)
@@ -72,6 +74,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, c
       <div className="min-w-0 md:pl-64">
         <header className="sticky top-0 z-30 flex h-dashboard-topbar items-center gap-2 border-b border-dashboard-outline bg-dashboard-page px-dashboard-gutter">
           <p className="min-w-0 flex-1 truncate text-dashboard-section-title font-semibold text-dashboard-foreground" title={accountName}>{accountName}</p>
+          {accountSwitcher}
           <StudentBell unread={unread} active={pathname.startsWith('/dashboard/student/notifications')} />
           <Link href="/dashboard/student/me" aria-label="Open Me" aria-current={onMe ? 'page' : undefined} className={`inline-flex size-11 items-center justify-center rounded-full ${focusRing}`}>
             <Avatar name={personName} size="sm" />

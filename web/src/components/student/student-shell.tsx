@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useQuery } from '@tanstack/react-query';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
@@ -7,6 +8,10 @@ import { createClient } from '@/lib/supabase/client';
 import { getApiUrl } from '@/config/api';
 import type { StudentDashboardData } from '@/lib/student-dashboard';
 import { fetchStudentNotifications, studentQueryKeys } from '@/lib/student-app-api';
+import { AccountSwitcher, useAccountMemberships } from '@/components/account/account-switcher';
+import { useAccountAppGuard } from '@/components/account/use-account-app-guard';
+import { takeAccountSwitch } from '@/lib/shell-preferences';
+import { toast } from '@/lib/toast';
 import { StudentShellFrame } from './student-shell-frame';
 
 export const studentDashboardQueryKey = ['student-dashboard'] as const;
@@ -29,6 +34,14 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const dashboard = useStudentDashboard().data;
   const notifications = useQuery({ queryKey: studentQueryKeys.notifications, queryFn: fetchStudentNotifications, refetchInterval: 60_000 });
+  // A person with a tutoring account of their own as well can switch from here.
+  const memberships = useAccountMemberships();
+  // A stale app hint can land a staff-account selection here; go to the staff app.
+  useAccountAppGuard(memberships.selected, 'student');
+  useEffect(() => {
+    const name = takeAccountSwitch();
+    if (name) toast.success(`Now in ${name}.`);
+  }, []);
   const personName = dashboard ? [dashboard.student.first_name, dashboard.student.last_name].filter(Boolean).join(' ') : '';
-  return <StudentShellFrame accountName={dashboard?.school?.name || 'Kanvise'} personName={personName || 'Student'} unread={notifications.data?.unread_count ?? 0} pathname={pathname}>{children}</StudentShellFrame>;
+  return <StudentShellFrame accountName={dashboard?.school?.name || 'Kanvise'} personName={personName || 'Student'} unread={notifications.data?.unread_count ?? 0} pathname={pathname} accountSwitcher={<AccountSwitcher compact onlyWithSeveral />}>{children}</StudentShellFrame>;
 }

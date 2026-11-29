@@ -114,7 +114,7 @@ function payload(values: Partial<StudentFormValues>) {
 }
 
 export async function createStudent(values: StudentFormValues) {
-  return (await send<{ data: { id: string; invited: boolean } }>('', "We couldn't add this student. Try again.", json('POST', payload(values)))).data
+  return (await send<{ data: { id: string; invited: boolean; created?: boolean; invitation_failed?: boolean } }>('', "We couldn't add this student. Try again.", json('POST', payload(values)))).data
 }
 
 export async function updateStudent(id: string, values: Partial<Pick<StudentFormValues, 'first_name' | 'last_name' | 'email' | 'phone' | 'timezone'>> & { goal?: string | null }) {
