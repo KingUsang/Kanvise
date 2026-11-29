@@ -198,7 +198,6 @@ lessonClassroomRouter.post('/:id/links/:studentId/shared', staff, async (c) => {
   }
 })
 
-// GET /lesson-classroom/live: the lessons running now with who has joined each (03 DB-09). Admins only.
 // CR-10, the Check your classroom step: a private room for the person alone. Nothing is written about a lesson:
 // no lesson row, no attendance, no recording, no notification. The only thing kept is the date the account owner
 // first opened it, which ticks the setup row (02 SET-01).
@@ -223,6 +222,7 @@ lessonClassroomRouter.post('/test-room', staff, async (c) => {
   }
 })
 
+// GET /lesson-classroom/live: the lessons running now with who has joined each (03 DB-09). Admins only.
 lessonClassroomRouter.get('/live', requireMembershipRole('admin'), async (c) => {
   try {
     const account = accountOf(c)

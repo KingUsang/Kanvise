@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { plugNmeet } from './client'
-import { createPlugNmeetRoom, getPlugNmeetClientConfig, providerForClass } from './provider'
+import { createPlugNmeetRoom, createTestRoom, getPlugNmeetClientConfig, providerForClass } from './provider'
 
 describe('classroom provider selection', () => {
   afterEach(() => {
@@ -66,5 +66,16 @@ describe('classroom provider selection', () => {
     await createPlugNmeetRoom(input)
     expect((createRoom.mock.calls[0][0] as any).metadata.room_features.recording_features).toMatchObject({ is_allow: false, is_allow_cloud: false })
     expect((createRoom.mock.calls[1][0] as any).metadata.room_features.recording_features.is_allow).toBe(true)
+  })
+
+  it('makes the test room private: no webhook, no recording, room for two, closes soon after', async () => {
+    vi.stubEnv('PLUGNMEET_WEBHOOK_URL', 'https://api.example/hook')
+    const create = vi.spyOn(plugNmeet, 'createRoom').mockResolvedValue({} as any)
+    await createTestRoom({ roomId: 'check-1', schoolId: 'school-1' })
+    const request = create.mock.calls[0][0] as any
+    expect(request.metadata.webhook_url).toBeUndefined()
+    expect(request.max_participants).toBe(2)
+    expect(request.empty_timeout).toBe(60)
+    expect(request.metadata.room_features.recording_features).toMatchObject({ is_allow: false, is_allow_cloud: false, is_allow_local: false, enable_auto_cloud_recording: false })
   })
 })
