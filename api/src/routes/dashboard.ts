@@ -18,7 +18,7 @@ import { buildStudentProgress } from "../domain/student-progress";
 import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/reporting-period";
 import { loadClassroomOpensMinutes } from "../lib/account-settings";
 import { lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
-import { countLiveLessons, loadLessonAttention, loadLessonSuggestions, loadLinksToSend, loadSummariesOverdue, loadSummariesToWrite, type DashboardSuggestion } from "../lib/dashboard-lessons";
+import { countLiveLessons, loadLessonAttention, loadRecapStates, loadLessonSuggestions, loadLinksToSend, loadSummariesOverdue, loadSummariesToWrite, type DashboardSuggestion } from "../lib/dashboard-lessons";
 import { isHeldInvitation } from "../lib/account-invitations";
 import { loadWaitingInvitations } from "../lib/waiting-students";
 import { loadAttachedNotes } from "../lib/resources";
@@ -1139,13 +1139,20 @@ dashboardRouter.get("/overview", async (c) => {
     ]),
   );
   const counts = new Map(studentCounts);
+  // Ended lessons say Awaiting summary, Missed or Complete from their recap row (03 DB-03). If the read fails they read Complete, as before.
+  let recapStates = new Map<string, "complete" | "missed" | "none">();
+  try {
+    recapStates = await loadRecapStates(schoolId, all);
+  } catch (error) {
+    console.error("dashboard.recap_states_failed", { code: (error as { code?: string } | null)?.code });
+  }
 
   const shape = (lesson: any) => ({
     id: lesson.id,
     title: lesson.title,
     scheduled_at: lesson.scheduled_at,
     duration_minutes: lesson.duration_minutes,
-    status: lessonDisplayStatus(lesson, now, classroomOpensMinutes),
+    status: lessonDisplayStatus(lesson, now, classroomOpensMinutes, recapStates.get(lesson.id)),
     course_id: lesson.course_id,
     course_name: lesson.courses?.name ?? null,
     student_count: counts.get(lesson.course_id) ?? null,

@@ -185,6 +185,19 @@ export async function findNeedsWorkTwice(accountId: string, courseId: string) {
   return null
 }
 
+/** For the lessons that ended: 'complete' when the recap is published, 'missed' when marked missed, else 'none'. */
+export async function loadRecapStates(accountId: string, lessons: Array<{ id: string; status: string }>): Promise<Map<string, 'complete' | 'missed' | 'none'>> {
+  const ended = lessons.filter((lesson) => lesson.status === 'completed' || lesson.status === 'interrupted').map((lesson) => lesson.id)
+  const out = new Map<string, 'complete' | 'missed' | 'none'>(ended.map((id) => [id, 'none']))
+  for (const part of chunks(ended)) {
+    for (const row of (rethrow(await db.from('live_class_recaps').select('live_class_id, published_at, missed_at').eq('school_id', accountId).in('live_class_id', part)) as Array<{ live_class_id: string; published_at: string | null; missed_at: string | null }> | null) || []) {
+      if (row.missed_at) out.set(row.live_class_id, 'missed')
+      else if (row.published_at) out.set(row.live_class_id, 'complete')
+    }
+  }
+  return out
+}
+
 export type SummariesToWrite = { count: number; lesson_id: string }
 
 /** Ended lessons with no summary, no No summary needed and not marked missed, for the lessons with this tutor, oldest first. */

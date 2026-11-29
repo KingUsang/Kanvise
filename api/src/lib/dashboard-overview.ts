@@ -8,6 +8,8 @@ export type LessonDisplayStatus =
   | 'starting-soon'
   | 'live'
   | 'complete'
+  | 'awaiting-summary'
+  | 'missed'
   | 'not-held'
   | 'cancelled'
 
@@ -22,6 +24,8 @@ export function lessonDisplayStatus(
   lesson: LessonTiming,
   now: Date,
   opensMinutes = DEFAULT_CLASSROOM_OPENS_MINUTES,
+  /** What the lesson's recap row says: Complete (summary done or No summary needed), Missed, or none yet. Unknown reads as Complete. */
+  recap: 'complete' | 'missed' | 'none' = 'complete',
 ): LessonDisplayStatus {
   switch (lesson.status) {
     case 'cancelled':
@@ -34,7 +38,7 @@ export function lessonDisplayStatus(
       return 'starting-soon'
     case 'completed':
     case 'interrupted':
-      return 'complete'
+      return recap === 'none' ? 'awaiting-summary' : recap === 'missed' ? 'missed' : 'complete'
   }
   const start = new Date(lesson.scheduled_at).getTime()
   const end = start + lesson.duration_minutes * 60_000
