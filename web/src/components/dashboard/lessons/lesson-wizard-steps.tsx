@@ -281,7 +281,7 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
       </div>
 
       <div className="space-y-3">
-        <LessonTimeFields start={values.start} end={values.end} error={errors.time} onStart={(start) => onChange(moveStart(values, start))} onEnd={(end) => onChange({ end })} />
+        <LessonTimeFields start={values.start} end={values.end} zone={values.timezone} error={errors.time} onStart={(start) => onChange(moveStart(values, start, values.timezone))} onEnd={(end) => onChange({ end })} />
         {changingZone ? (
           <div className="space-y-2">
             <TimezonePicker value={values.timezone} onChange={(zone) => { if (zone) onChange({ timezone: zone }) }} />
@@ -411,7 +411,7 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
         <ReviewRow label="Students" onEdit={() => onEdit(0)}>{names.length <= 2 ? names.join(' and ') : `${names.length} students`}</ReviewRow>
         <ReviewRow label="Starts" onEdit={() => onEdit(1)}>{formatDay(start, values.timezone)}, {formatClock(start, values.timezone)} <span className="text-dashboard-muted">{zoneLabel(values.timezone)}</span></ReviewRow>
         <ReviewRow label="Ends" onEdit={() => onEdit(1)}>
-          {endsDay ? `${formatDay(end, values.timezone)}, ` : ''}{formatClock(end, values.timezone)} <span className="text-dashboard-muted">{durationLabel(durationOf(values))}</span>
+          {endsDay ? `${formatDay(end, values.timezone)}, ` : ''}{formatClock(end, values.timezone)} <span className="text-dashboard-muted">{durationLabel(durationOf(values, values.timezone))}</span>
           {endsDay ? <span className="block text-dashboard-small text-dashboard-muted">{endsDay}</span> : null}
         </ReviewRow>
         {zoneRows.length > 0 ? (

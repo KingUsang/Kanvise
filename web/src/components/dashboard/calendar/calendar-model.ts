@@ -3,7 +3,7 @@
  * plain `YYYY-MM-DD` keys, so the viewer's zone never shifts a day.
  */
 
-import { wallLocal, wallMinutesBetween } from '@/lib/lessons-format'
+import { wallLocal } from '@/lib/lessons-format'
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -175,8 +175,7 @@ export type Segment = { date: string; top: number; length: number; continued: bo
  */
 export function segmentsOf(span: { scheduled_at: string; ends_at: string }, zone: string): Segment[] {
   const start = wallLocal(span.scheduled_at, zone)
-  const end = wallLocal(span.ends_at, zone)
-  const total = Math.max(wallMinutesBetween(start, end), 1)
+  const total = Math.max(Math.round((Date.parse(span.ends_at) - Date.parse(span.scheduled_at)) / 60_000), 1)
   const segments: Segment[] = []
   let date = start.slice(0, 10)
   let top = minutesOf(start.slice(11, 16))

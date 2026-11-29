@@ -409,7 +409,8 @@ $$;
 -- p_tab: all, upcoming (planned and live), awaiting_summary, not_held, missed, complete, cancelled.
 -- p_sort: date, lesson, students, status, each with a leading '-' for descending; the default is -date.
 -- p_q matches the topic, course, tutor and student names (no wildcards). A lesson made before lesson
--- students existed (students_managed false, no rows) counts the enrolled students of its course.
+-- students existed (students_managed false, no rows) counts the enrolled students of its course, in the
+-- student filter, the search and the student count.
 -- Returns {ids, total, page, page_count, counts}; ids is in display order for the clamped page.
 CREATE OR REPLACE FUNCTION public.lesson_hub_list(
   p_school_id uuid,
@@ -462,7 +463,13 @@ BEGIN
       AND (p_to IS NULL OR lesson.scheduled_at <= p_to)
       AND (p_student_id IS NULL OR EXISTS (
         SELECT 1 FROM public.lesson_students member
-        WHERE member.lesson_id = lesson.id AND member.school_id = p_school_id AND member.student_id = p_student_id AND member.removed_at IS NULL))
+        WHERE member.lesson_id = lesson.id AND member.school_id = p_school_id AND member.student_id = p_student_id AND member.removed_at IS NULL)
+        -- An older lesson that was never given a student list (past ones are not backfilled) counts the course's enrolled students, as the search does.
+        OR (NOT lesson.students_managed
+            AND NOT EXISTS (SELECT 1 FROM public.lesson_students own
+                            WHERE own.lesson_id = lesson.id AND own.school_id = p_school_id AND own.removed_at IS NULL)
+            AND EXISTS (SELECT 1 FROM public.enrolments enrolment
+                        WHERE enrolment.school_id = p_school_id AND enrolment.course_id = lesson.course_id AND enrolment.student_id = p_student_id)))
   ), roster AS (
     -- Only worked out when the search or the sort needs it.
     SELECT member.lesson_id, member.student_id

@@ -249,6 +249,23 @@ describe('CalendarClient', () => {
       expect(mocks.rescheduleLesson).not.toHaveBeenCalled()
     })
 
+    it('keeps the real length when a lesson is moved across a London clock change', async () => {
+      mocks.search = 'view=week&day=2037-03-29&tz=Europe/London'
+      // 00:00 to 02:00 on the wall on Sun 29 Mar is one real hour: the clocks go forward at 01:00.
+      const lesson = { ...fixtureLesson({ id: 'l-9', title: 'Indices', scheduled_at: '2037-03-29T00:00:00.000Z', ends_at: '2037-03-29T01:00:00.000Z', duration_minutes: 60, timezone: 'Europe/London' }), day: '2037-03-29' }
+      mocks.fetchCalendar.mockImplementation(async ({ day }: { day: string }) => ({ timezone: 'Europe/London', lessons: [lesson], days: {}, selectedDay: { date: day, lessons: [lesson] }, truncated: false }))
+      mount()
+      const chip = await screen.findByRole('button', { name: /Indices/ })
+      chip.focus()
+      fireEvent.keyDown(chip, { key: 'm' })
+      fireEvent.keyDown(chip, { key: 'ArrowRight' })
+      fireEvent.keyDown(chip, { key: 'Enter' })
+      const dialog = await screen.findByRole('dialog', { name: 'Reschedule lesson' })
+      // Moved a day to Mon 30 Mar 00:00, still one hour long. Subtracting wall times would give two.
+      expect(dialog).toHaveAttribute('data-start', '2037-03-30T00:00')
+      expect(dialog).toHaveAttribute('data-end', '2037-03-30T01:00')
+    })
+
     it('turns a time in the calendar zone into the lesson zone before filling it in', async () => {
       mocks.search = 'view=week&day=2037-03-04&tz=Europe%2FLondon'
       const lesson = lessonOn({ timezone: 'Africa/Lagos' })

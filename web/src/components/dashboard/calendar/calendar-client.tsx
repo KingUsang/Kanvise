@@ -9,7 +9,7 @@ import {
   fetchCalendar, fetchLesson, fetchLessonOptions, lessonPersonName, lessonQueryKeys, rescheduleLesson, restoreLessons, type CalendarLesson,
 } from '@/lib/lessons-api'
 import {
-  addWallMinutes, instantFromWall, isValidZone, nextWholeHour, viewerZone, wallLocal, wallMinutesBetween,
+  instantFromWall, isValidZone, nextWholeHour, viewerZone, wallAfter, wallLocal,
 } from '@/lib/lessons-format'
 import { useOnline } from '@/lib/offline/use-online'
 import { toast } from '@/lib/toast'
@@ -165,8 +165,7 @@ export function CalendarClient() {
   /** A lesson dropped (or moved by keyboard) on a new time: open Reschedule with that time filled in. */
   const onMove = (lesson: CalendarLesson, target: MoveTarget) => {
     const start = wallLocal(instantFromWall(targetWall(target), zone), lesson.timezone)
-    const minutes = wallMinutesBetween(wallLocal(lesson.scheduled_at, lesson.timezone), wallLocal(lesson.ends_at, lesson.timezone))
-    setActing({ kind: 'reschedule', id: lesson.id, initial: { start, end: addWallMinutes(start, minutes) } })
+    setActing({ kind: 'reschedule', id: lesson.id, initial: { start, end: wallAfter(start, lesson.duration_minutes, lesson.timezone) } })
   }
 
   const detailLesson = acting && detail.data && detail.data.id === acting.id ? detail.data : null

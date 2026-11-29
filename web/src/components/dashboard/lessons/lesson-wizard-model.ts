@@ -1,7 +1,7 @@
 import type { ClashInput, LessonOptionCourse, NewLessonInput, RepeatInput } from '@/lib/lessons-api'
 import { lessonPersonName } from '@/lib/lessons-api'
 import {
-  addWallMinutes, formatClock, instantFromWall, nextWholeHour, wallLocal, wallMinutesBetween, weekdayOf, zoneCity, zoneOffsetMinutes,
+  addWallMinutes, formatClock, instantFromWall, nextWholeHour, minutesBetweenWall, wallAfter, wallLocal, weekdayOf, zoneCity, zoneOffsetMinutes,
 } from '@/lib/lessons-format'
 
 /*
@@ -79,7 +79,7 @@ export function emptyWizardValues(input: { zone: string; minutes: number; now?: 
     planTopicId: null,
     planTopicTitle: null,
     start,
-    end: addWallMinutes(start, input.minutes),
+    end: wallAfter(start, input.minutes, input.zone),
     timezone: input.zone,
     repeat: 'none',
     weekdays: [weekdayOf(date)],
@@ -90,16 +90,16 @@ export function emptyWizardValues(input: { zone: string; minutes: number; now?: 
   }
 }
 
-/** Minutes from Starts to Ends, which may run past midnight. 0 when either is empty. */
-export function durationOf(values: Pick<WizardValues, 'start' | 'end'>) {
-  return values.start && values.end ? wallMinutesBetween(values.start, values.end) : 0
+/** Minutes from Starts to Ends in the lesson's zone, which may run past midnight or across a clock change. 0 when either is empty. */
+export function durationOf(values: Pick<WizardValues, 'start' | 'end'>, zone: string) {
+  return values.start && values.end ? minutesBetweenWall(values.start, values.end, zone) : 0
 }
 
 /** Changing Starts moves Ends with it, so the length stays (LW-2). */
-export function moveStart(values: Pick<WizardValues, 'start' | 'end'>, start: string): Pick<WizardValues, 'start' | 'end'> {
+export function moveStart(values: Pick<WizardValues, 'start' | 'end'>, start: string, zone: string): Pick<WizardValues, 'start' | 'end'> {
   if (!start) return { start, end: values.end }
-  const length = Math.max(durationOf(values), 15)
-  return { start, end: addWallMinutes(start, length) }
+  const length = Math.max(durationOf(values, zone), 15)
+  return { start, end: wallAfter(start, length, zone) }
 }
 
 export type WizardPrefill = {
@@ -124,7 +124,7 @@ export function prefillValues(prefill: WizardPrefill): Pick<WizardValues, 'cours
     planTopicTitle: prefill.planTopicId ? prefill.topic : null,
     timezone: prefill.timezone,
     start: prefill.start,
-    end: addWallMinutes(prefill.start, prefill.minutes),
+    end: wallAfter(prefill.start, prefill.minutes, prefill.timezone),
     weekdays: [weekdayOf(dayOf(prefill.start))],
   }
 }
@@ -174,7 +174,7 @@ export function repeatOf(values: WizardValues): RepeatInput | null {
 export function validateTimeStep(values: WizardValues, now: Date = new Date()): WizardErrors {
   const errors: WizardErrors = {}
   if (!values.topic.trim()) errors.topic = WIZARD_MESSAGES.topic
-  const length = durationOf(values)
+  const length = durationOf(values, values.timezone)
   if (!values.start) errors.time = WIZARD_MESSAGES.date
   else if (!values.end) errors.time = WIZARD_MESSAGES.endMissing
   else if (length <= 0) errors.time = WIZARD_MESSAGES.endBeforeStart
@@ -199,7 +199,7 @@ export function toClashInput(values: WizardValues, tutorId: string): ClashInput 
     student_ids: values.studentIds,
     timezone: values.timezone,
     starts_at_local: startsAtLocal(values),
-    duration_minutes: durationOf(values),
+    duration_minutes: durationOf(values, values.timezone),
     repeat: repeatOf(values),
   }
 }
@@ -213,7 +213,7 @@ export function toNewLessonInput(values: WizardValues, askTutor: boolean): NewLe
     student_ids: values.studentIds,
     timezone: values.timezone,
     starts_at_local: startsAtLocal(values),
-    duration_minutes: durationOf(values),
+    duration_minutes: durationOf(values, values.timezone),
     repeat: repeatOf(values),
   }
 }

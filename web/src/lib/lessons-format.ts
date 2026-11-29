@@ -47,6 +47,23 @@ export function wallMinutesBetween(from: string, to: string) {
   return Math.round((parse(to) - parse(from)) / 60_000)
 }
 
+/** Real minutes from one wall time to another in a zone. On the night the clocks change this differs from the wall difference: in London, 00:00 to 03:00 on the last Sunday of March is 120 minutes. */
+export function minutesBetweenWall(from: string, to: string, zone: string) {
+  return Math.round((instantFromWall(to, zone).getTime() - instantFromWall(from, zone).getTime()) / 60_000)
+}
+
+/** The wall time `minutes` of real time after `local` in a zone: 00:00 plus 120 minutes is 03:00 on the night London's clocks go forward. */
+export function wallAfter(local: string, minutes: number, zone: string) {
+  return wallLocal(new Date(instantFromWall(local, zone).getTime() + minutes * 60_000), zone)
+}
+
+/** The clock time a wall time really gets in a zone, when the clocks skip it (01:30 on the night London goes forward becomes 02:30), or null when it exists. */
+export function skippedTimeResolved(local: string, zone: string) {
+  if (!local) return null
+  const instant = instantFromWall(local, zone)
+  return wallLocal(instant, zone) === local.slice(0, 16) ? null : formatClock(instant.toISOString(), zone)
+}
+
 /** A wall string moved forward by minutes, across midnight and month ends: `addWallMinutes('2037-03-02T23:00', 120)` is `2037-03-03T01:00`. */
 export function addWallMinutes(local: string, minutes: number) {
   const moved = new Date(Date.parse(`${local.slice(0, 16)}:00Z`) + minutes * 60_000)

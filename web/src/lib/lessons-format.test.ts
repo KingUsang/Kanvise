@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   activityText, chipStatus, durationLabel, emptyTabText, formatClock, formatDay, lessonClockText, lessonRangeText, lessonTimeFact, nextWholeHour, repeatText,
-  statusWord, addWallMinutes, crossesMidnight, endsDayNote, instantFromWall, lessonTimeAndLength, wallMinutesBetween, zoneOffsetMinutes, wallLocal, wallParts, weekdayOf, zoneCity, zoneLabel, isValidZone,
+  statusWord, addWallMinutes, crossesMidnight, endsDayNote, instantFromWall, lessonTimeAndLength, minutesBetweenWall, skippedTimeResolved, wallAfter, wallMinutesBetween, zoneOffsetMinutes, wallLocal, wallParts, weekdayOf, zoneCity, zoneLabel, isValidZone,
 } from './lessons-format'
 
 const START = '2037-03-02T15:00:00.000Z'
@@ -58,6 +58,16 @@ describe('lesson times', () => {
     expect(instantFromWall('2037-03-24T16:00', 'Europe/London').toISOString()).toBe('2037-03-24T16:00:00.000Z')
     expect(instantFromWall('2037-03-30T16:00', 'Europe/London').toISOString()).toBe('2037-03-30T15:00:00.000Z')
     expect(zoneOffsetMinutes(new Date('2037-03-30T12:00:00Z'), 'Europe/London')).toBe(60)
+    // Real time, not wall time, across a London clock change (29 Mar and 25 Oct 2037).
+    expect(wallMinutesBetween('2037-03-29T00:00', '2037-03-29T03:00')).toBe(180)
+    expect(minutesBetweenWall('2037-03-29T00:00', '2037-03-29T03:00', 'Europe/London')).toBe(120)
+    expect(minutesBetweenWall('2037-10-25T00:00', '2037-10-25T03:00', 'Europe/London')).toBe(240)
+    expect(minutesBetweenWall('2037-03-02T23:00', '2037-03-03T01:00', 'Europe/London')).toBe(120)
+    expect(skippedTimeResolved('2037-03-29T01:30', 'Europe/London')).toBe('2:30 AM')
+    expect(skippedTimeResolved('2037-03-29T02:30', 'Europe/London')).toBeNull()
+    expect(skippedTimeResolved('2037-03-29T01:30', 'Africa/Lagos')).toBeNull()
+    expect(wallAfter('2037-03-29T00:00', 120, 'Europe/London')).toBe('2037-03-29T03:00')
+    expect(wallAfter('2037-10-25T00:00', 240, 'Europe/London')).toBe('2037-10-25T03:00')
     expect(zoneOffsetMinutes(new Date('2037-03-24T12:00:00Z'), 'Africa/Lagos')).toBe(60)
   })
 

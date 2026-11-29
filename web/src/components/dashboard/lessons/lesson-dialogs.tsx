@@ -75,7 +75,7 @@ function RescheduleForm({ lesson, viewerId, initial, onClose, onMoved, reschedul
   const [failure, setFailure] = useState<string | null>(preview?.failure ? RESCHEDULE_FAILED : null)
   const [pending, setPending] = useState(false)
 
-  const length = durationOf(values)
+  const length = durationOf(values, zone)
   const checkable = !preview?.clash && online && Boolean(values.start) && Boolean(values.end) && length >= 15 && length <= 240 && Boolean(lesson.course)
   const checked = useClashCheck(
     checkable ? JSON.stringify([values, scope]) : null,
@@ -135,9 +135,10 @@ function RescheduleForm({ lesson, viewerId, initial, onClose, onMoved, reschedul
         <LessonTimeFields
           start={values.start}
           end={values.end}
+          zone={zone}
           error={error}
           autoFocus
-          onStart={(start) => { setValues((current) => ({ ...current, ...moveStart(current, start) })); setError(null) }}
+          onStart={(start) => { setValues((current) => ({ ...current, ...moveStart(current, start, zone) })); setError(null) }}
           onEnd={(end) => { setValues((current) => ({ ...current, end })); setError(null) }}
         />
         <p className="text-dashboard-small text-dashboard-muted">{wasText(lesson)}</p>

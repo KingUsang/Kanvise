@@ -3,7 +3,7 @@
 -- Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(49);
+SELECT plan(62);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000f7a01', 'Fixes A', 'lf-a', 'centre');
@@ -181,11 +181,64 @@ SELECT is((SELECT jsonb_array_length(public.lesson_hub_list('00000000-0000-4000-
 SELECT ok(public.lesson_hub_list('00000000-0000-4000-8000-0000000f7a01', NULL, NULL, NULL, NULL, NULL, 'all', 'sue noemail', 'date', 1, 50) -> 'ids' ? '00000000-0000-4000-8000-0000000f7f11', 'search finds an older past lesson by the name of a student on its course');
 SELECT is((SELECT jsonb_array_length(public.lesson_hub_list('00000000-0000-4000-8000-0000000f7a01', '00000000-0000-4000-8000-0000000f7b04', NULL, NULL, NULL, NULL, 'all', 'night owl', 'date', 1, 50) -> 'ids')), 1, 'a tutor filter keeps their own lessons');
 SELECT is((SELECT jsonb_array_length(public.lesson_hub_list('00000000-0000-4000-8000-0000000f7a01', '00000000-0000-4000-8000-0000000f7b03', NULL, NULL, NULL, NULL, 'all', 'night owl', 'date', 1, 50) -> 'ids')), 0, 'and not the lessons of another tutor');
-SELECT is((SELECT jsonb_array_length(public.lesson_hub_list('00000000-0000-4000-8000-0000000f7a01', NULL, NULL, '00000000-0000-4000-8000-0000000f7b11', NULL, NULL, 'all', NULL, 'date', 1, 50) -> 'ids')), 2, 'the student filter sees the older lessons that were given a student list');
+SELECT ok(public.lesson_hub_list('00000000-0000-4000-8000-0000000f7a01', NULL, NULL, '00000000-0000-4000-8000-0000000f7b11', NULL, NULL, 'all', NULL, 'date', 1, 50) -> 'ids' ? '00000000-0000-4000-8000-0000000f7f10', 'the student filter sees the older lessons that were given a student list');
+SELECT ok(public.lesson_hub_list('00000000-0000-4000-8000-0000000f7a01', NULL, NULL, '00000000-0000-4000-8000-0000000f7b11', NULL, NULL, 'all', NULL, 'date', 1, 50) -> 'ids' ? '00000000-0000-4000-8000-0000000f7f11', 'the student filter also finds an older past lesson through the course enrolment');
+SELECT ok(public.lesson_hub_list('00000000-0000-4000-8000-0000000f7a01', NULL, NULL, '00000000-0000-4000-8000-0000000f7b10', NULL, NULL, 'all', NULL, 'date', 1, 50) -> 'ids' ? '00000000-0000-4000-8000-0000000f7f11', 'for each enrolled student');
 SELECT is((SELECT (public.lesson_hub_list('00000000-0000-4000-8000-0000000f7a01', NULL, NULL, NULL, NULL, NULL, 'cancelled', NULL, 'date', 1, 50) ->> 'total')::int),
   (SELECT count(*)::int FROM public.live_classes WHERE school_id = '00000000-0000-4000-8000-0000000f7a01' AND status = 'cancelled'), 'the Cancelled tab lists the cancelled lessons');
 SELECT is((SELECT (public.lesson_hub_list('00000000-0000-4000-8000-0000000f7a01', NULL, NULL, NULL, NULL, NULL, 'not_held', NULL, 'date', 1, 50) ->> 'total')::int),
   (SELECT count(*)::int FROM public.live_classes WHERE school_id = '00000000-0000-4000-8000-0000000f7a01' AND status = 'scheduled' AND scheduled_at + duration_minutes * interval '1 minute' <= now()), 'the Not held tab lists scheduled lessons whose end has passed');
+
+-- ---------------------------------------------------------------------------
+-- Clock change: a move into and across the spring-forward night (Europe/London)
+-- ---------------------------------------------------------------------------
+
+-- Saturday 28 March 23:00 of next year is GMT; the clocks go forward at 01:00 on Sunday 29 March (last Sunday of March).
+CREATE FUNCTION pg_temp.clock_saturday() RETURNS timestamp LANGUAGE sql AS
+  $$ SELECT (make_date(extract(year FROM now())::int + 2, 3, 31) - extract(dow FROM make_date(extract(year FROM now())::int + 2, 3, 31))::int - 1 + time '23:00')::timestamp $$;
+CREATE TEMP TABLE lf_spring AS
+  SELECT public.schedule_lessons('00000000-0000-4000-8000-0000000f7a01', '00000000-0000-4000-8000-0000000f7b03', (SELECT id FROM lf_course),
+    '00000000-0000-4000-8000-0000000f7b03', 'Spring night', NULL, 'Europe/London', pg_temp.clock_saturday() - interval '14 days', 120,
+    ARRAY['00000000-0000-4000-8000-0000000f7b10']::uuid[], NULL, NULL, NULL, NULL) AS res;
+SELECT lives_ok($$ SELECT public.reschedule_lessons('00000000-0000-4000-8000-0000000f7a01', '00000000-0000-4000-8000-0000000f7b03',
+  ((SELECT res FROM lf_spring) -> 'lesson_ids' ->> 0)::uuid, pg_temp.clock_saturday(), 120, 'this') $$, 'a lesson can be moved onto the night the clocks go forward');
+SELECT results_eq($$ SELECT (scheduled_at AT TIME ZONE 'UTC')::time::text, (scheduled_at AT TIME ZONE 'Europe/London')::time::text,
+  ((scheduled_at + duration_minutes * interval '1 minute') AT TIME ZONE 'UTC')::time::text, ((scheduled_at + duration_minutes * interval '1 minute') AT TIME ZONE 'Europe/London')::time::text
+  FROM public.live_classes WHERE id = ((SELECT res FROM lf_spring) -> 'lesson_ids' ->> 0)::uuid $$,
+  $$ VALUES ('23:00:00'::text, '23:00:00'::text, '01:00:00'::text, '02:00:00'::text) $$,
+  'it starts at 23:00 and its two hours end at 01:00 UTC, which is 02:00 on the new clocks');
+SELECT lives_ok($$ SELECT public.reschedule_lessons('00000000-0000-4000-8000-0000000f7a01', '00000000-0000-4000-8000-0000000f7b03',
+  ((SELECT res FROM lf_spring) -> 'lesson_ids' ->> 0)::uuid, pg_temp.clock_saturday() + interval '1 hour 30 minutes', 90, 'this') $$, 'a lesson can start at 00:30 on the night the clocks go forward');
+SELECT is((SELECT (scheduled_at AT TIME ZONE 'UTC')::time::text || ' ' || duration_minutes FROM public.live_classes WHERE id = ((SELECT res FROM lf_spring) -> 'lesson_ids' ->> 0)::uuid),
+  '00:30:00 90', 'the length is the minutes asked for, whatever the wall clock shows');
+-- A move to a time the clocks skip (01:30 on 29 March) lands just after the gap, at 02:00 on the new clocks.
+SELECT lives_ok($$ SELECT public.reschedule_lessons('00000000-0000-4000-8000-0000000f7a01', '00000000-0000-4000-8000-0000000f7b03',
+  ((SELECT res FROM lf_spring) -> 'lesson_ids' ->> 0)::uuid, pg_temp.clock_saturday() + interval '2 hours 30 minutes', 60, 'this') $$, 'a lesson can be moved to a time that does not exist');
+SELECT is((SELECT (scheduled_at AT TIME ZONE 'Europe/London')::time::text FROM public.live_classes WHERE id = ((SELECT res FROM lf_spring) -> 'lesson_ids' ->> 0)::uuid),
+  '02:30:00', 'and it is placed after the gap, not dropped');
+
+-- ---------------------------------------------------------------------------
+-- A Not held lesson that is cancelled queues no notice
+-- ---------------------------------------------------------------------------
+
+INSERT INTO public.live_classes (id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, created_by, status, tutor_overlap_allowed, access_mode, students_managed) VALUES
+  ('00000000-0000-4000-8000-0000000f7f20', '00000000-0000-4000-8000-0000000f7a01', (SELECT id FROM lf_course), '00000000-0000-4000-8000-0000000f7b03', 'Never held', now() - interval '3 days', 60, '00000000-0000-4000-8000-0000000f7b01', 'scheduled', true, 'enrolled_learners', true);
+INSERT INTO public.lesson_students (school_id, lesson_id, student_id) VALUES
+  ('00000000-0000-4000-8000-0000000f7a01', '00000000-0000-4000-8000-0000000f7f20', '00000000-0000-4000-8000-0000000f7b10');
+SELECT lives_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f7a01', '00000000-0000-4000-8000-0000000f7b03', '00000000-0000-4000-8000-0000000f7f20', 'this', NULL) $$, 'a Not held lesson with a student on it can be cancelled');
+SELECT is((SELECT count(*)::int FROM public.durable_jobs WHERE job_type = 'notify_class_cancelled' AND payload ->> 'id' = '00000000-0000-4000-8000-0000000f7f20'), 0, 'and no notice is queued for it');
+
+-- ---------------------------------------------------------------------------
+-- Privileges: only the service role runs the new functions
+-- ---------------------------------------------------------------------------
+
+CREATE TEMP TABLE lf_functions (sig text);
+INSERT INTO lf_functions VALUES ('public.backfill_lesson_students()'), ('public.cancel_lessons(uuid,uuid,uuid,text,text)'),
+  ('public.reschedule_lessons(uuid,uuid,uuid,timestamp,integer,text)'), ('public.lesson_move_starts(uuid,uuid,uuid,timestamp,text)'),
+  ('public.lesson_hub_list(uuid,uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,integer,integer)');
+SELECT is((SELECT count(*)::int FROM lf_functions WHERE has_function_privilege('authenticated', sig, 'EXECUTE')), 0, 'a signed-in person cannot run the lesson functions');
+SELECT is((SELECT count(*)::int FROM lf_functions WHERE has_function_privilege('anon', sig, 'EXECUTE')), 0, 'a visitor cannot run them');
+SELECT is((SELECT count(*)::int FROM lf_functions WHERE has_function_privilege('service_role', sig, 'EXECUTE')), 5, 'the service role can run all five');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -129,6 +129,14 @@ describe('the 24 hour grid', () => {
     expect(segmentsOf({ scheduled_at: '2037-03-04T23:30:00.000Z', ends_at: '2037-03-05T00:30:00.000Z' }, zone)[0]).toMatchObject({ date: '2037-03-05', top: 30, length: 60 })
   })
 
+  it('draws the real length on the night London clocks change', () => {
+    // 00:00 to 02:00 real time on 29 Mar 2037 shows as 00:00 to 03:00 on the wall.
+    expect(segmentsOf({ scheduled_at: '2037-03-29T00:00:00.000Z', ends_at: '2037-03-29T02:00:00.000Z' }, 'Europe/London')).toEqual([{ date: '2037-03-29', top: 0, length: 120, continued: false, endsNextDay: false }])
+    // 22:30 to 03:30 real on 25 Oct 2037 spans the extra hour: five real hours.
+    const segments = segmentsOf({ scheduled_at: '2037-10-24T21:30:00.000Z', ends_at: '2037-10-25T02:30:00.000Z' }, 'Europe/London')
+    expect(segments.reduce((sum, segment) => sum + segment.length, 0)).toBe(300)
+  })
+
   it('puts overlapping lessons in lanes and leaves separate ones full width', () => {
     const seg = (top: number, length: number) => ({ date: 'd', top, length, continued: false, endsNextDay: false })
     const placed = layoutLanes([{ item: 'a', segment: seg(600, 60) }, { item: 'b', segment: seg(630, 60) }, { item: 'c', segment: seg(800, 30) }])

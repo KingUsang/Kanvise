@@ -1,7 +1,7 @@
 'use client'
 
 import { Field, fieldControlClassName } from '@/components/ui/field'
-import { durationLabel, endsDayNote } from '@/lib/lessons-format'
+import { durationLabel, endsDayNote, skippedTimeResolved } from '@/lib/lessons-format'
 import { durationOf } from './lesson-wizard-model'
 
 /**
@@ -10,16 +10,20 @@ import { durationOf } from './lesson-wizard-model'
  * at any hour and run past midnight. Under them: the length, and the day it
  * ends when that is not the start day, or the problem with the times.
  */
-export function LessonTimeFields({ start, end, error, onStart, onEnd, autoFocus = false }: {
+export function LessonTimeFields({ start, end, zone, error, onStart, onEnd, autoFocus = false }: {
   start: string
   end: string
+  zone: string
   error?: string | null
   onStart: (value: string) => void
   onEnd: (value: string) => void
   autoFocus?: boolean
 }) {
-  const length = durationOf({ start, end })
+  const length = durationOf({ start, end }, zone)
   const note = endsDayNote(start, end)
+  const startNow = skippedTimeResolved(start, zone)
+  const endNow = skippedTimeResolved(end, zone)
+  const skipped = startNow ? `The clocks skip that start time, so the lesson starts at ${startNow}.` : endNow ? `The clocks skip that end time, so the lesson ends at ${endNow}.` : null
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-1 gap-3">
@@ -33,6 +37,7 @@ export function LessonTimeFields({ start, end, error, onStart, onEnd, autoFocus 
       {error ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{error}</p> : length > 0 ? (
         <p className="text-dashboard-small text-dashboard-muted">{durationLabel(length)}{note ? ` · ${note}` : ''}</p>
       ) : null}
+      {skipped ? <p className="text-dashboard-small text-dashboard-muted">{skipped}</p> : null}
     </div>
   )
 }

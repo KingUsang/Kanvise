@@ -127,7 +127,7 @@ function WizardBody({
   }
 
   // The clash check (LW-2): runs a moment after the time, the people or the repeat change, and never blocks.
-  const checkable = step >= 1 && !preview?.clash && online && Boolean(values.courseId) && values.studentIds.length > 0 && Boolean(values.start) && Boolean(values.end) && durationOf(values) >= 15 && durationOf(values) <= 240
+  const checkable = step >= 1 && !preview?.clash && online && Boolean(values.courseId) && values.studentIds.length > 0 && Boolean(values.start) && Boolean(values.end) && durationOf(values, values.timezone) >= 15 && durationOf(values, values.timezone) <= 240
     && (values.repeat === 'none' || (values.weekdays.length > 0 && (values.endsMode === 'after' ? values.after >= 1 && values.after <= 52 : Boolean(values.until) && values.until >= dayOf(values.start))))
   const checked = useClashCheck(
     checkable ? JSON.stringify([values.courseId, values.tutorId, values.studentIds, values.timezone, values.start, values.end, values.repeat, values.weekdays, values.everyWeeks, values.endsMode, values.after, values.until]) : null,

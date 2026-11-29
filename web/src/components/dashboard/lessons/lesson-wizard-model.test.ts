@@ -26,14 +26,34 @@ describe('opening values', () => {
   })
 
   it('moves Ends with Starts so the length stays (LW-2)', () => {
-    expect(moveStart(values({ start: '2037-03-02T10:00', end: '2037-03-02T11:30' }), '2037-03-04T13:00')).toEqual({ start: '2037-03-04T13:00', end: '2037-03-04T14:30' })
-    expect(durationOf({ start: '2037-03-02T10:00', end: '2037-03-02T11:30' })).toBe(90)
+    expect(moveStart(values({ start: '2037-03-02T10:00', end: '2037-03-02T11:30' }), '2037-03-04T13:00', 'Africa/Lagos')).toEqual({ start: '2037-03-04T13:00', end: '2037-03-04T14:30' })
+    expect(durationOf({ start: '2037-03-02T10:00', end: '2037-03-02T11:30' }, 'Africa/Lagos')).toBe(90)
   })
 
   it('lets a lesson run past midnight: the length counts across the day change', () => {
-    expect(durationOf({ start: '2037-03-02T23:00', end: '2037-03-03T01:00' })).toBe(120)
-    expect(moveStart(values({ start: '2037-03-02T23:00', end: '2037-03-03T01:00' }), '2037-03-02T23:30')).toEqual({ start: '2037-03-02T23:30', end: '2037-03-03T01:30' })
+    expect(durationOf({ start: '2037-03-02T23:00', end: '2037-03-03T01:00' }, 'Africa/Lagos')).toBe(120)
+    expect(moveStart(values({ start: '2037-03-02T23:00', end: '2037-03-03T01:00' }), '2037-03-02T23:30', 'Africa/Lagos')).toEqual({ start: '2037-03-02T23:30', end: '2037-03-03T01:30' })
     expect(emptyWizardValues({ zone: 'Africa/Lagos', minutes: 120, now: new Date('2037-03-02T21:20:00Z') })).toMatchObject({ start: '2037-03-02T23:00', end: '2037-03-03T01:00' })
+  })
+})
+
+describe('lengths across a clock change (London)', () => {
+  // London clocks go forward at 01:00 on Sunday 29 March 2037, so 00:00 to 03:00 on the wall is two real hours.
+  it('counts real minutes between Starts and Ends', () => {
+    expect(durationOf({ start: '2037-03-29T00:00', end: '2037-03-29T03:00' }, 'Europe/London')).toBe(120)
+    expect(durationOf({ start: '2037-03-28T23:00', end: '2037-03-29T03:00' }, 'Europe/London')).toBe(180)
+    // Clocks go back at 02:00 on Sunday 25 October 2037, so 00:00 to 03:00 is four real hours.
+    expect(durationOf({ start: '2037-10-25T00:00', end: '2037-10-25T03:00' }, 'Europe/London')).toBe(240)
+  })
+
+  it('keeps the length when Starts moves, and puts Ends where the real time lands', () => {
+    expect(moveStart({ start: '2037-03-27T00:00', end: '2037-03-27T02:00' }, '2037-03-29T00:00', 'Europe/London')).toEqual({ start: '2037-03-29T00:00', end: '2037-03-29T03:00' })
+    expect(moveStart({ start: '2037-03-29T00:00', end: '2037-03-29T03:00' }, '2037-03-30T10:00', 'Europe/London')).toEqual({ start: '2037-03-30T10:00', end: '2037-03-30T12:00' })
+  })
+
+  it('sends the real length to the server', () => {
+    const input = toNewLessonInput(values({ timezone: 'Europe/London', start: '2037-03-29T00:00', end: '2037-03-29T03:00' }), false)
+    expect(input.duration_minutes).toBe(120)
   })
 })
 
