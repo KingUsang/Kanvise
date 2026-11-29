@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ExternalLink } from 'lucide-react'
 import { nextMenuIndex } from '@/lib/menu-navigation'
+import { useAnchoredPosition, type AnchorPlacement } from '@/components/ui/anchored-position'
 import { actionControlClassName, type ActionControlVariant } from '@/components/dashboard/action-controls'
 
 export type MenuItem =
@@ -27,12 +29,7 @@ export type MenuItem =
   /** A small-caps group label such as SWITCH ROLE. Not focusable. */
   | { type: 'heading'; label: string }
 
-const placementClasses = {
-  'bottom-end': 'right-0 top-full mt-1',
-  'bottom-start': 'left-0 top-full mt-1',
-  'top-start': 'bottom-full left-0 mb-1',
-  'top-end': 'bottom-full right-0 mb-1',
-} as const
+const subscribeNothing = () => () => {}
 
 const toneClasses = {
   default: 'text-dashboard-foreground',
@@ -65,7 +62,7 @@ export function Menu({
   items: MenuItem[]
   /** Non-interactive content at the top, for example name and email. */
   header?: ReactNode
-  placement?: keyof typeof placementClasses
+  placement?: AnchorPlacement
   triggerVariant?: ActionControlVariant
   triggerClassName?: string
   /** True when `trigger` has no visible text, so `label` names the button. */
@@ -85,6 +82,10 @@ export function Menu({
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  // The panel is rendered in a portal on document.body so no table, card or
+  // scroll area can clip it. It is placed with fixed coordinates next to the button.
+  const canPortal = useSyncExternalStore(subscribeNothing, () => true, () => false)
+  const position = useAnchoredPosition(open, buttonRef, menuRef, placement)
 
   const menuItems = useCallback(
     () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? []),
@@ -99,9 +100,10 @@ export function Menu({
   useEffect(() => {
     if (!open) return
     const list = menuItems()
-    list[initialFocus === 'first' ? 0 : list.length - 1]?.focus()
+    list[initialFocus === 'first' ? 0 : list.length - 1]?.focus({ preventScroll: true })
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) close(false)
+      const target = event.target as Node
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) close(false)
     }
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
@@ -158,14 +160,15 @@ export function Menu({
       >
         {trigger}
       </button>
-      {open ? (
+      {open && canPortal ? createPortal(
         <div
           ref={menuRef}
           id={menuId}
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKeyDown}
-          className={`animate-dashboard-menu-in absolute z-50 min-w-56 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-1.5 shadow-dashboard-overlay ${placementClasses[placement]} ${menuClassName}`}
+          style={{ top: position?.top ?? 0, left: position?.left ?? 0, maxHeight: position?.maxHeight }}
+          className={`animate-dashboard-menu-in fixed z-50 min-w-56 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-1.5 shadow-dashboard-overlay ${menuClassName}`}
         >
           {header ? <div className="border-b border-dashboard-outline px-3 pb-2 pt-1.5">{header}</div> : null}
           {items.map((item, index) => {
@@ -207,7 +210,8 @@ export function Menu({
               </button>
             )
           })}
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   )
