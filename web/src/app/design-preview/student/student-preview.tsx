@@ -99,6 +99,8 @@ function CoursePreview({ state }: { state: string }) {
 }
 
 const ZONE = 'Africa/Lagos'
+/** A zone saved in Me (I23). The lesson times follow it, not the device. */
+const SAVED_ZONE = 'America/New_York'
 
 function LessonsPreview({ state }: { state: string }) {
   const past = state.startsWith('sa-04-past')
@@ -108,7 +110,7 @@ function LessonsPreview({ state }: { state: string }) {
         : state === 'sa-04-upcoming-empty' ? { kind: 'ready', list: listOf([], { upcoming: 0, past: PAST.length }) }
           : state === 'sa-04-past-empty' ? { kind: 'ready', list: listOf([], { upcoming: UPCOMING.length, past: 0 }) }
             : { kind: 'ready', list: listOf(past ? PAST : UPCOMING), refreshFailed: state === 'sa-04-refresh-failed' }
-  return <StudentLessonsView state={list} tab={past ? 'past' : 'upcoming'} onTab={noop} onRetry={noop} online={!state.startsWith('sa-04-offline')} now={STUDENT_LESSONS_NOW} zone={ZONE} tutor="Michael" />
+  return <StudentLessonsView state={list} tab={past ? 'past' : 'upcoming'} onTab={noop} onRetry={noop} online={!state.startsWith('sa-04-offline')} now={STUDENT_LESSONS_NOW} zone={state === 'sa-04-saved-zone' ? SAVED_ZONE : ZONE} tutor="Michael" />
 }
 
 function LessonPreview({ state }: { state: string }) {
@@ -195,7 +197,7 @@ export function StudentPreview({ state }: { state: string }) {
       : state === 'sa-03-home-lessons-loading' ? { kind: 'loading' }
         : state === 'sa-03-home-lessons-error' ? { kind: 'error', onRetry: noop }
           : { kind: 'ready', next: null, more: [] }
-    content = <StudentHomeView firstName="Casey" tutor="Michael" today={STUDENT_LESSONS_NOW} timeZone="Africa/Lagos" reminder={state === 'sa-03-home-lessons' ? null : reminder} lessons={lessons} />
+    content = <StudentHomeView firstName="Casey" tutor={state === 'sa-03-home-second-account' ? 'Ada' : 'Michael'} today={STUDENT_LESSONS_NOW} timeZone="Africa/Lagos" reminder={state === 'sa-03-home-lessons' ? null : reminder} lessons={lessons} />
     if (state === 'sa-03-home-answered') unread = 0
   }
   return <StudentShellFrame accountName="Chen Maths" personName="Casey Davis" unread={unread} pathname={pathname}>{content}</StudentShellFrame>

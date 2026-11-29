@@ -126,6 +126,14 @@ describe('initial email templates', () => {
     expect(emailSubjects.student_invitation(input as never)).toBe('Ada Okafor has invited you to Kanvise')
   })
 
+  it('calls a cancelled lesson a lesson in the subject and the email, never a class (I7)', async () => {
+    const input = cases.find((item) => item.event === 'class_cancellation')!.input
+    expect(emailSubjects.class_cancellation(input as never)).toBe('Lesson cancelled: Organic Chemistry')
+    const result = await renderEmail('class_cancellation', input as never, logoUrl)
+    expect(result.text.toLowerCase()).toContain('this lesson has been cancelled.')
+    expect(result.text).not.toMatch(/\bclass\b/i)
+  })
+
   it('removes control characters from centrally generated subjects', () => {
     expect(emailSubjects.welcome({ firstName: 'Ada\r\nBcc: attacker@example.com', dashboardUrl: 'https://kanvise.com' }))
       .toBe('Welcome to Kanvise, Ada Bcc: attacker@example.com')

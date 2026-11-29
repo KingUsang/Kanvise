@@ -50,6 +50,11 @@ describe('Settings controls are at least 44 px', () => {
     }
   })
 
+  it('the Team and Tutors links on General are 44 px tall (I17)', () => {
+    render(<GeneralSection settings={SETTINGS} onSave={vi.fn()} onLogo={vi.fn()} showTeamLink />)
+    for (const name of ['Tutors', 'Team']) expect(screen.getByRole('link', { name })).toHaveClass('min-h-11', 'inline-flex')
+  })
+
   it('the Reset your password links are 44 px tall', () => {
     render(<SecuritySection email="chidi@example.com" onChangeEmail={vi.fn()} onChangePassword={vi.fn()} onSignOutOthers={vi.fn()} />)
     const links = screen.getAllByRole('link', { name: 'Reset your password.' })

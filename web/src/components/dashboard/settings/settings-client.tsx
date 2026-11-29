@@ -101,7 +101,6 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountId, queryClient])
 
-  const jump = (cardId: string) => document.getElementById(`card-${cardId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const pickRow = (row: SettingsRow) => { setQuery(''); go(row.section, row.id) }
 
   async function changePassword(current: string, next: string) {
@@ -189,7 +188,7 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
 
   if (!caps) return <PageLoadingState label="Loading settings" />
   return (
-    <SettingsView isAdmin={isAdmin} section={section} onSelect={(next) => { setQuery(''); go(next) }} query={query} onQuery={setQuery} onPickRow={pickRow} onJump={jump}>
+    <SettingsView isAdmin={isAdmin} section={section} onSelect={(next) => { setQuery(''); go(next) }} query={query} onQuery={setQuery} onPickRow={pickRow}>
       {content}
     </SettingsView>
   )

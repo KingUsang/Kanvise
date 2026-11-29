@@ -28,10 +28,9 @@ import {
   loadLessonContext,
   personOut,
   shapeLesson,
-  type LessonOut,
   type LessonRow,
 } from '../lib/lessons'
-import { isUpcoming, lessonEndsAt, type LessonStatus } from '../lib/lesson-status'
+import { lessonEndsAt } from '../lib/lesson-status'
 import { isValidTimezone, localDateString, localDayRange, resolveReportingTimezone } from '../lib/reporting-period'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
@@ -60,7 +59,6 @@ const adminOnly = requireMembershipRole('admin')
 
 const db = supabase as any
 const PAGE_SIZE = 50
-const MAX_LESSONS = 3000
 const MAX_CALENDAR_LESSONS = 1000
 const MAX_CALENDAR_DAYS = 62
 const UNDO_WINDOW_MS = 5 * 60_000
@@ -179,14 +177,9 @@ const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 })
 
-const STATUS_ORDER: Record<LessonStatus, number> = { live: 0, planned: 1, awaiting_summary: 2, not_held: 3, missed: 4, complete: 5, cancelled: 6 }
+const EMPTY_COUNTS: Record<Tab, number> = { all: 0, upcoming: 0, awaiting_summary: 0, not_held: 0, missed: 0, complete: 0, cancelled: 0 }
 
-function tabMatches(tab: Tab, status: LessonStatus) {
-  if (tab === 'all') return true
-  if (tab === 'upcoming') return isUpcoming(status)
-  return tab === status
-}
-
+// The tab, search, sort and paging run in the database (lesson_hub_list), so a page loads only its own rows.
 lessonHubRouter.get('/', staff, async (c) => {
   const parsed = listQuerySchema.safeParse(Object.fromEntries(new URL(c.req.url).searchParams))
   if (!parsed.success) return invalid(c, String(parsed.error.issues[0]?.path[0] ?? 'query'), 'Check the filters and try again.')
@@ -194,63 +187,43 @@ lessonHubRouter.get('/', staff, async (c) => {
   try {
     const account = accountOf(c)
     const zone = resolveReportingTimezone(query.tz)
-    const { rows, truncated } = await loadScopedRows(c, {
-      courseId: query.course_id,
-      tutorId: query.tutor_id,
-      studentId: query.student_id,
-      from: query.from ? localDayRange(query.from, zone).start : undefined,
-      to: query.to ? localDayRange(query.to, zone).end : undefined,
-      limit: MAX_LESSONS,
+    const found = await db.rpc('lesson_hub_list', {
+      p_school_id: account.id,
+      // A tutor sees their own lessons whatever the filter says; an admin may filter by tutor.
+      p_tutor_id: isAdminOf(c) ? (query.tutor_id ?? null) : userOf(c).id,
+      p_course_id: query.course_id ?? null,
+      p_student_id: query.student_id ?? null,
+      p_from: query.from ? localDayRange(query.from, zone).start.toISOString() : null,
+      p_to: query.to ? localDayRange(query.to, zone).end.toISOString() : null,
+      p_tab: query.tab,
+      p_q: query.q || null,
+      p_sort: query.sort ?? (query.tab === 'upcoming' ? 'date' : '-date'),
+      p_page: query.page,
+      p_page_size: PAGE_SIZE,
     })
-    const needStudents = Boolean(query.q) || (query.sort ?? '').endsWith('students')
-    const context = await loadLessonContext(account.id, rows, { students: needStudents })
-    let shaped = rows.map((row) => ({ row, lesson: shapeLesson(row, context, 3) }))
+    if (found.error) throw found.error
+    const result = (found.data || {}) as { ids?: string[]; total?: number; page?: number; page_count?: number; counts?: Partial<Record<Tab, number>> }
+    const ids = result.ids || []
+    const counts = { ...EMPTY_COUNTS, ...(result.counts || {}) }
 
-    if (query.q) {
-      const term = query.q.toLowerCase()
-      shaped = shaped.filter(({ row, lesson }) => {
-        const names = (context.students.get(row.id) || []).map((student) => `${student.first_name} ${student.last_name}`)
-        const tutor = lesson.tutor ? `${lesson.tutor.first_name} ${lesson.tutor.last_name}` : ''
-        return [lesson.title, lesson.course?.name ?? '', tutor, ...names].some((text) => text.toLowerCase().includes(term))
-      })
+    let rows: LessonRow[] = []
+    for (const part of chunks(ids)) {
+      rows.push(...((rethrow(await db.from('live_classes').select(LESSON_COLUMNS).eq('school_id', account.id).in('id', part)) as LessonRow[] | null) || []))
     }
+    const order = new Map(ids.map((id, index) => [id, index]))
+    rows = rows.filter((row) => order.has(row.id)).sort((a, b) => (order.get(a.id) as number) - (order.get(b.id) as number))
+    const context = await loadLessonContext(account.id, rows)
+    const items = rows.map((row) => shapeLesson(row, context, 3))
 
-    const counts: Record<Tab, number> = { all: shaped.length, upcoming: 0, awaiting_summary: 0, not_held: 0, missed: 0, complete: 0, cancelled: 0 }
-    for (const { lesson } of shaped) {
-      if (isUpcoming(lesson.status)) counts.upcoming += 1
-      if (lesson.status !== 'planned' && lesson.status !== 'live') counts[lesson.status as Tab] += 1
-    }
-
-    const inTab = shaped.filter(({ lesson }) => tabMatches(query.tab, lesson.status))
-    const sort = query.sort ?? (query.tab === 'upcoming' ? 'date' : '-date')
-    const direction = sort.startsWith('-') ? -1 : 1
-    const key = sort.replace(/^-/, '')
-    const byDate = (a: { lesson: LessonOut }, b: { lesson: LessonOut }) => a.lesson.scheduled_at.localeCompare(b.lesson.scheduled_at)
-    inTab.sort((a, b) => {
-      let order = 0
-      if (key === 'lesson') order = a.lesson.title.localeCompare(b.lesson.title)
-      else if (key === 'students') order = a.lesson.students.count - b.lesson.students.count
-      else if (key === 'status') order = STATUS_ORDER[a.lesson.status] - STATUS_ORDER[b.lesson.status]
-      else order = byDate(a, b)
-      return direction * order || direction * byDate(a, b) || a.row.id.localeCompare(b.row.id)
-    })
-
-    const total = inTab.length
-    const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
-    const page = Math.min(query.page, pageCount)
-    const slice = inTab.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-    const pageContext = needStudents ? context : await loadLessonContext(account.id, slice.map((item) => item.row))
-    const items = slice.map(({ row }) => shapeLesson(row, pageContext, 3))
-
-    const hasLessons = rows.length > 0 || await anyLesson(c)
+    const hasLessons = counts.all > 0 || await anyLesson(c)
     const courseCount = await reachableCourseCount(c)
     return c.json({
       data: items,
-      pagination: { page, page_size: PAGE_SIZE, total, page_count: pageCount },
+      pagination: { page: result.page ?? 1, page_size: PAGE_SIZE, total: result.total ?? 0, page_count: result.page_count ?? 1 },
       counts,
       has_lessons: hasLessons,
       has_courses: courseCount > 0,
-      truncated,
+      truncated: false,
     })
   } catch (error) {
     return failed(c, error, 'load your lessons')
@@ -293,6 +266,14 @@ lessonHubRouter.get('/options', staff, async (c) => {
     const user = userOf(c)
     const courses = await reachableCourses(c)
     const people = await loadCoursePeople(account.id, courses.map((row) => row.id))
+    // Each student's own time zone (LW-3 review step), or null when they have not set one.
+    const studentZones = new Map<string, string | null>()
+    const studentIds = [...new Set([...people.students.values()].flatMap((list) => list.map((student) => student.id)))]
+    for (const part of chunks(studentIds)) {
+      for (const row of (rethrow(await db.from('user_profiles').select('id, timezone').in('id', part)) as Array<{ id: string; timezone: string | null }> | null) || []) {
+        studentZones.set(row.id, isValidTimezone(row.timezone) ? (row.timezone as string) : null)
+      }
+    }
     const [school, profile] = await Promise.all([
       db.from('schools').select('account_type, timezone, default_lesson_minutes').eq('id', account.id).maybeSingle(),
       db.from('user_profiles').select('timezone').eq('id', user.id).maybeSingle(),
@@ -316,7 +297,7 @@ lessonHubRouter.get('/options', staff, async (c) => {
           is_trial: row.is_trial,
           tutors: (people.tutors.get(row.id) || []).map((tutor) => personOut(tutor)),
           // A person who has not accepted the invitation cannot see a lesson, so they cannot be ticked (design section 3).
-          students: (people.students.get(row.id) || []).map((student) => ({ ...personOut(student), state: student.state })),
+          students: (people.students.get(row.id) || []).map((student) => ({ ...personOut(student), state: student.state, timezone: studentZones.get(student.id) ?? null })),
         })),
         defaults: {
           timezone: zone,
@@ -431,6 +412,9 @@ const clashBodySchema = z.object({
   tutor_id: uuid.optional(),
   student_ids: z.array(uuid).max(50).default([]),
   exclude_lesson_id: uuid.optional(),
+  // A move of an existing lesson. starts_at_local is the new start of that lesson. With scope 'following' every
+  // later lesson of its series that the move would change is checked too, each at its own new start.
+  reschedule: z.object({ lesson_id: uuid, scope: z.enum(['this', 'following']).default('this') }).strict().optional(),
   ...timeFields,
 }).strict()
 
@@ -446,23 +430,61 @@ lessonHubRouter.post('/clashes', staff, async (c) => {
     // An agency tutor schedules for themselves, so only their own lessons can clash with theirs.
     const tutorId = isAdminOf(c) ? (input.tutor_id ?? user.id) : user.id
 
-    const occurrences = await db.rpc('lesson_occurrences', {
-      p_local_start: input.starts_at_local, p_timezone: input.timezone, ...repeatArgs(input.repeat),
-    })
-    if (occurrences.error) return answer(c, occurrences.error, 'check for clashes')
-    const starts = ((occurrences.data || []) as Array<{ scheduled_at: string }>).map((row) => row.scheduled_at)
+    // Which tutor's lessons are checked at which starts. A new lesson or a repeat: one tutor, the occurrences.
+    // A move: each lesson the move would change, at its new start, for its own tutor.
+    let groups: Array<{ tutorId: string; starts: string[] }>
+    let exclude: string[]
+    let occurrenceCount: number
+    if (input.reschedule) {
+      const target = await reachLesson(c, input.reschedule.lesson_id)
+      if ('error' in target) return target.error
+      if (target.lesson.course_id !== course.id) return notFound(c)
+      const moves = await db.rpc('lesson_move_starts', {
+        p_school_id: account.id, p_actor_id: user.id, p_lesson_id: target.lesson.id, p_local_start: input.starts_at_local, p_scope: input.reschedule.scope,
+      })
+      if (moves.error) return answer(c, moves.error, 'check for clashes')
+      const movers = (moves.data || []) as Array<{ mover_id: string; mover_tutor_id: string; new_start: string }>
+      const byTutor = new Map<string, string[]>()
+      for (const mover of movers) byTutor.set(mover.mover_tutor_id, [...(byTutor.get(mover.mover_tutor_id) || []), mover.new_start])
+      groups = [...byTutor.entries()].map(([tutorId, starts]) => ({ tutorId, starts }))
+      exclude = movers.map((mover) => mover.mover_id)
+      occurrenceCount = movers.length
+    } else {
+      const occurrences = await db.rpc('lesson_occurrences', {
+        p_local_start: input.starts_at_local, p_timezone: input.timezone, ...repeatArgs(input.repeat),
+      })
+      if (occurrences.error) return answer(c, occurrences.error, 'check for clashes')
+      const starts = ((occurrences.data || []) as Array<{ scheduled_at: string }>).map((row) => row.scheduled_at)
+      groups = [{ tutorId, starts }]
+      exclude = input.exclude_lesson_id ? [input.exclude_lesson_id] : []
+      occurrenceCount = starts.length
+    }
     // Only students of this course count. An id from elsewhere in the account is dropped, so a tutor
     // cannot learn about a student they could not put on this lesson.
     const onCourse = new Set(((await loadCoursePeople(account.id, [course.id])).students.get(course.id) || []).filter((student) => student.state === 'enrolled').map((student) => student.id))
-    const found = await db.rpc('lesson_clashes', {
-      p_school_id: account.id,
-      p_tutor_id: tutorId,
-      p_student_ids: [...new Set(input.student_ids)].filter((id) => onCourse.has(id)),
-      p_starts: starts,
-      p_duration_minutes: input.duration_minutes,
-      p_exclude_lesson_ids: input.exclude_lesson_id ? [input.exclude_lesson_id] : [],
-    })
+    const studentIds = [...new Set(input.student_ids)].filter((id) => onCourse.has(id))
+    const found: { error: unknown; data: unknown[] } = { error: null, data: [] }
+    for (const group of groups) {
+      const part = await db.rpc('lesson_clashes', {
+        p_school_id: account.id,
+        p_tutor_id: group.tutorId,
+        p_student_ids: studentIds,
+        p_starts: group.starts,
+        p_duration_minutes: input.duration_minutes,
+        p_exclude_lesson_ids: exclude,
+      })
+      if (part.error) { found.error = part.error; break }
+      found.data.push(...((part.data || []) as unknown[]))
+    }
     if (found.error) return answer(c, found.error, 'check for clashes')
+    // The same student lesson can clash with several groups; list each clash once, in start order.
+    const seen = new Set<string>()
+    found.data = (found.data as Array<{ kind: string; lesson_id: string; student_id: string | null; for_start: string }>).filter((row) => {
+      const key = `${row.kind}:${row.lesson_id}:${row.student_id ?? ''}:${row.for_start}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    }).sort((a, b) => a.for_start.localeCompare(b.for_start))
     const rows = (found.data || []) as Array<{
       kind: 'tutor' | 'student'; lesson_id: string; student_id: string | null; tutor_id: string; course_id: string | null; title: string
       scheduled_at: string; duration_minutes: number; for_start: string
@@ -479,7 +501,7 @@ lessonHubRouter.post('/clashes', staff, async (c) => {
     }
     return c.json({
       data: {
-        occurrences: starts.length,
+        occurrences: occurrenceCount,
         clashes: rows.map((row) => {
           const own = row.tutor_id === user.id
           const open = admin || own
@@ -664,7 +686,8 @@ async function lessonDetail(c: any, row: LessonRow) {
       : null,
     permissions: {
       can_reschedule: open,
-      can_cancel: open && ends > now,
+      // A Not held lesson (its end has passed, never started) can be closed as cancelled; Undo does not apply to it.
+      can_cancel: open,
       can_edit_students: open,
       can_change_tutor: open && admin,
       can_undo: row.status === 'cancelled' && Boolean(row.cancelled_at) && now - new Date(row.cancelled_at as string).getTime() <= UNDO_WINDOW_MS && ends > now,
@@ -749,7 +772,7 @@ lessonHubRouter.post('/:id/reschedule', staff, async (c) => {
     const fresh = await loadLessonById(account.id, found.lesson.id)
     const ids = ((data as any)?.lesson_ids || []) as string[]
     const skipped = Number((data as any)?.skipped) || 0
-    return c.json({ data: { lesson_ids: ids, skipped, lesson: fresh ? await lessonDetail(c, fresh) : null }, message: (ids.length === 1 ? 'Lesson moved' : `${ids.length} lessons moved`) + skippedNote(skipped) })
+    return c.json({ data: { lesson_ids: ids, skipped, series_id: (data as any)?.series_id ?? null, series_split: Boolean((data as any)?.series_split), lesson: fresh ? await lessonDetail(c, fresh) : null }, message: (ids.length === 1 ? 'Lesson moved' : `${ids.length} lessons moved`) + skippedNote(skipped) })
   } catch (error) {
     return failed(c, error, 'move the lesson')
   }

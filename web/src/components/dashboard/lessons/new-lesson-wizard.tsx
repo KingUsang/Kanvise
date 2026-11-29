@@ -9,8 +9,8 @@ import { weekdayOf } from '@/lib/lessons-format'
 import { useOnline } from '@/lib/offline/use-online'
 import { toast } from '@/lib/toast'
 import {
-  courseDefaults, durationOf, emptyWizardValues, toClashInput, toNewLessonInput, validateCourseStep, validateTimeStep, WIZARD_STEPS, wizardIsDirty,
-  type WizardErrors, type WizardValues,
+  courseDefaults, dayOf, durationOf, emptyWizardValues, prefillValues, toClashInput, toNewLessonInput, validateCourseStep, validateTimeStep, WIZARD_STEPS, wizardIsDirty,
+  type WizardErrors, type WizardPrefill, type WizardValues,
 } from './lesson-wizard-model'
 import { LessonCourseStep, LessonReviewStep, LessonTimeStep, type ClashState } from './lesson-wizard-steps'
 import { useClashCheck } from './use-clash-check'
@@ -42,6 +42,8 @@ export type NewLessonWizardProps = {
   canCreateCourse: boolean
   /** Opened from a course page: the course is chosen and locked, with a Change link. */
   lockedCourseId?: string
+  /** Duplicate: opens on Topic and time with the course, students, tutor, topic and length of another lesson, one week later. */
+  prefill?: WizardPrefill
   /** Opened from a calendar slot. */
   slot?: { date: string; start: string }
   onCourseChange: (courseId: string) => void
@@ -65,14 +67,17 @@ export function NewLessonWizard(props: NewLessonWizardProps) {
 }
 
 function WizardBody({
-  onClose, onCreated, data, viewerId, askTutor, canCreateCourse, lockedCourseId, slot, onCourseChange, onRetryCourses,
+  onClose, onCreated, data, viewerId, askTutor, canCreateCourse, lockedCourseId, slot, prefill, onCourseChange, onRetryCourses,
   create = async (input) => scheduleLessons(input), checkClashes = checkLessonClashes, preview,
 }: NewLessonWizardProps) {
   const online = useOnline() && !preview?.offline
   const defaults = data.defaults ?? { timezone: 'UTC', duration_minutes: 60, tutor_id: viewerId, independent: false }
-  const [start] = useState(() => emptyWizardValues({ zone: defaults.timezone, minutes: defaults.duration_minutes, courseId: lockedCourseId, tutorId: defaults.tutor_id, date: slot?.date, start: slot?.start }))
+  const [start] = useState<WizardValues>(() => {
+    const opening = emptyWizardValues({ zone: defaults.timezone, minutes: defaults.duration_minutes, courseId: lockedCourseId, tutorId: defaults.tutor_id, date: slot?.date, start: slot?.start })
+    return prefill ? { ...opening, ...prefillValues(prefill) } : opening
+  })
   const [values, setValues] = useState<WizardValues>(() => ({ ...start, ...preview?.values }))
-  const [step, setStep] = useState<0 | 1 | 2>(preview?.step ?? 0)
+  const [step, setStep] = useState<0 | 1 | 2>(preview?.step ?? (prefill ? 1 : 0))
   const [direction, setDirection] = useState<'forward' | 'back'>('forward')
   const [errors, setErrors] = useState<WizardErrors>(preview?.errors ?? {})
   const [failure, setFailure] = useState<string | null>(preview?.failure ? SCHEDULE_FAILED : null)
@@ -90,7 +95,8 @@ function WizardBody({
   }
   // The plan of the locked course is read as soon as the wizard opens.
   useEffect(() => {
-    if (lockedCourseId) onCourseChange(lockedCourseId)
+    const opened = lockedCourseId ?? prefill?.courseId
+    if (opened) onCourseChange(opened)
     // Runs once for the course the wizard was opened on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockedCourseId])
@@ -99,7 +105,7 @@ function WizardBody({
     setValues((current) => {
       const next = { ...current, ...patch }
       // The start day stays the one ticked day until the person picks others (LW-2).
-      if (patch.date && patch.date !== current.date && current.weekdays.length === 1 && current.weekdays[0] === weekdayOf(current.date) && !patch.weekdays) next.weekdays = [weekdayOf(patch.date)]
+      if (patch.start && dayOf(patch.start) !== dayOf(current.start) && current.weekdays.length === 1 && current.weekdays[0] === weekdayOf(dayOf(current.start)) && !patch.weekdays) next.weekdays = [weekdayOf(dayOf(patch.start))]
       return next
     })
     setErrors((current) => {
@@ -107,7 +113,7 @@ function WizardBody({
       if ('studentIds' in patch) delete next.students
       if ('tutorId' in patch) delete next.tutor
       if ('topic' in patch) delete next.topic
-      if ('date' in patch || 'start' in patch || 'end' in patch) delete next.time
+      if ('start' in patch || 'end' in patch) delete next.time
       if ('repeat' in patch || 'weekdays' in patch || 'after' in patch || 'until' in patch || 'endsMode' in patch) delete next.repeat
       return next
     })
@@ -121,10 +127,10 @@ function WizardBody({
   }
 
   // The clash check (LW-2): runs a moment after the time, the people or the repeat change, and never blocks.
-  const checkable = step >= 1 && !preview?.clash && online && Boolean(values.courseId) && values.studentIds.length > 0 && Boolean(values.date) && durationOf(values) >= 15 && durationOf(values) <= 240
-    && (values.repeat === 'none' || (values.weekdays.length > 0 && (values.endsMode === 'after' ? values.after >= 1 && values.after <= 52 : Boolean(values.until) && values.until >= values.date)))
+  const checkable = step >= 1 && !preview?.clash && online && Boolean(values.courseId) && values.studentIds.length > 0 && Boolean(values.start) && Boolean(values.end) && durationOf(values, values.timezone) >= 15 && durationOf(values, values.timezone) <= 240
+    && (values.repeat === 'none' || (values.weekdays.length > 0 && (values.endsMode === 'after' ? values.after >= 1 && values.after <= 52 : Boolean(values.until) && values.until >= dayOf(values.start))))
   const checked = useClashCheck(
-    checkable ? JSON.stringify([values.courseId, values.tutorId, values.studentIds, values.timezone, values.date, values.start, values.end, values.repeat, values.weekdays, values.everyWeeks, values.endsMode, values.after, values.until]) : null,
+    checkable ? JSON.stringify([values.courseId, values.tutorId, values.studentIds, values.timezone, values.start, values.end, values.repeat, values.weekdays, values.everyWeeks, values.endsMode, values.after, values.until]) : null,
     () => checkClashes(toClashInput(values, askTutor ? values.tutorId : '')),
   )
   const clash = preview?.clash ?? checked

@@ -6,6 +6,7 @@ import { ApiRequestError } from '@/lib/api-request'
 const mocks = vi.hoisted(() => ({
   search: '',
   replace: vi.fn(),
+  push: vi.fn(),
   session: {} as unknown,
   fetchLesson: vi.fn(),
   fetchLessonOptions: vi.fn(),
@@ -20,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/dashboard/lessons/l-1',
-  useRouter: () => ({ replace: mocks.replace, push: vi.fn() }),
+  useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
   useSearchParams: () => new URLSearchParams(mocks.search),
 }))
 vi.mock('@/lib/dashboard-session', () => ({ useDashboardSession: () => mocks.session }))
@@ -95,7 +96,7 @@ describe('Lesson page client', () => {
     await screen.findByRole('heading', { level: 1, name: 'Quadratic equations' })
     fireEvent.click(screen.getAllByRole('button', { name: 'Reschedule' })[0])
     const dialog = await screen.findByRole('dialog', { name: 'Reschedule lesson' })
-    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2037-03-03' } })
+    fireEvent.change(within(dialog).getByLabelText('Starts'), { target: { value: '2037-03-03T16:00' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reschedule' }))
     await waitFor(() => expect(mocks.undo).toHaveBeenCalled())
     expect(mocks.rescheduleLesson).toHaveBeenCalledWith('l-1', { starts_at_local: '2037-03-03T16:00', duration_minutes: 60, scope: 'this' })
@@ -121,6 +122,34 @@ describe('Lesson page client', () => {
     mocks.undo.mock.calls[0][0].onUndo()
     await waitFor(() => expect(mocks.restoreLessons).toHaveBeenCalledWith(['l-1']))
     await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Lesson restored'))
+  })
+
+  it('marks a Not held lesson as cancelled with no Undo toast', async () => {
+    mocks.fetchLesson.mockResolvedValue(fixtureDetail({ status: 'not_held' }))
+    mocks.cancelLesson.mockResolvedValue({ lesson_ids: ['l-1'], cancelled_at: '2037-03-03T10:00:00Z', undo_seconds: 0 })
+    renderClient()
+    await screen.findByRole('heading', { level: 1, name: 'Quadratic equations' })
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as cancelled' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Mark as cancelled?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as cancelled' }))
+    await waitFor(() => expect(mocks.cancelLesson).toHaveBeenCalledWith('l-1', { scope: 'this', reason: null }))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Lesson marked as cancelled.'))
+    expect(mocks.undo).not.toHaveBeenCalled()
+  })
+
+  it('Duplicate opens the wizard on Topic and time, one week later, and opens the new lesson after scheduling', async () => {
+    mocks.fetchLesson.mockResolvedValue(fixtureDetail({ title: 'Factorising', topic: { id: 'p-1', title: 'Factorising' } }))
+    renderClient()
+    await screen.findByRole('heading', { level: 1, name: 'Factorising' })
+    fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }))
+    const wizard = await screen.findByRole('dialog', { name: 'Topic and time' })
+    expect(within(wizard).getByLabelText('Lesson topic')).toHaveValue('Factorising')
+    expect(within(wizard).getByLabelText('Starts')).toHaveValue('2037-03-09T16:00')
+    expect(within(wizard).getByLabelText('Ends')).toHaveValue('2037-03-09T17:00')
+    fireEvent.click(within(wizard).getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Topic and time' })).not.toBeInTheDocument())
   })
 
   it('links a plan topic from the Lesson plan tab', async () => {

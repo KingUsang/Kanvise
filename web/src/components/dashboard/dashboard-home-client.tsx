@@ -71,12 +71,15 @@ export function DashboardHomeClient() {
   if (sessionQuery.isError || (overviewQuery.isError && !overviewQuery.data)) {
     const retry = sessionQuery.isError ? sessionQuery : overviewQuery;
     return (
-      <QueryErrorState
-        error={retry.error}
-        fallback="We could not load your dashboard."
-        retrying={retry.isFetching}
-        onRetry={() => void retry.refetch()}
-      />
+      <>
+        <h1 className="sr-only">Today</h1>
+        <QueryErrorState
+          error={retry.error}
+          fallback="We could not load your dashboard."
+          retrying={retry.isFetching}
+          onRetry={() => void retry.refetch()}
+        />
+      </>
     );
   }
   if (!sessionQuery.data || !overviewQuery.data) return <DashboardHomeSkeleton />;

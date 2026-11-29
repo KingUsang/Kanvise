@@ -1,5 +1,6 @@
-import { TimetableRouteClient } from "@/components/dashboard/dashboard-route-clients";
+import { redirect } from 'next/navigation'
 
+/** The old Timetable page is retired (I30). Its recurring lessons are in the Calendar's Week view. */
 export default function TimetablePage() {
-  return <TimetableRouteClient />;
+  redirect('/dashboard/schedule?view=week')
 }

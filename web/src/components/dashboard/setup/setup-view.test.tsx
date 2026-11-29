@@ -40,6 +40,7 @@ describe('SetupView', () => {
     expect(screen.getAllByText('Next')).toHaveLength(1)
     const done = document.querySelector('[data-state="done"]') as HTMLElement
     expect(within(done).getByRole('link', { name: /View/ })).toBeTruthy()
+    expect(within(done).getByRole('link', { name: /View/ })).toHaveClass('min-h-11', 'min-w-11')
     expect(within(done).queryByText('Next')).toBeNull()
   })
 

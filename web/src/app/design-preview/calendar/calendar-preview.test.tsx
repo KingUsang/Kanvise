@@ -9,6 +9,13 @@ afterEach(cleanup)
 
 const states: Array<[string, RegExp]> = [
   ['cal', /Indices and surds/],
+  ['cal-week', /Late revision/],
+  ['cal-day', /Forces and motion/],
+  ['cal-agenda', /Tomorrow/],
+  ['cal-overnight', /Continues: Late revision until 1:00 AM/],
+  ['cal-popover', /Open lesson/],
+  ['cal-filter', /What to filter by|Filter/],
+  ['cal-filter-course', /Filter by course/],
   ['cal-empty', /No lessons in March 2037\./],
   ['cal-empty-day', /No lessons on this day\./],
   ['cal-loading', /Loading lessons…/],

@@ -11,15 +11,23 @@ import {
   cancelLesson, checkLessonClashes, rescheduleLesson,
   type ClashInput, type LessonClash, type LessonDetail,
 } from '@/lib/lessons-api'
-import { durationLabel, formatMoment, lessonRangeText, minutesOf, timeFromMinutes, wallLocal, wallParts } from '@/lib/lessons-format'
+import { crossesMidnight, formatMoment, formatShortDay, lessonRangeText, wallLocal } from '@/lib/lessons-format'
 import { useOnline } from '@/lib/offline/use-online'
-import { durationOf, WIZARD_MESSAGES } from './lesson-wizard-model'
+import { LessonTimeFields } from './lesson-time-fields'
+import { durationOf, moveStart, WIZARD_MESSAGES } from './lesson-wizard-model'
 import { ClashWarning, type ClashState } from './lesson-wizard-steps'
 import { useClashCheck } from './use-clash-check'
 
 const RESCHEDULE_FAILED = "We couldn't move the lesson. Nothing was changed. Try again."
 const RESCHEDULE_OFFLINE = "You're offline. You can move this lesson when you're back online."
 const CANCEL_FAILED = "We couldn't cancel the lesson. Nothing was changed. Try again."
+
+/** "Was Mon 1 Dec, 10:00 to 11:00 AM", or "Was Mon 2 Mar 11:00 PM to Tue 3 Mar 1:00 AM" when it ran past midnight. */
+export function wasText(lesson: Pick<LessonDetail, 'scheduled_at' | 'ends_at' | 'timezone'>) {
+  const { scheduled_at: start, ends_at: end, timezone: zone } = lesson
+  if (!crossesMidnight(start, end, zone)) return `Was ${formatShortDay(start, zone)}, ${lessonRangeText(start, end, zone)}.`
+  return `Was ${formatMoment(start, zone)} to ${formatMoment(end, zone)}.`
+}
 
 /** The scope choice for a lesson in a series (LP-03, LP-04). */
 function ScopeChoice({ value, onChange, following, name }: { value: 'this' | 'following'; onChange: (scope: 'this' | 'following') => void; following: number; name: string }) {
@@ -43,6 +51,8 @@ export type RescheduleDialogProps = {
   lesson: LessonDetail
   /** The signed-in person, for "You already have…". */
   viewerId: string
+  /** A time to open on instead of the lesson's own, as wall strings in the lesson's zone (a lesson dropped on a new slot in the calendar). */
+  initial?: { start: string; end: string }
   onClose: () => void
   /** Called after the lesson moved, with the changed lesson. */
   onMoved: (lesson: LessonDetail | null, scope: 'this' | 'following', skipped: number) => void
@@ -56,38 +66,38 @@ export function RescheduleDialog(props: RescheduleDialogProps) {
   return props.open ? <RescheduleForm {...props} /> : null
 }
 
-function RescheduleForm({ lesson, viewerId, onClose, onMoved, reschedule = rescheduleLesson, checkClashes = checkLessonClashes, preview }: RescheduleDialogProps) {
+function RescheduleForm({ lesson, viewerId, initial, onClose, onMoved, reschedule = rescheduleLesson, checkClashes = checkLessonClashes, preview }: RescheduleDialogProps) {
   const online = useOnline() && !preview?.offline
   const zone = lesson.timezone
-  const was = wallParts(lesson.scheduled_at, zone)
-  const wasEnd = wallParts(lesson.ends_at, zone)
-  const [values, setValues] = useState({ date: was.date, start: was.time, end: wasEnd.time })
+  const [values, setValues] = useState(initial ?? { start: wallLocal(lesson.scheduled_at, zone), end: wallLocal(lesson.ends_at, zone) })
   const [scope, setScope] = useState<'this' | 'following'>('this')
   const [error, setError] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(preview?.failure ? RESCHEDULE_FAILED : null)
   const [pending, setPending] = useState(false)
 
-  const length = durationOf(values)
-  const checkable = !preview?.clash && online && Boolean(values.date) && length >= 15 && length <= 240 && Boolean(lesson.course)
+  const length = durationOf(values, zone)
+  const checkable = !preview?.clash && online && Boolean(values.start) && Boolean(values.end) && length >= 15 && length <= 240 && Boolean(lesson.course)
   const checked = useClashCheck(
-    checkable ? JSON.stringify(values) : null,
+    checkable ? JSON.stringify([values, scope]) : null,
     () => checkClashes({
       course_id: lesson.course?.id as string,
       ...(lesson.tutor ? { tutor_id: lesson.tutor.id } : {}),
       student_ids: lesson.students.items.map((student) => student.id),
-      exclude_lesson_id: lesson.id,
+      // 'This and following' checks every later lesson the move changes, each at its own new start.
+      reschedule: { lesson_id: lesson.id, scope },
       timezone: zone,
-      starts_at_local: `${values.date}T${values.start}`,
+      starts_at_local: values.start,
       duration_minutes: length,
     }),
   )
   const clash = preview?.clash ?? checked
 
   function validate() {
-    if (!values.date) return WIZARD_MESSAGES.date
+    if (!values.start) return WIZARD_MESSAGES.date
+    if (!values.end) return WIZARD_MESSAGES.endMissing
     if (length <= 0) return WIZARD_MESSAGES.endBeforeStart
     if (length < 15 || length > 240) return WIZARD_MESSAGES.length
-    if (`${values.date}T${values.start}` <= wallLocal(new Date(), zone)) return WIZARD_MESSAGES.past
+    if (values.start <= wallLocal(new Date(), zone)) return WIZARD_MESSAGES.past
     return null
   }
 
@@ -98,7 +108,7 @@ function RescheduleForm({ lesson, viewerId, onClose, onMoved, reschedule = resch
     if (problem) return
     setPending(true)
     try {
-      const result = await reschedule(lesson.id, { starts_at_local: `${values.date}T${values.start}`, duration_minutes: length, scope })
+      const result = await reschedule(lesson.id, { starts_at_local: values.start, duration_minutes: length, scope })
       onMoved(result.lesson, scope, result.skipped ?? 0)
       onClose()
     } catch (caught) {
@@ -122,19 +132,16 @@ function RescheduleForm({ lesson, viewerId, onClose, onMoved, reschedule = resch
     >
       <form onSubmit={(event) => { event.preventDefault(); void submit() }} noValidate className="space-y-4">
         {failure ? <Alert role="alert">{failure}</Alert> : null}
-        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
-          <Field label="Date">
-            <input type="date" className={fieldControlClassName} value={values.date} data-autofocus="" onChange={(event) => { setValues((current) => ({ ...current, date: event.target.value })); setError(null) }} />
-          </Field>
-          <Field label="Starts">
-            <input type="time" step={300} className={fieldControlClassName} value={values.start} onChange={(event) => { setValues((current) => ({ ...current, start: event.target.value, end: timeFromMinutes(minutesOf(event.target.value) + Math.max(durationOf(current), 15)) })); setError(null) }} />
-          </Field>
-          <Field label="Ends">
-            <input type="time" step={300} className={fieldControlClassName} value={values.end} onChange={(event) => { setValues((current) => ({ ...current, end: event.target.value })); setError(null) }} />
-          </Field>
-        </div>
-        {error ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{error}</p> : length > 0 ? <p className="text-dashboard-small text-dashboard-muted">{durationLabel(length)}</p> : null}
-        <p className="text-dashboard-small text-dashboard-muted">Was {formatMoment(lesson.scheduled_at, zone)}, {lessonRangeText(lesson.scheduled_at, lesson.ends_at, zone)}.</p>
+        <LessonTimeFields
+          start={values.start}
+          end={values.end}
+          zone={zone}
+          error={error}
+          autoFocus
+          onStart={(start) => { setValues((current) => ({ ...current, ...moveStart(current, start, zone) })); setError(null) }}
+          onEnd={(end) => { setValues((current) => ({ ...current, end })); setError(null) }}
+        />
+        <p className="text-dashboard-small text-dashboard-muted">{wasText(lesson)}</p>
         {lesson.series && lesson.series.following > 0 ? <ScopeChoice value={scope} onChange={setScope} following={lesson.series.following} name="reschedule-scope" /> : null}
         <ClashWarning state={clash} zone={zone} viewerId={viewerId} />
         <p className="text-dashboard-small text-dashboard-muted">Students see the new time on their Lessons page. Kanvise doesn&apos;t email them the new time yet, so tell them yourself.</p>
@@ -179,27 +186,33 @@ function CancelForm({ lesson, onClose, onCancelled, cancel = cancelLesson, previ
   }
 
   const students = lesson.students.count
+  // A lesson that was never started is closed off, not called off: nobody is told and there is no Undo.
+  const notHeld = lesson.status === 'not_held'
   return (
     <ModalDialog
       open
       onClose={onClose}
       busy={pending}
       size="sm"
-      title="Cancel this lesson?"
+      title={notHeld ? 'Mark as cancelled?' : 'Cancel this lesson?'}
       subtitle={`${lesson.title}, ${formatMoment(lesson.scheduled_at, lesson.timezone)}`}
-      footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Keep lesson</Button><OnlineOnlyButton offlineReason="You're offline. You can cancel this lesson when you're back online." variant="danger" pending={pending} onClick={() => void submit()}>Cancel lesson</OnlineOnlyButton></>}
+      footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Keep lesson</Button><OnlineOnlyButton offlineReason={`You're offline. You can ${notHeld ? 'mark this lesson as cancelled' : 'cancel this lesson'} when you're back online.`} variant="danger" pending={pending} onClick={() => void submit()}>{notHeld ? 'Mark as cancelled' : 'Cancel lesson'}</OnlineOnlyButton></>}
     >
       <div className="space-y-4">
         {failure ? <Alert role="alert">{failure}</Alert> : null}
         <p className="text-dashboard-foreground">
-          {students === 0
+          {notHeld
+            ? "This lesson didn't take place. It will show as Cancelled in your lists. This can't be undone."
+            : students === 0
             ? 'This lesson has no students to tell.'
             : `${students === 1 ? 'Your student gets' : 'Your students get'} a cancellation notice a few minutes after you cancel, so you can still undo.`}
         </p>
-        {lesson.series && lesson.series.following > 0 ? <ScopeChoice value={scope} onChange={setScope} following={lesson.series.following} name="cancel-scope" /> : null}
-        <Field label="Message to students (optional)">
-          <textarea className={`${fieldControlClassName} min-h-24`} rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
-        </Field>
+        {!notHeld && lesson.series && lesson.series.following > 0 ? <ScopeChoice value={scope} onChange={setScope} following={lesson.series.following} name="cancel-scope" /> : null}
+        {notHeld ? null : (
+          <Field label="Message to students (optional)">
+            <textarea className={`${fieldControlClassName} min-h-24`} rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
+          </Field>
+        )}
       </div>
     </ModalDialog>
   )

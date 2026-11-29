@@ -12,7 +12,7 @@ afterEach(cleanup)
 beforeEach(() => { mocks.online = true })
 
 function actions(over: Partial<LessonPageActions> = {}): LessonPageActions {
-  return { onReschedule: vi.fn(), onCancel: vi.fn(), onUndo: vi.fn(), onEditStudents: vi.fn(), onChangeTutor: vi.fn(), onLinkTopic: vi.fn().mockResolvedValue(undefined), onRetry: vi.fn(), ...over }
+  return { onReschedule: vi.fn(), onCancel: vi.fn(), onDuplicate: vi.fn(), onUndo: vi.fn(), onEditStudents: vi.fn(), onChangeTutor: vi.fn(), onLinkTopic: vi.fn().mockResolvedValue(undefined), onRetry: vi.fn(), ...over }
 }
 
 function setup(state: LessonPageState, props: { tab?: LessonTabId; plan?: LessonPlanOptions | null; viewerIsAdmin?: boolean; actions?: LessonPageActions } = {}) {
@@ -64,7 +64,9 @@ describe('Lesson page, planned (LP-01)', () => {
   it('leaves out Reschedule and Cancel when the person cannot do them', () => {
     setup(ready({ permissions: { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: false } }))
     expect(screen.queryByRole('button', { name: 'Reschedule' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+    // Duplicate is still there; Cancel lesson is not.
+    fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Duplicate'])
     expect(screen.queryByRole('button', { name: 'Edit students' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
   })
@@ -223,6 +225,37 @@ describe('Lesson page in other statuses (LP-02)', () => {
     expect(handlers.onReschedule).toHaveBeenCalled()
   })
 
+  it('Not held: Mark as cancelled in the banner and the menu, no Cancel lesson wording, no Undo', () => {
+    const { handlers } = setup(ready({ status: 'not_held', permissions: { can_reschedule: true, can_cancel: true, can_edit_students: false, can_change_tutor: false, can_undo: false } }))
+    const banner = screen.getByText(/didn't take place/).closest('div') as HTMLElement
+    fireEvent.click(within(banner).getByRole('button', { name: 'Mark as cancelled' }))
+    expect(handlers.onCancel).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
+    expect(screen.queryByRole('menuitem', { name: 'Cancel lesson' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark as cancelled' }))
+    expect(handlers.onCancel).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Undo cancel' })).not.toBeInTheDocument()
+  })
+
+  it('Mark as cancelled is only on a Not held lesson', () => {
+    setup(ready())
+    expect(screen.queryByRole('button', { name: 'Mark as cancelled' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
+    expect(screen.queryByRole('menuitem', { name: 'Mark as cancelled' })).not.toBeInTheDocument()
+  })
+
+  it('Duplicate is in the menu and opens the prefilled wizard', () => {
+    const { handlers } = setup(ready())
+    fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }))
+    expect(handlers.onDuplicate).toHaveBeenCalled()
+  })
+
+  it('a lesson that runs past midnight reads with both days in the facts strip', () => {
+    setup(ready({ scheduled_at: '2037-03-02T22:00:00.000Z', ends_at: '2037-03-03T00:00:00.000Z', duration_minutes: 120 }))
+    expect(screen.getByText('Mon 11:00 PM to Tue 1:00 AM')).toBeInTheDocument()
+  })
+
   it('Awaiting summary: says it has ended, with no way to write a summary yet', () => {
     setup(ready({ status: 'awaiting_summary', permissions: { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: false } }))
     expect(screen.getByText('This lesson has ended.')).toBeInTheDocument()
@@ -258,11 +291,13 @@ describe('Lesson page states', () => {
     cleanup()
     render(<LessonPageSkeleton />)
     expect(screen.getByRole('status', { name: 'Loading lesson' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Lesson' })).toBeInTheDocument()
   })
 
   it('has an error state with Try again, and says so when offline', () => {
     const { handlers } = setup({ kind: 'error' })
     expect(screen.getByText("We couldn't load this lesson.")).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Lesson' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Try again|Retry/ }))
     expect(handlers.onRetry).toHaveBeenCalled()
     cleanup()
@@ -285,7 +320,7 @@ describe('Lesson page states', () => {
  * belongs to a later step has appeared.
  */
 describe('hidden until later steps', () => {
-  const HIDDEN = /Join classroom|Rejoin|Join link|join link|Get a new link|Copy link|WhatsApp|Before this lesson|Write summary|No summary needed|Restart this lesson|Start anyway|Mark as cancelled|Mark as missed|Kavi|Draft lesson plan|Write my own|Session transcript|Share|Duplicate/
+  const HIDDEN = /Join classroom|Rejoin|Join link|join link|Get a new link|Copy link|WhatsApp|Before this lesson|Write summary|No summary needed|Restart this lesson|Start anyway|Mark as missed|Kavi|Draft lesson plan|Write my own|Session transcript|Share/
 
   const states: Array<[string, Partial<LessonDetail>]> = [
     ['planned', {}],

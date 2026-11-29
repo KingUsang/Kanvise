@@ -254,6 +254,17 @@ function hostMembershipFailure(c: any, result: 'invalid' | 'error') {
     : c.json({ error: 'Choose an active Tutor from this account', code: 'INVALID_TUTOR' }, 400)
 }
 
+// Lessons belong to a course the account can still teach (I2). The new Lessons
+// pages already refuse archived and sample courses; the retired routes must too.
+function courseBlockedResponse(c: any, course: { status?: string | null; is_sample?: boolean | null } | null) {
+  if (course?.is_sample) return c.json({ error: 'This is a sample course. Create your own course to schedule lessons.', code: 'SAMPLE_COURSE' }, 409)
+  if (course?.status === 'archived') return c.json({ error: 'Restore this course before you schedule lessons.', code: 'COURSE_ARCHIVED' }, 409)
+  return null
+}
+
+const LESSON_PAGES_MESSAGE = 'Change or cancel this lesson from the Lessons page.'
+const COURSE_REQUIRED_MESSAGE = 'Choose a course for this lesson.'
+
 liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
   const user = c.get('user')
   const rawBody = await c.req.json().catch(() => null)
@@ -277,30 +288,36 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
   const accessMode = body.access_mode
   const isRecurring = body.recurrence === 'weekly'
 
-  if ((!course_id && accessMode === 'enrolled_learners') || !tutor_id) {
+  if (!course_id || !tutor_id) {
     return c.json({ error: 'Missing required fields', code: 'MISSING_FIELDS' }, 400)
+  }
+  // No "anyone with link" lessons: every lesson has a course and its own students.
+  if (accessMode !== 'enrolled_learners') {
+    return c.json({ error: COURSE_REQUIRED_MESSAGE, code: 'COURSE_REQUIRED' }, 400)
   }
 
   const hostMembership = await resolveHostMembership(user.school_id, tutor_id)
   if (hostMembership !== 'ok') return hostMembershipFailure(c, hostMembership)
 
-  if (accessMode === 'anyone_with_link' && isRecurring) {
-    return c.json({ error: 'Schedule each shared class separately so every session has its own private link', code: 'SHARED_RECURRING_UNSUPPORTED' }, 400)
-  }
-
-  // Structured classes keep the assignment requirement. A shared class is
-  // deliberately independent of a teaching group.
-  const { data: assignment, error: assignmentError } = accessMode === 'enrolled_learners' ? await supabase
+  const { data: assignment, error: assignmentError } = await supabase
     .from('tutor_course_assignments')
     .select('course_id')
     .eq('tutor_id', tutor_id)
-    .eq('course_id', course_id as string)
+    .eq('course_id', course_id)
     .eq('school_id', user.school_id)
-    .maybeSingle() : { data: true, error: null }
+    .maybeSingle()
 
-  if (accessMode === 'enrolled_learners' && (assignmentError || !assignment)) {
+  if (assignmentError || !assignment) {
     return c.json({ error: 'Tutor is not assigned to this course or course does not exist', code: 'INVALID_TUTOR_OR_COURSE' }, 403)
   }
+
+  const { data: courseRow, error: courseRowError } = await (supabase as any).from('courses')
+    .select('id, status, is_sample').eq('id', course_id).eq('school_id', user.school_id).maybeSingle()
+  if (courseRowError || !courseRow) {
+    return c.json({ error: 'Tutor is not assigned to this course or course does not exist', code: 'INVALID_TUTOR_OR_COURSE' }, 403)
+  }
+  const blocked = courseBlockedResponse(c, courseRow)
+  if (blocked) return blocked
 
   if (isRecurring) {
     const timezone = body.timezone as string
@@ -330,7 +347,7 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
   const { data, error } = await (supabase.from('live_classes') as any)
     .insert({
       school_id: user.school_id,
-      course_id: accessMode === 'enrolled_learners' ? course_id : null,
+      course_id,
       tutor_id,
       title,
       scheduled_at,
@@ -340,7 +357,7 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
       access_mode: accessMode,
       classroom_provider: classroomProvider,
       share_token_hash: shareToken ? createHash('sha256').update(shareToken).digest('hex') : null,
-      share_token_encrypted: accessMode === 'anyone_with_link' ? encryptClassLinkToken(shareToken) : null,
+      share_token_encrypted: null,
     })
     .select()
     .single()
@@ -364,7 +381,7 @@ liveClassesRouter.post('/start-now', requireRole('admin', 'tutor'), async (c) =>
   const accessMode = body.access_mode === 'anyone_with_link' ? 'anyone_with_link' : 'enrolled_learners'
   const durationMinutes = body.duration_minutes === undefined ? 60 : Number(body.duration_minutes)
 
-  if (accessMode === 'enrolled_learners' && !courseId) {
+  if (accessMode !== 'enrolled_learners' || !courseId) {
     return c.json({ error: 'Choose what you are teaching', code: 'COURSE_REQUIRED' }, 400)
   }
   if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
@@ -384,8 +401,8 @@ liveClassesRouter.post('/start-now', requireRole('admin', 'tutor'), async (c) =>
       .eq('course_id', courseId)
       .eq('school_id', user.school_id)
       .maybeSingle(),
-    supabase.from('courses')
-      .select('id, name')
+    (supabase as any).from('courses')
+      .select('id, name, status, is_sample')
       .eq('id', courseId)
       .eq('school_id', user.school_id)
       .maybeSingle(),
@@ -394,6 +411,8 @@ liveClassesRouter.post('/start-now', requireRole('admin', 'tutor'), async (c) =>
   if (accessMode === 'enrolled_learners' && (assignmentError || courseError || !assignment || !course)) {
     return c.json({ error: 'Choose a subject assigned to this tutor', code: 'INVALID_TUTOR_OR_COURSE' }, 403)
   }
+  const blockedCourse = courseBlockedResponse(c, course as any)
+  if (blockedCourse) return blockedCourse
 
   const title = String(body.title || '').trim().slice(0, 160) || (course ? `${course.name} live class` : 'Live class')
   const shareToken = randomBytes(9).toString('base64url').slice(0, 12)
@@ -402,7 +421,7 @@ liveClassesRouter.post('/start-now', requireRole('admin', 'tutor'), async (c) =>
   const { data: insertedClass, error: insertError } = await (supabase.from('live_classes') as any)
     .insert({
       school_id: user.school_id,
-      course_id: accessMode === 'enrolled_learners' ? courseId : null,
+      course_id: courseId,
       tutor_id: tutorId,
       title,
       scheduled_at: startedAt,
@@ -411,7 +430,7 @@ liveClassesRouter.post('/start-now', requireRole('admin', 'tutor'), async (c) =>
       created_by: user.id,
       access_mode: accessMode,
       share_token_hash: shareToken ? createHash('sha256').update(shareToken).digest('hex') : null,
-      share_token_encrypted: accessMode === 'anyone_with_link' ? encryptClassLinkToken(shareToken) : null,
+      share_token_encrypted: null,
       classroom_provider: classroomProvider,
     })
     .select('id, title, course_id, tutor_id, duration_minutes, access_mode')
@@ -427,7 +446,7 @@ liveClassesRouter.post('/start-now', requireRole('admin', 'tutor'), async (c) =>
     wakeRecorderWithoutBlockingClassroom()
     const worker = await ensurePlugNmeetReady()
     if (worker.state === 'preparing') {
-      return c.json({ data: { ...insertedClass, state: 'preparing', class_title: insertedClass.title, course_name: course?.name || null, share_token: shareToken, share_url: accessMode === 'anyone_with_link' ? `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/live/${shareToken}` : `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/class/${insertedClass.id}`, is_host: insertedClass.tutor_id === user.id } }, 202)
+      return c.json({ data: { ...insertedClass, state: 'preparing', class_title: insertedClass.title, course_name: course?.name || null, share_token: shareToken, share_url: `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/class/${insertedClass.id}`, is_host: insertedClass.tutor_id === user.id } }, 202)
     }
     if (worker.state !== 'ready') throw new Error(worker.message || 'PLUGNMEET_UNAVAILABLE')
     // Persist the room-name intent before the provider call so a crash after the
@@ -455,7 +474,7 @@ liveClassesRouter.post('/start-now', requireRole('admin', 'tutor'), async (c) =>
     const isHost = insertedClass.tutor_id === user.id
     const startNowFlag = recordingFlag(admission)
     const config = await getPlugNmeetClientConfig({ roomId: initialRoomId, userId: user.id, name: await getParticipantDisplayName(user, isHost ? 'Tutor' : 'Administrator'), isHost, isModerator: isHost || user.role === 'admin', schoolId: user.school_id, accessMode })
-    return c.json({ data: { ...insertedClass, ...startNowFlag, status: 'live', started_at: startedAt, class_title: insertedClass.title, course_name: course?.name || null, share_token: shareToken, share_url: accessMode === 'anyone_with_link' ? `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/live/${shareToken}` : `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/class/${insertedClass.id}`, ...config } }, 201)
+    return c.json({ data: { ...insertedClass, ...startNowFlag, status: 'live', started_at: startedAt, class_title: insertedClass.title, course_name: course?.name || null, share_token: shareToken, share_url: `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/class/${insertedClass.id}`, ...config } }, 201)
   } catch (error) {
     console.error('[live-classes] plugnmeet start-now failed:', error)
     if (providerRoomCreated) {
@@ -600,6 +619,10 @@ liveClassesRouter.patch('/:id', requireRole('admin', 'tutor'), async (c) => {
     return c.json({ error: 'You can only update classes assigned to you', code: 'NOT_CLASS_TUTOR' }, 403)
   }
 
+  // I4: a lesson with a course is changed through the Lessons pages (reschedule_lessons),
+  // which write cancelled_at, the activity list and the lesson's own students notice.
+  if (existing.course_id) return c.json({ error: LESSON_PAGES_MESSAGE, code: 'USE_LESSONS_PAGE' }, 409)
+
   const { title, scheduled_at, duration_minutes } = parsedBody.data
   const isRescheduled = scheduled_at !== undefined && scheduled_at !== new Date(String(existing.scheduled_at)).toISOString()
   // The status predicate makes the write conditional on the state that was
@@ -646,6 +669,7 @@ liveClassesRouter.delete('/:id', requireRole('admin', 'tutor'), async (c) => {
   if (user.role === 'tutor' && liveClass.tutor_id !== user.id) {
     return c.json({ error: 'You can only cancel classes assigned to you', code: 'NOT_CLASS_TUTOR' }, 403)
   }
+  if (liveClass.course_id) return c.json({ error: LESSON_PAGES_MESSAGE, code: 'USE_LESSONS_PAGE' }, 409)
 
   // The status change and the notification intent commit in one transaction
   // (DEV-LVC-004). Delivery runs later as a durable job, so a delivery failure

@@ -20,9 +20,9 @@ function one(value: string | string[] | undefined) {
  * SA-01 invitation: sa-01-invite (landing), sa-01-password (Set your password), sa-01-password-error,
  * sa-01-expired, sa-01-welcome (Kavi welcome with Let's go);
  * SA-03 Home: sa-03-home (empty first day with the reminder card), sa-03-home-answered (no reminder card),
- * sa-03-home-loading, sa-03-home-error, sa-03-home-lessons (next lesson and Coming up), sa-03-home-lessons-loading, sa-03-home-lessons-error;
+ * sa-03-home-loading, sa-03-home-error, sa-03-home-lessons (next lesson and Coming up), sa-03-home-lessons-loading, sa-03-home-lessons-error, sa-03-home-second-account (the selected account is Okoro Tutoring, so Ada, not Michael);
  * SA-04 lessons: sa-04-upcoming, sa-04-past, sa-04-empty, sa-04-upcoming-empty, sa-04-past-empty, sa-04-loading, sa-04-error,
- * sa-04-offline-error, sa-04-refresh-failed;
+ * sa-04-offline-error, sa-04-refresh-failed, sa-04-saved-zone (times in the zone saved in Me);
  * SA-05 lesson: sa-05-upcoming, sa-05-other-zone, sa-05-done, sa-05-not-held, sa-05-cancelled, sa-05-missed, sa-05-loading, sa-05-error,
  * sa-05-offline-error, sa-05-not-found;
  * SA-07 courses: sa-07-list (two tutors, grouped, with the tutor filter), sa-07-filtered, sa-07-one-tutor, sa-07-empty,

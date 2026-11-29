@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({ online: true }))
 vi.mock('@/lib/offline/use-online', () => ({ useOnline: () => mocks.online }))
 
 import { fixtureCourse, fixtureDetail } from './lesson-fixtures'
-import { CancelLessonDialog, movedToastText, RescheduleDialog, skippedText } from './lesson-dialogs'
+import { CancelLessonDialog, movedToastText, RescheduleDialog, skippedText, wasText } from './lesson-dialogs'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from './lesson-people-dialogs'
 
 afterEach(cleanup)
@@ -30,18 +30,17 @@ describe('Reschedule lesson (LP-03)', () => {
   it('opens with the current time filled in and the old time in grey', () => {
     reschedule()
     expect(screen.getByRole('dialog', { name: 'Reschedule lesson' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Date')).toHaveValue('2037-03-02')
-    expect(screen.getByLabelText('Starts')).toHaveValue('16:00')
-    expect(screen.getByLabelText('Ends')).toHaveValue('17:00')
-    expect(screen.getByText('Was Mon 2 Mar, 4:00 PM, 4:00 to 5:00 PM.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Starts')).toHaveValue('2037-03-02T16:00')
+    expect(screen.getByLabelText('Ends')).toHaveValue('2037-03-02T17:00')
+    expect(screen.queryByLabelText('Date')).not.toBeInTheDocument()
+    expect(screen.getByText('Was Mon 2 Mar, 4:00 to 5:00 PM.')).toBeInTheDocument()
     expect(screen.getByText(/Kanvise doesn't email them the new time yet/)).toBeInTheDocument()
   })
 
   it('sends wall time in the lesson zone and the length, then hands back the moved lesson', async () => {
     const { reschedule: move, onMoved, onClose } = reschedule()
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2037-03-03' } })
-    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '10:00' } })
-    expect(screen.getByLabelText('Ends')).toHaveValue('11:00')
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-03T10:00' } })
+    expect(screen.getByLabelText('Ends')).toHaveValue('2037-03-03T11:00')
     fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
     await waitFor(() => expect(onMoved).toHaveBeenCalled())
     expect(move).toHaveBeenCalledWith('l-1', { starts_at_local: '2037-03-03T10:00', duration_minutes: 60, scope: 'this' })
@@ -51,14 +50,44 @@ describe('Reschedule lesson (LP-03)', () => {
 
   it('refuses an end before the start and a time in the past', async () => {
     const { reschedule: move } = reschedule()
-    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '15:00' } })
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2037-03-02T15:00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
     expect(await screen.findByText('The lesson must end after it starts.')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '17:00' } })
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2001-01-01' } })
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2001-01-01T16:00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
     expect(await screen.findByText('Choose a time in the future.')).toBeInTheDocument()
     expect(move).not.toHaveBeenCalled()
+  })
+
+  it('moves a lesson to 23:00 and 01:00 the next day, says it ends the next day, and sends a 2 hour length', async () => {
+    const { reschedule: move } = reschedule()
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-03T23:00' } })
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2037-03-04T01:00' } })
+    expect(screen.getByText('2 hours · Ends the next day')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
+    await waitFor(() => expect(move).toHaveBeenCalledWith('l-1', { starts_at_local: '2037-03-03T23:00', duration_minutes: 120, scope: 'this' }))
+  })
+
+  it('writes both days in Was when the lesson ran past midnight', () => {
+    expect(wasText(fixtureDetail({ scheduled_at: '2037-03-02T22:00:00.000Z', ends_at: '2037-03-03T00:00:00.000Z', duration_minutes: 120 }))).toBe('Was Mon 2 Mar, 11:00 PM to Tue 3 Mar, 1:00 AM.')
+    expect(wasText(fixtureDetail())).toBe('Was Mon 2 Mar, 4:00 to 5:00 PM.')
+  })
+
+  it('checks every following lesson when moving this and following, and asks again when the choice changes', async () => {
+    const { checkClashes } = reschedule({ lesson: fixtureDetail({ series }) })
+    await waitFor(() => expect(checkClashes).toHaveBeenCalledTimes(1), { timeout: 2000 })
+    expect(checkClashes).toHaveBeenLastCalledWith(expect.objectContaining({ reschedule: { lesson_id: 'l-1', scope: 'this' } }))
+    fireEvent.click(screen.getByRole('radio', { name: /This and following lessons/ }))
+    await waitFor(() => expect(checkClashes).toHaveBeenCalledTimes(2), { timeout: 2000 })
+    expect(checkClashes).toHaveBeenLastCalledWith(expect.objectContaining({ reschedule: { lesson_id: 'l-1', scope: 'following' }, starts_at_local: '2037-03-02T16:00' }))
+  })
+
+  it('lists the clashes of the following lessons with their own days', async () => {
+    const clash = (day: string) => ({ kind: 'student' as const, for_start: `2037-03-${day}T15:00:00Z`, scheduled_at: `2037-03-${day}T15:00:00Z`, ends_at: `2037-03-${day}T16:00:00Z`, lesson_id: `x${day}`, title: 'Physics', course_name: null, tutor: null, student: { id: 's-2', first_name: 'Casey', last_name: 'Davis' } })
+    reschedule({ lesson: fixtureDetail({ series }), checkClashes: vi.fn().mockResolvedValue({ occurrences: 3, clashes: [clash('09'), clash('16')] }) })
+    fireEvent.click(screen.getByRole('radio', { name: /This and following lessons/ }))
+    expect(await screen.findByText(/Casey Davis already has Physics on 9 Mar 2037/, undefined, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText(/Casey Davis already has Physics on 16 Mar 2037/)).toBeInTheDocument()
   })
 
   it('asks This lesson only or This and following for a lesson in a series', async () => {
@@ -78,7 +107,7 @@ describe('Reschedule lesson (LP-03)', () => {
     const clash = { kind: 'tutor' as const, for_start: '2037-03-02T15:00:00Z', scheduled_at: '2037-03-02T15:00:00Z', ends_at: '2037-03-02T16:00:00Z', lesson_id: 'x', title: 'Physics', course_name: null, tutor: { id: 't-1', first_name: 'Priya', last_name: 'Shah' }, student: null }
     const { checkClashes, reschedule: move } = reschedule({ checkClashes: vi.fn().mockResolvedValue({ occurrences: 1, clashes: [clash] }) })
     await waitFor(() => expect(checkClashes).toHaveBeenCalled(), { timeout: 2000 })
-    expect(checkClashes).toHaveBeenCalledWith(expect.objectContaining({ exclude_lesson_id: 'l-1', course_id: 'c-1', tutor_id: 't-1', student_ids: ['s-1', 's-2'], starts_at_local: '2037-03-02T16:00', duration_minutes: 60 }))
+    expect(checkClashes).toHaveBeenCalledWith(expect.objectContaining({ reschedule: { lesson_id: 'l-1', scope: 'this' }, course_id: 'c-1', tutor_id: 't-1', student_ids: ['s-1', 's-2'], starts_at_local: '2037-03-02T16:00', duration_minutes: 60 }))
     expect(await screen.findByText(/You already have Physics/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
     await waitFor(() => expect(move).toHaveBeenCalled())
@@ -180,6 +209,28 @@ describe('Cancel this lesson? (LP-04)', () => {
     expect(screen.getByText("You're offline. You can cancel this lesson when you're back online.")).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Keep lesson' }))
     expect(onClose).toHaveBeenCalled()
+  })
+})
+
+describe('Mark as cancelled (LP-02, a lesson that was not held)', () => {
+  const notHeld = () => fixtureDetail({ status: 'not_held', permissions: { can_reschedule: true, can_cancel: true, can_edit_students: false, can_change_tutor: false, can_undo: false } })
+
+  it('asks in plain words, has no message box and no student notice, and says it cannot be undone', () => {
+    cancel({ lesson: notHeld() })
+    expect(screen.getByRole('dialog', { name: 'Mark as cancelled?' })).toBeInTheDocument()
+    expect(screen.getByText("This lesson didn't take place. It will show as Cancelled in your lists. This can't be undone.")).toBeInTheDocument()
+    expect(screen.queryByLabelText('Message to students (optional)')).not.toBeInTheDocument()
+    expect(screen.queryByText(/cancellation notice/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mark as cancelled' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel lesson' })).not.toBeInTheDocument()
+  })
+
+  it('cancels only this lesson, even when it is in a series', async () => {
+    const { cancel: send, onCancelled } = cancel({ lesson: { ...notHeld(), series } })
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as cancelled' }))
+    await waitFor(() => expect(onCancelled).toHaveBeenCalled())
+    expect(send).toHaveBeenCalledWith('l-1', { scope: 'this', reason: null })
   })
 })
 

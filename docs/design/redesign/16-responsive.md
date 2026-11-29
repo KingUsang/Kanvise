@@ -27,7 +27,7 @@ desktop. There is no hamburger menu.
 
 | Tab | Goes to |
 |---|---|
-| Today | Dashboard (`/dashboard`); the top bar title reads **Today** |
+| Today | Dashboard (`/dashboard`) |
 | Calendar | Calendar (agenda view, see the Calendar section of spec 05) |
 | Lessons | Lessons list |
 | Students | Students list |
@@ -38,8 +38,8 @@ desktop. There is no hamburger menu.
   same sidebar and nothing else. Courses live in More because tutors reach them
   mostly from a lesson or a student.
 - The active tab has the orange marker (above the icon) and a bolder label.
-- A top bar shows the page title, search (magnifier) and the avatar (account
-  menu, help).
+- A top bar shows the Kanvise logo and name at the left (not the page name),
+  search (magnifier) and the avatar (account menu, help).
 - Setup, while unfinished, shows as a slim card at the top of Today and inside
   More, not as a tab.
 - The bottom bar hides inside the classroom, wizards and the summary editor,

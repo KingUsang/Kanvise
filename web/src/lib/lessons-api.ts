@@ -97,7 +97,7 @@ export type NewLessonInput = {
   repeat?: RepeatInput | null
 }
 
-export type LessonOptionStudent = LessonPerson & { state: 'enrolled' | 'invite_not_accepted' }
+export type LessonOptionStudent = LessonPerson & { state: 'enrolled' | 'invite_not_accepted'; timezone?: string | null }
 
 export type LessonOptionCourse = {
   id: string
@@ -139,6 +139,8 @@ export type ClashInput = {
   tutor_id?: string
   student_ids: string[]
   exclude_lesson_id?: string
+  /** A move of an existing lesson: starts_at_local is its new start, and 'following' checks every later lesson the move changes. */
+  reschedule?: { lesson_id: string; scope: 'this' | 'following' }
   timezone: string
   starts_at_local: string
   duration_minutes: number
@@ -150,7 +152,7 @@ export const lessonQueryKeys = {
   list: (accountId: string | null | undefined, filters: LessonFilters) => ['lessons', accountId ?? null, 'list', filters] as const,
   detail: (accountId: string | null | undefined, id: string) => ['lessons', accountId ?? null, 'detail', id] as const,
   options: (accountId: string | null | undefined, courseId = '') => ['lessons', accountId ?? null, 'options', courseId] as const,
-  calendar: (accountId: string | null | undefined, from: string, to: string, day: string) => ['lessons', accountId ?? null, 'calendar', from, to, day] as const,
+  calendar: (accountId: string | null | undefined, from: string, to: string, day: string, filters = '') => ['lessons', accountId ?? null, 'calendar', from, to, day, filters] as const,
 }
 
 const base = () => `${getApiUrl()}/lesson-hub`
@@ -231,7 +233,7 @@ export async function scheduleLessons(input: NewLessonInput) {
 }
 
 export async function rescheduleLesson(id: string, input: { starts_at_local: string; duration_minutes?: number; scope: 'this' | 'following' }) {
-  return (await send<{ data: { lesson_ids: string[]; lesson: LessonDetail | null; skipped?: number } }>(`/${enc(id)}/reschedule`, "We couldn't move the lesson. Nothing was changed. Try again.", json('POST', input))).data
+  return (await send<{ data: { lesson_ids: string[]; lesson: LessonDetail | null; skipped?: number; series_id?: string | null; series_split?: boolean } }>(`/${enc(id)}/reschedule`, "We couldn't move the lesson. Nothing was changed. Try again.", json('POST', input))).data
 }
 
 export async function cancelLesson(id: string, input: { scope: 'this' | 'following'; reason?: string | null }) {
@@ -276,10 +278,13 @@ export type CalendarData = {
   truncated: boolean
 }
 
-export async function fetchCalendar(input: { from: string; to: string; day?: string }): Promise<CalendarData> {
+export async function fetchCalendar(input: { from: string; to: string; day?: string; tz?: string; course_id?: string; tutor_id?: string; student_id?: string }): Promise<CalendarData> {
   const params = new URLSearchParams({ from: input.from, to: input.to })
   if (input.day) params.set('day', input.day)
-  const zone = browserZone()
+  if (input.course_id) params.set('course_id', input.course_id)
+  if (input.tutor_id) params.set('tutor_id', input.tutor_id)
+  if (input.student_id) params.set('student_id', input.student_id)
+  const zone = input.tz || browserZone()
   if (zone) params.set('tz', zone)
   const body = await send<{ data: { timezone: string; lessons: CalendarLesson[]; days: Record<string, number>; selected_day: CalendarData['selectedDay']; truncated: boolean } }>(
     `/calendar?${params.toString()}`, "We couldn't load your lessons.",

@@ -63,8 +63,6 @@ describe('product terminology compatibility adapters', () => {
     const sharedSurfacePaths = [
       'src/components/student/student-shell.tsx',
       'src/components/dashboard/classes/class-workspace-client.tsx',
-      'src/components/dashboard/schedule/classes-workspace.tsx',
-      'src/components/dashboard/timetable/centre-timetable-client.tsx',
     ]
     const prohibitedCopy = [
       'Opening centre tools',

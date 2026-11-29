@@ -32,7 +32,7 @@ flowchart TD
   V --> U
   U -->|"tutor presses Restart within 60 min"| T4
   D -->|"scheduled end passes, nobody started"| W["Not held<br/>tutor notified, admins in daily summary"]
-  W -->|"Start anyway until midnight"| T4
+  W -->|"Start anyway at any time"| T4
   W -->|"Reschedule"| X(["Back to Planned"])
   W -->|"Mark as cancelled"| Y(["Cancelled<br/>Let students know is unticked by default"])
   U --> Z(["Flow 07 After the lesson"])

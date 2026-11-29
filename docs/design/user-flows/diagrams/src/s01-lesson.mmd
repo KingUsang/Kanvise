@@ -16,7 +16,7 @@ stateDiagram-v2
   AwaitingSummary --> Complete: No summary needed
   AwaitingSummary --> Missed: nobody joined, tutor marks Missed
   Complete --> AwaitingSummary: Undo within window
-  NotHeld --> Live: Start anyway until midnight
+  NotHeld --> Live: Start anyway at any time
   NotHeld --> Planned: Reschedule
   NotHeld --> Cancelled: Mark as cancelled
   Cancelled --> Planned: Undo within 5 minutes

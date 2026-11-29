@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { toast as sonnerToast } from 'sonner'
-import { getDashboardPageTitle } from '@/config/dashboard-navigation'
 import { AlertDialog } from '@/components/ui/dialog'
 import { SkipLink } from '@/components/ui/live-region'
 import { OfflineBanner, type OfflineBannerMode } from '@/components/ui/offline-banner'
@@ -266,7 +265,6 @@ export function ShellFrame({
         />
         <div className={`md:ml-dashboard-rail ${collapsed ? 'lg:ml-dashboard-rail' : 'lg:ml-dashboard-sidebar'}`}>
           <PhoneTopBar
-            title={getDashboardPageTitle(pathname)}
             person={shellData.person}
             unread={unread}
             items={phoneMenuItems}

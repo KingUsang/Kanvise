@@ -16,7 +16,7 @@ rules, and QA turns every arrow into a test.
 | Awaiting summary | Lesson ended, summary not done | Restart allowed for 60 min after an automatic end |
 | Complete | Summary completed, or No summary needed | |
 | Missed | Nobody joined, tutor marked it | Different from a student's attendance status "Missed" |
-| Not held | Scheduled end passed and nobody started | Set by a job. Start anyway until midnight (lesson timezone) |
+| Not held | Scheduled end passed and nobody started | Set by a job. Start anyway at any time later |
 | Cancelled | Cancelled by the tutor or admin | Undo for 5 minutes |
 
 ## Invitation

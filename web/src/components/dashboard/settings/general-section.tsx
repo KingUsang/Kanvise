@@ -105,7 +105,7 @@ export function GeneralSection({ settings, onSave, onLogo, showTeamLink, highlig
       </SettingsCard>
       {showTeamLink ? (
         <p className="text-dashboard-small text-dashboard-muted">
-          Tutors and team members are not managed here. They have their own pages: <Link href="/dashboard/tutors" className="font-semibold text-dashboard-primary underline">Tutors</Link> and <Link href="/dashboard/team" className="font-semibold text-dashboard-primary underline">Team</Link>.
+          Tutors and team members are not managed here. They have their own pages: <Link href="/dashboard/tutors" className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary underline">Tutors</Link> and <Link href="/dashboard/team" className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary underline">Team</Link>.
         </p>
       ) : null}
     </div>

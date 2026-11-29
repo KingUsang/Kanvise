@@ -177,6 +177,11 @@ describe('How you teach (CFG-T)', () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith({ audience: 'children_teens' }))
   })
 
+  it('gives each subject chip a Remove button with a 44 px hit area (I16)', () => {
+    render(<TeachSection teaching={TEACHING} save={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Remove Maths' })).toHaveClass('size-11')
+  })
+
   it('adds and removes subjects', async () => {
     const save = vi.fn().mockResolvedValue(undefined)
     render(<TeachSection teaching={TEACHING} save={save} />)

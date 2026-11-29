@@ -45,16 +45,6 @@ export function isSettingsSectionId(value: string | null | undefined): value is 
   return SETTINGS_SECTIONS.some((section) => section.id === value)
 }
 
-/** The cards in each section, for Jump to. */
-export const SETTINGS_CARDS: Partial<Record<SettingsSectionId, Array<{ id: string; label: string }>>> = {
-  profile: [{ id: 'details', label: 'Your details' }],
-  security: [{ id: 'email', label: 'Email' }, { id: 'password', label: 'Password' }, { id: 'devices', label: 'Signed-in devices' }],
-  teach: [{ id: 'teach', label: 'How you teach' }],
-  lessons: [{ id: 'lessons', label: 'Lessons' }, { id: 'recordings', label: 'Recordings' }],
-  general: [{ id: 'general', label: 'General' }],
-  data: [{ id: 'export', label: 'Export' }, { id: 'delete', label: "Delete a student's data" }],
-}
-
 export type SettingsRow = {
   id: string
   title: string

@@ -66,10 +66,15 @@ export function StudentHome() {
   const courses = useQuery({ queryKey: studentCourseKeys.list, queryFn: fetchStudentCourses })
   if (dashboard.isPending) return <PageLoadingState label="Loading Home" />
   if (dashboard.isError || !dashboard.data) return <div className="mx-auto max-w-3xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Home." onRetry={() => void dashboard.refetch()} /></div>
-  const tutor = tutorFirst(lessons.data?.rows.find((row) => row.tutor)?.tutor ?? null, '') || tutorFirstName(courses.data?.find((course) => course.tutors.length)?.tutors ?? [], '') || dashboard.data.school?.name || 'Your tutor'
+  // I22: the tutor's name comes from the selected account, not from whichever account comes first.
+  const accountId = dashboard.data.school?.id ?? null
+  const inAccount = <T extends { account: { id: string } }>(items: T[] | undefined) => (items ?? []).filter((item) => !accountId || item.account.id === accountId)
+  const accountLessons = inAccount(lessons.data?.rows)
+  const accountCourses = inAccount(courses.data)
+  const tutor = tutorFirst(accountLessons.find((row) => row.tutor)?.tutor ?? null, '') || tutorFirstName(accountCourses.find((course) => course.tutors.length)?.tutors ?? [], '') || dashboard.data.school?.name || 'Your tutor'
   const ready = lessons.data
   const view = lessons.isPending ? { kind: 'loading' as const }
     : ready ? { kind: 'ready' as const, next: ready.rows[0] ?? null, more: ready.rows.slice(1, 3) }
       : { kind: 'error' as const, onRetry: () => void lessons.refetch() }
-  return <StudentHomeView firstName={dashboard.data.student.first_name} tutor={tutor} today={new Date()} reminder={reminder} lessons={view} />
+  return <StudentHomeView firstName={dashboard.data.student.first_name} tutor={tutor} today={new Date()} timeZone={dashboard.data.timezone} reminder={reminder} lessons={view} />
 }

@@ -43,12 +43,36 @@ describe('POST /live-classes/start-now', () => {
     expect(await response.json()).toMatchObject({ data: { id: 'class-1', state: 'preparing', class_title: 'Mathematics class' } })
   })
 
+  it.each([
+    ['an archived course', { id: 'course-1', name: 'Mathematics', status: 'archived', is_sample: false }, 'COURSE_ARCHIVED'],
+    ['the sample course', { id: 'course-1', name: 'Mathematics', status: 'active', is_sample: true }, 'SAMPLE_COURSE'],
+  ])('refuses %s (I2)', async (_name, course, code) => {
+    mocks.from.mockImplementation((table: string) => {
+      if (table === 'account_memberships') return chain({ data: { id: 'membership-1' }, error: null })
+      if (table === 'tutor_course_assignments') return chain({ data: { course_id: 'course-1' }, error: null })
+      if (table === 'courses') return chain({ data: course, error: null })
+      throw new Error(`Unexpected table: ${table}`)
+    })
+    const response = await liveClassesRouter.request('/start-now', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course_id: 'course-1' }) })
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ code })
+  })
+
+  it('refuses a lesson with no course and the shared link mode (I2)', async () => {
+    for (const body of [{}, { access_mode: 'anyone_with_link' }, { access_mode: 'anyone_with_link', course_id: 'course-1' }]) {
+      const response = await liveClassesRouter.request('/start-now', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ code: 'COURSE_REQUIRED' })
+    }
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+
   it('refuses a host without an active Tutor membership (DEV-LVC-001)', async () => {
     mocks.from.mockImplementation((table: string) => {
       if (table === 'account_memberships') return chain({ data: null, error: null })
       throw new Error(`Unexpected table: ${table}`)
     })
-    const response = await liveClassesRouter.request('/start-now', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ access_mode: 'anyone_with_link' }) })
+    const response = await liveClassesRouter.request('/start-now', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course_id: 'course-1' }) })
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ code: 'INVALID_TUTOR' })
   })

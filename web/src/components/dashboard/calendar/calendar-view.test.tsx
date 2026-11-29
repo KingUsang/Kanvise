@@ -18,9 +18,14 @@ function data(selected: string, lessons: CalendarLesson[]): CalendarData {
   return { timezone: 'Africa/Lagos', lessons, days, selectedDay: { date: selected, lessons: lessons.filter((lesson) => lesson.day === selected) }, truncated: false }
 }
 
+const MONTH_VIEWS = ['day', 'week', 'month'] as const
+
 function setup(state: CalendarState, over: Partial<Parameters<typeof CalendarView>[0]> = {}) {
-  const handlers = { onMonthChange: vi.fn(), onSelect: vi.fn(), onToday: vi.fn(), onNew: vi.fn(), onRetry: vi.fn() }
-  render(<CalendarView state={state} month="2037-03" selected="2037-03-04" today="2037-03-04" zone="Africa/Lagos" online showTutor={false} {...handlers} {...over} />)
+  const handlers = {
+    onViewChange: vi.fn(), onNavigate: vi.fn(), onSelect: vi.fn(), onToday: vi.fn(), onOpenDay: vi.fn(), onNew: vi.fn(), onRetry: vi.fn(),
+    onFiltersChange: vi.fn(), onZoneChange: vi.fn(), onShowMore: vi.fn(), onMove: vi.fn(), onReschedule: vi.fn(), onCancel: vi.fn(),
+  }
+  render(<CalendarView state={state} view="month" views={[...MONTH_VIEWS]} month="2037-03" selected="2037-03-04" today="2037-03-04" zone="Africa/Lagos" nowLocal="2037-03-04T10:30" online showTutor={false} canMove={() => true} {...handlers} {...over} />)
   return handlers
 }
 
@@ -37,7 +42,8 @@ describe('Calendar (CAL-01)', () => {
     const panel = screen.getByRole('region', { name: /Wednesday 4 March/ })
     expect(within(panel).getByRole('link', { name: 'All lessons ›' })).toHaveAttribute('href', '/dashboard/lessons')
     expect(within(panel).getByRole('link', { name: /Indices/ })).toHaveAttribute('href', '/dashboard/lessons/l-2037-03-04-9')
-    expect(within(panel).getByText('Cancelled')).toBeInTheDocument()
+    // Cancelled lessons are left out unless the Status filter includes them (CAL-06).
+    expect(within(panel).queryByText('Cancelled')).not.toBeInTheDocument()
     expect(screen.getByText(/^Times in Lagos time/)).toBeInTheDocument()
   })
 
@@ -46,9 +52,9 @@ describe('Calendar (CAL-01)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Wednesday 11 March, 1 lesson' }))
     expect(handlers.onSelect).toHaveBeenCalledWith('2037-03-11')
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
-    expect(handlers.onMonthChange).toHaveBeenLastCalledWith(1)
+    expect(handlers.onNavigate).toHaveBeenLastCalledWith(1)
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
-    expect(handlers.onMonthChange).toHaveBeenLastCalledWith(-1)
+    expect(handlers.onNavigate).toHaveBeenLastCalledWith(-1)
     fireEvent.click(screen.getByRole('button', { name: 'Today' }))
     expect(handlers.onToday).toHaveBeenCalled()
   })
@@ -111,7 +117,10 @@ describe('Calendar states', () => {
   })
 
   it('draws no animation of its own, so reduced motion has nothing to switch off', () => {
-    const { container } = render(<CalendarView state={{ kind: 'ready', data: data('2037-03-04', lessons) }} month="2037-03" selected="2037-03-04" today="2037-03-04" zone="Africa/Lagos" online showTutor={false} onMonthChange={vi.fn()} onSelect={vi.fn()} onToday={vi.fn()} onNew={vi.fn()} onRetry={vi.fn()} />)
-    expect(container.innerHTML).not.toMatch(/animate-|transition|duration-/)
+    for (const view of ['month', 'week', 'day', 'agenda'] as const) {
+      const { container, unmount } = render(<CalendarView state={{ kind: 'ready', data: data('2037-03-04', lessons) }} view={view} views={[...MONTH_VIEWS]} month="2037-03" selected="2037-03-04" today="2037-03-04" zone="Africa/Lagos" nowLocal="2037-03-04T10:30" online showTutor={false} onViewChange={vi.fn()} onNavigate={vi.fn()} onSelect={vi.fn()} onToday={vi.fn()} onOpenDay={vi.fn()} onNew={vi.fn()} onRetry={vi.fn()} />)
+      expect(container.innerHTML).not.toMatch(/animate-|transition|duration-/)
+      unmount()
+    }
   })
 })

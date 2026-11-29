@@ -41,14 +41,50 @@ export function wallLocal(instant: Date | string, zone: string) {
   return `${date}T${time}`
 }
 
-const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
-
-export function timeFromMinutes(total: number) {
-  const clamped = Math.max(0, Math.min(23 * 60 + 59, total))
-  return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`
+/** Whole minutes from one wall string (`2037-03-02T23:00`) to another. Wall times are read as if they were UTC, so only the clock and the date count. */
+export function wallMinutesBetween(from: string, to: string) {
+  const parse = (value: string) => Date.parse(`${value.slice(0, 16)}:00Z`)
+  return Math.round((parse(to) - parse(from)) / 60_000)
 }
 
-export { minutesOf }
+/** Real minutes from one wall time to another in a zone. On the night the clocks change this differs from the wall difference: in London, 00:00 to 03:00 on the last Sunday of March is 120 minutes. */
+export function minutesBetweenWall(from: string, to: string, zone: string) {
+  return Math.round((instantFromWall(to, zone).getTime() - instantFromWall(from, zone).getTime()) / 60_000)
+}
+
+/** The wall time `minutes` of real time after `local` in a zone: 00:00 plus 120 minutes is 03:00 on the night London's clocks go forward. */
+export function wallAfter(local: string, minutes: number, zone: string) {
+  return wallLocal(new Date(instantFromWall(local, zone).getTime() + minutes * 60_000), zone)
+}
+
+/** The clock time a wall time really gets in a zone, when the clocks skip it (01:30 on the night London goes forward becomes 02:30), or null when it exists. */
+export function skippedTimeResolved(local: string, zone: string) {
+  if (!local) return null
+  const instant = instantFromWall(local, zone)
+  return wallLocal(instant, zone) === local.slice(0, 16) ? null : formatClock(instant.toISOString(), zone)
+}
+
+/** A wall string moved forward by minutes, across midnight and month ends: `addWallMinutes('2037-03-02T23:00', 120)` is `2037-03-03T01:00`. */
+export function addWallMinutes(local: string, minutes: number) {
+  const moved = new Date(Date.parse(`${local.slice(0, 16)}:00Z`) + minutes * 60_000)
+  return moved.toISOString().slice(0, 16)
+}
+
+/** The instant that shows `local` on the wall clock of `zone`. Zones whose clocks skip an hour land just after the gap. */
+export function instantFromWall(local: string, zone: string) {
+  const asUtc = Date.parse(`${local.slice(0, 16)}:00Z`)
+  let guess = asUtc
+  for (let pass = 0; pass < 2; pass += 1) {
+    const shown = wallLocal(new Date(guess), zone)
+    guess += asUtc - Date.parse(`${shown}:00Z`)
+  }
+  return new Date(guess)
+}
+
+/** Minutes the wall clock of `zone` is ahead of UTC at an instant. */
+export function zoneOffsetMinutes(instant: Date, zone: string) {
+  return Math.round((Date.parse(`${wallLocal(instant, zone)}:00Z`) - Math.floor(instant.getTime() / 60_000) * 60_000) / 60_000)
+}
 
 /** "27 Nov 2026" */
 export function formatDay(instant: string, zone: string) {
@@ -115,18 +151,43 @@ export function lessonTimeFact(lesson: Pick<LessonRow, 'scheduled_at' | 'ends_at
   return `${own} ${zoneCity(lesson.timezone)} · ${lessonRangeText(lesson.scheduled_at, lesson.ends_at, viewer)} your time`
 }
 
-/** "2:00 AM · 1 hour" under the date in the list. */
-export function lessonTimeAndLength(lesson: Pick<LessonRow, 'scheduled_at' | 'timezone' | 'duration_minutes'>) {
-  return `${formatClock(lesson.scheduled_at, lesson.timezone)} · ${durationLabel(lesson.duration_minutes)}`
+/** True when a lesson ends on a later calendar day than it starts, in the given zone. */
+export function crossesMidnight(startIso: string, endIso: string, zone: string) {
+  return wallParts(startIso, zone).date !== wallParts(endIso, zone).date
 }
 
-/** "10:00 to 11:00 AM" style range used by Reschedule and clash lines. */
+/** "2:00 AM · 1 hour" under the date in the list. A lesson that crosses midnight reads "Mon 11:00 PM to Tue 1:00 AM · 2 hours". */
+export function lessonTimeAndLength(lesson: Pick<LessonRow, 'scheduled_at' | 'ends_at' | 'timezone' | 'duration_minutes'>) {
+  const when = crossesMidnight(lesson.scheduled_at, lesson.ends_at, lesson.timezone)
+    ? lessonRangeText(lesson.scheduled_at, lesson.ends_at, lesson.timezone)
+    : formatClock(lesson.scheduled_at, lesson.timezone)
+  return `${when} · ${durationLabel(lesson.duration_minutes)}`
+}
+
+/**
+ * "10:00 to 11:00 AM" style range used by Reschedule and clash lines. When the
+ * lesson ends on another day both days are named: "Mon 11:00 PM to Tue 1:00 AM".
+ */
 export function lessonRangeText(startIso: string, endIso: string, zone: string) {
   const start = formatClock(startIso, zone)
   const end = formatClock(endIso, zone)
+  if (crossesMidnight(startIso, endIso, zone)) return `${weekdayShort(startIso, zone)} ${start} to ${weekdayShort(endIso, zone)} ${end}`
   const startPart = start.slice(-2)
   const endPart = end.slice(-2)
   return startPart === endPart ? `${start.slice(0, -3)} to ${end}` : `${start} to ${end}`
+}
+
+function weekdayShort(instant: string, zone: string) {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short' }).format(new Date(instant))
+}
+
+/** "Ends the next day" or "Ends on Wed 4 Mar" under the Ends field, empty when the lesson ends the day it starts. Wall strings in the lesson's zone. */
+export function endsDayNote(startLocal: string, endLocal: string) {
+  if (!startLocal || !endLocal) return ''
+  const days = Math.round((Date.parse(`${endLocal.slice(0, 10)}T12:00:00Z`) - Date.parse(`${startLocal.slice(0, 10)}T12:00:00Z`)) / 86_400_000)
+  if (days <= 0) return ''
+  if (days === 1) return 'Ends the next day'
+  return `Ends on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${endLocal.slice(0, 10)}T12:00:00Z`)).replace(',', '')}`
 }
 
 const STATUS_WORDS: Record<LessonStatus, string> = {

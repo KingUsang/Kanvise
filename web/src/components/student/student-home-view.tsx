@@ -64,7 +64,7 @@ export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, l
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 px-dashboard-gutter py-6 sm:py-8">
       <header>
-        <h1 className="text-dashboard-page-title font-bold text-dashboard-foreground md:text-dashboard-page-title-desktop">{studentGreeting(firstName)}</h1>
+        <h1 className="text-dashboard-page-title font-medium text-dashboard-foreground md:text-dashboard-page-title-desktop">{studentGreeting(firstName)}</h1>
         <p className="mt-1 text-dashboard-small text-dashboard-muted">{formatHomeDate(today, timeZone)}</p>
       </header>
 

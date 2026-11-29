@@ -15,7 +15,7 @@ export function PageTitle({ children, level = 1 }: { children: ReactNode; level?
     <Heading
       onClick={() => setExpanded((value) => !value)}
       data-expanded={expanded || undefined}
-      className={`min-w-0 text-dashboard-page-title font-bold text-dashboard-foreground md:text-dashboard-page-title-desktop ${expanded ? 'break-words' : 'max-md:truncate md:break-words'}`}
+      className={`min-w-0 text-dashboard-page-title font-medium text-dashboard-foreground md:text-dashboard-page-title-desktop ${expanded ? 'break-words' : 'max-md:truncate md:break-words'}`}
     >
       {children}
     </Heading>

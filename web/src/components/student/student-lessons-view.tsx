@@ -89,7 +89,7 @@ export function StudentLessonsView({ state, tab, onTab, onRetry, online = true, 
   search?: string
 }) {
   const shell = (children: React.ReactNode) => <div className="mx-auto w-full max-w-3xl space-y-5 px-dashboard-gutter py-6 sm:py-8">{children}</div>
-  if (state.kind === 'loading') return shell(<StudentLessonsSkeleton />)
+  if (state.kind === 'loading') return shell(<><h1 className="sr-only">Lessons</h1><StudentLessonsSkeleton /></>)
   if (state.kind === 'error') {
     return shell(<><PageTitle>Lessons</PageTitle><ErrorState message={online ? "We couldn't load your lessons." : OFFLINE_LESSONS} onRetry={onRetry} /></>)
   }

@@ -58,7 +58,14 @@ const wizardData = (over: Partial<LessonWizardData> = {}): LessonWizardData => (
   ...over,
 })
 
-const FILLED = { courseId: 'c-1', studentIds: ['s-1', 's-2'], tutorId: 't-1', topic: 'Quadratic equations', date: '2037-03-02', start: '16:00', end: '17:00' }
+const FILLED = { courseId: 'c-1', studentIds: ['s-1', 's-2'], tutorId: 't-1', topic: 'Quadratic equations', start: '2037-03-02T16:00', end: '2037-03-02T17:00' }
+const ZONE_COURSE = fixtureCourse({
+  students: [
+    { ...ALEX, state: 'enrolled', timezone: null },
+    { ...CASEY, state: 'enrolled', timezone: 'Europe/London' },
+    { id: 's-3', first_name: 'Dana', last_name: 'Lee', state: 'invite_not_accepted', timezone: null },
+  ],
+})
 const CLASH = {
   kind: 'tutor' as const, for_start: at(2, 15), scheduled_at: at(2, 15), ends_at: at(2, 16), lesson_id: 'l-9', title: 'Algebra 1 Small Group',
   course_name: null, tutor: PRIYA, student: null,
@@ -78,8 +85,13 @@ const WIZARD_STATES: Record<string, { props: Partial<NewLessonWizardProps>; data
   'lw-2-repeat': { props: { preview: { step: 1, values: { ...FILLED, repeat: 'weekly', weekdays: [1, 4], after: 10 } } } },
   'lw-2-clash': { props: { preview: { step: 1, values: FILLED, clash: { kind: 'ready', clashes: [CLASH], occurrences: 1 } } } },
   'lw-2-clash-checking': { props: { preview: { step: 1, values: FILLED, clash: { kind: 'checking' } } } },
+  'lw-2-overnight': { props: { preview: { step: 1, values: { ...FILLED, start: '2037-03-02T23:00', end: '2037-03-03T01:00' } } } },
   'lw-3': { props: { preview: { step: 2, values: FILLED, clash: { kind: 'ready', clashes: [], occurrences: 1 } } } },
   'lw-3-series': { props: { preview: { step: 2, values: { ...FILLED, repeat: 'weekly', weekdays: [1], after: 10 }, clash: { kind: 'ready', clashes: [], occurrences: 10 } } } },
+  'lw-3-overnight': { props: { preview: { step: 2, values: { ...FILLED, start: '2037-03-02T23:00', end: '2037-03-03T01:00' }, clash: { kind: 'ready', clashes: [], occurrences: 1 } } } },
+  'lw-3-zones': { props: { preview: { step: 2, values: { ...FILLED, start: '2037-03-24T16:00', end: '2037-03-24T17:00' }, clash: { kind: 'ready', clashes: [], occurrences: 1 } } }, data: { courses: [ZONE_COURSE] } },
+  'lw-3-clocks': { props: { preview: { step: 2, values: { ...FILLED, start: '2037-03-24T16:00', end: '2037-03-24T17:00', repeat: 'weekly', weekdays: [2], after: 4 }, clash: { kind: 'ready', clashes: [], occurrences: 4 } } }, data: { courses: [ZONE_COURSE] } },
+  'lw-duplicate': { props: { prefill: { courseId: 'c-1', studentIds: ['s-1', 's-2'], tutorId: 't-1', topic: 'Quadratic equations', planTopicId: null, timezone: 'Africa/Lagos', start: '2037-03-09T16:00', minutes: 60 } } },
   'lw-3-failed': { props: { preview: { step: 2, values: FILLED, failure: true } } },
   'lw-3-offline': { props: { preview: { step: 2, values: FILLED, offline: true } } },
   'lw-discard': { props: { preview: { step: 0, values: { courseId: 'c-1' }, discard: true } } },
@@ -95,7 +107,7 @@ function Frame({ role, path, connection, children }: { role: Role; path: string;
 }
 
 const actions: LessonPageActions = {
-  onReschedule: noop, onCancel: noop, onUndo: noop, onEditStudents: noop, onChangeTutor: noop, onLinkTopic: asyncNoop, onRetry: noop,
+  onReschedule: noop, onCancel: noop, onDuplicate: noop, onUndo: noop, onEditStudents: noop, onChangeTutor: noop, onLinkTopic: asyncNoop, onRetry: noop,
 }
 const LOCKED = { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: false }
 
@@ -140,6 +152,8 @@ function pageDetail(state: string): LessonDetail {
     case 'lp-01-notes': return detail({ notes: { body: 'Start with the homework from last week.\nCasey finds factorising hard.', updated_at: at(1, 11), updated_by: PRIYA } })
     case 'lp-02-starting': return detail({ starting_soon: true })
     case 'lp-02-live': return detail({ status: 'live', permissions: { ...LOCKED, can_edit_students: true } })
+    case 'lp-04-not-held': return detail({ status: 'not_held' })
+    case 'lp-03-overnight': return detail({ scheduled_at: at(2, 22), ends_at: at(3, 0), duration_minutes: 120 })
     case 'lp-02-not-held': return detail({ status: 'not_held', activity: [{ id: 'a-1', event: 'created', at: at(1, 9), actor: PRIYA, details: {} }] })
     case 'lp-02-awaiting': return detail({ status: 'awaiting_summary', permissions: LOCKED })
     case 'lp-02-cancelled': return detail({ status: 'cancelled', cancelled_at: at(1, 9), permissions: LOCKED, activity: [{ id: 'a-2', event: 'cancelled', at: at(1, 9), actor: PRIYA, details: { reason: 'Tutor unwell' } }, { id: 'a-1', event: 'created', at: at(1, 8), actor: PRIYA, details: {} }] })

@@ -67,7 +67,7 @@ export function OnboardingForm({ saving, saveError, onSubmit, onUseDefaults }: {
       }}
     >
       <div className="space-y-1">
-        <h1 className="text-dashboard-page-title font-bold text-dashboard-foreground">A few questions</h1>
+        <h1 className="text-dashboard-page-title font-medium text-dashboard-foreground">A few questions</h1>
         <p className="text-sm text-dashboard-muted">So Kanvise fits the way you teach. You can change these later in Settings.</p>
       </div>
       <RadioGroup id="teaching_mode" answers={answers} onChange={(value) => set({ teaching_mode: value as TeachingMode })} />

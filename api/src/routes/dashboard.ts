@@ -202,7 +202,7 @@ dashboardRouter.get("/student", async (c) => {
     ] = await Promise.all([
       supabase
         .from("user_profiles")
-        .select("first_name, last_name")
+        .select("first_name, last_name, timezone")
         .eq("id", user.id)
         .maybeSingle(),
       (supabase as any)
@@ -258,6 +258,7 @@ dashboardRouter.get("/student", async (c) => {
           first_name: profile?.first_name || "",
           last_name: profile?.last_name || "",
         },
+        timezone: profile?.timezone || null,
         school: null,
         course_count: 0,
         next_class: null,
@@ -293,9 +294,8 @@ dashboardRouter.get("/student", async (c) => {
   ] = await Promise.all([
     supabase
       .from("user_profiles")
-      .select("first_name, last_name")
+      .select("first_name, last_name, timezone")
       .eq("id", user.id)
-      .eq("school_id", schoolId)
       .maybeSingle(),
     supabase.from("schools").select("name").eq("id", schoolId).maybeSingle(),
     supabase
@@ -526,7 +526,10 @@ dashboardRouter.get("/student", async (c) => {
         first_name: profile?.first_name || "",
         last_name: profile?.last_name || "",
       },
-      school: { name: school?.name || "Your school" },
+      // I23: the saved time zone (null until the student sets one) is what lesson times use.
+      timezone: profile?.timezone || null,
+      // I22: the id lets the app show only the selected account's tutor on Home.
+      school: { id: schoolId, name: school?.name || "Your school" },
       course_count: courseIds.length,
       next_class: upcomingClasses[0] || null,
       upcoming_classes: upcomingClasses,

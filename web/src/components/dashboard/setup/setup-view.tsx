@@ -41,7 +41,7 @@ function Row({ row, busy, onToggleSkip }: { row: SetupRow; busy: boolean; onTogg
         </div>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           {row.state === 'done' ? (
-            <Link href={row.href} className="inline-flex min-h-11 items-center text-sm font-semibold text-dashboard-primary underline underline-offset-2">View<span className="sr-only">, {row.title}</span></Link>
+            <Link href={row.href} className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-semibold text-dashboard-primary underline underline-offset-2">View<span className="sr-only">, {row.title}</span></Link>
           ) : row.state === 'skipped' ? (
             <Button variant="outline" disabled={busy} onClick={() => onToggleSkip(row.id, false)}>Do this step</Button>
           ) : row.disabledReason ? (
