@@ -4,6 +4,7 @@ import { KAVI_FEATURES, type KaviFeature } from '../kavi/contracts'
 import { formatEvalReportMarkdown, runKaviQualityEval } from '../kavi/eval/runner'
 import { AnthropicWritingProvider } from '../kavi/providers/anthropic'
 import { FakeWritingProvider } from '../kavi/providers/fake'
+import { OpenAICompatibleWritingProvider } from '../kavi/providers/openai-compatible'
 import type { WritingProvider } from '../kavi/providers/types'
 
 function parseCliFlag(args: readonly string[], prefix: string): string | undefined {
@@ -33,11 +34,32 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       throw new Error('Refusing to run live Kavi eval script when NODE_ENV=production.')
     }
     const cfg = loadKaviConfig({ ...process.env, KAVI_PROVIDER_MODE: 'live' })
-    provider = new AnthropicWritingProvider({
-      apiKey: cfg.anthropicApiKey!,
-      baseUrl: cfg.anthropicBaseUrl,
-      timeoutMs: cfg.streamTimeoutMs,
-    })
+    if (cfg.writingVendor === 'anthropic') {
+      provider = new AnthropicWritingProvider({
+        apiKey: cfg.anthropicApiKey!,
+        baseUrl: cfg.anthropicBaseUrl,
+        timeoutMs: cfg.streamTimeoutMs,
+      })
+    } else {
+      const key =
+        cfg.writingVendor === 'groq'
+          ? cfg.groqApiKey!
+          : cfg.writingVendor === 'openai'
+            ? cfg.openaiApiKey!
+            : cfg.openrouterApiKey!
+      const baseUrl =
+        cfg.writingVendor === 'groq'
+          ? cfg.groqBaseUrl
+          : cfg.writingVendor === 'openai'
+            ? cfg.openaiBaseUrl
+            : cfg.openrouterBaseUrl
+      provider = new OpenAICompatibleWritingProvider({
+        vendor: cfg.writingVendor,
+        apiKey: key,
+        baseUrl,
+        timeoutMs: cfg.streamTimeoutMs,
+      })
+    }
     primaryModel = modelArg || cfg.writingModel || DEFAULT_WRITING_MODEL
   } else {
     provider = new FakeWritingProvider({ tickMs: 0 })

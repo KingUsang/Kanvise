@@ -53,6 +53,38 @@ export const TEXT_MODEL_PRICES: Readonly<Record<string, TextModelPricing>> = {
     inputUsdPerMillion: 0.75,
     outputUsdPerMillion: 3.75,
   },
+  'gpt-5-mini': {
+    inputUsdPerMillion: 0.25,
+    outputUsdPerMillion: 2.0,
+  },
+  'openai/gpt-5-mini': {
+    inputUsdPerMillion: 0.25,
+    outputUsdPerMillion: 2.0,
+  },
+  'gpt-4.1-mini': {
+    inputUsdPerMillion: 0.4,
+    outputUsdPerMillion: 1.6,
+  },
+  'qwen/qwen3.8-27b': {
+    inputUsdPerMillion: 0.2,
+    outputUsdPerMillion: 0.6,
+  },
+  'openai/gpt-oss-120b': {
+    inputUsdPerMillion: 0.15,
+    outputUsdPerMillion: 0.6,
+  },
+  'openai/gpt-oss-20b': {
+    inputUsdPerMillion: 0.075,
+    outputUsdPerMillion: 0.3,
+  },
+  'meta-llama/llama-4-scout-17b-16e-instruct': {
+    inputUsdPerMillion: 0.11,
+    outputUsdPerMillion: 0.34,
+  },
+  'meta-llama/llama-4-maverick-17b-128e-instruct': {
+    inputUsdPerMillion: 0.2,
+    outputUsdPerMillion: 0.6,
+  },
   fake: {
     inputUsdPerMillion: 0,
     outputUsdPerMillion: 0,

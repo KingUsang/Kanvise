@@ -39,6 +39,7 @@ import {
 import { AnthropicWritingProvider } from './providers/anthropic'
 import { DeepgramTranscriptionProvider } from './providers/deepgram'
 import { FakeTranscriptionProvider, FakeWritingProvider } from './providers/fake'
+import { OpenAICompatibleWritingProvider } from './providers/openai-compatible'
 import {
   type FakeScenario,
   KaviProviderError,
@@ -290,12 +291,37 @@ export class KaviService {
       this.writingProvider = deps.writingProvider
     } else if (this.config.mode === 'fake') {
       this.writingProvider = new FakeWritingProvider({ tickMs: this.config.fakeTickMs })
-    } else if (this.config.mode === 'live' && this.config.anthropicApiKey) {
-      this.writingProvider = new AnthropicWritingProvider({
-        apiKey: this.config.anthropicApiKey,
-        baseUrl: this.config.anthropicBaseUrl,
-        timeoutMs: this.config.streamTimeoutMs,
-      })
+    } else if (this.config.mode === 'live') {
+      if (this.config.writingVendor === 'anthropic' && this.config.anthropicApiKey) {
+        this.writingProvider = new AnthropicWritingProvider({
+          apiKey: this.config.anthropicApiKey,
+          baseUrl: this.config.anthropicBaseUrl,
+          timeoutMs: this.config.streamTimeoutMs,
+        })
+      } else if (this.config.writingVendor === 'groq' && this.config.groqApiKey) {
+        this.writingProvider = new OpenAICompatibleWritingProvider({
+          vendor: 'groq',
+          apiKey: this.config.groqApiKey,
+          baseUrl: this.config.groqBaseUrl,
+          timeoutMs: this.config.streamTimeoutMs,
+        })
+      } else if (this.config.writingVendor === 'openai' && this.config.openaiApiKey) {
+        this.writingProvider = new OpenAICompatibleWritingProvider({
+          vendor: 'openai',
+          apiKey: this.config.openaiApiKey,
+          baseUrl: this.config.openaiBaseUrl,
+          timeoutMs: this.config.streamTimeoutMs,
+        })
+      } else if (this.config.writingVendor === 'openrouter' && this.config.openrouterApiKey) {
+        this.writingProvider = new OpenAICompatibleWritingProvider({
+          vendor: 'openrouter',
+          apiKey: this.config.openrouterApiKey,
+          baseUrl: this.config.openrouterBaseUrl,
+          timeoutMs: this.config.streamTimeoutMs,
+        })
+      } else {
+        this.writingProvider = null
+      }
     } else {
       this.writingProvider = null
     }

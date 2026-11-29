@@ -200,13 +200,22 @@ describe('Phase 7 — DM-29 recap folding, retired recap routes, and zero non-Ka
       )
       expect(content, `${rel} must not read GEMINI_API_KEY`).not.toContain('GEMINI_API_KEY')
 
-      // Outside api/src/kavi/, nothing may read ANTHROPIC_API_KEY or DEEPGRAM_API_KEY
+      // Outside api/src/kavi/, nothing may read provider API keys directly
       if (!file.startsWith(kaviDir)) {
         expect(content, `${rel} must not read ANTHROPIC_API_KEY outside kavi/`).not.toContain(
           'ANTHROPIC_API_KEY',
         )
         expect(content, `${rel} must not read DEEPGRAM_API_KEY outside kavi/`).not.toContain(
           'DEEPGRAM_API_KEY',
+        )
+        expect(content, `${rel} must not read GROQ_API_KEY outside kavi/`).not.toContain(
+          'GROQ_API_KEY',
+        )
+        expect(content, `${rel} must not read OPENAI_API_KEY outside kavi/`).not.toContain(
+          'OPENAI_API_KEY',
+        )
+        expect(content, `${rel} must not read OPENROUTER_API_KEY outside kavi/`).not.toContain(
+          'OPENROUTER_API_KEY',
         )
       }
     }

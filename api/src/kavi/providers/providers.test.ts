@@ -3,6 +3,7 @@ import { loadKaviConfig, redactSecrets } from '../config'
 import { calculateAudioCostUsd, calculateWritingCostUsd } from '../pricing'
 import { AnthropicWritingProvider } from './anthropic'
 import { DeepgramTranscriptionProvider } from './deepgram'
+import { OpenAICompatibleWritingProvider } from './openai-compatible'
 import { computeBackoffDelayMs } from './retry'
 import { KaviProviderError } from './types'
 
@@ -312,5 +313,76 @@ describe('DeepgramTranscriptionProvider adapter', () => {
     expect(res.speakerCount).toBe(2)
     expect(res.durationSeconds).toBe(612.5)
     expect(res.utterances).toHaveLength(2)
+  })
+
+  it('supports Groq and OpenAI via OpenAICompatibleWritingProvider with Bearer header auth, vision image_url, and json_object fallback', async () => {
+    const calls: Array<{ url: string; auth: string | null; body: any }> = []
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers)
+      const body = JSON.parse(String(init?.body ?? '{}'))
+      calls.push({
+        url: String(input),
+        auth: headers.get('Authorization'),
+        body,
+      })
+      // Simulate model rejecting json_schema on call 1 -> automatic json_object fallback on call 2
+      if (calls.length === 1) {
+        return new Response(
+          JSON.stringify({ error: { message: 'response_format json_schema unsupported for model' } }),
+          { status: 400 },
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          id: 'chatcmpl-groq-1',
+          model: 'qwen/qwen3.8-27b',
+          choices: [
+            {
+              message: {
+                content: '<think>Checking work...</think>{"readable":true,"feedback":"Great algebraic alignment."}',
+              },
+            },
+          ],
+          usage: { prompt_tokens: 310, completion_tokens: 45 },
+        }),
+        { status: 200 },
+      )
+    }) as unknown as typeof fetch
+
+    const groqCfg = loadKaviConfig({
+      NODE_ENV: 'development',
+      GROQ_API_KEY: 'gsk_secret_live_key_12345',
+    })
+    expect(groqCfg.writingVendor).toBe('groq')
+    expect(groqCfg.mode).toBe('live')
+    expect(groqCfg.writingModel).toBe('qwen/qwen3.8-27b')
+    expect(redactSecrets('Key gsk_secret_live_key_12345 failed')).not.toContain(
+      'gsk_secret_live_key_12345',
+    )
+
+    const provider = new OpenAICompatibleWritingProvider({
+      vendor: 'groq',
+      apiKey: 'gsk_secret_live_key_12345',
+      fetchImpl: mockFetch,
+    })
+
+    const out = await provider.streamStructured({
+      feature: 'homework_feedback',
+      model: groqCfg.writingModel,
+      systemPrompt: 'System instructions',
+      userPrompt: 'Review student work',
+      images: [{ mediaType: 'image/png', base64Data: VALID_PNG_BASE64 }],
+      jsonSchema: { type: 'object', properties: { readable: { type: 'boolean' } } },
+    })
+
+    expect(calls).toHaveLength(2)
+    expect(calls[0].url).toBe('https://api.groq.com/openai/v1/chat/completions')
+    expect(calls[0].auth).toBe('Bearer gsk_secret_live_key_12345')
+    expect(calls[0].body.response_format.type).toBe('json_schema')
+    expect(calls[1].body.response_format.type).toBe('json_object')
+    expect(calls[1].body.messages[1].content[0].type).toBe('image_url')
+    expect(out.rawText).toBe('{"readable":true,"feedback":"Great algebraic alignment."}')
+    expect(out.inputTokens).toBe(310)
+    expect(out.outputTokens).toBe(45)
   })
 })
