@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 /*
  * A small in-memory stand-in for the Supabase query builder. Unlike
- * fake-supabase.ts, it really applies eq, neq, in, is, not, gte, lt, ilike and
+ * fake-supabase.ts, it really applies eq, neq, in, is, not, gt, gte, lt, lte, ilike and
  * or filters to seeded rows, so a test fails when a route forgets a filter
  * (for example "not the sample course" or "this account only"). Embedded
  * selects are not joined: seed the embedded value on the row itself.
@@ -125,6 +125,8 @@ export function createMemoryDb(seed: Record<string, Row[]> = {}, options: { uniq
         return builder
       },
       gte(column: string, value: any) { filters.push((row) => row[column] >= value); return builder },
+      gt(column: string, value: any) { filters.push((row) => row[column] > value); return builder },
+      lte(column: string, value: any) { filters.push((row) => row[column] <= value); return builder },
       lt(column: string, value: any) { filters.push((row) => row[column] < value); return builder },
       ilike(column: string, pattern: string) { filters.push((row) => like(row[column], pattern)); return builder },
       or(expression: string) { filters.push(parseOr(expression)); return builder },

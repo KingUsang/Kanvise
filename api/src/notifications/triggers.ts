@@ -85,11 +85,13 @@ export function notifyMockFullyGraded(input: {
 
 export function notifyClassCancelled(input: {
   id: string; schoolId: string; schoolName: string; courseId: string; title: string; scheduledAt: string; reason?: string
+  /** The lesson's own students (step 4b lessons). Without it, every student of the course is told, as before. */
+  studentIds?: string[] | null
 }, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
   return deliver({
     schoolId: input.schoolId,
     event: 'class_cancelled',
-    recipients: { enrolment: { type: 'course', id: input.courseId } },
+    recipients: input.studentIds ? { recipientIds: input.studentIds } : { enrolment: { type: 'course', id: input.courseId } },
     title: 'Class cancelled',
     body: `${input.title} scheduled for ${input.scheduledAt} has been cancelled.`,
     relatedEntityType: 'live_class',

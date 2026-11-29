@@ -69,6 +69,12 @@ describe('route notification triggers', () => {
     }))
   })
 
+  it('tells only the lesson\'s own students when it has them (step 4b lessons)', async () => {
+    const deliver = vi.fn(async () => ({ ...result, event: 'class_cancelled' as const }))
+    await notifyClassCancelled({ id: 'class-1', schoolId: 'school-1', schoolName: 'K School', courseId: 'course-1', title: 'Revision', scheduledAt: '2026-07-21T10:00:00Z', studentIds: ['s-1', 's-2'] }, deliver as any)
+    expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ event: 'class_cancelled', recipients: { recipientIds: ['s-1', 's-2'] } }))
+  })
+
   it('routes the recap through the shared orchestrator with its own push link and no email (DEV-NTF-003)', async () => {
     const deliver = vi.fn(async () => result)
     await notifyClassRecapPublished({ id: 'class-1', schoolId: 'school-1', courseId: 'course-1', title: 'Physics' }, deliver as any)

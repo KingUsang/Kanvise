@@ -35,6 +35,7 @@ import {
   type SampleCourseRow,
 } from '../lib/sample-course'
 import { effectivePlanStatus, loadPlanStats, type PlanStat } from '../lib/course-plan'
+import { loadNextLessons } from '../lib/lessons'
 import { progressOf } from '../lib/topic-status'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
@@ -197,15 +198,17 @@ async function courseDetail(c: any, course: CourseRow) {
       counts: { students: SAMPLE_STUDENTS.length, tutors: 1 },
       ...(await planFields(account.id, course)),
       future_lessons: 0,
+      next_lesson: null,
       has_taught_lessons: false,
       permissions: permissionsFor(account, course),
     }
   }
-  const [people, future, taught, plan] = await Promise.all([
+  const [people, future, taught, plan, next] = await Promise.all([
     loadCoursePeople(account.id, [course.id]),
     futureLessonCount(account.id, course.id),
     hasTaughtLessons(account.id, course.id),
     planFields(account.id, course),
+    loadNextLessons(account.id, [course.id]),
   ])
   const students = people.students.get(course.id) || []
   const tutors = (people.tutors.get(course.id) || []).map(tutorOut)
@@ -216,6 +219,7 @@ async function courseDetail(c: any, course: CourseRow) {
     counts: { students: students.length, tutors: tutors.length },
     ...plan,
     future_lessons: future,
+    next_lesson: next.get(course.id) ?? null,
     has_taught_lessons: taught,
     permissions: permissionsFor(account, course),
   }
@@ -302,6 +306,7 @@ courseHubRouter.get('/', staff, async (c) => {
     const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
     const people = await loadCoursePeople(account.id, slice.map((row) => row.id))
     const planStats = await loadPlanStats(account.id, slice.map((row) => row.id))
+    const nextLessons = await loadNextLessons(account.id, slice.map((row) => row.id))
     const sample = await sampleFor(c).catch((error) => {
       console.error('[course-hub] sample lookup failed', { code: (error as any)?.code })
       return null
@@ -315,8 +320,7 @@ courseHubRouter.get('/', staff, async (c) => {
           students: students.slice(0, 4),
           student_count: students.length,
           ...planColumns(row, planStats.get(row.id)),
-          // Lessons come with 4b.
-          next_lesson: null,
+          next_lesson: nextLessons.get(row.id) ?? null,
         }
       }),
       pagination: { page, page_size: PAGE_SIZE, total, page_count: pageCount },
@@ -525,8 +529,11 @@ courseHubRouter.patch('/:id', staff, async (c) => {
   }
 })
 
-// POST /course-hub/:id/archive: hides it from the list. Lessons still to come stop it for now (4b adds Cancel them).
+// POST /course-hub/:id/archive: hides it from the list. Lessons still to come stop it, unless the body says
+// { "cancel_lessons": true } (Cancel them and archive): those lessons are cancelled first and their students told.
 courseHubRouter.post('/:id/archive', adminOnly, async (c) => {
+  const body = z.object({ cancel_lessons: z.boolean().optional() }).strict().safeParse(await c.req.json().catch(() => ({})))
+  if (!body.success) return invalid(c, 'cancel_lessons', 'Check the request and try again.')
   try {
     const found = await reach(c, c.req.param('id') as string)
     if ('error' in found) return found.error
@@ -534,6 +541,12 @@ courseHubRouter.post('/:id/archive', adminOnly, async (c) => {
     if (course.is_sample) return c.json({ error: 'This is a sample course. Delete the sample data instead.', code: 'SAMPLE_COURSE' }, 409)
     if (course.status === 'archived') return c.json({ data: await courseDetail(c, course) })
     const account = accountOf(c)
+    if (body.data.cancel_lessons) {
+      const { error: cancelError } = await db.rpc('cancel_course_lessons', {
+        p_school_id: account.id, p_actor_id: c.get('user').id, p_course_id: course.id, p_reason: 'This course has been archived.',
+      })
+      if (cancelError) throw cancelError
+    }
     const future = await futureLessonCount(account.id, course.id)
     if (future > 0) {
       return c.json({ error: `${future} ${future === 1 ? 'lesson is' : 'lessons are'} still scheduled. Cancel ${future === 1 ? 'it' : 'them'} first.`, code: 'FUTURE_LESSONS', details: { count: future } }, 409)

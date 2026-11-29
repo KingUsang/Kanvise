@@ -1340,6 +1340,138 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"lesson_activity": {
+                  Row: {
+                    "actor_id": string | null,"created_at": string,"details": NonNullable<Json>,"event": string,"id": string,"lesson_id": string,"school_id": string,"student_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"created_at"?: string,"details"?: NonNullable<Json>,"event": string,"id"?: string,"lesson_id": string,"school_id": string,"student_id"?: string | null
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"created_at"?: string,"details"?: NonNullable<Json>,"event"?: string,"id"?: string,"lesson_id"?: string,"school_id"?: string,"student_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_activity_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    },
+                    {
+      foreignKeyName: "lesson_activity_school_lesson_fkey"
+      columns: ["school_id", "lesson_id"]
+isOneToOne: false
+      referencedRelation: "live_classes"
+      referencedColumns: ["school_id", "id"]
+    }
+                  ]
+                },
+                "lesson_notes": {
+                  Row: {
+                    "body": string,"lesson_id": string,"school_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string,"lesson_id": string,"school_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "body"?: string,"lesson_id"?: string,"school_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_notes_school_lesson_fkey"
+      columns: ["school_id", "lesson_id"]
+isOneToOne: false
+      referencedRelation: "live_classes"
+      referencedColumns: ["school_id", "id"]
+    },
+                    {
+      foreignKeyName: "lesson_notes_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },
+                "lesson_series": {
+                  Row: {
+                    "course_id": string,"created_at": string,"created_by": string | null,"duration_minutes": number,"ends_after": number | null,"ends_on": string | null,"id": string,"interval_weeks": number,"school_id": string,"start_time": string,"timezone": string,"tutor_id": string | null,"weekdays": number[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id": string,"created_at"?: string,"created_by"?: string | null,"duration_minutes": number,"ends_after"?: number | null,"ends_on"?: string | null,"id"?: string,"interval_weeks": number,"school_id": string,"start_time": string,"timezone": string,"tutor_id"?: string | null,"weekdays": number[]
+                  }
+                  Update: {
+                    "course_id"?: string,"created_at"?: string,"created_by"?: string | null,"duration_minutes"?: number,"ends_after"?: number | null,"ends_on"?: string | null,"id"?: string,"interval_weeks"?: number,"school_id"?: string,"start_time"?: string,"timezone"?: string,"tutor_id"?: string | null,"weekdays"?: number[]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_series_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    },
+                    {
+      foreignKeyName: "lesson_series_school_course_fkey"
+      columns: ["school_id", "course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["school_id", "id"]
+    },
+                    {
+      foreignKeyName: "lesson_series_school_id_fkey"
+      columns: ["school_id"]
+isOneToOne: false
+      referencedRelation: "schools"
+      referencedColumns: ["id"]
+    },
+                    {
+      foreignKeyName: "lesson_series_tutor_id_fkey"
+      columns: ["tutor_id"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },
+                "lesson_students": {
+                  Row: {
+                    "added_at": string,"added_by": string | null,"lesson_id": string,"removed_at": string | null,"school_id": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_at"?: string,"added_by"?: string | null,"lesson_id": string,"removed_at"?: string | null,"school_id": string,"student_id": string
+                  }
+                  Update: {
+                    "added_at"?: string,"added_by"?: string | null,"lesson_id"?: string,"removed_at"?: string | null,"school_id"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_students_added_by_fkey"
+      columns: ["added_by"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    },
+                    {
+      foreignKeyName: "lesson_students_membership_fkey"
+      columns: ["student_id", "school_id"]
+isOneToOne: false
+      referencedRelation: "account_memberships"
+      referencedColumns: ["person_id", "school_id"]
+    },
+                    {
+      foreignKeyName: "lesson_students_school_lesson_fkey"
+      columns: ["school_id", "lesson_id"]
+isOneToOne: false
+      referencedRelation: "live_classes"
+      referencedColumns: ["school_id", "id"]
+    }
+                  ]
                 },"live_class_quick_checks": {
                   Row: {
                     "candidate_id": string,"created_at": string,"id": string,"live_class_id": string,"provider_poll_id": string | null,"published_at": string | null,"questions": NonNullable<Json>,"status": string,"tutor_id": string
@@ -1534,6 +1666,8 @@ isOneToOne: true
                 },live_classes: {
         Row: {
           access_mode: string
+          cancelled_at: string | null
+          cancelled_by: string | null
           classroom_provider: string
           course_id: string | null
           created_at: string
@@ -1545,6 +1679,7 @@ isOneToOne: true
           livekit_room_name: string | null
           notification_sent: boolean
           occurrence_date: string | null
+          plan_topic_id: string | null
           provider_error_at: string | null
           provider_error_message: string | null
           provider_generation: number
@@ -1554,6 +1689,7 @@ isOneToOne: true
           room_ready_at: string | null
           scheduled_at: string
           school_id: string
+          series_id: string | null
           share_link_revoked_at: string | null
           share_token_encrypted: string | null
           share_token_hash: string | null
@@ -1562,12 +1698,16 @@ isOneToOne: true
           status: string
           teaching_mode: string
           timetable_slot_id: string | null
+          timezone: string | null
           title: string
           tutor_id: string
+          tutor_overlap_allowed: boolean
           updated_at: string
         }
         Insert: {
           access_mode?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           classroom_provider?: string
           course_id?: string | null
           created_at?: string
@@ -1579,6 +1719,7 @@ isOneToOne: true
           livekit_room_name?: string | null
           notification_sent?: boolean
           occurrence_date?: string | null
+          plan_topic_id?: string | null
           provider_error_at?: string | null
           provider_error_message?: string | null
           provider_generation?: number
@@ -1588,6 +1729,7 @@ isOneToOne: true
           room_ready_at?: string | null
           scheduled_at: string
           school_id: string
+          series_id?: string | null
           share_link_revoked_at?: string | null
           share_token_encrypted?: string | null
           share_token_hash?: string | null
@@ -1596,12 +1738,16 @@ isOneToOne: true
           status?: string
           teaching_mode?: string
           timetable_slot_id?: string | null
+          timezone?: string | null
           title: string
           tutor_id: string
+          tutor_overlap_allowed?: boolean
           updated_at?: string
         }
         Update: {
           access_mode?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           classroom_provider?: string
           course_id?: string | null
           created_at?: string
@@ -1613,6 +1759,7 @@ isOneToOne: true
           livekit_room_name?: string | null
           notification_sent?: boolean
           occurrence_date?: string | null
+          plan_topic_id?: string | null
           provider_error_at?: string | null
           provider_error_message?: string | null
           provider_generation?: number
@@ -1622,6 +1769,7 @@ isOneToOne: true
           room_ready_at?: string | null
           scheduled_at?: string
           school_id?: string
+          series_id?: string | null
           share_link_revoked_at?: string | null
           share_token_encrypted?: string | null
           share_token_hash?: string | null
@@ -1630,8 +1778,10 @@ isOneToOne: true
           status?: string
           teaching_mode?: string
           timetable_slot_id?: string | null
+          timezone?: string | null
           title?: string
           tutor_id?: string
+          tutor_overlap_allowed?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -3902,6 +4052,59 @@ isOneToOne: false
                            },
 "create_topic_status_proposals":
 { Args: { "p_course_id": string,"p_rows": Json,"p_school_id": string }; Returns: number
+                           },
+"cancel_course_lessons":
+{ Args: { "p_actor_id": string,"p_course_id": string,"p_reason": string,"p_school_id": string }; Returns: Json
+                           },
+"cancel_lessons":
+{ Args: { "p_actor_id": string,"p_lesson_id": string,"p_reason": string,"p_school_id": string,"p_scope": string }; Returns: Json
+                           },
+"cancel_lessons_by_ids":
+{ Args: { "p_actor_id": string,"p_ids": (string)[],"p_reason": string,"p_school_id": string }; Returns: Json
+                           },
+"erase_student_lesson_data":
+{ Args: { "p_school_id": string,"p_student_id": string }; Returns: Json
+                           },
+"lesson_actor_role":
+{ Args: { "p_actor_id": string,"p_school_id": string }; Returns: string
+                           },
+"lesson_clashes":
+{ Args: { "p_duration_minutes": number,"p_exclude_lesson_ids": (string)[],"p_school_id": string,"p_starts": (string)[],"p_student_ids": (string)[],"p_tutor_id": string }; Returns: {
+  course_id: string | null
+  duration_minutes: number
+  for_start: string
+  kind: string
+  lesson_id: string
+  scheduled_at: string
+  student_id: string | null
+  title: string
+  tutor_id: string
+}[]
+                           },
+"lesson_occurrences":
+{ Args: { "p_count": number,"p_interval_weeks": number,"p_local_start": string,"p_timezone": string,"p_until": string,"p_weekdays": (number)[] }; Returns: {
+  n: number
+  occurrence_date: string
+  scheduled_at: string
+}[]
+                           },
+"reschedule_lessons":
+{ Args: { "p_actor_id": string,"p_duration_minutes": number,"p_lesson_id": string,"p_local_start": string,"p_school_id": string,"p_scope": string }; Returns: Json
+                           },
+"restore_lessons":
+{ Args: { "p_actor_id": string,"p_lesson_ids": (string)[],"p_school_id": string }; Returns: Json
+                           },
+"save_lesson_notes":
+{ Args: { "p_actor_id": string,"p_body": string,"p_lesson_id": string,"p_school_id": string }; Returns: string
+                           },
+"schedule_lessons":
+{ Args: { "p_actor_id": string,"p_count": number,"p_course_id": string,"p_duration_minutes": number,"p_interval_weeks": number,"p_local_start": string,"p_plan_topic_id": string,"p_school_id": string,"p_student_ids": (string)[],"p_timezone": string,"p_title": string,"p_tutor_id": string,"p_until": string,"p_weekdays": (number)[] }; Returns: Json
+                           },
+"set_lesson_students":
+{ Args: { "p_actor_id": string,"p_lesson_id": string,"p_school_id": string,"p_student_ids": (string)[] }; Returns: Json
+                           },
+"set_lesson_tutor":
+{ Args: { "p_actor_id": string,"p_lesson_ids": (string)[],"p_school_id": string,"p_tutor_id": string }; Returns: Json
                            },
 "erase_student_course_data":
 { Args: { "p_school_id": string,"p_student_id": string }; Returns: Json
