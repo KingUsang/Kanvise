@@ -23,25 +23,6 @@ export async function createPlugNmeetRoom(input: { roomId: string; title: string
   return { provider: 'plugnmeet' as const, providerRoomId: input.roomId, serverUrl: plugNmeetClientUrl() }
 }
 
-/**
- * A private room for one tutor or admin to check their camera, microphone and speakers (07 CR-10).
- * It has no lesson record, no webhook back to Kanvise and no recording. Only a token issued to that
- * person opens it, and it closes by itself a minute after they leave.
- */
-export async function createTestRoom(input: { roomId: string; schoolId: string }) {
-  const request = createEnrolledRoomRequest({ roomId: input.roomId, title: 'Classroom check', schoolId: input.schoolId, courseId: null })
-  delete request.metadata.webhook_url
-  request.empty_timeout = 60
-  request.max_participants = 2
-  request.metadata.welcome_message = 'This is a private room to check your camera, microphone and speakers.'
-  request.metadata.room_features.recording_features = {
-    is_allow: false, is_allow_cloud: false, is_allow_local: false,
-    enable_auto_cloud_recording: false, only_record_admin_webcams: false,
-  }
-  await plugNmeet.createRoom(request)
-  return { providerRoomId: input.roomId }
-}
-
 export async function getPlugNmeetClientConfig(input: { roomId: string; userId: string; name: string; isHost: boolean; isModerator?: boolean; schoolId: string; accessMode?: string | null; profilePic?: string | null }) {
   const isModerator = input.isModerator ?? input.isHost
   const context = {

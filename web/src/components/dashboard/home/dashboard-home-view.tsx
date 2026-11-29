@@ -413,7 +413,8 @@ function SuggestionsPanel({ suggestions, timezone, online, onUse }: {
 
 /**
  * Welcome banner (DB-02): an invited tutor's first visit, an admin working as a
- * tutor, and an invited admin (D-03). "Test classroom" opens the private test room (07 CR-10); the admin's links go to Team and Tutors.
+ * tutor, and an invited admin (D-03). "Test classroom" belongs to build step 5
+ * and is not drawn until then; the admin's links go to Team and Tutors.
  */
 function WelcomeBanner({ kind, agencyName, dismissKey }: { kind: 'tutor' | 'admin'; agencyName: string; dismissKey: string }) {
   const [dismissed, setDismissed] = useState(() => isWelcomeDismissed(dismissKey))
@@ -424,10 +425,9 @@ function WelcomeBanner({ kind, agencyName, dismissKey }: { kind: 'tutor' | 'admi
         <h2 id="dashboard-welcome" className="font-semibold text-dashboard-foreground">Welcome to {agencyName || 'your agency'}.</h2>
         <p className="mt-1 text-dashboard-small text-dashboard-muted">
           {kind === 'tutor'
-            ? 'Your admin has given you access to your courses. Test your classroom before your first lesson.'
+            ? 'Your admin has given you access to your courses.'
             : 'You can manage everything in the agency. Add tutors and team members, then students and courses.'}
         </p>
-        {kind === 'tutor' ? <LinkButton href="/class/test" variant="secondary" className="mt-3">Test classroom</LinkButton> : null}
         {kind === 'admin' ? (
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-dashboard-small font-semibold">
             <Link href="/dashboard/tutors" className="text-dashboard-primary hover:underline">Open Tutors ›</Link>
