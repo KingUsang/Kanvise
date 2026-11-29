@@ -96,6 +96,20 @@ export interface LessonTranscriptRecord {
   created_at: string
 }
 
+export interface KaviUsageDailyRecord {
+  school_id: string
+  usage_date: string
+  feature: KaviFeature | 'transcribe_recording'
+  requests_count: number
+  succeeded_count: number
+  failed_count: number
+  input_tokens: number
+  output_tokens: number
+  audio_seconds: number
+  estimated_cost_usd: string
+  updated_at: string
+}
+
 export interface CreateKaviRequestInput {
   id?: string
   school_id: string
@@ -226,6 +240,8 @@ export interface KaviStore {
     transcriptId: string,
     deletedAt?: string,
   ): Promise<LessonTranscriptRecord | null>
+
+  rollupDailyUsage(schoolId: string, usageDate: string): Promise<KaviUsageDailyRecord[]>
 }
 
 function assertLessonNotesConstraint(input: {
@@ -247,6 +263,63 @@ function thirtyDaysFrom(isoNow: string): string {
   return new Date(new Date(isoNow).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
 }
 
+export function aggregateDailyUsageRows(
+  schoolId: string,
+  usageDate: string,
+  requests: readonly KaviRequestRecord[],
+): KaviUsageDailyRecord[] {
+  const byFeature = new Map<
+    KaviFeature | 'transcribe_recording',
+    {
+      requests: number
+      succeeded: number
+      failed: number
+      inputTokens: number
+      outputTokens: number
+      audioSeconds: number
+      costMicros: number
+    }
+  >()
+
+  for (const req of requests) {
+    if (req.school_id !== schoolId) continue
+    if (!req.started_at.startsWith(usageDate)) continue
+
+    const bucket = byFeature.get(req.feature) ?? {
+      requests: 0,
+      succeeded: 0,
+      failed: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      audioSeconds: 0,
+      costMicros: 0,
+    }
+    bucket.requests += 1
+    if (req.status === 'succeeded') bucket.succeeded += 1
+    if (req.status === 'failed') bucket.failed += 1
+    bucket.inputTokens += req.input_tokens
+    bucket.outputTokens += req.output_tokens
+    bucket.audioSeconds += Number(req.audio_seconds ?? 0)
+    bucket.costMicros += Math.round(Number(req.estimated_cost_usd ?? 0) * 1_000_000)
+    byFeature.set(req.feature, bucket)
+  }
+
+  const nowIso = new Date().toISOString()
+  return Array.from(byFeature.entries()).map(([feature, b]) => ({
+    school_id: schoolId,
+    usage_date: usageDate,
+    feature,
+    requests_count: b.requests,
+    succeeded_count: b.succeeded,
+    failed_count: b.failed,
+    input_tokens: b.inputTokens,
+    output_tokens: b.outputTokens,
+    audio_seconds: Number(b.audioSeconds.toFixed(2)),
+    estimated_cost_usd: (b.costMicros / 1_000_000).toFixed(6),
+    updated_at: nowIso,
+  }))
+}
+
 /**
  * Deterministic, tenant-isolated in-memory store enforcing the exact composite-FK
  * and privacy constraints specified in `docs/design/kavi/contract.md` §5.
@@ -257,6 +330,7 @@ export class InMemoryKaviStore implements KaviStore {
   private readonly drafts = new Map<string, KaviDraftRecord>()
   private readonly feedback: KaviFeedbackRecord[] = []
   private readonly transcripts = new Map<string, LessonTranscriptRecord>()
+  private readonly usage = new Map<string, KaviUsageDailyRecord>()
 
   async getAccountSettings(schoolId: string): Promise<KaviAccountSettings> {
     return this.settings.get(schoolId) ?? kaviAccountSettingsSchema.parse({})
@@ -591,6 +665,18 @@ export class InMemoryKaviStore implements KaviStore {
       }
     }
     return null
+  }
+
+  async rollupDailyUsage(schoolId: string, usageDate: string): Promise<KaviUsageDailyRecord[]> {
+    const rows = aggregateDailyUsageRows(
+      schoolId,
+      usageDate,
+      Array.from(this.requests.values()),
+    )
+    for (const row of rows) {
+      this.usage.set(`${row.school_id}:${row.usage_date}:${row.feature}`, row)
+    }
+    return rows.map((r) => ({ ...r }))
   }
 }
 
@@ -1019,5 +1105,34 @@ export class SupabaseKaviStore implements KaviStore {
       throw new Error(`Failed to mark lesson_transcripts deleted (${error.code ?? 'db_error'})`)
     }
     return (data as LessonTranscriptRecord | null) ?? null
+  }
+
+  async rollupDailyUsage(schoolId: string, usageDate: string): Promise<KaviUsageDailyRecord[]> {
+    const dayStart = `${usageDate}T00:00:00.000Z`
+    const dayEnd = `${usageDate}T23:59:59.999Z`
+    const { data, error } = await this.db
+      .from('kavi_requests')
+      .select('*')
+      .eq('school_id', schoolId)
+      .gte('started_at', dayStart)
+      .lte('started_at', dayEnd)
+    if (error) {
+      throw new Error(`Failed to read kavi_requests for usage rollup (${error.code ?? 'db_error'})`)
+    }
+
+    const rows = aggregateDailyUsageRows(
+      schoolId,
+      usageDate,
+      (Array.isArray(data) ? data : []) as KaviRequestRecord[],
+    )
+    if (rows.length > 0) {
+      const { error: upsertErr } = await this.db
+        .from('kavi_usage')
+        .upsert(rows, { onConflict: 'school_id,usage_date,feature' })
+      if (upsertErr) {
+        throw new Error(`Failed to upsert kavi_usage (${upsertErr.code ?? 'db_error'})`)
+      }
+    }
+    return rows
   }
 }

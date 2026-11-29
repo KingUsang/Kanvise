@@ -135,6 +135,14 @@ export interface KaviServiceDependencies {
   readonly writingProvider?: WritingProvider | null
   readonly transcriptionProvider?: TranscriptionProvider | null
   readonly contextBuilders?: KaviContextBuilderRegistry
+  readonly authorizeStudentSuggestions?: (
+    actor: KaviActor,
+    studentId: string,
+  ) => Promise<{ visibleCourseIds: readonly string[] }>
+  readonly filterStudentSuggestionCards?: (
+    cards: readonly KaviSuggestionCardDraft[],
+    visibleCourseIds: readonly string[],
+  ) => KaviSuggestionCardDraft[]
   readonly onBackgroundDraftReady?: (params: {
     schoolId: string
     recipientPersonId: string
@@ -161,7 +169,7 @@ function isFeatureSwitchEnabled(feature: KaviFeature, settings: KaviAccountSetti
 function inferRelatedEntityFromInput<K extends KaviStreamFeature>(
   feature: K,
   input: KaviStreamInputMap[K],
-  schoolId: string,
+  actor: KaviActor,
 ): { relatedType: KaviRelatedEntityType; relatedId: string } {
   const raw = input as Record<string, unknown>
   switch (feature) {
@@ -184,7 +192,7 @@ function inferRelatedEntityFromInput<K extends KaviStreamFeature>(
       if (raw.scope === 'student' && typeof raw.student_id === 'string') {
         return { relatedType: 'student', relatedId: raw.student_id }
       }
-      return { relatedType: 'account', relatedId: schoolId }
+      return { relatedType: 'account', relatedId: actor.personId }
   }
 }
 
@@ -198,7 +206,7 @@ function buildDefaultContext<K extends KaviStreamFeature>(
   input: KaviStreamInputMap[K],
   lessonNotesGrant: LessonNotesAccessGrant | null,
 ): ContextBuildResult {
-  const { relatedType, relatedId } = inferRelatedEntityFromInput(feature, input, actor.schoolId)
+  const { relatedType, relatedId } = inferRelatedEntityFromInput(feature, input, actor)
   const raw = input as Record<string, unknown>
 
   if (feature === 'course_plan') {
@@ -268,6 +276,8 @@ export class KaviService {
   readonly writingProvider: WritingProvider | null
   readonly transcriptionProvider: TranscriptionProvider | null
   private readonly contextBuilders = new Map<KaviStreamFeature, KaviContextBuilder<any>>()
+  private readonly authorizeStudentSuggestions?: KaviServiceDependencies['authorizeStudentSuggestions']
+  private readonly filterStudentSuggestionCards?: KaviServiceDependencies['filterStudentSuggestionCards']
   private readonly onBackgroundDraftReady?: KaviServiceDependencies['onBackgroundDraftReady']
   private readonly activeStreamsByUserFeature = new Map<string, ActiveStreamEntry>()
   private readonly activeStreamsByRequestId = new Map<string, ActiveStreamEntry>()
@@ -309,6 +319,8 @@ export class KaviService {
         if (fn) this.contextBuilders.set(key as KaviStreamFeature, fn)
       }
     }
+    this.authorizeStudentSuggestions = deps.authorizeStudentSuggestions
+    this.filterStudentSuggestionCards = deps.filterStudentSuggestionCards
     this.onBackgroundDraftReady = deps.onBackgroundDraftReady
   }
 
@@ -555,7 +567,7 @@ export class KaviService {
     const fallbackEntity = inferRelatedEntityFromInput(
       params.feature,
       params.input,
-      params.actor.schoolId,
+      params.actor,
     )
 
     try {
@@ -1463,9 +1475,15 @@ export class KaviService {
       return { draft_id: null, cards: [] }
     }
 
+    let visibleCourseIds: readonly string[] | null = null
+    if (params.scope === 'student' && params.studentId && this.authorizeStudentSuggestions) {
+      const auth = await this.authorizeStudentSuggestions(params.actor, params.studentId)
+      visibleCourseIds = auth.visibleCourseIds
+    }
+
     const relatedType: KaviRelatedEntityType = params.scope === 'student' ? 'student' : 'account'
     const relatedId =
-      params.scope === 'student' && params.studentId ? params.studentId : params.actor.schoolId
+      params.scope === 'student' && params.studentId ? params.studentId : params.actor.personId
 
     const draft = await this.store.getLatestDraft({
       schoolId: params.actor.schoolId,
@@ -1476,9 +1494,15 @@ export class KaviService {
     if (!draft) return { draft_id: null, cards: [] }
 
     const output = draft.output as { cards?: KaviSuggestionCardDraft[] } | null
+    const rawCards = Array.isArray(output?.cards) ? output.cards : []
+    const cards =
+      visibleCourseIds !== null && this.filterStudentSuggestionCards
+        ? this.filterStudentSuggestionCards(rawCards, visibleCourseIds)
+        : rawCards
+
     return {
-      draft_id: draft.id,
-      cards: Array.isArray(output?.cards) ? output.cards : [],
+      draft_id: cards.length > 0 || rawCards.length === 0 ? draft.id : null,
+      cards,
     }
   }
 

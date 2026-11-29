@@ -746,6 +746,27 @@ export function buildKaviSummaryDraftDedupeKey(
   return `kavi_summary_draft:${lessonId}:${recordingVersion}:${templateVersion}`
 }
 
+export function buildKaviSuggestionRefreshDedupeKey(
+  schoolId: string,
+  tutorId: string,
+  sourceEntityId: string,
+): string {
+  return `kavi_suggestion_refresh:${schoolId}:${tutorId}:${sourceEntityId}`
+}
+
+export const kaviSuggestionRefreshRequestSchema = z
+  .strictObject({
+    scope: suggestionCardsScopeSchema.default('dashboard'),
+    student_id: idSchema.optional(),
+    course_id: idSchema.optional(),
+    max_cards: z.number().int().min(1).max(3).default(3),
+    mode: z.enum(['sync', 'async']).default('sync'),
+  })
+  .refine((val) => val.scope !== 'student' || Boolean(val.student_id), {
+    message: 'student_id is required when scope is student.',
+  })
+export type KaviSuggestionRefreshRequest = z.infer<typeof kaviSuggestionRefreshRequestSchema>
+
 // ── Pre-flight "Not Enough to Go On" Evaluators (DM-22, $0 cost) ─────────────
 
 export type PreflightCheckResult =

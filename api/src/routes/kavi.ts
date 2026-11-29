@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
+import type { DurableJobStore } from '../jobs/durable-jobs'
 import { ApiError, created, ok, uuidParam, validationError } from '../lib/api-contract'
 import { supabase } from '../lib/supabase'
 import {
@@ -18,6 +19,7 @@ import {
   kaviSettingsPatchSchema,
   kaviStreamFeatureSchema,
   kaviStreamInputSchemas,
+  kaviSuggestionRefreshRequestSchema,
   suggestionCardsScopeSchema,
 } from '../kavi/contracts'
 import {
@@ -36,6 +38,14 @@ import {
   createHomeworkFeedbackContextBuilder,
   createHomeworkSuggestionContextBuilder,
 } from '../kavi/features/homework'
+import {
+  type InsightsDataSource,
+  SupabaseInsightsDataSource,
+  createAskKaviContextBuilder,
+  createSuggestionCardsContextBuilder,
+  filterCardsToVisibleCourses,
+  refreshKaviSuggestionsOnDemand,
+} from '../kavi/features/insights'
 import {
   SupabaseLessonsDataSource,
   createLessonPlanContextBuilder,
@@ -89,9 +99,23 @@ function rethrowMappedKaviError(err: unknown): never {
   throw err
 }
 
-export function createKaviRouter(serviceInstance?: KaviService) {
+export function createKaviRouter(
+  serviceInstance?: KaviService,
+  options?: {
+    insightsDataSource?: InsightsDataSource
+    jobStore?: DurableJobStore
+  },
+) {
   const router = new Hono<{ Variables: AppVariables }>()
   let lazyService: KaviService | null = serviceInstance ?? null
+  let lazyInsightsDataSource: InsightsDataSource | null = options?.insightsDataSource ?? null
+
+  const getInsightsDataSource = (): InsightsDataSource => {
+    if (!lazyInsightsDataSource) {
+      lazyInsightsDataSource = new SupabaseInsightsDataSource(supabase as any)
+    }
+    return lazyInsightsDataSource
+  }
 
   const getService = (): KaviService => {
     if (!lazyService) {
@@ -100,9 +124,14 @@ export function createKaviRouter(serviceInstance?: KaviService) {
       const assessmentsDataSource = new SupabaseAssessmentsDataSource(supabase as any)
       const lessonsDataSource = new SupabaseLessonsDataSource(supabase as any)
       const homeworkDataSource = new SupabaseHomeworkDataSource(supabase as any)
+      const insightsDataSource = getInsightsDataSource()
 
       lazyService = new KaviService({
         store,
+        authorizeStudentSuggestions: (actor, studentId) =>
+          insightsDataSource.authorizeStudentInsightsAccess(actor, studentId),
+        filterStudentSuggestionCards: (cards, visibleCourseIds) =>
+          filterCardsToVisibleCourses(cards, visibleCourseIds),
         contextBuilders: {
           course_plan: createCoursePlanContextBuilder(coursePlanDataSource),
           regenerate_untouched_modules:
@@ -119,6 +148,8 @@ export function createKaviRouter(serviceInstance?: KaviService) {
             store,
           ),
           homework_feedback: createHomeworkFeedbackContextBuilder(homeworkDataSource),
+          ask_kavi: createAskKaviContextBuilder(insightsDataSource),
+          suggestion_cards: createSuggestionCardsContextBuilder(insightsDataSource),
         },
         onBackgroundDraftReady: async ({
           schoolId,
@@ -324,6 +355,44 @@ export function createKaviRouter(serviceInstance?: KaviService) {
         scope: scopeParsed.data,
         studentId: studentId ?? undefined,
       })
+      return ok(c, { data })
+    } catch (err) {
+      rethrowMappedKaviError(err)
+    }
+  })
+
+  // POST /kavi/suggestions/refresh — On-demand or background suggestion refresh (03 DB-06, 06 STU-05)
+  router.post('/suggestions/refresh', async (c) => {
+    const raw = await c.req.json().catch(() => ({}))
+    const parsed = kaviSuggestionRefreshRequestSchema.safeParse(raw ?? {})
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path[0]
+      throw validationError(
+        'Invalid suggestion refresh payload.',
+        field ? String(field) : undefined,
+      )
+    }
+
+    const rawScenario = c.req.header(FAKE_SCENARIO_HEADER)
+    const scenarioParsed = rawScenario ? fakeScenarioSchema.safeParse(rawScenario) : null
+    const fakeScenario: FakeScenario | undefined = scenarioParsed?.success
+      ? scenarioParsed.data
+      : undefined
+
+    try {
+      const service = getService()
+      const data = await refreshKaviSuggestionsOnDemand({
+        actor: actorFromContext(c),
+        request: parsed.data,
+        service,
+        store: service.store,
+        dataSource: getInsightsDataSource(),
+        jobStore: options?.jobStore,
+        fakeScenario,
+      })
+      if (data.status === 'queued') {
+        return c.json({ data }, 202)
+      }
       return ok(c, { data })
     } catch (err) {
       rethrowMappedKaviError(err)
