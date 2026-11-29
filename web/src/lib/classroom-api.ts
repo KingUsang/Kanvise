@@ -97,6 +97,10 @@ export const remindStudent = (id: string, studentId: string) => staffCall<{ remi
 export const endLesson = (id: string) => staffCall<{ ending: boolean }>(`/${enc(id)}/end`, "We couldn't end the lesson.", json('POST'))
 export const restartLesson = (id: string) => staffCall<unknown>(`/${enc(id)}/restart`, "We couldn't restart the lesson.", json('POST'))
 
+/** The objectives ticked in the classroom, kept on the server so the summary starts from them (08 SM-01). */
+export const fetchObjectiveTicks = (id: string) => staffCall<{ objective_ids: string[] }>(`/${enc(id)}/objective-ticks`, "We couldn't load the ticked objectives.")
+export const saveObjectiveTicks = (id: string, objectiveIds: string[]) => staffCall<{ count: number }>(`/${enc(id)}/objective-ticks`, "We couldn't save the ticked objectives.", json('PUT', { objective_ids: objectiveIds }))
+
 export type NoSummaryReason = 'trial' | 'cut_short' | 'covered' | 'other'
 export const closeWithoutSummary = (id: string, input: { reason: NoSummaryReason | null; note?: string | null }) =>
   staffCall<unknown>(`/${enc(id)}/no-summary-needed`, "We couldn't close this lesson.", json('POST', input))
