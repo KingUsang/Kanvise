@@ -9,6 +9,13 @@ export const notificationEmailEvents = {
   class_cancelled: 'class_cancellation',
   // Recap publication is in-app and push only: it has no email template.
   class_recap_ready: null,
+  // 18 NTF-207 to NTF-212. The two reminders reuse the live class reminder email. The other three never send email
+  // from this part: NTF-209 is never emailed, NTF-211 has no email, and the NTF-212 email is not built yet (push only).
+  lesson_reminder: 'live_class_reminder',
+  lesson_reminder_day: 'live_class_reminder',
+  lesson_started: null,
+  student_waiting: null,
+  lesson_not_started: null,
 } as const
 
 export type NotificationEvent = keyof typeof notificationEmailEvents
@@ -26,6 +33,8 @@ export type NotificationRecipient = {
 
 export type RecipientSelector =
   | { recipientIds: string[] }
+  /** Tutors and admins (active Tutor or Admin membership), for the alerts a tutor gets (18 NTF-208, NTF-211, NTF-212). */
+  | { staffIds: string[] }
   | { school: true }
   | { enrolment: { type: 'programme' | 'sub_programme' | 'course'; id: string } }
 

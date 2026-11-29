@@ -6,6 +6,35 @@ import { studentHasCourseAccess } from '../lib/student-course-access'
 import { verifyPlugNmeetWebhook } from '../plugnmeet/client'
 import { createPresignedUpload, verifyPrivateUpload } from '../storage/r2'
 
+/**
+ * Records the tutor's or an admin's time in the room. An admin's role is the choice they made for this lesson (Lead or
+ * Watch, 07 CR-09); with no choice they lead. A retried delivery adds nothing (one open row per person).
+ */
+export async function recordStaffPresence(db: any, liveClass: { id: string; school_id: string; tutor_id: string }, personId: string, action: 'joined' | 'left') {
+  let role: 'tutor' | 'admin_lead' | 'admin_watch' | null = null
+  if (personId === liveClass.tutor_id) role = 'tutor'
+  else {
+    const { data: membership, error } = await db.from('account_memberships').select('role')
+      .eq('school_id', liveClass.school_id).eq('person_id', personId).eq('status', 'active').eq('role', 'admin').limit(1).maybeSingle()
+    if (error) throw error
+    if (!membership) return null
+    const { data: link, error: linkError } = await db.from('lesson_join_links').select('role')
+      .eq('lesson_id', liveClass.id).eq('person_id', personId).in('role', ['admin_lead', 'admin_watch']).is('revoked_at', null)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (linkError) throw linkError
+    role = link?.role === 'admin_watch' ? 'admin_watch' : 'admin_lead'
+  }
+  const now = new Date().toISOString()
+  if (action === 'joined') {
+    const inserted = await db.from('lesson_presence').insert({ school_id: liveClass.school_id, lesson_id: liveClass.id, person_id: personId, role, joined_at: now })
+    if (inserted.error && inserted.error.code !== '23505') throw inserted.error
+  } else {
+    const { error } = await db.from('lesson_presence').update({ left_at: now }).eq('lesson_id', liveClass.id).eq('person_id', personId).is('left_at', null)
+    if (error) throw error
+  }
+  return role
+}
+
 export const webhooksRouter = new Hono()
 
 function validRecorderSignature(body: string, supplied: string | null | undefined) {
@@ -142,6 +171,10 @@ webhooksRouter.post('/plugnmeet', async (c) => {
           if (inserted.error && inserted.error.code !== '23505') throw inserted.error
         }
       }
+    }
+    if ((eventName === 'participant_joined' || eventName === 'participant_left') && participantIdentity && !guestMatch) {
+      // The tutor and admins are not in attendance_records (learner-only). Their time in the room is lesson_presence (17).
+      await recordStaffPresence(db, liveClass, participantIdentity, eventName === 'participant_joined' ? 'joined' : 'left')
     }
     if (eventName === 'participant_left' && participantIdentity) {
       const leftAt = new Date()
