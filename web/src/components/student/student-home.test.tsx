@@ -62,7 +62,7 @@ describe('StudentHome', () => {
 
   it('shows lesson times in the time zone saved in Me (I23)', async () => {
     mocks.dashboard = { ...mocks.dashboard, timezone: 'Asia/Tokyo' }
-    mocks.lessons = [{ id: 'l1', title: 'Algebra', scheduled_at: '2030-03-04T10:00:00Z', ends_at: '2030-03-04T11:00:00Z', duration_minutes: 60, timezone: 'Europe/London', status: 'scheduled', starting_soon: false, topic: null, course: { id: 'c1', name: 'Algebra', subject: null, colour: null }, tutor: { id: 't1', first_name: 'Michael', last_name: 'Chen' }, account: { id: 's1', name: 'Chen Maths' } }]
+    mocks.lessons = [{ id: 'l1', title: 'Algebra', scheduled_at: '2030-03-04T10:00:00Z', ends_at: '2030-03-04T11:00:00Z', duration_minutes: 60, timezone: 'Europe/London', status: 'planned', starting_soon: false, topic: null, course: { id: 'c1', name: 'Algebra', subject: null, colour: null }, tutor: { id: 't1', first_name: 'Michael', last_name: 'Chen' }, account: { id: 's1', name: 'Chen Maths' } }]
     mount()
     expect(await screen.findByText(/7:00/)).toBeInTheDocument()
   })
