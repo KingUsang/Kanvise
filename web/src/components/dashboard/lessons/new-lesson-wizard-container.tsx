@@ -7,6 +7,7 @@ import { dashboardQueryKeys, useDashboardSession } from '@/lib/dashboard-session
 import { fetchLessonOptions, lessonQueryKeys } from '@/lib/lessons-api'
 import { onboardingQueryKeys } from '@/lib/onboarding-api'
 import { NewLessonWizard } from './new-lesson-wizard'
+import type { WizardPrefill } from './lesson-wizard-model'
 
 /**
  * The New lesson wizard wired to the account: courses with their students and
@@ -14,12 +15,14 @@ import { NewLessonWizard } from './new-lesson-wizard'
  * picked. Opened from the Lessons list, a course page and (FEAT-004) the
  * dashboard and calendar.
  */
-export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCourseId, slot }: {
+export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCourseId, slot, prefill }: {
   open: boolean
   onClose: () => void
   onCreated: (result: { first_lesson_id: string | null; count: number }) => void
   lockedCourseId?: string
   slot?: { date: string; start: string }
+  /** Duplicate: the wizard opens on Topic and time with another lesson's details. */
+  prefill?: WizardPrefill
 }) {
   const queryClient = useQueryClient()
   const accountId = useActiveAccountId()
@@ -62,6 +65,7 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
       canCreateCourse={adminView}
       lockedCourseId={lockedCourseId}
       slot={slot}
+      prefill={prefill}
       onCourseChange={setPlanCourse}
       onRetryCourses={() => void options.refetch()}
     />

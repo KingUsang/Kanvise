@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   activityText, chipStatus, durationLabel, emptyTabText, formatClock, formatDay, lessonClockText, lessonRangeText, lessonTimeFact, nextWholeHour, repeatText,
-  statusWord, timeFromMinutes, wallLocal, wallParts, weekdayOf, zoneCity, zoneLabel, isValidZone,
+  statusWord, addWallMinutes, crossesMidnight, endsDayNote, instantFromWall, lessonTimeAndLength, wallMinutesBetween, zoneOffsetMinutes, wallLocal, wallParts, weekdayOf, zoneCity, zoneLabel, isValidZone,
 } from './lessons-format'
 
 const START = '2037-03-02T15:00:00.000Z'
@@ -45,8 +45,40 @@ describe('lesson times', () => {
   it('finds the next whole hour in the lesson zone', () => {
     expect(nextWholeHour(new Date('2037-03-02T10:20:00Z'), 'Africa/Lagos')).toEqual({ date: '2037-03-02', time: '12:00' })
     expect(nextWholeHour(new Date('2037-03-02T23:20:00Z'), 'Africa/Lagos')).toEqual({ date: '2037-03-03', time: '01:00' })
-    expect(timeFromMinutes(16 * 60 + 5)).toBe('16:05')
-    expect(timeFromMinutes(99999)).toBe('23:59')
+  })
+
+  it('does wall clock sums across midnight, month ends and daylight saving', () => {
+    expect(addWallMinutes('2037-03-02T23:00', 120)).toBe('2037-03-03T01:00')
+    expect(addWallMinutes('2037-02-28T23:30', 60)).toBe('2037-03-01T00:30')
+    expect(addWallMinutes('2037-03-02T10:00', 7 * 24 * 60)).toBe('2037-03-09T10:00')
+    expect(wallMinutesBetween('2037-03-02T23:00', '2037-03-03T01:00')).toBe(120)
+    expect(wallMinutesBetween('2037-03-02T10:00', '2037-03-02T09:00')).toBe(-60)
+    expect(instantFromWall('2037-03-02T16:00', 'Africa/Lagos').toISOString()).toBe('2037-03-02T15:00:00.000Z')
+    // London is on GMT on 24 Mar 2037 and on summer time from 29 Mar.
+    expect(instantFromWall('2037-03-24T16:00', 'Europe/London').toISOString()).toBe('2037-03-24T16:00:00.000Z')
+    expect(instantFromWall('2037-03-30T16:00', 'Europe/London').toISOString()).toBe('2037-03-30T15:00:00.000Z')
+    expect(zoneOffsetMinutes(new Date('2037-03-30T12:00:00Z'), 'Europe/London')).toBe(60)
+    expect(zoneOffsetMinutes(new Date('2037-03-24T12:00:00Z'), 'Africa/Lagos')).toBe(60)
+  })
+
+  it('names both days when a lesson runs past midnight', () => {
+    const late = '2037-03-02T23:00:00Z'
+    const after = '2037-03-03T01:00:00Z'
+    expect(crossesMidnight(late, after, 'UTC')).toBe(true)
+    expect(crossesMidnight(START, END, 'UTC')).toBe(false)
+    // The same instants can fall on one day in another zone.
+    expect(crossesMidnight(late, after, 'Africa/Lagos')).toBe(false)
+    expect(lessonRangeText(late, after, 'UTC')).toBe('Mon 11:00 PM to Tue 1:00 AM')
+    expect(lessonTimeAndLength({ scheduled_at: late, ends_at: after, timezone: 'UTC', duration_minutes: 120 })).toBe('Mon 11:00 PM to Tue 1:00 AM · 2 hours')
+    expect(lessonTimeAndLength({ scheduled_at: START, ends_at: END, timezone: 'Africa/Lagos', duration_minutes: 60 })).toBe('4:00 PM · 1 hour')
+    expect(lessonTimeFact({ scheduled_at: late, ends_at: after, timezone: 'UTC' }, 'UTC')).toBe('Mon 11:00 PM to Tue 1:00 AM')
+  })
+
+  it('says which day a lesson ends on only when it is not the start day', () => {
+    expect(endsDayNote('2037-03-02T10:00', '2037-03-02T11:00')).toBe('')
+    expect(endsDayNote('2037-03-02T23:00', '2037-03-03T01:00')).toBe('Ends the next day')
+    expect(endsDayNote('2037-03-02T23:00', '2037-03-04T01:00')).toBe('Ends on Wed 4 Mar')
+    expect(endsDayNote('', '')).toBe('')
   })
 })
 

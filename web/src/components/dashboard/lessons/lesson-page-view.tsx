@@ -42,6 +42,7 @@ export function parseLessonTab(value: string | null): LessonTabId {
 export type LessonPageActions = {
   onReschedule: () => void
   onCancel: () => void
+  onDuplicate: () => void
   onUndo: () => void
   onEditStudents: () => void
   onChangeTutor: () => void
@@ -234,9 +235,11 @@ function ActivityCard({ lesson }: { lesson: LessonDetail }) {
   )
 }
 
-export function lessonActionItems(lesson: LessonDetail, actions: Pick<LessonPageActions, 'onCancel'>): MenuItem[] {
+export function lessonActionItems(lesson: LessonDetail, actions: Pick<LessonPageActions, 'onCancel' | 'onDuplicate'>): MenuItem[] {
   const items: MenuItem[] = []
-  if (lesson.permissions.can_cancel) items.push({ label: 'Cancel lesson', tone: 'danger', onSelect: actions.onCancel })
+  // Duplicate opens the New lesson wizard prefilled (LP-01). It needs a course to schedule on.
+  if (lesson.course) items.push({ label: 'Duplicate', onSelect: actions.onDuplicate })
+  if (lesson.permissions.can_cancel) items.push({ label: lesson.status === 'not_held' ? 'Mark as cancelled' : 'Cancel lesson', tone: 'danger', onSelect: actions.onCancel })
   return items
 }
 
@@ -315,7 +318,12 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
       {lesson.status === 'not_held' ? (
         <Alert tone="info">
           <p>This lesson didn&apos;t take place. It was due at {formatClock(lesson.scheduled_at, own)} and wasn&apos;t started.</p>
-          {permissions.can_reschedule ? <div className="mt-2"><Button variant="outline" onClick={actions.onReschedule}>Reschedule</Button></div> : null}
+          {permissions.can_reschedule || permissions.can_cancel ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {permissions.can_reschedule ? <Button variant="outline" onClick={actions.onReschedule}>Reschedule</Button> : null}
+              {permissions.can_cancel ? <Button variant="outline" onClick={actions.onCancel}>Mark as cancelled</Button> : null}
+            </div>
+          ) : null}
         </Alert>
       ) : null}
       {lesson.status === 'awaiting_summary' ? <Alert tone="info">This lesson has ended.</Alert> : null}

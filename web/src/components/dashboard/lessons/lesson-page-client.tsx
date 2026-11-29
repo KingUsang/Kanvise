@@ -13,6 +13,8 @@ import { wallLocal } from '@/lib/lessons-format'
 import { toast } from '@/lib/toast'
 import { withSearchParams } from '@/lib/use-url-state'
 import { CancelLessonDialog, movedToastText, RescheduleDialog, skippedText } from './lesson-dialogs'
+import { duplicateStart } from './lesson-wizard-model'
+import { NewLessonWizardContainer } from './new-lesson-wizard-container'
 import { LessonPageView, parseLessonTab, type LessonPageState, type LessonTabId } from './lesson-page-view'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from './lesson-people-dialogs'
 
@@ -42,6 +44,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
 
   const [rescheduling, setRescheduling] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
   const [editingStudents, setEditingStudents] = useState(false)
   const [changingTutor, setChangingTutor] = useState(false)
 
@@ -93,6 +96,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
         actions={{
           onReschedule: () => setRescheduling(true),
           onCancel: () => setCancelling(true),
+          onDuplicate: () => setDuplicating(true),
           onUndo: () => void undoCancel([lessonId]),
           onEditStudents: () => setEditingStudents(true),
           onChangeTutor: () => setChangingTutor(true),
@@ -130,12 +134,34 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
             onClose={() => setCancelling(false)}
             onCancelled={(result, scope) => {
               setLesson(null)
+              // A lesson that was never held is marked as cancelled for good, so there is nothing to undo.
+              if (lesson.status === 'not_held') { toast.success('Lesson marked as cancelled.'); return }
               toast.undo({
                 text: (scope === 'following' || result.lesson_ids.length > 1 ? `${result.lesson_ids.length} lessons cancelled.` : 'Lesson cancelled.') + skippedText(result.skipped ?? 0),
                 onUndo: () => void undoCancel(result.lesson_ids),
               })
             }}
           />
+          {duplicating && lesson.course ? (
+            <NewLessonWizardContainer
+              open
+              onClose={() => setDuplicating(false)}
+              onCreated={(result) => {
+                setDuplicating(false)
+                if (result.first_lesson_id) router.push(`/dashboard/lessons/${result.first_lesson_id}`)
+              }}
+              prefill={{
+                courseId: lesson.course.id,
+                studentIds: lesson.students.items.map((student) => student.id),
+                tutorId: lesson.tutor?.id ?? '',
+                topic: lesson.title,
+                planTopicId: lesson.topic?.id ?? null,
+                timezone: lesson.timezone,
+                start: duplicateStart(lesson.scheduled_at, lesson.timezone),
+                minutes: lesson.duration_minutes,
+              }}
+            />
+          ) : null}
           <EditLessonStudentsDialog
             open={editingStudents}
             lesson={lesson}

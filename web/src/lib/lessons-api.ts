@@ -97,7 +97,7 @@ export type NewLessonInput = {
   repeat?: RepeatInput | null
 }
 
-export type LessonOptionStudent = LessonPerson & { state: 'enrolled' | 'invite_not_accepted' }
+export type LessonOptionStudent = LessonPerson & { state: 'enrolled' | 'invite_not_accepted'; timezone?: string | null }
 
 export type LessonOptionCourse = {
   id: string
@@ -139,6 +139,8 @@ export type ClashInput = {
   tutor_id?: string
   student_ids: string[]
   exclude_lesson_id?: string
+  /** A move of an existing lesson: starts_at_local is its new start, and 'following' checks every later lesson the move changes. */
+  reschedule?: { lesson_id: string; scope: 'this' | 'following' }
   timezone: string
   starts_at_local: string
   duration_minutes: number
@@ -231,7 +233,7 @@ export async function scheduleLessons(input: NewLessonInput) {
 }
 
 export async function rescheduleLesson(id: string, input: { starts_at_local: string; duration_minutes?: number; scope: 'this' | 'following' }) {
-  return (await send<{ data: { lesson_ids: string[]; lesson: LessonDetail | null; skipped?: number } }>(`/${enc(id)}/reschedule`, "We couldn't move the lesson. Nothing was changed. Try again.", json('POST', input))).data
+  return (await send<{ data: { lesson_ids: string[]; lesson: LessonDetail | null; skipped?: number; series_id?: string | null; series_split?: boolean } }>(`/${enc(id)}/reschedule`, "We couldn't move the lesson. Nothing was changed. Try again.", json('POST', input))).data
 }
 
 export async function cancelLesson(id: string, input: { scope: 'this' | 'following'; reason?: string | null }) {

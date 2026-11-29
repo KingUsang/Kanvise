@@ -145,12 +145,15 @@ async function toStepTwo() {
 }
 
 describe('New lesson wizard: LW-2 Topic and time', () => {
-  it('has the topic field, date, starts, ends, the zone line and Repeat', async () => {
+  it('has the topic field, Starts and Ends date-time pickers, the zone line and Repeat', async () => {
     setup()
     await toStepTwo()
     expect(dialog()).toHaveAccessibleName('Topic and time')
     expect(screen.getByLabelText('Lesson topic')).toHaveAttribute('placeholder', 'e.g. Quadratic equations')
-    for (const label of ['Date', 'Starts', 'Ends', 'Repeat']) expect(screen.getByLabelText(label)).toBeInTheDocument()
+    for (const label of ['Starts', 'Ends', 'Repeat']) expect(screen.getByLabelText(label)).toBeInTheDocument()
+    expect(screen.getByLabelText('Starts')).toHaveAttribute('type', 'datetime-local')
+    expect(screen.getByLabelText('Ends')).toHaveAttribute('type', 'datetime-local')
+    expect(screen.queryByLabelText('Date')).not.toBeInTheDocument()
     expect(screen.getByText(/Times in Lagos time/)).toBeInTheDocument()
     expect(screen.getByText('1 hour')).toBeInTheDocument()
   })
@@ -158,10 +161,22 @@ describe('New lesson wizard: LW-2 Topic and time', () => {
   it('moves Ends with Starts and shows the length', async () => {
     setup()
     await toStepTwo()
-    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '09:00' } })
-    expect(screen.getByLabelText('Ends')).toHaveValue('10:00')
-    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '10:30' } })
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-02T09:00' } })
+    expect(screen.getByLabelText('Ends')).toHaveValue('2037-03-02T10:00')
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2037-03-02T10:30' } })
     expect(screen.getByText('1 hour 30 minutes')).toBeInTheDocument()
+  })
+
+  it('lets a lesson start late and end the next day, and says so', async () => {
+    setup()
+    await toStepTwo()
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-02T23:00' } })
+    expect(screen.getByLabelText('Ends')).toHaveValue('2037-03-03T00:00')
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2037-03-03T01:00' } })
+    expect(screen.getByText('2 hours · Ends the next day')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Night owl' } })
+    next()
+    expect(await screen.findByRole('dialog', { name: 'Review and schedule' })).toBeInTheDocument()
   })
 
   it('requires a topic, an end after the start and a time in the future', async () => {
@@ -170,13 +185,12 @@ describe('New lesson wizard: LW-2 Topic and time', () => {
     next()
     expect(screen.getByText('Add a lesson topic.')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Indices' } })
-    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '08:00' } })
-    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '09:00' } })
-    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '09:00' } })
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-02T09:00' } })
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2037-03-02T09:00' } })
     next()
     expect(screen.getByText('The lesson must end after it starts.')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2001-01-01' } })
-    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '10:00' } })
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2001-01-01T09:00' } })
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2001-01-01T10:00' } })
     next()
     expect(screen.getByText('Choose a time in the future.')).toBeInTheDocument()
   })
@@ -293,6 +307,58 @@ describe('New lesson wizard: LW-3 Review and schedule', () => {
     expect(within(review).getAllByRole('button', { name: /^Edit / }).length).toBeGreaterThanOrEqual(6)
   })
 
+  it('shows a lesson that crosses midnight, and sends the start with a 2 hour length', async () => {
+    const handlers = setup()
+    await toStepTwo()
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-02T23:00' } })
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2037-03-03T01:00' } })
+    fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Night owl' } })
+    next()
+    await screen.findByRole('dialog', { name: 'Review and schedule' })
+    const review = dialog()
+    expect(within(review).getByText(/2 Mar 2037, 11:00 PM/)).toBeInTheDocument()
+    expect(within(review).getByText(/3 Mar 2037, 1:00 AM/)).toBeInTheDocument()
+    expect(within(review).getByText('Ends the next day')).toBeInTheDocument()
+    fireEvent.click(within(review).getByRole('button', { name: 'Schedule lesson' }))
+    await waitFor(() => expect(handlers.create).toHaveBeenCalled())
+    expect(handlers.create).toHaveBeenCalledWith(expect.objectContaining({ starts_at_local: '2037-03-02T23:00', duration_minutes: 120, timezone: 'Africa/Lagos' }))
+  })
+
+  it('names the time in a student\'s own zone when it differs', async () => {
+    const course = fixtureCourse({ students: [
+      { id: 's-1', first_name: 'Alex', last_name: 'Thompson', state: 'enrolled', timezone: null },
+      { id: 's-2', first_name: 'Casey', last_name: 'Davis', state: 'enrolled', timezone: 'Europe/London' },
+    ] })
+    setup({ data: data({ courses: [course] }) })
+    pickCourse()
+    next()
+    await screen.findByLabelText('Lesson topic')
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-24T16:00' } })
+    fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Revision' } })
+    next()
+    await screen.findByRole('dialog', { name: 'Review and schedule' })
+    expect(within(dialog()).getByText('Casey: 3:00 PM London time.')).toBeInTheDocument()
+    expect(within(dialog()).queryByText(/clocks change/)).not.toBeInTheDocument()
+  })
+
+  it('warns when London clocks change inside the series', async () => {
+    const course = fixtureCourse({ students: [
+      { id: 's-1', first_name: 'Alex', last_name: 'Thompson', state: 'enrolled', timezone: null },
+      { id: 's-2', first_name: 'Casey', last_name: 'Davis', state: 'enrolled', timezone: 'Europe/London' },
+    ] })
+    setup({ data: data({ courses: [course] }), checkClashes: vi.fn().mockResolvedValue({ occurrences: 4, clashes: [] }) })
+    pickCourse()
+    next()
+    await screen.findByLabelText('Lesson topic')
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-24T16:00' } })
+    fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Revision' } })
+    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'weekly' } })
+    fireEvent.change(screen.getByLabelText('Number of lessons'), { target: { value: '4' } })
+    next()
+    await screen.findByRole('dialog', { name: 'Review and schedule' })
+    expect(within(dialog()).getByText('London clocks change on 29 Mar. From then on this lesson is at 4:00 PM for Casey (it stays 4:00 PM in Lagos).')).toBeInTheDocument()
+  })
+
   it('goes back to the step an Edit link names, keeping everything typed', async () => {
     await toReview()
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Edit topic' }))
@@ -342,6 +408,37 @@ describe('New lesson wizard: LW-3 Review and schedule', () => {
     await toReview()
     expect(within(dialog()).getByRole('button', { name: 'Schedule lesson' })).toBeDisabled()
     expect(within(dialog()).getByText("You're offline. You can schedule this lesson when you're back online.")).toBeInTheDocument()
+  })
+})
+
+describe('Duplicate (LP-01)', () => {
+  const prefill = { courseId: 'c-1', studentIds: ['s-1', 's-2'], tutorId: 't-1', topic: 'Factorising', planTopicId: 'p-1', timezone: 'Africa/Lagos', start: '2037-03-09T16:00', minutes: 90 }
+
+  it('opens on Topic and time with the topic, time and length filled in', () => {
+    const { onCourseChange } = setup({ prefill })
+    expect(screen.getByRole('dialog', { name: 'Topic and time' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Lesson topic')).toHaveValue('Factorising')
+    expect(screen.getByLabelText('Starts')).toHaveValue('2037-03-09T16:00')
+    expect(screen.getByLabelText('Ends')).toHaveValue('2037-03-09T17:30')
+    expect(screen.getByText('Linked to the course plan.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Repeat')).toHaveValue('none')
+    expect(onCourseChange).toHaveBeenCalledWith('c-1')
+  })
+
+  it('schedules a single lesson for the same course and students, and Back reaches the course step with them ticked', async () => {
+    const { create } = setup({ prefill })
+    next()
+    await screen.findByRole('dialog', { name: 'Review and schedule' })
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Schedule lesson' }))
+    await waitFor(() => expect(create).toHaveBeenCalled())
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      course_id: 'c-1', tutor_id: 't-1', title: 'Factorising', plan_topic_id: 'p-1', student_ids: ['s-1', 's-2'],
+      starts_at_local: '2037-03-09T16:00', duration_minutes: 90, repeat: null,
+    }))
+    cleanup()
+    setup({ prefill })
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Back' }))
+    expect(await screen.findByRole('checkbox', { name: 'Casey Davis' })).toBeChecked()
   })
 })
 

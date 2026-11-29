@@ -12,9 +12,10 @@ import { TimezonePicker } from '@/components/dashboard/settings/timezone-picker'
 import {
   lessonPersonName, type LessonClash, type LessonOptionCourse, type LessonPlanOptions,
 } from '@/lib/lessons-api'
-import { DAY_LABELS, dayName, durationLabel, formatClock, formatDay, lessonRangeText, repeatText, zoneAbbreviation, zoneLabel } from '@/lib/lessons-format'
+import { DAY_LABELS, dayName, durationLabel, endsDayNote, formatClock, formatDay, instantFromWall, lessonRangeText, repeatText, zoneAbbreviation, zoneLabel } from '@/lib/lessons-format'
+import { LessonTimeFields } from './lesson-time-fields'
 import {
-  durationOf, moveStart, nextTopicsLine, repeatOf, selectedLabel, TITLE_MAX, MAX_SERIES, tickableStudents,
+  clockChangeNotices, dayOf, durationOf, moveStart, studentTimeRows, nextTopicsLine, repeatOf, selectedLabel, TITLE_MAX, MAX_SERIES, tickableStudents,
   type RepeatKind, type WizardErrors, type WizardValues,
 } from './lesson-wizard-model'
 
@@ -217,7 +218,6 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
   const chips = (plan?.next ?? []).filter((item) => item.student_ids.some((id) => values.studentIds.includes(id))).slice(0, 3)
   const planActive = plan?.status === 'active'
   const differing = nextTopicsLine(plan?.next ?? [], studentOptions, values.studentIds)
-  const length = durationOf(values)
 
   const link = (topicId: string, title: string) => onChange({ topic: title, planTopicId: topicId, planTopicTitle: title })
 
@@ -281,18 +281,7 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
       </div>
 
       <div className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
-          <Field label="Date">
-            <input type="date" className={fieldControlClassName} value={values.date} onChange={(event) => onChange({ date: event.target.value })} />
-          </Field>
-          <Field label="Starts">
-            <input type="time" step={300} className={fieldControlClassName} value={values.start} onChange={(event) => onChange(moveStart(values, event.target.value))} />
-          </Field>
-          <Field label="Ends">
-            <input type="time" step={300} className={fieldControlClassName} value={values.end} onChange={(event) => onChange({ end: event.target.value })} />
-          </Field>
-        </div>
-        {errors.time ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{errors.time}</p> : length > 0 ? <p className="text-dashboard-small text-dashboard-muted">{durationLabel(length)}</p> : null}
+        <LessonTimeFields start={values.start} end={values.end} error={errors.time} onStart={(start) => onChange(moveStart(values, start))} onEnd={(end) => onChange({ end })} />
         {changingZone ? (
           <div className="space-y-2">
             <TimezonePicker value={values.timezone} onChange={(zone) => { if (zone) onChange({ timezone: zone }) }} />
@@ -366,7 +355,7 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
               <label className="flex min-h-11 items-center gap-3">
                 <input type="radio" name="lesson-repeat-end" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={values.endsMode === 'on'} onChange={() => onChange({ endsMode: 'on' })} />
                 <span>On</span>
-                <input type="date" aria-label="End date" className={`${fieldControlClassName} w-auto`} value={values.until} min={values.date} onFocus={() => onChange({ endsMode: 'on' })} onChange={(event) => onChange({ until: event.target.value })} />
+                <input type="date" aria-label="End date" className={`${fieldControlClassName} w-auto`} value={values.until} min={dayOf(values.start)} onFocus={() => onChange({ endsMode: 'on' })} onChange={(event) => onChange({ until: event.target.value })} />
               </label>
             </fieldset>
             <p className="text-dashboard-small text-dashboard-muted">At most {MAX_SERIES} lessons in one series. Each keeps the same time in {zoneLabel(values.timezone)}.</p>
@@ -403,8 +392,11 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
   count: number | null
 }) {
   const names = (course?.students ?? []).filter((student) => values.studentIds.includes(student.id)).map(lessonPersonName)
-  const start = new Date(`${values.date}T${values.start}:00Z`).toISOString()
-  const end = new Date(`${values.date}T${values.end}:00Z`).toISOString()
+  const start = instantFromWall(values.start, values.timezone).toISOString()
+  const end = instantFromWall(values.end, values.timezone).toISOString()
+  const endsDay = endsDayNote(values.start, values.end)
+  const zoneRows = studentTimeRows(values, course?.students ?? [])
+  const notices = clockChangeNotices(values, course?.students ?? [])
   const repeat = repeatText(repeatOf(values))
   return (
     <div className="space-y-4">
@@ -417,10 +409,23 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
         <ReviewRow label="Course" onEdit={() => onEdit(0)}>{course?.name ?? ''}</ReviewRow>
         {askTutor ? <ReviewRow label="Tutor" onEdit={() => onEdit(0)}>{tutorName}</ReviewRow> : null}
         <ReviewRow label="Students" onEdit={() => onEdit(0)}>{names.length <= 2 ? names.join(' and ') : `${names.length} students`}</ReviewRow>
-        <ReviewRow label="Starts" onEdit={() => onEdit(1)}>{formatDay(start, 'UTC')}, {formatClock(start, 'UTC')} <span className="text-dashboard-muted">{zoneLabel(values.timezone)}</span></ReviewRow>
-        <ReviewRow label="Ends" onEdit={() => onEdit(1)}>{formatClock(end, 'UTC')} <span className="text-dashboard-muted">{durationLabel(durationOf(values))}</span></ReviewRow>
+        <ReviewRow label="Starts" onEdit={() => onEdit(1)}>{formatDay(start, values.timezone)}, {formatClock(start, values.timezone)} <span className="text-dashboard-muted">{zoneLabel(values.timezone)}</span></ReviewRow>
+        <ReviewRow label="Ends" onEdit={() => onEdit(1)}>
+          {endsDay ? `${formatDay(end, values.timezone)}, ` : ''}{formatClock(end, values.timezone)} <span className="text-dashboard-muted">{durationLabel(durationOf(values))}</span>
+          {endsDay ? <span className="block text-dashboard-small text-dashboard-muted">{endsDay}</span> : null}
+        </ReviewRow>
+        {zoneRows.length > 0 ? (
+          <ReviewRow label="Their time">
+            <span className="block space-y-0.5">{zoneRows.map((row) => <span key={row} className="block">{row}</span>)}</span>
+          </ReviewRow>
+        ) : null}
         <ReviewRow label="Repeats" onEdit={() => onEdit(1)}>{repeat || "Doesn't repeat"}{count && count > 1 ? <span className="block text-dashboard-small text-dashboard-muted">{count} lessons</span> : null}</ReviewRow>
       </dl>
+      {notices.length > 0 ? (
+        <Alert tone="warning" role="status">
+          <ul className="space-y-1">{notices.map((notice) => <li key={notice}>{notice}</li>)}</ul>
+        </Alert>
+      ) : null}
       <p className="text-dashboard-small text-dashboard-muted">Students see this lesson on their Lessons page. Kanvise doesn&apos;t email them the time yet, so tell them yourself.</p>
     </div>
   )
