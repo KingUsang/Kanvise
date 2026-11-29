@@ -10,12 +10,13 @@ import { useOnline } from '@/lib/offline/use-online'
 import { openResource } from '@/lib/open-resource'
 import {
   changeFile, changeFolder, createFolder, deleteFile, deleteFolder, fetchDeletedFiles, fetchLibrary,
-  libraryQueryKeys, restoreFile, setFileCourses, uploadToLibrary, type DeletedFile, type LibraryFile, type LibraryFilters, type LibraryFolder,
+  attachToCourse, libraryQueryKeys, restoreFile, setFileCourses, uploadToLibrary, type DeletedFile, type LibraryFile, type LibraryFilters, type UnsharedFile, type LibraryFolder,
 } from '@/lib/resources-api'
 import { fetchCourseChoices } from '@/lib/team-api'
 import { toast } from '@/lib/toast'
 import { parsePageParam, withSearchParams } from '@/lib/use-url-state'
 import { AttachToCourseDialog, DeleteFileDialog, DeleteFolderDialog, FolderDialog, MoveDialog, RenameFileDialog, UploadDialog } from './resource-dialogs'
+import { shareUnsharedFiles, UnsharedFilesNotice } from './resource-parts'
 import { LibrarySkeleton, LibraryView, type FileAction, type FolderAction } from './library-view'
 
 const TYPES = ['pdfs', 'documents', 'images'] as const
@@ -97,6 +98,15 @@ export function ResourcesClient() {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all(accountId) })
     void queryClient.invalidateQueries({ queryKey: ['courses', accountId ?? null] })
+  }
+  const [unshared, setUnshared] = useState<UnsharedFile[]>([])
+  const [sharing, setSharing] = useState<'idle' | 'busy' | 'failed'>('idle')
+  async function shareAgain() {
+    setSharing('busy')
+    const still = await shareUnsharedFiles(unshared, (courseId, noteIds) => attachToCourse(courseId, { note_ids: noteIds }))
+    setUnshared(still)
+    setSharing(still.length ? 'failed' : 'idle')
+    if (still.length < unshared.length) { toast.success('Course files updated.'); refresh() }
   }
   const close = () => { setDialog(null); setFailure(null); setPending(false) }
 
@@ -185,6 +195,7 @@ export function ResourcesClient() {
 
   return (
     <>
+      <UnsharedFilesNotice files={unshared} busy={sharing === 'busy'} failed={sharing === 'failed'} onShare={() => void shareAgain()} onDismiss={() => { setUnshared([]); setSharing('idle') }} />
       <LibraryView
         state={state}
         filters={filters}
@@ -218,7 +229,7 @@ export function ResourcesClient() {
         courses={courseOptions}
         usage={data?.usage}
         onUpload={uploadToLibrary}
-        onUploaded={refresh}
+        onUploaded={(_count, notShared) => { refresh(); if (notShared.length) { setUnshared((current) => [...current, ...notShared]); setSharing('idle') } }}
       />
       <FolderDialog
         open={dialog?.kind === 'newFolder'}

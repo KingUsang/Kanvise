@@ -25,7 +25,7 @@ const list = ['crs-01', 'crs-01-loading', 'crs-01-error', 'crs-01-no-results', '
 const wizard = ['cw-1', 'cw-1-errors', 'cw-1-trial', 'cw-2', 'cw-2-errors', 'cw-2-add-student', 'cw-2-one-to-one', 'cw-2-group', 'cw-3', 'cw-3-trial', 'cw-3-failed', 'cw-discard']
 const page = ['crs-03', 'crs-03-trial', 'crs-03-archived', 'crs-03-sample', 'crs-03-loading', 'crs-03-error', 'crs-03-plan', 'crs-edit', 'crs-archive', 'crs-delete', 'crs-add-tutors', 'crs-add-students']
 const plan = ['crs-04', 'crs-04-one-to-one', 'crs-04-empty', 'crs-04-draft', 'crs-04-removal', 'crs-04-review', 'crs-04-summary', 'crs-06', 'crs-06-copy', 'crs-06-copy-empty', 'crs-08']
-const library = ['rs-01', 'rs-01-loading', 'rs-01-error', 'rs-01-empty', 'rs-01-folder', 'rs-01-deleted', 'rs-02', 'rs-03', 'rs-04', 'rs-06', 'crs-05', 'crs-05-empty', 'crs-05-add-menu']
+const library = ['rs-01', 'rs-01-loading', 'rs-01-error', 'rs-01-empty', 'rs-01-folder', 'rs-01-deleted', 'rs-02', 'rs-03', 'rs-04', 'rs-06', 'crs-05', 'crs-05-empty', 'crs-05-add-menu', 'rs-01-not-shared', 'crs-05-not-shared']
 
 for (const s of [...list, ...wizard, ...page, ...plan]) add('admin', s, courses('admin', s))
 for (const s of library) add('admin', s, s.startsWith('rs-') ? resources('admin', s) : resources('admin', s))

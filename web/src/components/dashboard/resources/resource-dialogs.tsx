@@ -11,7 +11,7 @@ import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { toast } from '@/lib/toast'
 import {
-  ACCEPT_ATTRIBUTE, fileProblem, formatBytes, UPLOAD_FAILED, type LibraryUsage, type UploadInput,
+  ACCEPT_ATTRIBUTE, fileProblem, formatBytes, UPLOAD_FAILED, type LibraryUsage, type UnsharedFile, type UploadInput,
 } from '@/lib/resources-api'
 import type { CourseOptionLite } from './resource-parts'
 
@@ -30,6 +30,8 @@ type Row = {
   progress: number | null
   error: string | null
   renaming: boolean
+  /** Saved, but sharing it with the chosen course did not work. */
+  notShared?: boolean
 }
 
 /** RS-02. A drop area and a button path, a row per file, progress per row, and a tick when it is in. */
@@ -49,12 +51,18 @@ type UploadDialogProps = {
   usage?: LibraryUsage
   defaultFolderId?: string | null
   onUpload: (input: UploadInput, onProgress: (progress: number | null) => void) => Promise<unknown>
-  onUploaded: (count: number) => void
+  /** Called once the batch ends. `unshared` lists saved files that could not be shared with the chosen course. */
+  onUploaded: (count: number, unshared: UnsharedFile[]) => void
   /** Design preview and tests: rows to start with. */
   initialFiles?: File[]
 }
 
 let nextRowId = 1
+
+function savedFileId(result: unknown) {
+  const id = (result as { id?: unknown } | null | undefined)?.id
+  return typeof id === 'string' ? id : null
+}
 
 function UploadDialogBody({
   onClose, folders, canShareWithTeam, lockedCourse, courses = [], usage, defaultFolderId = null, onUpload, onUploaded, initialFiles = [],
@@ -80,14 +88,18 @@ function UploadDialogBody({
   async function start() {
     setBusy(true)
     let done = 0
+    const unshared: UnsharedFile[] = []
     for (const row of sendable) {
       patch(row.id, { status: 'uploading', progress: 0, error: null })
       try {
-        await onUpload(
+        const result = await onUpload(
           { file: row.file, title: row.title, folderId: folderId || null, teamShared: canShareWithTeam && teamShared, courseIds: courseId ? [courseId] : [] },
           (progress) => patch(row.id, { progress }),
         )
-        patch(row.id, { status: 'done', progress: 100 })
+        const savedId = savedFileId(result)
+        const notShared = Boolean(courseId && savedId && (result as { attachFailed?: boolean }).attachFailed)
+        patch(row.id, { status: 'done', progress: 100, notShared })
+        if (notShared && savedId) unshared.push({ id: savedId, title: row.title, courseId, courseName: lockedCourse?.name ?? courses.find((course) => course.id === courseId)?.name ?? 'the course' })
         done += 1
       } catch (error) {
         const message = error instanceof Error && error.message && error.message !== UPLOAD_FAILED ? error.message : UPLOAD_FAILED
@@ -96,7 +108,7 @@ function UploadDialogBody({
     }
     setBusy(false)
     if (done > 0) {
-      onUploaded(done)
+      onUploaded(done, unshared)
       toast.success(done === 1 ? '1 file uploaded.' : `${done} files uploaded.`)
     }
   }
@@ -188,6 +200,7 @@ function UploadDialogBody({
                       <div className="h-full bg-dashboard-primary transition-[width] motion-reduce:transition-none" style={{ width: `${row.progress ?? 30}%` }} />
                     </div>
                   ) : null}
+                  {row.notShared ? <p role="status" className="mt-1 text-dashboard-small text-dashboard-foreground">Saved to your library, but it couldn&apos;t be shared with the course. Close this to share it again.</p> : null}
                   {row.problem ? <p role="alert" className="mt-1 text-dashboard-small text-dashboard-danger">{row.problem}</p> : null}
                   {row.status === 'failed' ? (
                     <p role="alert" className="mt-1 flex flex-wrap items-center gap-x-2 text-dashboard-small text-dashboard-danger">

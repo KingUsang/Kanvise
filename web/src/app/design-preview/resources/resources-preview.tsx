@@ -4,12 +4,13 @@ import type { ReactNode } from 'react'
 import { CoursePageView, type CoursePageActions, type CoursePageState } from '@/components/dashboard/courses/course-page-view'
 import { CourseResourcesView, PickFromLibraryDialog, type CourseResourcesState } from '@/components/dashboard/resources/course-resources'
 import { LibraryView, type DeletedState, type LibraryState } from '@/components/dashboard/resources/library-view'
+import { UnsharedFilesNotice } from '@/components/dashboard/resources/resource-parts'
 import { AttachToCourseDialog, DeleteFileDialog, DeleteFolderDialog, FolderDialog, UploadDialog } from '@/components/dashboard/resources/resource-dialogs'
 import {
   courseOptionsFixture, courseResourcesFixture, deletedFixture, filesFixture, foldersFixture, libraryFixture, usageFull, usageNearlyFull,
 } from '@/components/dashboard/resources/resource-fixtures'
 import type { CourseDetail } from '@/lib/courses-api'
-import { emptyLibraryFilters, type LibraryFilters } from '@/lib/resources-api'
+import { emptyLibraryFilters, type LibraryFilters, type UnsharedFile } from '@/lib/resources-api'
 import { ShellPreview } from '../shell/shell-preview'
 
 type Role = 'admin' | 'independent' | 'tutor'
@@ -37,6 +38,9 @@ const pageActions: CoursePageActions = {
   onEdit: noop, onArchive: noop, onRestore: noop, onDelete: noop, onDeleteSample: noop, onAddTutors: noop, onAddStudents: noop,
   onRemoveStudent: noop, onRemoveTutor: noop, onRetry: noop,
 }
+
+/** A file that was saved but could not be shared with the course chosen in Upload files (RS-02). */
+const unsharedFixture: UnsharedFile[] = [{ id: filesFixture[0].id, title: filesFixture[0].title, courseId: courseOptionsFixture[0].id, courseName: 'Algebra 1' }]
 
 const folderChoices = foldersFixture.filter((folder) => folder.can_change).map((folder) => ({ id: folder.id, name: folder.name }))
 
@@ -71,12 +75,15 @@ export function ResourcesPreview({ role, state, connection }: { role: Role; stat
           viewerIsAdmin={role !== 'tutor'}
           independent={role === 'independent'}
           resources={(
+            <>
+              {state === 'crs-05-not-shared' ? <UnsharedFilesNotice files={unsharedFixture} onShare={noop} onDismiss={noop} /> : null}
             <CourseResourcesView
               state={tab}
               canEdit={!readOnly}
               online={connection !== 'offline'}
               onAddUpload={noop} onAddLibrary={noop} onAddFolder={noop} onOpen={noop} onRemove={noop} onRetry={noop}
             />
+            </>
           )}
         />
         {state === 'crs-05-upload' ? (
@@ -113,6 +120,7 @@ export function ResourcesPreview({ role, state, connection }: { role: Role; stat
 
   return (
     <Frame role={role} path="/dashboard/resources" connection={connection}>
+      {state === 'rs-01-not-shared' ? <UnsharedFilesNotice files={unsharedFixture} onShare={noop} onDismiss={noop} /> : null}
       <LibraryView
         state={libraryState}
         filters={filters}

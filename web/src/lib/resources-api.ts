@@ -262,6 +262,11 @@ export type UploadInput = {
 
 export const UPLOAD_FAILED = "Couldn't upload. Try again."
 
+/** A file that was saved in the library but could not be shared with the course picked for it. */
+export type UnsharedFile = { id: string; title: string; courseId: string; courseName: string }
+
+export type UploadResult = { id: string; attachFailed: boolean }
+
 /** Asks for a link, sends the file to storage with progress, then saves it in the library. */
 export async function uploadToLibrary(input: UploadInput, onProgress: (progress: number | null) => void) {
   const type = contentTypeOf(input.file)
@@ -276,7 +281,7 @@ export async function uploadToLibrary(input: UploadInput, onProgress: (progress:
   } catch {
     throw new ApiRequestError(0, UPLOAD_FAILED)
   }
-  return (await send<{ data: { id: string } }>('/files', UPLOAD_FAILED, json('POST', {
+  const saved = await send<{ data: { id: string }; attach_failed?: boolean }>('/files', UPLOAD_FAILED, json('POST', {
     file_key: body.file_key,
     file_name: input.file.name,
     content_type: type,
@@ -285,5 +290,7 @@ export async function uploadToLibrary(input: UploadInput, onProgress: (progress:
     folder_id: input.folderId,
     team_shared: input.teamShared || undefined,
     course_ids: input.courseIds.length ? input.courseIds : undefined,
-  }))).data
+  }))
+  // The file is saved either way. attach_failed means only the sharing step did not work.
+  return { id: saved.data.id, attachFailed: saved.attach_failed === true } satisfies UploadResult
 }

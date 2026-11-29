@@ -92,4 +92,32 @@ describe('Course Resources tab container', () => {
     expect(screen.queryByRole('button', { name: /Add resources/ })).not.toBeInTheDocument()
     expect(mocks.api.fetchLibrary).not.toHaveBeenCalled()
   })
+  async function uploadNotShared() {
+    mocks.api.uploadToLibrary.mockResolvedValue({ id: 'n-9', attachFailed: true })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: /Add resources/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Upload files' }))
+    const input = (await screen.findByLabelText('Choose files')) as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['x'], 'Sheet.pdf', { type: 'application/pdf' })] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Upload 1 file' }))
+  }
+
+  it('tells the tutor when a saved file could not be shared, and shares it again on request', async () => {
+    await uploadNotShared()
+    expect(await screen.findByText(/"Sheet" was saved, but it wasn't shared with Algebra 1\./)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!)
+    fireEvent.click(await screen.findByRole('button', { name: 'Share again' }))
+    await waitFor(() => expect(mocks.api.attachToCourse).toHaveBeenCalledWith('c-1', { note_ids: ['n-9'] }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Share again' })).not.toBeInTheDocument())
+    expect(mocks.success).toHaveBeenCalledWith('Added to the course.')
+  })
+
+  it('keeps the notice when sharing again fails too', async () => {
+    mocks.api.attachToCourse.mockRejectedValue(new Error('down'))
+    await uploadNotShared()
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Close' })).at(-1)!)
+    fireEvent.click(await screen.findByRole('button', { name: 'Share again' }))
+    expect(await screen.findByText(/That didn't work again\./)).toBeInTheDocument()
+    expect(mocks.success).not.toHaveBeenCalledWith('Added to the course.')
+  })
 })

@@ -86,6 +86,7 @@ File names are `<role>-<state id>-<width>.png`. Every row below exists at 360, 7
 | `admin-crs-05` | `crs-05` | CRS-05 course Resources tab |
 | `admin-crs-05-add-menu` | `crs-05-add-menu` | Resources tab Add menu |
 | `admin-crs-05-empty` | `crs-05-empty` | Resources tab empty |
+| `admin-crs-05-not-shared` | `crs-05-not-shared` | Resources tab with the same notice |
 | `admin-crs-06` | `crs-06` | CRS-06 start a plan (empty card) |
 | `admin-crs-06-copy` | `crs-06-copy` | CRS-06 copy plan dialog |
 | `admin-crs-06-copy-empty` | `crs-06-copy-empty` | Copy dialog, no courses to copy |
@@ -114,6 +115,7 @@ File names are `<role>-<state id>-<width>.png`. Every row below exists at 360, 7
 | `admin-rs-01-error` | `rs-01-error` | library error |
 | `admin-rs-01-folder` | `rs-01-folder` | inside a folder |
 | `admin-rs-01-loading` | `rs-01-loading` | library loading |
+| `admin-rs-01-not-shared` | `rs-01-not-shared` | library with the notice that a saved file was not shared with its course |
 | `admin-rs-02` | `rs-02` | Upload files dialog |
 | `admin-rs-03` | `rs-03` | New folder dialog |
 | `admin-rs-04` | `rs-04` | Attach to a course dialog |

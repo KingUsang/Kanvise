@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   session: { isPending: false, isSuccess: true, data: { capabilities: { organisationType: 'centre', isAdmin: true, isTutor: false }, view: { active: 'admin' } } } as unknown,
   api: {
     fetchLibrary: vi.fn(), fetchDeletedFiles: vi.fn(), createFolder: vi.fn(), changeFolder: vi.fn(), deleteFolder: vi.fn(), changeFile: vi.fn(),
-    deleteFile: vi.fn(), restoreFile: vi.fn(), setFileCourses: vi.fn(), uploadToLibrary: vi.fn(),
+    deleteFile: vi.fn(), restoreFile: vi.fn(), setFileCourses: vi.fn(), uploadToLibrary: vi.fn(), attachToCourse: vi.fn(),
   },
   fetchCourseChoices: vi.fn(),
 }))
@@ -148,5 +148,23 @@ describe('Resources page container', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Restore' }))
     await waitFor(() => expect(mocks.api.restoreFile).toHaveBeenCalledWith(deletedFixture[0].id))
     expect(mocks.success).toHaveBeenCalledWith('File restored.')
+  })
+  it('keeps a saved file and offers to share it again when the course share failed', async () => {
+    mocks.api.uploadToLibrary.mockResolvedValue({ id: 'n-9', attachFailed: true })
+    mocks.api.attachToCourse.mockResolvedValue([])
+    mount()
+    await screen.findByRole('table', { name: 'Files' })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Upload files' })[0])
+    const dialog = await screen.findByRole('dialog', { name: 'Upload files' })
+    fireEvent.change(within(dialog).getByLabelText('Choose files'), { target: { files: [new File(['x'], 'Sheet.pdf', { type: 'application/pdf' })] } })
+    fireEvent.change(within(dialog).getByLabelText('Attach to a course (optional)'), { target: { value: courseOptionsFixture[0].id } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Upload 1 file' }))
+    expect(await screen.findByText(/"Sheet" was saved, but it wasn't shared with Algebra 1\./)).toBeInTheDocument()
+    expect(mocks.success).toHaveBeenCalledWith('1 file uploaded.')
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!)
+    fireEvent.click(screen.getByRole('button', { name: 'Share again' }))
+    await waitFor(() => expect(mocks.api.attachToCourse).toHaveBeenCalledWith(courseOptionsFixture[0].id, { note_ids: ['n-9'] }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Share again' })).not.toBeInTheDocument())
+    expect(mocks.success).toHaveBeenCalledWith('Course files updated.')
   })
 })

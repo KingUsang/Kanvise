@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LibraryView, type LibraryViewProps } from './library-view'
 import { AttachToCourseDialog, DeleteFileDialog, DeleteFolderDialog, FolderDialog, UploadDialog } from './resource-dialogs'
 import { CourseResourcesView, PickFromLibraryDialog } from './course-resources'
+import { UnsharedFilesNotice } from './resource-parts'
 import { courseOptionsFixture, courseResourcesFixture, deletedFixture, filesFixture, foldersFixture, libraryFixture, usageFixture, usageFull, usageNearlyFull } from './resource-fixtures'
 import { emptyLibraryFilters } from '@/lib/resources-api'
 
@@ -231,8 +232,26 @@ describe('RS-02 Upload files', () => {
     expect(screen.getByText('Students on this course can open and download these.')).toBeInTheDocument()
     choose([file('a.pdf')])
     fireEvent.click(screen.getByRole('button', { name: 'Upload 1 file' }))
-    await waitFor(() => expect(props.onUploaded).toHaveBeenCalledWith(1))
+    await waitFor(() => expect(props.onUploaded).toHaveBeenCalledWith(1, []))
     expect(props.onUpload).toHaveBeenCalledWith(expect.objectContaining({ courseIds: ['c1'], folderId: null }), expect.any(Function))
+  })
+
+  it('keeps a saved file and says so when sharing it with the course did not work', async () => {
+    const onUpload = vi.fn(async () => ({ id: 'n-1', attachFailed: true }))
+    const props = upload({ lockedCourse: { id: 'c1', name: 'Algebra 1' }, onUpload })
+    choose([file('a.pdf')])
+    fireEvent.click(screen.getByRole('button', { name: 'Upload 1 file' }))
+    expect(await screen.findByText("Saved to your library, but it couldn't be shared with the course. Close this to share it again.")).toBeInTheDocument()
+    expect(screen.getByLabelText('Uploaded')).toBeInTheDocument()
+    expect(props.onUploaded).toHaveBeenCalledWith(1, [{ id: 'n-1', title: 'a', courseId: 'c1', courseName: 'Algebra 1' }])
+  })
+
+  it('reports no unshared files when sharing worked or no course was chosen', async () => {
+    const props = upload({ onUpload: vi.fn(async () => ({ id: 'n-2', attachFailed: false })), courses: [{ id: 'c1', name: 'Algebra 1' }] })
+    choose([file('a.pdf')])
+    fireEvent.click(screen.getByRole('button', { name: 'Upload 1 file' }))
+    await waitFor(() => expect(props.onUploaded).toHaveBeenCalledWith(1, []))
+    expect(screen.queryByText(/couldn't be shared/)).not.toBeInTheDocument()
   })
 
   it('shows progress, then a tick, and carries on when one file fails', async () => {
@@ -249,7 +268,7 @@ describe('RS-02 Upload files', () => {
     expect(screen.getByText("Couldn't upload. Try again.")).toBeInTheDocument()
     await act(async () => { release() })
     await waitFor(() => expect(screen.getByLabelText('Uploaded')).toBeInTheDocument())
-    expect(props.onUploaded).toHaveBeenCalledWith(1)
+    expect(props.onUploaded).toHaveBeenCalledWith(1, [])
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
@@ -394,5 +413,40 @@ describe('CRS-05 course Resources tab', () => {
   it('shows no Lessons, homework or presenting controls', () => {
     tab()
     expect(document.body.textContent).not.toMatch(/Present\b|Kavi|Add files to a lesson|homework/i)
+  })
+})
+
+describe('Files saved but not shared', () => {
+  const one = [{ id: 'n-1', title: 'Quadratics worksheet', courseId: 'c1', courseName: 'Algebra 1' }]
+
+  it('says what was saved, what failed and what to do, with Share again and Dismiss', () => {
+    const onShare = vi.fn()
+    const onDismiss = vi.fn()
+    render(<UnsharedFilesNotice files={one} onShare={onShare} onDismiss={onDismiss} />)
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('"Quadratics worksheet" was saved, but it wasn\'t shared with Algebra 1.')
+    expect(alert).toHaveTextContent("It is in your library. Try again, or use Attach to a course in the file's menu.")
+    expect(alert.textContent).not.toContain('\u2014')
+    fireEvent.click(screen.getByRole('button', { name: 'Share again' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(onShare).toHaveBeenCalled()
+    expect(onDismiss).toHaveBeenCalled()
+  })
+
+  it('counts several files and says when a retry failed too', () => {
+    render(<UnsharedFilesNotice files={[...one, { ...one[0], id: 'n-2', title: 'B' }]} failed onShare={vi.fn()} onDismiss={vi.fn()} />)
+    expect(screen.getByRole('alert')).toHaveTextContent("2 files were saved, but they weren't shared with Algebra 1.")
+    expect(screen.getByRole('alert')).toHaveTextContent("That didn't work again.")
+  })
+
+  it('shows nothing when every file was shared', () => {
+    const { container } = render(<UnsharedFilesNotice files={[]} onShare={vi.fn()} onDismiss={vi.fn()} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('disables both buttons while sharing again', () => {
+    render(<UnsharedFilesNotice files={one} busy onShare={vi.fn()} onDismiss={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Sharing…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeDisabled()
   })
 })

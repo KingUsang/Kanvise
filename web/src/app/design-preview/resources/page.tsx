@@ -19,7 +19,8 @@ function one(value: string | string[] | undefined) {
  * Query: role=admin|independent|tutor, state=<state id>, connection=offline|reconnecting.
  * State ids:
  * - Library (RS-01): rs-01 rs-01-loading rs-01-error rs-01-stale rs-01-empty (no files, no folders) rs-01-empty-folders
- *   rs-01-no-results rs-01-folder (inside a folder) rs-01-nearly-full rs-01-full rs-01-deleted (Recently deleted).
+ *   rs-01-no-results rs-01-folder (inside a folder) rs-01-nearly-full rs-01-full rs-01-deleted (Recently deleted)
+ *   rs-01-not-shared (a file saved but not shared with its course; also crs-05-not-shared on the Resources tab).
  * - Dialogs: rs-02 (Upload files) rs-02-selected (files with problems) rs-02-full (storage full), rs-03 (New folder) rs-03-rename,
  *   rs-04 (Attach to a course) rs-04-loading rs-04-error, rs-06 (Delete this file?) rs-06-unshared rs-06-folder.
  * - Course Resources tab (CRS-05, RS-04): crs-05 crs-05-empty crs-05-loading crs-05-error crs-05-stale crs-05-read-only

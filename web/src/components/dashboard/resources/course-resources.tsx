@@ -16,11 +16,11 @@ import { useOnline } from '@/lib/offline/use-online'
 import { openResource } from '@/lib/open-resource'
 import {
   attachToCourse, fetchCourseResources, fetchLibrary, formatBytes, libraryQueryKeys, removeFromCourse, uploadToLibrary, emptyLibraryFilters,
-  type CourseResourceFile, type CourseResourceItem, type CourseResources,
+  type CourseResourceFile, type CourseResourceItem, type CourseResources, type UnsharedFile,
 } from '@/lib/resources-api'
 import { toast } from '@/lib/toast'
 import { STUDENTS_CAN_OPEN, UploadDialog } from './resource-dialogs'
-import { formatUploaded, KIND_LABELS, KindIcon } from './resource-parts'
+import { formatUploaded, KIND_LABELS, KindIcon, shareUnsharedFiles, UnsharedFilesNotice } from './resource-parts'
 
 export type CourseResourcesState =
   | { kind: 'loading' }
@@ -226,6 +226,16 @@ export function CourseResourcesTab({ courseId, courseName, canEdit, active }: { 
     void queryClient.invalidateQueries({ queryKey: ['courses', accountId ?? null] })
   }
 
+  const [unshared, setUnshared] = useState<UnsharedFile[]>([])
+  const [sharing, setSharing] = useState<'idle' | 'busy' | 'failed'>('idle')
+  async function shareAgain() {
+    setSharing('busy')
+    const still = await shareUnsharedFiles(unshared, (id, noteIds) => attachToCourse(id, { note_ids: noteIds }))
+    setUnshared(still)
+    setSharing(still.length ? 'failed' : 'idle')
+    if (still.length < unshared.length) { toast.success('Added to the course.'); refresh() }
+  }
+
   const data = resources.data
   const state: CourseResourcesState = resources.isError && !data ? { kind: 'error' } : data ? { kind: 'ready', data, refreshFailed: resources.isError } : { kind: 'loading' }
   const attachedFiles = (data?.items ?? []).flatMap((item) => (item.kind === 'file' ? [item.file.id] : []))
@@ -249,6 +259,7 @@ export function CourseResourcesTab({ courseId, courseName, canEdit, active }: { 
 
   return (
     <>
+      <UnsharedFilesNotice files={unshared} busy={sharing === 'busy'} failed={sharing === 'failed'} onShare={() => void shareAgain()} onDismiss={() => { setUnshared([]); setSharing('idle') }} />
       <CourseResourcesView
         state={state}
         canEdit={canEdit}
@@ -268,7 +279,7 @@ export function CourseResourcesTab({ courseId, courseName, canEdit, active }: { 
         lockedCourse={{ id: courseId, name: courseName }}
         usage={picker.data?.usage}
         onUpload={uploadToLibrary}
-        onUploaded={refresh}
+        onUploaded={(_count, notShared) => { refresh(); if (notShared.length) { setUnshared((current) => [...current, ...notShared]); setSharing('idle') } }}
       />
       <PickFromLibraryDialog
         open={dialog === 'files' || dialog === 'folders'}
