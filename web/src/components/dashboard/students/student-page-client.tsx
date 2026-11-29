@@ -40,6 +40,13 @@ export function StudentPageClient({ studentId }: { studentId: string }) {
     queryClient.setQueryData(key, next)
     void queryClient.invalidateQueries({ queryKey: ['students', accountId], predicate: (query) => query.queryKey[2] !== 'detail' })
   }
+  // A corrected email can move the student to a new row (new id). Open it in place of the old one.
+  const followStudent = (next: StudentDetail) => {
+    if (next.id === studentId) { setStudent(next); return }
+    queryClient.setQueryData(['students', accountId, 'detail', next.id], next)
+    void queryClient.invalidateQueries({ queryKey: ['students', accountId], predicate: (query) => query.queryKey[2] !== 'detail' })
+    router.replace(`/dashboard/students/${next.id}`)
+  }
   const refreshNotes = () => queryClient.invalidateQueries({ queryKey: [...key, 'notes'] })
 
   const state: StudentPageState = student.isPending
@@ -120,7 +127,7 @@ export function StudentPageClient({ studentId }: { studentId: string }) {
             student={student.data}
             focusEmail={editing?.focusEmail}
             onClose={() => setEditing(null)}
-            onSaved={(next, invited) => { setStudent(next); toast.success(invited ? `Saved. We emailed ${next.first_name || 'them'} an invite.` : 'Changes saved.') }}
+            onSaved={(next, invited) => { followStudent(next); toast.success(invited ? `Saved. We emailed ${next.first_name || 'them'} an invite.` : 'Changes saved.') }}
           />
           <GoalDialog open={goalOpen} student={student.data} onClose={() => setGoalOpen(false)} onSaved={setStudent} />
           <AddToCourseDialog

@@ -47,11 +47,54 @@ describe('Edit student (STU-07)', () => {
     expect((await screen.findByText("We couldn't save these changes. Try again.")).closest('[role="alert"]')).not.toBeNull()
   })
 
-  it('locks the address of every student who has one and has not joined, with the same words', () => {
-    render(<EditStudentDialog open student={student({ status: 'invited' })} onClose={vi.fn()} onSaved={vi.fn()} />)
-    expect(screen.getByLabelText('Email (optional)')).toBeDisabled()
-    expect(screen.getByText('To use a different email, remove Casey and add them again.')).toBeInTheDocument()
-    expect(screen.queryByText(/We'll email Casey/)).not.toBeInTheDocument()
+  describe('correcting the email of a student who has not joined', () => {
+    const LINE = "We'll send Casey a new invite at this address. The link we sent before stops working."
+    const invitedOn = '2026-11-20T10:00:00Z'
+
+    it('keeps the email editable and no longer tells the account to remove and add again', () => {
+      const { container } = render(<EditStudentDialog open student={student({ status: 'invited', invited_at: invitedOn })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      expect(screen.getByLabelText('Email (optional)')).not.toBeDisabled()
+      expect(screen.getByLabelText('Email (optional)')).toHaveValue('casey@example.com')
+      expect(container.ownerDocument.body.textContent).not.toMatch(/remove Casey|add them again|use a different email/i)
+      expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+    })
+
+    it('says a new invite follows, and the old link stops, once the address is changed after an invite was sent', () => {
+      render(<EditStudentDialog open student={student({ status: 'invited', invited_at: invitedOn })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'casey.davis@example.com' } })
+      expect(screen.getByText(LINE)).toBeInTheDocument()
+      // The same words for everyone: nothing about who the person is elsewhere.
+      expect(document.body.textContent).not.toMatch(/another account|already use|belongs to|elsewhere|sign-in/i)
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'Casey@Example.com ' } })
+      expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: '' } })
+      expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+    })
+
+    it('says nothing about a new invite when none had been sent', () => {
+      render(<EditStudentDialog open student={student({ status: 'invited', invited_at: null })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'casey.davis@example.com' } })
+      expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+      expect(screen.queryByText(/new invite/)).not.toBeInTheDocument()
+    })
+
+    it('sends the new address and hands the saved student, which may have a new id, to the page', async () => {
+      mocks.updateStudent.mockResolvedValue({ data: student({ id: 's-9', email: 'casey.davis@example.com' }), invited: true })
+      const onSaved = vi.fn()
+      render(<EditStudentDialog open student={student({ status: 'invited', invited_at: invitedOn })} onClose={vi.fn()} onSaved={onSaved} />)
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'casey.davis@example.com' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+      await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 's-9', email: 'casey.davis@example.com' }), true))
+      expect(mocks.updateStudent).toHaveBeenCalledWith('s-1', expect.objectContaining({ email: 'casey.davis@example.com' }))
+    })
+
+    it('shows the same plain error when an address is refused', async () => {
+      mocks.updateStudent.mockRejectedValue(new ApiRequestError(503, "We couldn't save these changes. Try again.", { code: 'STUDENT_UPDATE_FAILED' }))
+      render(<EditStudentDialog open student={student({ status: 'invited', invited_at: invitedOn })} onClose={vi.fn()} onSaved={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'casey.davis@example.com' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+      expect((await screen.findByText("We couldn't save these changes. Try again.")).closest('[role="alert"]')).not.toBeNull()
+    })
   })
 
   it('shows the invite line when an email is added to a student who had none', () => {

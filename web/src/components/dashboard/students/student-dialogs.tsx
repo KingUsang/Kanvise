@@ -36,6 +36,12 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
   // Same note for every joined student: it never says whether they use Kanvise elsewhere.
   const lockedName = student.first_name || 'This student'
   const adding = !student.email && values.email.trim() !== '' && !errors.email
+  // An invite was sent to the old address: say what a new address does. Never differs by who the person is.
+  const reinviting = !joined && Boolean(student.email) && Boolean(student.invited_at) && values.email.trim() !== '' && !errors.email
+    && values.email.trim().toLowerCase() !== student.email?.toLowerCase()
+  const emailHint = reinviting
+    ? `We'll send ${first} a new invite at this address. The link we sent before stops working.`
+    : student.email ? 'Invites and lesson emails go to this address.' : undefined
 
   async function save() {
     if (joined) return
@@ -79,7 +85,8 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
           onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
           emailAutoFocus={focusEmail && !joined}
           readOnly={joined}
-          emailLocked={joined ? `${lockedName} signs in with this email. They can change it in their own settings.` : student.email ? `To use a different email, remove ${first} and add them again.` : undefined}
+          emailLocked={joined ? `${lockedName} signs in with this email. They can change it in their own settings.` : undefined}
+          emailHint={joined ? undefined : emailHint}
         />
         {adding ? <p className="text-sm text-dashboard-muted">We&apos;ll email {first} an invite to set a password and sign in. Lesson emails reach them once they accept.</p> : null}
         {joined ? null : <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Save changes</button>}

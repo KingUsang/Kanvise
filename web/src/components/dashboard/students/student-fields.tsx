@@ -12,7 +12,7 @@ import { allTimezones } from '@/lib/student-format'
  * leaves out Course and the consent checkbox, and can show every detail of a
  * student who has already joined as read-only.
  */
-export function StudentFields({ values, errors, onChange, courses, showCourse, showConsent, emailLocked, emailAutoFocus, readOnly }: {
+export function StudentFields({ values, errors, onChange, courses, showCourse, showConsent, emailLocked, emailHint, emailAutoFocus, readOnly }: {
   values: StudentFormValues
   errors: StudentFormErrors
   onChange: (patch: Partial<StudentFormValues>) => void
@@ -21,6 +21,8 @@ export function StudentFields({ values, errors, onChange, courses, showCourse, s
   showConsent?: boolean
   /** Shown instead of a changeable email for a student who signs in with it. */
   emailLocked?: string
+  /** Replaces the default line under the email field while the email can still be changed. */
+  emailHint?: string
   emailAutoFocus?: boolean
   /** Name, email, phone and timezone shown but not editable: the student keeps them up to date on their own Me page. */
   readOnly?: boolean
@@ -38,7 +40,7 @@ export function StudentFields({ values, errors, onChange, courses, showCourse, s
       <Field
         label="Email (optional)"
         error={errors.email}
-        hint={emailLocked ?? "Leave blank for a student with no email of their own. Without an email they get no invite and can't sign in. They can still join lessons from the links you send them."}
+        hint={emailLocked ?? emailHint ?? "Leave blank for a student with no email of their own. Without an email they get no invite and can't sign in. They can still join lessons from the links you send them."}
       >
         <input
           type="email"
