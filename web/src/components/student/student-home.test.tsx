@@ -8,6 +8,9 @@ vi.mock('@/config/api', () => ({ getApiUrl: () => 'https://api.test' }))
 vi.mock('@/lib/auth-session', () => ({ getCurrentAccessToken: mocks.token }))
 vi.mock('@/lib/push-notifications', () => ({ getBrowserPushState: mocks.state, enableBrowserPush: mocks.enable }))
 vi.mock('@/lib/authenticated-fetch', () => ({
+  authenticatedApiFetch: async (url: string) => new Response(JSON.stringify(String(url).includes('/courses')
+    ? { data: { items: [{ id: 'c1', name: 'Algebra', subject: null, colour: null, account: { id: 's1', name: 'Chen Maths' }, tutors: [{ id: 't1', first_name: 'Michael', last_name: 'Chen' }], progress: null, next_topic: null }] } }
+    : { data: [], pagination: { page: 1, page_size: 50, total: 0, page_count: 1 }, counts: { upcoming: 0, past: 0 } }), { status: 200 }),
   authenticatedFetch: async () => new Response(JSON.stringify({ data: { student: { first_name: 'Casey', last_name: 'Davis' }, school: { name: 'Chen Maths' } } }), { status: 200 }),
 }))
 
@@ -30,7 +33,7 @@ describe('StudentHome', () => {
   it('shows the empty first day with the student and tutor names', async () => {
     mount()
     expect(await screen.findByRole('heading', { name: 'Hi Casey' })).toBeInTheDocument()
-    expect(screen.getByText('Chen Maths will add your next one.')).toBeInTheDocument()
+    expect(screen.getByText('Michael will add your next one.')).toBeInTheDocument()
   })
 
   it('shows the reminder card once, and Turn on notifications subscribes the device and hides it for good', async () => {

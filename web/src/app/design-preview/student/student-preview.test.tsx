@@ -20,6 +20,24 @@ describe('student design preview', () => {
     ['sa-03-home', 'No lesson booked yet.'],
     ['sa-03-home-answered', 'Nothing due right now.'],
     ['sa-03-home-error', "We couldn't load Home."],
+    ['sa-03-home-lessons', 'Factorising'],
+    ['sa-03-home-lessons-error', "We couldn't load your next lesson."],
+    ['sa-04-upcoming', 'Tomorrow'],
+    ['sa-04-past', "Didn't go ahead"],
+    ['sa-04-empty', 'No lessons yet.'],
+    ['sa-04-upcoming-empty', 'No lessons coming up.'],
+    ['sa-04-past-empty', 'No past lessons yet.'],
+    ['sa-04-error', "We couldn't load your lessons."],
+    ['sa-04-offline-error', "You're offline. Connect to see your lessons."],
+    ['sa-04-offline', "You're offline. You're seeing what was loaded before."],
+    ['sa-05-upcoming', 'Factorising'],
+    ['sa-05-other-zone', /Michael's time/],
+    ['sa-05-not-held', "This lesson didn't go ahead."],
+    ['sa-05-cancelled', 'This lesson was cancelled.'],
+    ['sa-05-missed', 'You missed this lesson.'],
+    ['sa-05-error', "We couldn't load this lesson."],
+    ['sa-05-offline-error', "You're offline. Connect to see this lesson."],
+    ['sa-05-not-found', "We couldn't find that lesson."],
     ['sa-07-list', '12 of 32 topics covered'],
     ['sa-07-filtered', 'Physics: Forces'],
     ['sa-07-one-tutor', 'Next: Factorising'],
@@ -45,11 +63,18 @@ describe('student design preview', () => {
     expect(screen.getAllByText(text).length).toBeGreaterThan(0)
   })
 
-  it('shows Courses in the student tabs and never Lessons or Homework', () => {
+  it('shows Lessons and Courses in the student tabs and never Homework', () => {
     render(<StudentPreview state="sa-07-list" />)
     const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
+    expect(bottom).toHaveTextContent('Lessons')
     expect(bottom).toHaveTextContent('Courses')
-    expect(bottom).not.toHaveTextContent(/Lessons|Homework/)
+    expect(bottom).not.toHaveTextContent('Homework')
+  })
+
+  it('marks Lessons as current on the lesson states', () => {
+    render(<StudentPreview state="sa-05-upcoming" />)
+    const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
+    expect(within(bottom).getByRole('link', { name: 'Lessons' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('shows the Courses tab as current on the courses states', () => {
