@@ -63,7 +63,7 @@ export function LessonCourseStep(props: {
         {canCreateCourse ? (
           <>
             <p className="text-dashboard-small text-dashboard-muted">Lessons belong to a course. Create one, then come back to schedule.</p>
-            <Link href="/dashboard/courses?new=1" className="inline-flex min-h-11 items-center justify-center rounded-dashboard-control bg-dashboard-primary px-4 font-semibold text-dashboard-on-primary">Create a course</Link>
+            <Link href="/dashboard/courses?new=1" className="inline-flex min-h-11 items-center justify-center rounded-dashboard-control bg-dashboard-primary px-4 font-semibold text-on-primary">Create a course</Link>
           </>
         ) : (
           <p className="text-dashboard-small text-dashboard-muted">Ask your admin to add you to a course.</p>
@@ -340,7 +340,7 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
                         checked={on}
                         onChange={() => onChange({ weekdays: on ? values.weekdays.filter((day) => day !== weekday) : [...values.weekdays, weekday] })}
                       />
-                      <span aria-hidden="true" className="inline-flex size-11 items-center justify-center rounded-full border border-dashboard-outline text-dashboard-small font-semibold text-dashboard-foreground peer-checked:border-dashboard-primary peer-checked:bg-dashboard-primary peer-checked:text-dashboard-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-dashboard-focus">{label}</span>
+                      <span aria-hidden="true" className="inline-flex size-11 items-center justify-center rounded-full border border-dashboard-outline text-dashboard-small font-semibold text-dashboard-foreground peer-checked:border-dashboard-primary peer-checked:bg-dashboard-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-dashboard-focus">{label}</span>
                     </label>
                   )
                 })}
@@ -349,7 +349,7 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
             <fieldset className="space-y-2">
               <legend className="text-dashboard-small font-semibold text-dashboard-foreground">Ends</legend>
               <label className="flex min-h-11 items-center gap-3">
-                <input type="radio" name="lesson-repeat-end" className="size-5 accent-[var(--dashboard-primary)]" checked={values.endsMode === 'after'} onChange={() => onChange({ endsMode: 'after' })} />
+                <input type="radio" name="lesson-repeat-end" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={values.endsMode === 'after'} onChange={() => onChange({ endsMode: 'after' })} />
                 <span>After</span>
                 <input
                   type="number"
@@ -364,7 +364,7 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
                 <span>lessons</span>
               </label>
               <label className="flex min-h-11 items-center gap-3">
-                <input type="radio" name="lesson-repeat-end" className="size-5 accent-[var(--dashboard-primary)]" checked={values.endsMode === 'on'} onChange={() => onChange({ endsMode: 'on' })} />
+                <input type="radio" name="lesson-repeat-end" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={values.endsMode === 'on'} onChange={() => onChange({ endsMode: 'on' })} />
                 <span>On</span>
                 <input type="date" aria-label="End date" className={`${fieldControlClassName} w-auto`} value={values.until} min={values.date} onFocus={() => onChange({ endsMode: 'on' })} onChange={(event) => onChange({ until: event.target.value })} />
               </label>
@@ -383,8 +383,10 @@ function ReviewRow({ label, children, onEdit, editLabel }: { label: string; chil
   return (
     <div className="flex items-start gap-3 border-b border-dashboard-outline px-3 py-2.5 last:border-b-0">
       <dt className="w-24 shrink-0 text-dashboard-small text-dashboard-muted">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words text-dashboard-foreground">{children}</dd>
-      {onEdit ? <button type="button" onClick={onEdit} aria-label={editLabel ?? `Edit ${label.toLowerCase()}`} className="-my-2 inline-flex min-h-11 shrink-0 items-center px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline">Edit</button> : null}
+      <dd className="flex min-w-0 flex-1 items-start gap-3">
+        <span className="min-w-0 flex-1 break-words text-dashboard-foreground">{children}</span>
+        {onEdit ? <button type="button" onClick={onEdit} aria-label={editLabel ?? `Edit ${label.toLowerCase()}`} className="-my-2 inline-flex min-h-11 shrink-0 items-center px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline">Edit</button> : null}
+      </dd>
     </div>
   )
 }

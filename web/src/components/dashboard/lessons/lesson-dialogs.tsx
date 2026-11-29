@@ -27,11 +27,11 @@ function ScopeChoice({ value, onChange, following, name }: { value: 'this' | 'fo
     <fieldset className="space-y-1">
       <legend className="text-sm font-semibold text-dashboard-foreground">This lesson is part of a series</legend>
       <label className="flex min-h-11 items-center gap-3">
-        <input type="radio" name={name} className="size-5 accent-[var(--dashboard-primary)]" checked={value === 'this'} onChange={() => onChange('this')} />
+        <input type="radio" name={name} className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={value === 'this'} onChange={() => onChange('this')} />
         This lesson only
       </label>
       <label className="flex min-h-11 items-center gap-3">
-        <input type="radio" name={name} className="size-5 accent-[var(--dashboard-primary)]" checked={value === 'following'} onChange={() => onChange('following')} />
+        <input type="radio" name={name} className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={value === 'following'} onChange={() => onChange('following')} />
         <span>This and following lessons{following > 0 ? <span className="text-dashboard-muted"> ({following} more)</span> : null}</span>
       </label>
     </fieldset>

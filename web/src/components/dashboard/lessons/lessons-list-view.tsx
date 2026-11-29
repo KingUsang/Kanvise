@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Pagination } from '@/components/ui/pagination'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
-import { UnderlineTabs } from '@/components/ui/tabs'
+import { TabPanel, UnderlineTabs } from '@/components/ui/tabs'
 import { EmptyState, ErrorState, StaleDataNotice } from '@/components/dashboard/async-states'
 import { lessonPersonName, type LessonFilters, type LessonList, type LessonRow, type LessonSort, type LessonTab } from '@/lib/lessons-api'
 import { chipStatus, emptyTabText, formatDay, LESSON_TABS, lessonTimeAndLength } from '@/lib/lessons-format'
@@ -195,6 +195,8 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
     <div className="space-y-4">
       {header}
       <UnderlineTabs label="Lesson status" idPrefix="lessons" items={tabs} value={filters.tab} onChange={(id) => onFiltersChange({ tab: id as LessonTab, page: 1, sort: '' })} />
+      <TabPanel idPrefix="lessons" id={filters.tab} active>
+      <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 basis-full sm:basis-56">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
@@ -297,6 +299,9 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
           <Pagination page={state.list.page} pageCount={state.list.pageCount} pathname={pathname} search={search} label="Lessons pages" />
         </>
       )}
+      </div>
+      </TabPanel>
+      {LESSON_TABS.filter((tab) => tab.id !== filters.tab).map((tab) => <TabPanel key={tab.id} idPrefix="lessons" id={tab.id} active={false}>{null}</TabPanel>)}
     </div>
   )
 }

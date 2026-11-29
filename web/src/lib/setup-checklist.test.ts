@@ -106,4 +106,9 @@ describe('setup checklist', () => {
     const checklist = build({ shippedStep: 3, facts: { ...none, students: null } })
     expect(checklist.rows[0].state).toBe('todo')
   })
+
+  it('does not mention join links before the classroom ships (step 5)', () => {
+    const checklist = build({ shippedStep: 5, facts: none })
+    for (const row of checklist.rows) expect(`${row.title} ${row.reason} ${row.button}`).not.toMatch(/join/i)
+  })
 })

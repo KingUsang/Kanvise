@@ -101,7 +101,7 @@ function TodayPanel({ overview, timezone, showTutor, toggle }: {
       actions={
         <>
           {toggle}
-          <Link href="/dashboard/schedule" className="text-dashboard-small font-semibold text-dashboard-primary hover:underline">
+          <Link href="/dashboard/schedule" className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
             Open calendar ›
           </Link>
         </>
