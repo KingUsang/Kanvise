@@ -33,6 +33,8 @@ vi.mock('../middleware/auth', () => ({
   },
 }))
 
+vi.mock('../lib/student-course-access', () => ({ loadStudentCourseIds: vi.fn(async () => ['11111111-1111-4111-8111-111111111111']) }))
+
 import { notesRouter } from './notes'
 
 const COURSE = '11111111-1111-4111-8111-111111111111'
@@ -140,6 +142,17 @@ describe('notes routes', () => {
   it('rejects invalid pagination before querying notes', async () => {
     const response = await notesRouter.request(`/${COURSE}?page_size=101`)
     expect(response.status).toBe(400)
+    expect(mocks.download).not.toHaveBeenCalled()
+  })
+
+  it('lists no files to a student on an archived course, on the aggregate and the course list', async () => {
+    mocks.user = { id: 'student-1', school_id: 'school-1', role: 'learner' }
+    // The active-course lookup finds nothing because the course is archived.
+    mocks.from.mockImplementation((table: string) => table === 'courses' ? query({ data: [], error: null }) : query({ data: [{ id: 'n1', file_key: 'k1' }], error: null }))
+    const list = await notesRouter.request('/me')
+    expect(list.status).toBe(200)
+    expect((await list.json() as any).data).toEqual([])
+    expect((await notesRouter.request(`/${COURSE}`)).status).toBe(403)
     expect(mocks.download).not.toHaveBeenCalled()
   })
 })

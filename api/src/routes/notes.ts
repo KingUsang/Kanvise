@@ -16,7 +16,7 @@ import {
   verifyPrivateUpload,
 } from "../storage/r2";
 import { loadStudentCourseIds } from "../lib/student-course-access";
-import { loadAttachedNotes } from "../lib/resources";
+import { activeCourseIdsForLearner, loadAttachedNotes } from "../lib/resources";
 import type { AccountContext } from "../types";
 import { z } from "zod";
 import { parseOffsetPagination } from "../lib/api-contract";
@@ -71,7 +71,8 @@ notesRouter.get("/me", enforceLearner, async (c) => {
     const profile = c.get("user");
     if (profile.role !== "student") return c.json({ error: "Only students can view this library", code: "FORBIDDEN" }, 403);
     if (!profile.school_id) return c.json({ data: [] });
-    const courseIds = await loadStudentCourseIds(profile.id, profile.school_id);
+    // Archived, sample and non-course targets are hidden from students.
+    const courseIds = await activeCourseIdsForLearner(profile.school_id, await loadStudentCourseIds(profile.id, profile.school_id));
     if (!courseIds.length) return c.json({ data: [] });
 
     const pagination = parseOffsetPagination(c.req.query("page"), c.req.query("page_size") ?? "100");
@@ -252,7 +253,7 @@ notesRouter.get("/:courseId", enforceAccountMember, async (c) => {
 
     // Enrolment / Assignment Check
     if (profile.role === "student") {
-      const courseIds = await loadStudentCourseIds(profile.id, profile.school_id);
+      const courseIds = await activeCourseIdsForLearner(profile.school_id, await loadStudentCourseIds(profile.id, profile.school_id));
       if (!courseIds.includes(courseId)) {
         return c.json({ error: "Not enrolled in course", code: "FORBIDDEN" }, 403);
       }

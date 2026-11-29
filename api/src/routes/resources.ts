@@ -468,8 +468,19 @@ resourcesRouter.post('/files', staff, async (c) => {
       if (error.code === '23505') return c.json({ error: 'File has already been registered', code: 'FILE_ALREADY_REGISTERED' }, 409)
       throw error
     }
-    await attachNoteToCourses(actor.accountId, actor.userId, note.id, courseIds)
-    return c.json({ data: fileOut(note, { team_shared: note.team_shared, folder: null, courses: [], can_change: true, is_mine: true }) }, 201)
+    // The file is saved and the upload is used up. If sharing fails, report it
+    // instead of an error, so the tutor shares the saved file and does not upload it again.
+    let attachFailed = false
+    try {
+      await attachNoteToCourses(actor.accountId, actor.userId, note.id, courseIds)
+    } catch (attachError) {
+      attachFailed = true
+      console.error('resources.attach_after_upload_failed', { noteId: note.id })
+    }
+    return c.json({
+      data: fileOut(note, { team_shared: note.team_shared, folder: null, courses: [], can_change: true, is_mine: true }),
+      ...(attachFailed ? { attach_failed: true, message: 'The file was saved, but it could not be shared with the courses. Share it again from the library.' } : {}),
+    }, 201)
   } catch (error) {
     if (intent && consumed && error instanceof StorageError) await releaseUploadIntent(intent).catch(() => undefined)
     if (error instanceof StorageError) return c.json({ error: error.message, code: error.code }, error.status)

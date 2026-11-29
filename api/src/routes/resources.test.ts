@@ -336,6 +336,20 @@ describe('resources library', () => {
       expect(state.tables.course_resources).toEqual([expect.objectContaining({ course_id: CA, note_id: saved.id })])
     })
 
+    it('keeps the saved file and answers 201 when sharing it with the courses fails', async () => {
+      const original = state.tables.course_resources.push
+      state.tables.course_resources.push = () => { throw new Error('insert failed') }
+      try {
+        const response = await resourcesRouter.request('/files', json({
+          file_key: 'schools/school-1/private/note/library/xyz.pdf', file_name: 'Notes.pdf', content_type: 'application/pdf',
+          file_size_bytes: 2 * MB, course_ids: [CA],
+        }))
+        expect(response.status).toBe(201)
+        expect((await response.json() as any).attach_failed).toBe(true)
+        expect(state.tables.notes.some((row) => row.file_key.endsWith('xyz.pdf'))).toBe(true)
+      } finally { state.tables.course_resources.push = original }
+    })
+
     it('refuses to register into a course the tutor does not teach, without using the upload', async () => {
       const response = await resourcesRouter.request('/files', json({
         file_key: 'schools/school-1/private/note/library/abc.pdf', file_name: 'a.pdf', content_type: 'application/pdf',
