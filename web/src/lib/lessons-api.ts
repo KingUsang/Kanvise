@@ -152,7 +152,7 @@ export const lessonQueryKeys = {
   list: (accountId: string | null | undefined, filters: LessonFilters) => ['lessons', accountId ?? null, 'list', filters] as const,
   detail: (accountId: string | null | undefined, id: string) => ['lessons', accountId ?? null, 'detail', id] as const,
   options: (accountId: string | null | undefined, courseId = '') => ['lessons', accountId ?? null, 'options', courseId] as const,
-  calendar: (accountId: string | null | undefined, from: string, to: string, day: string) => ['lessons', accountId ?? null, 'calendar', from, to, day] as const,
+  calendar: (accountId: string | null | undefined, from: string, to: string, day: string, filters = '') => ['lessons', accountId ?? null, 'calendar', from, to, day, filters] as const,
 }
 
 const base = () => `${getApiUrl()}/lesson-hub`
@@ -278,10 +278,13 @@ export type CalendarData = {
   truncated: boolean
 }
 
-export async function fetchCalendar(input: { from: string; to: string; day?: string }): Promise<CalendarData> {
+export async function fetchCalendar(input: { from: string; to: string; day?: string; tz?: string; course_id?: string; tutor_id?: string; student_id?: string }): Promise<CalendarData> {
   const params = new URLSearchParams({ from: input.from, to: input.to })
   if (input.day) params.set('day', input.day)
-  const zone = browserZone()
+  if (input.course_id) params.set('course_id', input.course_id)
+  if (input.tutor_id) params.set('tutor_id', input.tutor_id)
+  if (input.student_id) params.set('student_id', input.student_id)
+  const zone = input.tz || browserZone()
   if (zone) params.set('tz', zone)
   const body = await send<{ data: { timezone: string; lessons: CalendarLesson[]; days: Record<string, number>; selected_day: CalendarData['selectedDay']; truncated: boolean } }>(
     `/calendar?${params.toString()}`, "We couldn't load your lessons.",

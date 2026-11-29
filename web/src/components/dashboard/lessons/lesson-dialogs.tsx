@@ -51,6 +51,8 @@ export type RescheduleDialogProps = {
   lesson: LessonDetail
   /** The signed-in person, for "You already have…". */
   viewerId: string
+  /** A time to open on instead of the lesson's own, as wall strings in the lesson's zone (a lesson dropped on a new slot in the calendar). */
+  initial?: { start: string; end: string }
   onClose: () => void
   /** Called after the lesson moved, with the changed lesson. */
   onMoved: (lesson: LessonDetail | null, scope: 'this' | 'following', skipped: number) => void
@@ -64,10 +66,10 @@ export function RescheduleDialog(props: RescheduleDialogProps) {
   return props.open ? <RescheduleForm {...props} /> : null
 }
 
-function RescheduleForm({ lesson, viewerId, onClose, onMoved, reschedule = rescheduleLesson, checkClashes = checkLessonClashes, preview }: RescheduleDialogProps) {
+function RescheduleForm({ lesson, viewerId, initial, onClose, onMoved, reschedule = rescheduleLesson, checkClashes = checkLessonClashes, preview }: RescheduleDialogProps) {
   const online = useOnline() && !preview?.offline
   const zone = lesson.timezone
-  const [values, setValues] = useState({ start: wallLocal(lesson.scheduled_at, zone), end: wallLocal(lesson.ends_at, zone) })
+  const [values, setValues] = useState(initial ?? { start: wallLocal(lesson.scheduled_at, zone), end: wallLocal(lesson.ends_at, zone) })
   const [scope, setScope] = useState<'this' | 'following'>('this')
   const [error, setError] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(preview?.failure ? RESCHEDULE_FAILED : null)
