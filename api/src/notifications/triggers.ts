@@ -216,6 +216,23 @@ export function notifyLessonStarted(input: {
   })
 }
 
+/** NTF-210: the tutor pressed Remind. The ledger sends it once per student per lesson. */
+export function notifyLessonRemind(input: {
+  id: string; schoolId: string; studentId: string; tutorFirstName: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `Your lesson with ${input.tutorFirstName} has started. Join now.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'lesson_remind',
+    recipients: { recipientIds: [input.studentId] },
+    title: `${input.tutorFirstName} is waiting for you`,
+    body,
+    relatedEntityType: 'live_class',
+    relatedEntityId: input.id,
+    push: { body, url: notificationPath('classroom', input.id) },
+  })
+}
+
 /** NTF-211: a student is on the waiting screen and the lesson has not started. Once per lesson. */
 export function notifyStudentWaiting(input: {
   id: string; schoolId: string; tutorId: string; studentFirstName: string; time: string

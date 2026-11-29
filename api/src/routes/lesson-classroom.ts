@@ -18,8 +18,8 @@ import {
   studentState,
   type ClassroomLesson,
 } from '../lib/lesson-classroom'
-import { sendConcern } from '../lib/lesson-concern'
-import { notifyLessonStarted, notifyStudentWaiting } from '../notifications/triggers'
+import { concernAdmins, sendConcern } from '../lib/lesson-concern'
+import { notifyLessonRemind, notifyLessonStarted, notifyStudentWaiting } from '../notifications/triggers'
 import { ensurePlugNmeetReady } from '../plugnmeet/classroom-lifecycle'
 import { getPlugNmeetClientConfig } from '../plugnmeet/provider'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
@@ -78,7 +78,7 @@ lessonClassroomRouter.get('/:id/state', staff, async (c) => {
     }
     const fresh = (await loadClassroomLesson(lesson.school_id, lesson.id)) as ClassroomLesson
     const mode = accountOf(c).role === 'admin' && lesson.tutor_id !== userOf(c).id ? await adminMode(lesson.id, userOf(c).id) : null
-    return c.json({ data: { ...(await staffState(fresh)), admin_mode: mode, viewer: lesson.tutor_id === userOf(c).id ? 'tutor' : 'admin' } })
+    return c.json({ data: { ...(await staffState(fresh)), admin_mode: mode, lesson_started_at: fresh.lesson_started_at, viewer: lesson.tutor_id === userOf(c).id ? 'tutor' : 'admin', concern_to_admins: (await concernAdmins(lesson.school_id, [userOf(c).id])).length > 0 } })
   } catch (error) {
     return failed(c, error, 'load the classroom')
   }
@@ -238,6 +238,28 @@ async function alertStudentsStarted(lesson: ClassroomLesson) {
   await notifyLessonStarted({ id: lesson.id, schoolId: lesson.school_id, studentIds: recipients, tutorFirstName: names.get(lesson.tutor_id) || 'Your tutor' })
 }
 
+// POST /lesson-classroom/:id/remind/:studentId: Remind a student who is not here yet (NTF-210).
+lessonClassroomRouter.post('/:id/remind/:studentId', staff, async (c) => {
+  const studentId = c.req.param('studentId') as string
+  if (!UUID_PATTERN.test(studentId)) return notFound(c)
+  try {
+    const found = await reach(c)
+    if ('error' in found) return found.error
+    const { lesson } = found
+    if (accountOf(c).role === 'admin' && lesson.tutor_id !== userOf(c).id && await adminMode(lesson.id, userOf(c).id) === 'watch') return watching(c)
+    if (!lesson.lesson_started_at || !['live', 'ready', 'starting'].includes(lesson.status)) return c.json({ error: 'Start the lesson first.', code: 'LESSON_NOT_RUNNING' }, 409)
+    if (!(await loadLessonStudentIds(lesson)).includes(studentId)) return c.json({ error: 'That person is not on this lesson.', code: 'LINK_PERSON_NOT_ON_LESSON' }, 400)
+    const { data: here, error } = await db.from('attendance_records').select('student_id').eq('live_class_id', lesson.id).eq('student_id', studentId).is('left_at', null).limit(1)
+    if (error) throw error
+    if ((here || []).length > 0) return c.json({ error: 'They are already in the lesson.', code: 'ALREADY_HERE' }, 409)
+    const names = await firstNames([lesson.tutor_id])
+    await notifyLessonRemind({ id: lesson.id, schoolId: lesson.school_id, studentId, tutorFirstName: names.get(lesson.tutor_id) || 'Your tutor' })
+    return c.json({ data: { reminded_at: new Date().toISOString() } })
+  } catch (error) {
+    return failed(c, error, 'send the reminder')
+  }
+})
+
 // POST /lesson-classroom/:id/end: End lesson. The room closing completes it (webhook or reconciler).
 lessonClassroomRouter.post('/:id/end', staff, async (c) => {
   try {
@@ -343,7 +365,7 @@ publicLessonLinksRouter.get('/:token', async (c) => {
     if ('response' in opened) return opened.response
     const { state, lesson } = opened
     const names = await firstNames([state.person_id as string, lesson.tutor_id])
-    const base = { recording: lesson.recording_decision === 'recorded', first_name: names.get(state.person_id as string) ?? null, tutor_first_name: names.get(lesson.tutor_id) ?? null, title: lesson.title, scheduled_at: lesson.scheduled_at, timezone: lesson.timezone }
+    const base = { recording: lesson.recording_decision === 'recorded', concern_to_admins: (await concernAdmins(lesson.school_id, [lesson.tutor_id])).length > 0, first_name: names.get(state.person_id as string) ?? null, tutor_first_name: names.get(lesson.tutor_id) ?? null, title: lesson.title, scheduled_at: lesson.scheduled_at, timezone: lesson.timezone }
     if (state.role !== 'student') return c.json({ data: { ...base, role: state.role, state: 'sign_in' } })
     return c.json({ data: { ...base, role: 'student', ...(await studentState(lesson)) } })
   } catch (error) {

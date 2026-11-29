@@ -14,6 +14,8 @@ export const notificationEmailEvents = {
   lesson_reminder: 'live_class_reminder',
   lesson_reminder_day: 'live_class_reminder',
   lesson_started: null,
+  // NTF-210: the tutor pressed Remind beside a student who is not here yet. Bell and push; the email is not built yet.
+  lesson_remind: null,
   student_waiting: null,
   lesson_not_started: null,
 } as const

@@ -14,6 +14,7 @@ describe('notification type contract', () => {
       lesson_reminder: 'live_class_reminder',
       lesson_reminder_day: 'live_class_reminder',
       lesson_started: null,
+      lesson_remind: null,
       student_waiting: null,
       lesson_not_started: null,
     })

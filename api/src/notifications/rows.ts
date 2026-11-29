@@ -208,6 +208,8 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   lesson_reminder_day: { push: 'student_push', email: 'lesson_reminders' },
   // NTF-209: students' Push; never emailed.
   lesson_started: { push: 'student_push', email: 'always' },
+  // NTF-210: a person sent it, so it always goes.
+  lesson_remind: { push: 'always', email: 'always' },
   // NTF-211 and NTF-212 go to the tutor and follow their CFG-N rows.
   student_waiting: { push: 'student_waiting', email: 'always' },
   lesson_not_started: { push: 'lesson_not_started', email: 'lesson_not_started' },

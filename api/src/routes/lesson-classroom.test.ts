@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   account: { id: 'account-1', membershipId: 'm-1', role: 'admin', membershipRole: 'admin', canTeach: false } as any,
   started: vi.fn(async () => ({ failures: [] })),
   waiting: vi.fn(async () => ({ failures: [] })),
+  remind: vi.fn(async () => ({ failures: [] })),
   config: vi.fn(async () => ({ token: 'room-token', server_url: 'https://mock.example' })),
   ready: vi.fn(async () => ({ state: 'ready' })),
   endRoom: vi.fn(async () => undefined),
@@ -37,6 +38,7 @@ vi.mock('../middleware/auth', () => ({
 vi.mock('../notifications/triggers', () => ({
   notifyLessonStarted: mocks.started,
   notifyStudentWaiting: mocks.waiting,
+  notifyLessonRemind: mocks.remind,
 }))
 vi.mock('../plugnmeet/classroom-lifecycle', () => ({ ensurePlugNmeetReady: mocks.ready }))
 vi.mock('../plugnmeet/provider', () => ({ getPlugNmeetClientConfig: mocks.config }))
@@ -331,5 +333,24 @@ describe('Report a concern (CR-13)', () => {
     expect((await staff(`/${LESSON}/concern`, { method: 'POST', body: { what_happened: ' ', send_to: 'support' } })).status).toBe(400)
     as('learner', '00000000-0000-4000-8000-000000000099')
     expect((await staff(`/${LESSON}/concern`, { method: 'POST', body: { ...text, send_to: 'support' } })).status).toBe(404)
+  })
+})
+
+describe('Remind (NTF-210)', () => {
+  const running = () => { Object.assign(mocks.db.tables.live_classes[0], { status: 'live', lesson_started_at: new Date().toISOString() }) }
+  it('reminds a student who is not here yet', async () => {
+    as('tutor', TUTOR)
+    running()
+    const { status } = await staff(`/${LESSON}/remind/${CASEY}`, { method: 'POST' })
+    expect(status).toBe(200)
+    expect(mocks.remind).toHaveBeenCalledWith(expect.objectContaining({ studentId: CASEY, tutorFirstName: 'Michael' }))
+  })
+  it('does not remind a student who is already in, or before the lesson has started', async () => {
+    as('tutor', TUTOR)
+    expect((await staff(`/${LESSON}/remind/${CASEY}`, { method: 'POST' })).status).toBe(409)
+    running()
+    mocks.db.tables.attendance_records.push({ live_class_id: LESSON, student_id: CASEY, joined_at: new Date().toISOString(), left_at: null })
+    expect((await staff(`/${LESSON}/remind/${CASEY}`, { method: 'POST' })).body.code).toBe('ALREADY_HERE')
+    expect(mocks.remind).not.toHaveBeenCalled()
   })
 })
