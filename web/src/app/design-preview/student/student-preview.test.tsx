@@ -22,6 +22,8 @@ describe('student design preview', () => {
     ['sa-03-home-error', "We couldn't load Home."],
     ['sa-03-home-lessons', 'Factorising'],
     ['sa-03-home-lessons-error', "We couldn't load your next lesson."],
+    ['sa-03-home-second-account', 'Ada will add your next one.'],
+    ['sa-04-saved-zone', /10:00/],
     ['sa-04-upcoming', 'Tomorrow'],
     ['sa-04-past', "Didn't go ahead"],
     ['sa-04-empty', 'No lessons yet.'],
