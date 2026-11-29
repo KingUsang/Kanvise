@@ -17,7 +17,7 @@ const NOW = new Date('2026-12-02T13:00:00Z')
 const noop = () => undefined
 const resolved = () => Promise.resolve()
 
-const PROFILE = { id: 'casey', kanvise_user_id: 'KV-1', first_name: 'Casey', last_name: 'Davis', email: 'casey.davis@example.com', bio: null, timezone: 'Africa/Lagos', profile_photo_url: null }
+const PROFILE = { id: 'casey', kanvise_user_id: 'KV-1', first_name: 'Casey', last_name: 'Davis', email: 'casey.davis@example.com', phone: '+2348012345678', bio: null, timezone: 'Africa/Lagos', profile_photo_url: null }
 
 const NOTIFICATIONS: StudentNotification[] = [
   { id: 'n1', type: 'class_cancelled', title: 'Your lesson on Mon was cancelled.', body: 'Physics with Michael', is_read: false, created_at: '2026-12-02T12:40:00Z' },

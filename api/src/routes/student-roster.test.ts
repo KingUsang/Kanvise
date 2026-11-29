@@ -355,42 +355,168 @@ describe('student roster API', () => {
       expect(mocks.email).toHaveBeenCalledWith(expect.objectContaining({ to: 'alex@example.com' }))
     })
 
-    it("leaves a joined student's email alone", async () => {
-      const { status, body } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: { email: 'new@example.com' } })
-      expect(status).toBe(409)
-      expect(body.code).toBe('EMAIL_LOCKED')
-      expect(wrote('user_profiles', 'update')).toHaveLength(0)
-    })
+    describe('a joined student keeps their own details (STU-07)', () => {
+      const LOCKED_MESSAGE = "Casey keeps these details up to date on their own Me page, so they can't be changed here."
+      const OTHER_HOME = '10000000-0000-4000-8000-0000000000ab'
+      // Casey is joined here. In the second fixture Casey also belongs to a second
+      // account. Nothing else differs, so any difference in the answer would be a leak.
+      const fixtures = [
+        ['no other account', []],
+        ['another account', [{ id: 'm-b', person_id: STUDENT_A, school_id: 'account-2', role: 'learner', status: 'active' }]],
+      ] as const
 
-    it('lets an admin change a joined student name, phone and goal', async () => {
-      const { status } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: { first_name: 'Kay', phone: '+442071234567', goal: 'Ready for the end-of-term test' } })
-      expect(status).toBe(200)
-      expect(wrote('user_profiles', 'update')[0].args[0]).toMatchObject({ first_name: 'Kay', phone: '+442071234567', email: 'casey@example.com' })
-      expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ goal: 'Ready for the end-of-term test' })
-    })
-
-    it("never writes the shared profile of a student whose home is another account, answers like any edit, and saves the goal", async () => {
-      const OTHER = '00000000-0000-4000-8000-0000000000ab'
-      const base = mocks.rows.user_profiles
-      mocks.rows.user_profiles = (c) => {
-        const rows = base(c) as any[]
-        const ids = c.find((call) => call.method === 'in' && call.args[0] === 'id')?.args[1] as string[] | undefined
-        return ids && ids.includes(OTHER) ? [person(OTHER, { school_id: 'account-2' })] : rows
+      function useFixture(elsewhere: readonly Record<string, unknown>[]) {
+        mocks.rows.account_memberships = (c) => {
+          const school = c.find((call) => call.method === 'eq' && call.args[0] === 'school_id')?.args[1]
+          const all = [{ id: 'm-a', person_id: STUDENT_A, school_id: 'account-1', role: 'learner', status: 'active' }, ...elsewhere]
+          return school ? all.filter((row) => row.school_id === school) : all
+        }
       }
-      mocks.rows.account_memberships = () => [{ id: 'm-x', person_id: OTHER, school_id: 'account-1', role: 'learner', status: 'active' }]
-      // The edit answers like any other successful edit and writes nothing to the shared profile.
-      const ignored = await request(`/${OTHER}`, { method: 'PATCH', body: { phone: '+442071234567' } })
-      expect(ignored.status).toBe(200)
-      expect(JSON.stringify(ignored.body)).not.toMatch(/another account|belongs to|NOT_YOURS/i)
-      expect(wrote('user_profiles', 'update')).toHaveLength(0)
-      const goal = await request(`/${OTHER}`, { method: 'PATCH', body: { goal: 'Pass maths' } })
-      expect(goal.status).toBe(200)
-      expect(wrote('user_profiles', 'update')).toHaveLength(0)
-      expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ goal: 'Pass maths' })
+      function expectNothingSaved() {
+        expect(wrote('user_profiles', 'update')).toHaveLength(0)
+        expect(wrote('student_details', 'upsert')).toHaveLength(0)
+        expect(wrote('account_invitations', 'update')).toHaveLength(0)
+        expect(mocks.rpc).not.toHaveBeenCalled()
+        expect(mocks.invitation).not.toHaveBeenCalled()
+        expect(mocks.email).not.toHaveBeenCalled()
+      }
+
+      it.each([
+        ['first name', { first_name: 'Kay' }],
+        ['last name', { last_name: 'Jones' }],
+        ['email', { email: 'new@example.com' }],
+        ['email cleared', { email: '' }],
+        ['phone', { phone: '+442071234567' }],
+        ['timezone', { timezone: 'Africa/Lagos' }],
+      ])('refuses a change to the %s, saves nothing and answers the same with or without another account', async (_label, change) => {
+        const answers = []
+        for (const [, elsewhere] of fixtures) {
+          mocks.recorded = []
+          vi.clearAllMocks()
+          useFixture(elsewhere)
+          answers.push(await request(`/${STUDENT_A}`, { method: 'PATCH', body: change }))
+          expectNothingSaved()
+        }
+        expect(answers[0]).toEqual(answers[1])
+        expect(answers[0].status).toBe(409)
+        expect(answers[0].body).toEqual({ error: LOCKED_MESSAGE, code: 'STUDENT_DETAILS_LOCKED' })
+      })
+
+      it('refuses the whole request, goal included, when a locked field changes', async () => {
+        const { status, body } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: { phone: '+442071234567', goal: 'Ready for the end-of-term test' } })
+        expect(status).toBe(409)
+        expect(body.code).toBe('STUDENT_DETAILS_LOCKED')
+        expectNothingSaved()
+      })
+
+      it('decides before any validation, so a bad value gets the same answer as a good one', async () => {
+        for (const change of [{ phone: 'not a number' }, { email: 'nonsense' }, { timezone: 'Mars/Base' }, { first_name: '', last_name: '' }, { email: 'dana@example.com' }]) {
+          mocks.recorded = []
+          const { status, body } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: change })
+          expect(status).toBe(409)
+          expect(body).toEqual({ error: LOCKED_MESSAGE, code: 'STUDENT_DETAILS_LOCKED' })
+          expectNothingSaved()
+        }
+      })
+
+      it('names a student with no first name as "This student"', async () => {
+        const rows = mocks.rows.user_profiles
+        mocks.rows.user_profiles = (c) => (rows(c) as any[]).map((row) => (row.id === STUDENT_A ? { ...row, first_name: '' } : row))
+        const { status, body } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: { last_name: 'Jones' } })
+        expect(status).toBe(409)
+        expect(body.error).toBe("This student keeps these details up to date on their own Me page, so they can't be changed here.")
+      })
+
+      it('accepts the stored values sent back unchanged, writes nothing to the profile and still saves the goal', async () => {
+        const rows = mocks.rows.user_profiles
+        mocks.rows.user_profiles = (c) => (rows(c) as any[]).map((row) => (row.id === STUDENT_A ? { ...row, phone: '+44 20 7123 4567', timezone: 'Europe/London' } : row))
+        const answers = []
+        for (const [, elsewhere] of fixtures) {
+          mocks.recorded = []
+          useFixture(elsewhere)
+          // The dialog resends what it was given, with the case and spacing the person may have typed.
+          answers.push(await request(`/${STUDENT_A}`, {
+            method: 'PATCH',
+            body: { first_name: 'Casey', last_name: 'Davis', email: 'Casey@Example.com ', phone: '+442071234567', timezone: 'Europe/London', goal: 'Pass the test' },
+          }))
+          expect(wrote('user_profiles', 'update')).toHaveLength(0)
+          expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ student_id: STUDENT_A, goal: 'Pass the test' })
+        }
+        expect(answers[0]).toEqual(answers[1])
+        expect(answers[0].status).toBe(200)
+        expect(answers[0].body.invited).toBe(false)
+      })
+
+      it('saves a goal-only request for a joined student, the same with or without another account', async () => {
+        const answers = []
+        for (const [, elsewhere] of fixtures) {
+          mocks.recorded = []
+          useFixture(elsewhere)
+          answers.push(await request(`/${STUDENT_A}`, { method: 'PATCH', body: { goal: 'Ready for the end-of-term test' } }))
+          expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ school_id: 'account-1', student_id: STUDENT_A, goal: 'Ready for the end-of-term test' })
+          expect(wrote('user_profiles', 'update')).toHaveLength(0)
+        }
+        expect(answers[0]).toEqual(answers[1])
+        expect(answers[0].status).toBe(200)
+      })
+
+      it('locks a joined student whose profile has another account as home, with the same answer', async () => {
+        const rows = mocks.rows.user_profiles
+        mocks.rows.user_profiles = (c) => {
+          const ids = c.find((call) => call.method === 'in' && call.args[0] === 'id')?.args[1] as string[] | undefined
+          return ids && ids.includes(OTHER_HOME) ? [person(OTHER_HOME, { school_id: 'account-2' })] : rows(c)
+        }
+        mocks.rows.account_memberships = () => [{ id: 'm-x', person_id: OTHER_HOME, school_id: 'account-1', role: 'learner', status: 'active' }]
+        const { status, body } = await request(`/${OTHER_HOME}`, { method: 'PATCH', body: { phone: '+442071234567' } })
+        expect(status).toBe(409)
+        expect(body).toEqual({ error: LOCKED_MESSAGE, code: 'STUDENT_DETAILS_LOCKED' })
+        expectNothingSaved()
+      })
+
+      it('does not mention any other account in the answer', async () => {
+        useFixture(fixtures[1][1])
+        const { body } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: { first_name: 'Kay' } })
+        expect(JSON.stringify(body)).not.toMatch(/another account|other account|elsewhere|belongs to|NOT_YOURS/i)
+      })
+    })
+
+    describe('a student who has not joined can still be edited', () => {
+      it("never writes the profile of an unjoined student whose home is another account, answers like any edit, and saves the goal (known limit)", async () => {
+        const OTHER = '10000000-0000-4000-8000-0000000000ac'
+        const base = mocks.rows.user_profiles
+        mocks.rows.user_profiles = (c) => {
+          const rows = base(c) as any[]
+          const ids = c.find((call) => call.method === 'in' && call.args[0] === 'id')?.args[1] as string[] | undefined
+          return ids && ids.includes(OTHER) ? [person(OTHER, { school_id: 'account-2', onboarding_status: 'invited' })] : rows
+        }
+        mocks.rows.account_memberships = () => [{ id: 'm-x', person_id: OTHER, school_id: 'account-1', role: 'learner', status: 'active' }]
+        // The edit answers like any other successful edit and writes nothing to the profile.
+        const ignored = await request(`/${OTHER}`, { method: 'PATCH', body: { phone: '+442071234567' } })
+        expect(ignored.status).toBe(200)
+        expect(JSON.stringify(ignored.body)).not.toMatch(/another account|belongs to|NOT_YOURS/i)
+        expect(wrote('user_profiles', 'update')).toHaveLength(0)
+        const goal = await request(`/${OTHER}`, { method: 'PATCH', body: { goal: 'Pass maths' } })
+        expect(goal.status).toBe(200)
+        expect(wrote('user_profiles', 'update')).toHaveLength(0)
+        expect(wrote('student_details', 'upsert')[0].args[0]).toMatchObject({ goal: 'Pass maths' })
+      })
+
+      it('changes the name, phone and timezone of an invited student this account owns', async () => {
+        const { status, body } = await request(`/${STUDENT_C}`, { method: 'PATCH', body: { first_name: 'Dani', phone: '+442071234567', timezone: 'Europe/London' } })
+        expect(status).toBe(200)
+        expect(body.invited).toBe(false)
+        expect(wrote('user_profiles', 'update')[0].args[0]).toMatchObject({ first_name: 'Dani', last_name: 'Lee', phone: '+442071234567', timezone: 'Europe/London', email: 'dana@example.com' })
+      })
+
+      it('changes the name of a student with no email', async () => {
+        const { status } = await request(`/${STUDENT_B}`, { method: 'PATCH', body: { last_name: 'Okoye' } })
+        expect(status).toBe(200)
+        expect(wrote('user_profiles', 'update')[0].args[0]).toMatchObject({ first_name: 'Alex', last_name: 'Okoye' })
+      })
     })
 
     it('rejects a rename that matches another student', async () => {
-      const { status } = await request(`/${STUDENT_A}`, { method: 'PATCH', body: { first_name: 'Dana', last_name: 'Lee' } })
+      const { status } = await request(`/${STUDENT_B}`, { method: 'PATCH', body: { first_name: 'Dana', last_name: 'Lee' } })
       // Dana Lee has an email, so only an email match is a duplicate.
       expect(status).toBe(200)
       const clash = await request(`/${STUDENT_B}`, { method: 'PATCH', body: { first_name: 'Alex', last_name: 'Okoro', email: 'dana@example.com' } })

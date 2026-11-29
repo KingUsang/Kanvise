@@ -26,7 +26,7 @@ function updateQuery(result: any, eqSpy: ReturnType<typeof vi.fn>) {
   const value: any = {
     update: (payload: unknown) => { value.payload = payload; return value },
     eq: (...args: unknown[]) => { eqSpy(...args); return value },
-    select: () => value,
+    select: (columns?: string) => { value.selected = columns; return value },
     maybeSingle: async () => result,
   }
   return value
@@ -71,6 +71,62 @@ describe('student settings security', () => {
     expect(eqSpy).toHaveBeenCalledWith('id', 'student-1')
     expect(eqSpy).not.toHaveBeenCalledWith('school_id', 'school-1')
     expect(eqSpy).not.toHaveBeenCalledWith('role', 'student')
+  })
+
+  it('saves the phone number the student types, cleaned the way the roster cleans it, and returns it', async () => {
+    const eqSpy = vi.fn()
+    const builder = updateQuery({ data: {
+      id: 'student-1', kanvise_user_id: 'KV-1', first_name: 'Ada', last_name: 'Okafor',
+      email: 'ada@example.test', phone: '+2348012345678', bio: null, timezone: null, profile_photo_key: null,
+    }, error: null }, eqSpy)
+    mocks.from.mockReturnValue(builder)
+
+    const response = await studentSettingsRouter.request('/students/me/settings', {
+      method: 'PATCH', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone: '+234 801 234 5678' }),
+    })
+
+    expect(response.status).toBe(200)
+    expect(builder.payload).toEqual({ phone: '+2348012345678' })
+    expect(builder.selected).toContain('phone')
+    expect(eqSpy).toHaveBeenCalledWith('id', 'student-1')
+    await expect(response.json()).resolves.toMatchObject({ data: { phone: '+2348012345678' } })
+  })
+
+  it('clears the phone number when the student empties the field', async () => {
+    const builder = updateQuery({ data: { id: 'student-1', first_name: 'Ada', phone: null, profile_photo_key: null }, error: null }, vi.fn())
+    mocks.from.mockReturnValue(builder)
+    const response = await studentSettingsRouter.request('/students/me/settings', {
+      method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: '  ' }),
+    })
+    expect(response.status).toBe(200)
+    expect(builder.payload).toEqual({ phone: null })
+  })
+
+  it('refuses a phone number without a country code before writing', async () => {
+    const response = await studentSettingsRouter.request('/students/me/settings', {
+      method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: '08012345678' }),
+    })
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({ code: 'VALIDATION_ERROR', details: ["That phone number doesn't look right. Include the country code."] })
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+
+  it('returns the phone number with the settings', async () => {
+    const profile = { id: 'student-1', kanvise_user_id: 'KV-1', first_name: 'Ada', last_name: 'Okafor', email: 'ada@example.test', phone: '+2348012345678', bio: null, timezone: null, profile_photo_key: null }
+    const selected: string[] = []
+    mocks.from.mockImplementation((table: string) => {
+      const value: any = {
+        select: (columns: string) => { if (table === 'user_profiles') selected.push(columns); return value },
+        eq: () => value,
+        maybeSingle: async () => ({ data: table === 'user_profiles' ? profile : { id: 'school-1', name: 'Chen Tutoring' }, error: null }),
+      }
+      return value
+    })
+    const response = await studentSettingsRouter.request('/students/me/settings')
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toMatchObject({ data: { profile: { phone: '+2348012345678' } } })
+    expect(selected[0]).toContain('phone')
   })
 
   it('rejects a malformed GET programme UUID before querying', async () => {

@@ -33,9 +33,12 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
 
   const first = student.first_name || 'them'
   const joined = student.status === 'joined'
+  // Same note for every joined student: it never says whether they use Kanvise elsewhere.
+  const lockedName = student.first_name || 'This student'
   const adding = !student.email && values.email.trim() !== '' && !errors.email
 
   async function save() {
+    if (joined) return
     const found = validateStudentForm(values)
     setErrors(found)
     setFailure(null)
@@ -44,7 +47,7 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
     try {
       const result = await updateStudent(student.id, {
         first_name: values.first_name, last_name: values.last_name, phone: phoneToSend(values.phone), timezone: values.timezone,
-        ...(joined ? {} : { email: values.email.trim() }),
+        email: values.email.trim(),
       })
       onSaved(result.data, result.invited)
       onClose()
@@ -62,20 +65,24 @@ export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved 
       onClose={onClose}
       busy={pending}
       title="Edit student"
-      subtitle="Update this student's details."
-      footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button variant="primary" pending={pending} onClick={() => void save()}>Save changes</Button></>}
+      subtitle={joined ? "This student's details." : "Update this student's details."}
+      footer={joined
+        ? <Button variant="primary" onClick={onClose}>Close</Button>
+        : <><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button variant="primary" pending={pending} onClick={() => void save()}>Save changes</Button></>}
     >
       <form onSubmit={(event) => { event.preventDefault(); void save() }} noValidate className="space-y-4">
         {failure ? <Alert>{failure}</Alert> : null}
+        {joined ? <p className="rounded-lg bg-dashboard-surface-subtle px-3 py-2 text-sm text-dashboard-muted">{lockedName} keeps these details up to date on their own Me page, so you can&apos;t change them here.</p> : null}
         <StudentFields
           values={values}
           errors={errors}
           onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
-          emailAutoFocus={focusEmail}
-          emailLocked={joined ? `${first} signs in with this email. They can change it in their own settings.` : student.email ? `To use a different email, remove ${first} and add them again.` : undefined}
+          emailAutoFocus={focusEmail && !joined}
+          readOnly={joined}
+          emailLocked={joined ? `${lockedName} signs in with this email. They can change it in their own settings.` : student.email ? `To use a different email, remove ${first} and add them again.` : undefined}
         />
         {adding ? <p className="text-sm text-dashboard-muted">We&apos;ll email {first} an invite to set a password and sign in. Lesson emails reach them once they accept.</p> : null}
-        <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Save changes</button>
+        {joined ? null : <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Save changes</button>}
       </form>
     </ModalDialog>
   )

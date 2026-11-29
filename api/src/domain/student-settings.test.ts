@@ -15,4 +15,17 @@ describe('student profile updates', () => {
     expect(validateStudentProfileUpdate({ timezone: '' }).updates).toEqual({ timezone: null })
     expect(validateStudentProfileUpdate({ timezone: 'Mars/Base' }).errors).toHaveLength(1)
   })
+  it('accepts a phone number with a country code, dropping spaces, dashes and brackets', () => {
+    expect(validateStudentProfileUpdate({ phone: '+234 (801) 234-5678' })).toEqual({ errors: [], updates: { phone: '+2348012345678' } })
+  })
+  it('clears the phone number when it is empty', () => {
+    expect(validateStudentProfileUpdate({ phone: '' }).updates).toEqual({ phone: null })
+    expect(validateStudentProfileUpdate({ phone: '   ' }).updates).toEqual({ phone: null })
+  })
+  it('rejects a phone number the roster would reject, with the roster wording', () => {
+    const message = "That phone number doesn't look right. Include the country code."
+    for (const phone of ['08012345678', '+12', 'call me', '+0123456789', '+1234567890123456', 42, null]) {
+      expect(validateStudentProfileUpdate({ phone })).toEqual({ errors: [message], updates: {} })
+    }
+  })
 })

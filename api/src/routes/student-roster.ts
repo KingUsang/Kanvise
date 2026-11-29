@@ -787,7 +787,26 @@ const editBodySchema = z.object({
 })
 
 // PATCH /student-roster/:id: Edit student (STU-07) and the goal (STU-05).
-// A signed-in student's email is theirs to change, so it is left alone.
+// A student who has joined keeps their name, email, phone and timezone on
+// their own Me page. Their profile is shared by every account they belong to,
+// so no account edits it, and the answer never depends on whether the person
+// has other accounts.
+function detailsLockedResponse(c: any, person: Person) {
+  return c.json({
+    error: `${person.first_name || 'This student'} keeps these details up to date on their own Me page, so they can't be changed here.`,
+    code: 'STUDENT_DETAILS_LOCKED',
+  }, 409)
+}
+
+function lockedDetailsChange(person: Person, input: StudentInput) {
+  // The stored values go through the same cleaning as the typed ones, so a
+  // value the dialog sends back unchanged is never read as a change.
+  const stored = normaliseStudentInput({
+    first_name: person.first_name, last_name: person.last_name, email: person.email, phone: person.phone, timezone: person.timezone,
+  })
+  return (['first_name', 'last_name', 'email', 'phone', 'timezone'] as const).some((key) => input[key] !== stored[key])
+}
+
 studentRosterRouter.patch('/:id', adminOnly, async (c) => {
   const parsed = editBodySchema.safeParse(await c.req.json().catch(() => null))
   if (!parsed.success) return c.json({ error: 'Check the student details', code: 'VALIDATION_ERROR' }, 400)
@@ -798,21 +817,23 @@ studentRosterRouter.patch('/:id', adminOnly, async (c) => {
     const body = parsed.data as Record<string, unknown>
     const touchesProfile = ['first_name', 'last_name', 'email', 'phone', 'timezone'].some((key) => key in body)
     const account = c.get('account') as AccountContext
+    const joined = person.onboarding_status === 'active' && !person.waiting
     let invited = false
-    if (touchesProfile) {
-      const input = normaliseStudentInput({
-        first_name: 'first_name' in body ? body.first_name : person.first_name,
-        last_name: 'last_name' in body ? body.last_name : person.last_name,
-        email: 'email' in body ? body.email : person.email,
-        phone: 'phone' in body ? body.phone : person.phone,
-        timezone: 'timezone' in body ? body.timezone : person.timezone,
-      })
+    const input = normaliseStudentInput({
+      first_name: 'first_name' in body ? body.first_name : person.first_name,
+      last_name: 'last_name' in body ? body.last_name : person.last_name,
+      email: 'email' in body ? body.email : person.email,
+      phone: 'phone' in body ? body.phone : person.phone,
+      timezone: 'timezone' in body ? body.timezone : person.timezone,
+    })
+    // First, before any validation or duplicate check, so the answer depends on
+    // nothing but the student having joined. The whole request is refused.
+    if (joined && touchesProfile && lockedDetailsChange(person, input)) return detailsLockedResponse(c, person)
+    // A joined student's profile is never written from here, even with equal values.
+    if (touchesProfile && !joined) {
       const problems = studentProblems(input)
       if (problems.length) return c.json({ error: problems[0].message, code: 'VALIDATION_ERROR', problems }, 400)
       const emailChanged = (input.email || null) !== (person.email?.toLowerCase() || null)
-      if (emailChanged && person.onboarding_status === 'active') {
-        return c.json({ error: `${person.first_name || 'This student'} signs in with this email and changes it in their own settings.`, code: 'EMAIL_LOCKED' }, 409)
-      }
       // The same answer for every student who has an address and has not joined
       // yet, so the reply never depends on who the person is elsewhere.
       if (emailChanged && person.email) {
@@ -846,8 +867,9 @@ studentRosterRouter.patch('/:id', adminOnly, async (c) => {
           }
         }
       }
-      // A student whose profile belongs to another account is never written
-      // here: the shared row is theirs. The reply is the same as for any edit.
+      // A student who has not joined and whose profile belongs to another
+      // account is never written here: the shared row is not this account's.
+      // The reply is the same as for any edit. Known limit, see pr-summary.md.
     }
     if ('goal' in body) await saveDetails(account.id, person.id, { goal: parsed.data.goal || null })
     // A waiting person's profile is never read for this account's pages.

@@ -26,7 +26,7 @@ vi.mock('@/lib/student-app-api', async (importOriginal) => ({
 
 import { StudentMe } from './student-me'
 
-const profile = { id: 'p1', kanvise_user_id: 'KV-1', first_name: 'Casey', last_name: 'Davis', email: 'casey@example.com', bio: null, timezone: 'Africa/Lagos', profile_photo_url: null }
+const profile = { id: 'p1', kanvise_user_id: 'KV-1', first_name: 'Casey', last_name: 'Davis', email: 'casey@example.com', phone: '+2348012345678', bio: null, timezone: 'Africa/Lagos', profile_photo_url: null }
 
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -69,9 +69,47 @@ describe('StudentMe (SA-10)', () => {
     fireEvent.change(screen.getByLabelText('Search timezone by city'), { target: { value: 'London' } })
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'Europe/London' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledWith({ first_name: 'Cas', last_name: 'Davis', timezone: 'Europe/London' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledWith({ first_name: 'Cas', last_name: 'Davis', phone: '+2348012345678', timezone: 'Europe/London' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled())
     expect(screen.getByLabelText('First name')).toHaveValue('Cas')
+  })
+
+  it('shows the phone number with a hint and saves a changed one, cleared of spaces by the server', async () => {
+    mount()
+    const phone = await screen.findByLabelText('Phone (optional)')
+    expect(phone).toHaveValue('+2348012345678')
+    expect(phone).toHaveAttribute('type', 'tel')
+    expect(screen.getByText('Your tutor can use it to message you on WhatsApp.')).toBeInTheDocument()
+    fireEvent.change(phone, { target: { value: '+44 20 7123 4567' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledWith({ first_name: 'Casey', last_name: 'Davis', phone: '+44 20 7123 4567', timezone: 'Africa/Lagos' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled())
+  })
+
+  it('clears the phone number when the field is emptied', async () => {
+    mount()
+    fireEvent.change(await screen.findByLabelText('Phone (optional)'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.saveProfile).toHaveBeenCalledWith({ first_name: 'Casey', last_name: 'Davis', phone: '', timezone: 'Africa/Lagos' }))
+    await waitFor(() => expect(screen.getByLabelText('Phone (optional)')).toHaveValue(''))
+  })
+
+  it('shows a student with no phone an empty field and lets them add one', async () => {
+    api.settings.mockResolvedValue({ profile: { ...profile, phone: null }, school: null })
+    mount()
+    const phone = await screen.findByLabelText('Phone (optional)')
+    expect(phone).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
+    fireEvent.change(phone, { target: { value: '+2348099999999' } })
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  })
+
+  it('refuses a phone number without a country code before saving', async () => {
+    mount()
+    fireEvent.change(await screen.findByLabelText('Phone (optional)'), { target: { value: '08012345678' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText("That phone number doesn't look right. Include the country code.")).toBeInTheDocument()
+    expect(api.saveProfile).not.toHaveBeenCalled()
   })
 
   it('asks for both names before saving', async () => {
