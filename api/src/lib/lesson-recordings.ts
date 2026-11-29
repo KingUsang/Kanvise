@@ -38,6 +38,15 @@ export async function loadRecordings(lessonIds: string[]): Promise<RecordingRow[
   return (data || []) as RecordingRow[]
 }
 
+/** Every recording row of the given lessons, deleted ones included, so Recordings can say what happened (17 REC-01). */
+export async function loadRecordingsIncludingDeleted(lessonIds: string[]): Promise<Array<RecordingRow & { deleted_by: string | null; deleted_reason: string | null }>> {
+  if (lessonIds.length === 0) return []
+  const { data, error } = await db.from('live_class_recordings').select(`${RECORDING_COLUMNS}, deleted_by, deleted_reason`)
+    .in('live_class_id', lessonIds).order('created_at', { ascending: false }).limit(1000)
+  if (error) throw error
+  return (data || []) as Array<RecordingRow & { deleted_by: string | null; deleted_reason: string | null }>
+}
+
 export async function loadRecording(recordingId: string): Promise<(RecordingRow & { school_id: string | null }) | null> {
   const { data, error } = await db.from('live_class_recordings').select(`${RECORDING_COLUMNS}, live_classes!inner(school_id)`).eq('id', recordingId).maybeSingle()
   if (error) throw error

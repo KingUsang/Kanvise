@@ -1370,14 +1370,14 @@ isOneToOne: false
                 },
                 "lesson_join_links": {
                   Row: {
-                    "active_connection_id": string | null,"active_connection_seen_at": string | null,"created_at": string,"created_by": string | null,"id": string,"last_opened_at": string | null,"lesson_id": string,"open_count": number,"other_device_opened_at": string | null,"person_id": string,"revoked_at": string | null,"role": string,"school_id": string,"token_hash": string
+                    "active_connection_id": string | null,"active_connection_seen_at": string | null,"created_at": string,"created_by": string | null,"id": string,"last_opened_at": string | null,"lesson_id": string,"open_count": number,"other_device_opened_at": string | null,"person_id": string,"revoked_at": string | null,"role": string,"school_id": string,"shared_at": string | null,"token_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active_connection_id"?: string | null,"active_connection_seen_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_opened_at"?: string | null,"lesson_id": string,"open_count"?: number,"other_device_opened_at"?: string | null,"person_id": string,"revoked_at"?: string | null,"role": string,"school_id": string,"token_hash": string
+                    "active_connection_id"?: string | null,"active_connection_seen_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_opened_at"?: string | null,"lesson_id": string,"open_count"?: number,"other_device_opened_at"?: string | null,"person_id": string,"revoked_at"?: string | null,"role": string,"school_id": string,"shared_at"?: string | null,"token_hash": string
                   }
                   Update: {
-                    "active_connection_id"?: string | null,"active_connection_seen_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_opened_at"?: string | null,"lesson_id"?: string,"open_count"?: number,"other_device_opened_at"?: string | null,"person_id"?: string,"revoked_at"?: string | null,"role"?: string,"school_id"?: string,"token_hash"?: string
+                    "active_connection_id"?: string | null,"active_connection_seen_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_opened_at"?: string | null,"lesson_id"?: string,"open_count"?: number,"other_device_opened_at"?: string | null,"person_id"?: string,"revoked_at"?: string | null,"role"?: string,"school_id"?: string,"shared_at"?: string | null,"token_hash"?: string
                   }
                   Relationships: []
                 },

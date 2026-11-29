@@ -10,6 +10,7 @@ import {
   adminsInRoom,
   classroomFailure,
   decideRecording,
+  CLASSROOM_LESSON_COLUMNS,
   firstNames,
   lessonAttendance,
   loadClassroomLesson,
@@ -127,10 +128,12 @@ lessonClassroomRouter.get('/:id/links', staff, async (c) => {
       })
     }
     // A link opened on a second device shows the tutor a notice until they press Get a new link (05 LP-05, 07 CR-05).
-    const { data: opened, error: openedError } = await db.from('lesson_join_links').select('person_id, other_device_opened_at').eq('lesson_id', lesson.id).eq('role', 'student').is('revoked_at', null)
+    const { data: opened, error: openedError } = await db.from('lesson_join_links').select('person_id, other_device_opened_at, shared_at').eq('lesson_id', lesson.id).eq('role', 'student').is('revoked_at', null)
     if (openedError) throw openedError
-    const elsewhere = new Map<string, string | null>(((opened || []) as Array<{ person_id: string; other_device_opened_at: string | null }>).map((row) => [row.person_id, row.other_device_opened_at]))
-    return c.json({ data: { items: items.map((item) => ({ ...item, other_device_opened_at: elsewhere.get(item.student_id) ?? null })) } })
+    const rows = (opened || []) as Array<{ person_id: string; other_device_opened_at: string | null; shared_at: string | null }>
+    const elsewhere = new Map(rows.map((row) => [row.person_id, row.other_device_opened_at]))
+    const shared = new Map(rows.map((row) => [row.person_id, row.shared_at]))
+    return c.json({ data: { items: items.map((item) => ({ ...item, other_device_opened_at: elsewhere.get(item.student_id) ?? null, shared_at: shared.get(item.student_id) ?? null })) } })
   } catch (error) {
     return answer(c, error, 'load the links')
   }
@@ -147,6 +150,49 @@ lessonClassroomRouter.post('/:id/links/:studentId/new', staff, async (c) => {
     return c.json({ data: { student_id: studentId, url: link.url } })
   } catch (error) {
     return answer(c, error, 'make a new link')
+  }
+})
+
+// POST /lesson-classroom/:id/links/:studentId/shared: Copy, WhatsApp or Email was pressed on this link (03 DB-05 Links to send).
+lessonClassroomRouter.post('/:id/links/:studentId/shared', staff, async (c) => {
+  const studentId = c.req.param('studentId') as string
+  if (!UUID_PATTERN.test(studentId)) return notFound(c)
+  try {
+    const found = await reach(c)
+    if ('error' in found) return found.error
+    const { error } = await db.from('lesson_join_links').update({ shared_at: new Date().toISOString() })
+      .eq('school_id', found.lesson.school_id).eq('lesson_id', found.lesson.id).eq('person_id', studentId).eq('role', 'student').is('revoked_at', null)
+    if (error) throw error
+    return c.json({ data: { student_id: studentId, shared: true } })
+  } catch (error) {
+    return answer(c, error, 'save that')
+  }
+})
+
+// GET /lesson-classroom/live: the lessons running now with who has joined each (03 DB-09). Admins only.
+lessonClassroomRouter.get('/live', requireMembershipRole('admin'), async (c) => {
+  try {
+    const account = accountOf(c)
+    const { data, error } = await db.from('live_classes').select(`${CLASSROOM_LESSON_COLUMNS}, courses!live_classes_course_id_fkey(name)`)
+      .eq('school_id', account.id).in('status', ['live', 'ending']).order('lesson_started_at', { ascending: true, nullsFirst: false }).limit(50)
+    if (error) throw error
+    const lessons = (data || []) as Array<ClassroomLesson & { courses: { name: string } | null }>
+    const tutorNames = await firstNames([...new Set(lessons.map((lesson) => lesson.tutor_id))])
+    const items = []
+    for (const lesson of lessons) {
+      const attendance = await lessonAttendance(lesson)
+      items.push({
+        lesson_id: lesson.id, title: lesson.title, course_id: lesson.course_id, course_name: lesson.courses?.name ?? null,
+        tutor_name: tutorNames.get(lesson.tutor_id) ?? null, scheduled_at: lesson.scheduled_at, timezone: lesson.timezone,
+        started_at: lesson.lesson_started_at ?? lesson.started_at,
+        people: attendance.rows.filter((row) => row.role !== 'admin_watch' && row.role !== 'admin_lead').map((row) => ({
+          name: row.name, role: row.role, deleted: row.deleted, joined: row.first_joined_at !== null,
+        })),
+      })
+    }
+    return c.json({ data: { items, updated_at: new Date().toISOString() } })
+  } catch (error) {
+    return failed(c, error, 'load live lessons')
   }
 })
 

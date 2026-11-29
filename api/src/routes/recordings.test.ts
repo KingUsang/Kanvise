@@ -95,7 +95,8 @@ describe('Play and delete', () => {
   it("another tutor cannot reach it", async () => {
     as('tutor', TUTOR_2)
     expect((await call(`/${R1}/play`)).status).toBe(404)
-    expect((await call(`/${R1}`, 'DELETE')).status).toBe(404)
+    // Agency tutors cannot delete at all (17 REC-06), so this is a refusal, not a 404.
+    expect((await call(`/${R1}`, 'DELETE')).status).toBe(403)
   })
   it('a student on the lesson plays it when allowed', async () => {
     as('learner', CASEY)
@@ -117,10 +118,89 @@ describe('Play and delete', () => {
     as('learner', CASEY)
     expect((await call(`/${R1}`, 'DELETE')).status).toBe(403)
   })
-  it('the tutor deletes: the file goes and the recording no longer plays', async () => {
+  it('an agency tutor cannot delete their own lesson recording', async () => {
     as('tutor', TUTOR)
+    expect((await call(`/${R1}`, 'DELETE')).status).toBe(403)
+    expect(mocks.remove).not.toHaveBeenCalled()
+  })
+  it('an admin deletes: the file goes and the recording no longer plays', async () => {
+    as('admin')
     expect((await call(`/${R1}`, 'DELETE')).status).toBe(200)
     expect(mocks.remove).toHaveBeenCalledWith('k.mp4', A)
     expect((await call(`/${R1}/play`)).status).toBe(404)
+  })
+})
+
+describe('Recordings list states and filters (REC-01, REC-03)', () => {
+  it('says what each lesson has: ready with its length, and the consent reason with the names', async () => {
+    const { body } = await call('/')
+    const [first, second] = body.data.items
+    expect(first).toMatchObject({ course_name: null, tutor_name: 'Michael', length_seconds: 3600, state: { kind: 'ready', recording_id: R1, duration_seconds: 3500 } })
+    expect(second.state).toEqual({ kind: 'not_recorded_consent', missing_names: ['Sam'] })
+    expect(body.data.viewer).toEqual({ can_delete: true, can_filter_tutor: true })
+  })
+  it('shows processing, failed, deleted (with who and why) and recording off', async () => {
+    const L3 = '20000000-0000-4000-8000-000000000003'
+    const L4 = '20000000-0000-4000-8000-000000000004'
+    const L5 = '20000000-0000-4000-8000-000000000005'
+    const L6 = '20000000-0000-4000-8000-000000000006'
+    mocks.db = createMemoryDb({
+      schools: [{ id: A }], user_profiles: [{ id: TUTOR, first_name: 'Michael' }, { id: ADMIN, first_name: 'Chidi' }],
+      live_classes: [lesson(L1), lesson(L3, { scheduled_at: '2026-11-29T15:00:00Z' }), lesson(L4, { scheduled_at: '2026-11-28T15:00:00Z' }), lesson(L5, { scheduled_at: '2026-11-27T15:00:00Z', recording_decision: 'recording_off' }), lesson(L6, { scheduled_at: '2026-11-26T15:00:00Z', status: 'live', ended_at: null })],
+      live_class_recordings: [
+        { id: 'a', live_class_id: L1, status: 'uploaded', deleted_at: null, version: 1, created_at: '2026-12-01T16:10:00Z' },
+        { id: 'b', live_class_id: L3, status: 'failed', deleted_at: null, version: 1, created_at: '2026-11-29T16:10:00Z' },
+        { id: 'c', live_class_id: L4, status: 'ready', deleted_at: '2026-12-03T10:00:00Z', deleted_by: ADMIN, deleted_reason: 'manual', version: 1, created_at: '2026-11-28T16:10:00Z' },
+      ],
+    })
+    const kinds = (await call('/')).body.data.items.map((item: any) => [item.lesson_id, item.state.kind, item.state.deleted_by_name])
+    expect(kinds).toEqual([[L1, 'processing', undefined], [L3, 'failed', undefined], [L4, 'deleted', 'Chidi'], [L5, 'not_recorded_off', undefined], [L6, 'running', undefined]])
+  })
+  it('sorts oldest first, filters by course and dates, and refuses a bad filter', async () => {
+    expect((await call('/?sort=oldest')).body.data.items.map((item: any) => item.lesson_id)).toEqual([L2, L1])
+    expect((await call('/?from=2026-12-01')).body.data.items.map((item: any) => item.lesson_id)).toEqual([L1])
+    expect((await call('/?to=2026-11-30')).body.data.items.map((item: any) => item.lesson_id)).toEqual([L2])
+    expect((await call('/?course_id=nope')).status).toBe(400)
+    expect((await call('/?from=2026-12-02&to=2026-12-01')).status).toBe(400)
+  })
+  it('only an admin can filter by tutor; a tutor sees can_delete false', async () => {
+    as('tutor', TUTOR)
+    const { body } = await call(`/?tutor_id=${TUTOR_2}`)
+    expect(body.data.items).toHaveLength(2)
+    expect(body.data.viewer).toEqual({ can_delete: false, can_filter_tutor: false })
+  })
+})
+
+describe('Lesson attendance and the student view (REC-02, REC-08)', () => {
+  it('returns the rows, the recording state and the retention days', async () => {
+    const { status, body } = await call(`/lessons/${L1}`)
+    expect(status).toBe(200)
+    expect(body.data.state.kind).toBe('ready')
+    expect(body.data.keep_days).toBe(90)
+    expect(body.data.rows.map((row: any) => [row.role, row.status])).toEqual([['tutor', 'attended'], ['student', 'attended']])
+  })
+  it('hides a lesson from another tutor and from a student', async () => {
+    as('tutor', TUTOR_2)
+    expect((await call(`/lessons/${L1}`)).status).toBe(404)
+    as('learner', CASEY)
+    expect((await call(`/lessons/${L1}`)).status).toBe(403)
+  })
+  it('a student sees only their own attendance and the recording when allowed', async () => {
+    as('learner', CASEY)
+    const { body } = await call(`/mine/${L1}`)
+    expect(body.data.recording).toEqual({ id: R1, duration_seconds: 3500 })
+    expect(body.data.attendance).toMatchObject({ joined: true })
+    expect(JSON.stringify(body)).not.toContain('Sam')
+  })
+  it('a student who may not watch gets no recording and no reason', async () => {
+    as('learner', CASEY)
+    mocks.db.tables.student_details[0].can_watch_recordings = false
+    const { body } = await call(`/mine/${L1}`)
+    expect(body.data.recording).toBeNull()
+    expect(body.data.processing).toBe(false)
+  })
+  it('a student not on the lesson gets 404', async () => {
+    as('learner', SAM)
+    expect((await call(`/mine/${L1}`)).status).toBe(404)
   })
 })

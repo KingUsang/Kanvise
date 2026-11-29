@@ -367,3 +367,35 @@ describe('a signed-in student', () => {
     expect((await staff(`/${LESSON}/student-state`)).status).toBe(403)
   })
 })
+
+describe('Links to send and Live lessons (03 DB-05, DB-09)', () => {
+  it('remembers that a link was copied or sent, and a new link starts unsent', async () => {
+    as('tutor', TUTOR)
+    await staff(`/${LESSON}/links`)
+    expect((await staff(`/${LESSON}/links`)).body.data.items[0].shared_at).toBeNull()
+    expect((await staff(`/${LESSON}/links/${CASEY}/shared`, { method: 'POST' })).status).toBe(200)
+    expect((await staff(`/${LESSON}/links`)).body.data.items[0].shared_at).not.toBeNull()
+    await staff(`/${LESSON}/links/${CASEY}/new`, { method: 'POST' })
+    expect((await staff(`/${LESSON}/links`)).body.data.items[0].shared_at).toBeNull()
+  })
+  it('another tutor cannot mark a link as sent', async () => {
+    as('tutor', TUTOR_2)
+    expect((await staff(`/${LESSON}/links/${CASEY}/shared`, { method: 'POST' })).status).toBe(404)
+  })
+  it('lists running lessons for admins with who has joined, and nobody else', async () => {
+    const started = '2026-12-01T16:00:00Z'
+    mocks.db.tables.live_classes[0] = lesson({ status: 'live', lesson_started_at: started, started_at: started })
+    mocks.db.tables.lesson_presence.push({ lesson_id: LESSON, person_id: TUTOR, role: 'tutor', joined_at: started, left_at: null })
+    const { status, body } = await staff('/live')
+    expect(status).toBe(200)
+    expect(body.data.items).toHaveLength(1)
+    expect(body.data.items[0]).toMatchObject({ lesson_id: LESSON, tutor_name: 'Michael', started_at: started })
+    expect(body.data.items[0].people).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Casey', joined: false })]))
+    expect(typeof body.data.updated_at).toBe('string')
+    as('tutor', TUTOR)
+    expect((await staff('/live')).status).toBe(403)
+  })
+  it('lists nothing when no lesson is running', async () => {
+    expect((await staff('/live')).body.data.items).toEqual([])
+  })
+})

@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   learners: vi.fn(),
   attention: null as null | (() => Promise<any>),
   suggestions: null as null | (() => Promise<any>),
+  links: null as null | (() => Promise<any>),
+  live: null as null | (() => Promise<any>),
 }))
 
 vi.mock('../lib/supabase', () => ({
@@ -52,6 +54,8 @@ vi.mock('../lib/dashboard-lessons', async (importOriginal) => {
   return {
     ...actual,
     loadLessonAttention: (...args: Parameters<typeof actual.loadLessonAttention>) => (mocks.attention ? mocks.attention() : actual.loadLessonAttention(...args)),
+    loadLinksToSend: (...args: Parameters<typeof actual.loadLinksToSend>) => (mocks.links ? mocks.links() : actual.loadLinksToSend(...args)),
+    countLiveLessons: (...args: Parameters<typeof actual.countLiveLessons>) => (mocks.live ? mocks.live() : actual.countLiveLessons(...args)),
     loadLessonSuggestions: (...args: Parameters<typeof actual.loadLessonSuggestions>) => (mocks.suggestions ? mocks.suggestions() : actual.loadLessonSuggestions(...args)),
   }
 })
@@ -99,6 +103,8 @@ describe('GET /dashboard/overview', () => {
     mocks.learners.mockReset().mockResolvedValue(['s-1'])
     mocks.attention = null
     mocks.suggestions = null
+    mocks.links = null
+    mocks.live = null
   })
 
   it('returns an agency tutor only their own lessons, without tutor names', async () => {
@@ -399,5 +405,34 @@ describe('GET /dashboard/overview', () => {
       expect(body.suggestions).toEqual([])
       expect(body.needs_attention).not.toHaveProperty('lessons_not_started')
     })
+  })
+})
+
+describe('GET /dashboard/overview: Links to send and Live now', () => {
+  beforeEach(() => { mocks.links = null; mocks.live = null; mocks.attention = null; mocks.suggestions = null; mocks.learners.mockReset().mockResolvedValue(['s-1']) })
+
+  it('returns Links to send for someone who teaches, and null when nothing is waiting', async () => {
+    setup({ role: 'tutor', lessons: [lesson()] })
+    mocks.links = async () => ({ count: 2, lesson_id: 'l-1', students: [{ first_name: 'Alex', lessons: 2 }] })
+    expect((await (await get()).json()).data.links_to_send).toEqual({ count: 2, lesson_id: 'l-1', students: [{ first_name: 'Alex', lessons: 2 }] })
+    mocks.links = async () => null
+    expect((await (await get()).json()).data.links_to_send).toBeNull()
+  })
+  it('returns the Live now count to agency admins only', async () => {
+    mocks.live = async () => 2
+    setup({ role: 'admin' })
+    expect((await (await get()).json()).data.live_count).toBe(2)
+    setup({ role: 'tutor' })
+    expect((await (await get()).json()).data.live_count).toBeNull()
+  })
+  it('leaves the extras out when they fail and still loads the page', async () => {
+    setup({ role: 'admin', teaches: true })
+    mocks.links = async () => { throw new Error('boom') }
+    mocks.live = async () => { throw new Error('boom') }
+    const response = await get()
+    expect(response.status).toBe(200)
+    const data = (await response.json()).data
+    expect(data.links_to_send).toBeNull()
+    expect(data.live_count).toBeNull()
   })
 })
