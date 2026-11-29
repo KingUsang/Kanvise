@@ -154,7 +154,7 @@ export function StudentMeView(props: StudentMeViewProps) {
       </SettingsCard>
 
       {tutors.length > 1 ? (
-        <SettingsCard id="tutors" title="Your tutors" details="Choose a tutor to see only their lessons, homework and courses. You still have one Kanvise account.">
+        <SettingsCard id="tutors" title="Your tutors" details="Choose a tutor to see only their courses. You still have one Kanvise account.">
           <fieldset className="px-5 py-3 sm:px-6">
             <legend className="sr-only">Your tutors</legend>
             {[{ school_id: null as string | null, name: ALL_TUTORS }, ...tutors].map((tutor) => (

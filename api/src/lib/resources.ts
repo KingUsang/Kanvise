@@ -225,3 +225,39 @@ export async function loadAttachedNotes(accountId: string, courseIds: string[]):
   }
   return result
 }
+
+export type StudentFile = { id: string; title: string; file_name: string; file_type: string; kind: FileKind; size_bytes: number; created_at: string }
+export type StudentResourceItem =
+  | { kind: 'file'; file: StudentFile }
+  | { kind: 'folder'; folder: { id: string; name: string; files: StudentFile[] } }
+
+/**
+ * What a student sees under a course's Resources: files attached to the
+ * course and folders attached to it, with the files in them. No owners, keys
+ * or other fields. Soft-deleted files are left out.
+ */
+export async function loadStudentCourseItems(accountId: string, courseId: string): Promise<StudentResourceItem[]> {
+  const attachments = (rethrow(await db.from('course_resources').select('note_id, folder_id, created_at')
+    .eq('school_id', accountId).eq('course_id', courseId).order('created_at', { ascending: false })) as Array<{ note_id: string | null; folder_id: string | null }> | null) || []
+  const noteIds = attachments.flatMap((row) => row.note_id ? [row.note_id] : [])
+  const folderIds = attachments.flatMap((row) => row.folder_id ? [row.folder_id] : [])
+  const columns = 'id, title, file_name, file_type, file_size_bytes, folder_id, created_at'
+  const files = noteIds.length
+    ? (rethrow(await db.from('notes').select(columns).eq('school_id', accountId).is('deleted_at', null).in('id', noteIds)) as any[] | null) || []
+    : []
+  const folders = folderIds.length
+    ? (rethrow(await db.from('resource_folders').select('id, name').eq('school_id', accountId).in('id', folderIds)) as Array<{ id: string; name: string }> | null) || []
+    : []
+  const inFolders = folderIds.length
+    ? (rethrow(await db.from('notes').select(columns).eq('school_id', accountId).is('deleted_at', null).in('folder_id', folderIds).order('title', { ascending: true })) as any[] | null) || []
+    : []
+  const view = (note: any): StudentFile => ({ id: note.id, title: note.title, file_name: note.file_name, file_type: note.file_type, kind: fileKindOf(note.file_type), size_bytes: note.file_size_bytes, created_at: note.created_at })
+  const items: StudentResourceItem[] = []
+  for (const row of attachments) {
+    const file = row.note_id ? files.find((note) => note.id === row.note_id) : undefined
+    const folder = row.folder_id ? folders.find((item) => item.id === row.folder_id) : undefined
+    if (file) items.push({ kind: 'file', file: view(file) })
+    else if (folder) items.push({ kind: 'folder', folder: { id: folder.id, name: folder.name, files: inFolders.filter((note) => note.folder_id === folder.id).map(view) } })
+  }
+  return items
+}

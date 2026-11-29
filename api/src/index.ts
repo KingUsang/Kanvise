@@ -64,6 +64,7 @@ import { coursesRouter } from "./routes/courses";
 import { courseHubRouter } from './routes/course-hub';
 import { coursePlansRouter } from './routes/course-plans';
 import { resourcesRouter } from './routes/resources';
+import { studentCoursesRouter } from './routes/student-courses';
 import { usersRouter } from "./routes/users";
 import { studentRosterRouter } from './routes/student-roster';
 import { teamRosterRouter } from './routes/team-roster';
@@ -153,6 +154,7 @@ app.route('/', suggestionsRouter);
 // `/` caused its router-wide admin middleware to run for unrelated routes such as
 // `/students/me/settings`.
 app.route("/schools/me/promos", promosRouter);
+app.route("/students/me/courses", studentCoursesRouter);
 app.route("/students/me", studentMembershipsRouter);
 app.route("/admin/jobs", jobOpsRouter);
 

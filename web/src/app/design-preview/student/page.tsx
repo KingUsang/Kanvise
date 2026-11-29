@@ -21,6 +21,10 @@ function one(value: string | string[] | undefined) {
  * sa-01-expired, sa-01-welcome (Kavi welcome with Let's go);
  * SA-03 Home: sa-03-home (empty first day with the reminder card), sa-03-home-answered (no reminder card),
  * sa-03-home-loading, sa-03-home-error;
+ * SA-07 courses: sa-07-list (two tutors, grouped, with the tutor filter), sa-07-filtered, sa-07-one-tutor, sa-07-empty,
+ * sa-07-loading, sa-07-error, sa-07-offline, sa-07-offline-error, sa-07-refresh-failed;
+ * SA-08 course: sa-08-plan, sa-08-plan-empty, sa-08-resources, sa-08-resources-empty, sa-08-loading, sa-08-error,
+ * sa-08-offline-error, sa-08-not-found;
  * SA-09 notifications: sa-09-list, sa-09-empty, sa-09-loading, sa-09-error;
  * SA-10 Me: sa-10-me, sa-10-me-tutors (several tutors, D-05), sa-10-me-install, sa-10-me-iphone,
  * sa-10-me-device-on, sa-10-me-device-blocked.

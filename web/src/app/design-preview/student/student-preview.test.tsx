@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({}) }))
@@ -20,6 +20,19 @@ describe('student design preview', () => {
     ['sa-03-home', 'No lesson booked yet.'],
     ['sa-03-home-answered', 'Nothing due right now.'],
     ['sa-03-home-error', "We couldn't load Home."],
+    ['sa-07-list', '12 of 32 topics covered'],
+    ['sa-07-filtered', 'Physics: Forces'],
+    ['sa-07-one-tutor', 'Next: Factorising'],
+    ['sa-07-empty', 'No courses yet'],
+    ['sa-07-error', "We couldn't load your courses."],
+    ['sa-07-offline', "You're offline. You're seeing what was loaded before."],
+    ['sa-07-offline-error', "You're offline. Connect to see your courses."],
+    ['sa-08-plan', '12 of 32 topics covered.'],
+    ['sa-08-plan-empty', 'No plan yet.'],
+    ['sa-08-resources', 'Algebra revision notes'],
+    ['sa-08-resources-empty', "Michael hasn't shared any files yet."],
+    ['sa-08-error', "We couldn't load this course."],
+    ['sa-08-not-found', "We couldn't find that course."],
     ['sa-09-list', 'Your lesson on Mon was cancelled.'],
     ['sa-09-empty', 'Nothing new yet.'],
     ['sa-09-error', "We couldn't load your notifications."],
@@ -30,6 +43,19 @@ describe('student design preview', () => {
   ])('%s renders', (state, text) => {
     render(<StudentPreview state={state} />)
     expect(screen.getAllByText(text).length).toBeGreaterThan(0)
+  })
+
+  it('shows Courses in the student tabs and never Lessons or Homework', () => {
+    render(<StudentPreview state="sa-07-list" />)
+    const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
+    expect(bottom).toHaveTextContent('Courses')
+    expect(bottom).not.toHaveTextContent(/Lessons|Homework/)
+  })
+
+  it('shows the Courses tab as current on the courses states', () => {
+    render(<StudentPreview state="sa-08-plan" />)
+    const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
+    expect(within(bottom).getByRole('link', { name: 'Courses' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('shows the reminder card only until it is answered', () => {

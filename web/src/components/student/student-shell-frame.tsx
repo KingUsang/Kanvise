@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Bell, House, UserRound, type LucideIcon } from 'lucide-react'
+import { Bell, BookMarked, House, UserRound, type LucideIcon } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 
 export type StudentTab = { label: string; href: string; icon: LucideIcon; bottom?: boolean }
@@ -8,11 +8,12 @@ export type StudentTab = { label: string; href: string; icon: LucideIcon; bottom
 /**
  * The student's tabs (09 SA-03). Spec 09 has four: Home, Lessons, Homework and
  * Courses, with Me from the avatar. A tab appears only when its page ships, so
- * Lessons (step 4), Homework (step 5) and Courses (step 5) are left out, not
+ * Courses is here (step 4a) and Lessons and Homework are left out, not
  * disabled. Me sits at the bottom of the desktop sidebar.
  */
 export const STUDENT_TABS: StudentTab[] = [
   { label: 'Home', href: '/dashboard/student', icon: House },
+  { label: 'Courses', href: '/dashboard/student/courses', icon: BookMarked },
   { label: 'Me', href: '/dashboard/student/me', icon: UserRound, bottom: true },
 ]
 
