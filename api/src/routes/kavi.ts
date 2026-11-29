@@ -1,0 +1,292 @@
+import { Hono } from 'hono'
+import { streamSSE } from 'hono/streaming'
+import { z } from 'zod'
+import { ApiError, created, ok, uuidParam, validationError } from '../lib/api-contract'
+import { supabase } from '../lib/supabase'
+import {
+  accountContextMiddleware,
+  jwtVerificationMiddleware,
+  profileResolutionMiddleware,
+  requireMembershipRole,
+} from '../middleware/auth'
+import type { AccountContext, AppVariables } from '../types'
+import {
+  type KaviStreamFeature,
+  kaviDraftStatusUpdateSchema,
+  kaviFeedbackCreateSchema,
+  kaviLatestDraftQuerySchema,
+  kaviSettingsPatchSchema,
+  kaviStreamFeatureSchema,
+  kaviStreamInputSchemas,
+  suggestionCardsScopeSchema,
+} from '../kavi/contracts'
+import type { FakeScenario } from '../kavi/providers/types'
+import {
+  type KaviActor,
+  KaviAccessError,
+  KaviConcurrencyError,
+  KaviService,
+} from '../kavi/service'
+import { SupabaseKaviStore } from '../kavi/store'
+
+const FAKE_SCENARIO_HEADER = 'X-Kavi-Fake-Scenario'
+const fakeScenarioSchema = z.enum([
+  'happy',
+  'retry_once',
+  'couldnt_generate',
+  'unreadable_work',
+  'slow',
+  'rate_limited',
+])
+
+function actorFromContext(c: { get: (key: any) => any }): KaviActor {
+  const user = c.get('user')
+  const account = c.get('account') as AccountContext
+  return {
+    personId: String(user.id),
+    schoolId: account.id,
+    role: account.role,
+  }
+}
+
+function rethrowMappedKaviError(err: unknown): never {
+  if (err instanceof KaviAccessError) {
+    throw new ApiError(err.status, err.code, err.message)
+  }
+  if (err instanceof KaviConcurrencyError) {
+    throw new ApiError(
+      409,
+      'KAVI_STREAM_IN_PROGRESS',
+      'Kavi is already drafting this for you. Wait for it to finish or press Stop first.',
+    )
+  }
+  throw err
+}
+
+export function createKaviRouter(serviceInstance?: KaviService) {
+  const router = new Hono<{ Variables: AppVariables }>()
+  let lazyService: KaviService | null = serviceInstance ?? null
+
+  const getService = (): KaviService => {
+    if (!lazyService) {
+      lazyService = new KaviService({
+        store: new SupabaseKaviStore(supabase as any),
+      })
+    }
+    return lazyService
+  }
+
+  router.use('*', jwtVerificationMiddleware)
+  router.use('*', profileResolutionMiddleware)
+  router.use('*', accountContextMiddleware)
+  router.use('*', requireMembershipRole('admin', 'tutor'))
+
+  // GET /kavi/availability — configured state + CFG-K settings
+  router.get('/availability', async (c) => {
+    try {
+      const data = await getService().getAvailability(actorFromContext(c))
+      return ok(c, { data })
+    } catch (err) {
+      rethrowMappedKaviError(err)
+    }
+  })
+
+  // PATCH /kavi/settings — update CFG-K account settings (admins / independent tutors)
+  router.patch('/settings', async (c) => {
+    const raw = await c.req.json().catch(() => null)
+    const parsed = kaviSettingsPatchSchema.safeParse(raw)
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path[0]
+      throw validationError('Invalid Kavi settings payload.', field ? String(field) : undefined)
+    }
+    try {
+      const data = await getService().updateSettings(actorFromContext(c), parsed.data)
+      return ok(c, { data })
+    } catch (err) {
+      rethrowMappedKaviError(err)
+    }
+  })
+
+  // POST /kavi/:feature/stream — SSE stream for all 11 interactive features (DM-23)
+  router.post('/:feature/stream', async (c) => {
+    const featureParsed = kaviStreamFeatureSchema.safeParse(c.req.param('feature'))
+    if (!featureParsed.success) {
+      throw new ApiError(404, 'NOT_FOUND', 'Unknown Kavi feature.')
+    }
+    const feature: KaviStreamFeature = featureParsed.data
+
+    const rawBody = await c.req.json().catch(() => null)
+    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+      throw validationError('Request body must be a JSON object.')
+    }
+
+    const inputSchema = kaviStreamInputSchemas[feature]
+    const parsedInput = inputSchema.safeParse(rawBody)
+    if (!parsedInput.success) {
+      const firstField = parsedInput.error.issues[0]?.path[0]
+      throw validationError(
+        'Check the request fields and try again.',
+        firstField !== undefined ? String(firstField) : undefined,
+      )
+    }
+
+    const service = getService()
+    const actor = actorFromContext(c)
+    const continueInBackground =
+      feature === 'course_plan' &&
+      (parsedInput.data as { continue_in_background?: boolean }).continue_in_background !== false
+
+    let slot: ReturnType<KaviService['reserveStreamSlot']>
+    try {
+      slot = service.reserveStreamSlot({
+        actor,
+        feature,
+        continueInBackground,
+      })
+    } catch (err) {
+      rethrowMappedKaviError(err)
+    }
+
+    const rawScenario = c.req.header(FAKE_SCENARIO_HEADER)
+    const scenarioParsed = rawScenario ? fakeScenarioSchema.safeParse(rawScenario) : null
+    const fakeScenario: FakeScenario | undefined = scenarioParsed?.success
+      ? scenarioParsed.data
+      : undefined
+
+    c.header('Cache-Control', 'no-cache, no-transform')
+    c.header('X-Accel-Buffering', 'no')
+
+    return streamSSE(c, async (stream) => {
+      stream.onAbort(() => {
+        slot.notifyClientDisconnected()
+      })
+
+      let eventCounter = 0
+      const sendFrame = async (event: string, payload: unknown) => {
+        if (stream.aborted) {
+          throw new Error('sse_client_aborted')
+        }
+        eventCounter += 1
+        await stream.writeSSE({
+          id: String(eventCounter),
+          event,
+          data: JSON.stringify(payload),
+        })
+      }
+
+      await service.runFeatureStream({
+        actor,
+        feature,
+        input: parsedInput.data as any,
+        preReservedSlot: slot,
+        fakeScenario,
+        callbacks: {
+          onStatus: (ev) => sendFrame('status', ev),
+          onItem: (ev) => sendFrame('item', ev),
+          onDone: (ev) => sendFrame('done', ev),
+          onError: (ev) => sendFrame('error', ev),
+        },
+      })
+    })
+  })
+
+  // POST /kavi/requests/:id/cancel — Explicit Stop button (DM-23)
+  router.post('/requests/:id/cancel', uuidParam('id'), async (c) => {
+    try {
+      const data = await getService().cancelRequest(actorFromContext(c), c.req.param('id'))
+      return ok(c, { data })
+    } catch (err) {
+      rethrowMappedKaviError(err)
+    }
+  })
+
+  // GET /kavi/drafts/latest — Reload recovery & recording summary status (DM-23, DM-24)
+  router.get('/drafts/latest', async (c) => {
+    const parsed = kaviLatestDraftQuerySchema.safeParse({
+      feature: c.req.query('feature'),
+      related_type: c.req.query('related_type'),
+      related_id: c.req.query('related_id'),
+    })
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path[0]
+      throw validationError('Invalid draft lookup query.', field ? String(field) : undefined)
+    }
+    try {
+      const data = await getService().getLatestDraftWithState({
+        actor: actorFromContext(c),
+        feature: parsed.data.feature,
+        relatedType: parsed.data.related_type,
+        relatedId: parsed.data.related_id,
+      })
+      return ok(c, { data })
+    } catch (err) {
+      rethrowMappedKaviError(err)
+    }
+  })
+
+  // PATCH /kavi/drafts/:id/status — Mark draft used, partly_used, or discarded (DM-28)
+  router.patch('/drafts/:id/status', uuidParam('id'), async (c) => {
+    const raw = await c.req.json().catch(() => null)
+    const parsed = kaviDraftStatusUpdateSchema.safeParse(raw)
+    if (!parsed.success) {
+      throw validationError('Invalid draft status update.', 'status')
+    }
+    try {
+      const updated = await getService().updateDraftStatus({
+        actor: actorFromContext(c),
+        draftId: c.req.param('id'),
+        status: parsed.data.status,
+      })
+      return ok(c, { data: { id: updated.id, status: updated.status } })
+    } catch (err) {
+      rethrowMappedKaviError(err)
+    }
+  })
+
+  // GET /kavi/suggestions — Non-blocking read of ready suggestion cards (03 DB-06, 06 STU-05)
+  router.get('/suggestions', async (c) => {
+    const scopeParsed = suggestionCardsScopeSchema.safeParse(c.req.query('scope') ?? 'dashboard')
+    if (!scopeParsed.success) {
+      throw validationError('Invalid suggestions scope.', 'scope')
+    }
+    const studentId = c.req.query('student_id')
+    if (scopeParsed.data === 'student') {
+      if (!studentId || !z.uuid().safeParse(studentId).success) {
+        throw validationError('student_id must be a valid UUID when scope is student.', 'student_id')
+      }
+    }
+    try {
+      const data = await getService().getReadySuggestions({
+        actor: actorFromContext(c),
+        scope: scopeParsed.data,
+        studentId: studentId ?? undefined,
+      })
+      return ok(c, { data })
+    } catch (err) {
+      rethrowMappedKaviError(err)
+    }
+  })
+
+  // POST /kavi/feedback — Thumbs up/down/not_now on Kavi drafts & rule cards (DM-27, DM-28)
+  router.post('/feedback', async (c) => {
+    const raw = await c.req.json().catch(() => null)
+    const parsed = kaviFeedbackCreateSchema.safeParse(raw)
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path[0]
+      throw validationError('Invalid feedback payload.', field ? String(field) : undefined)
+    }
+    try {
+      const record = await getService().submitFeedback({
+        actor: actorFromContext(c),
+        body: parsed.data,
+      })
+      return created(c, { data: { id: record.id } })
+    } catch (err) {
+      rethrowMappedKaviError(err)
+    }
+  })
+
+  return router
+}
+
+export const kaviRouter = createKaviRouter()

@@ -120,7 +120,7 @@ Persisted to `kavi_drafts` **before** this event is flushed (`DM-23`), so a page
   "feature": "quiz_questions",
   "template_id": "quiz_questions",
   "template_version": 1,
-  "model": "gemini-3.8-flash",
+  "model": "claude-haiku-5-5",
   "draft": { "...full validated KaviDraftMap[feature]..." }
 }
 ```
@@ -193,7 +193,7 @@ The frontend maps `kind` + `reason_code` directly to the exact copy in the ownin
 
 ### 4.6 `summary_from_recording` (`08 SM-01, SM-02` — Durable Background Jobs, `DM-24`)
 - **Not an SSE route.** Triggered automatically on `durable_jobs` when a lesson recording becomes `ready`:
-  1. `kavi_transcribe` (dedupe key `kavi_transcribe:<lesson_id>:<recording_version>`): re-verifies in DB that **every** student on the lesson had recording consent, `duration_seconds >= 300`, and `CFG-K.draft_lesson_summaries === true`. Sends audio stream to transcription adapter (`mip_opt_out=true`, `diarize=true`, header auth only), stores private R2 transcript + `lesson_transcripts` row, and enqueues step 2.
+  1. `kavi_transcribe` (dedupe key `kavi_transcribe:<lesson_id>:<recording_version>`): re-verifies in DB that **every** student on the lesson had recording consent, `duration_seconds >= 300`, and `CFG-K.draft_lesson_summaries === true`. Sends audio stream to transcription adapter (`model=nova-3`, `diarize_model=latest`, `utterances=true`, `mip_opt_out=true`, `Authorization: Token <key>` header only), stores private R2 transcript + `lesson_transcripts` row, and enqueues step 2.
   2. `kavi_summary_draft` (dedupe key `kavi_summary_draft:<lesson_id>:<recording_version>:<template_version>`): reads transcript + lesson objectives/topics + classroom ticked objectives + quick-check totals + last summary's `what_to_work_on` (**never `lesson_notes` or `student_notes`**). Writes `LessonSummaryDraft` to `kavi_drafts` and triggers `NTF-305` (**Kavi's draft is ready**) to the tutor.
 - **Polling / status read:** `GET /kavi/drafts/latest?feature=summary_from_recording&related_type=lesson&related_id=<lesson_id>` returns `recording_state` (`preparing | ready | no_consent | too_short | kavi_off | failed | none`) and `draft` when `ready`.
 - **Lesson restart (`07 CR-06`, `DM-24`):** Incrementing `recording_version` cancels queued/running jobs for older versions and marks any earlier `kavi_drafts` row `expired`.
@@ -275,7 +275,7 @@ One row per call (or pre-flight `not_enough` / `not_available` check). **Never s
 | `read_lesson_notes` | `boolean NOT NULL DEFAULT false` | `CHECK (NOT read_lesson_notes OR (feature = 'summary_from_notes' AND route_kind = 'stream'))` — **DB-enforced privacy invariant!** |
 | `template_id` | `text NOT NULL` | e.g. `'course_plan'` |
 | `template_version` | `integer NOT NULL CHECK (template_version >= 1)` | Versioned prompt |
-| `provider` | `text NOT NULL` | `'gemini'`, `'deepgram'`, `'fake'`, etc. |
+| `provider` | `text NOT NULL` | `'anthropic'`, `'deepgram'`, `'fake'`, etc. |
 | `model` | `text NOT NULL` | Exact configured model ID used (`DM-21`) |
 | `related_type` | `text NOT NULL CHECK (related_type IN ('course','lesson','homework','submission','quiz','starting_check','student','account'))` | Polymorphic scope kind |
 | `related_id` | `uuid NOT NULL` | Target entity UUID |
@@ -415,3 +415,19 @@ When `KAVI_PROVIDER_MODE=fake` (default in unit/CI tests and local dev without l
   - `couldnt_generate` (simulates upstream failure after retries → emits `error` with `kind: "couldnt_generate"`)
   - `unreadable_work` (for `homework_feedback` → emits `error` with `kind: "not_enough"`, `reason_code: "unreadable_work"`)
   - `slow` (holds stream open so frontend **Stop** / cancellation and 60s timeout states can be tested deterministically)
+
+---
+
+## 7. Selected Provider Stack & Configuration
+
+| Capability | Provider & Default Model ID | Auth Header & Endpoint | Pricing Baseline (29 Nov 2026) | Retention & Spec Note |
+|---|---|---|---|---|
+| **Writing + Vision** | **Anthropic Claude** (`claude-haiku-5-5`, configurable via `KAVI_WRITING_MODEL`; supports seamless upgrade per feature to `claude-sonnet-5-5` if needed) | `x-api-key: <ANTHROPIC_API_KEY>`, `anthropic-version: 2023-06-01` → `POST https://api.anthropic.com/v1/messages` | `claude-haiku-5-5`: \$0.10 / 1M input, \$0.50 / 1M output (up to 100k prompt tokens; \$0.50 / \$2.50 over 100k) | Commercial API never trains on customer data; 30-day safety retention (ZDR available). **Lead approval & copy note:** `12-settings-and-team.md` (`CFG-K` *Where your data goes*) and `20-data-model.md` (`DM-26`) currently name Google Gemini (55 days); update that read-only disclosure row to **Anthropic Claude** once approved. |
+| **Transcription + Diarization** | **Deepgram** (`nova-3`, configurable via `KAVI_TRANSCRIBE_MODEL`) | `Authorization: Token <DEEPGRAM_API_KEY>` → `POST https://api.deepgram.com/v1/listen?model=nova-3&diarize_model=latest&utterances=true&mip_opt_out=true` | ~\$0.0043 / minute (~\$0.26 per 60-min recorded lesson) | `mip_opt_out=true` enforces Zero Data Retention on audio and transcripts. Matches `CFG-K` and `DM-26`. |
+
+Environment variables read exclusively inside `api/src/kavi/`:
+- `KAVI_PROVIDER_MODE`: `'fake' | 'live' | 'off'` (defaults to `'fake'` in test/dev when keys are absent, `'off'` in production if unconfigured)
+- `ANTHROPIC_API_KEY`: server-only secret (never logged or placed in URLs)
+- `KAVI_WRITING_MODEL`: defaults to `'claude-haiku-5-5'`
+- `DEEPGRAM_API_KEY`: server-only secret (never logged or placed in URLs)
+- `KAVI_TRANSCRIBE_MODEL`: defaults to `'nova-3'`

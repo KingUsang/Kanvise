@@ -90,6 +90,7 @@ import { jobOpsRouter } from './routes/job-ops';
 import { searchRouter } from './routes/search';
 import { heldMessagesRouter } from './routes/held-messages';
 import { unsubscribeRouter } from './routes/unsubscribe';
+import { kaviRouter } from './routes/kavi';
 
 app.route('/auth', publicRegistrationRouter);
 app.route("/auth", authRouter);
@@ -143,6 +144,7 @@ app.route('/', suggestionsRouter);
 app.route("/schools/me/promos", promosRouter);
 app.route("/students/me", studentMembershipsRouter);
 app.route("/admin/jobs", jobOpsRouter);
+app.route("/kavi", kaviRouter);
 
 const landingEventNames = new Set([
   'landing_view',
