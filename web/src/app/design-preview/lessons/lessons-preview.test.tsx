@@ -63,6 +63,16 @@ const states: Array<[string, RegExp | { status: string }]> = [
   ['lp-error', /We couldn't load this lesson\./],
   ['lp-not-found', /We couldn't find this lesson\./],
   ['lp-offline', /We couldn't load this lesson\.|You're offline/],
+  // Session tab (LP-02, 17) and join links (LP-05), step 5
+  ['lp-02-session', /Attendance/],
+  ['lp-02-session-loading', { status: 'Loading the session' }],
+  ['lp-02-session-error', /We couldn't load this session\./],
+  ['lp-02-session-not-recorded', /Not recorded/],
+  ['lp-05', /Get a new link|Copy/],
+  ['lp-05-loading', { status: "Loading Alex's link" }],
+  ['lp-05-error', /We couldn't load Alex's link\./],
+  ['lp-05-offline', /Copy/],
+  ['lp-05-other-device', /Alex's link was just opened on another device\./],
   // Dialogs
   ['lp-03', /Was Mon 2 Mar/],
   ['lp-03-overnight', /Was Mon 2 Mar, 11:00 PM to Tue 3 Mar, 1:00 AM\./],

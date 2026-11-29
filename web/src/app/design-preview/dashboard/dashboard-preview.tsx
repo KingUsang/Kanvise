@@ -7,7 +7,7 @@ import type { DashboardOverview, LessonDisplayStatus, OverviewLesson } from '@/l
 import { ShellPreview } from '../shell/shell-preview'
 
 type Role = 'independent' | 'tutor' | 'admin'
-type DataState = 'populated' | 'empty' | 'quiet-today' | 'loading' | 'attention'
+type DataState = 'populated' | 'empty' | 'quiet-today' | 'loading' | 'attention' | 'classroom'
 
 const TIMEZONE = 'Africa/Lagos'
 const OFFSET = '+01:00'
@@ -65,7 +65,9 @@ function buildOverview(role: Role, data: DataState, mine: boolean): DashboardOve
   const keep = (sample: Sample) => scope === 'all' || role === 'independent' || sample.tutor === ownName
 
   const empty = data === 'empty'
-  const todayLessons = empty || data === 'quiet-today' ? [] : todaySamples.filter(keep).map((sample, index) => toLesson(sample, `today-${index}`, today))
+  // Step 5 (DB-03, DB-05, DB-08): the 11:00 lesson is running, so it shows Live and Join.
+  const live = data === 'classroom'
+  const todayLessons = empty || data === 'quiet-today' ? [] : todaySamples.filter(keep).map((sample, index) => toLesson(live && sample.time === '11:00' ? { ...sample, status: 'live' } : sample, `today-${index}`, today))
   const weekLessons: Array<OverviewLesson & { day_index: number }> = empty
     ? []
     : [
@@ -99,6 +101,8 @@ function buildOverview(role: Role, data: DataState, mine: boolean): DashboardOve
           { kind: 'nothing_booked_next_week', course_id: 'course-b', course_name: 'Biology Basics' },
         ]
       : [],
+    links_to_send: live ? { count: 2, students: [{ first_name: 'Alex', lessons: 2 }], lesson_id: 'later-0' } : null,
+    live_count: live && role === 'admin' ? 2 : null,
     scope,
     timezone: TIMEZONE,
     classroom_opens_minutes: 15,
