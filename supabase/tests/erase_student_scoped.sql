@@ -144,18 +144,21 @@ SELECT ok(
   'a listed table with no school_id and no parent scope raises UNSCOPED_TABLE'
 );
 -- Behavioural check of the guard, against the real function: a listed table
--- whose school_id is gone must stop the erasure before anything is deleted.
--- student_notes is first in the list. The column is renamed for the test only
--- and renamed back, and the whole file rolls back anyway.
-ALTER TABLE public.student_notes RENAME COLUMN school_id TO school_id_hidden;
+-- whose school_id is gone must stop the erasure. account_invitations is last in
+-- the function's list, so by the time the guard fires every table before it
+-- has already been deleted from. The column is renamed for the test only and
+-- renamed back, and the whole file rolls back anyway.
+ALTER TABLE public.account_invitations RENAME COLUMN school_id TO school_id_hidden;
 SELECT throws_ok(
   $$ SELECT public.erase_student_data('00000000-0000-4000-8000-0000000f5a01', '00000000-0000-4000-8000-0000000f5b01', '00000000-0000-4000-8000-0000000f5a10') $$,
   'P0001',
-  'UNSCOPED_TABLE: student_notes',
+  'UNSCOPED_TABLE: account_invitations',
   'a listed table without school_id raises UNSCOPED_TABLE instead of deleting across accounts'
 );
-ALTER TABLE public.student_notes RENAME COLUMN school_id_hidden TO school_id;
-SELECT is((SELECT count(*)::int FROM public.student_notes WHERE student_id = '00000000-0000-4000-8000-0000000f5b01'), 2, 'the refused erasure deleted nothing');
+ALTER TABLE public.account_invitations RENAME COLUMN school_id_hidden TO school_id;
+-- The raise must undo the deletes made before it. Fails if the guard returns
+-- or is caught instead of raising: the earlier tables would then be empty.
+SELECT is((SELECT count(*)::int FROM pg_temp.person_rows('00000000-0000-4000-8000-0000000f5b01', '00000000-0000-4000-8000-0000000f5a01') WHERE n = 1), 10, 'the refused erasure left every table of the person untouched, also those before the guard');
 SELECT ok(
   strpos(pg_get_functiondef('public.erase_student_data(uuid, uuid, uuid)'::regprocedure), 'other_accounts') = 0,
   'the other_accounts block is gone'

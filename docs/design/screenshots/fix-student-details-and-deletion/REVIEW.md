@@ -107,3 +107,17 @@ Each of these is a result of the chosen design (the cheap fix) and is listed in 
 The full numbered list, with these and the ones about the database, is in the pull request summary. The ones that came out of this review: whether the second "Deleted straight away" line should stay (question 4), and whether the id change is acceptable (question 8).
 
 Two of them must be answered before this ships: question 3 (attendance still shows the real name of a person who keeps a profile, so an admin can tell the two kinds of delete apart) and question 4 (the second "Deleted straight away" line hints that something could depend on the person).
+
+### Open owner decisions (not settled in code)
+
+**Question 3, attendance name after a kept profile.**
+
+- **Option A, accept it (today).** No code change. Cost: an admin can tell the two kinds of delete apart from an old lesson's attendance list, which the owner rule says must not happen. It is a known exception.
+- **Option B, anonymise this account's attendance on every delete.** Every delete then looks the same ("Deleted student"). Cost: a new database change and changes wherever attendance reads the name; it changes what spec 06 STU-11 keeps on purpose; real names leave this account's history for people who keep a profile, and that is not reversible.
+
+**Question 4, the second "Deleted straight away" line** ("{First}'s name, contact details and sign-in are deleted as well once nothing else in Kanvise depends on them").
+
+- **Option A, keep the line.** Everyone sees it and it is true for everyone. Cost: it suggests something could depend on the person.
+- **Option B, drop the line and say nothing about the profile.** Cost: the admin is no longer told that name, contact details and sign-in go too. The dialog text, its web test and the screenshots must be redone.
+
+The two are linked: with option B on question 3, every delete looks the same and the line in question 4 can stay without a hint.
