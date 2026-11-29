@@ -1,0 +1,127 @@
+# Kanvise product analytics (PostHog)
+
+Status: plan agreed in chat with the owner. Nothing is built yet. No PostHog
+account, region or project exists yet. This page is the brief for whoever adds
+the events and builds the dashboards.
+
+## What exists today
+
+- `@vercel/analytics` in `web/package.json` and `web/src/app/layout.tsx`.
+- A custom landing-page tracker: `web/src/lib/landing-analytics.ts`, the route
+  `web/src/app/api/analytics/landing-events/route.ts` and the API route
+  `/analytics/landing-events`. Events: `landing_view`, `hero_cta_clicked`,
+  `product_cta_clicked`, `section_viewed`, `waitlist_cta_clicked`,
+  `social_clicked`.
+- Drip emails in `api/src/jobs/onboarding-drip.ts`.
+- Feedback: `api/src/routes/feedback.ts` (bug or feature, severity,
+  screenshot, emailed to `SUPPORT_EMAIL`), the `feature_suggestions` table,
+  `web/src/components/shell/share-feedback-dialog.tsx` and
+  `whats-new-dialog.tsx`.
+- Error tracking: Sentry.
+
+## Agreed set-up
+
+- PostHog EU cloud, served through a subdomain of kanvise.com (managed reverse
+  proxy).
+- `posthog-js` in the web app with autocapture off. `posthog-node` in the API
+  for business events and Kavi's `$ai_generation` events.
+- People are identified by profile id.
+- The free plan has one project, so every event carries `environment`
+  (staging or production).
+- Group analytics is a paid add-on, so the account is an event property, not a
+  PostHog group.
+- Feature flags are for UI rollout only. Security rules and cost limits stay in
+  the API.
+
+Every event carries: `account_id`, `account_type`, `role`, `view`, `course_id`,
+`lesson_id`, the spec state ID where there is one, `platform`, `environment`.
+
+## Session replay
+
+The owner decided replay is on, including students. The limits below are
+suggestions, not owner rules, and can be changed.
+
+- Record all setup pages, sessions with an error, and tutors.
+- Record about half of student sessions, ignoring sessions under 10 seconds.
+- Mask private-notes fields with `ph-no-capture`.
+- Network request bodies off.
+- Stay under 5,000 recordings a month (the free allowance).
+
+## Events to send
+
+| Area | Events |
+|---|---|
+| Sign-up and setup | `signed_up`, `setup_step_completed` (step name), `setup_completed` |
+| Teaching | `course_created`, `lesson_scheduled`, `lesson_started`, `lesson_ended`, `lesson_cancelled`, `classroom_join_failed` |
+| Recording | `recording_started`, `recording_saved`, `recording_failed` |
+| After the lesson | `lesson_notes_saved`, `homework_assigned`, `homework_submitted` |
+| People | `invitation_sent`, `invitation_accepted`, `invitation_declined`, `student_added`, `role_switched` |
+| Money | `payment_started`, `payment_succeeded`, `payment_failed` |
+| Kavi | `kavi_generation` (feature, model, tokens, cost, time taken, error), `kavi_draft_accepted`, `kavi_draft_edited`, `kavi_draft_discarded` |
+| Feedback and errors | `feedback_submitted` (bug or idea), plus PostHog's automatic exception events |
+
+## Dashboards
+
+1. **Weekly pulse.** New tutors per week, active tutors (held at least one
+   lesson), lessons held, active students, money collected, tutor retention
+   week on week.
+2. **Tutor activation.** Funnel: signed up, finished setup, created a course,
+   scheduled a lesson, added a student, held a lesson. Drop-off by setup step.
+   Days from sign-up to first lesson.
+3. **Lessons and classroom.** Scheduled vs held vs cancelled. Share of
+   successful joins. Share of recordings that saved. Average lesson length.
+4. **After the lesson.** Share of lessons with notes saved within 24 hours.
+   Homework assigned, and the share handed in.
+5. **Students.** Invitations accepted, attendance rate, weekly active
+   students, streak and badge activity.
+6. **Kavi.** Uses per feature, drafts kept, edited or discarded, error rate,
+   slowest features, cost per feature per week.
+7. **Agencies.** Accounts with more than one tutor, invitations accepted vs
+   declined, how often admins use Switch role.
+8. **Friction and reliability.** Errors by page, failed classroom joins,
+   failed recordings, bug and idea submissions per week, sessions with
+   repeated frustrated clicks.
+
+## Alerts
+
+Start with email only.
+
+- Recording failures spike (most important: recording must always work).
+- Classroom join failures above a set rate.
+- A new type of error, or Kavi errors jump.
+- A bug report arrives (can reuse the Share feedback form).
+
+## Privacy
+
+- Deleting a student's data (06 STU-11) must also delete their PostHog person.
+- The privacy policy must name PostHog.
+- Student notes and lesson notes are never sent as event properties.
+
+## Can an AI agent build the dashboards?
+
+Yes, once events are being sent.
+
+- PostHog's hosted MCP server (`https://mcp.posthog.com/mcp`) lets an agent
+  create dashboards and charts, run queries, and manage flags, surveys, replay
+  and errors.
+- The PostHog API with a personal API key (scoped, stored as a secret, never
+  pasted in chat) does the same from scripts.
+- Dashboards can also be kept as code in the repo (PostHog's infrastructure as
+  code docs).
+
+Sources: [PostHog MCP docs](https://posthog.com/docs/model-context-protocol),
+[PostHog API docs](https://posthog.com/docs/api). Check these against the live
+docs before setting anything up.
+
+## Open questions for the owner
+
+1. US or EU region (EU suggested, because the servers are in Frankfurt).
+2. Who adds the events to the code.
+3. PostHog error tracking or keep Sentry.
+4. Whether to start with only the Weekly pulse, Activation and Friction
+   dashboards.
+
+## Free plan limits (verify live before relying on them)
+
+1M events, 5,000 session recordings, 1M feature-flag requests, 1,500 survey
+responses, 100k exceptions, 100k AI events, per month.
