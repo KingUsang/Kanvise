@@ -60,7 +60,7 @@ export const dashboardNavGroupLabels: Record<DashboardNavGroupId, string | null>
  * | Dashboard  | /dashboard               | all staff                                        |
  * | Calendar   | /dashboard/schedule      | shared                                           |
  * | Lessons    | HIDDEN (step 4)          | no lessons list yet                              |
- * | Courses    | /dashboard/classes       | shared (replaced in step 4)                      |
+ * | Courses    | /dashboard/courses       | shared: admins see all, agency tutors their own (04) |
  * | Students   | /dashboard/students      | shared: admins see all, agency tutors their own (06) |
  * | Tutors     | /dashboard/tutors        | agency admins only, as today                     |
  * | Team       | /dashboard/team          | agency admins only                               |
@@ -80,7 +80,7 @@ export const dashboardNavItems: DashboardNavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: 'dashboard', group: 'top', access: 'all', keywords: ['home', 'overview', 'today'] },
   { label: 'Calendar', href: '/dashboard/schedule', icon: 'calendar', group: 'top', access: 'shared', keywords: ['schedule', 'calendar', 'lessons'] },
   { label: 'Timetable', href: '/dashboard/timetable', icon: 'timetable', group: 'top', access: 'admin', agencyOnly: true, keywords: ['timetable', 'recurring', 'weekly'] },
-  { label: 'Courses', href: '/dashboard/classes', icon: 'courses', group: 'top', access: 'shared', keywords: ['courses', 'subjects'] },
+  { label: 'Courses', href: '/dashboard/courses', icon: 'courses', group: 'top', access: 'shared', keywords: ['courses', 'subjects'] },
   { label: 'Students', href: '/dashboard/students', icon: 'students', group: 'people', access: 'shared', keywords: ['students', 'enrolments', 'invitations'] },
   { label: 'Tutors', href: '/dashboard/tutors', icon: 'tutors', group: 'people', access: 'admin', agencyOnly: true, keywords: ['tutors', 'invites'] },
   { label: 'Team', href: '/dashboard/team', icon: 'team', group: 'people', access: 'admin', agencyOnly: true, keywords: ['team', 'admins'] },
@@ -121,6 +121,8 @@ export const dashboardRouteRules: RouteRule[] = [
   { href: '/dashboard/setup', access: 'admin', title: 'Setup' },
   { href: '/dashboard/profile', access: 'shared', title: 'My profile' },
   { href: '/dashboard/school-setup', access: 'admin', title: 'Set up tutoring agency' },
+  // The older Classes pages leave the sidebar but stay reachable by URL until the old flows are cleaned up (04, DM-20).
+  { href: '/dashboard/classes', access: 'shared', title: 'Classes' },
 ]
 
 function matchRule(pathname: string) {

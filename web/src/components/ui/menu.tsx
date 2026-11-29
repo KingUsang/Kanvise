@@ -18,6 +18,8 @@ export type MenuItem =
       icon?: ReactNode
       /** Small trailing detail such as a "New" badge. */
       detail?: ReactNode
+      /** Why the item is disabled, as a second line of text under the label (SH-12). */
+      reason?: ReactNode
       tone?: 'default' | 'danger' | 'subtle'
       disabled?: boolean
     }
@@ -172,7 +174,12 @@ export function Menu({
             const content = (
               <>
                 {item.icon ? <span aria-hidden="true" className="inline-flex size-5 shrink-0 items-center justify-center text-dashboard-muted">{item.icon}</span> : null}
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {item.reason ? (
+                  <span className="min-w-0 flex-1 py-1.5">
+                    <span className="block truncate">{item.label}</span>
+                    <span className="block whitespace-normal text-dashboard-secondary font-normal text-dashboard-muted">{item.reason}</span>
+                  </span>
+                ) : <span className="min-w-0 flex-1 truncate">{item.label}</span>}
                 {item.detail ? <span className="shrink-0">{item.detail}</span> : null}
                 {item.external ? <ExternalLink aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" /> : null}
               </>

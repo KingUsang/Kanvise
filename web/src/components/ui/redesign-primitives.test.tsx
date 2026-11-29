@@ -1,17 +1,19 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Button } from './button'
 import { CountBadge } from './badge'
 import { StatusChip } from './status-chip'
 import { EntityIcon } from './entity-icon'
-import { CourseSwatch } from './course-swatch'
+import { CourseSwatch, courseColorFor, courseColorOf, courseColors, isCourseColor } from './course-swatch'
 import { Avatar, initialsFor } from './avatar'
 import { Tooltip } from './tooltip'
 import { Menu } from './menu'
 import { AlertDialog, ModalDialog } from './dialog'
 import { TabPanel, UnderlineTabLinks, UnderlineTabs } from './tabs'
-import { WizardProgress, WizardStep } from './wizard'
+import { WizardNav, WizardProgress, WizardStep } from './wizard'
 import { Pagination, pageCountFor, pageHref } from './pagination'
 import { ResponsiveTable } from './data-list'
 import { ActiveFilterChips } from './filter-sheet'
@@ -70,6 +72,27 @@ describe('EntityIcon, CourseSwatch and Avatar', () => {
     const swatch = container.querySelector('[data-course-color="teal"]')
     expect(swatch).toHaveClass('bg-dashboard-course-teal')
     expect(swatch).not.toHaveClass('rounded-full')
+  })
+
+  it('has 11 swatches with a token each, and the three added colours draw', () => {
+    expect(courseColors).toHaveLength(11)
+    const css = readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+    for (const color of courseColors) {
+      expect(css, color).toContain(`--dashboard-course-${color}:`)
+      expect(css, color).toContain(`--color-dashboard-course-${color}: var(--dashboard-course-${color})`)
+    }
+    const { container } = render(<>{(['rose', 'cyan', 'lime'] as const).map((color) => <CourseSwatch key={color} color={color} />)}</>)
+    for (const color of ['rose', 'cyan', 'lime']) expect(container.querySelector(`[data-course-color="${color}"]`)).toHaveClass(`bg-dashboard-course-${color}`)
+  })
+
+  it('uses the stored colour, and a stable one from the id when there is none or it is not a known name', () => {
+    expect(courseColorOf({ id: 'c-1', colour: 'lime' })).toBe('lime')
+    expect(courseColorOf({ id: 'c-1', colour: null })).toBe(courseColorFor('c-1'))
+    expect(courseColorOf({ id: 'c-1', colour: 'orange' })).toBe(courseColorFor('c-1'))
+    expect(isCourseColor('rose')).toBe(true)
+    expect(isCourseColor('orange')).toBe(false)
+    // The id fallback keeps drawing from the original eight, so existing records keep their colour.
+    for (const seed of ['a', 'b', 'c-1', 'algebra', 'x'.repeat(40)]) expect(courseColors.slice(0, 8)).toContain(courseColorFor(seed))
   })
 
   it('falls back to initials', () => {
@@ -136,6 +159,25 @@ describe('Menu', () => {
     fireEvent.click(del)
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+})
+
+describe('Menu item reason', () => {
+  it('shows why an item is off as a second line of text under its label', () => {
+    render(<Menu label="Actions" trigger="Actions" iconOnly={false} defaultOpen items={[{ label: 'Delete course', disabled: true, reason: 'Archive it instead. Lessons on this course have been taught.' }]} />)
+    const item = screen.getByRole('menuitem', { name: /Delete course/ })
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+    expect(item).toHaveTextContent('Archive it instead. Lessons on this course have been taught.')
+  })
+})
+
+describe('ModalDialog width', () => {
+  it('is 448px for the wizard, 480px by default and 640px when large', () => {
+    for (const [size, width] of [['sm', '448'], [undefined, '480'], ['lg', '640']] as const) {
+      const { unmount } = render(<ModalDialog open onClose={() => undefined} title="T" subtitle="S" size={size}><p>x</p></ModalDialog>)
+      expect(screen.getByRole('dialog').className).toContain(`md:max-w-[${width}px]`)
+      unmount()
+    }
   })
 })
 
@@ -272,6 +314,17 @@ describe('WizardProgress and WizardStep', () => {
   })
 })
 
+describe('WizardNav', () => {
+  it('shows why Create course is off as text, and keeps Back out of the first step', () => {
+    const { rerender } = render(<WizardNav current={0} onBack={() => undefined} onContinue={() => undefined} />)
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
+    rerender(<WizardNav current={2} onBack={() => undefined} onContinue={() => undefined} continueLabel="Create course" continueDisabledReason="You're offline. You can create this course when you're back online." />)
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create course' })).toBeDisabled()
+    expect(screen.getByText("You're offline. You can create this course when you're back online.")).toBeVisible()
+  })
+})
+
 describe('Pagination', () => {
   it('disables Previous on the first page and links Next with filters kept', () => {
     render(<Pagination page={1} pageCount={5} pathname="/lessons" search="?status=planned" />)
@@ -312,6 +365,30 @@ describe('ResponsiveTable, filters, states and helpers', () => {
     const links = screen.getAllByRole('link')
     expect(links.every((link) => link.getAttribute('href') === '/students/1')).toBe(true)
     expect(screen.getByRole('list', { name: 'Students' })).toHaveTextContent('Maths · Tue 4pm')
+  })
+
+  it('makes a column header a sort button with aria-sort', () => {
+    const toggle = vi.fn()
+    const rows = [{ id: '1', name: 'Algebra 1' }]
+    const table = (direction: 'asc' | 'desc' | null) => (
+      <ResponsiveTable
+        caption="Courses"
+        rows={rows}
+        getKey={(row) => row.id}
+        getHref={(row) => `/courses/${row.id}`}
+        columns={[{ key: 'name', header: 'Course', cell: (row) => row.name, sort: { direction, onToggle: toggle } }, { key: 'other', header: 'Other', cell: () => 'x' }]}
+        card={{ title: (row) => row.name, details: () => ['a'] }}
+      />
+    )
+    const { rerender } = render(table(null))
+    expect(screen.getByRole('columnheader', { name: 'Course' })).toHaveAttribute('aria-sort', 'none')
+    expect(screen.getByRole('columnheader', { name: 'Other' })).not.toHaveAttribute('aria-sort')
+    fireEvent.click(screen.getByRole('button', { name: 'Course' }))
+    expect(toggle).toHaveBeenCalledTimes(1)
+    rerender(table('asc'))
+    expect(screen.getByRole('columnheader', { name: /Course/ })).toHaveAttribute('aria-sort', 'ascending')
+    rerender(table('desc'))
+    expect(screen.getByRole('columnheader', { name: /Course/ })).toHaveAttribute('aria-sort', 'descending')
   })
 
   it('removes an active filter chip by name', () => {

@@ -7,6 +7,8 @@ export type DataColumn<T> = {
   cell: (row: T) => ReactNode
   /** Right-align numbers and status. */
   align?: 'start' | 'end'
+  /** Makes the header a sort button. `direction` is the current order of this column, or null when the list is not sorted by it. */
+  sort?: { direction: 'asc' | 'desc' | null; onToggle: () => void }
 }
 
 export type DataCard<T> = {
@@ -43,7 +45,19 @@ export function ResponsiveTable<T>({ caption, rows, getKey, getHref, columns, ca
           <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle text-dashboard-secondary font-semibold text-dashboard-muted">
             <tr>
               {columns.map((column) => (
-                <th key={column.key} scope="col" className={`px-4 py-3 ${column.align === 'end' ? 'text-right' : ''}`}>{column.header}</th>
+                <th
+                  key={column.key}
+                  scope="col"
+                  aria-sort={column.sort ? (column.sort.direction === 'asc' ? 'ascending' : column.sort.direction === 'desc' ? 'descending' : 'none') : undefined}
+                  className={`px-4 py-3 ${column.align === 'end' ? 'text-right' : ''}`}
+                >
+                  {column.sort ? (
+                    <button type="button" onClick={column.sort.onToggle} className="-mx-2 inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 font-semibold hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+                      {column.header}
+                      <span aria-hidden="true">{column.sort.direction === 'asc' ? '↑' : column.sort.direction === 'desc' ? '↓' : ''}</span>
+                    </button>
+                  ) : column.header}
+                </th>
               ))}
             </tr>
           </thead>
