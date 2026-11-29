@@ -32,6 +32,21 @@ export async function productCourseName(accountId: string, courseId: string | nu
   return row?.name ?? null
 }
 
+/**
+ * The product courses among `ids` (active, not the sample), in the order given.
+ * Anything else (a programme, an older subject, another account's course) is left out.
+ */
+export async function productCoursesById(accountId: string, ids: string[]): Promise<CourseLink[]> {
+  const found = new Map<string, CourseLink>()
+  for (const part of chunks(ids.filter((id) => UUID_PATTERN.test(id)))) {
+    for (const row of (rethrow(await db.from('courses').select('id, name')
+      .eq('school_id', accountId).eq('kind', 'course').eq('is_sample', false).eq('status', 'active').in('id', part)) as CourseLink[] | null) || []) {
+      found.set(row.id, { id: row.id, name: row.name })
+    }
+  }
+  return ids.map((id) => found.get(id)).filter((course): course is CourseLink => Boolean(course))
+}
+
 export type AttachResult = { enrolled: number; pending: number; already: number; skipped: number }
 
 /**
