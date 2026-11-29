@@ -1,7 +1,7 @@
 import { getApiUrl } from '@/config/api'
 
 export type StudentSettings = {
-  profile: { id: string; kanvise_user_id: string; first_name: string; last_name: string; email: string; bio: string | null; timezone?: string | null; profile_photo_url: string | null }
+  profile: { id: string; kanvise_user_id: string; first_name: string; last_name: string; email: string; phone?: string | null; bio: string | null; timezone?: string | null; profile_photo_url: string | null }
   school: { id: string; name: string } | null
 }
 

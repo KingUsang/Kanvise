@@ -168,6 +168,7 @@ isOneToOne: false
           live_class_id: string
           school_id: string
           source: string
+          student_anonymised_at: string | null
           student_id: string
         }
         Insert: {
@@ -179,6 +180,7 @@ isOneToOne: false
           live_class_id: string
           school_id: string
           source?: string
+          student_anonymised_at?: string | null
           student_id: string
         }
         Update: {
@@ -190,6 +192,7 @@ isOneToOne: false
           live_class_id?: string
           school_id?: string
           source?: string
+          student_anonymised_at?: string | null
           student_id?: string
         }
         Relationships: [

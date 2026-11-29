@@ -31,7 +31,7 @@ export async function fetchStudentSettings() {
   return body.data
 }
 
-export async function saveStudentProfile(patch: { first_name?: string; last_name?: string; timezone?: string }) {
+export async function saveStudentProfile(patch: { first_name?: string; last_name?: string; phone?: string; timezone?: string }) {
   const body = await apiRequest<{ data: StudentSettings['profile'] }>(`${getApiUrl()}/students/me/settings`, SAVE_FAILED, { method: 'PATCH', headers: json, body: JSON.stringify(patch) })
   return body.data
 }

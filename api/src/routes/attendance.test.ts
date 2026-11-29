@@ -145,4 +145,61 @@ describe('attendance reports', () => {
     const courseCall = calls.find((call) => call.table === 'courses')!
     expect(JSON.stringify(courseCall.filters)).toContain(`sub_programme_id.in.(${SUB})`)
   })
+  describe('deleted students (06 STU-11, PR #84 question 3)', () => {
+    const lesson = { id: 'lc1', course_id: 'c1', scheduled_at: '2026-01-01T09:00:00Z', title: 'T' }
+    const base = {
+      live_classes: { data: [lesson] },
+      courses: { data: [{ id: 'c1', sub_programme_id: null, programme_id: null }] },
+      enrolments: { data: [] as any[] },
+      account_memberships: { data: [] as any[] },
+    }
+    // One person kept a profile (another account), one had it cleared. The
+    // stored rows look the same: marked, never joined to a name.
+    const anonymised = [
+      { id: 'rec-kept', student_id: 'kept-person', live_class_id: 'lc1', joined_at: '2026-01-01T09:05:00Z', duration_seconds: 1800, student_anonymised_at: '2026-02-01T00:00:00Z' },
+      { id: 'rec-cleared', student_id: 'cleared-person', live_class_id: 'lc1', joined_at: '2026-01-01T09:30:00Z', duration_seconds: 600, student_anonymised_at: '2026-02-01T00:00:00Z' },
+    ]
+
+    it('lists both kinds of deleted student as "Deleted student", with the same shape and no person id', async () => {
+      install({ ...base, attendance_records: { data: anonymised } })
+      const response = await attendanceRouter.request('/records')
+      expect(response.status).toBe(200)
+      const rows = (await response.json()).data
+      expect(rows).toHaveLength(2)
+      for (const row of rows) expect(row.student_name).toBe('Deleted student')
+      expect(rows.map((row: any) => Object.keys(row).sort())[0]).toEqual(rows.map((row: any) => Object.keys(row).sort())[1])
+      expect(rows.map((row: any) => row.status).sort()).toEqual(['Late', 'Present'])
+      expect(rows.map((row: any) => row.duration).sort()).toEqual(['10m', '30m'])
+      const text = JSON.stringify(rows)
+      expect(text).not.toContain('kept-person')
+      expect(text).not.toContain('cleared-person')
+    })
+
+    it('does not match a deleted row to a person who is enrolled again', async () => {
+      install({
+        ...base,
+        enrolments: { data: [{ student_id: 'kept-person', course_id: 'c1', sub_programme_id: null, programme_id: null, user_profiles: { first_name: 'Pia', last_name: 'Prior' } }] },
+        account_memberships: { data: [{ person_id: 'kept-person' }] },
+        attendance_records: { data: [anonymised[0]] },
+      })
+      const rows = (await (await attendanceRouter.request('/records')).json()).data
+      expect(rows).toHaveLength(2)
+      expect(rows.find((row: any) => row.student_name === 'Pia Prior')).toMatchObject({ status: 'Absent' })
+      expect(rows.find((row: any) => row.student_name === 'Deleted student')).toMatchObject({ status: 'Present' })
+    })
+
+    it('keeps a deleted row in the session total and out of an enrolled person\'s rate', async () => {
+      install({
+        ...base,
+        enrolments: { data: [{ student_id: 'kept-person', course_id: 'c1', sub_programme_id: null, programme_id: null }] },
+        account_memberships: { data: [{ person_id: 'kept-person' }] },
+        attendance_records: { data: [anonymised[0]] },
+      })
+      const body = await (await attendanceRouter.request('/metrics')).json()
+      // The enrolled person attended nothing in this account since the delete.
+      expect(body.data.at_risk_students).toBe(1)
+      // The deleted row still counts as an attendance that happened.
+      expect(body.data.average_attendance).toBe(100)
+    })
+  })
 })

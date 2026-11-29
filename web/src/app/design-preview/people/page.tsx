@@ -22,6 +22,9 @@ function one(value: string | string[] | undefined) {
  * stu-04-upload stu-04-match stu-04-check stu-04-importing stu-04-failed stu-04-done;
  * stu-05 stu-05-invited stu-05-no-email stu-05-loading stu-05-error stu-05-consent (student page);
  * stu-05-record stu-05-withdraw (consent dialogs); stu-06 (notes); stu-07 stu-07-email (edit);
+ * stu-07-edit-joined-locked (student who has joined: details read-only, Close only), stu-07-edit-unjoined-email
+ * (email changed, an invitation had been sent: new-invite line), stu-07-edit-unjoined-email-no-line (email changed,
+ * nothing had been sent: no line), stu-07-edit-add-email (an address added to a student with none);
  * stu-08 (resend, blocked); stu-09 (remove); stu-10 (export menu); db-05 db-05-quiet (dashboard row).
  * stu-11 is started from Settings (FEAT-004), so it has no state here.
  *

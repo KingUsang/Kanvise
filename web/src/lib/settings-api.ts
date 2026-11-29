@@ -42,7 +42,7 @@ export type MyProfile = {
 }
 
 export type StudentChoice = { id: string; name: string; email: string | null }
-export type DeletionPreview = { student: { id: string; name: string }; counts: Record<string, number>; blocked?: 'not_deletable' | null }
+export type DeletionPreview = { student: { id: string; name: string }; counts: Record<string, number> }
 
 const json = { 'Content-Type': 'application/json' }
 const SAVE_FAILED = "Couldn't save. Try again."

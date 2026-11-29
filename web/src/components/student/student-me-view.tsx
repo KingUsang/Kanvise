@@ -11,6 +11,7 @@ import { SecuritySection } from '@/components/dashboard/settings/security-sectio
 import { TimezonePicker } from '@/components/dashboard/settings/timezone-picker'
 import { Button } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
+import { phoneToSend, validateStudentForm } from '@/lib/student-form'
 import type { BrowserPushState } from '@/lib/push-notifications'
 import type { NotificationSwitches, StudentTutor } from '@/lib/student-app-api'
 import type { StudentSettings } from '@/lib/student-settings'
@@ -19,21 +20,24 @@ export const LESSON_TIMES_LINE = 'Lesson times are shown in this timezone.'
 export const ALL_TUTORS = 'All tutors'
 
 type Profile = StudentSettings['profile']
-type ProfileValues = { first_name: string; last_name: string; timezone: string }
+type ProfileValues = { first_name: string; last_name: string; phone: string; timezone: string }
+// The phone is sent only when the student changed it.
+type ProfileSave = Omit<ProfileValues, 'phone'> & { phone?: string }
 
 function valuesOf(profile: Profile): ProfileValues {
-  return { first_name: profile.first_name ?? '', last_name: profile.last_name ?? '', timezone: profile.timezone ?? '' }
+  return { first_name: profile.first_name ?? '', last_name: profile.last_name ?? '', phone: profile.phone ?? '', timezone: profile.timezone ?? '' }
 }
 
 function ProfileCard({ profile, onSave, onPhoto }: {
   profile: Profile
-  onSave: (values: ProfileValues) => Promise<void>
+  onSave: (values: ProfileSave) => Promise<void>
   onPhoto: (file: File) => Promise<void>
 }) {
   const saved = valuesOf(profile)
   const [values, setValues] = useState<ProfileValues>(saved)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [phoneError, setPhoneError] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -41,11 +45,22 @@ function ProfileCard({ profile, onSave, onPhoto }: {
   const set = (patch: Partial<ProfileValues>) => setValues((current) => ({ ...current, ...patch }))
 
   async function save() {
+    setPhoneError(null)
     if (!values.first_name.trim() || !values.last_name.trim()) { setError('Add your first and last name.'); return }
+    // A number the student did not touch is neither checked nor sent. An older number that does not fit
+    // today's rules must not stop them saving their name or timezone.
+    const phoneChanged = values.phone.trim() !== saved.phone
+    const phoneProblem = phoneChanged ? validateStudentForm({ first_name: 'x', last_name: 'x', email: '', phone: values.phone }).phone : undefined
+    if (phoneProblem) { setError(null); setPhoneError(phoneProblem); return }
     setSaving(true)
     setError(null)
     try {
-      await onSave({ first_name: values.first_name.trim(), last_name: values.last_name.trim(), timezone: values.timezone })
+      await onSave({
+        first_name: values.first_name.trim(),
+        last_name: values.last_name.trim(),
+        ...(phoneChanged ? { phone: phoneToSend(values.phone) } : {}),
+        timezone: values.timezone,
+      })
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Couldn't save. Try again.")
     } finally {
@@ -81,6 +96,11 @@ function ProfileCard({ profile, onSave, onPhoto }: {
         <Field label="First name"><input className={fieldControlClassName} value={values.first_name} onChange={(event) => set({ first_name: event.target.value })} maxLength={80} autoComplete="given-name" /></Field>
         <Field label="Last name"><input className={fieldControlClassName} value={values.last_name} onChange={(event) => set({ last_name: event.target.value })} maxLength={80} autoComplete="family-name" /></Field>
       </div>
+      <div className="px-5 py-4 sm:px-6">
+        <Field label="Phone (optional)" error={phoneError ?? undefined} hint="Your tutor can use it to message you on WhatsApp.">
+          <input type="tel" inputMode="tel" className={fieldControlClassName} value={values.phone} onChange={(event) => set({ phone: event.target.value })} maxLength={32} autoComplete="tel" />
+        </Field>
+      </div>
       <div className="space-y-1 px-5 py-4 sm:px-6">
         <p className="text-sm font-semibold text-dashboard-foreground">Timezone</p>
         <TimezonePicker value={values.timezone} onChange={(zone) => set({ timezone: zone })} />
@@ -104,7 +124,7 @@ export type StudentMeViewProps = {
   profile: Profile
   email: string
   pendingEmail?: string | null
-  onSaveProfile: (values: ProfileValues) => Promise<void>
+  onSaveProfile: (values: ProfileSave) => Promise<void>
   onPhoto: (file: File) => Promise<void>
   onChangeEmail: (input: { new_email: string; current_password: string }) => Promise<void>
   onChangePassword: (current: string, next: string) => Promise<void>
@@ -126,7 +146,7 @@ export function StudentMeView(props: StudentMeViewProps) {
     <div className="mx-auto w-full max-w-3xl space-y-6 px-dashboard-gutter py-6 sm:py-8">
       <h1 className="text-dashboard-page-title font-bold text-dashboard-foreground md:text-dashboard-page-title-desktop">Me</h1>
 
-      <ProfileCard key={`${props.profile.first_name}|${props.profile.last_name}|${props.profile.timezone}`} profile={props.profile} onSave={props.onSaveProfile} onPhoto={props.onPhoto} />
+      <ProfileCard key={`${props.profile.first_name}|${props.profile.last_name}|${props.profile.phone ?? ''}|${props.profile.timezone}`} profile={props.profile} onSave={props.onSaveProfile} onPhoto={props.onPhoto} />
 
       <SecuritySection
         email={props.email}

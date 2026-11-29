@@ -22,7 +22,7 @@ function one(value: string | string[] | undefined) {
  * SA-03 Home: sa-03-home (empty first day with the reminder card), sa-03-home-answered (no reminder card),
  * sa-03-home-loading, sa-03-home-error;
  * SA-09 notifications: sa-09-list, sa-09-empty, sa-09-loading, sa-09-error;
- * SA-10 Me: sa-10-me, sa-10-me-tutors (several tutors, D-05), sa-10-me-install, sa-10-me-iphone,
+ * SA-10 Me: sa-10-me (with a phone number), sa-10-me-phone (no phone number yet), sa-10-me-tutors (several tutors, D-05), sa-10-me-install, sa-10-me-iphone,
  * sa-10-me-device-on, sa-10-me-device-blocked.
  * SA-02a (students without an email) has no screen of its own: they have no account, so nothing is shown.
  */

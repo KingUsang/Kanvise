@@ -299,10 +299,17 @@ Checked against `14-settings/screenshots/settings-data-export--full.png`.
 - **Export everything:** all students, courses, lessons, summaries and
   homework as CSV files in a ZIP. **Request export** emails a download link
   when ready.
-- **Delete a student's data:** pick a student; the dialog follows 06 STU-11
-  (what is deleted, what is kept, including group recordings with the
-  student's name removed, and the copies held by the services in CFG-K).
-  Confirmation requires typing the student's name.
+- **Delete a student's data:** pick a student; the dialog follows 06 STU-11.
+  It is never blocked and reads the same for every student. Under **Deleted
+  straight away**: **Casey is removed from your students, and everything your
+  account holds about them is deleted: notes, courses, homework and quiz
+  answers, notifications and push subscriptions.** with the counts line, then
+  **Casey's name, contact details and sign-in are deleted as well once nothing
+  else in Kanvise depends on them.** Under **What stays**: recordings of
+  lessons that other students were in (Casey's name is removed), anonymous
+  counts, and a short log line. **Export Casey's data first**, then type the
+  student's name to confirm. The copies held by the services in CFG-K are
+  covered there.
 - **Close account:** later (owner deferred the account-closure policy).
 
 ## Search and Jump to
