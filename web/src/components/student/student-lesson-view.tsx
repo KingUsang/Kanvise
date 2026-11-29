@@ -10,6 +10,8 @@ import { Avatar } from '@/components/ui/avatar'
 import { Card } from '@/components/ui/card'
 import { EmptyState, ErrorState, StaleDataNotice } from '@/components/dashboard/async-states'
 import { chipStatus } from '@/lib/lessons-format'
+import { StudentSummaryBody } from '@/components/dashboard/lessons/summary/summary-preview'
+import { viewFromStudent } from '@/components/dashboard/lessons/summary/summary-model'
 import { longDay, OFFLINE_LESSON, studentTimeRange, tutorTimeLine, tutorFirst, tutorFullName, type StudentLessonDetail } from '@/lib/student-lessons'
 
 export type StudentLessonState =
@@ -28,13 +30,14 @@ export function StudentLessonSkeleton() {
   )
 }
 
-/** The line under the facts for the states that need one (09 SA-05). The summary is not here yet. */
+/** The line under the facts for the states that need one (09 SA-05). */
 function notice(lesson: StudentLessonDetail) {
   const tutor = tutorFirst(lesson.tutor)
   switch (lesson.status) {
     case 'cancelled': return { title: 'This lesson was cancelled.', body: lesson.cancel_reason }
     case 'not_held': return { title: "This lesson didn't go ahead.", body: `${tutor} will be in touch about a new time.` }
     case 'missed': return { title: 'You missed this lesson.', body: null }
+    case 'awaiting_summary': return { title: `${tutor} hasn't added a summary yet.`, body: null }
     default: return null
   }
 }
@@ -48,7 +51,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
-/** SA-05 for a lesson without a summary. The Recording card is here (step 5). No calendar file or homework card: those arrive with later steps. */
+/** SA-05. The summary shows once the tutor has completed it. The Recording card is here (step 5). No calendar file or homework card: those arrive with later steps. */
 export function StudentLessonView({ state, onRetry, online = true, zone, recording }: {
   state: StudentLessonState
   onRetry: () => void
@@ -94,6 +97,15 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
           {tutor ? <Fact label="Tutor"><span className="inline-flex items-center gap-2"><Avatar name={tutor} size="sm" />{tutor}</span></Fact> : null}
         </dl>
       </Card>
+      {lesson.status === 'complete' && lesson.summary && typeof lesson.summary === 'object' ? (
+        <Card aria-labelledby="student-summary" className="space-y-4">
+          <div>
+            <h2 id="student-summary" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Summary</h2>
+            {lesson.summary.edited_at ? <p className="text-dashboard-small text-dashboard-muted">Edited {new Date(lesson.summary.edited_at).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: zone })}</p> : null}
+          </div>
+          <StudentSummaryBody view={viewFromStudent(lesson.summary, lesson.topic?.title ?? lesson.title, longDay(lesson.scheduled_at, zone))} />
+        </Card>
+      ) : null}
       {lesson.status === 'awaiting_summary' || lesson.status === 'complete' ? recording : null}
     </>,
   )

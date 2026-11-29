@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useActiveAccountId } from '@/lib/account-preference'
@@ -17,7 +17,14 @@ import { duplicateStart } from './lesson-wizard-model'
 import { NewLessonWizardContainer } from './new-lesson-wizard-container'
 import { LessonSessionTab } from '@/components/dashboard/recordings/session-tab'
 import { useOnline } from '@/lib/offline/use-online'
-import { LessonPageView, parseLessonTab, showsJoinLinks, type LessonPageState, type LessonTabId } from './lesson-page-view'
+import { defaultLessonTab, LessonPageView, parseLessonTab, showsJoinLinks, type LessonPageState, type LessonTabId } from './lesson-page-view'
+import { fetchSummary, markLessonMissed, reopenSummary, summaryQueryKeys } from '@/lib/lesson-summary-api'
+import { takeCompletion } from '@/lib/lesson-summary-undo'
+import { CloseWithoutSummaryDialog } from './summary/close-without-summary-dialog'
+import { LessonReviewChanges } from './summary/lesson-review-changes'
+import { MarkMissedDialog, SummaryBanner, SummaryTabContent, type SummaryQuery } from './summary/summary-panels'
+import { SummaryPrint } from './summary/summary-print'
+import { closeLessonWithoutSummary, undoCloseWithoutSummary } from '@/lib/lesson-summary-api'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from './lesson-people-dialogs'
 import { useLessonLinks } from './student-links'
 
@@ -30,7 +37,8 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
   const accountId = useActiveAccountId()
   const session = useDashboardSession()
   const search = searchParams.toString()
-  const tab = parseLessonTab(searchParams.get('tab'))
+  const named = parseLessonTab(searchParams.get('tab'))
+  const reviewRequested = searchParams.get('review') === '1'
   const key = lessonQueryKeys.detail(accountId, lessonId)
   const viewerId = session.data?.user.id ?? ''
   const viewerIsAdmin = Boolean(session.data?.capabilities.isAdmin && session.data.view.active === 'admin')
@@ -45,7 +53,22 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
   const lesson = lessonQuery.data
   const courseId = lesson?.course?.id ?? ''
 
+  const hasSummary = Boolean(lesson && ['awaiting_summary', 'complete', 'missed'].includes(lesson.status))
+  const summaryKey = summaryQueryKeys.detail(accountId, lessonId)
+  const summaryQuery = useQuery({
+    queryKey: summaryKey,
+    queryFn: () => fetchSummary(lessonId),
+    enabled: session.isSuccess && hasSummary,
+    retry: (count, error) => !(error instanceof ApiRequestError && error.status >= 400 && error.status < 500) && count < 2,
+  })
+  const summaryState: SummaryQuery = summaryQuery.data ? { kind: 'ready', data: summaryQuery.data } : summaryQuery.isError ? { kind: 'error' } : { kind: 'loading' }
+  const tab = named ?? (lesson ? defaultLessonTab(lesson.status) : 'plan')
+
   const [rescheduling, setRescheduling] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
+  const [markingMissed, setMarkingMissed] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const [printText, setPrintText] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
   const [editingStudents, setEditingStudents] = useState(false)
@@ -76,7 +99,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
       : { kind: 'ready', lesson: lessonQuery.data }
 
   function setTab(next: LessonTabId) {
-    const query = withSearchParams(search, { tab: next }, { tab: 'plan' })
+    const query = withSearchParams(search, { tab: next }, { tab: lesson ? defaultLessonTab(lesson.status) : 'plan' })
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
   }
 
@@ -90,15 +113,88 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
     setLesson(null)
   }
 
+  const refreshSummary = () => {
+    void queryClient.invalidateQueries({ queryKey: summaryKey })
+    setLesson(null)
+  }
+
+  // "Lesson complete." with Undo, left by the editor (08 SM-04). It shows after this page has loaded, because a
+  // route change closes any Undo window.
+  useEffect(() => {
+    if (!lesson || lesson.status !== 'complete') return
+    const done = takeCompletion(lessonId)
+    if (!done) return
+    const timer = setTimeout(() => {
+      toast.undo({
+        text: 'Lesson complete.',
+        onUndo: () => {
+          reopenSummary(lessonId)
+            .then((result) => {
+              setReviewing(false)
+              toast.success(result.set_back > 0 ? `Lesson reopened. ${result.set_back} course plan ${result.set_back === 1 ? 'change was' : 'changes were'} set back.` : 'Lesson reopened.')
+            })
+            .catch((error) => toast.info(error instanceof Error && error.message ? error.message : "We couldn't undo that. The lesson stays complete."))
+            .finally(refreshSummary)
+        },
+      })
+    }, 100)
+    return () => clearTimeout(timer)
+    // The completion is taken once, when the page first shows the completed lesson.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson?.status, lessonId])
+
+  // Opens Review changes once when the editor sent the tutor here with ?review=1 and there are changes waiting.
+  useEffect(() => {
+    if (!reviewRequested || summaryQuery.data?.state !== 'complete') return
+    setReviewing(true)
+    const query = withSearchParams(search, { review: '' }, {})
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+    // Only the first time the page sees the request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reviewRequested, summaryQuery.data?.state])
+
+  const replacementHref = lesson?.course ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
+  const studentNames = lesson ? lesson.students.items.map((student) => student.first_name).filter(Boolean).join(' and ') || 'your student' : ''
+
+  async function copySummary(text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success('Summary copied.')
+    } catch {
+      toast.info("We couldn't copy the summary. Select the text and copy it instead.")
+    }
+  }
+
   return (
     <>
       <LessonPageView
         state={state}
-        tab={tab}
+        tab={named}
         onTab={setTab}
         plan={options.data?.plan ?? null}
         viewerIsAdmin={viewerIsAdmin}
         links={lesson?.permissions.can_edit_students ? links : undefined}
+        banner={lesson ? (
+          <SummaryBanner
+            lesson={lesson}
+            summary={summaryState}
+            replacementHref={replacementHref}
+            onMarkMissed={() => setMarkingMissed(true)}
+            onNoSummary={() => setClosing(true)}
+          />
+        ) : undefined}
+        summary={lesson ? (
+          <SummaryTabContent
+            lesson={lesson}
+            summary={summaryState}
+            replacementHref={replacementHref}
+            onRetry={() => void summaryQuery.refetch()}
+            onReview={() => setReviewing(true)}
+            onCopy={(text) => void copySummary(text)}
+            onExportPdf={setPrintText}
+            topicHref={(topicId) => (lesson.course ? `/dashboard/courses/${lesson.course.id}?tab=plan#topic-${topicId}` : null)}
+          />
+        ) : undefined}
         session={lesson && tab === 'session' ? <LessonSessionTab lessonId={lesson.id} title={lesson.title} courseName={lesson.course?.name ?? null} scheduledAt={lesson.scheduled_at} zone={lesson.timezone} /> : undefined}
         actions={{
           onReschedule: () => setRescheduling(true),
@@ -115,6 +211,40 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
       />
       {lesson ? (
         <>
+          <MarkMissedDialog
+            open={markingMissed}
+            names={studentNames}
+            tutorName={lesson.tutor?.first_name || 'Your tutor'}
+            onClose={() => setMarkingMissed(false)}
+            onConfirm={async (letKnow) => {
+              await markLessonMissed(lessonId, letKnow)
+              setMarkingMissed(false)
+              toast.success('Lesson marked as missed.')
+              refreshSummary()
+            }}
+          />
+          <CloseWithoutSummaryDialog
+            open={closing}
+            onClose={() => setClosing(false)}
+            onConfirm={async (input) => {
+              await closeLessonWithoutSummary(lessonId, input)
+              setClosing(false)
+              toast.undo({
+                text: 'Lesson closed.',
+                onUndo: () => {
+                  undoCloseWithoutSummary(lessonId)
+                    .then(() => toast.success('Lesson reopened.'))
+                    .catch((error) => toast.info(error instanceof Error && error.message ? error.message : "We couldn't undo that. The lesson stays closed."))
+                    .finally(refreshSummary)
+                },
+              })
+              refreshSummary()
+            }}
+          />
+          {lesson.course ? (
+            <LessonReviewChanges open={reviewing && summaryQuery.data?.state === 'complete'} courseId={lesson.course.id} lessonId={lessonId} group={lesson.students.count > 1} onClose={() => setReviewing(false)} />
+          ) : null}
+          {printText ? <SummaryPrint text={printText} onDone={() => setPrintText(null)} /> : null}
           <RescheduleDialog
             open={rescheduling}
             lesson={lesson}

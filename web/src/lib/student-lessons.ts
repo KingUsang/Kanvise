@@ -1,3 +1,4 @@
+import type { StudentSummary } from '@/lib/lesson-summary-api'
 import { getApiUrl } from '@/config/api'
 import { apiRequest } from '@/lib/api-request'
 import type { LessonStatus } from '@/lib/lessons-api'
@@ -26,7 +27,8 @@ export type StudentLesson = {
   account: { id: string; name: string }
 }
 
-export type StudentLessonDetail = StudentLesson & { cancelled_at: string | null; cancel_reason: string | null }
+/** `summary` is the completed summary this student may read (09 SA-05), or null. It never holds lesson notes. */
+export type StudentLessonDetail = StudentLesson & { cancelled_at: string | null; cancel_reason: string | null; summary?: StudentSummary | null }
 
 export type StudentLessonTab = 'upcoming' | 'past'
 export type StudentLessonList = {

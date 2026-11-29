@@ -5,6 +5,8 @@ import { HandOffLessonsDialog } from '@/components/dashboard/lessons/hand-off-le
 import { fixtureCourse, fixtureDetail, fixtureLesson, fixtureList } from '@/components/dashboard/lessons/lesson-fixtures'
 import { CancelLessonDialog, RescheduleDialog } from '@/components/dashboard/lessons/lesson-dialogs'
 import { LessonPageView, type LessonPageActions, type LessonPageState, type LessonTabId } from '@/components/dashboard/lessons/lesson-page-view'
+import { MarkMissedDialog, SummaryBanner, SummaryTabContent, type SummaryQuery } from '@/components/dashboard/lessons/summary/summary-panels'
+import { fixtureComplete, fixtureSummary } from '@/components/dashboard/lessons/summary/summary-fixtures'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from '@/components/dashboard/lessons/lesson-people-dialogs'
 import type { StudentLinksState } from '@/components/dashboard/lessons/student-links'
 import { fixtureDetail as recordingDetail } from '@/components/dashboard/recordings/recordings-fixtures'
@@ -159,7 +161,10 @@ function pageDetail(state: string): LessonDetail {
     case 'lp-04-not-held': return detail({ status: 'not_held' })
     case 'lp-03-overnight': return detail({ scheduled_at: at(2, 22), ends_at: at(3, 0), duration_minutes: 120 })
     case 'lp-02-not-held': return detail({ status: 'not_held', activity: [{ id: 'a-1', event: 'created', at: at(1, 9), actor: PRIYA, details: {} }] })
-    case 'lp-02-awaiting': return detail({ status: 'awaiting_summary', permissions: LOCKED })
+    case 'lp-02-awaiting': case 'lp-02-awaiting-nobody': case 'lp-02-awaiting-loading': case 'lp-02-awaiting-error': case 'lp-02-missed-dialog':
+      return detail({ status: 'awaiting_summary', permissions: LOCKED })
+    case 'lp-02-missed': return detail({ status: 'missed', permissions: LOCKED })
+    case 'lp-02-closed': return detail({ status: 'complete', permissions: LOCKED })
     case 'lp-02-cancelled': return detail({ status: 'cancelled', cancelled_at: at(1, 9), permissions: LOCKED, activity: [{ id: 'a-2', event: 'cancelled', at: at(1, 9), actor: PRIYA, details: { reason: 'Tutor unwell' } }, { id: 'a-1', event: 'created', at: at(1, 8), actor: PRIYA, details: {} }] })
     case 'lp-02-cancelled-undo': return detail({ status: 'cancelled', cancelled_at: at(1, 9), permissions: { ...LOCKED, can_undo: true } })
     case 'lp-02-complete': return detail({ status: 'complete', permissions: LOCKED })
@@ -182,6 +187,17 @@ function linksFor(state: string): StudentLinksState | undefined {
   return { kind, items, online: state !== 'lp-05-offline', onRetry: noop, onShared: noop, onNewLink: asyncNoop, onRemove: noop }
 }
 
+/** The Summary tab and banner (08 SM-05, SM-06, SM-07). */
+function summaryFor(state: string): SummaryQuery {
+  if (state === 'lp-02-awaiting-loading') return { kind: 'loading' }
+  if (state === 'lp-02-awaiting-error') return { kind: 'error' }
+  if (state === 'lp-02-awaiting-nobody' || state === 'lp-02-missed-dialog') return { kind: 'ready', data: fixtureSummary({ nobody_came: true }) }
+  if (state === 'lp-02-closed') return { kind: 'ready', data: fixtureSummary({ state: 'closed', closed: { reason: 'trial', note: null } }) }
+  if (state === 'lp-02-missed') return { kind: 'ready', data: fixtureSummary({ state: 'missed', missed: { let_know: false } }) }
+  if (state === 'lp-02-complete') return { kind: 'ready', data: fixtureComplete() }
+  return { kind: 'ready', data: fixtureSummary() }
+}
+
 function sessionFor(state: string): SessionTabState | null {
   if (!state.startsWith('lp-02-session')) return null
   if (state === 'lp-02-session-loading') return { kind: 'loading' }
@@ -192,7 +208,8 @@ function sessionFor(state: string): SessionTabState | null {
 
 function Page({ role, state, connection }: { role: Role; state: string; connection?: string }) {
   const session = sessionFor(state)
-  const [tab, setTab] = useState<LessonTabId>(state === 'lp-01-notes' ? 'notes' : session ? 'session' : 'plan')
+  const [tab, setTab] = useState<LessonTabId | null>(state === 'lp-01-notes' ? 'notes' : session ? 'session' : null)
+  const summary = summaryFor(state)
   const shown = pageDetail(state)
   const pageState: LessonPageState = state === 'lp-loading' ? { kind: 'loading' } : state === 'lp-error' || state === 'lp-offline' ? { kind: 'error' } : state === 'lp-not-found' ? { kind: 'notFound' } : { kind: 'ready', lesson: shown }
   const course = fixtureCourse()
@@ -207,6 +224,8 @@ function Page({ role, state, connection }: { role: Role; state: string; connecti
         viewerIsAdmin={role !== 'tutor'}
         zone="Europe/London"
         links={linksFor(state)}
+        banner={shown.status === 'awaiting_summary' || shown.status === 'missed' ? <SummaryBanner lesson={shown} summary={summary} replacementHref="/dashboard/lessons?new=1&course=c-1" onMarkMissed={noop} onNoSummary={noop} /> : undefined}
+        summary={<SummaryTabContent lesson={shown} summary={summary} replacementHref="/dashboard/lessons?new=1&course=c-1" onRetry={noop} onReview={noop} onCopy={noop} onExportPdf={noop} topicHref={(id) => `/dashboard/courses/c-1?tab=plan#topic-${id}`} />}
         session={session ? <SessionTabView state={session} zone="Europe/London" onRetry={noop} onWatch={noop} onDelete={role === 'tutor' ? undefined : noop} online={state !== 'lp-02-session-offline'} /> : undefined}
       />
       <RescheduleDialog
@@ -228,6 +247,7 @@ function Page({ role, state, connection }: { role: Role; state: string; connecti
         onCancelled={noop}
         preview={{ failure: state === 'lp-04-failed' }}
       />
+      <MarkMissedDialog open={state === 'lp-02-missed-dialog'} names="Alex and Casey" tutorName="Priya" onClose={noop} onConfirm={asyncNoop} />
       <EditLessonStudentsDialog open={state === 'lp-students'} lesson={shown} course={course} state="ready" onRetry={noop} onClose={noop} onSaved={noop} />
       <ChangeLessonTutorDialog open={state === 'lp-tutor'} lesson={shown} course={course} state="ready" onRetry={noop} onClose={noop} onSaved={noop} />
       <HandOffLessonsDialog

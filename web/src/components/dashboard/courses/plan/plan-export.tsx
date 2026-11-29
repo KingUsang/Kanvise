@@ -13,13 +13,10 @@ import type { PlanModule } from '@/lib/course-plan-api'
 
 /** The class globals.css prints on its own: the whole page is hidden except this block. */
 export const PRINT_ROOT_CLASS = 'plan-print-root'
-const PRINTING_CLASS = 'printing-plan'
+export const PRINTING_CLASS = 'printing-plan'
 
-/**
- * Mounts a print-only copy of the plan under <body>, opens the print dialog
- * and calls `onDone` when it closes. Rendered only while printing.
- */
-export function PlanPrint({ title, courseName, modules, onDone }: { title: string; courseName: string; modules: PlanModule[]; onDone: () => void }) {
+/** Prints on mount, hiding the page behind the print block, and calls `onDone` when the dialog closes. */
+export function usePrintOnMount(onDone: () => void) {
   useEffect(() => {
     document.body.classList.add(PRINTING_CLASS)
     let finished = false
@@ -44,6 +41,14 @@ export function PlanPrint({ title, courseName, modules, onDone }: { title: strin
     // Printing starts once, when the block is mounted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+}
+
+/**
+ * Mounts a print-only copy of the plan under <body>, opens the print dialog
+ * and calls `onDone` when it closes. Rendered only while printing.
+ */
+export function PlanPrint({ title, courseName, modules, onDone }: { title: string; courseName: string; modules: PlanModule[]; onDone: () => void }) {
+  usePrintOnMount(onDone)
 
   return createPortal(
     <div className={PRINT_ROOT_CLASS} data-testid="plan-print">
