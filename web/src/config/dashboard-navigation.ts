@@ -15,7 +15,7 @@ export type DashboardNavGroupId = 'top' | 'people' | 'work' | 'library' | 'accou
 /** Icon names; the shell maps them to Lucide outline icons. */
 export type DashboardNavIcon =
   | 'dashboard' | 'calendar' | 'lessons' | 'timetable' | 'courses' | 'students' | 'tutors' | 'team'
-  | 'homework' | 'quizzes' | 'questionBanks' | 'resources' | 'settings' | 'payments' | 'setup'
+  | 'homework' | 'quizzes' | 'questionBanks' | 'recordings' | 'resources' | 'settings' | 'payments' | 'setup'
 
 /** Phone bottom bar areas (R-02). Everything else lives behind More. */
 export type BottomBarArea = 'today' | 'calendar' | 'lessons' | 'students' | 'more'
@@ -67,7 +67,7 @@ export const dashboardNavGroupLabels: Record<DashboardNavGroupId, string | null>
  * | Homework   | HIDDEN (owner, step 4b)  | still reachable by URL, see retiredNavItems      |
  * | Quizzes    | HIDDEN (owner, step 4b)  | still reachable by URL, see retiredNavItems      |
  * | Question banks | HIDDEN (owner, step 4b) | still reachable by URL, see retiredNavItems   |
- * | Recordings | HIDDEN (step 5)          |                                                  |
+ * | Recordings | /dashboard/recordings    | shared: admins see every lesson, agency tutors their own (17) |
  * | Resources  | /dashboard/resources     | shared: admins see every file, agency tutors their own and the team's (15) |
  * | Settings   | /dashboard/settings      | shared: admins see every section, agency tutors only PERSONAL (12) |
  * | Payments   | /dashboard/payments      | transitional, ACCOUNT, admins (payments on hold) |
@@ -84,6 +84,7 @@ export const dashboardNavItems: DashboardNavItem[] = [
   { label: 'Students', href: '/dashboard/students', icon: 'students', group: 'people', access: 'shared', keywords: ['students', 'enrolments', 'invitations'] },
   { label: 'Tutors', href: '/dashboard/tutors', icon: 'tutors', group: 'people', access: 'admin', agencyOnly: true, keywords: ['tutors', 'invites'] },
   { label: 'Team', href: '/dashboard/team', icon: 'team', group: 'people', access: 'admin', agencyOnly: true, keywords: ['team', 'admins'] },
+  { label: 'Recordings', href: '/dashboard/recordings', icon: 'recordings', group: 'library', access: 'shared', keywords: ['recordings', 'attendance', 'who came', 'watch'] },
   { label: 'Resources', href: '/dashboard/resources', icon: 'resources', group: 'library', access: 'shared', keywords: ['resources', 'notes', 'materials'] },
   { label: 'Settings', href: '/dashboard/settings', icon: 'settings', group: 'account', access: 'shared', keywords: ['settings', 'profile', 'password', 'timezone'] },
   { label: 'Payments', href: '/dashboard/payments', icon: 'payments', group: 'account', access: 'admin', keywords: ['payments', 'payouts'] },

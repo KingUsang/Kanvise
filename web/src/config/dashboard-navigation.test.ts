@@ -32,7 +32,7 @@ describe('dashboard navigation groups (SH-02)', () => {
     expect(groups(agencyAdminTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
       ['People', ['Students', 'Tutors', 'Team']],
-      ['Library', ['Resources']],
+      ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
   })
@@ -41,7 +41,7 @@ describe('dashboard navigation groups (SH-02)', () => {
     expect(groups(agencyAdmin)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
       ['People', ['Students', 'Tutors', 'Team']],
-      ['Library', ['Resources']],
+      ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
   })
@@ -50,7 +50,7 @@ describe('dashboard navigation groups (SH-02)', () => {
     expect(groups(agencyTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
       ['People', ['Students']],
-      ['Library', ['Resources']],
+      ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings']],
     ])
   })
@@ -59,7 +59,7 @@ describe('dashboard navigation groups (SH-02)', () => {
     expect(groups(independentTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
       ['People', ['Students']],
-      ['Library', ['Resources']],
+      ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
     expect(canAccessDashboardPath('/dashboard/tutors', independentTutor)).toBe(false)

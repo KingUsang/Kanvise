@@ -160,8 +160,8 @@ export function CalendarView(props: CalendarViewProps) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Calendar" description="View and plan lessons." primaryAction={newButton} phonePrimary={online ? 'fab' : 'full-width'} />
-      {online ? <Fab label="New lesson" onClick={() => onNew()} /> : null}
+      <PageHeader title="Calendar" description="View and plan lessons." primaryAction={newButton} phonePrimary={online && view !== 'agenda' ? 'fab' : 'full-width'} />
+      {online && view !== 'agenda' ? <Fab label="New lesson" onClick={() => onNew()} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" aria-label={`Previous ${UNIT[view]}`} onClick={() => onNavigate(-1)} className={iconButton}>
           <ChevronLeft aria-hidden="true" className="size-5" />
