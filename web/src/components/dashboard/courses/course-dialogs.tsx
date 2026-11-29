@@ -113,7 +113,7 @@ export function CourseConfirmDialog({ confirmation, course, pending, failure, on
 }) {
   const copy = !confirmation ? null : confirmation.kind === 'delete' ? {
     title: 'Delete course?',
-    description: `This will permanently delete ${course.name} and can't be undone. A course can't be deleted once any of its lessons has started or been marked complete.`,
+    description: `This will permanently delete ${course.name} and can't be undone. Files shared to it stay in your library. A course can't be deleted once any of its lessons has started or been marked complete.`,
     confirm: 'Delete course', tone: 'danger' as const,
   } : confirmation.kind === 'archive' ? {
     title: 'Archive this course?',

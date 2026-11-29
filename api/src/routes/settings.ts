@@ -324,6 +324,10 @@ settingsRouter.post('/data/students/:id/delete', adminOnly, async (c) => {
     // Says only that this cannot be done here, never why: the reason is about the person's other accounts.
     return c.json({ error: `${student.first_name || 'This student'}'s data can't be deleted from here. Remove them from your students instead.`, code: 'STUDENT_NOT_DELETABLE' }, 409)
   }
+  // Topic statuses, their history and proposals are not in erase_student_data's list
+  // (the profile is updated, not deleted, so no cascade runs). Idempotent, so a retry is safe.
+  const { error: courseError } = await db.rpc('erase_student_course_data', { p_school_id: account.id, p_student_id: student.id })
+  if (courseError) return saveFailed(c, courseError, 'student_course_data_delete')
   if (data.supabase_auth_id) {
     const { error: authError } = await supabase.auth.admin.deleteUser(data.supabase_auth_id)
     if (authError && authError.status !== 404) {

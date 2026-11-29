@@ -138,6 +138,14 @@ export async function courseIdsOfNote(accountId: string, note: Pick<NoteRow, 'id
   return [...new Set([...direct, ...viaFolder].map((row) => row.course_id))]
 }
 
+/** The subset of these courses a student may see: active product courses, never archived or sample ones (the rule the student course list applies). */
+export async function activeCourseIdsForLearner(accountId: string, courseIds: string[]): Promise<string[]> {
+  if (!courseIds.length) return []
+  const rows = (rethrow(await db.from('courses').select('id')
+    .eq('school_id', accountId).eq('kind', 'course').eq('status', 'active').eq('is_sample', false).in('id', courseIds)) as Array<{ id: string }> | null) || []
+  return rows.map((row) => row.id)
+}
+
 /**
  * Whether the person may open the file: someone who may see it in the library,
  * a tutor or admin who manages a course it is attached to, or a student on one
@@ -149,7 +157,7 @@ export async function canOpenNote(actor: Actor, note: NoteRow): Promise<boolean>
     if (note.deleted_at) return false
     const reach = await courseIdsOfNote(actor.accountId, note)
     if (!reach.length) return false
-    const mine = new Set(await loadStudentCourseIds(actor.userId, actor.accountId))
+    const mine = new Set(await activeCourseIdsForLearner(actor.accountId, await loadStudentCourseIds(actor.userId, actor.accountId)))
     return reach.some((id) => mine.has(id))
   }
   if (note.deleted_at) return canChangeNote(actor, note)

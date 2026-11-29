@@ -1,7 +1,7 @@
 -- Resources and the library (15 RS-01 to RS-06, 20 DM-18).
 --
 -- DM-18 says "existing, extended", so the file table stays `notes` (course
--- files today) and grows a library around it. Nothing is dropped or rewritten:
+-- files today) and grows a library around it. One constraint is replaced (the course foreign key, below); no table or column is dropped:
 --   * notes.course_id becomes optional. A file now belongs to its owner's
 --     library (tutor_id is the owner) and is shared to courses through the new
 --     course_resources table. Every existing note is backfilled as one
@@ -37,6 +37,9 @@
 --   ALTER TABLE public.notes DROP CONSTRAINT IF EXISTS notes_file_type_check;
 --   ALTER TABLE public.notes ADD CONSTRAINT notes_file_type_check
 --     CHECK (file_type IN ('pdf', 'docx', 'pptx', 'jpg', 'png', 'mp4', 'webm', 'mov'));  -- after deleting doc and ppt rows
+--   -- Files whose course was deleted after this migration have course_id NULL too. They
+--   -- are kept in storage; decide per file whether to delete them or to attach them to a
+--   -- course before running the next line, because the old cascade removed them with the course.
 --   DELETE FROM public.notes WHERE course_id IS NULL;                                  -- library-only files
 --   ALTER TABLE public.notes DROP CONSTRAINT IF EXISTS notes_course_id_fkey;
 --   ALTER TABLE public.notes ADD CONSTRAINT notes_course_id_fkey

@@ -151,7 +151,7 @@ function seed() {
       { id: 'tutor-2', first_name: 'Tom', last_name: 'Other' },
       { id: 'admin-1', first_name: 'Ada', last_name: 'Admin' },
     ],
-    courses: [{ id: CA, school_id: 'school-1', name: 'Algebra', colour: '#123456' }, { id: CB, school_id: 'school-1', name: 'Biology', colour: null }],
+    courses: [{ id: CA, school_id: 'school-1', name: 'Algebra', colour: '#123456', kind: 'course', status: 'active', is_sample: false }, { id: CB, school_id: 'school-1', name: 'Biology', colour: null, kind: 'course', status: 'active', is_sample: false }],
     resource_folders: [{ id: F1, school_id: 'school-1', owner_id: 'tutor-2', name: 'Team worksheets', team_shared: true, created_at: '2026-12-01T00:00:00Z' }],
     notes: [
       note(1),
@@ -507,6 +507,12 @@ describe('resources library', () => {
 
     it('answers 404 for a course they are not on', async () => {
       expect((await resourcesRouter.request(`/courses/${CB}`)).status).toBe(404)
+    })
+
+    it('answers 404 for the files of an archived course, in the list and on download', async () => {
+      state.tables.courses[0].status = 'archived'
+      expect((await resourcesRouter.request(`/courses/${CA}`)).status).toBe(404)
+      expect((await resourcesRouter.request(`/files/${N(1)}/download`)).status).toBe(404)
     })
 
     it('hides files that were deleted', async () => {

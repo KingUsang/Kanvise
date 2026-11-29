@@ -206,6 +206,24 @@ describe('settings API', () => {
       expect(mocks.deleteUser).toHaveBeenCalledWith('auth-1')
     })
 
+    it('also erases the student\'s course plan statuses, history and proposals', async () => {
+      const done = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(done.status).toBe(200)
+      expect(mocks.rpc).toHaveBeenCalledWith('erase_student_course_data', { p_school_id: 'account-1', p_student_id: STUDENT })
+    })
+
+    it('does not touch course plan data when the erase is blocked, and reports a failed course erase', async () => {
+      mocks.rpc.mockResolvedValue({ data: { found: true, blocked: 'other_accounts' }, error: null })
+      await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(mocks.rpc).not.toHaveBeenCalledWith('erase_student_course_data', expect.anything())
+      mocks.rpc.mockReset()
+      mocks.rpc.mockResolvedValueOnce({ data: { found: true, supabase_auth_id: 'auth-1', counts: {} }, error: null })
+        .mockResolvedValueOnce({ data: null, error: { code: 'XX000' } })
+      const failed = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(failed).toMatchObject({ status: 503, body: { code: 'SETTINGS_SAVE_FAILED' } })
+      expect(mocks.deleteUser).not.toHaveBeenCalled()
+    })
+
     it('does not delete a student whose data is kept elsewhere, and does not say so', async () => {
       mocks.rpc.mockResolvedValue({ data: { found: true, blocked: 'other_accounts' }, error: null })
       const blocked = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })

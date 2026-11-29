@@ -107,7 +107,7 @@ describe('confirmations', () => {
   it('asks Delete course? with the Bobbin wording and a red Delete course button', () => {
     const { onConfirm, onCancel } = render1({ kind: 'delete' })
     const dialog = screen.getByRole('alertdialog', { name: 'Delete course?' })
-    expect(dialog).toHaveTextContent("This will permanently delete Algebra 1 Small Group and can't be undone. A course can't be deleted once any of its lessons has started or been marked complete.")
+    expect(dialog).toHaveTextContent("This will permanently delete Algebra 1 Small Group and can't be undone. Files shared to it stay in your library. A course can't be deleted once any of its lessons has started or been marked complete.")
     expect(within(dialog).getByRole('button', { name: 'Delete course' }).className).toContain('bg-dashboard-danger')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(onCancel).toHaveBeenCalled()

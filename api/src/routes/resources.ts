@@ -657,7 +657,9 @@ resourcesRouter.get('/courses/:courseId', anyMember, async (c) => {
     if (account.role === 'learner') {
       const mine = await loadStudentCourseIds(c.get('user').id, account.id)
       if (!mine.includes(courseId)) return notFound(c, 'Course')
-      const course = rethrow(await db.from('courses').select('id, name').eq('school_id', account.id).eq('id', courseId).maybeSingle()) as { id: string; name: string } | null
+      // Archived, sample and non-course targets are hidden from students, as on /students/me/courses.
+      const course = rethrow(await db.from('courses').select('id, name').eq('school_id', account.id).eq('id', courseId)
+        .eq('kind', 'course').eq('status', 'active').eq('is_sample', false).maybeSingle()) as { id: string; name: string } | null
       if (!course) return notFound(c, 'Course')
       return c.json({ data: { course, items: await courseItems(account.id, courseId, false), can_edit: false } })
     }
