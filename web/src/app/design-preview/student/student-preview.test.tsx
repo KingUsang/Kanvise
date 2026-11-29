@@ -32,6 +32,16 @@ describe('student design preview', () => {
     expect(screen.getAllByText(text).length).toBeGreaterThan(0)
   })
 
+  it('shows the phone number on Me, and the empty optional field before one is added', () => {
+    const { unmount } = render(<StudentPreview state="sa-10-me" />)
+    expect(screen.getByLabelText('Phone (optional)')).toHaveValue('+2348012345678')
+    expect(screen.getByText('Your tutor can use it to message you on WhatsApp.')).toBeInTheDocument()
+    unmount()
+    render(<StudentPreview state="sa-10-me-phone" />)
+    expect(screen.getByLabelText('Phone (optional)')).toHaveValue('')
+    expect(screen.getByLabelText('Phone (optional)')).toHaveAttribute('type', 'tel')
+  })
+
   it('shows the reminder card only until it is answered', () => {
     const { unmount } = render(<StudentPreview state="sa-03-home" />)
     expect(screen.getByText('Get a reminder before each lesson.')).toBeInTheDocument()

@@ -182,7 +182,7 @@ export function PeoplePreview({ role, state }: { role: Role; state: string }) {
   }, [state])
   const canManage = role !== 'tutor'
   const independent = role === 'independent'
-  const isStudentPage = state.startsWith('stu-05') || ['stu-06', 'stu-07', 'stu-07-email', 'stu-08', 'stu-09'].includes(state)
+  const isStudentPage = state.startsWith('stu-05') || state.startsWith('stu-07') || ['stu-06', 'stu-08', 'stu-09'].includes(state)
   const isDashboard = state.startsWith('db-05') || state.startsWith('db-02')
 
   const listProps = (listState: StudentsListState, filters: StudentFilters = noFilters) => ({
@@ -208,6 +208,16 @@ export function PeoplePreview({ role, state }: { role: Role; state: string }) {
     if (state === 'stu-05-no-email') pageState = { kind: 'ready', student: detail({ first_name: 'Alex', last_name: 'Okoro', email: null, phone: null, status: 'no_email', timezone: null, courses: [COURSES[2]], next_lesson: null, recording: { consent: false, recorded_by_name: null, recorded_at: null, can_watch: true }, can_manage: !tutor }), notes: [] }
     if (state === 'stu-05-loading') pageState = { kind: 'loading' }
     if (state === 'stu-05-error') pageState = { kind: 'error' }
+    // STU-07 edit dialog: which student it opens for, and the address already typed (preview only).
+    const unjoined = (over: Partial<StudentDetail> = {}) => detail({ status: 'invited', invited_at: ago(3), ...over })
+    const edit: { student: StudentDetail; email?: string } | null = state === 'stu-07' ? { student: detail({ status: 'invited' }) }
+      : state === 'stu-07-email' ? { student: detail({ first_name: 'Alex', last_name: 'Okoro', email: null, status: 'no_email' }) }
+        : state === 'stu-07-edit-joined-locked' ? { student: detail() }
+          : state === 'stu-07-edit-unjoined-email' ? { student: unjoined(), email: 'casey.davis@example.org' }
+            : state === 'stu-07-edit-unjoined-email-no-line' ? { student: unjoined({ invited_at: null }), email: 'casey.davis@example.org' }
+              : state === 'stu-07-edit-add-email' ? { student: detail({ first_name: 'Alex', last_name: 'Okoro', email: null, status: 'no_email' }), email: 'alex.okoro@example.com' }
+                : null
+    if (edit && state.startsWith('stu-07-edit')) pageState = { kind: 'ready', student: edit.student, notes: NOTES.slice(0, 1) }
     const student = pageState.kind === 'ready' ? pageState.student : base
     const confirmation: StudentConfirmation | null = state === 'stu-09' ? { kind: 'remove' } : state === 'stu-05-record' ? { kind: 'record' } : state === 'stu-05-withdraw' ? { kind: 'withdraw' } : null
     return (
@@ -219,7 +229,7 @@ export function PeoplePreview({ role, state }: { role: Role; state: string }) {
         />
         <StudentConfirmDialog confirmation={confirmation} student={student} pending={false} onConfirm={noop} onCancel={noop} />
         <StudentNotesPanel open={state === 'stu-06'} onClose={noop} notes={NOTES} onAdd={asyncNoop} onEdit={asyncNoop} onPin={asyncNoop} onDelete={asyncNoop} />
-        <EditStudentDialog open={state === 'stu-07' || state === 'stu-07-email'} student={state === 'stu-07-email' ? detail({ first_name: 'Alex', last_name: 'Okoro', email: null, status: 'no_email' }) : detail({ status: 'invited' })} focusEmail={state === 'stu-07-email'} onClose={noop} onSaved={noop} />
+        <EditStudentDialog open={edit !== null} student={edit?.student ?? detail()} focusEmail={state === 'stu-07-email'} initialEmail={edit?.email} onClose={noop} onSaved={noop} />
       </Frame>
     )
   }

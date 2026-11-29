@@ -11,15 +11,17 @@ import { duplicateStudentOf, updateStudent, type StudentDetail, type StudentForm
 import { StudentFields } from './student-fields'
 
 /** Edit student (STU-07). Course and the consent checkbox are left out: consent has its own buttons. */
-export function EditStudentDialog({ open, student, focusEmail, onClose, onSaved }: {
+export function EditStudentDialog({ open, student, focusEmail, initialEmail, onClose, onSaved }: {
   open: boolean
   student: StudentDetail
   focusEmail?: boolean
+  /** Preview only: start with this address already typed in the email field. */
+  initialEmail?: string
   onClose: () => void
   onSaved: (student: StudentDetail, invited: boolean) => void
 }) {
   const start = (): StudentFormValues => emptyStudentForm({
-    first_name: student.first_name, last_name: student.last_name, email: student.email ?? '', phone: student.phone ?? '', timezone: student.timezone ?? '',
+    first_name: student.first_name, last_name: student.last_name, email: initialEmail ?? student.email ?? '', phone: student.phone ?? '', timezone: student.timezone ?? '',
   })
   const [values, setValues] = useState<StudentFormValues>(start)
   const [errors, setErrors] = useState<StudentFormErrors>({})

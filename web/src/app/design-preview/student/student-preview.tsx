@@ -89,6 +89,7 @@ function meProps(state: string): StudentMeViewProps {
     install: null,
     onSignOut: noop,
   }
+  if (state === 'sa-10-me-phone') return { ...base, profile: { ...PROFILE, phone: null } }
   if (state === 'sa-10-me-tutors') return { ...base, tutors: [...base.tutors, { id: 'm2', school_id: 's2', name: 'Bright Minds Academy' }], selectedTutor: 's1' }
   if (state === 'sa-10-me-install') return { ...base, install: { ios: false, onInstall: noop } }
   if (state === 'sa-10-me-iphone') return { ...base, install: { ios: true, onInstall: noop } }
