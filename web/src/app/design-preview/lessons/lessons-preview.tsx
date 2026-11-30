@@ -6,11 +6,17 @@ import { fixtureCourse, fixtureDetail, fixtureLesson, fixtureList } from '@/comp
 import { CancelLessonDialog, RescheduleDialog } from '@/components/dashboard/lessons/lesson-dialogs'
 import { LessonPageView, type LessonPageActions, type LessonPageState, type LessonTabId } from '@/components/dashboard/lessons/lesson-page-view'
 import { MarkMissedDialog, SummaryBanner, SummaryTabContent, type SummaryQuery } from '@/components/dashboard/lessons/summary/summary-panels'
+import { SummaryEditorView } from '@/components/dashboard/lessons/summary/summary-editor-view'
 import { fixtureComplete, fixtureSummary } from '@/components/dashboard/lessons/summary/summary-fixtures'
+import { SummaryPreviewDialog } from '@/components/dashboard/lessons/summary/summary-preview'
+import { draftFrom, viewFor, type Draft } from '@/components/dashboard/lessons/summary/summary-model'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from '@/components/dashboard/lessons/lesson-people-dialogs'
 import type { StudentLinksState } from '@/components/dashboard/lessons/student-links'
 import { fixtureDetail as recordingDetail } from '@/components/dashboard/recordings/recordings-fixtures'
 import { SessionTabView, type SessionTabState } from '@/components/dashboard/recordings/session-tab'
+import { StudentLessonView } from '@/components/student/student-lesson-view'
+import { StudentShellFrame } from '@/components/student/student-shell-frame'
+import { detailOf as studentDetailOf, PAST as STUDENT_PAST } from '@/components/student/student-lessons-fixtures'
 import type { LinkItem } from '@/lib/classroom-api'
 import { LessonsListView, type LessonsListState } from '@/components/dashboard/lessons/lessons-list-view'
 import { NewLessonWizard, type LessonWizardData, type NewLessonWizardProps } from '@/components/dashboard/lessons/new-lesson-wizard'
@@ -206,6 +212,74 @@ function sessionFor(state: string): SessionTabState | null {
   return { kind: 'ready', detail: recordingDetail() }
 }
 
+const SUMMARY_LESSON = detail({ status: 'awaiting_summary', topic: { id: 'p-1', title: 'Factorising' }, permissions: LOCKED })
+
+function summaryDraft(data: ReturnType<typeof fixtureSummary>): Draft {
+  return {
+    ...draftFrom(data),
+    topicIds: ['p-1', 'p-2'],
+    wentWell: 'Set up both equations without help.',
+    workOn: 'Slow down on the subtracting step.',
+    marks: { 'p-1:s-1': 'needs_more_work' },
+  }
+}
+
+function SummaryPreview({ state }: { state: string }) {
+  const complete = state === 'sm-04-complete'
+  const data = complete ? fixtureComplete() : fixtureSummary()
+  const lesson = complete ? detail({ status: 'complete', topic: { id: 'p-1', title: 'Factorising' }, permissions: LOCKED }) : SUMMARY_LESSON
+  const draft = summaryDraft(data)
+  const view = viewFor(draft, data, 's-1', lesson.topic?.title ?? lesson.title, 'Mon 2 Mar')
+  const editorState = state === 'sm-01-loading' ? { kind: 'loading' as const }
+    : state === 'sm-01-error' ? { kind: 'error' as const }
+      : { kind: 'ready' as const, data, lesson }
+  return (
+    <Frame role="admin" path="/dashboard/lessons/l-1/summary">
+      <SummaryEditorView
+        state={editorState}
+        draft={draft}
+        onDraft={() => undefined}
+        saveState="saved"
+        savedAt={new Date('2037-03-02T17:00:00Z')}
+        online
+        onRetrySave={noop}
+        onRetry={noop}
+        problem={null}
+        completing={false}
+        onComplete={noop}
+        onNoSummary={noop}
+        notes={<p className="whitespace-pre-wrap text-dashboard-foreground">Start with the homework from last week.
+Casey finds factorising hard.</p>}
+      />
+      {state === 'sm-04-preview' ? <SummaryPreviewDialog open onClose={noop} view={view} onComplete={noop} complete={false} /> : null}
+    </Frame>
+  )
+}
+
+function StudentSummaryPreview() {
+  const lesson = studentDetailOf(STUDENT_PAST[0], {
+    status: 'complete',
+    topic: { id: 'p-1', title: 'Factorising' },
+    summary: {
+      completed_at: '2037-03-02T17:00:00Z',
+      edited_at: null,
+      went_well: 'You set up both equations without help.',
+      work_on: 'Slow down on the subtracting step.',
+      covered: [
+        { topic_id: 'p-1', title: 'Factorising', mark: 'needs_more_work' },
+        { topic_id: 'p-2', title: 'Graphs', mark: null },
+      ],
+      extra_covered: ['Checking by substitution'],
+      homework: null,
+    },
+  })
+  return (
+    <StudentShellFrame accountName="Chen Maths" personName="Casey Davis" unread={0} pathname="/dashboard/student/lessons/l-1">
+      <StudentLessonView state={{ kind: 'ready', lesson }} onRetry={noop} zone="Africa/Lagos" />
+    </StudentShellFrame>
+  )
+}
+
 function Page({ role, state, connection }: { role: Role; state: string; connection?: string }) {
   const session = sessionFor(state)
   const [tab, setTab] = useState<LessonTabId | null>(state === 'lp-01-notes' ? 'notes' : session ? 'session' : null)
@@ -265,6 +339,8 @@ function Page({ role, state, connection }: { role: Role; state: string; connecti
 }
 
 export function LessonsPreview({ role, state, connection }: { role: Role; state: string; connection?: string }) {
+  if (state === 'sm-05') return <StudentSummaryPreview />
+  if (state.startsWith('sm-')) return <SummaryPreview state={state} />
   if (state.startsWith('lw-')) return <Wizard role={role} state={state} connection={connection} />
   if (state.startsWith('lp-')) return <Page role={role} state={state} connection={connection} />
 

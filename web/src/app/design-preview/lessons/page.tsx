@@ -24,6 +24,7 @@ function one(value: string | string[] | undefined) {
  *   lw-2-repeat lw-2-clash lw-2-clash-checking lw-2-overnight lw-3 lw-3-overnight lw-3-zones lw-3-clocks lw-duplicate lw-3-series lw-3-failed lw-3-offline lw-discard.
  * - Lesson page (LP-01, LP-02): lp-01 lp-01-notes lp-01-objectives lp-01-series lp-01-zones lp-02-starting lp-02-live lp-02-not-held
  *   lp-02-awaiting lp-02-cancelled lp-02-cancelled-undo lp-02-complete lp-loading lp-error lp-not-found lp-offline.
+ * - Lesson summary (SM-01, SM-04, SM-05): sm-01 sm-01-loading sm-01-error sm-04-preview sm-04-complete sm-05.
  * - Session tab (LP-02, 17): lp-02-session lp-02-session-loading lp-02-session-error lp-02-session-not-recorded.
  * - Join links (LP-05), shown on lp-01 and lp-02-live too: lp-05 lp-05-loading lp-05-error lp-05-offline lp-05-other-device.
  * - Dialogs: lp-03 (Reschedule) lp-03-overnight lp-03-series lp-03-clash lp-03-failed lp-03-offline, lp-04 (Cancel) lp-04-not-held (Mark as cancelled) lp-04-series lp-04-failed,
