@@ -89,6 +89,18 @@ describe('autosave (08 SM-01)', () => {
     expect(await screen.findByText(/Saved/)).toBeInTheDocument()
   })
 
+  it('preserves both fields when edits arrive before React renders the first update', async () => {
+    renderClient()
+    const wentWell = await screen.findByRole('textbox', { name: 'What went well' })
+    const workOn = await screen.findByRole('textbox', { name: 'What to work on' })
+    act(() => {
+      fireEvent.change(wentWell, { target: { value: 'Went well' } })
+      fireEvent.change(workOn, { target: { value: 'Signs.' } })
+    })
+    await waitFor(() => expect(mocks.saveSummary).toHaveBeenCalledTimes(1))
+    expect(mocks.saveSummary).toHaveBeenCalledWith('l-1', expect.objectContaining({ went_well: 'Went well', work_on: 'Signs.' }))
+  })
+
   it('starts from the topics ticked in the classroom and saves them with the first edit', async () => {
     mocks.fetchSummary.mockResolvedValue(oneStudent({ ticked_in_lesson_topic_ids: ['p-1'] }))
     renderClient()

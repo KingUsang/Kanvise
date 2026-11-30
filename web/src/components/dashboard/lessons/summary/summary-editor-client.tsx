@@ -14,7 +14,7 @@ import { useOnline } from '@/lib/offline/use-online'
 import { toast } from '@/lib/toast'
 import { LessonNotes } from '../lesson-page-view'
 import { CloseWithoutSummaryDialog } from './close-without-summary-dialog'
-import { SummaryEditorView, type EditorState } from './summary-editor-view'
+import { SummaryEditorView, type DraftUpdate, type EditorState } from './summary-editor-view'
 import { draftFrom, inputFrom, sameDraft, summaryProblem, type Draft } from './summary-model'
 
 const SAVE_DELAY_MS = 800
@@ -80,7 +80,10 @@ export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { les
     return () => clearTimeout(timer)
   }, [draft, dirty, online, delayMs, flush])
 
-  const onDraft = (next: Draft) => {
+  const onDraft = (update: DraftUpdate) => {
+    const current = latest.current
+    if (!current) return
+    const next = typeof update === 'function' ? update(current) : update
     latest.current = next
     setDraft(next)
     setDirty(true)
