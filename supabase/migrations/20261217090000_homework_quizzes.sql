@@ -704,7 +704,7 @@ BEGIN
 
   WITH per_topic AS (
     SELECT q.topic_id, pg_catalog.count(*) AS asked,
-           pg_catalog.count(*) FILTER (WHERE o.is_correct) AS right
+           pg_catalog.count(*) FILTER (WHERE o.is_correct) AS right_count
     FROM public.quiz_questions q
     LEFT JOIN public.quiz_answers a ON a.question_id = q.id AND a.attempt_id = v_attempt.id
     LEFT JOIN public.quiz_options o ON o.id = a.option_id
@@ -713,11 +713,11 @@ BEGIN
   )
   SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
     'topic_id', topic_id, 'student_id', p_student_id,
-    'status', CASE WHEN asked >= 2 AND right = asked THEN 'knows_it' ELSE 'needs_work' END,
+    'status', CASE WHEN asked >= 2 AND right_count = asked THEN 'knows_it' ELSE 'needs_work' END,
     'source', 'quiz', 'source_id', p_quiz_id)), '[]'::jsonb)
   INTO v_rows
   FROM per_topic
-  WHERE (asked >= 2 AND right = asked) OR right * 2 <= asked;
+  WHERE (asked >= 2 AND right_count = asked) OR right_count * 2 <= asked;
 
   IF pg_catalog.jsonb_array_length(v_rows) > 0 THEN
     BEGIN
