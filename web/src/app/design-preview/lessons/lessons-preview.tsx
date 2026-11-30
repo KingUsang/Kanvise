@@ -270,7 +270,7 @@ function StudentSummaryPreview() {
         { topic_id: 'p-2', title: 'Graphs', mark: null },
       ],
       extra_covered: ['Checking by substitution'],
-      homework: null,
+      homework: [],
     },
   })
   return (

@@ -9,7 +9,7 @@ afterEach(cleanup)
 
 const summary = (over: Partial<StudentSummary> = {}): StudentSummary => ({
   completed_at: '2026-11-30T17:00:00Z', edited_at: null, went_well: 'You set up both equations without help.', work_on: 'Slow down on the subtracting step.',
-  covered: [{ topic_id: 'p-1', title: 'Factorising', mark: 'needs_more_work' }, { topic_id: 'p-2', title: 'Graphs', mark: null }], extra_covered: ['Checking by substitution'], homework: null, ...over,
+  covered: [{ topic_id: 'p-1', title: 'Factorising', mark: 'needs_more_work' }, { topic_id: 'p-2', title: 'Graphs', mark: null }], extra_covered: ['Checking by substitution'], homework: [], ...over,
 })
 
 const complete = PAST.find((row) => row.status === 'complete') ?? { ...PAST[0], status: 'complete' as const }

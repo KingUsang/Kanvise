@@ -9,6 +9,7 @@ import { saveQuizDraft } from '@/lib/quizzes-api'
 import { useQuery } from '@tanstack/react-query'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
 import { getApiUrl } from '@/config/api'
+import { useActiveAccountId } from '@/lib/account-preference'
 
 /*
  * QZ-01 · New quiz start dialog (11 QZ-01). "Write my own first" is the default.
@@ -18,8 +19,9 @@ import { getApiUrl } from '@/config/api'
 type CourseOption = { id: string; name: string }
 
 function useCourses() {
+  const accountId = useActiveAccountId()
   return useQuery<CourseOption[]>({
-    queryKey: ['quiz-courses'],
+    queryKey: ['quiz-courses', accountId ?? null],
     queryFn: async () => {
       const response = await authenticatedApiFetch(`${getApiUrl()}/courses?kind=course&status=active&include_students=false`)
       if (!response.ok) return []

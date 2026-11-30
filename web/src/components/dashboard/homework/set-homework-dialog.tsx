@@ -8,6 +8,7 @@ import { setHomework, type SetHomeworkBody } from '@/lib/homework-api'
 import { useQuery } from '@tanstack/react-query'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
 import { getApiUrl } from '@/config/api'
+import { useActiveAccountId } from '@/lib/account-preference'
 
 /*
  * HW-01 · Set homework dialog (10 HW-01). A side sheet when opened from Lesson tools (CR-03).
@@ -19,8 +20,9 @@ import { getApiUrl } from '@/config/api'
 type CourseOption = { id: string; name: string }
 
 function useCourses() {
+  const accountId = useActiveAccountId()
   return useQuery<CourseOption[]>({
-    queryKey: ['homework-courses'],
+    queryKey: ['homework-courses', accountId ?? null],
     queryFn: async () => {
       const response = await authenticatedApiFetch(`${getApiUrl()}/courses?kind=course&status=active&include_students=false`)
       if (!response.ok) return []

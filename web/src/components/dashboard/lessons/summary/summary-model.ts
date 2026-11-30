@@ -3,11 +3,9 @@ import type { StaffSummary, StudentSummary, SummaryInput, SummaryMark } from '@/
 /*
  * The summary editor's state and the text it makes (08 SM-01, SM-04, SM-05). Pure, so it is tested without a page.
  *
- * Homework seam: step 7 (spec 10) adds the Homework section. Until it lands this flag is off, the section is not
- * drawn, and "Set homework" never appears. Turn it on in the same change that supplies `homework` from the API and
- * a HomeworkSection for the editor's `homeworkSlot`.
+ * Step 7 supplies the linked Homework items from the summary API and the editor's `homeworkSlot`.
  */
-export const SUMMARY_HOMEWORK_ENABLED = false
+export const SUMMARY_HOMEWORK_ENABLED = true
 
 export const WENT_WELL_PLACEHOLDER = 'e.g. Casey set up both equations without help and checked her answers by substituting back.'
 export const WORK_ON_PLACEHOLDER = 'e.g. Mixing up signs when subtracting one equation from another (questions 3 and 5). Slow down on that step.'
@@ -91,10 +89,11 @@ export type StudentView = {
   extra: string[]
   wentWell: string
   workOn: string
+  homework: StaffSummary['homework']
 }
 
 /** The student-facing view of one student from the draft. A group student's own text wins over the shared text. */
-export function viewFor(draft: Draft, data: Pick<StaffSummary, 'topics'>, studentId: string | null, title: string, dateText: string): StudentView {
+export function viewFor(draft: Draft, data: Pick<StaffSummary, 'topics' | 'homework'>, studentId: string | null, title: string, dateText: string): StudentView {
   const note = studentId ? draft.students[studentId] : undefined
   const topics = new Map(data.topics.map((topic) => [topic.id, topic.title]))
   return {
@@ -104,6 +103,7 @@ export function viewFor(draft: Draft, data: Pick<StaffSummary, 'topics'>, studen
     extra: draft.extra.map((line) => line.trim()).filter(Boolean),
     wentWell: note?.went_well.trim() || draft.wentWell.trim(),
     workOn: note?.work_on.trim() || draft.workOn.trim(),
+    homework: data.homework,
   }
 }
 
@@ -115,6 +115,7 @@ export function viewFromStudent(summary: StudentSummary, title: string, dateText
     extra: summary.extra_covered,
     wentWell: summary.went_well.trim(),
     workOn: summary.work_on.trim(),
+    homework: summary.homework,
   }
 }
 

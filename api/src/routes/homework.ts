@@ -8,7 +8,8 @@ import {
 } from '../middleware/auth'
 import type { AccountContext, TenantVariables, TenantUser } from '../types'
 import { tutorCanManageCourse } from '../lib/course-management-access'
-import { loadStudentCourseIds } from '../lib/student-course-access'
+import { listCourseLearnerIds, loadStudentCourseIds, studentHasCourseAccess } from '../lib/student-course-access'
+import { mapSafeRpcError } from '../lib/safe-rpc-error'
 
 /*
  * Homework routes (10 HW-01 to HW-05, 20 DM-12). The DB functions hand_in_homework and mark_homework do the
@@ -233,12 +234,18 @@ homeworkRouter.post('/', async (c) => {
     return c.json({ error: 'The due date has already passed', code: 'DEADLINE_PASSED' }, 400)
   }
 
-  // Validate students
+  // Validate the course relationship and canonical active account membership
+  // before creating participant-scoped homework.
   const studentIds = data.for_student_ids ?? null
+  let courseStudentIds: string[]
+  try {
+    courseStudentIds = await listCourseLearnerIds(user.school_id, data.course_id)
+  } catch {
+    return c.json({ error: 'Could not resolve course students', code: 'DB_ERROR' }, 503)
+  }
   if (studentIds) {
-    const { data: enrolled } = await db.from('enrolments').select('student_id').eq('school_id', user.school_id).eq('course_id', data.course_id).in('student_id', studentIds)
-    const enrolledIds = new Set((enrolled || []).map((r: any) => r.student_id))
-    if (studentIds.some((id) => !enrolledIds.has(id))) {
+    const allowedIds = new Set(courseStudentIds)
+    if (studentIds.some((id) => !allowedIds.has(id))) {
       return c.json({ error: 'One or more students are not on this course', code: 'STUDENT_NOT_ON_COURSE' }, 400)
     }
   }
@@ -266,8 +273,7 @@ homeworkRouter.post('/', async (c) => {
   if (studentIds) {
     studentCount = studentIds.length
   } else {
-    const { count } = await db.from('enrolments').select('student_id', { count: 'exact', head: true }).eq('school_id', user.school_id).eq('course_id', data.course_id)
-    studentCount = count ?? 0
+    studentCount = courseStudentIds.length
   }
 
   return c.json({ data: { id: hw.id, student_count: studentCount } }, 201)
@@ -291,9 +297,10 @@ homeworkRouter.get('/:id', async (c) => {
       return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
     }
     const subs = await submissionRows(user.school_id, id)
-    // Load enrolled students
-    const { data: enrolled } = await db.from('enrolments').select('student_id').eq('school_id', user.school_id).eq('course_id', hw.course_id)
-    const allIds = (enrolled || []).map((r: any) => r.student_id as string).filter((sid: string) => !hw.for_student_ids || hw.for_student_ids.includes(sid))
+    // Enrolment supplies the course relationship; active account membership
+    // is the authority for participant reads.
+    const courseStudentIds = await listCourseLearnerIds(user.school_id, hw.course_id)
+    const allIds = courseStudentIds.filter((sid: string) => !hw.for_student_ids || hw.for_student_ids.includes(sid))
     const { data: profiles } = await db.from('user_profiles').select('id, first_name, last_name').in('id', allIds)
     const profileMap = new Map((profiles || []).map((p: any) => [p.id, p]))
     const subMap = new Map(subs.map((s) => [s.student_id, s]))
@@ -417,6 +424,9 @@ homeworkRouter.post('/:id/remind/:studentId', async (c) => {
   const hw = await homeworkRow(user.school_id, id)
   if (!hw) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   if (!(await canManageHomework(user, hw.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  const targetAllowed = (hw.for_student_ids?.includes(studentId) ?? false)
+    || await studentHasCourseAccess(studentId, user.school_id, hw.course_id).catch(() => false)
+  if (!targetAllowed) return c.json({ error: 'Student is not on this homework', code: 'NOT_FOUND' }, 404)
 
   const today = new Date().toISOString().slice(0, 10)
   const { data: existing } = await db.from('homework_reminders')
@@ -424,7 +434,8 @@ homeworkRouter.post('/:id/remind/:studentId', async (c) => {
     .gte('reminded_at', `${today}T00:00:00Z`).maybeSingle()
   if (existing) return c.json({ data: { sent: false, reason: 'already_reminded_today' } })
 
-  await db.from('homework_reminders').upsert({ assignment_id: id, student_id: studentId, school_id: user.school_id, reminded_by: user.id, reminded_at: new Date().toISOString() })
+  const { error: reminderError } = await db.from('homework_reminders').upsert({ assignment_id: id, student_id: studentId, school_id: user.school_id, reminded_by: user.id, reminded_at: new Date().toISOString() })
+  if (reminderError) return c.json({ error: 'Could not send reminder', code: 'DB_ERROR' }, 503)
   return c.json({ data: { sent: true } })
 })
 
@@ -449,9 +460,13 @@ homeworkRouter.post('/:id/hand-in', async (c) => {
   })
 
   if (error) {
-    const code = error.message?.split('\n')[0] ?? 'DB_ERROR'
-    const status = code === 'NOT_FOUND' ? 404 : code === 'HOMEWORK_CLOSED' ? 409 : code === 'ALREADY_MARKED' ? 409 : 400
-    return c.json({ error: error.message, code }, status)
+    const mapped = mapSafeRpcError(error, 'Could not hand in homework', {
+      NOT_FOUND: 404,
+      NOT_ON_HOMEWORK: 404,
+      HOMEWORK_CLOSED: 409,
+      ALREADY_MARKED: 409,
+    })
+    return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
   }
 
   return c.json({ data: result })
@@ -488,9 +503,11 @@ homeworkRouter.post('/:id/mark/:studentId', async (c) => {
   })
 
   if (error) {
-    const code = error.message?.split('\n')[0] ?? 'DB_ERROR'
-    const status = code === 'NOT_FOUND' ? 404 : code === 'NOT_HANDED_IN' ? 409 : 400
-    return c.json({ error: error.message, code }, status)
+    const mapped = mapSafeRpcError(error, 'Could not mark homework', {
+      NOT_FOUND: 404,
+      NOT_HANDED_IN: 409,
+    })
+    return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
   }
 
   return c.json({ data: result })

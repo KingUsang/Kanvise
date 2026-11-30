@@ -81,6 +81,7 @@ export type LessonDetail = Omit<LessonRow, 'students'> & {
   activity: LessonActivityEvent[]
   series: { id: string; position: number; total: number; following: number } | null
   permissions: LessonPermissions
+  before_homework: Array<{ id: string; title: string; deadline_at: string; status: 'open' | 'past_due' | 'closed' }>
 }
 
 export type RepeatInput = { weekdays: number[]; every_weeks: number; after?: number; until?: string }

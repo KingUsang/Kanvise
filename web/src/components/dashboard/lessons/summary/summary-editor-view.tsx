@@ -16,7 +16,7 @@ import { UnderlineTabs } from '@/components/ui/tabs'
 import { ErrorState } from '@/components/dashboard/async-states'
 import type { FieldState } from '@/lib/offline/save-queue'
 import { lessonPersonName, type LessonDetail } from '@/lib/lessons-api'
-import type { StaffSummary, SummaryMark, SummaryStudent } from '@/lib/lesson-summary-api'
+import type { HomeworkSummaryItem, StaffSummary, SummaryMark, SummaryStudent } from '@/lib/lesson-summary-api'
 import { formatDay } from '@/lib/lessons-format'
 import {
   editedText, MARK_LABEL, markKey, SUMMARY_HOMEWORK_ENABLED, viewFor, WENT_WELL_PLACEHOLDER, WORK_ON_PLACEHOLDER,
@@ -58,6 +58,14 @@ function Section({ id, title, children, invalid = false, hint }: { id: string; t
       <div className="mt-3 space-y-3">{children}</div>
     </Card>
   )
+}
+
+export function HomeworkSummarySlot({ items, onSet }: { items: HomeworkSummaryItem[]; onSet: () => void }) {
+  return items.length > 0 ? (
+    <ul className="space-y-2">
+      {items.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2"><Link href={`/dashboard/homework/${item.id}`} className="font-semibold text-dashboard-primary hover:underline">{item.title}</Link><span className="text-dashboard-small text-dashboard-muted">{item.status === 'closed' ? 'Closed' : item.status === 'past_due' ? 'Past due' : 'Open'}</span></li>)}
+    </ul>
+  ) : <div className="space-y-2"><p className="text-dashboard-muted">No homework is linked to this lesson.</p><Button variant="outline" onClick={onSet}>Set homework</Button></div>
 }
 
 function TextBox({ id, label, value, onChange, placeholder }: { id: string; label: string; value: string; onChange: (value: string) => void; placeholder: string }) {

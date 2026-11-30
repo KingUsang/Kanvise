@@ -266,11 +266,37 @@ export function lessonActionItems(lesson: LessonDetail, actions: Pick<LessonPage
   return items
 }
 
+function BeforeHomeworkCard({ homework, zone }: { homework: LessonDetail['before_homework']; zone: string }) {
+  return (
+    <Card aria-labelledby="lesson-before-homework">
+      <SectionTitle id="lesson-before-homework">Before this lesson · Homework</SectionTitle>
+      {homework.length ? (
+        <ul className="space-y-2">
+          {homework.map((item) => (
+            <li key={item.id} className="flex items-start justify-between gap-3">
+              <span className="min-w-0">
+                <Link href={`/dashboard/homework/${item.id}`} className="font-semibold text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+                  {item.title}
+                </Link>
+                <span className="block text-dashboard-small text-dashboard-muted">Due {formatShortDay(item.deadline_at, zone)}</span>
+              </span>
+              <StatusChip
+                status={item.status === 'closed' ? 'cancelled' : item.status === 'past_due' ? 'missed' : 'planned'}
+                label={item.status === 'closed' ? 'Closed' : item.status === 'past_due' ? 'Past due' : 'Open'}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-dashboard-muted">Nothing is due before this lesson.</p>}
+    </Card>
+  )
+}
+
 /**
  * Lesson page (LP-01, LP-02). Before this lesson and anything Kavi are not
  * here: they are left out until their steps, never disabled.
  */
-export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session, summary, banner }: {
+export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session, summary, banner, beforeHomework }: {
   state: LessonPageState
   actions: LessonPageActions
   /** The tab named in the address, or null: then the page opens on its default tab for the status. */
@@ -410,6 +436,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
           </TabPanel>
         </div>
         <div className="min-w-0 space-y-4">
+          {beforeHomework ?? <BeforeHomeworkCard homework={lesson.before_homework} zone={zone} />}
           <ActivityCard lesson={lesson} />
           <Card aria-labelledby="lesson-tutor">
             <SectionTitle id="lesson-tutor" action={permissions.can_change_tutor && viewerIsAdmin ? (

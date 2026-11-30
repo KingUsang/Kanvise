@@ -9,6 +9,7 @@ import { toast } from '@/lib/toast'
 import { useQuery } from '@tanstack/react-query'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
 import { getApiUrl } from '@/config/api'
+import { useActiveAccountId } from '@/lib/account-preference'
 
 /*
  * QZ-03 / QZ-04 · Settings and Send (11 QZ-03, QZ-04). Side panel over the builder.
@@ -17,8 +18,9 @@ import { getApiUrl } from '@/config/api'
 type StudentOption = { id: string; first_name: string; last_name: string; has_email: boolean }
 
 function useCourseStudents(courseId: string) {
+  const accountId = useActiveAccountId()
   return useQuery<StudentOption[]>({
-    queryKey: ['quiz-students', courseId],
+    queryKey: ['quiz-students', accountId ?? null, courseId],
     queryFn: async () => {
       const response = await authenticatedApiFetch(`${getApiUrl()}/courses/${encodeURIComponent(courseId)}/students`)
       if (!response.ok) return []

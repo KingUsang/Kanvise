@@ -16,6 +16,7 @@ const OBJECTIVE = '60000000-0000-4000-8000-000000000001'
 const ENDED = '20000000-0000-4000-8000-000000000001'
 const EMPTY = '20000000-0000-4000-8000-000000000002'
 const PLANNED = '20000000-0000-4000-8000-000000000003'
+const HOMEWORK = '70000000-0000-4000-8000-000000000001'
 
 const mocks = vi.hoisted(() => ({
   db: null as any,
@@ -117,7 +118,7 @@ describe('GET /lesson-hub/:id/summary', () => {
       expect.objectContaining({ id: SAM, joined: true, included: true }),
       expect.objectContaining({ id: SUE, joined: false, included: false }),
     ])
-    expect(data.homework).toBeNull()
+    expect(data.homework).toEqual([])
     expect(data.plan).toEqual({ total: 2, covered: 0 })
   })
 
@@ -151,6 +152,17 @@ describe('GET /lesson-hub/:id/summary', () => {
     const { body: result } = await staff(`/${ENDED}/summary`)
     expect(result.data.nobody_came).toBe(true)
     expect(result.data.students.every((row: any) => row.included)).toBe(true)
+  })
+
+  it('returns linked published homework and filters student-targeted work', async () => {
+    mocks.db = completed({ attendance_records: [{ school_id: A, live_class_id: ENDED, student_id: SAM, joined_at: hours(-3) }, { school_id: A, live_class_id: ENDED, student_id: SUE, joined_at: hours(-3) }], assignments: [
+      { id: HOMEWORK, school_id: A, course_id: COURSE, lesson_id: ENDED, title: 'Factorising practice', deadline_at: hours(24), closed_at: null, is_published: true, for_student_ids: [SUE] },
+    ] })
+    expect((await staff(`/${ENDED}/summary`)).body.data.homework).toEqual([expect.objectContaining({ id: HOMEWORK, title: 'Factorising practice', status: 'open' })])
+    as('learner', SAM)
+    expect((await student(`/${ENDED}`)).body.data.summary.homework).toEqual([])
+    as('learner', SUE)
+    expect((await student(`/${ENDED}`)).body.data.summary.homework).toEqual([expect.objectContaining({ id: HOMEWORK })])
   })
 })
 
@@ -239,7 +251,7 @@ describe("the student's lesson", () => {
       completed_at: expect.any(String), edited_at: null,
       went_well: 'Set up both equations.', work_on: 'Sam: slow down on step 2.',
       covered: [{ topic_id: T_FACTOR, title: 'Factorising', mark: 'needs_more_work' }],
-      extra_covered: ['Checking by substitution'], homework: null,
+      extra_covered: ['Checking by substitution'], homework: [],
     })
     expect(JSON.stringify(result)).not.toContain('PRIVATE')
     expect(JSON.stringify(result)).not.toContain('notes')

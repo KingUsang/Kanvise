@@ -72,6 +72,25 @@ ALTER TABLE public.submissions
   ADD COLUMN redo_note text CHECK (redo_note IS NULL OR char_length(redo_note) <= 5000);
 CREATE INDEX submissions_waiting_idx ON public.submissions (school_id, submitted_at) WHERE reviewed_at IS NULL AND redo_asked_at IS NULL;
 
+-- Child records below carry the account key with their parent key. These
+-- uniques make the composite foreign keys enforce tenant identity instead of
+-- relying on every service-role query to remember a second predicate.
+ALTER TABLE public.assignments
+  ADD CONSTRAINT assignments_school_id_id_key UNIQUE (school_id, id);
+ALTER TABLE public.submissions
+  ADD CONSTRAINT submissions_school_id_id_key UNIQUE (school_id, id);
+ALTER TABLE public.courses
+  ADD CONSTRAINT courses_school_id_id_key UNIQUE (school_id, id);
+ALTER TABLE public.live_classes
+  ADD CONSTRAINT live_classes_school_id_id_key UNIQUE (school_id, id);
+ALTER TABLE public.account_memberships
+  ADD CONSTRAINT account_memberships_school_person_id_key UNIQUE (school_id, person_id);
+ALTER TABLE public.assignments
+  ADD CONSTRAINT assignments_school_course_fkey FOREIGN KEY (school_id, course_id)
+    REFERENCES public.courses (school_id, id) ON DELETE CASCADE,
+  ADD CONSTRAINT assignments_school_lesson_fkey FOREIGN KEY (school_id, lesson_id)
+    REFERENCES public.live_classes (school_id, id) ON DELETE SET NULL;
+
 CREATE TABLE public.assignment_files (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
@@ -82,7 +101,9 @@ CREATE TABLE public.assignment_files (
   content_type text,
   size_bytes bigint,
   UNIQUE (assignment_id, position),
-  UNIQUE (school_id, file_key)
+  UNIQUE (school_id, file_key),
+  CONSTRAINT assignment_files_school_assignment_fkey FOREIGN KEY (school_id, assignment_id)
+    REFERENCES public.assignments (school_id, id) ON DELETE CASCADE
 );
 
 CREATE TABLE public.submission_files (
@@ -95,15 +116,22 @@ CREATE TABLE public.submission_files (
   content_type text,
   size_bytes bigint,
   UNIQUE (submission_id, position),
-  UNIQUE (school_id, file_key)
+  UNIQUE (school_id, file_key),
+  CONSTRAINT submission_files_school_submission_fkey FOREIGN KEY (school_id, submission_id)
+    REFERENCES public.submissions (school_id, id) ON DELETE CASCADE
 );
 
 -- Got it / Needs more work on a topic the homework checked (10 HW-05). Neither is the start; no row is "none".
 CREATE TABLE public.submission_topic_choices (
+  school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
   submission_id uuid NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
   topic_id uuid NOT NULL REFERENCES public.plan_topics(id) ON DELETE CASCADE,
   choice text NOT NULL CHECK (choice IN ('got_it', 'needs_more_work')),
-  PRIMARY KEY (submission_id, topic_id)
+  PRIMARY KEY (submission_id, topic_id),
+  CONSTRAINT submission_topic_choices_school_submission_fkey FOREIGN KEY (school_id, submission_id)
+    REFERENCES public.submissions (school_id, id) ON DELETE CASCADE,
+  CONSTRAINT submission_topic_choices_school_topic_fkey FOREIGN KEY (school_id, topic_id)
+    REFERENCES public.plan_topics (school_id, id) ON DELETE CASCADE
 );
 
 -- One Remind a day at most (10 HW-03).
@@ -113,7 +141,11 @@ CREATE TABLE public.homework_reminders (
   school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
   reminded_at timestamptz NOT NULL DEFAULT now(),
   reminded_by uuid REFERENCES public.user_profiles(id) ON DELETE SET NULL,
-  PRIMARY KEY (assignment_id, student_id)
+  PRIMARY KEY (assignment_id, student_id),
+  CONSTRAINT homework_reminders_school_assignment_fkey FOREIGN KEY (school_id, assignment_id)
+    REFERENCES public.assignments (school_id, id) ON DELETE CASCADE,
+  CONSTRAINT homework_reminders_student_membership_fkey FOREIGN KEY (school_id, student_id)
+    REFERENCES public.account_memberships (school_id, person_id) ON DELETE CASCADE
 );
 
 -- ---------------------------------------------------------------------------
@@ -138,13 +170,18 @@ CREATE TABLE public.quizzes (
     REFERENCES public.courses (school_id, id) ON DELETE CASCADE,
   CONSTRAINT quizzes_sent_has_time CHECK ((status = 'draft') = (sent_at IS NULL))
 );
+ALTER TABLE public.quizzes ADD CONSTRAINT quizzes_school_id_id_key UNIQUE (school_id, id);
 CREATE INDEX quizzes_course_idx ON public.quizzes (school_id, course_id, status);
 
 CREATE TABLE public.quiz_students (
   quiz_id uuid NOT NULL REFERENCES public.quizzes(id) ON DELETE CASCADE,
   student_id uuid NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
-  PRIMARY KEY (quiz_id, student_id)
+  PRIMARY KEY (quiz_id, student_id),
+  CONSTRAINT quiz_students_school_quiz_fkey FOREIGN KEY (school_id, quiz_id)
+    REFERENCES public.quizzes (school_id, id) ON DELETE CASCADE,
+  CONSTRAINT quiz_students_student_membership_fkey FOREIGN KEY (school_id, student_id)
+    REFERENCES public.account_memberships (school_id, person_id) ON DELETE CASCADE
 );
 CREATE INDEX quiz_students_student_idx ON public.quiz_students (student_id, school_id);
 
@@ -159,16 +196,23 @@ CREATE TABLE public.quiz_questions (
   -- Kavi drafts questions in checkpoint C. The two flags are here so the builder and the starting check can read them.
   kavi_drafted boolean NOT NULL DEFAULT false,
   checked boolean NOT NULL DEFAULT false,
-  UNIQUE (quiz_id, position) DEFERRABLE INITIALLY DEFERRED
+  UNIQUE (quiz_id, position) DEFERRABLE INITIALLY DEFERRED,
+  CONSTRAINT quiz_questions_school_id_key UNIQUE (school_id, id),
+  CONSTRAINT quiz_questions_school_quiz_fkey FOREIGN KEY (school_id, quiz_id)
+    REFERENCES public.quizzes (school_id, id) ON DELETE CASCADE
 );
 
 CREATE TABLE public.quiz_options (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
   question_id uuid NOT NULL REFERENCES public.quiz_questions(id) ON DELETE CASCADE,
   position integer NOT NULL CHECK (position BETWEEN 1 AND 6),
   body text NOT NULL DEFAULT '' CHECK (char_length(body) <= 500),
   is_correct boolean NOT NULL DEFAULT false,
-  UNIQUE (question_id, position) DEFERRABLE INITIALLY DEFERRED
+  UNIQUE (question_id, position) DEFERRABLE INITIALLY DEFERRED,
+  CONSTRAINT quiz_options_school_id_key UNIQUE (school_id, id),
+  CONSTRAINT quiz_options_school_question_fkey FOREIGN KEY (school_id, question_id)
+    REFERENCES public.quiz_questions (school_id, id) ON DELETE CASCADE
 );
 CREATE UNIQUE INDEX quiz_options_one_correct_idx ON public.quiz_options (question_id) WHERE is_correct;
 
@@ -184,16 +228,28 @@ CREATE TABLE public.quiz_attempts (
   total integer CHECK (total IS NULL OR total >= 0),
   is_late boolean NOT NULL DEFAULT false,
   CONSTRAINT quiz_attempts_one_each UNIQUE (quiz_id, student_id),
-  CONSTRAINT quiz_attempts_finished_has_score CHECK ((finished_at IS NULL) = (score IS NULL))
+  CONSTRAINT quiz_attempts_school_id_key UNIQUE (school_id, id),
+  CONSTRAINT quiz_attempts_finished_has_score CHECK ((finished_at IS NULL) = (score IS NULL)),
+  CONSTRAINT quiz_attempts_school_quiz_fkey FOREIGN KEY (school_id, quiz_id)
+    REFERENCES public.quizzes (school_id, id) ON DELETE CASCADE,
+  CONSTRAINT quiz_attempts_student_membership_fkey FOREIGN KEY (school_id, student_id)
+    REFERENCES public.account_memberships (school_id, person_id) ON DELETE CASCADE
 );
 CREATE INDEX quiz_attempts_student_idx ON public.quiz_attempts (student_id, school_id);
 
 CREATE TABLE public.quiz_answers (
+  school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
   attempt_id uuid NOT NULL REFERENCES public.quiz_attempts(id) ON DELETE CASCADE,
   question_id uuid NOT NULL REFERENCES public.quiz_questions(id) ON DELETE CASCADE,
   option_id uuid NOT NULL REFERENCES public.quiz_options(id) ON DELETE CASCADE,
   answered_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (attempt_id, question_id)
+  PRIMARY KEY (attempt_id, question_id),
+  CONSTRAINT quiz_answers_school_attempt_fkey FOREIGN KEY (school_id, attempt_id)
+    REFERENCES public.quiz_attempts (school_id, id) ON DELETE CASCADE,
+  CONSTRAINT quiz_answers_school_question_fkey FOREIGN KEY (school_id, question_id)
+    REFERENCES public.quiz_questions (school_id, id) ON DELETE CASCADE,
+  CONSTRAINT quiz_answers_school_option_fkey FOREIGN KEY (school_id, option_id)
+    REFERENCES public.quiz_options (school_id, id) ON DELETE CASCADE
 );
 
 ALTER TABLE public.assignment_files ENABLE ROW LEVEL SECURITY;
@@ -238,6 +294,11 @@ BEGIN
   SELECT * INTO v_hw FROM public.assignments
   WHERE id = p_assignment_id AND school_id = p_school_id AND is_published FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'NOT_FOUND'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.account_memberships
+    WHERE school_id = p_school_id AND person_id = p_student_id
+      AND role = 'learner' AND status = 'active'
+  ) THEN RAISE EXCEPTION 'NOT_ON_HOMEWORK'; END IF;
   IF v_hw.for_student_ids IS NOT NULL AND NOT (p_student_id = ANY (v_hw.for_student_ids)) THEN RAISE EXCEPTION 'NOT_ON_HOMEWORK'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.enrolments WHERE school_id = p_school_id AND student_id = p_student_id AND course_id = v_hw.course_id) THEN
     RAISE EXCEPTION 'NOT_ON_HOMEWORK';
@@ -306,6 +367,11 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'NOT_FOUND'; END IF;
   SELECT * INTO v_sub FROM public.submissions WHERE assignment_id = p_assignment_id AND student_id = p_student_id AND school_id = p_school_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'NOT_HANDED_IN'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.account_memberships
+    WHERE school_id = p_school_id AND person_id = p_student_id
+      AND role = 'learner' AND status = 'active'
+  ) THEN RAISE EXCEPTION 'NOT_HANDED_IN'; END IF;
   IF v_feedback IS NOT NULL AND char_length(v_feedback) > 5000 THEN RAISE EXCEPTION 'FEEDBACK_TOO_LONG'; END IF;
 
   IF p_redo THEN
@@ -332,8 +398,8 @@ BEGIN
       IF NOT EXISTS (SELECT 1 FROM public.plan_topics WHERE id = (v_choice ->> 'topic_id')::uuid AND course_id = v_hw.course_id AND school_id = p_school_id) THEN
         RAISE EXCEPTION 'TOPIC_NOT_FOUND';
       END IF;
-      INSERT INTO public.submission_topic_choices (submission_id, topic_id, choice)
-      VALUES (v_sub.id, (v_choice ->> 'topic_id')::uuid, v_choice ->> 'choice')
+      INSERT INTO public.submission_topic_choices (school_id, submission_id, topic_id, choice)
+      VALUES (p_school_id, v_sub.id, (v_choice ->> 'topic_id')::uuid, v_choice ->> 'choice')
       ON CONFLICT (submission_id, topic_id) DO UPDATE SET choice = EXCLUDED.choice;
       v_rows := v_rows || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
         'topic_id', v_choice ->> 'topic_id', 'student_id', p_student_id,
@@ -416,8 +482,8 @@ BEGIN
         IF pg_catalog.jsonb_array_length(v_q -> 'options') > 6 THEN RAISE EXCEPTION 'QUIZ_INCOMPLETE'; END IF;
         FOR v_o IN SELECT pg_catalog.jsonb_array_elements(v_q -> 'options') LOOP
           v_opos := v_opos + 1;
-          INSERT INTO public.quiz_options (question_id, position, body, is_correct)
-          VALUES (v_qid, v_opos, pg_catalog.left(COALESCE(v_o ->> 'body', ''), 500), COALESCE((v_o ->> 'is_correct')::boolean, false));
+          INSERT INTO public.quiz_options (school_id, question_id, position, body, is_correct)
+          VALUES (p_school_id, v_qid, v_opos, pg_catalog.left(COALESCE(v_o ->> 'body', ''), 500), COALESCE((v_o ->> 'is_correct')::boolean, false));
         END LOOP;
       END IF;
     END LOOP;
@@ -490,7 +556,12 @@ BEGIN
 
   SELECT pg_catalog.array_agg(DISTINCT e.student_id) INTO v_ids
   FROM public.enrolments e
-  WHERE e.school_id = p_school_id AND e.course_id = v_quiz.course_id AND e.student_id = ANY (COALESCE(p_student_ids, '{}'::uuid[]));
+  WHERE e.school_id = p_school_id AND e.course_id = v_quiz.course_id AND e.student_id = ANY (COALESCE(p_student_ids, '{}'::uuid[]))
+    AND EXISTS (
+      SELECT 1 FROM public.account_memberships m
+      WHERE m.school_id = p_school_id AND m.person_id = e.student_id
+        AND m.role = 'learner' AND m.status = 'active'
+    );
   v_count := COALESCE(pg_catalog.cardinality(v_ids), 0);
   IF v_count = 0 THEN RAISE EXCEPTION 'NO_STUDENTS'; END IF;
   IF v_count <> pg_catalog.cardinality(ARRAY(SELECT DISTINCT unnest(p_student_ids))) THEN RAISE EXCEPTION 'STUDENT_NOT_ON_COURSE'; END IF;
@@ -536,7 +607,12 @@ DECLARE
 BEGIN
   SELECT * INTO v_quiz FROM public.quizzes WHERE id = p_quiz_id AND school_id = p_school_id AND status IN ('sent', 'closed');
   IF NOT FOUND THEN RAISE EXCEPTION 'QUIZ_NOT_FOUND'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.quiz_students WHERE quiz_id = p_quiz_id AND student_id = p_student_id) THEN RAISE EXCEPTION 'NOT_ON_QUIZ'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.account_memberships
+    WHERE school_id = p_school_id AND person_id = p_student_id
+      AND role = 'learner' AND status = 'active'
+  ) THEN RAISE EXCEPTION 'NOT_ON_QUIZ'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.quiz_students WHERE school_id = p_school_id AND quiz_id = p_quiz_id AND student_id = p_student_id) THEN RAISE EXCEPTION 'NOT_ON_QUIZ'; END IF;
   SELECT * INTO v_attempt FROM public.quiz_attempts WHERE quiz_id = p_quiz_id AND student_id = p_student_id;
   IF FOUND THEN
     RETURN pg_catalog.jsonb_build_object('attempt_id', v_attempt.id, 'finished', v_attempt.finished_at IS NOT NULL);
@@ -563,16 +639,22 @@ AS $$
 DECLARE
   v_attempt public.quiz_attempts%ROWTYPE;
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.account_memberships
+    WHERE school_id = p_school_id AND person_id = p_student_id
+      AND role = 'learner' AND status = 'active'
+  ) THEN RAISE EXCEPTION 'NOT_STARTED'; END IF;
   SELECT * INTO v_attempt FROM public.quiz_attempts
   WHERE quiz_id = p_quiz_id AND student_id = p_student_id AND school_id = p_school_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'NOT_STARTED'; END IF;
   IF v_attempt.finished_at IS NOT NULL THEN RAISE EXCEPTION 'ALREADY_FINISHED'; END IF;
   IF NOT EXISTS (
-    SELECT 1 FROM public.quiz_options o JOIN public.quiz_questions q ON q.id = o.question_id
-    WHERE o.id = p_option_id AND q.id = p_question_id AND q.quiz_id = p_quiz_id
+    SELECT 1 FROM public.quiz_options o JOIN public.quiz_questions q ON q.id = o.question_id AND q.school_id = o.school_id
+    WHERE o.school_id = p_school_id AND q.school_id = p_school_id
+      AND o.id = p_option_id AND q.id = p_question_id AND q.quiz_id = p_quiz_id
   ) THEN RAISE EXCEPTION 'QUIZ_NOT_FOUND'; END IF;
-  INSERT INTO public.quiz_answers (attempt_id, question_id, option_id)
-  VALUES (v_attempt.id, p_question_id, p_option_id)
+  INSERT INTO public.quiz_answers (school_id, attempt_id, question_id, option_id)
+  VALUES (p_school_id, v_attempt.id, p_question_id, p_option_id)
   ON CONFLICT (attempt_id, question_id) DO UPDATE SET option_id = EXCLUDED.option_id, answered_at = pg_catalog.now();
 END;
 $$;
@@ -594,11 +676,16 @@ DECLARE
   v_total integer;
   v_rows jsonb;
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.account_memberships
+    WHERE school_id = p_school_id AND person_id = p_student_id
+      AND role = 'learner' AND status = 'active'
+  ) THEN RAISE EXCEPTION 'NOT_STARTED'; END IF;
   SELECT * INTO v_attempt FROM public.quiz_attempts
   WHERE quiz_id = p_quiz_id AND student_id = p_student_id AND school_id = p_school_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'NOT_STARTED'; END IF;
   IF v_attempt.finished_at IS NOT NULL THEN RAISE EXCEPTION 'ALREADY_FINISHED'; END IF;
-  SELECT * INTO v_quiz FROM public.quizzes WHERE id = p_quiz_id;
+  SELECT * INTO v_quiz FROM public.quizzes WHERE id = p_quiz_id AND school_id = p_school_id;
 
   SELECT pg_catalog.count(*)::integer INTO v_total FROM public.quiz_questions WHERE quiz_id = p_quiz_id;
   SELECT pg_catalog.count(*)::integer INTO v_score

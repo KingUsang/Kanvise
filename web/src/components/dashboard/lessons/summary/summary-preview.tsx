@@ -12,7 +12,7 @@ export function StudentSummaryBody({ view, topicChips, topicHref, homework }: {
   topicChips?: (item: StudentView['covered'][number]) => React.ReactNode
   /** The Summary tab links each topic to the course plan. */
   topicHref?: (topicId: string) => string | null
-  /** Step 7 supplies the Homework card. Not drawn while SUMMARY_HOMEWORK_ENABLED is off. */
+  /** Optional override for callers that need a custom Homework card. */
   homework?: React.ReactNode
 }) {
   const covered = view.covered.length + view.extra.length
@@ -45,7 +45,12 @@ export function StudentSummaryBody({ view, topicChips, topicHref, homework }: {
           <p className="mt-1 whitespace-pre-wrap break-words text-dashboard-foreground">{view.workOn}</p>
         </section>
       ) : null}
-      {SUMMARY_HOMEWORK_ENABLED && homework ? <section aria-labelledby="sv-homework"><h3 id="sv-homework" className="text-dashboard-body font-semibold text-dashboard-foreground">Homework</h3>{homework}</section> : null}
+      {SUMMARY_HOMEWORK_ENABLED && (homework || view.homework.length > 0) ? (
+        <section aria-labelledby="sv-homework">
+          <h3 id="sv-homework" className="text-dashboard-body font-semibold text-dashboard-foreground">Homework</h3>
+          {homework ?? <ul className="mt-2 space-y-2">{view.homework.map((item) => <li key={item.id}><Link href={`/dashboard/homework/${item.id}`} className="font-semibold text-dashboard-primary hover:underline">{item.title}</Link><span className="ml-2 text-dashboard-small text-dashboard-muted">{item.status === 'closed' ? 'Closed' : item.status === 'past_due' ? 'Past due' : 'Open'}</span></li>)}</ul>}
+        </section>
+      ) : null}
     </div>
   )
 }

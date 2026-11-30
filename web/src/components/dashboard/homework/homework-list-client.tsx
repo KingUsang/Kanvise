@@ -11,6 +11,7 @@ import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { UnderlineTabs } from '@/components/ui/tabs'
 import { ErrorState } from '@/components/dashboard/async-states'
+import { useActiveAccountId } from '@/lib/account-preference'
 import { SetHomeworkDialog } from './set-homework-dialog'
 import { listHomework, dueDateLabel, type HomeworkListItem } from '@/lib/homework-api'
 
@@ -81,10 +82,11 @@ function HomeworkTable({ items }: { items: HomeworkListItem[] }) {
 }
 
 export function HomeworkListClient() {
+  const accountId = useActiveAccountId()
   const [tab, setTab] = useState<Tab>('to_mark')
   const [setOpen, setSetOpen] = useState(false)
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['homework-list', tab],
+    queryKey: ['homework-list', accountId ?? null, tab],
     queryFn: () => listHomework(tab),
     staleTime: 30_000,
   })

@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { getQuiz, closeQuiz, type QuizDetail } from '@/lib/quizzes-api'
 import { toast } from '@/lib/toast'
+import { useActiveAccountId } from '@/lib/account-preference'
 
 /*
  * QZ-06 · Quiz results page (11 QZ-06).
@@ -115,8 +116,9 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
 
 export function QuizPageClient({ quizId }: { quizId: string }) {
   const queryClient = useQueryClient()
+  const accountId = useActiveAccountId()
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['quiz', quizId],
+    queryKey: ['quiz', accountId ?? null, quizId],
     queryFn: () => getQuiz(quizId),
     staleTime: 30_000,
   })
@@ -136,7 +138,7 @@ export function QuizPageClient({ quizId }: { quizId: string }) {
   return (
     <QuizPageReady
       quiz={data}
-      onRefetch={() => { void queryClient.invalidateQueries({ queryKey: ['quiz', quizId] }) }}
+      onRefetch={() => { void queryClient.invalidateQueries({ queryKey: ['quiz', accountId ?? null, quizId] }) }}
     />
   )
 }

@@ -78,7 +78,7 @@ describe('what the student sees', () => {
   })
 
   it('reads the same shape from the API answer for a student', () => {
-    const view = viewFromStudent({ completed_at: 'x', edited_at: null, went_well: ' Good ', work_on: '', covered: [{ topic_id: 'p-1', title: 'Factorising', mark: 'got_it' }], extra_covered: [], homework: null }, 'Factorising', 'Mon 2 Mar')
+    const view = viewFromStudent({ completed_at: 'x', edited_at: null, went_well: ' Good ', work_on: '', covered: [{ topic_id: 'p-1', title: 'Factorising', mark: 'got_it' }], extra_covered: [], homework: [] }, 'Factorising', 'Mon 2 Mar')
     expect(summaryAsText(view)).toBe('Factorising, Mon 2 Mar\n\nWhat we covered\n- Factorising (Got it)\n\nWhat went well\nGood')
   })
 })

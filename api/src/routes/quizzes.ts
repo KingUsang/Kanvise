@@ -8,7 +8,8 @@ import {
 } from '../middleware/auth'
 import type { AccountContext, TenantVariables, TenantUser } from '../types'
 import { tutorCanManageCourse } from '../lib/course-management-access'
-import { loadStudentCourseIds } from '../lib/student-course-access'
+import { filterActiveLearnerIds, listCourseLearnerIds, loadStudentCourseIds, studentHasCourseAccess } from '../lib/student-course-access'
+import { mapSafeRpcError } from '../lib/safe-rpc-error'
 
 /*
  * Quiz routes (11 QZ-01 to QZ-06, 20 DM-13). The DB functions save_quiz_draft, send_quiz, close_quiz,
@@ -105,6 +106,10 @@ const saveAnswerSchema = z.object({
 async function canManageQuiz(user: TenantUser, courseId: string): Promise<boolean> {
   if (user.role !== 'admin' && user.role !== 'tutor') return false
   return (await tutorCanManageCourse(user, courseId)).allowed
+}
+
+async function studentCanUseQuiz(user: TenantUser, courseId: string) {
+  return studentHasCourseAccess(user.id, user.school_id, courseId).catch(() => false)
 }
 
 async function quizRow(schoolId: string, id: string) {
@@ -210,9 +215,8 @@ quizzesRouter.post('/', async (c) => {
   })
 
   if (error) {
-    const code = error.message?.split('\n')[0] ?? 'DB_ERROR'
-    const status = code === 'QUIZ_NOT_FOUND' ? 404 : code === 'QUIZ_LOCKED' ? 409 : 400
-    return c.json({ error: error.message, code }, status)
+    const mapped = mapSafeRpcError(error, 'Could not save quiz', { QUIZ_NOT_FOUND: 404, QUIZ_LOCKED: 409 })
+    return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
   }
 
   return c.json({ data: { id: quizId } }, data.quiz_id ? 200 : 201)
@@ -237,7 +241,7 @@ quizzesRouter.get('/:id', async (c) => {
 
     // Load students and their attempt status
     const { data: quizStudents } = await db.from('quiz_students').select('student_id').eq('quiz_id', id)
-    const studentIds = (quizStudents || []).map((r: any) => r.student_id)
+    const studentIds = await filterActiveLearnerIds(user.school_id, (quizStudents || []).map((r: any) => r.student_id))
     const { data: attempts } = studentIds.length
       ? await db.from('quiz_attempts').select('student_id, started_at, finished_at, score, total, is_late').eq('quiz_id', id)
       : { data: [] }
@@ -354,19 +358,25 @@ quizzesRouter.post('/:id/send', async (c) => {
   if (!parsed.success) return c.json({ error: 'Invalid request', code: 'VALIDATION_ERROR' }, 400)
   const { data } = parsed
 
+  const requestedStudentIds = [...new Set(data.student_ids)]
+  const allowedStudentIds = await listCourseLearnerIds(user.school_id, quiz.course_id).catch(() => null)
+  if (!allowedStudentIds) return c.json({ error: 'Could not resolve course students', code: 'DB_ERROR' }, 503)
+  if (requestedStudentIds.some((studentId) => !allowedStudentIds.includes(studentId))) {
+    return c.json({ error: 'One or more selected students are not on this course', code: 'STUDENT_NOT_ON_COURSE' }, 400)
+  }
+
   const { data: count, error } = await db.rpc('send_quiz', {
     p_school_id: user.school_id,
     p_quiz_id: id,
-    p_student_ids: data.student_ids,
+    p_student_ids: requestedStudentIds,
     p_due_at: data.due_at ?? null,
     p_show_answers: data.show_answers,
     p_shuffle: data.shuffle_options,
   })
 
   if (error) {
-    const code = error.message?.split('\n')[0] ?? 'DB_ERROR'
-    const status = code === 'QUIZ_NOT_FOUND' ? 404 : code === 'QUIZ_LOCKED' ? 409 : code === 'QUIZ_INCOMPLETE' ? 400 : 400
-    return c.json({ error: error.message, code }, status)
+    const mapped = mapSafeRpcError(error, 'Could not send quiz', { QUIZ_NOT_FOUND: 404, QUIZ_LOCKED: 409 })
+    return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
   }
 
   return c.json({ data: { student_count: count } })
@@ -386,8 +396,8 @@ quizzesRouter.post('/:id/close', async (c) => {
 
   const { error } = await db.rpc('close_quiz', { p_school_id: user.school_id, p_quiz_id: id })
   if (error) {
-    const code = error.message?.split('\n')[0] ?? 'DB_ERROR'
-    return c.json({ error: error.message, code }, code === 'QUIZ_NOT_FOUND' ? 404 : 400)
+    const mapped = mapSafeRpcError(error, 'Could not close quiz', { QUIZ_NOT_FOUND: 404 })
+    return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
   }
   return c.json({ data: { id, closed: true } })
 })
@@ -410,8 +420,8 @@ quizzesRouter.post('/:id/wording', async (c) => {
 
   const { error } = await db.rpc('edit_quiz_wording', { p_school_id: user.school_id, p_quiz_id: id, p_body: JSON.stringify(parsed.data) })
   if (error) {
-    const code = error.message?.split('\n')[0] ?? 'DB_ERROR'
-    return c.json({ error: error.message, code }, code === 'QUIZ_NOT_FOUND' ? 404 : 400)
+    const mapped = mapSafeRpcError(error, 'Could not update quiz wording', { QUIZ_NOT_FOUND: 404 })
+    return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
   }
   return c.json({ data: { id } })
 })
@@ -425,11 +435,12 @@ quizzesRouter.post('/:id/start', async (c) => {
   const id = c.req.param('id')
   const quiz = await quizRow(user.school_id, id)
   if (!quiz || quiz.status === 'draft') return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+  if (!await studentCanUseQuiz(user, quiz.course_id)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
 
   const { data: result, error } = await db.rpc('quiz_start', { p_school_id: user.school_id, p_student_id: user.id, p_quiz_id: id })
   if (error) {
-    const code = error.message?.split('\n')[0] ?? 'DB_ERROR'
-    return c.json({ error: error.message, code }, code === 'QUIZ_NOT_OPEN' ? 409 : code === 'NOT_ON_QUIZ' ? 403 : 400)
+    const mapped = mapSafeRpcError(error, 'Could not start quiz', { QUIZ_NOT_FOUND: 404, QUIZ_NOT_OPEN: 409, NOT_ON_QUIZ: 403 })
+    return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
   }
 
   // Load questions (shuffle if the quiz requires it)
@@ -468,6 +479,8 @@ quizzesRouter.put('/:id/answer/:questionId', async (c) => {
   const user = c.get('user')
   const id = c.req.param('id')
   const questionId = c.req.param('questionId')
+  const quiz = await quizRow(user.school_id, id)
+  if (!quiz || !await studentCanUseQuiz(user, quiz.course_id)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   const body = await c.req.json().catch(() => null)
   const parsed = saveAnswerSchema.safeParse(body)
   if (!parsed.success) return c.json({ error: 'Invalid request', code: 'VALIDATION_ERROR' }, 400)
@@ -481,8 +494,8 @@ quizzesRouter.put('/:id/answer/:questionId', async (c) => {
   })
 
   if (error) {
-    const code = error.message?.split('\n')[0] ?? 'DB_ERROR'
-    return c.json({ error: error.message, code }, code === 'NOT_STARTED' ? 409 : code === 'ALREADY_FINISHED' ? 409 : 400)
+    const mapped = mapSafeRpcError(error, 'Could not save quiz answer', { NOT_STARTED: 409, ALREADY_FINISHED: 409 })
+    return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
   }
 
   return c.json({ data: result })
@@ -495,15 +508,16 @@ quizzesRouter.put('/:id/answer/:questionId', async (c) => {
 quizzesRouter.post('/:id/finish', async (c) => {
   const user = c.get('user')
   const id = c.req.param('id')
+  const quiz = await quizRow(user.school_id, id)
+  if (!quiz || !await studentCanUseQuiz(user, quiz.course_id)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
 
   const { data: result, error } = await db.rpc('quiz_finish', { p_school_id: user.school_id, p_student_id: user.id, p_quiz_id: id })
   if (error) {
-    const code = error.message?.split('\n')[0] ?? 'DB_ERROR'
-    return c.json({ error: error.message, code }, code === 'NOT_STARTED' ? 409 : code === 'ALREADY_FINISHED' ? 409 : 400)
+    const mapped = mapSafeRpcError(error, 'Could not finish quiz', { NOT_STARTED: 409, ALREADY_FINISHED: 409 })
+    return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
   }
 
   // If show_answers, load per-question result
-  const quiz = await quizRow(user.school_id, id)
   if (quiz?.show_answers) {
     const questions = await quizQuestions(user.school_id, id)
     const { data: attempt } = await db.from('quiz_attempts').select('id, score, total').eq('quiz_id', id).eq('student_id', user.id).maybeSingle()

@@ -63,15 +63,23 @@ export async function loadClassroomLesson(schoolId: string, lessonId: string): P
 }
 
 export async function loadLessonStudentIds(lesson: Pick<ClassroomLesson, 'id' | 'school_id' | 'course_id' | 'students_managed'>): Promise<string[]> {
+  let candidateIds: string[]
   if (lesson.students_managed) {
     const { data, error } = await db.from('lesson_students').select('student_id').eq('lesson_id', lesson.id).is('removed_at', null)
     if (error) throw error
-    return (data || []).map((row: { student_id: string }) => row.student_id)
+    candidateIds = (data || []).map((row: { student_id: string }) => row.student_id)
+  } else {
+    if (!lesson.course_id) return []
+    const { data, error } = await db.from('enrolments').select('student_id').eq('school_id', lesson.school_id).eq('course_id', lesson.course_id)
+    if (error) throw error
+    candidateIds = [...new Set((data || []).map((row: { student_id: string }) => row.student_id as string))] as string[]
   }
-  if (!lesson.course_id) return []
-  const { data, error } = await db.from('enrolments').select('student_id').eq('school_id', lesson.school_id).eq('course_id', lesson.course_id)
-  if (error) throw error
-  return [...new Set((data || []).map((row: { student_id: string }) => row.student_id as string))] as string[]
+  if (!candidateIds.length) return []
+  const { data: memberships, error: membershipError } = await db.from('account_memberships')
+    .select('person_id').eq('school_id', lesson.school_id).eq('role', 'learner').eq('status', 'active').in('person_id', candidateIds)
+  if (membershipError) throw membershipError
+  const active = new Set((memberships || []).map((row: { person_id: string }) => row.person_id))
+  return candidateIds.filter((id) => active.has(id))
 }
 
 export async function firstNames(ids: string[]): Promise<Map<string, string>> {

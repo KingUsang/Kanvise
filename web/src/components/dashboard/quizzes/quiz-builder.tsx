@@ -10,6 +10,7 @@ import { toast } from '@/lib/toast'
 import { useQuery } from '@tanstack/react-query'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
 import { getApiUrl } from '@/config/api'
+import { useActiveAccountId } from '@/lib/account-preference'
 
 /*
  * QZ-02 · Quiz builder (11 QZ-02). Full-page, inline title editing, left question list,
@@ -53,8 +54,9 @@ function emptyQuestion(): QuestionDraft {
 type TopicOption = { id: string; title: string; module_title: string }
 
 function useTopics(courseId: string) {
+  const accountId = useActiveAccountId()
   return useQuery<TopicOption[]>({
-    queryKey: ['quiz-topics', courseId],
+    queryKey: ['quiz-topics', accountId ?? null, courseId],
     queryFn: async () => {
       const response = await authenticatedApiFetch(`${getApiUrl()}/course-hub/${encodeURIComponent(courseId)}/plan-topics`)
       if (!response.ok) return []

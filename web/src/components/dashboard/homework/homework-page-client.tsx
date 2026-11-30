@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { ErrorState } from '@/components/dashboard/async-states'
+import { useActiveAccountId } from '@/lib/account-preference'
 import { MarkingSheet } from './marking-sheet'
 import { getHomework, closeHomework, remindStudent, dueDateLabel, type HomeworkDetail } from '@/lib/homework-api'
 import { toast } from '@/lib/toast'
@@ -144,8 +145,9 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
 
 export function HomeworkPageClient({ homeworkId }: { homeworkId: string }) {
   const queryClient = useQueryClient()
+  const accountId = useActiveAccountId()
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['homework', homeworkId],
+    queryKey: ['homework', accountId ?? null, homeworkId],
     queryFn: () => getHomework(homeworkId),
     staleTime: 30_000,
   })
@@ -165,7 +167,7 @@ export function HomeworkPageClient({ homeworkId }: { homeworkId: string }) {
   return (
     <HomeworkPageReady
       homework={data}
-      onRefetch={() => { void queryClient.invalidateQueries({ queryKey: ['homework', homeworkId] }) }}
+      onRefetch={() => { void queryClient.invalidateQueries({ queryKey: ['homework', accountId ?? null, homeworkId] }) }}
     />
   )
 }

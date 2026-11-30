@@ -54,6 +54,7 @@ export function fixtureDetail(over: Partial<LessonDetail> = {}): LessonDetail {
     activity: [{ id: 'a-1', event: 'created', at: '2037-02-20T09:00:00.000Z', actor: person('t-1', 'Priya', 'Shah'), details: {} }],
     series: null,
     permissions: { can_reschedule: true, can_cancel: true, can_edit_students: true, can_change_tutor: true, can_undo: false },
+    before_homework: [],
     ...over,
   }
 }

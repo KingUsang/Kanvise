@@ -83,11 +83,10 @@ describe('the sections (08 SM-01)', () => {
     expect(screen.getByRole('button', { name: /Add something else we covered/ })).toBeInTheDocument()
   })
 
-  it('leaves the Homework section out until step 7 lands', () => {
+  it('renders the Step 7 Homework slot when supplied', () => {
     render(<Harness data={oneToOne()} homeworkSlot={<p>HOMEWORK SLOT</p>} />)
-    expect(screen.queryByRole('heading', { name: 'Homework' })).not.toBeInTheDocument()
-    expect(screen.queryByText('HOMEWORK SLOT')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Set homework|No homework this time/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Homework' })).toBeInTheDocument()
+    expect(screen.getByText('HOMEWORK SLOT')).toBeInTheDocument()
   })
 
   it('shows the lesson notes collapsed when empty and open when they have text', () => {

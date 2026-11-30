@@ -11,6 +11,7 @@ import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { UnderlineTabs } from '@/components/ui/tabs'
 import { ErrorState } from '@/components/dashboard/async-states'
+import { useActiveAccountId } from '@/lib/account-preference'
 import { NewQuizDialog } from './new-quiz-dialog'
 import { listQuizzes, type QuizListItem } from '@/lib/quizzes-api'
 
@@ -45,10 +46,11 @@ function QuizRow({ item }: { item: QuizListItem }) {
 }
 
 export function QuizzesListClient() {
+  const accountId = useActiveAccountId()
   const [tab, setTab] = useState<Tab>('sent')
   const [newOpen, setNewOpen] = useState(false)
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['quizzes-list', tab],
+    queryKey: ['quizzes-list', accountId ?? null, tab],
     queryFn: () => listQuizzes(tab),
     staleTime: 30_000,
   })

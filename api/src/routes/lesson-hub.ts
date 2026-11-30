@@ -635,7 +635,7 @@ async function lessonDetail(c: any, row: LessonRow) {
   const context = await loadLessonContext(account.id, [row])
   const lesson = shapeLesson(row, context, 100)
   const students = context.students.get(row.id) || []
-  const [zones, notes, activity, series, objectives] = await Promise.all([
+  const [zones, notes, activity, series, objectives, beforeHomework] = await Promise.all([
     (async () => {
       const out = new Map<string, string | null>()
       for (const part of chunks(students.map((student) => student.id))) {
@@ -654,6 +654,11 @@ async function lessonDetail(c: any, row: LessonRow) {
       : Promise.resolve([]),
     row.plan_topic_id
       ? (rethrow(await db.from('plan_objectives').select('id, text, position').eq('school_id', account.id).eq('topic_id', row.plan_topic_id).order('position', { ascending: true })) as Array<{ id: string; text: string; position: number }> | null) || []
+      : Promise.resolve([]),
+    row.course_id
+      ? (rethrow(await db.from('assignments').select('id, title, deadline_at, closed_at')
+        .eq('school_id', account.id).eq('course_id', row.course_id).eq('is_published', true)
+        .lte('deadline_at', row.scheduled_at).order('deadline_at', { ascending: false }).limit(20)) as Array<{ id: string; title: string; deadline_at: string; closed_at: string | null }> | null) || []
       : Promise.resolve([]),
   ])
   const actors = await loadTutorCards(account.id, [...activity.flatMap((event) => (event.actor_id ? [event.actor_id] : [])), ...(notes?.updated_by ? [notes.updated_by] : [])])
@@ -693,6 +698,12 @@ async function lessonDetail(c: any, row: LessonRow) {
       can_change_tutor: open && admin,
       can_undo: row.status === 'cancelled' && Boolean(row.cancelled_at) && now - new Date(row.cancelled_at as string).getTime() <= UNDO_WINDOW_MS && ends > now,
     },
+    before_homework: beforeHomework.map((item) => ({
+      id: item.id,
+      title: item.title,
+      deadline_at: item.deadline_at,
+      status: item.closed_at ? 'closed' : new Date(item.deadline_at).getTime() < now ? 'past_due' : 'open',
+    })),
   }
 }
 
