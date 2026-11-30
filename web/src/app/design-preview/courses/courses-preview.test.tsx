@@ -128,11 +128,12 @@ describe('Courses design preview', () => {
     expect(screen.getAllByText("You're offline. You can change the plan when you're back online.").length).toBeGreaterThan(0)
   })
 
-  it('has no Kavi, lesson, homework or quiz control on any plan state', () => {
+  it('has no Kavi control while exposing the shipped Homework and Quizzes tabs', () => {
     for (const state of ['crs-04', 'crs-06', 'crs-08', 'crs-04-draft']) {
       render(<CoursesPreview role="admin" state={state} />)
       expect(document.body.textContent).not.toMatch(/Kavi|Draft with|Regenerate/)
-      expect(screen.queryByRole('tab', { name: /Homework|Quizzes/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'Homework' })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'Quizzes' })).toBeInTheDocument()
       cleanup()
     }
   })

@@ -40,6 +40,11 @@ function seed() {
   return createMemoryDb({
     schools: [{ id: A, students_can_watch_recordings: true }],
     user_profiles: [{ id: TUTOR, first_name: 'Michael', last_name: 'C' }, { id: CASEY, first_name: 'Casey', last_name: 'D' }, { id: SAM, first_name: 'Sam', last_name: 'E' }],
+    account_memberships: [
+      { school_id: A, person_id: TUTOR, role: 'tutor', status: 'active' },
+      { school_id: A, person_id: CASEY, role: 'learner', status: 'active' },
+      { school_id: A, person_id: SAM, role: 'learner', status: 'active' },
+    ],
     live_classes: [lesson(L1), lesson(L2, { recording_decision: 'consent_missing', recording_missing_student_ids: [SAM], scheduled_at: '2026-11-30T15:00:00Z' })],
     lesson_students: [{ school_id: A, lesson_id: L1, student_id: CASEY, removed_at: null }, { school_id: A, lesson_id: L2, student_id: SAM, removed_at: null }],
     live_class_recordings: [{ id: R1, live_class_id: L1, status: 'ready', r2_file_key: 'k.mp4', version: 2, duration_seconds: 3500, delete_after: '2027-03-01T00:00:00Z', deleted_at: null, created_at: '2026-12-01T16:10:00Z', live_classes: { school_id: A } }],

@@ -21,6 +21,8 @@ import { withSearchParams } from '@/lib/use-url-state'
 import { AddStudentsDialog, AddTutorsDialog, archiveFailureMessage, CourseConfirmDialog, EditCourseDialog, type CourseConfirmation } from './course-dialogs'
 import { CourseResourcesTab } from '@/components/dashboard/resources/course-resources'
 import { useCoursePlan } from './plan/use-course-plan'
+import { CourseHomeworkTab } from './course-homework-tab'
+import { CourseQuizzesTab } from './course-quizzes-tab'
 import { HandOffLessonsDialog } from '@/components/dashboard/lessons/hand-off-lessons-dialog'
 import { subjectOptions } from './course-wizard-model'
 import { CoursePageView, parseCourseTab, type CoursePageState, type CourseTab } from './course-page-view'
@@ -175,6 +177,8 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
         independent={independent}
         plan={coursePlan}
         resources={detail ? <CourseResourcesTab courseId={detail.id} courseName={detail.name} canEdit={detail.permissions.can_edit} active={tab === 'resources'} /> : undefined}
+        homework={detail ? <CourseHomeworkTab courseId={detail.id} active={tab === 'homework'} /> : undefined}
+        quizzes={detail ? <CourseQuizzesTab courseId={detail.id} active={tab === 'quizzes'} /> : undefined}
         actions={{
           onEdit: () => setEditing(true),
           onArchive: () => setConfirmation({ kind: 'archive' }),

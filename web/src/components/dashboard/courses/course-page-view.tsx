@@ -25,12 +25,14 @@ export type CoursePageState =
   | { kind: 'notFound' }
   | { kind: 'ready'; course: CourseDetail }
 
-export type CourseTab = 'summary' | 'plan' | 'resources'
+export type CourseTab = 'summary' | 'plan' | 'resources' | 'homework' | 'quizzes'
 
-/** Tabs built so far (04 CRS-05). Homework and Quizzes are left out (not disabled) until those screens exist. */
+/** Tabs built so far. Homework and Quizzes are added in step 7 (10, 11). */
 export const COURSE_TABS: Array<{ id: CourseTab; label: string }> = [
   { id: 'summary', label: 'Summary' },
   { id: 'plan', label: 'Course plan' },
+  { id: 'homework', label: 'Homework' },
+  { id: 'quizzes', label: 'Quizzes' },
   { id: 'resources', label: 'Resources' },
 ]
 
@@ -152,16 +154,18 @@ export function courseActionItems(course: CourseDetail, actions: Pick<CoursePage
 }
 
 /**
- * Course page (CRS-03), Summary, Course plan and Resources tabs. Homework,
- * Quizzes and the starting check are left out until their screens exist:
- * absent from the page, never disabled. The Lessons card has Next lesson,
- * New lesson and All lessons (4b). The course plan cards are slots (course-plan-slots).
+ * Course page (CRS-03), Summary, Course plan, Homework, Quizzes and Resources tabs. The course plan
+ * cards are slots (course-plan-slots). Homework and Quizzes use slot props.
  */
-export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan, resources }: {
+export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan, resources, homework, quizzes }: {
   /** The Resources tab body, built by CourseResourcesTab (15). Without it the tab shows nothing. */
   resources?: ReactNode
   /** The plan pieces from useCoursePlan. Without them the page shows the placeholders (tests). */
   plan?: { build: ReactNode; summary: ReactNode; tab: ReactNode }
+  /** The Homework tab content. Without it the tab shows the empty state. */
+  homework?: ReactNode
+  /** The Quizzes tab content. Without it the tab shows the empty state. */
+  quizzes?: ReactNode
   state: CoursePageState
   actions: CoursePageActions
   tab: CourseTab
@@ -312,6 +316,14 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
 
       <TabPanel idPrefix="course" id="plan" active={tab === 'plan'}>
         {plan ? plan.tab : <PlanTabSlot course={course} />}
+      </TabPanel>
+
+      <TabPanel idPrefix="course" id="homework" active={tab === 'homework'}>
+        {homework ?? <div className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-8 text-center text-dashboard-muted">No homework set for this course yet.</div>}
+      </TabPanel>
+
+      <TabPanel idPrefix="course" id="quizzes" active={tab === 'quizzes'}>
+        {quizzes ?? <div className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-8 text-center text-dashboard-muted">No quizzes for this course yet.</div>}
       </TabPanel>
 
       <TabPanel idPrefix="course" id="resources" active={tab === 'resources'}>

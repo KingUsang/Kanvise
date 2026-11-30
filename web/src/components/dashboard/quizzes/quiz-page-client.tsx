@@ -1,0 +1,144 @@
+'use client'
+
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { PageHeader } from '@/components/ui/page-header'
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
+import { Badge } from '@/components/ui/badge'
+import { ErrorState } from '@/components/dashboard/async-states'
+import { getQuiz, closeQuiz, type QuizDetail } from '@/lib/quizzes-api'
+import { toast } from '@/lib/toast'
+import { useActiveAccountId } from '@/lib/account-preference'
+
+/*
+ * QZ-06 · Quiz results page (11 QZ-06).
+ */
+
+function StudentAttemptRow({ student, questions }: { student: QuizDetail['students'][number]; questions: QuizDetail['questions'] }) {
+  const name = `${student.first_name} ${student.last_name}`.trim() || 'A student'
+  return (
+    <tr className="border-t border-dashboard-outline first:border-t-0">
+      <td className="py-3 pr-4 font-semibold text-dashboard-foreground">{name}</td>
+      <td className="py-3 pr-4 text-dashboard-small text-dashboard-muted">
+        {student.status === 'done' ? `${student.score ?? 0}/${questions.length}` : student.status === 'in_progress' ? 'In progress' : 'Not started'}
+      </td>
+      <td className="py-3 text-dashboard-small text-dashboard-muted">
+        {student.is_late ? <span className="text-amber-600 font-semibold">Late</span> : null}
+      </td>
+    </tr>
+  )
+}
+
+function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () => void }) {
+  const isClosed = quiz.status === 'closed'
+  const totalStudents = quiz.students.length
+  const doneStudents = quiz.students.filter((s) => s.status === 'done').length
+
+  async function handleClose() {
+    if (!confirm('Close this quiz? Students won\'t be able to start it.')) return
+    try {
+      await closeQuiz(quiz.id)
+      toast.success('Quiz closed.')
+      onRefetch()
+    } catch {
+      toast.error('We couldn\'t close the quiz. Try again.')
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={quiz.title || 'Untitled quiz'}
+        status={<Badge tone={quiz.status === 'closed' ? 'neutral' : quiz.status === 'draft' ? 'neutral' : 'info'}>{quiz.status === 'closed' ? 'Closed' : quiz.status === 'draft' ? 'Draft' : 'Sent'}</Badge>}
+        menuItems={!isClosed && quiz.status === 'sent' ? [{ label: 'Close', onSelect: () => void handleClose() }] : []}
+      />
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="space-y-4">
+          <Card aria-labelledby="quiz-summary">
+            <h2 id="quiz-summary" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Summary</h2>
+            <dl className="mt-3 flex flex-wrap gap-6 text-dashboard-small">
+              <div><dt className="text-dashboard-muted">Done</dt><dd className="text-dashboard-foreground">{doneStudents} of {totalStudents}</dd></div>
+              {quiz.summary.avg_score !== null ? <div><dt className="text-dashboard-muted">Average score</dt><dd className="text-dashboard-foreground">{quiz.summary.avg_score}/{quiz.questions.length}</dd></div> : null}
+            </dl>
+          </Card>
+
+          <Card aria-labelledby="quiz-students">
+            <h2 id="quiz-students" className="text-dashboard-section-title font-semibold text-dashboard-foreground">By student</h2>
+            {totalStudents === 0 ? <p className="mt-3 text-dashboard-muted">No students on this quiz.</p> : (
+              <table className="mt-3 w-full text-left">
+                <thead>
+                  <tr className="border-b border-dashboard-outline">
+                    <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted">Student</th>
+                    <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted">Score</th>
+                    <th className="pb-2 text-dashboard-small font-semibold text-dashboard-muted">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {quiz.students.map((student) => <StudentAttemptRow key={student.id} student={student} questions={quiz.questions} />)}
+                </tbody>
+              </table>
+            )}
+          </Card>
+
+          {quiz.by_topic.length > 0 ? (
+            <Card aria-labelledby="quiz-topics">
+              <h2 id="quiz-topics" className="text-dashboard-section-title font-semibold text-dashboard-foreground">By topic</h2>
+              <ul className="mt-3 space-y-2">
+                {quiz.by_topic.map((topic) => {
+                  const pct = topic.total > 0 ? Math.round((topic.correct / topic.total) * 100) : 0
+                  const weak = pct < 50 && topic.total > 0
+                  return (
+                    <li key={topic.topic_id} className="flex items-center justify-between gap-3">
+                      <span className="text-dashboard-foreground">{topic.title}</span>
+                      <span className={`text-dashboard-small ${weak ? 'font-semibold text-amber-600' : 'text-dashboard-muted'}`}>{topic.correct} of {topic.total} correct</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Card>
+          ) : null}
+        </div>
+
+        <div className="space-y-4">
+          <Card aria-labelledby="quiz-questions-count">
+            <h2 id="quiz-questions-count" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Questions</h2>
+            <p className="mt-1 text-dashboard-foreground">{quiz.questions.length} question{quiz.questions.length !== 1 ? 's' : ''}</p>
+            {quiz.due_at ? <p className="mt-1 text-dashboard-small text-dashboard-muted">Due {new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(quiz.due_at))}</p> : null}
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function QuizPageClient({ quizId }: { quizId: string }) {
+  const queryClient = useQueryClient()
+  const accountId = useActiveAccountId()
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['quiz', accountId ?? null, quizId],
+    queryFn: () => getQuiz(quizId),
+    staleTime: 30_000,
+  })
+
+  if (isLoading) {
+    return (
+      <SkeletonGroup label="Loading quiz">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="mt-4 h-40 w-full rounded-dashboard-panel" />
+      </SkeletonGroup>
+    )
+  }
+  if (isError || !data) {
+    return <ErrorState message="We couldn't load this quiz." onRetry={() => void refetch()} />
+  }
+
+  return (
+    <QuizPageReady
+      quiz={data}
+      onRefetch={() => { void queryClient.invalidateQueries({ queryKey: ['quiz', accountId ?? null, quizId] }) }}
+    />
+  )
+}

@@ -22,16 +22,17 @@ function groups(capabilities: DashboardCapabilities) {
 }
 
 // Screens from later build steps are hidden, not disabled (HANDOFF "Build order").
-const laterStepRoutes = ['/setup', '/lessons', '/recordings', '/profile', '/calendar', '/courses', '/students', '/homework', '/quizzes', '/resources', '/settings', '/tutors', '/dashboard/more']
+const laterStepRoutes = ['/setup', '/lessons', '/recordings', '/profile', '/calendar', '/courses', '/students', '/resources', '/settings', '/tutors', '/dashboard/more']
 // Old pages the owner took out of the sidebar in step 4b. They still open by URL.
-const retiredHrefs = ['/dashboard/timetable', '/dashboard/assignments', '/dashboard/mocks', '/dashboard/question-banks']
-const retiredLabels = ['Timetable', 'Homework', 'Quizzes', 'Question banks']
+const retiredHrefs = ['/dashboard/timetable', '/dashboard/question-banks']
+const retiredLabels = ['Timetable', 'Question banks']
 
 describe('dashboard navigation groups (SH-02)', () => {
   it('gives an agency admin who teaches every group', () => {
     expect(groups(agencyAdminTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
       ['People', ['Students', 'Tutors', 'Team']],
+      ['Work', ['Homework', 'Quizzes']],
       ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
@@ -41,6 +42,7 @@ describe('dashboard navigation groups (SH-02)', () => {
     expect(groups(agencyAdmin)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
       ['People', ['Students', 'Tutors', 'Team']],
+      ['Work', ['Homework', 'Quizzes']],
       ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
@@ -50,6 +52,7 @@ describe('dashboard navigation groups (SH-02)', () => {
     expect(groups(agencyTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
       ['People', ['Students']],
+      ['Work', ['Homework', 'Quizzes']],
       ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings']],
     ])
@@ -59,6 +62,7 @@ describe('dashboard navigation groups (SH-02)', () => {
     expect(groups(independentTutor)).toEqual([
       [null, ['Dashboard', 'Calendar', 'Lessons', 'Courses']],
       ['People', ['Students']],
+      ['Work', ['Homework', 'Quizzes']],
       ['Library', ['Recordings', 'Resources']],
       ['Account', ['Settings', 'Payments']],
     ])
@@ -178,7 +182,7 @@ describe('phone bottom bar (R-02)', () => {
 })
 
 describe('old pages taken out of the sidebar (step 4b)', () => {
-  it('shows no Timetable, Homework, Quizzes or Question banks item, in the sidebar, the bottom bar or the search types', () => {
+  it('shows no Timetable or Question banks item, while shipped Work items remain visible', () => {
     for (const capabilities of [agencyAdmin, agencyAdminTutor, agencyTutor, independentTutor]) {
       const items = getDashboardNavItems(capabilities)
       for (const label of retiredLabels) expect(items.map((item) => item.label)).not.toContain(label)
@@ -186,14 +190,14 @@ describe('old pages taken out of the sidebar (step 4b)', () => {
         expect(items.map((item) => item.href)).not.toContain(href)
         expect(getBottomBarTabs(capabilities).map((tab) => tab.href)).not.toContain(href)
       }
-      expect(groups(capabilities).map(([label]) => label)).not.toContain('Work')
+      expect(groups(capabilities).map(([label]) => label)).toContain('Work')
     }
   })
 
   it('still opens them by URL with today\'s access rules and phone titles', () => {
     expect(canAccessDashboardPath('/dashboard/mocks', agencyTutor)).toBe(true)
     expect(canAccessDashboardPath('/dashboard/assignments/1/submissions', agencyAdminTutor)).toBe(true)
-    expect(canAccessDashboardPath('/dashboard/assignments', agencyAdmin)).toBe(false)
+    expect(canAccessDashboardPath('/dashboard/assignments', agencyAdmin)).toBe(true)
     expect(canAccessDashboardPath('/dashboard/timetable', agencyAdmin)).toBe(true)
     expect(canAccessDashboardPath('/dashboard/timetable', independentTutor)).toBe(false)
     expect(getDashboardPageTitle('/dashboard/mocks/abc')).toBe('Quizzes')

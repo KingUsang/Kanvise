@@ -28,7 +28,7 @@ export function fixtureSummary(over: Partial<StaffSummary> = {}): StaffSummary {
     outcomes: [],
     notes: { body: '', updated_at: null },
     undo_until: null,
-    homework: null,
+    homework: [],
     ...over,
   }
 }

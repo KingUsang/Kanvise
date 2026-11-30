@@ -13,8 +13,9 @@ import type { FieldState } from '@/lib/offline/save-queue'
 import { useOnline } from '@/lib/offline/use-online'
 import { toast } from '@/lib/toast'
 import { LessonNotes } from '../lesson-page-view'
+import { SetHomeworkDialog } from '../../homework/set-homework-dialog'
 import { CloseWithoutSummaryDialog } from './close-without-summary-dialog'
-import { SummaryEditorView, type DraftUpdate, type EditorState } from './summary-editor-view'
+import { HomeworkSummarySlot, SummaryEditorView, type DraftUpdate, type EditorState } from './summary-editor-view'
 import { draftFrom, inputFrom, sameDraft, summaryProblem, type Draft } from './summary-model'
 
 const SAVE_DELAY_MS = 800
@@ -42,6 +43,7 @@ export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { les
   const [completing, setCompleting] = useState(false)
   const [showProblem, setShowProblem] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [homeworkOpen, setHomeworkOpen] = useState(false)
   const latest = useRef<Draft | null>(null)
   const attempt = useRef(0)
 
@@ -153,7 +155,9 @@ export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { les
         onComplete={() => void complete()}
         onNoSummary={() => setClosing(true)}
         notes={<LessonNotes lessonId={lessonId} initial={data?.notes.body ?? ''} save={saveLessonNotes} />}
+        homeworkSlot={data ? <HomeworkSummarySlot items={data.homework} onSet={() => setHomeworkOpen(true)} /> : undefined}
       />
+      {homeworkOpen && lesson ? <SetHomeworkDialog open onClose={() => setHomeworkOpen(false)} onSuccess={() => { setHomeworkOpen(false); invalidate() }} courseId={lesson.course?.id} courseName={lesson.course?.name} lessonId={lesson.id} lessonTitle={lesson.title} /> : null}
       <CloseWithoutSummaryDialog open={closing} onClose={() => setClosing(false)} onConfirm={close} />
     </>
   )

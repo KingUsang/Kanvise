@@ -20,6 +20,7 @@ export type SummaryTopic = {
 }
 
 export type SummaryStudent = { id: string; first_name: string; last_name: string; joined: boolean; included: boolean }
+export type HomeworkSummaryItem = { id: string; title: string; deadline_at: string; status: 'open' | 'past_due' | 'closed' }
 
 export type StaffSummary = {
   state: SummaryState
@@ -46,8 +47,7 @@ export type StaffSummary = {
   outcomes: Array<{ topic_id: string; student_id: string; proposed_status: TopicResultStatus; state: 'pending' | 'accepted' }>
   notes: { body: string; updated_at: string | null }
   undo_until: string | null
-  /** Step 7 fills this. Until then the web does not show the Homework section. */
-  homework: null
+  homework: HomeworkSummaryItem[]
 }
 
 export type SummaryInput = {
@@ -69,7 +69,7 @@ export type StudentSummary = {
   work_on: string
   covered: Array<{ topic_id: string; title: string; mark: SummaryMark | null }>
   extra_covered: string[]
-  homework: null
+  homework: HomeworkSummaryItem[]
 }
 
 export const summaryQueryKeys = {

@@ -189,6 +189,8 @@ function NavLink({ item, active, r, tooltips, badge, unavailable = false, onNavi
           <span className="sr-only">, marking count unavailable</span>
         </>
       ) : null}
+      {item.badge === 'toMarkHomework' ? <CountBadge count={count} label={`${count} to mark`} className={r.hideInRail} /> : null}
+      {item.badge === 'toMarkHomework' && count > 0 ? <span className={cx('sr-only', r.onlyInRail)}>{`, ${count} to mark`}</span> : null}
     </Link>
   )
   if (!tooltips) return link
@@ -293,7 +295,7 @@ export function SidebarContent({
                       active={isActiveNavHref(pathname, item.href)}
                       r={r}
                       tooltips={tooltips}
-                      badge={item.badge === 'ungradedQuizzes' ? data.badges.ungradedQuizzes : null}
+                      badge={item.badge === 'ungradedQuizzes' ? data.badges.ungradedQuizzes : item.badge === 'toMarkHomework' ? (data.badges.toMarkHomework ?? null) : null}
                       unavailable={item.badge === 'ungradedQuizzes' && data.badges.ungradedQuizzesUnavailable === true}
                       onNavigate={onNavigate}
                     />

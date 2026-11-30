@@ -71,6 +71,7 @@ function seed(over: Record<string, any[]> = {}) {
     account_memberships: [
       { school_id: A, person_id: ADMIN, role: 'admin', status: 'active', joined_at: '2026-01-01T00:00:00Z' },
       { school_id: A, person_id: ADMIN_2, role: 'admin', status: 'active', joined_at: '2026-02-01T00:00:00Z' },
+      { school_id: A, person_id: CASEY, role: 'learner', status: 'active', joined_at: '2026-03-01T00:00:00Z' },
     ],
     live_classes: [lesson()],
     lesson_students: [{ school_id: A, lesson_id: LESSON, student_id: CASEY, removed_at: null }],

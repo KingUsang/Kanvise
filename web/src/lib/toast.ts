@@ -41,7 +41,7 @@ let plainId: string | number | null = null
 let actionToast: ActionToast | null = null
 let queued: (() => void) | null = null
 
-function showPlain(kind: 'success' | 'info', text: string) {
+function showPlain(kind: 'success' | 'info' | 'error', text: string) {
   const run = () => {
     if (plainId !== null) sonner.dismiss(plainId)
     const id = `kanvise-toast-${++sequence}`
@@ -114,6 +114,7 @@ export function closeActionToasts() {
 export const toast = {
   success: (text: string) => showPlain('success', text),
   info: (text: string) => showPlain('info', text),
+  error: (text: string) => showPlain('error', text),
   undo,
 }
 

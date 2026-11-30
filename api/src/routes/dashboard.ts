@@ -19,6 +19,7 @@ import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/
 import { loadClassroomOpensMinutes } from "../lib/account-settings";
 import { lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
 import { countLiveLessons, loadLessonAttention, loadRecapStates, loadLessonSuggestions, loadLinksToSend, loadSummariesOverdue, loadSummariesToWrite, type DashboardSuggestion } from "../lib/dashboard-lessons";
+import { countHomeworkToMark, countHomeworkWaitingOver3Days } from "./homework";
 import { isHeldInvitation } from "../lib/account-invitations";
 import { loadWaitingInvitations } from "../lib/waiting-students";
 import { loadAttachedNotes } from "../lib/resources";
@@ -1274,6 +1275,23 @@ dashboardRouter.get("/overview", async (c) => {
 
   // DB-06 suggestions for the courses this person teaches. A failure leaves them out; the page still loads.
   let suggestions: DashboardSuggestion[] = [];
+  // DB-05 Homework to mark (every tutor) and Homework waiting over 3 days (agency admins). A failure leaves them out.
+  let homeworkToMark: { count: number; oldest_days: number | null } | null = null;
+  if (teaches) {
+    try {
+      homeworkToMark = await countHomeworkToMark(schoolId, user.id);
+    } catch (error) {
+      console.error("dashboard.homework_to_mark_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+  let homeworkWaitingOver3Days: { count: number; oldest_student: string | null; oldest_days: number | null } | null = null;
+  if (view === "agency_admin") {
+    try {
+      homeworkWaitingOver3Days = await countHomeworkWaitingOver3Days(schoolId);
+    } catch (error) {
+      console.error("dashboard.homework_waiting_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
   if (teaches) {
     try {
       const next = weekPeriods(now, timezone, 1);
@@ -1312,6 +1330,8 @@ dashboardRouter.get("/overview", async (c) => {
       links_to_send: linksToSend,
       summaries_to_write: summariesToWrite,
       summaries_overdue: summariesOverdue,
+      homework_to_mark: homeworkToMark,
+      homework_waiting_over_3_days: homeworkWaitingOver3Days,
       live_count: liveCount,
       suggestions,
       teaches,

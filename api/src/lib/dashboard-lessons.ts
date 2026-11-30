@@ -160,10 +160,14 @@ export async function findNeedsWorkTwice(accountId: string, courseId: string) {
   const done = (rethrow(await db.from('lesson_summaries').select('lesson_id').eq('school_id', accountId).eq('status', 'complete').in('lesson_id', lessons.map((lesson) => lesson.id))) as Array<{ lesson_id: string }> | null) || []
   const completed = lessons.filter((lesson) => done.some((row) => row.lesson_id === lesson.id))
   if (completed.length < 2) return null
-  const marks = (rethrow(await db.from('lesson_summary_marks').select('lesson_id, topic_id, student_id, mark').in('lesson_id', completed.map((lesson) => lesson.id))) as Array<{ lesson_id: string; topic_id: string; student_id: string; mark: string }> | null) || []
+  const activeMembers = new Set(((rethrow(await db.from('account_memberships').select('person_id')
+    .eq('school_id', accountId).eq('role', 'learner').eq('status', 'active')) as Array<{ person_id: string }> | null) || []).map((row) => row.person_id))
+  const marks = ((rethrow(await db.from('lesson_summary_marks').select('lesson_id, topic_id, student_id, mark').in('lesson_id', completed.map((lesson) => lesson.id))) as Array<{ lesson_id: string; topic_id: string; student_id: string; mark: string }> | null) || [])
+    .filter((row) => activeMembers.has(row.student_id))
   const flagged = new Set(marks.filter((row) => row.mark === 'needs_more_work').map((row) => row.student_id))
   if (!flagged.size) return null
-  const overrides = (rethrow(await db.from('lesson_summary_students').select('lesson_id, student_id, went_well, work_on, include_anyway').in('lesson_id', completed.map((lesson) => lesson.id))) as Array<{ lesson_id: string; student_id: string; went_well: string | null; work_on: string | null; include_anyway: boolean }> | null) || []
+  const overrides = ((rethrow(await db.from('lesson_summary_students').select('lesson_id, student_id, went_well, work_on, include_anyway').in('lesson_id', completed.map((lesson) => lesson.id))) as Array<{ lesson_id: string; student_id: string; went_well: string | null; work_on: string | null; include_anyway: boolean }> | null) || [])
+    .filter((row) => activeMembers.has(row.student_id))
   const audiences = new Map<string, Set<string>>()
   const names = new Map<string, string>()
   for (const lesson of completed) {

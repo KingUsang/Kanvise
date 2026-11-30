@@ -1,0 +1,218 @@
+'use client'
+
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { ModalDialog } from '@/components/ui/dialog'
+import { fieldControlClassName } from '@/components/ui/field'
+import { setHomework, type SetHomeworkBody } from '@/lib/homework-api'
+import { useQuery } from '@tanstack/react-query'
+import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
+import { getApiUrl } from '@/config/api'
+import { useActiveAccountId } from '@/lib/account-preference'
+
+/*
+ * HW-01 · Set homework dialog (10 HW-01). A side sheet when opened from Lesson tools (CR-03).
+ * The dialog follows Bobbin's set-homework dialog shape.
+ *
+ * Draft with Kavi, suggested fill and the question mark icons are checkpoint C.
+ */
+
+type CourseOption = { id: string; name: string }
+
+function useCourses() {
+  const accountId = useActiveAccountId()
+  return useQuery<CourseOption[]>({
+    queryKey: ['homework-courses', accountId ?? null],
+    queryFn: async () => {
+      const response = await authenticatedApiFetch(`${getApiUrl()}/courses?kind=course&status=active&include_students=false`)
+      if (!response.ok) return []
+      const body = await response.json()
+      return (body.data ?? []).map((c: any) => ({ id: c.id, name: c.name }))
+    },
+    staleTime: 60_000,
+  })
+}
+
+type Props = {
+  open: boolean
+  onClose: () => void
+  onSuccess: (id: string) => void
+  /** Pre-fills and locks the course when opened from a course or lesson context. */
+  courseId?: string
+  courseName?: string
+  /** Pre-fills the linked lesson when opened from a lesson context. */
+  lessonId?: string
+  lessonTitle?: string
+  /** Opens as a side sheet over the classroom when in Lesson tools (CR-03). */
+  asSheet?: boolean
+}
+
+export function SetHomeworkDialog({ open, onClose, onSuccess, courseId, courseName, lessonId, lessonTitle }: Props) {
+  const courses = useCourses()
+  const [selectedCourse, setSelectedCourse] = useState(courseId ?? '')
+  const [title, setTitle] = useState('')
+  const [deadline, setDeadline] = useState('')
+  const [description, setDescription] = useState('')
+  const [markingMode, setMarkingMode] = useState<'mark' | 'feedback'>('mark')
+  const [maxMark, setMaxMark] = useState('10')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Default deadline: tomorrow at 6:00 PM
+  function defaultDeadline() {
+    const d = new Date()
+    d.setDate(d.getDate() + 1)
+    d.setHours(18, 0, 0, 0)
+    return d.toISOString().slice(0, 16)
+  }
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault()
+    setError(null)
+    if (!title.trim()) { setError('Add a title.'); return }
+    if (!deadline) { setError('Choose a due date.'); return }
+    if (new Date(deadline) < new Date()) { setError('The due date has already passed.'); return }
+    const course = selectedCourse || courseId
+    if (!course) { setError('Choose a course.'); return }
+
+    const data: SetHomeworkBody = {
+      course_id: course,
+      title: title.trim(),
+      deadline_at: new Date(deadline).toISOString(),
+      description: description.trim() || null,
+      marking_mode: markingMode,
+      max_mark: markingMode === 'mark' ? Number(maxMark) || 10 : 10,
+      lesson_id: lessonId ?? null,
+    }
+
+    setBusy(true)
+    try {
+      const result = await setHomework(data)
+      onSuccess(result.id)
+    } catch (err) {
+      const msg = (err as Error).message
+      setError(
+        msg === 'DEADLINE_PASSED' ? 'The due date has already passed.' :
+        msg === 'STUDENT_NOT_ON_COURSE' ? 'One or more students are not on this course.' :
+        'We couldn\'t set the homework. Try again.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const course = courses.data?.find((c) => c.id === (selectedCourse || courseId))
+
+  return (
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      title="Set homework"
+      subtitle={course ? `For everyone on ${course.name}. Only the course's tutors and your admins see what they hand in.` : undefined}
+      size="md"
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="outline" type="button" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" form="set-homework-form" disabled={busy}>
+            {busy ? 'Setting…' : 'Set homework'}
+          </Button>
+        </div>
+      }
+    >
+      <form id="set-homework-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        {!courseId ? (
+          <div className="space-y-1">
+            <label htmlFor="hw-course" className="block text-dashboard-small font-semibold text-dashboard-foreground">Course</label>
+            <select
+              id="hw-course"
+              className={fieldControlClassName}
+              value={selectedCourse}
+              onChange={(e) => setSelectedCourse(e.target.value)}
+              required
+            >
+              <option value="">Choose a course</option>
+              {(courses.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        ) : null}
+
+        <div className="space-y-1">
+          <label htmlFor="hw-title" className="block text-dashboard-small font-semibold text-dashboard-foreground">Title</label>
+          <input
+            id="hw-title"
+            type="text"
+            className={fieldControlClassName}
+            placeholder="e.g. Simultaneous equations worksheet"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={120}
+            required
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="hw-deadline" className="block text-dashboard-small font-semibold text-dashboard-foreground">Due</label>
+          <input
+            id="hw-deadline"
+            type="datetime-local"
+            className={fieldControlClassName}
+            value={deadline || defaultDeadline()}
+            onChange={(e) => setDeadline(e.target.value)}
+            required
+          />
+          <p className="text-dashboard-secondary text-dashboard-muted">Shown in each student's timezone.</p>
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="hw-description" className="block text-dashboard-small font-semibold text-dashboard-foreground">Instructions <span className="font-normal text-dashboard-muted">(optional)</span></label>
+          <textarea
+            id="hw-description"
+            className={`${fieldControlClassName} min-h-24`}
+            rows={4}
+            maxLength={10_000}
+            placeholder="What to do, and what to hand in"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </div>
+
+        {lessonId ? (
+          <p className="text-dashboard-small text-dashboard-muted">Set after: {lessonTitle ?? 'this lesson'}</p>
+        ) : null}
+
+        {/* More options collapsed: marking */}
+        <details className="space-y-3">
+          <summary className="cursor-pointer text-dashboard-small font-semibold text-dashboard-primary hover:underline">
+            More options
+          </summary>
+          <div className="mt-3 space-y-3 rounded-dashboard-panel border border-dashboard-outline p-3">
+            <div className="space-y-1">
+              <span className="block text-dashboard-small font-semibold text-dashboard-foreground">Marking</span>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="marking-mode" value="mark" checked={markingMode === 'mark'} onChange={() => setMarkingMode('mark')} />
+                <span className="text-dashboard-small">Mark out of</span>
+                <input
+                  type="number"
+                  className="w-16 rounded border border-dashboard-outline px-2 py-1 text-dashboard-small"
+                  min="1"
+                  max="1000"
+                  value={maxMark}
+                  onChange={(e) => setMaxMark(e.target.value)}
+                  disabled={markingMode !== 'mark'}
+                />
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="marking-mode" value="feedback" checked={markingMode === 'feedback'} onChange={() => setMarkingMode('feedback')} />
+                <span className="text-dashboard-small">Feedback only, no mark</span>
+              </label>
+            </div>
+          </div>
+        </details>
+
+        {error ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{error}</p> : null}
+
+        <p className="text-dashboard-secondary text-dashboard-muted">Students get a notification in their app.</p>
+      </form>
+    </ModalDialog>
+  )
+}
