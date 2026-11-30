@@ -90,6 +90,7 @@ CREATE TABLE public.lesson_summaries (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT lesson_summaries_school_lesson_fkey FOREIGN KEY (school_id, lesson_id)
     REFERENCES public.live_classes (school_id, id) ON DELETE CASCADE,
+  CONSTRAINT lesson_summaries_school_lesson_key UNIQUE (school_id, lesson_id),
   CONSTRAINT lesson_summaries_complete_has_time CHECK ((status = 'complete') = (completed_at IS NOT NULL))
 );
 CREATE INDEX lesson_summaries_course_idx ON public.lesson_summaries (school_id, course_id) WHERE status = 'complete';
@@ -99,22 +100,30 @@ CREATE TABLE public.lesson_summary_topics (
   topic_id uuid NOT NULL,
   school_id uuid NOT NULL,
   PRIMARY KEY (lesson_id, topic_id),
+  CONSTRAINT lesson_summary_topics_school_lesson_fkey FOREIGN KEY (school_id, lesson_id)
+    REFERENCES public.lesson_summaries (school_id, lesson_id) ON DELETE CASCADE,
   CONSTRAINT lesson_summary_topics_topic_fkey FOREIGN KEY (school_id, topic_id)
     REFERENCES public.plan_topics (school_id, id) ON DELETE CASCADE
 );
 
 CREATE TABLE public.lesson_summary_marks (
+  school_id uuid NOT NULL,
   lesson_id uuid NOT NULL,
   topic_id uuid NOT NULL,
   student_id uuid NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   mark text NOT NULL CHECK (mark IN ('got_it', 'needs_more_work')),
   PRIMARY KEY (lesson_id, topic_id, student_id),
+  CONSTRAINT lesson_summary_marks_school_lesson_fkey FOREIGN KEY (school_id, lesson_id)
+    REFERENCES public.lesson_summaries (school_id, lesson_id) ON DELETE CASCADE,
+  CONSTRAINT lesson_summary_marks_membership_fkey FOREIGN KEY (student_id, school_id)
+    REFERENCES public.account_memberships (person_id, school_id) ON DELETE CASCADE,
   CONSTRAINT lesson_summary_marks_topic_fkey FOREIGN KEY (lesson_id, topic_id)
     REFERENCES public.lesson_summary_topics (lesson_id, topic_id) ON DELETE CASCADE
 );
 CREATE INDEX lesson_summary_marks_student_idx ON public.lesson_summary_marks (student_id, mark);
 
 CREATE TABLE public.lesson_summary_students (
+  school_id uuid NOT NULL,
   lesson_id uuid NOT NULL REFERENCES public.lesson_summaries(lesson_id) ON DELETE CASCADE,
   student_id uuid NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   went_well text CHECK (went_well IS NULL OR char_length(went_well) <= 5000),
@@ -122,7 +131,14 @@ CREATE TABLE public.lesson_summary_students (
   include_anyway boolean NOT NULL DEFAULT false,
   PRIMARY KEY (lesson_id, student_id)
 );
+ALTER TABLE public.lesson_summary_students
+  ADD CONSTRAINT lesson_summary_students_school_lesson_fkey FOREIGN KEY (school_id, lesson_id)
+    REFERENCES public.lesson_summaries (school_id, lesson_id) ON DELETE CASCADE,
+  ADD CONSTRAINT lesson_summary_students_membership_fkey FOREIGN KEY (student_id, school_id)
+    REFERENCES public.account_memberships (person_id, school_id) ON DELETE CASCADE;
 CREATE INDEX lesson_summary_students_student_idx ON public.lesson_summary_students (student_id);
+
+CREATE UNIQUE INDEX plan_objectives_school_id_id_idx ON public.plan_objectives (school_id, id);
 
 CREATE TABLE public.lesson_objective_ticks (
   lesson_id uuid NOT NULL,
@@ -132,7 +148,9 @@ CREATE TABLE public.lesson_objective_ticks (
   ticked_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (lesson_id, objective_id),
   CONSTRAINT lesson_objective_ticks_school_lesson_fkey FOREIGN KEY (school_id, lesson_id)
-    REFERENCES public.live_classes (school_id, id) ON DELETE CASCADE
+    REFERENCES public.live_classes (school_id, id) ON DELETE CASCADE,
+  CONSTRAINT lesson_objective_ticks_school_objective_fkey FOREIGN KEY (school_id, objective_id)
+    REFERENCES public.plan_objectives (school_id, id) ON DELETE CASCADE
 );
 
 ALTER TABLE public.lesson_summaries ENABLE ROW LEVEL SECURITY;
@@ -163,9 +181,20 @@ AS $$
     SELECT id, course_id, students_managed FROM public.live_classes WHERE id = p_lesson_id AND school_id = p_school_id
   ), roster AS (
     SELECT member.student_id FROM public.lesson_students member
+    JOIN public.account_memberships membership
+      ON membership.person_id = member.student_id
+     AND membership.school_id = member.school_id
+     AND membership.role = 'learner'
+     AND membership.status = 'active'
     WHERE member.lesson_id = p_lesson_id AND member.school_id = p_school_id AND member.removed_at IS NULL
     UNION
-    SELECT enrolment.student_id FROM public.enrolments enrolment, lesson
+    SELECT enrolment.student_id FROM public.enrolments enrolment
+    JOIN public.account_memberships membership
+      ON membership.person_id = enrolment.student_id
+     AND membership.school_id = enrolment.school_id
+     AND membership.role = 'learner'
+     AND membership.status = 'active'
+    CROSS JOIN lesson
     WHERE NOT lesson.students_managed AND enrolment.school_id = p_school_id AND enrolment.course_id = lesson.course_id
       AND NOT EXISTS (SELECT 1 FROM public.lesson_students own
                       WHERE own.lesson_id = p_lesson_id AND own.school_id = p_school_id AND own.removed_at IS NULL)
@@ -211,6 +240,9 @@ BEGIN
   JOIN public.lesson_summary_audience(p_school_id, p_lesson_id) audience ON audience.included
   JOIN public.enrolments enrolment
     ON enrolment.school_id = p_school_id AND enrolment.course_id = v_course AND enrolment.student_id = audience.student_id
+  JOIN public.account_memberships membership
+    ON membership.person_id = enrolment.student_id AND membership.school_id = enrolment.school_id
+   AND membership.role = 'learner' AND membership.status = 'active'
   LEFT JOIN public.lesson_summary_marks mark
     ON mark.lesson_id = topic.lesson_id AND mark.topic_id = topic.topic_id AND mark.student_id = audience.student_id
   WHERE topic.lesson_id = p_lesson_id;
@@ -312,12 +344,12 @@ BEGIN
   DELETE FROM public.lesson_summary_students WHERE lesson_id = p_lesson_id;
   INSERT INTO public.lesson_summary_topics (lesson_id, topic_id, school_id)
   SELECT p_lesson_id, topic_id, p_school_id FROM pg_catalog.unnest(v_topics) AS topic_id;
-  INSERT INTO public.lesson_summary_marks (lesson_id, topic_id, student_id, mark)
-  SELECT DISTINCT ON (item ->> 'topic_id', item ->> 'student_id') p_lesson_id, (item ->> 'topic_id')::uuid, (item ->> 'student_id')::uuid, item ->> 'mark'
+  INSERT INTO public.lesson_summary_marks (school_id, lesson_id, topic_id, student_id, mark)
+  SELECT DISTINCT ON (item ->> 'topic_id', item ->> 'student_id') p_school_id, p_lesson_id, (item ->> 'topic_id')::uuid, (item ->> 'student_id')::uuid, item ->> 'mark'
   FROM pg_catalog.jsonb_array_elements(COALESCE(p_body -> 'marks', '[]'::jsonb)) AS item
   WHERE (item ->> 'topic_id')::uuid = ANY (v_topics) AND item ->> 'mark' IN ('got_it', 'needs_more_work');
-  INSERT INTO public.lesson_summary_students (lesson_id, student_id, went_well, work_on, include_anyway)
-  SELECT DISTINCT ON (item ->> 'student_id') p_lesson_id, (item ->> 'student_id')::uuid,
+  INSERT INTO public.lesson_summary_students (school_id, lesson_id, student_id, went_well, work_on, include_anyway)
+  SELECT DISTINCT ON (item ->> 'student_id') p_school_id, p_lesson_id, (item ->> 'student_id')::uuid,
          NULLIF(pg_catalog.btrim(COALESCE(item ->> 'went_well', '')), ''), NULLIF(pg_catalog.btrim(COALESCE(item ->> 'work_on', '')), ''),
          COALESCE((item ->> 'include_anyway')::boolean, false)
   FROM pg_catalog.jsonb_array_elements(COALESCE(p_body -> 'students', '[]'::jsonb)) AS item

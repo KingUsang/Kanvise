@@ -3,7 +3,7 @@
 -- Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(42);
+SELECT plan(43);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000fa001', 'Summary A', 'ls-a', 'centre');
@@ -56,6 +56,16 @@ SELECT ok(
 SELECT results_eq($$ SELECT student_id, joined, included FROM public.lesson_summary_audience('00000000-0000-4000-8000-0000000fa001', (SELECT id FROM ls_l)) ORDER BY student_id $$,
   $$ VALUES ('00000000-0000-4000-8000-0000000fa110'::uuid, true, true), ('00000000-0000-4000-8000-0000000fa111'::uuid, false, false) $$,
   'a student who did not join is not included');
+
+UPDATE public.account_memberships
+SET status = 'revoked', revoked_at = now()
+WHERE person_id = '00000000-0000-4000-8000-0000000fa111' AND school_id = '00000000-0000-4000-8000-0000000fa001';
+SELECT results_eq($$ SELECT student_id FROM public.lesson_summary_audience('00000000-0000-4000-8000-0000000fa001', (SELECT id FROM ls_l)) ORDER BY student_id $$,
+  $$ VALUES ('00000000-0000-4000-8000-0000000fa110'::uuid) $$,
+  'a revoked student is not a lesson-summary participant');
+UPDATE public.account_memberships
+SET status = 'active', revoked_at = NULL
+WHERE person_id = '00000000-0000-4000-8000-0000000fa111' AND school_id = '00000000-0000-4000-8000-0000000fa001';
 
 -- Save and validation.
 SELECT throws_ok($$ SELECT public.save_lesson_summary('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa104', (SELECT id FROM ls_l), '{}'::jsonb) $$,
