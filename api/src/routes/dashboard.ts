@@ -728,9 +728,10 @@ dashboardRouter.get("/capabilities", async (c) => {
   // membership role, never widens it), so the tutor view reports no admin
   // capability. can_teach comes from the membership, not the client.
   const account = c.get("account") as AccountContext | undefined;
+  const activeRole = account?.role ?? user.role;
   const canTeach = account?.canTeach === true;
-  const isAdmin = user.role === "admin";
-  let isTutor = user.role === "tutor";
+  const isAdmin = activeRole === "admin";
+  let isTutor = activeRole === "tutor";
   if (isAdmin) {
     const { data: assignment, error } = await supabase
       .from("tutor_course_assignments")

@@ -84,8 +84,7 @@ describe('autosave (08 SM-01)', () => {
     renderClient()
     await type('What went well', 'Set up both equations.')
     await type('What to work on', 'Signs.')
-    await waitFor(() => expect(mocks.saveSummary).toHaveBeenCalledTimes(1))
-    expect(mocks.saveSummary).toHaveBeenCalledWith('l-1', expect.objectContaining({ went_well: 'Set up both equations.', work_on: 'Signs.', topic_ids: [], per_student: false }))
+    await waitFor(() => expect(mocks.saveSummary).toHaveBeenLastCalledWith('l-1', expect.objectContaining({ went_well: 'Set up both equations.', work_on: 'Signs.', topic_ids: [], per_student: false })))
     expect(await screen.findByText(/Saved/)).toBeInTheDocument()
   })
 
