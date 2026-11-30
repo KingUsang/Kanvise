@@ -99,7 +99,8 @@ export function durationOf(values: Pick<WizardValues, 'start' | 'end'>, zone: st
 export function moveStart(values: Pick<WizardValues, 'start' | 'end'>, start: string, zone: string): Pick<WizardValues, 'start' | 'end'> {
   if (!start) return { start, end: values.end }
   const length = Math.max(durationOf(values, zone), 15)
-  return { start, end: wallAfter(start, length, zone) }
+  const nextEnd = wallAfter(start, length, zone)
+  return { start, end: nextEnd || values.end }
 }
 
 export type WizardPrefill = {
