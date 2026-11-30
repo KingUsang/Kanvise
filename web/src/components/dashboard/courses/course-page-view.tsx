@@ -157,7 +157,7 @@ export function courseActionItems(course: CourseDetail, actions: Pick<CoursePage
  * Course page (CRS-03), Summary, Course plan, Homework, Quizzes and Resources tabs. The course plan
  * cards are slots (course-plan-slots). Homework and Quizzes use slot props.
  */
-export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan, resources, homework, quizzes }: {
+export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan, resources, homework, quizzes, startingCheck }: {
   /** The Resources tab body, built by CourseResourcesTab (15). Without it the tab shows nothing. */
   resources?: ReactNode
   /** The plan pieces from useCoursePlan. Without them the page shows the placeholders (tests). */
@@ -166,6 +166,8 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
   homework?: ReactNode
   /** The Quizzes tab content. Without it the tab shows the empty state. */
   quizzes?: ReactNode
+  /** The Tutor Starting Check card, shown only when a course has an active plan. */
+  startingCheck?: ReactNode
   state: CoursePageState
   actions: CoursePageActions
   tab: CourseTab
@@ -246,6 +248,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
                 : <p className="text-dashboard-muted">Add a short description so students know what this course is for.</p>}
             </Card>
             {plan ? plan.summary : <PlanSummarySlot course={course} />}
+            {startingCheck}
           </div>
           <div className="space-y-4">
             <Card aria-labelledby="course-glance">

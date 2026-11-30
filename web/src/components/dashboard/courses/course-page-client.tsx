@@ -26,6 +26,7 @@ import { CourseQuizzesTab } from './course-quizzes-tab'
 import { HandOffLessonsDialog } from '@/components/dashboard/lessons/hand-off-lessons-dialog'
 import { subjectOptions } from './course-wizard-model'
 import { CoursePageView, parseCourseTab, type CoursePageState, type CourseTab } from './course-page-view'
+import { StartingCheckCard } from './starting-check-tutor'
 
 /** The course page at /dashboard/courses/:id. The tab is in the URL (?tab=plan) so it can be shared. */
 export function CoursePageClient({ courseId }: { courseId: string }) {
@@ -179,6 +180,7 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
         resources={detail ? <CourseResourcesTab courseId={detail.id} courseName={detail.name} canEdit={detail.permissions.can_edit} active={tab === 'resources'} /> : undefined}
         homework={detail ? <CourseHomeworkTab courseId={detail.id} active={tab === 'homework'} /> : undefined}
         quizzes={detail ? <CourseQuizzesTab courseId={detail.id} active={tab === 'quizzes'} /> : undefined}
+        startingCheck={detail && detail.plan_status === 'active' && !detail.is_sample && detail.plan_outline && detail.plan_outline.topics > 0 ? <StartingCheckCard courseId={detail.id} courseName={detail.name} students={detail.students} disabled={!detail.permissions.can_edit} /> : undefined}
         actions={{
           onEdit: () => setEditing(true),
           onArchive: () => setConfirmation({ kind: 'archive' }),
