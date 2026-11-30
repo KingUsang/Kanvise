@@ -180,20 +180,21 @@ startingChecksRouter.put('/:id', requireMembershipRole('admin', 'tutor'), async 
   if (check.status !== 'draft') return c.json({ error: 'A sent starting check cannot be edited', code: 'CHECK_LOCKED' }, 409)
   if (!(await validateTopics(user.school_id, check.course_id, parsed.data.topic_ids))) return c.json({ error: 'One or more topics are not on this course', code: 'TOPICS_NOT_ON_COURSE' }, 400)
   if (!checkQuestionsComplete(parsed.data.topic_ids, parsed.data.questions)) return c.json({ error: 'Write two questions for each topic before sending', code: 'QUESTIONS_INCOMPLETE' }, 400)
-  try {
-    await db.from('starting_check_topics').delete().eq('school_id', user.school_id).eq('check_id', check.id)
-    await db.from('starting_check_questions').delete().eq('school_id', user.school_id).eq('check_id', check.id)
-    await db.from('starting_check_recipients').delete().eq('school_id', user.school_id).eq('check_id', check.id)
-    await db.from('starting_check_topics').insert(parsed.data.topic_ids.map((topicId, index) => ({ school_id: user.school_id, check_id: check.id, topic_id: topicId, position: index + 1 })))
-    await db.from('starting_check_questions').insert(parsed.data.questions.map(item => ({ school_id: user.school_id, check_id: check.id, topic_id: item.topic_id, position: item.position, body: item.body, options: item.options, correct_option: item.correct_option })))
-    await db.from('starting_check_recipients').insert(parsed.data.student_ids.map(studentId => ({ school_id: user.school_id, check_id: check.id, student_id: studentId })))
-    const { data, error } = await db.from('starting_checks').update({ length: parsed.data.length, updated_at: new Date().toISOString() }).eq('school_id', user.school_id).eq('id', check.id).select('id, course_id, status, length, updated_at').single()
-    if (error) throw error
-    return c.json({ data: { ...data, questions: await loadQuestions(user.school_id, check.id, true) } })
-  } catch (error) {
-    console.error('starting_check.update_failed', { code: (error as any)?.code })
-    return c.json({ error: 'Could not save the starting check', code: 'DATABASE_ERROR' }, 503)
-  }
+  const { data, error } = await db.rpc('replace_starting_check_draft', {
+    p_school_id: user.school_id,
+    p_check_id: check.id,
+    p_length: parsed.data.length,
+    p_topic_ids: parsed.data.topic_ids,
+    p_questions: parsed.data.questions,
+    p_student_ids: parsed.data.student_ids,
+  })
+  if (error) return safeRpc(c, error, 'Could not save the starting check', {
+    CHECK_LOCKED: 409,
+    QUESTIONS_INCOMPLETE: 400,
+    TOPICS_NOT_ON_COURSE: 400,
+    STUDENTS_NOT_ACTIVE: 400,
+  })
+  return c.json({ data: { ...data, questions: await loadQuestions(user.school_id, check.id, true) } })
 })
 
 startingChecksRouter.post('/:id/send', requireMembershipRole('admin', 'tutor'), async c => {
@@ -354,6 +355,8 @@ async function publicAttempt(tokenValue: string) {
   const { data, error } = await db.from('starting_check_attempts').select('id, school_id, check_id, student_id, token_expires_at, revoked_at, started_at, finished_at, current_position, open_count').eq('token_hash', hash).maybeSingle()
   if (error) throw error
   if (!data || data.revoked_at || data.finished_at || (data.token_expires_at && new Date(data.token_expires_at).getTime() <= Date.now())) return null
+  const check = await loadCheck(data.school_id, data.check_id)
+  if (!check || check.status === 'cancelled') return null
   return data
 }
 

@@ -330,3 +330,118 @@ $$;
 
 REVOKE ALL ON FUNCTION public.finish_starting_check(uuid, uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.finish_starting_check(uuid, uuid, timestamptz) TO service_role;
+
+-- Replace a draft in one transaction. The API validates the shape for a useful
+-- response, but this function is the write boundary: a child failure rolls back
+-- every delete/insert instead of leaving a partially rebuilt draft.
+CREATE OR REPLACE FUNCTION public.replace_starting_check_draft(
+  p_school_id uuid,
+  p_check_id uuid,
+  p_length text,
+  p_topic_ids jsonb,
+  p_questions jsonb,
+  p_student_ids jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_check public.starting_checks%ROWTYPE;
+  v_topic_count integer;
+BEGIN
+  IF p_length NOT IN ('quick', 'standard', 'full')
+     OR pg_catalog.jsonb_typeof(p_topic_ids) <> 'array'
+     OR pg_catalog.jsonb_typeof(p_questions) <> 'array'
+     OR pg_catalog.jsonb_typeof(p_student_ids) <> 'array' THEN
+    RAISE EXCEPTION 'VALIDATION_ERROR';
+  END IF;
+
+  SELECT * INTO v_check FROM public.starting_checks
+  WHERE school_id = p_school_id AND id = p_check_id FOR UPDATE;
+  IF NOT FOUND OR v_check.status = 'cancelled' THEN RAISE EXCEPTION 'CHECK_NOT_FOUND'; END IF;
+  IF v_check.status <> 'draft' THEN RAISE EXCEPTION 'CHECK_LOCKED'; END IF;
+
+  SELECT count(DISTINCT topic.value::uuid)::integer INTO v_topic_count
+  FROM pg_catalog.jsonb_array_elements_text(p_topic_ids) AS topic(value)
+  JOIN public.plan_topics plan_topic
+    ON plan_topic.school_id = p_school_id
+   AND plan_topic.id = topic.value::uuid
+   AND plan_topic.course_id = v_check.course_id;
+  IF v_topic_count <> pg_catalog.jsonb_array_length(p_topic_ids) THEN
+    RAISE EXCEPTION 'TOPICS_NOT_ON_COURSE';
+  END IF;
+  IF pg_catalog.jsonb_array_length(p_questions) <> v_topic_count * 2 THEN
+    RAISE EXCEPTION 'QUESTIONS_INCOMPLETE';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.jsonb_array_elements(p_questions) AS question(value)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_catalog.jsonb_array_elements_text(p_topic_ids) AS topic(value)
+      WHERE topic.value::uuid = (question.value ->> 'topic_id')::uuid
+    )
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_catalog.jsonb_array_elements(p_questions) AS question(value)
+    GROUP BY (question.value ->> 'topic_id')::uuid
+    HAVING count(*) <> 2
+  ) THEN
+    RAISE EXCEPTION 'QUESTIONS_INCOMPLETE';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.jsonb_array_elements_text(p_student_ids) AS student(value)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.account_memberships membership
+      WHERE membership.school_id = p_school_id
+        AND membership.person_id = student.value::uuid
+        AND membership.role = 'learner'
+        AND membership.status = 'active'
+    )
+  ) THEN
+    RAISE EXCEPTION 'STUDENTS_NOT_ACTIVE';
+  END IF;
+
+  DELETE FROM public.starting_check_topics
+  WHERE school_id = p_school_id AND check_id = p_check_id;
+  DELETE FROM public.starting_check_questions
+  WHERE school_id = p_school_id AND check_id = p_check_id;
+  DELETE FROM public.starting_check_recipients
+  WHERE school_id = p_school_id AND check_id = p_check_id;
+
+  INSERT INTO public.starting_check_topics (school_id, check_id, topic_id, position)
+  SELECT p_school_id, p_check_id, topic.value::uuid, topic.ordinality::integer
+  FROM pg_catalog.jsonb_array_elements_text(p_topic_ids)
+    WITH ORDINALITY AS topic(value, ordinality);
+
+  INSERT INTO public.starting_check_questions
+    (school_id, check_id, topic_id, position, body, options, correct_option)
+  SELECT p_school_id, p_check_id,
+    (question.value ->> 'topic_id')::uuid,
+    (question.value ->> 'position')::integer,
+    question.value ->> 'body',
+    question.value -> 'options',
+    (question.value ->> 'correct_option')::smallint
+  FROM pg_catalog.jsonb_array_elements(p_questions) AS question(value);
+
+  INSERT INTO public.starting_check_recipients (school_id, check_id, student_id)
+  SELECT p_school_id, p_check_id, student.value::uuid
+  FROM pg_catalog.jsonb_array_elements_text(p_student_ids) AS student(value);
+
+  UPDATE public.starting_checks
+  SET length = p_length, updated_at = pg_catalog.now()
+  WHERE school_id = p_school_id AND id = p_check_id;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'id', v_check.id,
+    'course_id', v_check.course_id,
+    'status', v_check.status,
+    'length', p_length
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.replace_starting_check_draft(uuid, uuid, text, jsonb, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.replace_starting_check_draft(uuid, uuid, text, jsonb, jsonb, jsonb) TO service_role;
