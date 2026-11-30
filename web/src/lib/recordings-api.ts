@@ -91,7 +91,7 @@ export function recordingQuery(filters: RecordingFilters) {
   return text ? `?${text}` : ''
 }
 
-export const fetchRecordings = (filters: RecordingFilters) => call<RecordingList>(`/${recordingQuery(filters)}`, "We couldn't load recordings.")
+export const fetchRecordings = (filters: RecordingFilters) => call<RecordingList>(recordingQuery(filters), "We couldn't load recordings.")
 export const fetchRecordingChoices = () => call<RecordingFilterChoices>('/filters', "We couldn't load the filters.")
 export const fetchLessonRecording = (lessonId: string) => call<LessonRecordingDetail>(`/lessons/${enc(lessonId)}`, "We couldn't load who came.")
 export const fetchMyLessonRecording = (lessonId: string) => call<MyLessonRecording>(`/mine/${enc(lessonId)}`, "We couldn't load this lesson's recording.")

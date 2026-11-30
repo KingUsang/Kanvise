@@ -16,9 +16,15 @@ describe('postAuthDestination', () => {
       .toBe('/invite?token=invite-token')
   })
 
-  it('keeps durable invite acceptance for staff and drops the retired /join path', () => {
+  it('keeps durable invite acceptance and staff dashboard deep links for staff, while dropping /join and student routes', () => {
     expect(postAuthDestination({ role: 'tutor', redirect: '/invite?token=invite-token' }))
       .toBe('/invite?token=invite-token')
+    expect(postAuthDestination({ role: 'tutor', redirect: '/dashboard/courses' }))
+      .toBe('/dashboard/courses')
+    expect(postAuthDestination({ role: 'admin', schoolId: 'school-1', redirect: '/dashboard/lessons/123' }))
+      .toBe('/dashboard/lessons/123')
+    expect(postAuthDestination({ role: 'tutor', redirect: '/dashboard/student' }))
+      .toBe('/dashboard')
     expect(postAuthDestination({ role: 'tutor', redirect: '/join?token=legacy' })).toBe('/dashboard')
   })
 
