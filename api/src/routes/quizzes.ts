@@ -204,12 +204,18 @@ quizzesRouter.post('/', async (c) => {
   if (!parsed.success) return c.json({ error: 'Invalid request', code: 'VALIDATION_ERROR' }, 400)
   const { data } = parsed
 
-  if (!(await canManageQuiz(user, data.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  let courseId = data.course_id
+  if (data.quiz_id) {
+    const existing = await quizRow(user.school_id, data.quiz_id)
+    if (!existing) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+    courseId = existing.course_id
+  }
+  if (!(await canManageQuiz(user, courseId))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 
   const { data: quizId, error } = await db.rpc('save_quiz_draft', {
     p_school_id: user.school_id,
     p_actor_id: user.id,
-    p_course_id: data.course_id,
+    p_course_id: courseId,
     p_quiz_id: data.quiz_id ?? null,
     p_body: JSON.stringify({ title: data.title, questions: data.questions }),
   })

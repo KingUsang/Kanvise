@@ -90,6 +90,9 @@ ALTER TABLE public.assignments
     REFERENCES public.courses (school_id, id) ON DELETE CASCADE,
   ADD CONSTRAINT assignments_school_lesson_fkey FOREIGN KEY (school_id, lesson_id)
     REFERENCES public.live_classes (school_id, id) ON DELETE SET NULL;
+ALTER TABLE public.submissions
+  ADD CONSTRAINT submissions_school_assignment_fkey FOREIGN KEY (school_id, assignment_id)
+    REFERENCES public.assignments (school_id, id) ON DELETE CASCADE;
 
 CREATE TABLE public.assignment_files (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -191,7 +194,7 @@ CREATE TABLE public.quiz_questions (
   school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
   position integer NOT NULL CHECK (position >= 1),
   body text NOT NULL DEFAULT '' CHECK (char_length(body) <= 3000),
-  topic_id uuid REFERENCES public.plan_topics(id) ON DELETE SET NULL,
+  topic_id uuid,
   explanation text NOT NULL DEFAULT '' CHECK (char_length(explanation) <= 2000),
   -- Kavi drafts questions in checkpoint C. The two flags are here so the builder and the starting check can read them.
   kavi_drafted boolean NOT NULL DEFAULT false,
@@ -199,7 +202,9 @@ CREATE TABLE public.quiz_questions (
   UNIQUE (quiz_id, position) DEFERRABLE INITIALLY DEFERRED,
   CONSTRAINT quiz_questions_school_id_key UNIQUE (school_id, id),
   CONSTRAINT quiz_questions_school_quiz_fkey FOREIGN KEY (school_id, quiz_id)
-    REFERENCES public.quizzes (school_id, id) ON DELETE CASCADE
+    REFERENCES public.quizzes (school_id, id) ON DELETE CASCADE,
+  CONSTRAINT quiz_questions_school_topic_fkey FOREIGN KEY (school_id, topic_id)
+    REFERENCES public.plan_topics (school_id, id) ON DELETE SET NULL
 );
 
 CREATE TABLE public.quiz_options (
@@ -449,9 +454,11 @@ DECLARE
   v_qpos integer := 0;
   v_opos integer;
   v_topic uuid;
+  v_course_id uuid;
 BEGIN
   IF p_quiz_id IS NULL THEN
     IF NOT EXISTS (SELECT 1 FROM public.courses WHERE id = p_course_id AND school_id = p_school_id) THEN RAISE EXCEPTION 'QUIZ_NOT_FOUND'; END IF;
+    v_course_id := p_course_id;
     INSERT INTO public.quizzes (school_id, course_id, created_by, title)
     VALUES (p_school_id, p_course_id, p_actor_id, pg_catalog.left(COALESCE(pg_catalog.btrim(p_body ->> 'title'), ''), 120))
     RETURNING id INTO v_id;
@@ -460,6 +467,7 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'QUIZ_NOT_FOUND'; END IF;
     IF v_quiz.status = 'closed' OR EXISTS (SELECT 1 FROM public.quiz_attempts WHERE quiz_id = p_quiz_id) THEN RAISE EXCEPTION 'QUIZ_LOCKED'; END IF;
     v_id := p_quiz_id;
+    v_course_id := v_quiz.course_id;
     UPDATE public.quizzes SET title = pg_catalog.left(COALESCE(pg_catalog.btrim(p_body ->> 'title'), ''), 120), updated_at = pg_catalog.now() WHERE id = v_id;
     DELETE FROM public.quiz_questions WHERE quiz_id = v_id;
   END IF;
@@ -469,7 +477,7 @@ BEGIN
     FOR v_q IN SELECT pg_catalog.jsonb_array_elements(p_body -> 'questions') LOOP
       v_qpos := v_qpos + 1;
       v_topic := NULLIF(v_q ->> 'topic_id', '')::uuid;
-      IF v_topic IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.plan_topics WHERE id = v_topic AND course_id = p_course_id AND school_id = p_school_id) THEN
+      IF v_topic IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.plan_topics WHERE id = v_topic AND course_id = v_course_id AND school_id = p_school_id) THEN
         RAISE EXCEPTION 'TOPIC_NOT_FOUND';
       END IF;
       INSERT INTO public.quiz_questions (quiz_id, school_id, position, body, topic_id, explanation, kavi_drafted, checked)

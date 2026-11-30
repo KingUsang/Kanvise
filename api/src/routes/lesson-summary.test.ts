@@ -155,7 +155,7 @@ describe('GET /lesson-hub/:id/summary', () => {
   })
 
   it('returns linked published homework and filters student-targeted work', async () => {
-    mocks.db = completed({ attendance_records: [{ school_id: A, live_class_id: ENDED, student_id: SAM, joined_at: hours(-3) }, { school_id: A, live_class_id: ENDED, student_id: SUE, joined_at: hours(-3) }], assignments: [
+    mocks.db = seed({ live_class_recaps: [{ live_class_id: ENDED, school_id: A, published_at: hours(-1), missed_at: null, closed_without_summary: false }], lesson_summaries: [{ lesson_id: ENDED, school_id: A, status: 'complete', went_well: 'Set up both equations.', work_on: 'Signs when subtracting.', extra_covered: ['Checking by substitution'], per_student: true, no_homework: false, completed_at: hours(-1), edited_at: null }], lesson_summary_topics: [{ lesson_id: ENDED, topic_id: T_FACTOR, school_id: A }], lesson_summary_marks: [{ lesson_id: ENDED, topic_id: T_FACTOR, student_id: SAM, mark: 'needs_more_work' }], lesson_summary_students: [{ lesson_id: ENDED, student_id: SAM, went_well: null, work_on: 'Sam: slow down on step 2.', include_anyway: false }], attendance_records: [{ school_id: A, live_class_id: ENDED, student_id: SAM, joined_at: hours(-3) }, { school_id: A, live_class_id: ENDED, student_id: SUE, joined_at: hours(-3) }], assignments: [
       { id: HOMEWORK, school_id: A, course_id: COURSE, lesson_id: ENDED, title: 'Factorising practice', deadline_at: hours(24), closed_at: null, is_published: true, for_student_ids: [SUE] },
     ] })
     expect((await staff(`/${ENDED}/summary`)).body.data.homework).toEqual([expect.objectContaining({ id: HOMEWORK, title: 'Factorising practice', status: 'open' })])

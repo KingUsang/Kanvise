@@ -341,6 +341,7 @@ homeworkRouter.get('/:id', async (c) => {
   }
 
   // Student view
+  if (!hw.is_published) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   if (!(await loadStudentCourseIds(user.id, user.school_id)).includes(hw.course_id)) {
     return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   }
@@ -424,9 +425,10 @@ homeworkRouter.post('/:id/remind/:studentId', async (c) => {
   const hw = await homeworkRow(user.school_id, id)
   if (!hw) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   if (!(await canManageHomework(user, hw.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
-  const targetAllowed = (hw.for_student_ids?.includes(studentId) ?? false)
-    || await studentHasCourseAccess(studentId, user.school_id, hw.course_id).catch(() => false)
-  if (!targetAllowed) return c.json({ error: 'Student is not on this homework', code: 'NOT_FOUND' }, 404)
+  if (!await studentHasCourseAccess(studentId, user.school_id, hw.course_id).catch(() => false)) {
+    return c.json({ error: 'Student is not on this homework', code: 'NOT_FOUND' }, 404)
+  }
+  if (hw.for_student_ids && !hw.for_student_ids.includes(studentId)) return c.json({ error: 'Student is not on this homework', code: 'NOT_FOUND' }, 404)
 
   const today = new Date().toISOString().slice(0, 10)
   const { data: existing } = await db.from('homework_reminders')
@@ -485,6 +487,7 @@ homeworkRouter.post('/:id/mark/:studentId', async (c) => {
   const hw = await homeworkRow(user.school_id, id)
   if (!hw) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   if (!(await canManageHomework(user, hw.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!await studentHasCourseAccess(studentId, user.school_id, hw.course_id).catch(() => false)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
 
   const body = await c.req.json().catch(() => null)
   const parsed = markSchema.safeParse(body)
@@ -526,6 +529,7 @@ homeworkRouter.get('/:id/submission/:studentId', async (c) => {
   const hw = await homeworkRow(user.school_id, id)
   if (!hw) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   if (!(await canManageHomework(user, hw.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!await studentHasCourseAccess(studentId, user.school_id, hw.course_id).catch(() => false)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
 
   const { data: sub, error } = await db.from('submissions')
     .select('id, student_id, submitted_at, is_late, score, feedback, reviewed_at, redo_asked_at, answer_text, version, changed_at')
