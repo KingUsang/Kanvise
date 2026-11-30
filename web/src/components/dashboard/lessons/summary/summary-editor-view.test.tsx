@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fixtureDetail } from '../lesson-fixtures'
 import type { StaffSummary } from '@/lib/lesson-summary-api'
@@ -13,12 +13,20 @@ const lesson = fixtureDetail({ status: 'awaiting_summary', topic: { id: 'p-1', t
 
 function Harness({ data, onChange, state, ...rest }: { data: StaffSummary; onChange?: (draft: Draft) => void; state?: EditorState } & Partial<SummaryEditorProps>) {
   const [draft, setDraft] = useState(draftFrom(data))
+  const draftRef = useRef(draft)
   const [problem, setProblem] = useState<SummaryEditorProps['problem']>(null)
+  const applyDraft = (update: Parameters<SummaryEditorProps['onDraft']>[0]) => {
+    const next = typeof update === 'function' ? update(draftRef.current) : update
+    draftRef.current = next
+    setDraft(next)
+    onChange?.(next)
+    setProblem(null)
+  }
   return (
     <SummaryEditorView
       state={state ?? { kind: 'ready', data, lesson }}
       draft={draft}
-      onDraft={(next) => { setDraft(next); onChange?.(next); setProblem(null) }}
+      onDraft={applyDraft}
       saveState="idle"
       savedAt={null}
       online

@@ -132,7 +132,7 @@ export function AddCoveredDialog({ open, topics, onClose, onTopic, onText }: {
 export type SummaryEditorProps = {
   state: EditorState
   draft: Draft
-  onDraft: (next: Draft) => void
+  onDraft: (next: Draft | ((current: Draft) => Draft)) => void
   saveState: FieldState
   savedAt: Date | null
   online: boolean
@@ -149,6 +149,8 @@ export type SummaryEditorProps = {
   homeworkSlot?: ReactNode
   previewOpen?: boolean
 }
+
+export type DraftUpdate = Draft | ((current: Draft) => Draft)
 
 /** Summary editor (08 SM-01). Autosaves; the container owns the saving. */
 export function SummaryEditorView(props: SummaryEditorProps) {
@@ -208,13 +210,21 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
   const addable = data.topics.filter((topic) => !draft.topicIds.includes(topic.id))
   const activeId = group && draft.perStudent ? (included.some((student) => student.id === activeStudent) ? activeStudent : included[0]?.id ?? '') : ''
   const note = (studentId: string): StudentNote => draft.students[studentId] ?? { went_well: '', work_on: '', include_anyway: false }
-  const setNote = (studentId: string, patch: Partial<StudentNote>) => onDraft({ ...draft, students: { ...draft.students, [studentId]: { ...note(studentId), ...patch } } })
-  const setTopic = (id: string, ticked: boolean) => onDraft({ ...draft, topicIds: ticked ? [...new Set([...draft.topicIds, id])] : draft.topicIds.filter((value) => value !== id) })
+  const setNote = (studentId: string, patch: Partial<StudentNote>) => onDraft((current) => ({
+    ...current,
+    students: { ...current.students, [studentId]: { ...(current.students[studentId] ?? { went_well: '', work_on: '', include_anyway: false }), ...patch } },
+  }))
+  const setTopic = (id: string, ticked: boolean) => onDraft((current) => ({
+    ...current,
+    topicIds: ticked ? [...new Set([...current.topicIds, id])] : current.topicIds.filter((value) => value !== id),
+  }))
   const setMark = (topicId: string, studentId: string, mark: SummaryMark | undefined) => {
-    const marks = { ...draft.marks }
-    if (mark) marks[markKey(topicId, studentId)] = mark
-    else delete marks[markKey(topicId, studentId)]
-    onDraft({ ...draft, marks })
+    onDraft((current) => {
+      const marks = { ...current.marks }
+      if (mark) marks[markKey(topicId, studentId)] = mark
+      else delete marks[markKey(topicId, studentId)]
+      return { ...current, marks }
+    })
   }
   const markRows: SummaryStudent[] = group && draft.perStudent ? included.filter((student) => student.id === activeId) : included
   const done = (studentId: string) => Boolean(note(studentId).went_well.trim() || note(studentId).work_on.trim())
@@ -265,7 +275,7 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
                 type="checkbox"
                 className="size-5 shrink-0 accent-[var(--dashboard-primary)]"
                 checked={!draft.perStudent}
-                onChange={(event) => onDraft({ ...draft, perStudent: !event.target.checked })}
+                onChange={(event) => onDraft((current) => ({ ...current, perStudent: !event.target.checked }))}
               />
               Same summary for everyone
             </label>
@@ -346,7 +356,7 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
           {draft.extra.map((line, index) => (
             <li key={`${line}-${index}`} className="flex min-h-11 items-center justify-between gap-3 rounded-dashboard-control border border-dashboard-outline px-3">
               <span className="min-w-0 break-words">{line}</span>
-              <button type="button" className={quiet} aria-label={`Remove ${line}`} onClick={() => onDraft({ ...draft, extra: draft.extra.filter((_, at) => at !== index) })}>Remove</button>
+              <button type="button" className={quiet} aria-label={`Remove ${line}`} onClick={() => onDraft((current) => ({ ...current, extra: current.extra.filter((_, at) => at !== index) }))}>Remove</button>
             </li>
           ))}
         </ul>
@@ -357,7 +367,7 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
         {group && draft.perStudent && activeId ? (
           <TextBox id={`went-well-${activeId}`} label={`What went well for ${lessonPersonName(included.find((student) => student.id === activeId) as SummaryStudent)}`} value={note(activeId).went_well} onChange={(value) => setNote(activeId, { went_well: value })} placeholder={WENT_WELL_PLACEHOLDER} />
         ) : (
-          <TextBox id="went-well" label="What went well" value={draft.wentWell} onChange={(value) => onDraft({ ...draft, wentWell: value })} placeholder={WENT_WELL_PLACEHOLDER} />
+          <TextBox id="went-well" label="What went well" value={draft.wentWell} onChange={(value) => onDraft((current) => ({ ...current, wentWell: value }))} placeholder={WENT_WELL_PLACEHOLDER} />
         )}
       </Section>
 
@@ -365,7 +375,7 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
         {group && draft.perStudent && activeId ? (
           <TextBox id={`work-on-${activeId}`} label={`What to work on for ${lessonPersonName(included.find((student) => student.id === activeId) as SummaryStudent)}`} value={note(activeId).work_on} onChange={(value) => setNote(activeId, { work_on: value })} placeholder={WORK_ON_PLACEHOLDER} />
         ) : (
-          <TextBox id="work-on" label="What to work on" value={draft.workOn} onChange={(value) => onDraft({ ...draft, workOn: value })} placeholder={WORK_ON_PLACEHOLDER} />
+          <TextBox id="work-on" label="What to work on" value={draft.workOn} onChange={(value) => onDraft((current) => ({ ...current, workOn: value }))} placeholder={WORK_ON_PLACEHOLDER} />
         )}
         <p className="text-dashboard-small text-dashboard-muted">Specific examples help most.</p>
         {group && !draft.perStudent ? (
@@ -400,7 +410,7 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
         topics={addable}
         onClose={() => setAdding(false)}
         onTopic={(id) => setTopic(id, true)}
-        onText={(text) => onDraft({ ...draft, extra: [...draft.extra, text].slice(0, 20) })}
+        onText={(text) => onDraft((current) => ({ ...current, extra: [...current.extra, text].slice(0, 20) }))}
       />
       <SummaryPreviewDialog
         open={previewing}
