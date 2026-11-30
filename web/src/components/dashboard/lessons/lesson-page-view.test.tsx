@@ -335,14 +335,13 @@ describe('Lesson page states', () => {
 })
 
 /*
- * Hidden, not disabled (HANDOFF build order). Nothing on a lesson page may
- * mention the classroom entry, join links, the homework card, the summary
- * actions or Kavi until their steps ship. If this test fails, a control that
- * belongs to a later step has appeared.
+ * Hidden, not disabled (HANDOFF build order). The Step 7 homework seam is now
+ * present; later classroom, summary and Kavi controls remain hidden until
+ * their steps ship. If this test fails, a later-step control has appeared.
  */
-describe('hidden until later steps', () => {
+describe('later steps remain hidden while the homework seam is present', () => {
   // Write summary, No summary needed, Mark as missed, Share and Export now come from the summary banner and tab the page gives the view (summary-panels.test.tsx).
-  const HIDDEN = /Before this lesson|Restart this lesson|Start anyway|Kavi|Draft lesson plan|Write my own|Session transcript|Let .* know/
+  const HIDDEN = /Restart this lesson|Start anyway|Kavi|Draft lesson plan|Write my own|Session transcript|Let .* know/
 
   const states: Array<[string, Partial<LessonDetail>]> = [
     ['planned', {}],
@@ -357,8 +356,9 @@ describe('hidden until later steps', () => {
 
   for (const [name, over] of states) {
     for (const tab of ['plan', 'notes'] as const) {
-      it(`${name}, ${tab} tab: no hidden control or word`, () => {
+      it(`${name}, ${tab} tab: keeps later controls hidden and shows homework`, () => {
         setup(ready(over), { tab, plan: { course_id: 'c-1', status: 'active', topics: [{ id: 'p-1', title: 'T', module_title: '' }], next: [] } })
+        expect(screen.getByText('Before this lesson · Homework')).toBeInTheDocument()
         expect(document.body.textContent).not.toMatch(HIDDEN)
         for (const control of screen.queryAllByRole('button')) expect(control.getAttribute('aria-label') ?? control.textContent ?? '').not.toMatch(HIDDEN)
         for (const link of screen.queryAllByRole('link')) {

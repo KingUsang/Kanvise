@@ -95,7 +95,7 @@ export function HomeworkListClient() {
     <div className="space-y-5">
       <PageHeader
         title="Homework"
-        subtitle="Everything you've set, and what's waiting to be marked."
+        description="Everything you've set, and what's waiting to be marked."
         primaryAction={
           <Button variant="primary" onClick={() => setSetOpen(true)}>
             <Plus aria-hidden="true" className="size-4" />

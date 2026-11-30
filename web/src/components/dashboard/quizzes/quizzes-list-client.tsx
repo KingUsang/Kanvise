@@ -59,7 +59,7 @@ export function QuizzesListClient() {
     <div className="space-y-5">
       <PageHeader
         title="Quizzes"
-        subtitle="Short multiple-choice checks for your students."
+        description="Short multiple-choice checks for your students."
         primaryAction={
           <Button variant="primary" onClick={() => setNewOpen(true)}>
             <Plus aria-hidden="true" className="size-4" />
