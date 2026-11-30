@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useAnchoredPosition } from '@/components/ui/anchored-position'
 import { fieldControlClassName } from '@/components/ui/field'
 import { Tooltip } from '@/components/ui/tooltip'
 import { PLAN_VIEW_EVERYONE, type PlanStudent, type TopicStatus } from '@/lib/course-plan-api'
@@ -17,6 +19,8 @@ import { STATUS_CHIP_CLASS, StatusIcon } from './plan-parts'
  */
 
 export const WHY_LIMIT = 200
+
+const subscribeNothing = () => () => {}
 
 export function StatusMenu({ topicTitle, triggerLabel, hint, trigger, triggerClassName, students, everyone, studentId, statusOf, offlineReason, onChoose }: {
   topicTitle: string
@@ -46,6 +50,9 @@ export function StatusMenu({ topicTitle, triggerLabel, hint, trigger, triggerCla
   const root = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  // Rendered in a portal so no table or scroll area clips it. On phones it is a fixed bottom panel.
+  const canPortal = useSyncExternalStore(subscribeNothing, () => true, () => false)
+  const position = useAnchoredPosition(open, button, panel, 'bottom-end')
 
   const close = (returnFocus: boolean) => {
     setOpen(false)
@@ -57,9 +64,10 @@ export function StatusMenu({ topicTitle, triggerLabel, hint, trigger, triggerCla
     if (!open) return
     const choices = panel.current?.querySelectorAll<HTMLButtonElement>('[data-choice]')
     const current = panel.current?.querySelector<HTMLButtonElement>('[data-choice][aria-pressed="true"]')
-    ;(current ?? choices?.[0])?.focus()
+    ;(current ?? choices?.[0])?.focus({ preventScroll: true })
     const onPointerDown = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Node
+      if (!root.current?.contains(target) && !panel.current?.contains(target)) setOpen(false)
     }
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
@@ -119,14 +127,15 @@ export function StatusMenu({ topicTitle, triggerLabel, hint, trigger, triggerCla
   return (
     <span ref={root} className="relative inline-flex">
       {hint ? <Tooltip content={hint}>{chipButton}</Tooltip> : chipButton}
-      {open ? (
+      {open && canPortal ? createPortal(
         <div
           ref={panel}
           id={`${id}-panel`}
           role="dialog"
           aria-label={`Set status: ${topicTitle}`}
           onKeyDown={onPanelKeyDown}
-          className="animate-dashboard-menu-in z-30 w-72 max-w-[calc(100vw-2rem)] rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-3 shadow-dashboard-overlay max-sm:fixed max-sm:inset-x-4 max-sm:bottom-4 max-sm:w-auto max-sm:max-w-none sm:absolute sm:right-0 sm:top-full sm:mt-1"
+          style={{ '--panel-top': `${position?.top ?? 0}px`, '--panel-left': `${position?.left ?? 0}px`, '--panel-max': `${position?.maxHeight ?? 0}px` } as CSSProperties}
+          className="animate-dashboard-menu-in fixed z-50 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-3 shadow-dashboard-overlay max-sm:inset-x-4 max-sm:bottom-4 max-sm:max-h-[calc(100dvh-2rem)] max-sm:w-auto max-sm:max-w-none sm:left-[var(--panel-left)] sm:top-[var(--panel-top)] sm:max-h-[var(--panel-max)]"
         >
           {everyone ? (
             <label className="mb-3 block space-y-1">
@@ -163,7 +172,8 @@ export function StatusMenu({ topicTitle, triggerLabel, hint, trigger, triggerCla
           </div>
           {offlineReason ? <p className="mt-2 text-dashboard-secondary text-dashboard-muted">{offlineReason}</p> : null}
           {error ? <p role="alert" className="mt-2 text-xs text-dashboard-danger">{error}</p> : null}
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </span>
   )

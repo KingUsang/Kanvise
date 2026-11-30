@@ -39,7 +39,7 @@ export function Dialog({
       <header className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           {eyebrow ? <p className="text-xs font-bold uppercase tracking-[.14em] text-dashboard-accent">{eyebrow}</p> : null}
-          <h2 id={titleId} className="mt-1 text-xl font-bold text-dashboard-foreground">{title}</h2>
+          <h2 id={titleId} className="mt-1 text-xl font-medium text-dashboard-foreground">{title}</h2>
           <p id={descriptionId} className="mt-1 text-sm leading-6 text-dashboard-muted">{description}</p>
         </div>
         <IconButton type="button" variant="quiet" label="Close dialog" onClick={onClose} disabled={busy}>

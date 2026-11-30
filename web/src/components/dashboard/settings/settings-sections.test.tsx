@@ -152,8 +152,8 @@ describe('autosaving rows (12 Layout)', () => {
     expect(screen.getByLabelText('Record lessons')).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByLabelText('Remind students')).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByText('Recordings are deleted after this. Summaries are kept.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Test classroom' })).toHaveAttribute('href', '/class/test')
     // Later steps stay hidden, not disabled.
-    expect(screen.queryByText('Test classroom')).toBeNull()
     expect(screen.queryByText('Apply to existing recordings')).toBeNull()
   })
 

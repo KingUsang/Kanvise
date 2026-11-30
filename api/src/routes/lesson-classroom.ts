@@ -25,7 +25,7 @@ import {
 import { concernAdmins, sendConcern } from '../lib/lesson-concern'
 import { notifyLessonRemind, notifyLessonStarted, notifyStudentWaiting } from '../notifications/triggers'
 import { ensurePlugNmeetReady } from '../plugnmeet/classroom-lifecycle'
-import { getPlugNmeetClientConfig } from '../plugnmeet/provider'
+import { createTestRoom, getPlugNmeetClientConfig } from '../plugnmeet/provider'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
 /*
@@ -197,6 +197,46 @@ lessonClassroomRouter.post('/:id/links/:studentId/shared', staff, async (c) => {
     return answer(c, error, 'save that')
   }
 })
+
+// CR-10, the Check your classroom step: a private room for the person alone. Nothing is written about a lesson:
+// no lesson row, no attendance, no recording, no notification. The only thing kept is the date the account owner
+// first opened it, which ticks the setup row (02 SET-01).
+lessonClassroomRouter.post('/test-room', staff, async (c) => {
+  const user = userOf(c)
+  const account = accountOf(c)
+  try {
+    const worker = await ensurePlugNmeetReady()
+    if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
+    const roomId = `check-${user.id}-${Date.now().toString(36)}`
+    await createTestRoom({ roomId, schoolId: account.id })
+    const names = await firstNames([user.id])
+    const config = await getPlugNmeetClientConfig({ roomId, userId: user.id, name: names.get(user.id) || 'Tutor', isHost: true, isModerator: true, schoolId: account.id })
+    // Best effort: a failure here must not stop the person using the room.
+    // The room is available to staff, but the setup checkpoint belongs to the
+    // account owner. An invited/secondary admin must not mutate the owner's
+    // onboarding state merely by opening their own device-check room.
+    if (account.role === 'admin' && await isAccountOwner(account.id, user.id)) {
+      const { error } = await db.from('account_onboarding_answers').update({ classroom_checked_at: new Date().toISOString() }).eq('school_id', account.id).is('classroom_checked_at', null)
+      if (error) console.error('[lesson-classroom] test room tick failed', { code: error.code })
+    }
+    return c.json({ data: { ...config, class_title: 'Classroom check' } })
+  } catch (error) {
+    return failed(c, error, 'open the test classroom')
+  }
+})
+
+async function isAccountOwner(schoolId: string, personId: string) {
+  const { data, error } = await db.from('account_memberships')
+    .select('person_id')
+    .eq('school_id', schoolId)
+    .eq('role', 'admin')
+    .eq('status', 'active')
+    .order('joined_at', { ascending: true })
+    .order('person_id', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+  return !error && data?.person_id === personId
+}
 
 // GET /lesson-classroom/live: the lessons running now with who has joined each (03 DB-09). Admins only.
 lessonClassroomRouter.get('/live', requireMembershipRole('admin'), async (c) => {

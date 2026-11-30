@@ -504,12 +504,11 @@ describe('Needs attention: Tutors not joined yet (DB-05)', () => {
 describe('Welcome banner (DB-02, D-03)', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it('welcomes an invited tutor and hides Test classroom until the classroom check ships', () => {
+  it('welcomes an invited tutor and offers Test classroom', () => {
     renderView(overview({ welcome: 'tutor' }), { agencyName: 'Science Students Academy' })
     expect(screen.getByRole('heading', { name: 'Welcome to Science Students Academy.' })).toBeInTheDocument()
-    expect(screen.getByText('Your admin has given you access to your courses.')).toBeInTheDocument()
-    expect(screen.queryByText(/Test classroom/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Test classroom/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Your admin has given you access to your courses. Test your classroom before your first lesson.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Test classroom' })).toHaveAttribute('href', '/class/test')
   })
 
   it('points an invited admin to Tutors and Team', () => {

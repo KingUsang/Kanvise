@@ -345,24 +345,20 @@ describe('CR-07, CR-08 and SM-07', () => {
 })
 
 describe('CR-09 Join as an admin?', () => {
-  it('Lead is selected, Watch is offered when the tutor is in the room', () => {
+  it('shows one Join as admin button and no Watch option', () => {
     view('cr-09', 'admin')
     expect(screen.getByRole('dialog', { name: 'Join as an admin?' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /^Lead/ })).toBeChecked()
-    expect(screen.getByRole('radio', { name: /^Watch/ })).toBeInTheDocument()
-    expect(screen.getByText('Michael is teaching. Choose Watch to sit in without taking over.')).toBeInTheDocument()
-    expect(document.body.textContent).not.toMatch(/observer/i)
+    expect(screen.getByText("You're joining as an admin, not as this lesson's tutor, so your attendance won't count toward the tutor's.")).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Join as admin' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Watch|observer/i)
   })
-  it('does not offer Watch when the tutor is not in the lesson', () => {
-    view('cr-09-no-watch', 'admin')
-    expect(screen.queryByRole('radio', { name: /^Watch/ })).toBeNull()
-  })
-  it('joins with the chosen mode', () => {
+  it('joins as Lead', () => {
     const join = vi.fn()
     render(<AdminJoinDialog tutorName="Michael" tutorInRoom onJoin={join} onCancel={vi.fn()} />)
-    fireEvent.click(screen.getByRole('radio', { name: /^Watch/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Join as admin' }))
-    expect(join).toHaveBeenCalledWith('watch')
+    expect(join).toHaveBeenCalledWith('lead')
   })
 })
 

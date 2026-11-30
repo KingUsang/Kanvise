@@ -344,7 +344,7 @@ export function ModalDialog({
           <X aria-hidden="true" className="size-5" />
         </IconButton>
         <div className={`min-w-0 flex-1 ${sheet ? "max-md:flex max-md:min-h-11 max-md:items-center" : ""}`}>
-          <h2 id={titleId} className="text-xl font-bold text-dashboard-foreground max-md:text-dashboard-section-title">{title}</h2>
+          <h2 id={titleId} className="text-xl font-medium text-dashboard-foreground max-md:text-dashboard-section-title">{title}</h2>
           <p id={descriptionId} className={`mt-1 text-dashboard-small text-dashboard-muted ${sheet ? "max-md:sr-only" : ""}`}>{subtitle}</p>
         </div>
       </header>
@@ -400,7 +400,7 @@ export function AlertDialog({ open, title, description, confirmLabel, cancelLabe
       className={scrimClassName}
       panelClassName="animate-dashboard-dialog-in w-full min-w-[min(320px,100%)] max-w-[480px] rounded-dashboard-dialog bg-dashboard-surface p-6 shadow-dashboard-overlay outline-none"
     >
-      <h2 id={titleId} className="text-dashboard-section-title font-bold text-dashboard-foreground">{title}</h2>
+      <h2 id={titleId} className="text-dashboard-section-title font-medium text-dashboard-foreground">{title}</h2>
       <p id={descriptionId} className="mt-2 text-dashboard-small text-dashboard-muted">{description}</p>
       <div className="mt-6 flex flex-col-reverse gap-3 md:flex-row md:justify-end">
         <Button variant="outline" onClick={onCancel} disabled={pending} data-autofocus="" className="max-md:w-full">{cancelLabel}</Button>

@@ -47,7 +47,7 @@ export function Sheet({ open, onClose, title, description, side = 'bottom', foot
       panelClassName={`flex flex-col overflow-hidden bg-dashboard-surface shadow-dashboard-overlay outline-none ${panelClasses[side]}`}
     >
       <header className={`flex items-center gap-2 border-b border-dashboard-outline px-4 py-2 ${hideTitle ? 'justify-end' : ''}`}>
-        <h2 id={titleId} className={hideTitle ? 'sr-only' : 'min-w-0 flex-1 text-dashboard-section-title font-semibold text-dashboard-foreground'}>{title}</h2>
+        <h2 id={titleId} className={hideTitle ? 'sr-only' : 'min-w-0 flex-1 text-dashboard-section-title font-medium text-dashboard-foreground'}>{title}</h2>
         <IconButton variant="quiet" label="Close" onClick={onClose} className="-mr-2 shrink-0">
           <X aria-hidden="true" className="size-5" />
         </IconButton>

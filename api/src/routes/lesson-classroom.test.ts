@@ -4,6 +4,7 @@ import { hashToken, linkToken } from '../lib/join-links'
 
 const A = 'account-1'
 const ADMIN = '00000000-0000-4000-8000-000000000001'
+const ADMIN_2 = '00000000-0000-4000-8000-000000000004'
 const TUTOR = '00000000-0000-4000-8000-000000000002'
 const TUTOR_2 = '00000000-0000-4000-8000-000000000003'
 const CASEY = '00000000-0000-4000-8000-000000000012'
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   remind: vi.fn(async () => ({ failures: [] })),
   config: vi.fn(async () => ({ token: 'room-token', server_url: 'https://mock.example' })),
   ready: vi.fn(async () => ({ state: 'ready' })),
+  testRoom: vi.fn(async () => ({ providerRoomId: 'x' })),
   endRoom: vi.fn(async () => undefined),
   sendEmail: vi.fn(async () => ({ ok: true })),
 }))
@@ -41,7 +43,7 @@ vi.mock('../notifications/triggers', () => ({
   notifyLessonRemind: mocks.remind,
 }))
 vi.mock('../plugnmeet/classroom-lifecycle', () => ({ ensurePlugNmeetReady: mocks.ready }))
-vi.mock('../plugnmeet/provider', () => ({ getPlugNmeetClientConfig: mocks.config }))
+vi.mock('../plugnmeet/provider', () => ({ getPlugNmeetClientConfig: mocks.config, createTestRoom: mocks.testRoom }))
 vi.mock('../emails/provider-router', () => ({ sendEmail: mocks.sendEmail }))
 vi.mock('../emails/config', () => ({ getEmailConfig: () => ({ from: 'Kanvise <no-reply@example.com>' }) }))
 vi.mock('../plugnmeet/client', () => ({ plugNmeet: { endRoom: mocks.endRoom } }))
@@ -63,8 +65,12 @@ function seed(over: Record<string, any[]> = {}) {
   const db = createMemoryDb({
     schools: [{ id: A, timezone: 'Africa/Lagos', classroom_opens_minutes: 15 }],
     user_profiles: [
-      { id: ADMIN, first_name: 'Ada', last_name: 'Admin' }, { id: TUTOR, first_name: 'Michael', last_name: 'Chen' },
+      { id: ADMIN, first_name: 'Ada', last_name: 'Admin' }, { id: ADMIN_2, first_name: 'Alex', last_name: 'Admin' }, { id: TUTOR, first_name: 'Michael', last_name: 'Chen' },
       { id: CASEY, first_name: 'Casey', last_name: 'Davis', email: 'casey@example.com', phone: '+234 801 234 5678' },
+    ],
+    account_memberships: [
+      { school_id: A, person_id: ADMIN, role: 'admin', status: 'active', joined_at: '2026-01-01T00:00:00Z' },
+      { school_id: A, person_id: ADMIN_2, role: 'admin', status: 'active', joined_at: '2026-02-01T00:00:00Z' },
     ],
     live_classes: [lesson()],
     lesson_students: [{ school_id: A, lesson_id: LESSON, student_id: CASEY, removed_at: null }],
@@ -469,5 +475,43 @@ describe('Links to send and Live lessons (03 DB-05, DB-09)', () => {
   })
   it('lists nothing when no lesson is running', async () => {
     expect((await staff('/live')).body.data.items).toEqual([])
+  })
+})
+
+describe('Test classroom (CR-10)', () => {
+  it('opens a private room with no lesson record, attendance or notification, and ticks the setup row once', async () => {
+    mocks.db = seed({ account_onboarding_answers: [{ school_id: A, classroom_checked_at: null }] })
+    const lessonsBefore = JSON.stringify(mocks.db.tables.live_classes)
+    const first = await staff('/test-room', { method: 'POST' })
+    expect(first.status).toBe(200)
+    expect(first.body.data.class_title).toBe('Classroom check')
+    expect(mocks.testRoom).toHaveBeenCalledTimes(1)
+    expect(mocks.testRoom.mock.calls[0][0].roomId).toMatch(/^check-/)
+    expect(JSON.stringify(mocks.db.tables.live_classes)).toBe(lessonsBefore)
+    expect(mocks.db.tables.lesson_presence).toEqual([])
+    expect(mocks.db.tables.attendance_records).toEqual([])
+    expect(mocks.started).not.toHaveBeenCalled()
+    const ticked = mocks.db.tables.account_onboarding_answers[0].classroom_checked_at
+    expect(ticked).toEqual(expect.any(String))
+    await staff('/test-room', { method: 'POST' })
+    expect(mocks.db.tables.account_onboarding_answers[0].classroom_checked_at).toBe(ticked)
+  })
+  it('turns a student away', async () => {
+    as('learner', CASEY)
+    expect((await staff('/test-room', { method: 'POST' })).status).toBe(403)
+    expect(mocks.testRoom).not.toHaveBeenCalled()
+  })
+  it('lets a secondary admin open the room without ticking the owner\'s setup state', async () => {
+    mocks.db = seed({ account_onboarding_answers: [{ school_id: A, classroom_checked_at: null }] })
+    as('admin', ADMIN_2)
+    const response = await staff('/test-room', { method: 'POST' })
+    expect(response.status).toBe(200)
+    expect(mocks.db.tables.account_onboarding_answers[0].classroom_checked_at).toBeNull()
+  })
+  it('answers 503 and ticks nothing when the room is not ready', async () => {
+    mocks.db = seed({ account_onboarding_answers: [{ school_id: A, classroom_checked_at: null }] })
+    mocks.ready.mockResolvedValueOnce({ state: 'starting' } as any)
+    expect((await staff('/test-room', { method: 'POST' })).status).toBe(503)
+    expect(mocks.db.tables.account_onboarding_answers[0].classroom_checked_at).toBeNull()
   })
 })
