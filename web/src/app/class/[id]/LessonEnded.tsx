@@ -38,17 +38,28 @@ export type TutorEndedView =
   | { kind: 'error'; message: string }
   | { kind: 'ready'; attendance: LessonAttendance; durationSeconds: number | null; closed: boolean; recorded: boolean }
 
-/** CR-07: the tutor's card after End lesson. Write lesson summary is not shown until the summary editor exists. */
-export function TutorLessonEnded({ lessonId, view, onRetry, onClose }: {
+/**
+ * CR-07: the tutor's card after End lesson. Write lesson summary opens the summary editor (08), where the objectives
+ * ticked in the lesson are already ticked. When nobody came the card offers SM-06's three choices instead.
+ */
+export function TutorLessonEnded({ lessonId, view, onRetry, onClose, onMissed }: {
   lessonId: string
   view: TutorEndedView
   onRetry?: () => void
   /** Closes the lesson without a summary (SM-07). Rejects with a message that is safe to show. */
   onClose: (input: { reason: NoSummaryReason | null; note: string | null }) => Promise<void>
+  /** Marks the lesson missed (SM-06). Rejects with a message that is safe to show. */
+  onMissed?: (letKnow: boolean) => Promise<void>
 }) {
   const [dialog, setDialog] = useState(false)
+  const [missing, setMissing] = useState(false)
   const [closed, setClosed] = useState(false)
+  const [missed, setMissed] = useState(false)
   const students = view.kind === 'ready' ? view.attendance.rows.filter((row) => row.role === 'student' && row.first_joined_at) : []
+  const everyone = view.kind === 'ready' ? view.attendance.rows.filter((row) => row.role === 'student') : []
+  const names = everyone.map((row) => (row.name ?? '').split(' ')[0]).filter(Boolean)
+  const who = names.length === 0 ? 'your student' : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  const summaryHref = `/dashboard/lessons/${encodeURIComponent(lessonId)}/summary`
   const isClosed = closed || (view.kind === 'ready' && view.closed)
   return (
     <Page label="Lesson ended">
@@ -67,13 +78,34 @@ export function TutorLessonEnded({ lessonId, view, onRetry, onClose }: {
           )}
           {view.recorded ? <p className="mt-4 text-sm text-[#474551]">This lesson was recorded.</p> : null}
           {isClosed ? <p role="status" className="mt-4 rounded-lg bg-[#eef7f1] p-3 text-sm font-medium text-[#1e5d3a]">Complete. This lesson was closed without a summary.</p> : null}
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <Link href="/dashboard" className={`${lightPrimary} w-full sm:w-auto`}>Back to dashboard</Link>
-            {isClosed ? <Link href={`/dashboard/lessons/${encodeURIComponent(lessonId)}`} className={`${lightSecondary} w-full sm:w-auto`}>Open the lesson</Link>
-              : <button type="button" onClick={() => setDialog(true)} className={`${lightSecondary} w-full sm:w-auto`}>No summary needed</button>}
+          {missed ? <p role="status" className="mt-4 rounded-lg bg-[#f4f2f1] p-3 text-sm font-medium text-[#27242d]">Marked as missed. It has no summary.</p> : null}
+          {!isClosed && !missed && students.length === 0 ? <p className="mt-4 text-sm font-medium text-[#27242d]">{who === 'your student' ? 'Nobody' : who} didn&apos;t join this lesson.</p> : null}
+          {!isClosed && !missed && students.length > 0 ? <p className="mt-4 text-sm text-[#474551]">Write your lesson summary so {who} {names.length > 1 ? 'know' : 'knows'} what to work on.</p> : null}
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            {isClosed || missed ? (
+              <>
+                <Link href={`/dashboard/lessons/${encodeURIComponent(lessonId)}`} className={`${lightPrimary} w-full sm:w-auto`}>Open the lesson</Link>
+                <Link href="/dashboard" className={`${lightSecondary} w-full sm:w-auto`}>Back to dashboard</Link>
+              </>
+            ) : students.length === 0 ? (
+              <>
+                {onMissed ? <button type="button" onClick={() => setMissing(true)} className={`${lightPrimary} w-full sm:w-auto`}>Mark as missed</button> : null}
+                <Link href="/dashboard/lessons?new=1" className={`${lightSecondary} w-full sm:w-auto`}>Schedule a replacement</Link>
+                <Link href={summaryHref} className={`${lightSecondary} w-full sm:w-auto`}>Write a summary anyway</Link>
+                <Link href="/dashboard" className={`${lightSecondary} w-full sm:w-auto`}>Back to dashboard</Link>
+                <button type="button" onClick={() => setDialog(true)} className={`${lightSecondary} w-full sm:w-auto`}>No summary needed</button>
+              </>
+            ) : (
+              <>
+                <Link href={summaryHref} className={`${lightPrimary} w-full sm:w-auto`}>Write lesson summary</Link>
+                <Link href="/dashboard" className={`${lightSecondary} w-full sm:w-auto`}>Back to dashboard</Link>
+                <button type="button" onClick={() => setDialog(true)} className={`${lightSecondary} w-full sm:w-auto`}>No summary needed</button>
+              </>
+            )}
           </div>
         </>
       ) : null}
+      {missing && onMissed ? <MarkMissedDialog who={who} onCancel={() => setMissing(false)} onConfirm={async (letKnow) => { await onMissed(letKnow); setMissed(true); setMissing(false); toast.success('Lesson marked as missed.') }} /> : null}
       {dialog ? <NoSummaryDialog onCancel={() => setDialog(false)} onConfirm={async (input) => { await onClose(input); setClosed(true); setDialog(false); toast.success('Lesson closed.') }} /> : null}
     </Page>
   )
@@ -115,6 +147,41 @@ export function NoSummaryDialog({ onCancel, onConfirm }: { onCancel: () => void;
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button type="button" onClick={onCancel} className={lightSecondary}>Cancel</button>
           <button type="button" onClick={() => void submit()} disabled={busy} className={lightPrimary}>{busy ? 'Closing…' : 'Close lesson'}</button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+/** SM-06: Mark as missed. Let Casey know is unticked, so nothing is sent unless the tutor ticks it. */
+export function MarkMissedDialog({ who, onCancel, onConfirm }: { who: string; onCancel: () => void; onConfirm: (letKnow: boolean) => Promise<void> }) {
+  const titleId = useId()
+  const [letKnow, setLetKnow] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const submit = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await onConfirm(letKnow)
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message ? cause.message : "We couldn't mark the lesson as missed. Try again.")
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog labelledBy={titleId} onClose={onCancel} closeOnBack className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm outline-none">
+      <div className="rounded-2xl bg-white p-6 text-[#27242d] shadow-2xl">
+        <h1 id={titleId} className="text-lg font-medium text-[#180d62]">Mark this lesson as missed?</h1>
+        <p className="mt-2 text-sm text-[#474551]">It gets no summary and counts on attendance.</p>
+        <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" checked={letKnow} onChange={(event) => setLetKnow(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#312783]" />
+          Let {who} know
+        </label>
+        {error ? <p role="alert" className="mt-3 text-sm text-[#ba1a1a]">{error}</p> : null}
+        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onCancel} className={lightSecondary}>Cancel</button>
+          <button type="button" onClick={() => void submit()} disabled={busy} className={lightPrimary}>{busy ? 'Saving…' : 'Mark as missed'}</button>
         </div>
       </div>
     </Dialog>

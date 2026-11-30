@@ -28,23 +28,32 @@ export type LessonPageState =
   | { kind: 'notFound' }
   | { kind: 'ready'; lesson: LessonDetail }
 
-export type LessonTabId = 'session' | 'plan' | 'notes'
+export type LessonTabId = 'summary' | 'session' | 'plan' | 'notes'
 
-/** Tabs built so far (05 LP-01). Summary comes with the summary step; Session shows once the lesson has started. */
+/** Tabs of a lesson page that has not run yet (05 LP-01). Summary and Session come with the lesson (LP-02). */
 export const LESSON_PAGE_TABS: Array<{ id: LessonTabId; label: string }> = [
   { id: 'plan', label: 'Lesson plan' },
   { id: 'notes', label: 'Notes' },
 ]
 
 const SESSION_TAB = { id: 'session' as const, label: 'Session' }
+const SUMMARY_TAB = { id: 'summary' as const, label: 'Summary' }
 
-/** Session (05 LP-02) is there while a lesson runs and after it ran: Live, Awaiting summary, Missed and Complete. */
+/**
+ * Summary · Session · Lesson plan · Notes once a lesson has ended (Awaiting summary and Complete). Session is there
+ * while it runs and for Missed too (05 LP-02). A Missed lesson has no summary, so it has no Summary tab.
+ */
 export function lessonPageTabs(status: LessonDetail['status']) {
-  return ['live', 'awaiting_summary', 'missed', 'complete'].includes(status) ? [SESSION_TAB, ...LESSON_PAGE_TABS] : LESSON_PAGE_TABS
+  if (status === 'awaiting_summary' || status === 'complete') return [SUMMARY_TAB, SESSION_TAB, ...LESSON_PAGE_TABS]
+  return ['live', 'missed'].includes(status) ? [SESSION_TAB, ...LESSON_PAGE_TABS] : LESSON_PAGE_TABS
 }
 
-export function parseLessonTab(value: string | null): LessonTabId {
-  return value === 'session' || LESSON_PAGE_TABS.some((tab) => tab.id === value) ? (value as LessonTabId) : 'plan'
+/** The tab a lesson page opens on when the address names none: Summary for an ended lesson, else Lesson plan. */
+export const defaultLessonTab = (status: LessonDetail['status']): LessonTabId => (status === 'awaiting_summary' || status === 'complete' ? 'summary' : 'plan')
+
+/** The tab named in the address, or null when it names none that exists. */
+export function parseLessonTab(value: string | null): LessonTabId | null {
+  return value === 'session' || value === 'summary' || LESSON_PAGE_TABS.some((tab) => tab.id === value) ? (value as LessonTabId) : null
 }
 
 /** Links are useful while a lesson is coming or running, and for a lesson that was never held (Start anyway keeps them). */
@@ -258,14 +267,14 @@ export function lessonActionItems(lesson: LessonDetail, actions: Pick<LessonPage
 }
 
 /**
- * Lesson page (LP-01, LP-02). Join classroom, join links, Before this
- * lesson, Write summary and anything Kavi are not here: they are left out
- * until their steps, never disabled.
+ * Lesson page (LP-01, LP-02). Before this lesson and anything Kavi are not
+ * here: they are left out until their steps, never disabled.
  */
-export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session }: {
+export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session, summary, banner }: {
   state: LessonPageState
   actions: LessonPageActions
-  tab: LessonTabId
+  /** The tab named in the address, or null: then the page opens on its default tab for the status. */
+  tab: LessonTabId | null
   onTab: (tab: LessonTabId) => void
   /** The course's plan topics, for linking a topic. Null until loaded or when there is none. */
   plan: LessonPlanOptions | null
@@ -276,6 +285,10 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   links?: StudentLinksState
   /** The Session tab's content (17), made by the page that can load it. */
   session?: ReactNode
+  /** The Summary tab's content (08 SM-05), made by the page that loads the summary. */
+  summary?: ReactNode
+  /** The banner above the tabs for Awaiting summary and Missed (05 LP-02, 08 SM-06). */
+  banner?: ReactNode
 }) {
   const online = useOnline()
   if (state.kind === 'loading') return <LessonPageSkeleton />
@@ -328,7 +341,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
       : undefined
   const secondaryActions = canJoin && permissions.can_reschedule ? [{ label: 'Reschedule', onSelect: actions.onReschedule }] : undefined
   const tabItems = lessonPageTabs(lesson.status)
-  const activeTab = tabItems.some((item) => item.id === tab) ? tab : 'plan'
+  const activeTab = tab && tabItems.some((item) => item.id === tab) ? tab : defaultLessonTab(lesson.status)
   const linksShown = Boolean(links) && showsJoinLinks(lesson.status)
 
   return (
@@ -365,11 +378,16 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
           ) : null}
         </Alert>
       ) : null}
-      {lesson.status === 'awaiting_summary' ? <Alert tone="info">This lesson has ended.</Alert> : null}
+      {banner}
       {lesson.status === 'live' ? <Alert tone="info">This lesson is on now.</Alert> : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0">
+          {tabItems.some((item) => item.id === 'summary') ? (
+            <TabPanel idPrefix="lesson" id="summary" active={activeTab === 'summary'}>
+              <Card>{summary}</Card>
+            </TabPanel>
+          ) : null}
           {tabItems.some((item) => item.id === 'session') ? (
             <TabPanel idPrefix="lesson" id="session" active={activeTab === 'session'}>
               {session}

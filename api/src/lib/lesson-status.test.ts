@@ -30,9 +30,14 @@ describe('lessonStatusOf (05 Lesson statuses)', () => {
     }
   })
 
-  it('is Cancelled whatever the clock says, and never Missed', () => {
-    expect(lessonStatusOf(lesson('cancelled'), at('10:30:00'), 15, true).status).toBe('cancelled')
+  it('is Missed only for an ended lesson the tutor marked missed', () => {
+    for (const status of ['completed', 'interrupted']) expect(lessonStatusOf(lesson(status), at('12:00:00'), 15, false, true).status).toBe('missed')
+    for (const status of ['scheduled', 'live', 'cancelled']) expect(lessonStatusOf(lesson(status), at('12:00:00'), 15, false, true).status).not.toBe('missed')
     for (const status of ['scheduled', 'live', 'completed', 'cancelled']) expect(lessonStatusOf(lesson(status), at('12:00:00')).status).not.toBe('missed')
+  })
+
+  it('is Cancelled whatever the clock says', () => {
+    expect(lessonStatusOf(lesson('cancelled'), at('10:30:00'), 15, true).status).toBe('cancelled')
   })
 
   it('counts Planned and Live as Upcoming (05 LL-01)', () => {

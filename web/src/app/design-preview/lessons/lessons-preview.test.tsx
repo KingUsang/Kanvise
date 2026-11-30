@@ -55,10 +55,16 @@ const states: Array<[string, RegExp | { status: string }]> = [
   ['lp-02-starting', /Starting soon/],
   ['lp-02-live', /This lesson is on now\./],
   ['lp-02-not-held', /This lesson didn't take place\./],
-  ['lp-02-awaiting', /This lesson has ended\./],
+  ['lp-02-awaiting', /This lesson has ended\. Write the summary so Alex and Casey know what to work on\./],
+  ['lp-02-awaiting-nobody', /Alex and Casey didn't join this lesson\./],
+  ['lp-02-awaiting-loading', { status: 'Loading the summary' }],
+  ['lp-02-awaiting-error', /We couldn't load the summary\./],
+  ['lp-02-missed', /Nobody joined this lesson\./],
+  ['lp-02-missed-dialog', /Mark this lesson as missed\?/],
+  ['lp-02-closed', /This lesson was closed without a summary: Trial lesson\./],
   ['lp-02-cancelled', /This lesson was cancelled on/],
   ['lp-02-cancelled-undo', /Undo cancel/],
-  ['lp-02-complete', /Complete/],
+  ['lp-02-complete', /12 of 32 on the plan/],
   ['lp-loading', { status: 'Loading lesson' }],
   ['lp-error', /We couldn't load this lesson\./],
   ['lp-not-found', /We couldn't find this lesson\./],
@@ -87,6 +93,13 @@ const states: Array<[string, RegExp | { status: string }]> = [
   ['lp-students', /Untick anyone who is away for this lesson\./],
   ['lp-tutor', /Choose another tutor of this course for this lesson\./],
   ['lp-handoff', /Sam's lessons first/],
+  // Lesson summary (SM-01, SM-04, SM-05)
+  ['sm-01', /What we covered/],
+  ['sm-01-loading', { status: 'Loading the summary' }],
+  ['sm-01-error', /We couldn't load the summary\./],
+  ['sm-04-preview', /What your student will see/],
+  ['sm-04-complete', /This summary is complete\./],
+  ['sm-05', /You set up both equations without help\./],
 ]
 
 describe('Lessons design preview', () => {
@@ -109,5 +122,17 @@ describe('Lessons design preview', () => {
   it('falls back to the list for an unknown state', () => {
     render(<LessonsPreview role="admin" state="nope" />)
     expect(screen.getAllByText('Quadratic equations').length).toBeGreaterThan(0)
+  })
+
+  it('keeps the staff editor and Student summary on their intended surfaces', async () => {
+    render(<LessonsPreview role="admin" state="sm-04-preview" />)
+    expect(await screen.findByRole('dialog', { name: 'What your student will see' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Student navigation' })).not.toBeInTheDocument()
+    cleanup()
+
+    render(<LessonsPreview role="admin" state="sm-05" />)
+    expect(await screen.findByRole('navigation', { name: 'Student navigation' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Summary' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Lesson summary' })).not.toBeInTheDocument()
   })
 })

@@ -20,6 +20,8 @@ export const CLASSROOM_FAILURES: Record<string, { status: number; error: string 
   RESTART_NOT_AVAILABLE: { status: 409, error: 'This lesson cannot be restarted.' },
   LINK_PERSON_NOT_ON_LESSON: { status: 400, error: 'That person is not on this lesson.' },
   INVALID_REASON: { status: 400, error: 'Choose a reason from the list.' },
+  NOT_COMPLETE: { status: 409, error: 'There is nothing to undo.' },
+  UNDO_EXPIRED: { status: 409, error: 'It is too late to undo this.' },
   SLOT_TAKEN: { status: 409, error: 'That time is already taken by another lesson of this tutor. Choose a different time.' },
 }
 

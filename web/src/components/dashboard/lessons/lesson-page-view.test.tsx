@@ -6,7 +6,7 @@ vi.mock('@/lib/offline/use-online', () => ({ useOnline: () => mocks.online }))
 
 import type { LessonDetail, LessonPlanOptions } from '@/lib/lessons-api'
 import { fixtureDetail } from './lesson-fixtures'
-import { LessonNotes, LessonPageSkeleton, LessonPageView, parseLessonTab, type LessonPageActions, type LessonPageState, type LessonTabId } from './lesson-page-view'
+import { defaultLessonTab, LessonNotes, LessonPageSkeleton, LessonPageView, lessonPageTabs, parseLessonTab, type LessonPageActions, type LessonPageState, type LessonTabId } from './lesson-page-view'
 
 afterEach(cleanup)
 beforeEach(() => { mocks.online = true })
@@ -41,15 +41,16 @@ describe('Lesson page, planned (LP-01)', () => {
     expect(screen.getByText('Lesson 3 of 10')).toBeInTheDocument()
   })
 
-  it('has the Lesson plan and Notes tabs before the lesson starts (Session comes with the lesson, Summary later)', () => {
+  it('has the Lesson plan and Notes tabs before the lesson starts (Summary and Session come with the lesson)', () => {
     const { onTab } = setup(ready())
     const tabs = within(screen.getByRole('tablist', { name: 'Lesson' })).getAllByRole('tab')
     expect(tabs.map((tab) => tab.textContent)).toEqual(['Lesson plan', 'Notes'])
     fireEvent.click(tabs[1])
     expect(onTab).toHaveBeenCalledWith('notes')
     expect(parseLessonTab('notes')).toBe('notes')
-    expect(parseLessonTab('summary')).toBe('plan')
-    expect(parseLessonTab(null)).toBe('plan')
+    expect(parseLessonTab('summary')).toBe('summary')
+    expect(parseLessonTab('nonsense')).toBeNull()
+    expect(parseLessonTab(null)).toBeNull()
   })
 
   it('has Join classroom as the primary action, Reschedule beside it and Cancel lesson in the menu', () => {
@@ -257,10 +258,29 @@ describe('Lesson page in other statuses (LP-02)', () => {
     expect(screen.getByText('Mon 11:00 PM to Tue 1:00 AM')).toBeInTheDocument()
   })
 
-  it('Awaiting summary: says it has ended, with no way to write a summary yet', () => {
-    setup(ready({ status: 'awaiting_summary', permissions: { can_reschedule: false, can_cancel: false, can_edit_students: false, can_change_tutor: false, can_undo: false } }))
-    expect(screen.getByText('This lesson has ended.')).toBeInTheDocument()
+  it('Awaiting summary: shows the banner and the Summary tab the page gives it, opened first', () => {
+    render(<LessonPageView state={ready({ status: 'awaiting_summary' })} actions={actions()} tab={null} onTab={vi.fn()} plan={null} viewerIsAdmin zone="Africa/Lagos" banner={<p>Banner here</p>} summary={<p>Summary here</p>} />)
+    expect(screen.getByText('Banner here')).toBeInTheDocument()
     expect(screen.getAllByText('Awaiting summary').length).toBeGreaterThan(0)
+    expect(screen.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Summary here')).toBeVisible()
+  })
+
+  it('Complete opens on Summary too, and Missed has no Summary tab', () => {
+    render(<LessonPageView state={ready({ status: 'complete' })} actions={actions()} tab={null} onTab={vi.fn()} plan={null} viewerIsAdmin zone="Africa/Lagos" summary={<p>Summary here</p>} />)
+    expect(screen.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true')
+    cleanup()
+    render(<LessonPageView state={ready({ status: 'missed' })} actions={actions()} tab={null} onTab={vi.fn()} plan={null} viewerIsAdmin zone="Africa/Lagos" />)
+    expect(screen.queryByRole('tab', { name: 'Summary' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Lesson plan' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('names the tabs of each ended status', () => {
+    for (const [status, names] of [['awaiting_summary', ['Summary', 'Session', 'Lesson plan', 'Notes']], ['complete', ['Summary', 'Session', 'Lesson plan', 'Notes']], ['missed', ['Session', 'Lesson plan', 'Notes']], ['live', ['Session', 'Lesson plan', 'Notes']]] as const) {
+      expect(lessonPageTabs(status).map((tab) => tab.label)).toEqual(names)
+    }
+    expect(defaultLessonTab('complete')).toBe('summary')
+    expect(defaultLessonTab('planned')).toBe('plan')
   })
 
   it('Cancelled: says when, offers Undo while allowed and Schedule a replacement', () => {
@@ -321,7 +341,8 @@ describe('Lesson page states', () => {
  * belongs to a later step has appeared.
  */
 describe('hidden until later steps', () => {
-  const HIDDEN = /Before this lesson|Write summary|No summary needed|Restart this lesson|Start anyway|Mark as missed|Kavi|Draft lesson plan|Write my own|Session transcript|Export|Let .* know|Share/
+  // Write summary, No summary needed, Mark as missed, Share and Export now come from the summary banner and tab the page gives the view (summary-panels.test.tsx).
+  const HIDDEN = /Before this lesson|Restart this lesson|Start anyway|Kavi|Draft lesson plan|Write my own|Session transcript|Let .* know/
 
   const states: Array<[string, Partial<LessonDetail>]> = [
     ['planned', {}],
@@ -344,7 +365,6 @@ describe('hidden until later steps', () => {
           expect(link.textContent ?? '').not.toMatch(HIDDEN)
           expect(link.getAttribute('href') ?? '').not.toMatch(/summary|kavi/i)
         }
-        expect(screen.queryByRole('tab', { name: /Summary/ })).not.toBeInTheDocument()
       })
     }
   }
@@ -452,7 +472,8 @@ describe('Join classroom and the Session tab (LP-01, LP-02)', () => {
     for (const status of ['live', 'awaiting_summary', 'missed', 'complete'] as const) {
       cleanup()
       render(<LessonPageView state={ready({ status })} actions={actions()} tab="session" onTab={vi.fn()} plan={null} viewerIsAdmin zone="Africa/Lagos" session={<p>Who came</p>} />)
-      expect(within(screen.getByRole('tablist', { name: 'Lesson' })).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Session', 'Lesson plan', 'Notes'])
+      const summary = status === 'awaiting_summary' || status === 'complete' ? ['Summary'] : []
+      expect(within(screen.getByRole('tablist', { name: 'Lesson' })).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([...summary, 'Session', 'Lesson plan', 'Notes'])
       expect(screen.getByText('Who came')).toBeVisible()
     }
   })

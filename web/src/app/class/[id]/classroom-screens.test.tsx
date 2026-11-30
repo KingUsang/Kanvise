@@ -1,10 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), usePathname: () => '/class/l-1' }))
 vi.mock('@/lib/push-notifications', () => ({ enableBrowserPush: vi.fn() }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 't' } } }) } }) }))
 
+import type { LessonAttendance } from '@/lib/classroom-api'
 import { ClassroomPreview } from '@/app/design-preview/classroom/classroom-preview'
 import AdminJoinDialog from './AdminJoinDialog'
 import { NoSummaryDialog, StudentLessonEnded, TutorLessonEnded } from './LessonEnded'
@@ -23,7 +24,7 @@ type Role = 'independent' | 'admin' | 'tutor' | 'student'
 const view = (state: string, role: Role = 'tutor') => render(<ClassroomPreview role={role} state={state} />)
 
 /** Things that are built later, or hidden, must leave nothing in the page (FEAT-004). */
-const HIDDEN = [/Let \w+ know/, /Quick check/i, /Set homework/i, /Write (lesson )?summary/i, /Add a device/i, /Export CSV/i, /Test your microphone/i, /device check/i, /Running late/, /Can't make it/i, /Need another time/i]
+const HIDDEN = [/Let \w+ know/, /Quick check/i, /Set homework/i, /Add a device/i, /Export CSV/i, /Test your microphone/i, /device check/i, /Running late/, /Can't make it/i, /Need another time/i]
 const noHidden = () => { for (const pattern of HIDDEN) expect(document.body.textContent).not.toMatch(pattern) }
 const noBanned = () => { expect(document.body.textContent).not.toMatch(/\u2014|\b(learner|live class|observer|waiting room)\b/i) }
 
@@ -297,8 +298,10 @@ describe('CR-04 and CR-05 students in the room', () => {
 })
 
 describe('CR-07, CR-08 and SM-07', () => {
-  it('tutor: who came, no Write summary, Back to dashboard and No summary needed', () => {
+  it('tutor: who came, Write lesson summary, Back to dashboard and No summary needed', () => {
     view('cr-07')
+    expect(screen.getByRole('link', { name: 'Write lesson summary' })).toHaveAttribute('href', '/dashboard/lessons/l-1/summary')
+    expect(screen.getByText('Write your lesson summary so Casey and Sam know what to work on.')).toBeInTheDocument()
     expect(screen.getByText(/Lesson ended · 58 minutes\./)).toBeInTheDocument()
     expect(screen.getByText('Casey · 56 min')).toBeInTheDocument()
     expect(screen.getByText('Sam · 41 min (joined late)')).toBeInTheDocument()
@@ -324,6 +327,32 @@ describe('CR-07, CR-08 and SM-07', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close lesson' }))
     await waitFor(() => expect(onClose).toHaveBeenCalledWith({ reason: 'trial', note: null }))
     expect(await screen.findByText(/Complete\. This lesson was closed without a summary\./)).toBeInTheDocument()
+  })
+  it('SM-06: when nobody came, offers Mark as missed, Schedule a replacement and Write a summary anyway', async () => {
+    const onMissed = vi.fn().mockResolvedValue(undefined)
+    const rows = [{ person_id: 's-1', name: 'Casey Davis', role: 'student', status: 'absent', first_joined_at: null, seconds_connected: 0 }]
+    render(<TutorLessonEnded lessonId="l-1" view={{ kind: 'ready', attendance: { rows, people: { kind: 'all_joined', count: 0 }, missing_consent: null } as unknown as LessonAttendance, durationSeconds: 600, closed: false, recorded: false }} onClose={vi.fn()} onMissed={onMissed} />)
+    expect(screen.getByText("Casey didn't join this lesson.")).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Write lesson summary' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Schedule a replacement' })).toHaveAttribute('href', '/dashboard/lessons?new=1')
+    expect(screen.getByRole('link', { name: 'Write a summary anyway' })).toHaveAttribute('href', '/dashboard/lessons/l-1/summary')
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as missed' }))
+    const dialog = screen.getByRole('dialog', { name: 'Mark this lesson as missed?' })
+    expect(within(dialog).getByRole('checkbox', { name: 'Let Casey know' })).not.toBeChecked()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as missed' }))
+    await waitFor(() => expect(onMissed).toHaveBeenCalledWith(false))
+    expect(await screen.findByText('Marked as missed. It has no summary.')).toBeInTheDocument()
+  })
+  it('SM-06: Let Casey know is sent only when ticked, and a failure is said in the dialog', async () => {
+    const onMissed = vi.fn().mockRejectedValueOnce(new Error('Somebody joined this lesson, so it cannot be marked missed.')).mockResolvedValue(undefined)
+    const rows = [{ person_id: 's-1', name: 'Casey Davis', role: 'student', status: 'absent', first_joined_at: null, seconds_connected: 0 }]
+    render(<TutorLessonEnded lessonId="l-1" view={{ kind: 'ready', attendance: { rows, people: { kind: 'all_joined', count: 0 }, missing_consent: null } as unknown as LessonAttendance, durationSeconds: 600, closed: false, recorded: false }} onClose={vi.fn()} onMissed={onMissed} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as missed' }))
+    const dialog = screen.getByRole('dialog', { name: 'Mark this lesson as missed?' })
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Let Casey know' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as missed' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Somebody joined this lesson')
+    expect(onMissed).toHaveBeenCalledWith(true)
   })
   it('shows a plain error in the dialog when closing fails', async () => {
     render(<NoSummaryDialog onCancel={vi.fn()} onConfirm={vi.fn().mockRejectedValue(new Error('This lesson is not ready to close.'))} />)

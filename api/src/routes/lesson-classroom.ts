@@ -288,7 +288,7 @@ lessonClassroomRouter.post('/:id/admin-mode', requireMembershipRole('admin'), as
 })
 
 // GET /lesson-classroom/:id/last-lesson: the previous lesson's summary on this course (07 CR-03 Last lesson).
-// The summary editor (08) does not exist yet, so this reads the published recap text; the sections arrive with 08.
+// Reads the completed summary's What went well and What to work on (08). Lesson notes are never part of it.
 lessonClassroomRouter.get('/:id/last-lesson', staff, async (c) => {
   try {
     const found = await reach(c)
@@ -300,13 +300,49 @@ lessonClassroomRouter.get('/:id/last-lesson', staff, async (c) => {
     if (error) throw error
     const rows = (earlier || []) as Array<{ id: string; title: string; scheduled_at: string; timezone: string | null }>
     if (rows.length === 0) return c.json({ data: { lesson: null, summary: null } })
-    const { data: recaps, error: recapError } = await db.from('live_class_recaps').select('live_class_id, published_body').in('live_class_id', rows.map((row) => row.id)).eq('status', 'published')
-    if (recapError) throw recapError
-    const text = new Map<string, string>((recaps || []).filter((row: { published_body: string | null }) => row.published_body).map((row: { live_class_id: string; published_body: string }) => [row.live_class_id, row.published_body]))
+    const { data: summaries, error: summaryError } = await db.from('lesson_summaries').select('lesson_id, went_well, work_on').in('lesson_id', rows.map((row) => row.id)).eq('status', 'complete')
+    if (summaryError) throw summaryError
+    const text = new Map<string, string>()
+    for (const row of (summaries || []) as Array<{ lesson_id: string; went_well: string; work_on: string }>) {
+      const parts = [row.went_well.trim() ? `What went well: ${row.went_well.trim()}` : '', row.work_on.trim() ? `What to work on: ${row.work_on.trim()}` : ''].filter(Boolean)
+      if (parts.length) text.set(row.lesson_id, parts.join('\n\n'))
+    }
     const withSummary = rows.find((row) => text.has(row.id)) ?? rows[0]
     return c.json({ data: { lesson: withSummary, summary: text.has(withSummary.id) ? { text: text.get(withSummary.id) } : null } })
   } catch (error) {
     return failed(c, error, 'load the last lesson')
+  }
+})
+
+const ticksSchema = z.object({ objective_ids: z.array(z.string().regex(UUID_PATTERN)).max(100) }).strict()
+
+// GET /lesson-classroom/:id/objective-ticks and PUT: the objectives ticked in the classroom (CR-03), kept so the
+// summary starts from them (08 SM-01 "Ticked in the lesson"). The tutor's browser also keeps its own copy.
+lessonClassroomRouter.get('/:id/objective-ticks', staff, async (c) => {
+  try {
+    const found = await reach(c)
+    if ('error' in found) return found.error
+    const { data, error } = await db.from('lesson_objective_ticks').select('objective_id').eq('school_id', found.lesson.school_id).eq('lesson_id', found.lesson.id)
+    if (error) throw error
+    return c.json({ data: { objective_ids: (data || []).map((row: { objective_id: string }) => row.objective_id) } })
+  } catch (error) {
+    return failed(c, error, 'load the ticked objectives')
+  }
+})
+
+lessonClassroomRouter.put('/:id/objective-ticks', staff, async (c) => {
+  const parsed = ticksSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Check the objectives and try again.', code: 'VALIDATION_ERROR', details: { field: 'objective_ids' } }, 400)
+  try {
+    const found = await reach(c)
+    if ('error' in found) return found.error
+    const { lesson } = found
+    if (accountOf(c).role === 'admin' && lesson.tutor_id !== userOf(c).id && await adminMode(lesson.id, userOf(c).id) === 'watch') return watching(c)
+    const { data, error } = await db.rpc('save_objective_ticks', { p_school_id: lesson.school_id, p_actor_id: userOf(c).id, p_lesson_id: lesson.id, p_objective_ids: parsed.data.objective_ids })
+    if (error) return answer(c, error, 'save the ticked objectives')
+    return c.json({ data: { count: data } })
+  } catch (error) {
+    return answer(c, error, 'save the ticked objectives')
   }
 })
 
@@ -465,6 +501,19 @@ lessonClassroomRouter.post('/:id/no-summary-needed', staff, async (c) => {
     return c.json({ data })
   } catch (error) {
     return answer(c, error, 'close this lesson')
+  }
+})
+
+// POST /lesson-classroom/:id/no-summary-needed/undo: Undo on "Lesson closed." for 5 minutes (SM-07).
+lessonClassroomRouter.post('/:id/no-summary-needed/undo', staff, async (c) => {
+  try {
+    const found = await reach(c)
+    if ('error' in found) return found.error
+    const { data, error } = await db.rpc('undo_close_lesson_without_summary', { p_school_id: found.lesson.school_id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id })
+    if (error) return answer(c, error, 'undo that')
+    return c.json({ data })
+  } catch (error) {
+    return answer(c, error, 'undo that')
   }
 })
 

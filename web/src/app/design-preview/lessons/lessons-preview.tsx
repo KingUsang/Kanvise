@@ -5,10 +5,18 @@ import { HandOffLessonsDialog } from '@/components/dashboard/lessons/hand-off-le
 import { fixtureCourse, fixtureDetail, fixtureLesson, fixtureList } from '@/components/dashboard/lessons/lesson-fixtures'
 import { CancelLessonDialog, RescheduleDialog } from '@/components/dashboard/lessons/lesson-dialogs'
 import { LessonPageView, type LessonPageActions, type LessonPageState, type LessonTabId } from '@/components/dashboard/lessons/lesson-page-view'
+import { MarkMissedDialog, SummaryBanner, SummaryTabContent, type SummaryQuery } from '@/components/dashboard/lessons/summary/summary-panels'
+import { SummaryEditorView } from '@/components/dashboard/lessons/summary/summary-editor-view'
+import { fixtureComplete, fixtureSummary } from '@/components/dashboard/lessons/summary/summary-fixtures'
+import { SummaryPreviewDialog } from '@/components/dashboard/lessons/summary/summary-preview'
+import { draftFrom, viewFor, type Draft } from '@/components/dashboard/lessons/summary/summary-model'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from '@/components/dashboard/lessons/lesson-people-dialogs'
 import type { StudentLinksState } from '@/components/dashboard/lessons/student-links'
 import { fixtureDetail as recordingDetail } from '@/components/dashboard/recordings/recordings-fixtures'
 import { SessionTabView, type SessionTabState } from '@/components/dashboard/recordings/session-tab'
+import { StudentLessonView } from '@/components/student/student-lesson-view'
+import { StudentShellFrame } from '@/components/student/student-shell-frame'
+import { detailOf as studentDetailOf, PAST as STUDENT_PAST } from '@/components/student/student-lessons-fixtures'
 import type { LinkItem } from '@/lib/classroom-api'
 import { LessonsListView, type LessonsListState } from '@/components/dashboard/lessons/lessons-list-view'
 import { NewLessonWizard, type LessonWizardData, type NewLessonWizardProps } from '@/components/dashboard/lessons/new-lesson-wizard'
@@ -159,7 +167,10 @@ function pageDetail(state: string): LessonDetail {
     case 'lp-04-not-held': return detail({ status: 'not_held' })
     case 'lp-03-overnight': return detail({ scheduled_at: at(2, 22), ends_at: at(3, 0), duration_minutes: 120 })
     case 'lp-02-not-held': return detail({ status: 'not_held', activity: [{ id: 'a-1', event: 'created', at: at(1, 9), actor: PRIYA, details: {} }] })
-    case 'lp-02-awaiting': return detail({ status: 'awaiting_summary', permissions: LOCKED })
+    case 'lp-02-awaiting': case 'lp-02-awaiting-nobody': case 'lp-02-awaiting-loading': case 'lp-02-awaiting-error': case 'lp-02-missed-dialog':
+      return detail({ status: 'awaiting_summary', permissions: LOCKED })
+    case 'lp-02-missed': return detail({ status: 'missed', permissions: LOCKED })
+    case 'lp-02-closed': return detail({ status: 'complete', permissions: LOCKED })
     case 'lp-02-cancelled': return detail({ status: 'cancelled', cancelled_at: at(1, 9), permissions: LOCKED, activity: [{ id: 'a-2', event: 'cancelled', at: at(1, 9), actor: PRIYA, details: { reason: 'Tutor unwell' } }, { id: 'a-1', event: 'created', at: at(1, 8), actor: PRIYA, details: {} }] })
     case 'lp-02-cancelled-undo': return detail({ status: 'cancelled', cancelled_at: at(1, 9), permissions: { ...LOCKED, can_undo: true } })
     case 'lp-02-complete': return detail({ status: 'complete', permissions: LOCKED })
@@ -182,6 +193,17 @@ function linksFor(state: string): StudentLinksState | undefined {
   return { kind, items, online: state !== 'lp-05-offline', onRetry: noop, onShared: noop, onNewLink: asyncNoop, onRemove: noop }
 }
 
+/** The Summary tab and banner (08 SM-05, SM-06, SM-07). */
+function summaryFor(state: string): SummaryQuery {
+  if (state === 'lp-02-awaiting-loading') return { kind: 'loading' }
+  if (state === 'lp-02-awaiting-error') return { kind: 'error' }
+  if (state === 'lp-02-awaiting-nobody' || state === 'lp-02-missed-dialog') return { kind: 'ready', data: fixtureSummary({ nobody_came: true }) }
+  if (state === 'lp-02-closed') return { kind: 'ready', data: fixtureSummary({ state: 'closed', closed: { reason: 'trial', note: null } }) }
+  if (state === 'lp-02-missed') return { kind: 'ready', data: fixtureSummary({ state: 'missed', missed: { let_know: false } }) }
+  if (state === 'lp-02-complete') return { kind: 'ready', data: fixtureComplete() }
+  return { kind: 'ready', data: fixtureSummary() }
+}
+
 function sessionFor(state: string): SessionTabState | null {
   if (!state.startsWith('lp-02-session')) return null
   if (state === 'lp-02-session-loading') return { kind: 'loading' }
@@ -190,9 +212,78 @@ function sessionFor(state: string): SessionTabState | null {
   return { kind: 'ready', detail: recordingDetail() }
 }
 
+const SUMMARY_LESSON = detail({ status: 'awaiting_summary', topic: { id: 'p-1', title: 'Factorising' }, permissions: LOCKED })
+
+function summaryDraft(data: ReturnType<typeof fixtureSummary>): Draft {
+  return {
+    ...draftFrom(data),
+    topicIds: ['p-1', 'p-2'],
+    wentWell: 'Set up both equations without help.',
+    workOn: 'Slow down on the subtracting step.',
+    marks: { 'p-1:s-1': 'needs_more_work' },
+  }
+}
+
+function SummaryPreview({ state }: { state: string }) {
+  const complete = state === 'sm-04-complete'
+  const data = complete ? fixtureComplete() : fixtureSummary()
+  const lesson = complete ? detail({ status: 'complete', topic: { id: 'p-1', title: 'Factorising' }, permissions: LOCKED }) : SUMMARY_LESSON
+  const draft = summaryDraft(data)
+  const view = viewFor(draft, data, 's-1', lesson.topic?.title ?? lesson.title, 'Mon 2 Mar')
+  const editorState = state === 'sm-01-loading' ? { kind: 'loading' as const }
+    : state === 'sm-01-error' ? { kind: 'error' as const }
+      : { kind: 'ready' as const, data, lesson }
+  return (
+    <Frame role="admin" path="/dashboard/lessons/l-1/summary">
+      <SummaryEditorView
+        state={editorState}
+        draft={draft}
+        onDraft={() => undefined}
+        saveState="saved"
+        savedAt={new Date('2037-03-02T17:00:00Z')}
+        online
+        onRetrySave={noop}
+        onRetry={noop}
+        problem={null}
+        completing={false}
+        onComplete={noop}
+        onNoSummary={noop}
+        notes={<p className="whitespace-pre-wrap text-dashboard-foreground">Start with the homework from last week.
+Casey finds factorising hard.</p>}
+      />
+      {state === 'sm-04-preview' ? <SummaryPreviewDialog open onClose={noop} view={view} onComplete={noop} complete={false} /> : null}
+    </Frame>
+  )
+}
+
+function StudentSummaryPreview() {
+  const lesson = studentDetailOf(STUDENT_PAST[0], {
+    status: 'complete',
+    topic: { id: 'p-1', title: 'Factorising' },
+    summary: {
+      completed_at: '2037-03-02T17:00:00Z',
+      edited_at: null,
+      went_well: 'You set up both equations without help.',
+      work_on: 'Slow down on the subtracting step.',
+      covered: [
+        { topic_id: 'p-1', title: 'Factorising', mark: 'needs_more_work' },
+        { topic_id: 'p-2', title: 'Graphs', mark: null },
+      ],
+      extra_covered: ['Checking by substitution'],
+      homework: null,
+    },
+  })
+  return (
+    <StudentShellFrame accountName="Chen Maths" personName="Casey Davis" unread={0} pathname="/dashboard/student/lessons/l-1">
+      <StudentLessonView state={{ kind: 'ready', lesson }} onRetry={noop} zone="Africa/Lagos" />
+    </StudentShellFrame>
+  )
+}
+
 function Page({ role, state, connection }: { role: Role; state: string; connection?: string }) {
   const session = sessionFor(state)
-  const [tab, setTab] = useState<LessonTabId>(state === 'lp-01-notes' ? 'notes' : session ? 'session' : 'plan')
+  const [tab, setTab] = useState<LessonTabId | null>(state === 'lp-01-notes' ? 'notes' : session ? 'session' : null)
+  const summary = summaryFor(state)
   const shown = pageDetail(state)
   const pageState: LessonPageState = state === 'lp-loading' ? { kind: 'loading' } : state === 'lp-error' || state === 'lp-offline' ? { kind: 'error' } : state === 'lp-not-found' ? { kind: 'notFound' } : { kind: 'ready', lesson: shown }
   const course = fixtureCourse()
@@ -207,6 +298,8 @@ function Page({ role, state, connection }: { role: Role; state: string; connecti
         viewerIsAdmin={role !== 'tutor'}
         zone="Europe/London"
         links={linksFor(state)}
+        banner={shown.status === 'awaiting_summary' || shown.status === 'missed' ? <SummaryBanner lesson={shown} summary={summary} replacementHref="/dashboard/lessons?new=1&course=c-1" onMarkMissed={noop} onNoSummary={noop} /> : undefined}
+        summary={<SummaryTabContent lesson={shown} summary={summary} replacementHref="/dashboard/lessons?new=1&course=c-1" onRetry={noop} onReview={noop} onCopy={noop} onExportPdf={noop} topicHref={(id) => `/dashboard/courses/c-1?tab=plan#topic-${id}`} />}
         session={session ? <SessionTabView state={session} zone="Europe/London" onRetry={noop} onWatch={noop} onDelete={role === 'tutor' ? undefined : noop} online={state !== 'lp-02-session-offline'} /> : undefined}
       />
       <RescheduleDialog
@@ -228,6 +321,7 @@ function Page({ role, state, connection }: { role: Role; state: string; connecti
         onCancelled={noop}
         preview={{ failure: state === 'lp-04-failed' }}
       />
+      <MarkMissedDialog open={state === 'lp-02-missed-dialog'} names="Alex and Casey" tutorName="Priya" onClose={noop} onConfirm={asyncNoop} />
       <EditLessonStudentsDialog open={state === 'lp-students'} lesson={shown} course={course} state="ready" onRetry={noop} onClose={noop} onSaved={noop} />
       <ChangeLessonTutorDialog open={state === 'lp-tutor'} lesson={shown} course={course} state="ready" onRetry={noop} onClose={noop} onSaved={noop} />
       <HandOffLessonsDialog
@@ -245,6 +339,8 @@ function Page({ role, state, connection }: { role: Role; state: string; connecti
 }
 
 export function LessonsPreview({ role, state, connection }: { role: Role; state: string; connection?: string }) {
+  if (state === 'sm-05') return <StudentSummaryPreview />
+  if (state.startsWith('sm-')) return <SummaryPreview state={state} />
   if (state.startsWith('lw-')) return <Wizard role={role} state={state} connection={connection} />
   if (state.startsWith('lp-')) return <Page role={role} state={state} connection={connection} />
 

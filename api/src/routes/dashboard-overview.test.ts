@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   suggestions: null as null | (() => Promise<any>),
   links: null as null | (() => Promise<any>),
   live: null as null | (() => Promise<any>),
+  toWrite: null as null | (() => Promise<any>),
+  overdue: null as null | (() => Promise<any>),
 }))
 
 vi.mock('../lib/supabase', () => ({
@@ -55,6 +57,8 @@ vi.mock('../lib/dashboard-lessons', async (importOriginal) => {
     ...actual,
     loadLessonAttention: (...args: Parameters<typeof actual.loadLessonAttention>) => (mocks.attention ? mocks.attention() : actual.loadLessonAttention(...args)),
     loadLinksToSend: (...args: Parameters<typeof actual.loadLinksToSend>) => (mocks.links ? mocks.links() : actual.loadLinksToSend(...args)),
+    loadSummariesToWrite: (...args: Parameters<typeof actual.loadSummariesToWrite>) => (mocks.toWrite ? mocks.toWrite() : actual.loadSummariesToWrite(...args)),
+    loadSummariesOverdue: (...args: Parameters<typeof actual.loadSummariesOverdue>) => (mocks.overdue ? mocks.overdue() : actual.loadSummariesOverdue(...args)),
     countLiveLessons: (...args: Parameters<typeof actual.countLiveLessons>) => (mocks.live ? mocks.live() : actual.countLiveLessons(...args)),
     loadLessonSuggestions: (...args: Parameters<typeof actual.loadLessonSuggestions>) => (mocks.suggestions ? mocks.suggestions() : actual.loadLessonSuggestions(...args)),
   }
@@ -409,7 +413,7 @@ describe('GET /dashboard/overview', () => {
 })
 
 describe('GET /dashboard/overview: Links to send and Live now', () => {
-  beforeEach(() => { mocks.links = null; mocks.live = null; mocks.attention = null; mocks.suggestions = null; mocks.learners.mockReset().mockResolvedValue(['s-1']) })
+  beforeEach(() => { mocks.links = null; mocks.live = null; mocks.toWrite = null; mocks.overdue = null; mocks.attention = null; mocks.suggestions = null; mocks.learners.mockReset().mockResolvedValue(['s-1']) })
 
   it('returns Links to send for someone who teaches, and null when nothing is waiting', async () => {
     setup({ role: 'tutor', lessons: [lesson()] })
@@ -434,5 +438,31 @@ describe('GET /dashboard/overview: Links to send and Live now', () => {
     const data = (await response.json()).data
     expect(data.links_to_send).toBeNull()
     expect(data.live_count).toBeNull()
+  })
+})
+
+describe('GET /dashboard/overview: lesson summary rows (DB-05)', () => {
+  beforeEach(() => { mocks.links = null; mocks.live = null; mocks.toWrite = null; mocks.overdue = null; mocks.attention = null; mocks.suggestions = null; mocks.learners.mockReset().mockResolvedValue(['s-1']) })
+
+  it('gives every tutor Lesson summaries to write, and only agency admins Summaries overdue', async () => {
+    mocks.toWrite = async () => ({ count: 2, lesson_id: 'l-1' })
+    mocks.overdue = async () => ({ count: 3, tutors: [{ id: 't-1', name: 'Michael Chen', count: 2 }, { id: 't-2', name: 'Priya Shah', count: 1 }] })
+    setup({ role: 'tutor', lessons: [lesson()] })
+    let data = (await (await get()).json()).data
+    expect(data.summaries_to_write).toEqual({ count: 2, lesson_id: 'l-1' })
+    expect(data.summaries_overdue).toBeNull()
+    setup({ role: 'admin', teaches: true })
+    data = (await (await get()).json()).data
+    expect(data.summaries_overdue).toEqual({ count: 3, tutors: [{ id: 't-1', name: 'Michael Chen', count: 2 }, { id: 't-2', name: 'Priya Shah', count: 1 }] })
+  })
+  it('leaves the rows out when they fail', async () => {
+    mocks.toWrite = async () => { throw new Error('boom') }
+    mocks.overdue = async () => { throw new Error('boom') }
+    setup({ role: 'admin', teaches: true })
+    const response = await get()
+    expect(response.status).toBe(200)
+    const data = (await response.json()).data
+    expect(data.summaries_to_write).toBeNull()
+    expect(data.summaries_overdue).toBeNull()
   })
 })

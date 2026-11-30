@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { CalendarX, ChevronLeft, ChevronRight, Link2, UserRoundCheck, UserRoundX, Users, Video, X } from 'lucide-react'
+import { CalendarX, ChevronLeft, ChevronRight, ClipboardPen, FileWarning, Link2, UserRoundCheck, UserRoundX, Users, Video, X } from 'lucide-react'
 import { LinkButton } from '@/components/dashboard/action-controls'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/card'
@@ -33,7 +33,12 @@ import {
   pluralStudents,
   studentsNotJoinedDetail,
   studentsNotJoinedLabel,
+  suggestionEvidence,
   suggestionText,
+  summariesOverdueDetail,
+  summariesOverdueLabel,
+  summariesToWriteDetail,
+  summariesToWriteLabel,
   tutorsNotJoinedDetail,
   tutorsNotJoinedLabel,
   weekdayName,
@@ -41,16 +46,21 @@ import {
   type DashboardOverview,
   type DashboardSuggestion,
   type LinksToSend,
+  type SummariesOverdue,
+  type SummariesToWrite,
   type OverviewLesson,
 } from '@/lib/dashboard-overview'
 
-// Links to screens from later steps (Lesson summaries to write, Write summary,
-// Test classroom, Let {student} know) are not rendered at all until those steps
-// ship (HANDOFF, hidden-links table). Join, Live now and Links to send ship
-// with the classroom (step 5). Lesson rows open the lesson page (4b). The
+// Links to screens from later steps (Let {student} know, Homework rows) are not
+// rendered at all until those steps ship (HANDOFF, hidden-links table). Join,
+// Live now and Links to send ship with the classroom (step 5). Write summary and the
+// summary rows ship with the lesson summary (step 6). Lesson rows open the lesson page (4b). The
 // Sample course banner ships with courses (4a) and is worded without lessons or summaries.
 
 const NEW_LESSON_HREF = '/dashboard/lessons?new=1'
+
+/** The cards whose Use this sets a lesson's topic. */
+export type TopicSuggestion = Extract<DashboardSuggestion, { kind: 'next_lesson_no_topic' | 'needs_work_twice' }>
 
 function LessonSecondLine({ lesson, showTutor }: { lesson: OverviewLesson; showTutor: boolean }) {
   const parts = [
@@ -109,6 +119,7 @@ function TodayRow({ lesson, timezone, showTutor, online }: { lesson: OverviewLes
       </div>
       <div className="col-start-2 flex flex-wrap items-center gap-2 justify-self-start sm:shrink-0 sm:justify-self-auto">
         {joinable ? <JoinButton lesson={lesson} online={online} /> : null}
+        {lesson.status === 'awaiting-summary' ? <LinkButton href={`/dashboard/lessons/${lesson.id}/summary`} variant="secondary" className="relative z-10">Write summary</LinkButton> : null}
         <StatusChip status={lesson.status} />
       </div>
     </li>
@@ -285,13 +296,17 @@ function AttentionRow({ href, icon, entity, quiet, label, detail }: {
  * Needs attention (DB-05). Students and Tutors not joined yet, and for agency
  * admins Lessons that didn't start and Lessons without a tutor (4b, each only
  * when there is something). Links to send shows only when there is something to send
- * (step 5). Summaries overdue and Homework rows link to later steps and are not drawn. A row with nothing to do stays
+ * (step 5). Lesson summaries to write and Summaries overdue come with the summary (step 6); Homework rows link to a later step and are not drawn. A row with nothing to do stays
  * visible but quiet: grey icon, 0 and "all caught up".
  */
-function NeedsAttentionPanel({ students, tutors, notStarted, withoutTutor, links, timezone, now }: {
+function NeedsAttentionPanel({ students, tutors, notStarted, withoutTutor, links, toWrite, overdue, timezone, now }: {
   students?: { count: number; oldest_invited_at: string | null }
   /** Links to send (every tutor), shown only when there is something to send. */
   links?: LinksToSend | null
+  /** Lesson summaries to write (every tutor). Quiet at 0. */
+  toWrite?: SummariesToWrite | null
+  /** Summaries overdue, by tutor (agency admins). Quiet at 0. */
+  overdue?: SummariesOverdue | null
   tutors?: { count: number; oldest_invited_at: string | null }
   notStarted?: NonNullable<DashboardOverview['needs_attention']>['lessons_not_started']
   withoutTutor?: NonNullable<DashboardOverview['needs_attention']>['lessons_without_tutor']
@@ -301,6 +316,26 @@ function NeedsAttentionPanel({ students, tutors, notStarted, withoutTutor, links
   return (
     <Panel aria-labelledby="dashboard-attention" title={<span id="dashboard-attention">Needs attention</span>}>
       <ul className="space-y-1">
+        {toWrite ? (
+          <AttentionRow
+            href="/dashboard/lessons?tab=awaiting_summary"
+            icon={<ClipboardPen className="size-5" />}
+            entity="tutor"
+            quiet={toWrite.count === 0}
+            label={summariesToWriteLabel(toWrite.count)}
+            detail={summariesToWriteDetail(toWrite.count)}
+          />
+        ) : null}
+        {overdue ? (
+          <AttentionRow
+            href="/dashboard/lessons?tab=awaiting_summary"
+            icon={<FileWarning className="size-5" />}
+            entity="tutor"
+            quiet={overdue.count === 0}
+            label={summariesOverdueLabel(overdue.count)}
+            detail={summariesOverdueDetail(overdue)}
+          />
+        ) : null}
         {links && links.count > 0 ? (
           <AttentionRow
             href={`/dashboard/lessons/${links.lesson_id}#join-links`}
@@ -360,17 +395,17 @@ function NeedsAttentionPanel({ students, tutors, notStarted, withoutTutor, links
  * Suggestions (DB-06): the fixed-rule cards, at most three, hidden when there
  * are none. Use this sets the lesson's topic (the parent shows Undo); Schedule
  * a lesson opens the wizard on that course. Not now hides the card for this visit.
- * The "Needs work twice" rule and the Why not? question wait for summaries (step 6).
+ * Needs work twice (step 6) also sets the next lesson's topic. The Why not? question is not built yet.
  */
 function SuggestionsPanel({ suggestions, timezone, online, onUse }: {
   suggestions: DashboardSuggestion[]
   timezone: string
   online: boolean
-  onUse?: (suggestion: Extract<DashboardSuggestion, { kind: 'next_lesson_no_topic' }>) => Promise<void>
+  onUse?: (suggestion: TopicSuggestion) => Promise<void>
 }) {
   const [hidden, setHidden] = useState<string[]>([])
   const [pending, setPending] = useState<string | null>(null)
-  const keyOf = (suggestion: DashboardSuggestion) => suggestion.kind === 'next_lesson_no_topic' ? `topic:${suggestion.lesson_id}` : `week:${suggestion.course_id}`
+  const keyOf = (suggestion: DashboardSuggestion) => suggestion.kind === 'nothing_booked_next_week' ? `week:${suggestion.course_id}` : `${suggestion.kind === 'needs_work_twice' ? 'work' : 'topic'}:${suggestion.lesson_id}`
   const shown = suggestions.filter((suggestion) => !hidden.includes(keyOf(suggestion)))
   if (!shown.length) return null
   return (
@@ -381,8 +416,11 @@ function SuggestionsPanel({ suggestions, timezone, online, onUse }: {
           return (
             <li key={key} className="rounded-dashboard-control border border-dashboard-outline p-3">
               <p className="text-dashboard-small text-dashboard-foreground">{suggestionText(suggestion, timezone)}</p>
+              {suggestion.kind === 'needs_work_twice' ? (
+                <p className="mt-1"><Link href={`/dashboard/lessons/${suggestion.evidence[0]?.lesson_id ?? suggestion.lesson_id}?tab=summary`} className="inline-flex min-h-11 items-center text-dashboard-secondary font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{suggestionEvidence(suggestion, timezone)}</Link></p>
+              ) : null}
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                {suggestion.kind === 'next_lesson_no_topic' ? (
+                {suggestion.kind !== 'nothing_booked_next_week' ? (
                   <>
                     <Button
                       variant="secondary"
@@ -509,7 +547,7 @@ export function DashboardHomeView({ overview, firstName, agencyName = '', welcom
   /** Offline disables Use this (SH-13). */
   online?: boolean
   /** Sets the lesson's topic from a suggestion; the parent shows Undo. */
-  onUseSuggestion?: (suggestion: Extract<DashboardSuggestion, { kind: 'next_lesson_no_topic' }>) => Promise<void>
+  onUseSuggestion?: (suggestion: TopicSuggestion) => Promise<void>
 }) {
   // After Delete sample data the next banner waits for the next visit (DB-02).
   const [sampleDeleted, setSampleDeleted] = useState(false)
@@ -541,7 +579,7 @@ export function DashboardHomeView({ overview, firstName, agencyName = '', welcom
       ) : null}
       {showWelcome && overview.welcome ? <WelcomeBanner kind={overview.welcome} agencyName={agencyName} dismissKey={welcomeKey} /> : null}
       <TodayPanel overview={overview} timezone={timezone} showTutor={showTutor} toggle={toggle} online={online} />
-      {overview.needs_attention || overview.links_to_send ? <NeedsAttentionPanel students={overview.needs_attention?.students_not_joined} tutors={overview.needs_attention?.tutors_not_joined} notStarted={overview.needs_attention?.lessons_not_started} withoutTutor={overview.needs_attention?.lessons_without_tutor} links={overview.links_to_send} timezone={timezone} now={now} /> : null}
+      {overview.needs_attention || overview.links_to_send || overview.summaries_to_write || overview.summaries_overdue ? <NeedsAttentionPanel toWrite={overview.summaries_to_write} overdue={overview.summaries_overdue} students={overview.needs_attention?.students_not_joined} tutors={overview.needs_attention?.tutors_not_joined} notStarted={overview.needs_attention?.lessons_not_started} withoutTutor={overview.needs_attention?.lessons_without_tutor} links={overview.links_to_send} timezone={timezone} now={now} /> : null}
       <WeekPanel key={overview.week.offset} overview={overview} timezone={timezone} showTutor={showTutor} onWeekChange={onWeekChange} />
       <SuggestionsPanel suggestions={overview.suggestions ?? []} timezone={timezone} online={online} onUse={onUseSuggestion} />
     </div>

@@ -172,7 +172,7 @@ describe('links to unshipped screens stay hidden', () => {
         lessons_not_started: { count: 1, latest: { id: 'l-9', title: 'Missed', course_name: 'Algebra 1 Small Group', scheduled_at: '2026-11-24T15:00:00Z' } },
       },
     }), { agencyName: 'Science Students Academy' })
-    for (const name of [/Write summary/, /Lesson summaries to write/, /Summaries overdue/, /Test classroom/, /Let .* know/, /Export/, /sample course/i]) {
+    for (const name of [/Write summary/, /lesson summar(y|ies) to write/, /lesson summar(y|ies) overdue/, /Test classroom/, /Let .* know/, /Export/, /sample course/i]) {
       expect(screen.queryByText(name)).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     }
@@ -532,5 +532,73 @@ describe('Welcome banner (DB-02, D-03)', () => {
   it('shows nothing for the account owner or when the API sends none', () => {
     renderView(overview({ welcome: null }))
     expect(screen.queryByRole('heading', { name: /Welcome to/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Write summary, Lesson summaries to write and Summaries overdue (DB-03, DB-05)', () => {
+  it('puts Write summary on a Today row that is Awaiting summary, and nowhere else', () => {
+    renderView(overview({ today: [lesson({ id: 'l-7', status: 'awaiting-summary' }), lesson({ id: 'l-8', title: 'Graphs', status: 'complete' }), lesson({ id: 'l-9', title: 'Vectors', status: 'missed' })] }))
+    const links = screen.getAllByRole('link', { name: 'Write summary' })
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute('href', '/dashboard/lessons/l-7/summary')
+    expect(screen.getByText('Awaiting summary')).toBeInTheDocument()
+    expect(screen.getByText('Missed')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Join classroom/ })).not.toBeInTheDocument()
+  })
+
+  it('shows Lesson summaries to write for a tutor, going to Lessons filtered to Awaiting summary', () => {
+    renderView(overview({ summaries_to_write: { count: 2, lesson_id: 'l-7' } }))
+    const row = screen.getByRole('link', { name: /2 lesson summaries to write/ })
+    expect(row).toHaveAttribute('href', '/dashboard/lessons?tab=awaiting_summary')
+    expect(within(row).getByText('From lessons that have ended')).toBeInTheDocument()
+  })
+
+  it('keeps the row, quiet, at zero', () => {
+    renderView(overview({ summaries_to_write: { count: 0, lesson_id: null } }))
+    const row = screen.getByRole('link', { name: /0 lesson summaries to write/ })
+    expect(within(row).getByText('all caught up')).toBeInTheDocument()
+  })
+
+  it('says 1 lesson summary to write in the singular', () => {
+    renderView(overview({ summaries_to_write: { count: 1, lesson_id: 'l-7' } }))
+    expect(screen.getByRole('link', { name: /1 lesson summary to write/ })).toBeInTheDocument()
+  })
+
+  it('shows Summaries overdue, by tutor, to agency admins', () => {
+    renderView(overview({ view: 'agency_admin', scope: 'all', summaries_overdue: { count: 3, tutors: [{ id: 't-1', name: 'Michael Chen', count: 2 }, { id: 't-2', name: 'Priya Shah', count: 1 }] }, needs_attention: { students_not_joined: { count: 0, oldest_invited_at: null } } }))
+    const row = screen.getByRole('link', { name: /3 lesson summaries overdue/ })
+    expect(within(row).getByText('Michael Chen 2 · Priya Shah 1')).toBeInTheDocument()
+    expect(row).toHaveAttribute('href', '/dashboard/lessons?tab=awaiting_summary')
+  })
+
+  it('draws neither row for someone who does not teach and is no admin', () => {
+    renderView(overview({ summaries_to_write: null, summaries_overdue: null }))
+    expect(screen.queryByText(/lesson summar(y|ies)/)).not.toBeInTheDocument()
+  })
+})
+
+describe('Needs work twice (DB-06)', () => {
+  const twice = {
+    kind: 'needs_work_twice' as const, lesson_id: 'l-5', lesson_title: 'Monday', scheduled_at: '2026-11-30T09:00:00Z', course_id: 'c-1', course_name: 'Algebra 1 Small Group',
+    topic: { id: 'p-1', title: 'Factorising' }, student: { id: 's-1', first_name: 'Casey' },
+    evidence: [{ lesson_id: 'l-4', scheduled_at: '2026-11-24T09:00:00Z' }, { lesson_id: 'l-3', scheduled_at: '2026-11-20T09:00:00Z' }],
+  }
+
+  it('words the card as the spec does, with the evidence link to the newest summary', () => {
+    renderView(overview({ suggestions: [twice] }))
+    expect(screen.getByText("Factorising has been Needs work for Casey in the last two lessons. Make it the topic of Monday's lesson?")).toBeInTheDocument()
+    const evidence = screen.getByRole('link', { name: 'From the summaries of 20 and 24 Nov' })
+    expect(evidence).toHaveAttribute('href', '/dashboard/lessons/l-4?tab=summary')
+  })
+
+  it('Use this sets the next lesson topic, and Not now hides the card', async () => {
+    const onUseSuggestion = vi.fn().mockResolvedValue(undefined)
+    renderView(overview({ suggestions: [twice] }), { onUseSuggestion })
+    fireEvent.click(screen.getByRole('button', { name: 'Use this' }))
+    await waitFor(() => expect(onUseSuggestion).toHaveBeenCalledWith(twice))
+    cleanup()
+    renderView(overview({ suggestions: [twice] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(screen.queryByText(/has been Needs work for Casey/)).not.toBeInTheDocument()
   })
 })
