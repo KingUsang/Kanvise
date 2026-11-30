@@ -171,6 +171,12 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/schools/me/promos', 'promosRouter', 'src/routes/promos.ts', 'protected-account', membershipSequence),
   router('/admin/jobs', 'jobOpsRouter', 'src/routes/job-ops.ts', 'protected-account', membershipSequence),
   router('/kavi', 'kaviRouter', 'src/routes/kavi.ts', 'protected-account', membershipSequence),
+  router('/starting-checks', 'startingChecksRouter', 'src/routes/starting-checks.ts', 'protected-account', membershipSequence, {
+    exception: 'Student attempt routes additionally require the active Student membership and current course access; staff routes require Admin or assigned Tutor course management.',
+  }),
+  router('/public/starting-checks', 'publicStartingChecksRouter', 'src/routes/starting-checks.ts', 'public', [], {
+    exception: 'The opaque personal token is the credential; it is hashed at rest, expires, is revocable, and is scoped to one Starting Check attempt.',
+  }),
   router('/students/me/courses', 'studentCoursesRouter', 'src/routes/student-courses.ts', 'authenticated-pre-account', jwtAndProfile, {
     exception: 'Spans every tutoring account the person is an active student of, so it names no account. Each course is checked against the person\'s own enrolment and answers 404 otherwise.',
   }),
