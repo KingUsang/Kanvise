@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, LinkButton } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
@@ -80,8 +80,11 @@ export function StartingCheckFlow({ open, onClose, courseId, courseName, student
     try {
       const input = { course_id: courseId, topic_ids: topicIds, student_ids: studentIds, length, questions }
       const saved = checkId ? await saveStartingCheck(checkId, input) : await createStartingCheck(input)
+      // Retain the draft identity before delivery starts. A failed send must
+      // retry the same draft instead of creating a duplicate check.
+      setCheckId(saved.id)
       const delivery = await sendStartingCheck(saved.id)
-      setCheckId(saved.id); setSentLinks(delivery.students.map((student) => ({ name: student.name, link: student.link }))); setStep('results')
+      setSentLinks(delivery.students.map((student) => ({ name: student.name, link: student.link }))); setStep('results')
       toast.success('Starting check sent.')
       void queryClient.invalidateQueries({ queryKey: ['starting-check-results', saved.id] })
     } catch (cause) { setError(cause instanceof Error ? cause.message : "We couldn't send the check. Your questions are saved. Try again.") } finally { setBusy(false) }
