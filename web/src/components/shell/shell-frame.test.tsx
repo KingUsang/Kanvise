@@ -115,10 +115,10 @@ describe('ShellFrame', () => {
     expect(other.querySelector('[data-location-bar]')).toBeNull()
   })
 
-  it('has no Quizzes, Homework, Timetable or Question banks item, so no marking count either (owner, step 4b)', () => {
+  it('shows the Step 7 Work items while retired items stay hidden', () => {
     renderShell({ data: adminData({ badges: { ungradedQuizzes: 3 } }) })
-    for (const label of ['Quizzes', 'Homework', 'Timetable', 'Question banks']) expect(sidebar().queryByRole('link', { name: new RegExp(label) })).toBeNull()
-    expect(sidebar().queryByText(/to mark/)).toBeNull()
+    for (const label of ['Quizzes', 'Homework']) expect(sidebar().getByRole('link', { name: new RegExp(label) })).toBeInTheDocument()
+    for (const label of ['Timetable', 'Question banks']) expect(sidebar().queryByRole('link', { name: new RegExp(label) })).toBeNull()
   })
 
   it('toggles the collapse button and remembers it on this device', () => {
@@ -152,11 +152,11 @@ describe('ShellFrame', () => {
     renderShell()
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Bottom bar' })).getByRole('button', { name: 'More' }))
     const sheet = within(screen.getByRole('dialog', { name: 'More' }))
-    for (const label of ['Dashboard', 'Calendar', 'Lessons', 'Courses', 'Students', 'Tutors', 'Team', 'Resources', 'Settings', 'Payments']) {
+    for (const label of ['Dashboard', 'Calendar', 'Lessons', 'Courses', 'Students', 'Tutors', 'Team', 'Homework', 'Quizzes', 'Resources', 'Settings', 'Payments']) {
       expect(sheet.getByRole('link', { name: label })).toBeInTheDocument()
     }
-    for (const group of ['People', 'Library', 'Account']) expect(sheet.getByText(group)).toBeInTheDocument()
-    for (const gone of ['Timetable', 'Homework', 'Quizzes', 'Question banks', 'Work']) expect(sheet.queryByText(gone)).toBeNull()
+    for (const group of ['People', 'Work', 'Library', 'Account']) expect(sheet.getByText(group)).toBeInTheDocument()
+    for (const gone of ['Timetable', 'Question banks']) expect(sheet.queryByText(gone)).toBeNull()
     expect(sheet.getByRole('button', { name: /switch tutoring account/i })).toBeInTheDocument()
     expect(sheet.getByRole('button', { name: /Chidi Okafor/ })).toBeInTheDocument()
     // Recordings ships in step 5 (spec 17), so it is a linked Library item now.

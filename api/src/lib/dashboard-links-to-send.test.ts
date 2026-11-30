@@ -17,6 +17,10 @@ const lesson = (id: string, days: number, over: Record<string, unknown> = {}) =>
 function seed(extra: Record<string, any[]> = {}) {
   mocks.db = createMemoryDb({
     user_profiles: [{ id: ALEX, first_name: 'Alex', email: null }, { id: CASEY, first_name: 'Casey', email: 'casey@example.com' }],
+    account_memberships: [
+      { school_id: A, person_id: ALEX, role: 'learner', status: 'active' },
+      { school_id: A, person_id: CASEY, role: 'learner', status: 'active' },
+    ],
     live_classes: [lesson('l1', 1), lesson('l2', 3), lesson('l3', 10), lesson('l4', 2, { status: 'cancelled' })],
     lesson_students: ['l1', 'l2', 'l3', 'l4'].flatMap((id) => [{ lesson_id: id, student_id: ALEX, removed_at: null }, { lesson_id: id, student_id: CASEY, removed_at: null }]),
     lesson_join_links: [],

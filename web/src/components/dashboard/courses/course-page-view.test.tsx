@@ -48,9 +48,9 @@ describe('Course page header (04)', () => {
     expect(screen.getByText('This course is archived. Restore it from Actions to change it.')).toBeInTheDocument()
   })
 
-  it('has only the tabs that are built: Summary, Course plan and Resources', () => {
+  it('has the Step 7 tabs: Summary, Course plan, Homework, Quizzes and Resources', () => {
     const { onTab } = setup()
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Summary', 'Course plan', 'Resources'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Summary', 'Course plan', 'Homework', 'Quizzes', 'Resources'])
     fireEvent.click(screen.getByRole('tab', { name: 'Course plan' }))
     expect(onTab).toHaveBeenCalledWith('plan')
     fireEvent.click(screen.getByRole('tab', { name: 'Resources' }))
@@ -60,7 +60,9 @@ describe('Course page header (04)', () => {
   it('reads the tab from the URL, and an unknown or later tab falls back to Summary', () => {
     expect(parseCourseTab('plan')).toBe('plan')
     expect(parseCourseTab('resources')).toBe('resources')
-    for (const other of [null, '', 'lessons', 'homework', 'quizzes']) expect(parseCourseTab(other)).toBe('summary')
+    expect(parseCourseTab('homework')).toBe('homework')
+    expect(parseCourseTab('quizzes')).toBe('quizzes')
+    for (const other of [null, '', 'lessons']) expect(parseCourseTab(other)).toBe('summary')
   })
 })
 
@@ -202,18 +204,18 @@ describe('Summary tab (CRS-03)', () => {
 
 describe('what stays hidden until later steps', () => {
   // Lessons ship in step 4b, so the Lessons card and its two links are real. Everything else on the list is still hidden.
-  const hidden = /homework|quiz|mock|assignment|join|kavi|starting check|classroom/i
+  const hidden = /mock|assignment|join|kavi|starting check|classroom/i
 
   function expectNoLaterLinks() {
     for (const link of Array.from(document.querySelectorAll('a'))) {
-      expect(link.getAttribute('href') ?? '', link.textContent ?? '').not.toMatch(/homework|assignment|quiz|mock|schedule|join|classes|kavi|classroom/i)
+      expect(link.getAttribute('href') ?? '', link.textContent ?? '').not.toMatch(/assignment|mock|schedule|join|classes|kavi|classroom/i)
     }
     for (const control of screen.queryAllByRole('link').concat(screen.queryAllByRole('tab'), screen.queryAllByRole('button'), screen.queryAllByRole('menuitem'))) {
       expect(control.textContent ?? '', control.getAttribute('aria-label') ?? '').not.toMatch(hidden)
     }
   }
 
-  it('has no link, tab or button for homework, quizzes, joining or Kavi on either tab', () => {
+  it('has no link or button for joining or Kavi on either tab', () => {
     for (const tab of ['summary', 'plan'] as const) {
       setup(course(), { tab })
       openActions()
@@ -237,8 +239,10 @@ describe('what stays hidden until later steps', () => {
 
   it('leaves the tab panels for later tabs out of the page entirely', () => {
     setup()
-    for (const name of ['Lessons', 'Homework', 'Quizzes']) expect(screen.queryByRole('tab', { name: new RegExp(name) })).not.toBeInTheDocument()
-    expect(document.querySelectorAll('[role="tabpanel"]')).toHaveLength(3)
+    expect(screen.queryByRole('tab', { name: 'Lessons' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Homework' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Quizzes' })).toBeInTheDocument()
+    expect(document.querySelectorAll('[role="tabpanel"]')).toHaveLength(5)
     expect(screen.getByRole('tab', { name: 'Resources' })).toBeInTheDocument()
   })
 })
