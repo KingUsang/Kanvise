@@ -48,24 +48,34 @@ export function wallMinutesBetween(from: string, to: string) {
 }
 
 /** Real minutes from one wall time to another in a zone. On the night the clocks change this differs from the wall difference: in London, 00:00 to 03:00 on the last Sunday of March is 120 minutes. */
+const WALL_PREFIX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
+
+function isValidWall(local: string) {
+  if (!WALL_PREFIX.test(local)) return false
+  return Number.isFinite(Date.parse(`${local.slice(0, 16)}:00Z`))
+}
+
 export function minutesBetweenWall(from: string, to: string, zone: string) {
+  if (!isValidWall(from) || !isValidWall(to)) return 0
   return Math.round((instantFromWall(to, zone).getTime() - instantFromWall(from, zone).getTime()) / 60_000)
 }
 
 /** The wall time `minutes` of real time after `local` in a zone: 00:00 plus 120 minutes is 03:00 on the night London's clocks go forward. */
 export function wallAfter(local: string, minutes: number, zone: string) {
+  if (!isValidWall(local)) return ''
   return wallLocal(new Date(instantFromWall(local, zone).getTime() + minutes * 60_000), zone)
 }
 
 /** The clock time a wall time really gets in a zone, when the clocks skip it (01:30 on the night London goes forward becomes 02:30), or null when it exists. */
 export function skippedTimeResolved(local: string, zone: string) {
-  if (!local) return null
+  if (!isValidWall(local)) return null
   const instant = instantFromWall(local, zone)
   return wallLocal(instant, zone) === local.slice(0, 16) ? null : formatClock(instant.toISOString(), zone)
 }
 
 /** A wall string moved forward by minutes, across midnight and month ends: `addWallMinutes('2037-03-02T23:00', 120)` is `2037-03-03T01:00`. */
 export function addWallMinutes(local: string, minutes: number) {
+  if (!isValidWall(local)) return ''
   const moved = new Date(Date.parse(`${local.slice(0, 16)}:00Z`) + minutes * 60_000)
   return moved.toISOString().slice(0, 16)
 }
@@ -183,11 +193,14 @@ function weekdayShort(instant: string, zone: string) {
 
 /** "Ends the next day" or "Ends on Wed 4 Mar" under the Ends field, empty when the lesson ends the day it starts. Wall strings in the lesson's zone. */
 export function endsDayNote(startLocal: string, endLocal: string) {
-  if (!startLocal || !endLocal) return ''
-  const days = Math.round((Date.parse(`${endLocal.slice(0, 10)}T12:00:00Z`) - Date.parse(`${startLocal.slice(0, 10)}T12:00:00Z`)) / 86_400_000)
+  if (!isValidWall(startLocal) || !isValidWall(endLocal)) return ''
+  const endMidday = Date.parse(`${endLocal.slice(0, 10)}T12:00:00Z`)
+  const startMidday = Date.parse(`${startLocal.slice(0, 10)}T12:00:00Z`)
+  if (!Number.isFinite(endMidday) || !Number.isFinite(startMidday)) return ''
+  const days = Math.round((endMidday - startMidday) / 86_400_000)
   if (days <= 0) return ''
   if (days === 1) return 'Ends the next day'
-  return `Ends on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${endLocal.slice(0, 10)}T12:00:00Z`)).replace(',', '')}`
+  return `Ends on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(endMidday)).replace(',', '')}`
 }
 
 const STATUS_WORDS: Record<LessonStatus, string> = {

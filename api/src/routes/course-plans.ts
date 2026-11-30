@@ -196,6 +196,32 @@ coursePlansRouter.get('/:id/plan', staff, async (c) => {
   }
 })
 
+coursePlansRouter.get('/:id/plan-topics', staff, async (c) => {
+  try {
+    const found = await reach(c)
+    if ('response' in found) return found.response
+    const account = accountOf(c)
+    const plan = await loadPlanFor(account.id, found.course)
+    if (!plan) return c.json({ data: [] })
+    const tree = await loadPlanTree(account.id, plan)
+    const moduleOrder = new Map(tree.modules.map((m, idx) => [m.id, { title: m.title, order: m.position ?? idx }]))
+    const rows = [...tree.topics]
+      .sort((a, b) => {
+        const ma = moduleOrder.get(a.module_id)?.order ?? 0
+        const mb = moduleOrder.get(b.module_id)?.order ?? 0
+        return ma !== mb ? ma - mb : (a.position ?? 0) - (b.position ?? 0)
+      })
+      .map((topic) => ({
+        id: topic.id,
+        title: topic.title,
+        module_title: moduleOrder.get(topic.module_id)?.title ?? '',
+      }))
+    return c.json({ data: rows })
+  } catch (error) {
+    return failed(c, error, 'load course plan topics')
+  }
+})
+
 // ---------------------------------------------------------------------------
 // Starting a plan: Start blank, Copy plan from another course, Use this plan
 // ---------------------------------------------------------------------------

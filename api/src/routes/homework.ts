@@ -167,7 +167,16 @@ homeworkRouter.get('/', async (c) => {
 
   if (tab === 'to_mark') {
     // Handed in, not marked, not redo
-    query = query.in('id', db.from('submissions').select('assignment_id').eq('school_id', user.school_id).is('reviewed_at', null).is('redo_asked_at', null).not('submitted_at', 'is', null))
+    const { data: toMarkSubs, error: toMarkError } = await db.from('submissions')
+      .select('assignment_id')
+      .eq('school_id', user.school_id)
+      .is('reviewed_at', null)
+      .is('redo_asked_at', null)
+      .not('submitted_at', 'is', null)
+    if (toMarkError) return c.json({ error: 'Failed to load homework', code: 'DB_ERROR' }, 503)
+    const toMarkIds = Array.from(new Set((toMarkSubs || []).map((r: any) => r.assignment_id).filter(Boolean)))
+    if (!toMarkIds.length) return c.json({ data: [] })
+    query = query.in('id', toMarkIds)
   } else if (tab === 'past_due') {
     query = query.lt('deadline_at', new Date().toISOString()).is('closed_at', null)
   }
@@ -263,7 +272,7 @@ homeworkRouter.post('/', async (c) => {
     lesson_id: data.lesson_id ?? null,
     topic_ids: data.topic_ids,
     for_student_ids: studentIds,
-    created_by: user.id,
+    tutor_id: user.id,
   }).select('id').maybeSingle()
 
   if (error || !hw) return c.json({ error: 'Failed to set homework', code: 'DB_ERROR' }, 503)
