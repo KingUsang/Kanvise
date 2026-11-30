@@ -105,6 +105,7 @@ import { searchRouter } from './routes/search';
 import { heldMessagesRouter } from './routes/held-messages';
 import { unsubscribeRouter } from './routes/unsubscribe';
 import { kaviRouter } from './routes/kavi';
+import { startingChecksRouter, publicStartingChecksRouter } from './routes/starting-checks';
 
 app.route('/auth', publicRegistrationRouter);
 app.route("/auth", authRouter);
@@ -175,6 +176,8 @@ app.route("/students/me/lessons", studentLessonsRouter);
 app.route("/students/me", studentMembershipsRouter);
 app.route("/admin/jobs", jobOpsRouter);
 app.route("/kavi", kaviRouter);
+app.route('/starting-checks', startingChecksRouter);
+app.route('/public/starting-checks', publicStartingChecksRouter);
 
 const landingEventNames = new Set([
   'landing_view',

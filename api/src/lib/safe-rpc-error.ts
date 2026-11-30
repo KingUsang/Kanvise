@@ -20,6 +20,14 @@ const SAFE_RPC_CODES = new Set([
   'STUDENT_NOT_ON_COURSE',
   'NO_STUDENTS',
   'FEEDBACK_TOO_LONG',
+  'CHECK_NOT_FOUND',
+  'ATTEMPT_UNAVAILABLE',
+  'QUESTION_NOT_FOUND',
+  'QUESTIONS_REMAINING',
+  'CHECK_LOCKED',
+  'QUESTIONS_INCOMPLETE',
+  'TOPICS_NOT_ON_COURSE',
+  'STUDENTS_NOT_ACTIVE',
 ])
 
 const SAFE_MESSAGES: Record<string, string> = {
@@ -44,6 +52,14 @@ const SAFE_MESSAGES: Record<string, string> = {
   STUDENT_NOT_ON_COURSE: 'One or more selected students are not on this course.',
   NO_STUDENTS: 'Select at least one student.',
   FEEDBACK_TOO_LONG: 'Feedback is too long.',
+  CHECK_NOT_FOUND: 'The starting check was not found.',
+  ATTEMPT_UNAVAILABLE: 'This starting-check attempt is no longer available.',
+  QUESTION_NOT_FOUND: 'That question is not available on this starting check.',
+  QUESTIONS_REMAINING: 'Answer every question before finishing.',
+  CHECK_LOCKED: 'A sent Starting Check cannot be edited.',
+  QUESTIONS_INCOMPLETE: 'Write two questions for each topic before saving.',
+  TOPICS_NOT_ON_COURSE: 'One or more topics are not on this course.',
+  STUDENTS_NOT_ACTIVE: 'Select active Students in this account.',
 }
 
 export function mapSafeRpcError(
