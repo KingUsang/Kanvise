@@ -82,9 +82,12 @@ describe('loading', () => {
 describe('autosave (08 SM-01)', () => {
   it('saves the whole editor state once typing stops, and shows Saved', async () => {
     renderClient()
-    await type('What went well', 'Set up both equations.')
-    await type('What to work on', 'Signs.')
-    await waitFor(() => expect(mocks.saveSummary).toHaveBeenLastCalledWith('l-1', expect.objectContaining({ went_well: 'Set up both equations.', work_on: 'Signs.', topic_ids: [], per_student: false })))
+    const wentWell = await screen.findByRole('textbox', { name: 'What went well' })
+    const workOn = screen.getByRole('textbox', { name: 'What to work on' })
+    fireEvent.change(wentWell, { target: { value: 'Set up both equations.' } })
+    fireEvent.change(workOn, { target: { value: 'Signs.' } })
+    await waitFor(() => expect(mocks.saveSummary).toHaveBeenCalledTimes(1))
+    expect(mocks.saveSummary).toHaveBeenCalledWith('l-1', expect.objectContaining({ went_well: 'Set up both equations.', work_on: 'Signs.', topic_ids: [], per_student: false }))
     expect(await screen.findByText(/Saved/)).toBeInTheDocument()
   })
 

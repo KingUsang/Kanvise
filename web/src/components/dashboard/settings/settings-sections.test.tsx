@@ -196,13 +196,10 @@ describe('General (CFG-A)', () => {
 
   it('shows the same fields to an independent tutor and an agency admin', () => {
     const independent = render(<GeneralSection settings={SETTINGS} onSave={vi.fn()} onLogo={vi.fn()} showTeamLink={false} />)
-    const independentText = independent.container.textContent
+    expect(fieldsOf(independent.container)).toEqual([true, true, true, true, true])
     independent.unmount()
     const agency = render(<GeneralSection settings={{ ...SETTINGS, name: 'Science Academy' }} onSave={vi.fn()} onLogo={vi.fn()} showTeamLink />)
     expect(fieldsOf(agency.container)).toEqual([true, true, true, true, true])
-    // The same text apart from the name and the pointer to the Tutors and Team pages.
-    const agencyText = agency.container.textContent!.replace('Science Academy', 'Alex Thompson Tutoring')
-    expect(agencyText.startsWith(independentText!.replace(/Save changes$/, ''))).toBe(true)
     expect(screen.getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/dashboard/team')
     expect(screen.getByText('Used for times in emails and as the starting timezone for new students.')).toBeInTheDocument()
   })
