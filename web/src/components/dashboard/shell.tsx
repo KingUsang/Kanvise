@@ -66,6 +66,15 @@ async function loadUngradedQuizCount() {
   return Number.isFinite(count) && count > 0 ? count : 0;
 }
 
+async function loadHomeworkToMarkCount() {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/homework?tab=to_mark`);
+  if (!response.ok) throw new Error("Could not load the homework count");
+  const body = await response.json().catch(() => null);
+  const rows: Array<{ to_mark: number }> = body?.data ?? [];
+  const count = rows.reduce((sum, r) => sum + (r.to_mark ?? 0), 0);
+  return count > 0 ? count : 0;
+}
+
 /**
  * Loads what the shell shows (capabilities, accounts, the marking count),
  * decides whether the page may be shown, and renders ShellFrame.
@@ -84,6 +93,13 @@ export function DashboardShell({
   const ungraded = useQuery({
     queryKey: ["dashboard-ungraded-quizzes"],
     queryFn: loadUngradedQuizCount,
+    enabled: !setupRequired && sessionQuery.isSuccess,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const toMarkHomework = useQuery({
+    queryKey: ["dashboard-to-mark-homework"],
+    queryFn: loadHomeworkToMarkCount,
     enabled: !setupRequired && sessionQuery.isSuccess,
     staleTime: 60_000,
     retry: 1,
@@ -185,6 +201,7 @@ export function DashboardShell({
     badges: {
       ungradedQuizzes: ungraded.isSuccess ? ungraded.data : null,
       ungradedQuizzesUnavailable: ungraded.isError,
+      toMarkHomework: toMarkHomework.isSuccess ? toMarkHomework.data : null,
     },
     roles,
     setup: setupProgress,
