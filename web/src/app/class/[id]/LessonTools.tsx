@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Dialog } from '@/components/ui/dialog'
+import { Tooltip } from '@/components/ui/tooltip'
 import { enableBrowserPush } from '@/lib/push-notifications'
 import { createClient } from '@/lib/supabase/client'
 import type { LessonToolsModel } from './useLessonTools'
@@ -10,7 +11,6 @@ import ReportConcern from './ReportConcern'
 import { clock, dayWord, lightDanger, lightPrimary, lightSecondary } from './classroom-ui'
 
 const WELCOME_KEY = 'kanvise.classroom.welcomed'
-const SOUND_KEY = 'kanvise.classroom.sound'
 const ALERTS_KEY = 'kanvise.classroom.alerts'
 
 function stored(key: string) {
@@ -103,8 +103,8 @@ function AlertsTip({ onAnswered }: { onAnswered: () => void }) {
   }
   return (
     <Card title="Alerts">
-      <p className="text-sm leading-6 text-[#474551]">Get an alert when a student is waiting, even in another tab.</p>
-      {error ? <p role="alert" className="mt-2 text-sm text-[#ba1a1a]">{error}</p> : null}
+      <p className="text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">Get an alert when a student is waiting, even in another tab.</p>
+      {error ? <p role="alert" className="mt-2 text-sm text-[#ba1a1a] dark:text-[#ff8a8a]">{error}</p> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => void turnOn()} disabled={busy} className={lightPrimary}>{busy ? 'Turning on…' : 'Turn on alerts'}</button>
         <button type="button" onClick={() => { store(ALERTS_KEY, 'later'); onAnswered() }} className={lightSecondary}>Not now</button>
@@ -128,8 +128,8 @@ function NotesPanel({ model, onBack }: { model: LessonToolsModel; onBack: () => 
           className="w-full rounded-lg border border-[#8b8580] bg-white p-3 text-base leading-6 text-[#27242d] focus:border-[#312783] focus:outline-none read-only:bg-[#f7f5f4] dark:border-[#4a4590] dark:!bg-[#14112e] dark:text-[#ece9fb] dark:focus:border-[#a9a2f0] dark:read-only:!bg-[#1b1840]"
         />
       </label>
-      {readOnly ? <p className="mt-2 text-sm text-[#66616c]">You&apos;re watching, so you can read the notes but not change them.</p> : null}
-      <p role="status" className="mt-2 flex min-h-6 items-center gap-3 text-sm text-[#474551]">
+      {readOnly ? <p className="mt-2 text-sm text-[#66616c] dark:text-[#b9b3f0]">You&apos;re watching, so you can read the notes but not change them.</p> : null}
+      <p role="status" className="mt-2 flex min-h-6 items-center gap-3 text-sm text-[#474551] dark:text-[#cfcaf8]">
         {line}
         {notes.status === 'error' ? <button type="button" onClick={() => void notes.retry()} className={smallAction}>Try again</button> : null}
       </p>
@@ -142,17 +142,17 @@ function PlanPanel({ model, onBack }: { model: LessonToolsModel; onBack: () => v
   const href = `/dashboard/lessons/${encodeURIComponent(model.classId)}`
   return (
     <Panel title="Lesson plan" onBack={onBack}>
-      {model.lesson.status === 'loading' && !lesson ? <p role="status" className="text-sm text-[#66616c]">Loading the plan…</p> : null}
+      {model.lesson.status === 'loading' && !lesson ? <p role="status" className="text-sm text-[#66616c] dark:text-[#b9b3f0]">Loading the plan…</p> : null}
       {model.lesson.status === 'error' && !lesson ? <ErrorLine text={model.lesson.error} onRetry={model.reload} /> : null}
       {lesson ? (
         lesson.topic || lesson.objectives.length > 0 ? (
           <div>
-            {lesson.topic ? <p className="text-sm font-semibold text-[#27242d]">{lesson.topic.title}</p> : null}
+            {lesson.topic ? <p className="text-sm font-semibold text-[#27242d] dark:text-white">{lesson.topic.title}</p> : null}
             {lesson.objectives.length > 0 ? (
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-[#474551]">{lesson.objectives.map((objective) => <li key={objective.id}>{objective.text}</li>)}</ul>
-            ) : <p className="mt-2 text-sm text-[#66616c]">No objectives for this lesson.</p>}
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">{lesson.objectives.map((objective) => <li key={objective.id}>{objective.text}</li>)}</ul>
+            ) : <p className="mt-2 text-sm text-[#66616c] dark:text-[#b9b3f0]">No objectives for this lesson.</p>}
           </div>
-        ) : <p className="text-sm leading-6 text-[#66616c]">No lesson plan for this lesson.</p>
+        ) : <p className="text-sm leading-6 text-[#66616c] dark:text-[#b9b3f0]">No lesson plan for this lesson.</p>
       ) : null}
       {model.readOnly ? null : <a href={href} target="_blank" rel="noopener noreferrer" className={`${smallAction} mt-4`}>Edit<span className="sr-only"> (opens the lesson page in a new tab)</span></a>}
     </Panel>
@@ -164,16 +164,16 @@ function LastPanel({ model, onBack }: { model: LessonToolsModel; onBack: () => v
   const data = lastLesson.data
   return (
     <Panel title="Last lesson" onBack={onBack}>
-      {lastLesson.status === 'loading' || lastLesson.status === 'idle' ? <p role="status" className="text-sm text-[#66616c]">Loading the last lesson…</p> : null}
+      {lastLesson.status === 'loading' || lastLesson.status === 'idle' ? <p role="status" className="text-sm text-[#66616c] dark:text-[#b9b3f0]">Loading the last lesson…</p> : null}
       {lastLesson.status === 'error' ? <ErrorLine text={lastLesson.error} onRetry={model.loadLast} /> : null}
-      {lastLesson.status === 'ready' && data && !data.lesson ? <p className="text-sm leading-6 text-[#66616c]">There is no earlier lesson on this course yet.</p> : null}
+      {lastLesson.status === 'ready' && data && !data.lesson ? <p className="text-sm leading-6 text-[#66616c] dark:text-[#b9b3f0]">There is no earlier lesson on this course yet.</p> : null}
       {lastLesson.status === 'ready' && data?.lesson ? (
         <div>
-          <p className="text-sm font-semibold text-[#27242d]">{data.lesson.title}</p>
-          <p className="text-sm text-[#66616c]">{dayWord(data.lesson.scheduled_at, data.lesson.timezone, new Date(0))}, {clock(data.lesson.scheduled_at, data.lesson.timezone)}</p>
+          <p className="text-sm font-semibold text-[#27242d] dark:text-white">{data.lesson.title}</p>
+          <p className="text-sm text-[#66616c] dark:text-[#b9b3f0]">{dayWord(data.lesson.scheduled_at, data.lesson.timezone, new Date(0))}, {clock(data.lesson.scheduled_at, data.lesson.timezone)}</p>
           {data.summary ? (
-            <div className="mt-3"><h3 className="text-sm font-semibold text-[#180d62]">Summary</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#474551]">{data.summary.text}</p></div>
-          ) : <p className="mt-3 text-sm leading-6 text-[#66616c]">There is no summary for that lesson yet.</p>}
+            <div className="mt-3"><h3 className="text-sm font-semibold text-[#180d62] dark:text-white">Summary</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">{data.summary.text}</p></div>
+          ) : <p className="mt-3 text-sm leading-6 text-[#66616c] dark:text-[#b9b3f0]">There is no summary for that lesson yet.</p>}
         </div>
       ) : null}
     </Panel>
@@ -182,7 +182,7 @@ function LastPanel({ model, onBack }: { model: LessonToolsModel; onBack: () => v
 
 function ErrorLine({ text, onRetry }: { text: string | null; onRetry: () => void }) {
   return (
-    <div role="alert" className="text-sm text-[#ba1a1a]">
+    <div role="alert" className="text-sm text-[#ba1a1a] dark:text-[#ff8a8a]">
       <p>{text || 'Something went wrong.'}</p>
       <button type="button" onClick={onRetry} className={`${smallAction} mt-2`}>Try again</button>
     </div>
@@ -202,11 +202,9 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
   const [confirmEnd, setConfirmEnd] = useState(Boolean(preview?.confirmEnd))
   const [concernOpen, setConcernOpen] = useState(Boolean(preview?.concern))
   const [welcome, setWelcome] = useState(Boolean(preview?.welcome))
-  const [sound, setSound] = useState(true)
   const [alertsOpen, setAlertsOpen] = useState(Boolean(preview?.alerts))
 
   useEffect(() => {
-    setSound(stored(SOUND_KEY) !== 'off')
     if (preview) return
     if (model.role !== 'watch' && stored(WELCOME_KEY) !== '1') setWelcome(true)
     if (model.role !== 'watch' && !stored(ALERTS_KEY) && typeof Notification !== 'undefined' && Notification.permission === 'default') setAlertsOpen(true)
@@ -234,9 +232,6 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
     return { kind: 'out' as const, text: 'Not here yet' }
   }
 
-  const toggleSound = () => { const next = !sound; setSound(next); store(SOUND_KEY, next ? 'on' : 'off') }
-  const invite = () => { const target = document.getElementById('lesson-tools-students'); target?.scrollIntoView?.({ block: 'start' }); target?.querySelector<HTMLElement>('button, a')?.focus() }
-
   if (view === 'plan') return <PlanPanel model={model} onBack={goBack} />
   if (view === 'last') return <LastPanel model={model} onBack={goBack} />
   if (view === 'notes') return <NotesPanel model={model} onBack={goBack} />
@@ -248,11 +243,13 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
 
       <header className="flex items-center gap-1">
         <h2 className="min-w-0 flex-1 text-base font-semibold text-[#180d62] dark:text-white">Lesson tools</h2>
-        {students.length > 0 ? <button type="button" onClick={invite} className={`${smallAction} !px-2`}>Invite</button> : null}
-        <button type="button" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? 'Turn alert sounds off' : 'Turn alert sounds on'} className={iconButton}>
-          <span className="material-symbols-outlined" aria-hidden="true">{sound ? 'volume_up' : 'volume_off'}</span>
-        </button>
-        {collapse ? <button type="button" onClick={collapse} aria-label="Hide Lesson tools" className={smallAction}><span className="material-symbols-outlined text-base" aria-hidden="true">chevron_left</span><span>Hide</span></button> : null}
+        {collapse ? (
+          <Tooltip content="Hide Lesson tools" side="bottom" describes={false}>
+            <button type="button" onClick={collapse} aria-label="Hide Lesson tools" className={iconButton}>
+              <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            </button>
+          </Tooltip>
+        ) : null}
       </header>
 
       {!model.online ? <p role="status" className="rounded-lg bg-[#fff4e5] px-3 py-2 text-sm text-[#7a4a00]">You&apos;re offline. What you see here may be out of date.</p> : null}
@@ -310,21 +307,21 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
                 <button type="button" onClick={() => setConfirmEnd(false)} className={lightSecondary}>Cancel</button>
               </div>
             </div>
-          ) : <button type="button" onClick={() => setConfirmEnd(true)} className={`${lightDanger} mt-3 w-full dark:border-[#7a2e2e] dark:bg-[#2a151b] dark:text-[#ff9c9c] dark:hover:bg-[#3a1d25]`}>End lesson</button>
+          ) : <button type="button" onClick={() => setConfirmEnd(true)} className={`${lightDanger} mt-3 w-full !bg-[#fff3f3] hover:!bg-[#ffe5e5] dark:border-[#7a2e2e] dark:!bg-[#3a1d25] dark:text-[#ff9c9c] dark:hover:!bg-[#4c242e]`}>End lesson</button>
         ) : null}
       </Card>
 
       <Card title="Today's objectives">
-        {lesson.status === 'loading' && !data ? <p role="status" className="text-sm text-[#66616c]">Loading…</p> : null}
+        {lesson.status === 'loading' && !data ? <p role="status" className="text-sm text-[#66616c] dark:text-[#b9b3f0]">Loading…</p> : null}
         {data && data.objectives.length === 0 ? (
-          <p className="text-sm text-[#474551]">No objectives for this lesson.{readOnly ? null : <> <a href={`/dashboard/lessons/${encodeURIComponent(model.classId)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-[#312783] underline">Add one</a></>}</p>
+          <p className="text-sm text-[#474551] dark:text-[#cfcaf8]">No objectives for this lesson.{readOnly ? null : <> <a href={`/dashboard/lessons/${encodeURIComponent(model.classId)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-[#312783] underline dark:text-[#a9a2f0]">Add one</a></>}</p>
         ) : null}
         {data && data.objectives.length > 0 ? (
           <ul className="space-y-1">
             {data.objectives.map((objective) => (
               <li key={objective.id}>
-                <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-sm leading-5 text-[#27242d]">
-                  <input type="checkbox" checked={model.ticks.has(objective.id)} disabled={readOnly} onChange={() => model.toggleTick(objective.id)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#312783]" />
+                <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-sm leading-5 text-[#27242d] dark:text-[#ece9fb]">
+                  <input type="checkbox" checked={model.ticks.has(objective.id)} disabled={readOnly} onChange={() => model.toggleTick(objective.id)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#312783] dark:accent-[#a9a2f0]" />
                   <span>{objective.text}</span>
                 </label>
               </li>
@@ -334,7 +331,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
       </Card>
 
       <Card title="Students" id="lesson-tools-students">
-        {lesson.status === 'loading' && !data ? <p role="status" className="text-sm text-[#66616c]">Loading the students…</p> : null}
+        {lesson.status === 'loading' && !data ? <p role="status" className="text-sm text-[#66616c] dark:text-[#b9b3f0]">Loading the students…</p> : null}
         {data && students.length === 0 ? <p className="text-sm text-[#474551] dark:text-[#cfcaf8]">No students on this lesson yet.</p> : null}
         <ul className="space-y-4">
           {students.map((student) => {
