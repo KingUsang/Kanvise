@@ -63,6 +63,7 @@ describe('Homework and Quiz notification contract', () => {
       }
       return chain(rows[table] ?? [])
     })
+    listCourseLearnerIds.mockResolvedValue(['student-1', 'student-2'])
     const deliver = vi.fn(async () => delivered)
     const result = await deliverHomeworkQuizNotification({ schoolId: 'school-1', kind: 'homework_due_changed', assignmentId: 'hw-1' }, deliver as any)
     expect(result).toBeNull()
@@ -92,11 +93,55 @@ describe('Homework and Quiz notification contract', () => {
 
     expect(deliver).toHaveBeenCalledWith(expect.objectContaining({
       event: 'homework_handed_in',
-      body: '2 students handed in HW.',
+      body: '1 student handed in HW.',
       recipients: { staffIds: ['tutor-1'] },
       relatedEntityId: 'hw-1:window:202612011500',
     }))
     expect((deliver.mock.calls[0][0] as any).channels?.inApp).not.toBe(false)
+  })
+
+  it('does not flush an immediate-only homework event again', async () => {
+    from.mockImplementation((table: string) => {
+      const rows: Record<string, unknown> = {
+        assignments: { id: 'hw-1', school_id: 'school-1', course_id: 'course-1', tutor_id: 'tutor-1', title: 'HW', deadline_at: null, max_mark: 10, is_published: true, for_student_ids: null },
+        courses: { name: 'Physics' },
+        user_profiles: { first_name: 'Michael', last_name: 'Chen' },
+        homework_quiz_notification_groups: [{ student_id: 'student-1', item_key: 'submission-1:1', occurred_at: '2026-12-01T15:00:00Z' }],
+      }
+      return chain(rows[table] ?? [])
+    })
+    const deliver = vi.fn(async () => delivered)
+
+    const result = await deliverHomeworkQuizNotification({ schoolId: 'school-1', kind: 'homework_handed_in', assignmentId: 'hw-1', grouped: true, windowKey: '202612011500' }, deliver as any)
+
+    expect(result).toBeNull()
+    expect(deliver).not.toHaveBeenCalled()
+  })
+
+  it('keeps immediate hand-in identity separate from the grouped window identity', async () => {
+    from.mockImplementation((table: string) => {
+      const rows: Record<string, unknown> = {
+        assignments: { id: 'hw-1', school_id: 'school-1', course_id: 'course-1', tutor_id: 'tutor-1', title: 'HW', deadline_at: null, max_mark: 10, is_published: true, for_student_ids: null },
+        courses: { name: 'Physics' },
+        user_profiles: { first_name: 'Michael', last_name: 'Chen' },
+        submissions: { id: 'submission-1', student_id: 'student-1', submitted_at: '2026-12-01T15:00:00Z', version: 1 },
+        tutor_course_assignments: [{ tutor_id: 'tutor-1' }],
+        account_memberships: [{ person_id: 'tutor-1' }],
+        homework_quiz_notification_groups: [
+          { student_id: 'student-1', item_key: 'submission-1:1', occurred_at: '2026-12-01T15:00:00Z' },
+          { student_id: 'student-2', item_key: 'submission-2:1', occurred_at: '2026-12-01T15:05:00Z' },
+        ],
+      }
+      return chain(rows[table] ?? [])
+    })
+    listCourseLearnerIds.mockResolvedValue(['student-1', 'student-2'])
+    const deliver = vi.fn(async () => delivered)
+
+    await deliverHomeworkQuizNotification({ schoolId: 'school-1', kind: 'homework_handed_in', assignmentId: 'hw-1', submissionId: 'submission-1', windowKey: '202612011500' }, deliver as any)
+    await deliverHomeworkQuizNotification({ schoolId: 'school-1', kind: 'homework_handed_in', assignmentId: 'hw-1', grouped: true, windowKey: '202612011500' }, deliver as any)
+
+    expect((deliver.mock.calls[0][0] as any).relatedEntityId).toBe('hw-1:event:submission-1:1')
+    expect((deliver.mock.calls[1][0] as any).relatedEntityId).toBe('hw-1:window:202612011500')
   })
 
   it('flushes later quiz completions as one durable window aggregate', async () => {
@@ -123,7 +168,7 @@ describe('Homework and Quiz notification contract', () => {
 
     expect(deliver).toHaveBeenCalledWith(expect.objectContaining({
       event: 'quiz_finished',
-      body: '3 students finished Forces quiz.',
+      body: '2 students finished Forces quiz.',
       recipients: { staffIds: ['tutor-1'] },
       relatedEntityId: 'quiz-1:window:202612011500',
     }))

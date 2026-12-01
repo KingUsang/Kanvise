@@ -130,8 +130,11 @@ export async function deliverHomeworkQuizNotification(payload: HomeworkQuizNotif
           ['eq', 'school_id', payload.schoolId], ['eq', 'event_type', 'homework_handed_in'],
           ['eq', 'assignment_id', item.id], ['eq', 'window_key', payload.windowKey],
         ]) as Array<{ student_id: string; item_key: string; occurred_at: string }> || []
-        const activeIds = new Set(await activeCourseStudents(payload.schoolId, item.course_id, groupItems.map((row) => row.student_id)))
-        const eligible = groupItems.filter((row) => activeIds.has(row.student_id)).sort((a, b) => a.occurred_at.localeCompare(b.occurred_at) || a.item_key.localeCompare(b.item_key))
+        const ordered = [...groupItems].sort((a, b) => a.occurred_at.localeCompare(b.occurred_at) || a.item_key.localeCompare(b.item_key))
+        const laterItems = ordered.slice(1)
+        if (!laterItems.length) return null
+        const activeIds = new Set(await activeCourseStudents(payload.schoolId, item.course_id, laterItems.map((row) => row.student_id)))
+        const eligible = laterItems.filter((row) => activeIds.has(row.student_id))
         const studentIds = [...new Set(eligible.map((row) => row.student_id))]
         if (!studentIds.length) return null
         const staffIds = await courseStaff(payload.schoolId, item.course_id)
@@ -188,8 +191,11 @@ export async function deliverHomeworkQuizNotification(payload: HomeworkQuizNotif
       ['eq', 'school_id', payload.schoolId], ['eq', 'event_type', 'quiz_finished'],
       ['eq', 'quiz_id', quizzes.id], ['eq', 'window_key', payload.windowKey],
     ]) as Array<{ student_id: string; item_key: string; occurred_at: string }> || []
-    const activeIds = new Set(await activeCourseStudents(payload.schoolId, quizzes.course_id, groupItems.map((row) => row.student_id)))
-    const eligible = groupItems.filter((row) => activeIds.has(row.student_id)).sort((a, b) => a.occurred_at.localeCompare(b.occurred_at) || a.item_key.localeCompare(b.item_key))
+    const ordered = [...groupItems].sort((a, b) => a.occurred_at.localeCompare(b.occurred_at) || a.item_key.localeCompare(b.item_key))
+    const laterItems = ordered.slice(1)
+    if (!laterItems.length) return null
+    const activeIds = new Set(await activeCourseStudents(payload.schoolId, quizzes.course_id, laterItems.map((row) => row.student_id)))
+    const eligible = laterItems.filter((row) => activeIds.has(row.student_id))
     const studentIds = [...new Set(eligible.map((row) => row.student_id))]
     if (!studentIds.length) return null
     const staffIds = await courseStaff(payload.schoolId, quizzes.course_id)
