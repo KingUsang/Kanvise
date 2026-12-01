@@ -390,7 +390,7 @@ export class SupabaseHomeworkDataSource implements HomeworkDataSource {
 
     const { data: summary } = await this.db
       .from('lesson_summaries')
-      .select('what_went_well, what_to_work_on')
+      .select('went_well, work_on')
       .eq('school_id', actor.schoolId)
       .eq('lesson_id', lessonId)
       .eq('status', 'complete')
@@ -404,11 +404,11 @@ export class SupabaseHomeworkDataSource implements HomeworkDataSource {
       lessonTopic: String(lesson.title ?? lesson.topic ?? ''),
       courseTopics,
       completedSummary:
-        typeof summary?.what_went_well === 'string' &&
-        typeof summary?.what_to_work_on === 'string'
+        typeof summary?.went_well === 'string' &&
+        typeof summary?.work_on === 'string'
           ? {
-              whatWentWell: summary.what_went_well,
-              whatToWorkOn: summary.what_to_work_on,
+              whatWentWell: summary.went_well,
+              whatToWorkOn: summary.work_on,
             }
           : null,
     }
@@ -461,7 +461,24 @@ export class SupabaseHomeworkDataSource implements HomeworkDataSource {
     }
 
     const files: HomeworkSubmissionFileRef[] = []
-    if (Array.isArray(submission.files)) {
+    const { data: subFiles } = await this.db
+      .from('submission_files')
+      .select('file_key, content_type, size_bytes')
+      .eq('school_id', actor.schoolId)
+      .eq('submission_id', submissionId)
+      .order('position', { ascending: true })
+
+    if (Array.isArray(subFiles) && subFiles.length > 0) {
+      for (const f of subFiles) {
+        if (typeof f?.file_key === 'string' && f.file_key.trim()) {
+          files.push({
+            fileKey: f.file_key.trim(),
+            contentType: typeof f.content_type === 'string' ? f.content_type : null,
+            sizeBytes: typeof f.size_bytes === 'number' ? f.size_bytes : null,
+          })
+        }
+      }
+    } else if (Array.isArray(submission.files)) {
       for (const f of submission.files) {
         if (typeof f?.file_key === 'string' && f.file_key.trim()) {
           files.push({
@@ -480,12 +497,31 @@ export class SupabaseHomeworkDataSource implements HomeworkDataSource {
       })
     }
 
+    let linkedTopicTitles: string[] = Array.isArray(homework.linked_topic_titles)
+      ? homework.linked_topic_titles.filter((v: unknown): v is string => typeof v === 'string')
+      : []
+    if (linkedTopicTitles.length === 0 && Array.isArray(homework.topic_ids) && homework.topic_ids.length > 0) {
+      const topicIds = homework.topic_ids.filter((v: unknown): v is string => typeof v === 'string')
+      if (topicIds.length > 0) {
+        const { data: topicRows } = await this.db
+          .from('plan_topics')
+          .select('id, title')
+          .eq('school_id', actor.schoolId)
+          .in('id', topicIds)
+        linkedTopicTitles = (Array.isArray(topicRows) ? topicRows : [])
+          .map((t: any) => (typeof t?.title === 'string' ? t.title.trim() : ''))
+          .filter((title) => title.length > 0)
+      }
+    }
+
     const typedAnswer =
-      typeof submission.typed_answer === 'string'
-        ? submission.typed_answer
-        : typeof submission.text_answer === 'string'
-          ? submission.text_answer
-          : null
+      typeof submission.answer_text === 'string'
+        ? submission.answer_text
+        : typeof submission.typed_answer === 'string'
+          ? submission.typed_answer
+          : typeof submission.text_answer === 'string'
+            ? submission.text_answer
+            : null
 
     return {
       homeworkId: String(homework.id),
@@ -499,9 +535,7 @@ export class SupabaseHomeworkDataSource implements HomeworkDataSource {
           : typeof homework.description === 'string'
             ? homework.description
             : null,
-      linkedTopicTitles: Array.isArray(homework.linked_topic_titles)
-        ? homework.linked_topic_titles.filter((v: unknown): v is string => typeof v === 'string')
-        : [],
+      linkedTopicTitles,
       studentFirstName,
       typedAnswer,
       files,
