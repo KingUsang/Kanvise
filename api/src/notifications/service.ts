@@ -179,7 +179,7 @@ export async function deliverNotification<K extends NotificationEvent>(
           event: request.event,
           relatedEntityId: request.relatedEntityId,
           payload: {
-            title: request.title,
+            title: request.push.title ?? request.title,
             body: request.push.body,
             url: request.push.url,
             tag: `${request.event}:${request.relatedEntityId}`,

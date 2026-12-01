@@ -10,6 +10,7 @@ export const notificationRoutes = {
   learnerStartingCheck: '/dashboard/student/starting-check/:id',
   learnerClasses: '/dashboard/student/classes',
   learnerLessons: '/dashboard/student/lessons',
+  learnerLesson: '/dashboard/student/lessons/:id',
   learnerRecap: '/dashboard/student/classes/:id/recording',
   lessonSummary: '/dashboard/lessons/:id/summary',
   recordings: '/dashboard/recordings',

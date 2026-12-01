@@ -24,7 +24,8 @@ describe('Step 9 summary and recording triggers', () => {
     expect(deliver).toHaveBeenCalledWith(expect.objectContaining({
       event: 'lesson_summary_completed', recipients: { recipientIds: ['student-1'] },
       body: "Michael added a summary of Monday's lesson.",
-      push: { url: '/dashboard/student/classes/lesson-1/recording' },
+      title: "Michael added a summary of Monday's lesson.",
+      push: { title: 'Lesson summary ready', url: '/dashboard/student/lessons/lesson-1' },
     }))
   })
 
@@ -33,6 +34,7 @@ describe('Step 9 summary and recording triggers', () => {
     await notifyLessonSummaryEdited({ id: 'lesson-1', schoolId: 'school-1', studentIds: ['student-1'], tutorName: 'Michael', lessonDay: 'Monday' }, deliver as any)
     await notifyLessonMissed({ id: 'lesson-2', schoolId: 'school-1', studentIds: ['student-1'], tutorName: 'Michael' }, deliver as any)
     expect(deliver.mock.calls[0][0]).toMatchObject({ event: 'lesson_summary_edited', channels: { push: false } })
+    expect(deliver.mock.calls[0][0]).toMatchObject({ push: { url: '/dashboard/student/lessons/lesson-1' } })
     expect(deliver.mock.calls[1][0]).toMatchObject({ event: 'lesson_missed', channels: { push: false } })
   })
 

@@ -71,7 +71,7 @@ export type NotificationRequest<K extends NotificationEvent> = EmailInputFor<K> 
   body: string
   relatedEntityType: string
   relatedEntityId: string
-  push: { body: string; url: string }
+  push: { title?: string; body: string; url: string }
   batchSize?: number
   /** Who the email is from: "Michael Chen via Kanvise". Defaults to the account's name (18 NTF-04). */
   senderName?: string

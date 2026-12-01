@@ -27,9 +27,9 @@ export function notifyLessonSummaryCompleted(input: {
   const body = `${input.tutorName} added a summary of ${input.lessonDay}'s lesson.`
   return deliver({
     schoolId: input.schoolId, event: 'lesson_summary_completed',
-    recipients: { recipientIds: input.studentIds }, title: 'Lesson summary added', body,
+    recipients: { recipientIds: input.studentIds }, title: `${input.tutorName} added a summary of ${input.lessonDay}'s lesson.`, body,
     relatedEntityType: 'lesson_summary', relatedEntityId: input.id,
-    push: { body, url: notificationPath('learnerRecap', input.id) },
+    push: { title: 'Lesson summary ready', body, url: notificationPath('learnerLesson', input.id) },
   })
 }
 
@@ -39,9 +39,9 @@ export function notifyLessonSummaryEdited(input: {
   const body = `${input.tutorName} updated the summary of ${input.lessonDay}'s lesson.`
   return deliver({
     schoolId: input.schoolId, event: 'lesson_summary_edited',
-    recipients: { recipientIds: input.studentIds }, title: 'Lesson summary updated', body,
+    recipients: { recipientIds: input.studentIds }, title: `${input.tutorName} updated the summary of ${input.lessonDay}'s lesson.`, body,
     relatedEntityType: 'lesson_summary', relatedEntityId: input.id,
-    channels: { push: false }, push: { body, url: notificationPath('learnerRecap', input.id) },
+    channels: { push: false }, push: { body, url: notificationPath('learnerLesson', input.id) },
   })
 }
 

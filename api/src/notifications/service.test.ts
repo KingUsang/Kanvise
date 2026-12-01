@@ -149,6 +149,19 @@ describe('deliverNotification', () => {
     }))
   })
 
+  it('uses an event-specific push title when the Bell title differs', async () => {
+    const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: null, firstName: 'Ada' }])
+    const sendPush = vi.fn(async () => ({ sent: 1, alreadySent: 0, skipped: 0, failures: [] }))
+
+    await deliverNotification({ ...request, title: 'Michael added a summary of Monday\'s lesson.', push: { ...request.push, title: 'Lesson summary ready' } }, {
+      repository, sendEmail: vi.fn(), sendPush, logger: quietLogger,
+    })
+
+    expect(sendPush).toHaveBeenCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({ title: 'Lesson summary ready' }),
+    }))
+  })
+
   it('honours explicit channel omissions for Bell/email-only notifications', async () => {
     const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada' }])
     const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
