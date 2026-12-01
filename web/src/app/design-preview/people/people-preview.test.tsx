@@ -11,7 +11,6 @@ afterEach(cleanup)
 /** Every state ID the Students spec defines for this step has a URL that renders (06). */
 const states: Array<[string, RegExp]> = [
   ['stu-01', /Showing 1–5 of 61/],
-  ['stu-01-loading', /Loading students…/],
   ['stu-01-error', /We couldn't load your students\./],
   ['stu-01-no-results', /No students match "kel"\./],
   ['stu-01-invited', /Invited · 3 days ago/],
@@ -72,7 +71,7 @@ describe('design preview: people', () => {
     expect(screen.getAllByText(text).length).toBeGreaterThan(0)
   })
 
-  it.each([['tm-02-loading', 'Loading tutors'], ['tm-04-loading', 'Loading tutor'], ['tm-07-loading', 'Loading team']])('shows skeleton rows for %s', (state, name) => {
+  it.each([['stu-01-loading', 'Loading students'], ['tm-02-loading', 'Loading tutors'], ['tm-04-loading', 'Loading tutor'], ['tm-07-loading', 'Loading team']])('shows skeleton rows for %s', (state, name) => {
     render(<PeoplePreview role="admin" state={state} />)
     expect(screen.getByRole('status', { name })).toBeInTheDocument()
   })

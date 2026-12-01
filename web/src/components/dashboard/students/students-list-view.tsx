@@ -11,6 +11,7 @@ import { ActiveFilterChips, FilterSheet } from '@/components/ui/filter-sheet'
 import { Menu } from '@/components/ui/menu'
 import { PageHeader } from '@/components/ui/page-header'
 import { Pagination, PAGE_SIZE } from '@/components/ui/pagination'
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { TabPanel, UnderlineTabs } from '@/components/ui/tabs'
 import { EmptyState, ErrorState } from '@/components/dashboard/async-states'
 import { fieldControlClassName } from '@/components/ui/field'
@@ -198,10 +199,9 @@ export function StudentsListView({
       />
       <TabPanel idPrefix="students" id={filters.status} active>
         {state.kind === 'loading' ? (
-          <div role="status" aria-busy="true" className="flex items-center justify-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-16 text-dashboard-muted">
-            <span aria-hidden="true" className="size-5 animate-spin rounded-full border-2 border-dashboard-outline border-t-dashboard-primary" />
-            Loading students…
-          </div>
+          <SkeletonGroup label="Loading students" className="space-y-2">
+            {[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full rounded-dashboard-panel" />)}
+          </SkeletonGroup>
         ) : state.kind === 'error' ? (
           <ErrorState message="We couldn't load your students." onRetry={onRetry} />
         ) : state.list.rows.length === 0 ? (
