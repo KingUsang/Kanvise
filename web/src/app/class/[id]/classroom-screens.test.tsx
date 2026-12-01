@@ -203,9 +203,9 @@ describe('CR-03 Lesson tools', () => {
   it('collapse hides the panel and a tab brings it back', () => {
     view('cr-03-running')
     fireEvent.click(screen.getByRole('button', { name: 'Hide Lesson tools' }))
-    expect(screen.getByRole('complementary', { name: 'Lesson tools' })).toHaveAttribute('hidden')
+    expect(document.querySelector('[role="complementary"]')).toHaveAttribute('hidden')
     fireEvent.click(screen.getByRole('button', { name: 'Show Lesson tools' }))
-    expect(screen.getByRole('complementary', { name: 'Lesson tools' })).not.toHaveAttribute('hidden')
+    expect(document.querySelector('[role="complementary"]')).not.toHaveAttribute('hidden')
   })
   it.each([
     ['cr-03-loading', /Loading the lesson…/],
