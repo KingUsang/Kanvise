@@ -167,10 +167,10 @@ describe('student lesson words', () => {
 })
 
 describe('student navigation', () => {
-  it('has Lessons before Courses in the sidebar and the phone bar, and no Homework yet', () => {
+  it('has Home, Lessons, Homework, Courses and Me in the sidebar and the phone bar', () => {
     render(<StudentShellFrame accountName="Chen Maths" personName="Casey" unread={0} pathname="/dashboard/student/lessons/l1"><p>x</p></StudentShellFrame>)
     const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
-    expect(within(bottom).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Lessons', 'Courses', 'Me'])
+    expect(within(bottom).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Lessons', 'Homework', 'Courses', 'Me'])
     expect(within(bottom).getByRole('link', { name: 'Lessons' })).toHaveAttribute('aria-current', 'page')
     expect(within(screen.getByRole('navigation', { name: 'Student navigation' })).getByRole('link', { name: 'Lessons' })).toHaveAttribute('href', '/dashboard/student/lessons')
   })

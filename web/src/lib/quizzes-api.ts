@@ -157,3 +157,125 @@ export function validateQuizQuestions(questions: SaveQuizDraftBody['questions'] 
   }
   return errors
 }
+
+export type StudentQuizListItem = {
+  id: string
+  course_id: string
+  course_name?: string
+  course_colour?: string | null
+  title: string
+  status: QuizStatus
+  due_at: string | null
+  show_answers: boolean
+  attempt: {
+    started_at: string
+    finished_at: string | null
+    score: number | null
+    total: number | null
+    is_late: boolean
+  } | null
+}
+
+export type StudentQuizDetail = {
+  id: string
+  course_id: string
+  title: string
+  status: QuizStatus
+  due_at: string | null
+  question_count: number
+  show_answers: boolean
+  attempt: {
+    id: string
+    started_at: string
+    finished_at: string | null
+    score: number | null
+    total: number | null
+  } | null
+}
+
+export type StudentQuizQuestion = {
+  id: string
+  body: string
+  options: Array<{ id: string; body: string }>
+  saved_option_id: string | null
+}
+
+export type StudentQuizFinishResult = {
+  attempt_id?: string
+  score?: number | null
+  total?: number | null
+  is_late?: boolean
+  questions?: Array<{
+    id: string
+    body: string
+    chosen_option_id: string | null
+    correct_option_id: string | null
+    correct_option_body: string
+    is_correct: boolean
+    explanation: string
+    options: Array<{ id: string; body: string; is_correct?: boolean }>
+  }>
+}
+
+export const studentQuizKeys = {
+  all: ['student', 'quizzes'] as const,
+  list: (accountId: string | null, tab: 'to_take' | 'done' | 'all') => ['student', 'quizzes', accountId, tab] as const,
+  course: (accountId: string | null, courseId: string) => ['student', 'quizzes', accountId, 'course', courseId] as const,
+  detail: (accountId: string | null, id: string) => ['student', 'quizzes', accountId, 'detail', id] as const,
+}
+
+export async function listStudentQuizzes(tab: 'to_take' | 'done' | 'all' = 'to_take'): Promise<StudentQuizListItem[]> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/quizzes?tab=${tab}`)
+  if (!response.ok) throw new Error('Failed to load quizzes')
+  const body = await response.json()
+  return body.data ?? []
+}
+
+export async function listStudentCourseQuizzes(courseId: string): Promise<StudentQuizListItem[]> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/courses/${encodeURIComponent(courseId)}/quizzes`)
+  if (!response.ok) throw new Error('Failed to load course quizzes')
+  const body = await response.json()
+  return body.data ?? []
+}
+
+export async function getStudentQuiz(id: string): Promise<StudentQuizDetail> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/quizzes/${encodeURIComponent(id)}`)
+  if (!response.ok) {
+    if (response.status === 404) throw new Error('NOT_FOUND')
+    throw new Error('Failed to load quiz')
+  }
+  const body = await response.json()
+  return body.data
+}
+
+export async function startStudentQuiz(id: string): Promise<{ attempt_id: string; finished: boolean; questions: StudentQuizQuestion[] }> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/quizzes/${encodeURIComponent(id)}/start`, { method: 'POST' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(body.error ?? body.code ?? 'Could not start quiz')
+  }
+  const body = await response.json()
+  return body.data
+}
+
+export async function saveStudentQuizAnswer(quizId: string, questionId: string, optionId: string): Promise<void> {
+  const response = await authenticatedApiFetch(
+    `${getApiUrl()}/quizzes/${encodeURIComponent(quizId)}/answer/${encodeURIComponent(questionId)}`,
+    {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ option_id: optionId }),
+    },
+  )
+  if (!response.ok) throw new Error('Could not save answer')
+}
+
+export async function finishStudentQuiz(id: string): Promise<StudentQuizFinishResult> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/quizzes/${encodeURIComponent(id)}/finish`, { method: 'POST' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(body.error ?? body.code ?? 'Could not hand in quiz')
+  }
+  const body = await response.json()
+  return body.data
+}
