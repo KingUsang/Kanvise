@@ -9,6 +9,7 @@ import { MockFullyGradedEmail } from './templates/mock-fully-graded'
 import { MockPublishedEmail } from './templates/mock-published'
 import { PaymentConfirmedEmail } from './templates/payment-confirmed'
 import { SubmissionGradedEmail } from './templates/submission-graded'
+import { SummaryToWriteEmail } from './templates/summary-to-write'
 import { TutorInvitationEmail } from './templates/tutor-invitation'
 import { StudentInvitationEmail } from './templates/student-invitation'
 import { WelcomeEmail } from './templates/welcome'
@@ -45,6 +46,7 @@ const linkFields: { [K in EmailEventName]: Array<keyof EmailTemplateInputs[K]> }
   class_cancellation: ['dashboardUrl'],
   assignment_deadline: ['assignmentUrl'],
   submission_graded: ['submissionUrl'],
+  summary_to_write: ['summaryUrl'],
   mock_published: ['mockUrl'],
   mock_fully_graded: ['resultsUrl'],
   starting_check_sent: ['checkUrl'],
@@ -84,6 +86,7 @@ function buildEmail<K extends EmailEventName>(event: K, input: EmailTemplateInpu
     case 'class_cancellation': return <ClassCancellationEmail {...input as EmailTemplateInputs['class_cancellation']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'assignment_deadline': return <AssignmentDeadlineEmail {...input as EmailTemplateInputs['assignment_deadline']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'submission_graded': return <SubmissionGradedEmail {...input as EmailTemplateInputs['submission_graded']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'summary_to_write': return <SummaryToWriteEmail {...input as EmailTemplateInputs['summary_to_write']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'mock_published': return <MockPublishedEmail {...input as EmailTemplateInputs['mock_published']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'mock_fully_graded': return <MockFullyGradedEmail {...input as EmailTemplateInputs['mock_fully_graded']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'starting_check_sent': return <StartingCheckSentEmail {...input as EmailTemplateInputs['starting_check_sent']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />

@@ -27,6 +27,12 @@ describe('notification type contract', () => {
       starting_check_sent: 'starting_check_sent',
       starting_check_reminder: 'starting_check_reminder',
       starting_check_finished: 'starting_check_finished',
+      lesson_summary_completed: null,
+      lesson_summary_edited: null,
+      lesson_missed: null,
+      summary_to_write: 'summary_to_write',
+      recording_ready: null,
+      recording_failed: null,
     })
   })
 })

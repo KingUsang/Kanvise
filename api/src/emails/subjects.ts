@@ -26,6 +26,7 @@ export const emailSubjects = {
     `Assignment due soon: ${subjectValue(input.assignmentTitle)}`,
   submission_graded: (input: EmailTemplateInputs['submission_graded']) =>
     `Your submission has been graded: ${subjectValue(input.assignmentTitle)}`,
+  summary_to_write: () => 'Summary still to write',
   mock_published: (input: EmailTemplateInputs['mock_published']) =>
     `New mock available: ${subjectValue(input.mockTitle)}`,
   mock_fully_graded: (input: EmailTemplateInputs['mock_fully_graded']) =>

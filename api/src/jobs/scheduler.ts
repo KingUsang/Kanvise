@@ -1,5 +1,5 @@
 import cron, { type ScheduledTask } from 'node-cron'
-import { runAssignmentDeadlineJob, runMockPublicationJob, runTimetableMaterializationJob, runTutorLessonStartReminderJob } from './runners'
+import { runAssignmentDeadlineJob, runMockPublicationJob, runSummaryToWriteJob, runTimetableMaterializationJob, runTutorLessonStartReminderJob } from './runners'
 import { runLessonAlertsJob } from './lesson-alerts'
 import { runLessonAutoEnd, runRecordingRetention } from './lesson-auto-end'
 import { runLiveClassRecordingJob } from './live-class-recording'
@@ -34,6 +34,7 @@ export function startScheduledJobs() {
     { expression: '23 3 * * *', guarded: createGuardedJob('unsubscribe_token_purge', () => purgeUnsubscribeTokens()) },
     { expression: '*/15 * * * *', guarded: createGuardedJob('upload_orphan_sweep', () => runUploadOrphanSweep()) },
     { expression: '*/30 * * * *', guarded: createGuardedJob('assignment_deadline', () => runAssignmentDeadlineJob()) },
+    { expression: '*/15 * * * *', guarded: createGuardedJob('summary_to_write', () => runSummaryToWriteJob()) },
     { expression: '17 */6 * * *', guarded: createGuardedJob('timetable_materialization', () => runTimetableMaterializationJob()) },
     { expression: '*/5 * * * *', guarded: createGuardedJob('plugnmeet_room_lifecycle', () => reconcileInactivePlugNmeetClasses()) },
     { expression: '* * * * *', guarded: createGuardedJob('live_class_recording', () => runLiveClassRecordingJob()) },

@@ -16,6 +16,7 @@ export type DueTutorLessonStart = {
   timezone: string | null
 }
 export type DueAssignment = { id: string; schoolId: string; courseId: string; title: string; courseName: string; deadlineAt: string; recipientIds: string[] }
+export type DueSummaryToWrite = { id: string; schoolId: string }
 
 export type JobsRepository = {
   materializeTimetableClasses(horizonDays: number): Promise<number>
@@ -25,6 +26,7 @@ export type JobsRepository = {
   markLiveClassReminderSent(id: string): Promise<void>
   findDueTutorLessonStarts(windowStart: Date, windowEnd: Date, limit: number): Promise<DueTutorLessonStart[]>
   findDueAssignments(windowStart: Date, windowEnd: Date, limit: number): Promise<DueAssignment[]>
+  findDueSummaryToWrite(now: Date, limit: number): Promise<DueSummaryToWrite[]>
 }
 
 export const jobsRepository: JobsRepository = {
@@ -156,6 +158,19 @@ export const jobsRepository: JobsRepository = {
       })
     }
     return results
+  },
+
+  async findDueSummaryToWrite(now, limit) {
+    const cutoff = new Date(now.getTime() - 24 * 60 * 60_000)
+    const { data, error } = await supabase.from('live_classes')
+      .select('id, school_id, ended_at')
+      .in('status', ['completed', 'interrupted'])
+      .not('ended_at', 'is', null)
+      .lte('ended_at', cutoff.toISOString())
+      .order('ended_at', { ascending: true })
+      .limit(limit)
+    if (error) throw error
+    return (data || []).map((row) => ({ id: row.id, schoolId: row.school_id }))
   },
 }
 

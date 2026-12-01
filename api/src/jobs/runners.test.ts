@@ -26,6 +26,7 @@ function dependencies(overrides: Partial<JobsRepository> = {}): JobsDependencies
     async markLiveClassReminderSent() {},
     async findDueTutorLessonStarts() { return [] },
     async findDueAssignments() { return [] },
+    async findDueSummaryToWrite() { return [] },
     ...overrides,
   }
   return {

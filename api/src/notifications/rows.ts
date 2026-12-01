@@ -196,6 +196,7 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
     reason: (input) => `You're getting this because ${clean(input.tutorName)} sent you a starting check reminder on Kanvise.`,
   },
   starting_check_finished: { kind: 'switchable', ntf: 'NTF-411', row: 'starting_check_finished' },
+  summary_to_write: { kind: 'switchable', ntf: 'NTF-304', row: 'summary_to_write' },
   // Onboarding emails to new tutors and admins: no NTF-01 entry.
   founder_letter: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
   meet_kavi: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
@@ -244,4 +245,10 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   starting_check_sent: { push: 'always', email: 'always' },
   starting_check_reminder: { push: 'always', email: 'always' },
   starting_check_finished: { push: 'starting_check_finished', email: 'starting_check_finished' },
+  lesson_summary_completed: { push: 'student_push', email: 'always' },
+  lesson_summary_edited: { push: 'student_push', email: 'always' },
+  lesson_missed: { push: 'student_push', email: 'always' },
+  summary_to_write: { push: 'summary_to_write', email: 'summary_to_write' },
+  recording_ready: { push: 'student_push', email: 'always' },
+  recording_failed: { push: 'recording_failed', email: 'always' },
 }

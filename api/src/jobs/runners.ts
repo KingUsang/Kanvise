@@ -2,6 +2,21 @@ import { supabase } from '../lib/supabase'
 import { lessonWords } from '../lib/join-links'
 import { notifyAssignmentDeadline, notifyClassCancelled, notifyLiveClassReminder, notifyMockPublished, notifyStartingCheckFinished, notifyTutorLessonStartReminder } from '../notifications/triggers'
 import { deliverLessonLifecycleJob, type LessonLifecycleJob } from '../notifications/lesson-lifecycle'
+import {
+  loadLessonSummaryNotification,
+  loadRecordingNotification,
+  loadSummaryToWrite,
+  notifyLessonMissed,
+  notifyLessonSummaryCompleted,
+  notifyLessonSummaryEdited,
+  notifyRecordingFailed,
+  notifyRecordingReadyStudentBatch,
+  notifyRecordingReadyTutor,
+  notifySummaryToWrite,
+  type LessonPayload,
+  type RecordingPayload,
+  type SummaryToWritePayload,
+} from '../notifications/summary-recording'
 import { jobsRepository, type JobsRepository } from './repository'
 import { durableJobStore, type DurableJob, type DurableJobHandlers, type DurableJobStore } from './durable-jobs'
 
@@ -47,6 +62,9 @@ export const CLASS_CANCELLED_NOTIFY_JOB = 'notify_class_cancelled'
 export const LESSON_LIFECYCLE_NOTIFY_JOB = 'notify_lesson_lifecycle'
 export const STARTING_CHECK_FINISHED_NOTIFY_JOB = 'notify_starting_check_finished'
 export const TUTOR_LESSON_START_REMINDER_JOB = 'notify_tutor_lesson_start'
+export const LESSON_SUMMARY_NOTIFY_JOB = 'notify_lesson_summary'
+export const SUMMARY_TO_WRITE_NOTIFY_JOB = 'notify_summary_to_write'
+export const RECORDING_LIFECYCLE_NOTIFY_JOB = 'notify_recording_lifecycle'
 
 export type StartingCheckFinishedPayload = { schoolId: string; checkId: string; studentId: string }
 export type StartingCheckFinishedNotification = Parameters<typeof notifyStartingCheckFinished>[0]
@@ -211,6 +229,28 @@ export async function runAssignmentDeadlineJob(now = new Date(), dependencies = 
   return result
 }
 
+/** NTF-304: select overdue summaries, then let the durable worker re-check the
+ * lesson and summary state before notifying the current Tutor. */
+export async function runSummaryToWriteJob(now = new Date(), dependencies = defaults) {
+  const lessons = await dependencies.repository.findDueSummaryToWrite(now, 50)
+  let failures = 0
+  for (const lesson of lessons) {
+    try {
+      await dependencies.enqueue({
+        jobType: SUMMARY_TO_WRITE_NOTIFY_JOB,
+        dedupeKey: `${SUMMARY_TO_WRITE_NOTIFY_JOB}:${lesson.schoolId}:${lesson.id}`,
+        payload: lesson,
+      })
+    } catch (error) {
+      failures += 1
+      dependencies.logger.error('job.summary_to_write.item_failed', { lessonId: lesson.id, error })
+    }
+  }
+  const result = summary('summary_to_write', lessons.length, failures)
+  dependencies.logger.info('job.summary_to_write.complete', result)
+  return result
+}
+
 export function createGuardedJob(name: string, job: () => Promise<unknown>, logger: Logger = console) {
   let active: Promise<unknown> | null = null
   return {
@@ -275,6 +315,35 @@ export function createNotificationJobHandlers(dependencies = defaults): DurableJ
       if (!input) return
       const delivery = await dependencies.notifyTutorLessonStart(input) as Delivery
       await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'tutor_lesson_start')
+    },
+    [LESSON_SUMMARY_NOTIFY_JOB]: async (job) => {
+      const input = await loadLessonSummaryNotification(job.payload as LessonPayload) as any
+      if (!input) return
+      const delivery = input.kind === 'completed'
+        ? await notifyLessonSummaryCompleted(input)
+        : input.kind === 'edited'
+          ? await notifyLessonSummaryEdited(input)
+          : await notifyLessonMissed(input)
+      await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'lesson_summary')
+    },
+    [SUMMARY_TO_WRITE_NOTIFY_JOB]: async (job) => {
+      const input = await loadSummaryToWrite(job.payload as SummaryToWritePayload) as any
+      if (!input) return
+      const delivery = await notifySummaryToWrite(input)
+      await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'summary_to_write')
+    },
+    [RECORDING_LIFECYCLE_NOTIFY_JOB]: async (job) => {
+      const input = await loadRecordingNotification(job.payload as RecordingPayload) as any
+      if (!input) return
+      const tutorDelivery = input.status === 'ready'
+        ? await notifyRecordingReadyTutor(input)
+        : await notifyRecordingFailed(input)
+      let failures = tutorDelivery.failures.length
+      if (input.status === 'ready' && input.studentIds.length) {
+        const studentDelivery = await notifyRecordingReadyStudentBatch(input)
+        failures += studentDelivery.failures.length
+      }
+      await finishNotification(job, failures, async () => {}, dependencies, 'recording_lifecycle')
     },
   }
 }

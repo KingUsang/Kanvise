@@ -71,6 +71,14 @@ export type SubmissionGradedEmailInput = {
   submissionUrl: string
 }
 
+export type SummaryToWriteEmailInput = {
+  firstName: string
+  lessonTitle: string
+  courseName: string
+  endedAt: string
+  summaryUrl: string
+}
+
 export type MockPublishedEmailInput = {
   firstName: string
   mockTitle: string
@@ -120,6 +128,7 @@ export type EmailTemplateInputs = {
   class_cancellation: ClassCancellationEmailInput
   assignment_deadline: AssignmentDeadlineEmailInput
   submission_graded: SubmissionGradedEmailInput
+  summary_to_write: SummaryToWriteEmailInput
   mock_published: MockPublishedEmailInput
   mock_fully_graded: MockFullyGradedEmailInput
   starting_check_sent: StartingCheckSentEmailInput

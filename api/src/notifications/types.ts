@@ -32,6 +32,15 @@ export const notificationEmailEvents = {
   starting_check_sent: 'starting_check_sent',
   starting_check_reminder: 'starting_check_reminder',
   starting_check_finished: 'starting_check_finished',
+  // Step 9 summary and recording notifications. These are separate ledger
+  // events so an edited summary or recording failure cannot suppress another
+  // channel or lifecycle transition for the same lesson.
+  lesson_summary_completed: null,
+  lesson_summary_edited: null,
+  lesson_missed: null,
+  summary_to_write: 'summary_to_write',
+  recording_ready: null,
+  recording_failed: null,
 } as const
 
 export type NotificationEvent = keyof typeof notificationEmailEvents

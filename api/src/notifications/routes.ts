@@ -11,6 +11,8 @@ export const notificationRoutes = {
   learnerClasses: '/dashboard/student/classes',
   learnerLessons: '/dashboard/student/lessons',
   learnerRecap: '/dashboard/student/classes/:id/recording',
+  lessonSummary: '/dashboard/lessons/:id/summary',
+  recordings: '/dashboard/recordings',
   course: '/dashboard/courses/:id',
   classroom: '/class/:id',
 } as const
