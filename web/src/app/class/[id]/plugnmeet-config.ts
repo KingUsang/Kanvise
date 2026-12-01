@@ -4,11 +4,11 @@
 export const KANVISE_ROOM_COLOURS = {
   indigo: '#312783',
   indigoDeep: '#180d62',
-  dark: '#12102a',
-  darkSurface: '#1b1840',
-  darkRaised: '#26225a',
-  text: '#ece9fb',
-  mutedText: '#c9c5e6',
+  lightBg: '#fbf9f8',
+  lightSurface: '#ffffff',
+  lightRaised: '#f2f0f4',
+  lightText: '#27242d',
+  lightMuted: '#474551',
 } as const
 
 export const ROOM_CSS_PATH = '/plugnmeet-kanvise-dark.css'
@@ -37,6 +37,10 @@ function httpsAsset(origin: string, path: string): string | undefined {
   return /^https:\/\//.test(base) ? `${base}${path}` : undefined
 }
 
+/**
+ * PlugNMeet's `designCustomization` color keys style the Light theme; Dark theme overrides
+ * live in `plugnmeet-kanvise-dark.css` under `html.dark #plugNmeet-app`.
+ */
 export function buildDesignCustomization(origin: string): PlugNmeetBrand {
   const c = KANVISE_ROOM_COLOURS
   const logo = httpsAsset(origin, ROOM_LOGO_PATH)
@@ -45,15 +49,15 @@ export function buildDesignCustomization(origin: string): PlugNmeetBrand {
     primary_color: c.indigo,
     primary_btn_bg_color: c.indigo,
     primary_btn_text_color: '#ffffff',
-    secondary_color: c.mutedText,
-    secondary_btn_bg_color: c.darkRaised,
-    secondary_btn_text_color: c.text,
-    header_bg_color: c.darkSurface,
-    footer_bg_color: c.darkSurface,
-    footer_icon_bg_color: c.darkRaised,
-    footer_icon_color: c.text,
-    side_panel_bg_color: c.darkSurface,
-    background_color: c.dark,
+    secondary_color: c.lightMuted,
+    secondary_btn_bg_color: c.lightRaised,
+    secondary_btn_text_color: c.lightText,
+    header_bg_color: c.lightSurface,
+    footer_bg_color: c.lightSurface,
+    footer_icon_bg_color: c.lightRaised,
+    footer_icon_color: c.indigo,
+    side_panel_bg_color: c.lightBg,
+    background_color: c.lightBg,
     ...(logo ? { custom_logo: logo } : {}),
     ...(css ? { custom_css_url: css } : {}),
   }

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* PDF.js text layer: keeps document text selectable without affecting the
    device-pixel canvas used for the visual page. */
