@@ -63,6 +63,15 @@ export type AssignmentDeadlineEmailInput = {
   assignmentUrl: string
 }
 
+export type HomeworkSetEmailInput = {
+  firstName: string
+  tutorName: string
+  homeworkTitle: string
+  courseName: string
+  deadlineAt: string
+  homeworkUrl: string
+}
+
 export type SubmissionGradedEmailInput = {
   firstName: string
   assignmentTitle: string
@@ -127,6 +136,7 @@ export type EmailTemplateInputs = {
   lesson_lifecycle: LessonLifecycleEmailInput
   class_cancellation: ClassCancellationEmailInput
   assignment_deadline: AssignmentDeadlineEmailInput
+  homework_set: HomeworkSetEmailInput
   submission_graded: SubmissionGradedEmailInput
   summary_to_write: SummaryToWriteEmailInput
   mock_published: MockPublishedEmailInput

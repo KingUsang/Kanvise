@@ -2,6 +2,7 @@ import { render } from '@react-email/render'
 import type { ReactElement } from 'react'
 import { emailSubjects } from './subjects'
 import { AssignmentDeadlineEmail } from './templates/assignment-deadline'
+import { HomeworkSetEmail } from './templates/homework-set'
 import { ClassCancellationEmail } from './templates/class-cancellation'
 import { LiveClassReminderEmail } from './templates/live-class-reminder'
 import { LessonLifecycleEmail } from './templates/lesson-lifecycle'
@@ -45,6 +46,7 @@ const linkFields: { [K in EmailEventName]: Array<keyof EmailTemplateInputs[K]> }
   lesson_lifecycle: ['actionUrl'],
   class_cancellation: ['dashboardUrl'],
   assignment_deadline: ['assignmentUrl'],
+  homework_set: ['homeworkUrl'],
   submission_graded: ['submissionUrl'],
   summary_to_write: ['summaryUrl'],
   mock_published: ['mockUrl'],
@@ -85,6 +87,7 @@ function buildEmail<K extends EmailEventName>(event: K, input: EmailTemplateInpu
     case 'lesson_lifecycle': return <LessonLifecycleEmail {...input as EmailTemplateInputs['lesson_lifecycle']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'class_cancellation': return <ClassCancellationEmail {...input as EmailTemplateInputs['class_cancellation']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'assignment_deadline': return <AssignmentDeadlineEmail {...input as EmailTemplateInputs['assignment_deadline']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'homework_set': return <HomeworkSetEmail {...input as EmailTemplateInputs['homework_set']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'submission_graded': return <SubmissionGradedEmail {...input as EmailTemplateInputs['submission_graded']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'summary_to_write': return <SummaryToWriteEmail {...input as EmailTemplateInputs['summary_to_write']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'mock_published': return <MockPublishedEmail {...input as EmailTemplateInputs['mock_published']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />

@@ -102,12 +102,12 @@ export const notificationRows = {
   homework_emails: {
     title: 'Homework emails', emailLabel: 'homework', audience: 'student', screen: 'internal',
     channels: ['email'], defaults: { push: false, email: true }, scope: 'account',
-    note: 'Homework due tomorrow and homework marked emails. NTF-401 and NTF-405 replace them in step 6.',
+    note: 'Retained for legacy assignment mail; NTF-401 is essential and does not use this switch.',
   },
   quiz_emails: {
     title: 'Quiz emails', emailLabel: 'quiz', audience: 'student', screen: 'internal',
     channels: ['email'], defaults: { push: false, email: true }, scope: 'account',
-    note: 'Mock published and mock results emails. NTF-407 replaces them in step 6.',
+    note: 'Retained for historical Mock mail; canonical Quiz notifications are Bell/Push only.',
   },
   kanvise_tips: {
     title: 'Kanvise tips', emailLabel: 'Kanvise tip', audience: 'staff', screen: 'internal',
@@ -196,6 +196,10 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
     reason: (input) => `You're getting this because ${clean(input.tutorName)} sent you a starting check reminder on Kanvise.`,
   },
   starting_check_finished: { kind: 'switchable', ntf: 'NTF-411', row: 'starting_check_finished' },
+  homework_set: {
+    kind: 'always', ntf: 'NTF-401',
+    reason: (input) => `You're getting this because ${clean(input.tutorName)} set homework for you on Kanvise.`,
+  },
   summary_to_write: { kind: 'switchable', ntf: 'NTF-304', row: 'summary_to_write' },
   // Onboarding emails to new tutors and admins: no NTF-01 entry.
   founder_letter: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
@@ -251,4 +255,12 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   summary_to_write: { push: 'summary_to_write', email: 'summary_to_write' },
   recording_ready: { push: 'student_push', email: 'always' },
   recording_failed: { push: 'recording_failed', email: 'always' },
+  homework_set: { push: 'student_push', email: 'always' },
+  homework_due_changed: { push: 'student_push', email: 'always' },
+  homework_reminded: { push: 'always', email: 'always' },
+  homework_handed_in: { push: 'homework_handed_in', email: 'always' },
+  homework_marked: { push: 'student_push', email: 'always' },
+  homework_redo: { push: 'student_push', email: 'always' },
+  quiz_set: { push: 'student_push', email: 'always' },
+  quiz_finished: { push: 'quiz_finished', email: 'always' },
 }

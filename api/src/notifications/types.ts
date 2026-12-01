@@ -41,6 +41,16 @@ export const notificationEmailEvents = {
   summary_to_write: 'summary_to_write',
   recording_ready: null,
   recording_failed: null,
+  // Step 9 Homework and Quiz events (NTF-401..408). Only Homework set has
+  // an email contract; the remaining events are Bell/Push or staff Page/Push.
+  homework_set: 'homework_set',
+  homework_due_changed: null,
+  homework_reminded: null,
+  homework_handed_in: null,
+  homework_marked: null,
+  homework_redo: null,
+  quiz_set: null,
+  quiz_finished: null,
 } as const
 
 export type NotificationEvent = keyof typeof notificationEmailEvents

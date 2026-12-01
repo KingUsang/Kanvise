@@ -24,6 +24,8 @@ export const emailSubjects = {
     `Lesson cancelled: ${subjectValue(input.classTitle)}`,
   assignment_deadline: (input: EmailTemplateInputs['assignment_deadline']) =>
     `Assignment due soon: ${subjectValue(input.assignmentTitle)}`,
+  homework_set: (input: EmailTemplateInputs['homework_set']) =>
+    `New homework: ${subjectValue(input.homeworkTitle)}, due ${new Intl.DateTimeFormat('en-NG', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(input.deadlineAt))}`,
   submission_graded: (input: EmailTemplateInputs['submission_graded']) =>
     `Your submission has been graded: ${subjectValue(input.assignmentTitle)}`,
   summary_to_write: () => 'Summary still to write',
