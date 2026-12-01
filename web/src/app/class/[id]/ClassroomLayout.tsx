@@ -23,6 +23,12 @@ const ROOM_CONTAINMENT_CSS = `
   min-height: 0 !important;
   max-height: 100% !important;
 }
+html.dark:has([data-classroom-layout]) [data-layout^="sheet-"],
+html.dark:has([data-classroom-layout]) [data-layout^="sheet-"] > header {
+  background-color: #14112e !important;
+  border-color: #3a3580 !important;
+  color: #ece9fb !important;
+}
 `
 
 function useMatches(query: string): boolean {
