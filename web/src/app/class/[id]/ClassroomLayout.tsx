@@ -98,8 +98,10 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
     <ToolsLayoutContext.Provider value={{ mode, collapse: mode === 'docked' ? () => setCollapsed(true) : null }}>
     <div
       data-classroom-layout={mode}
-      style={mode === 'docked' ? { gridTemplateColumns: collapsed ? 'auto minmax(0, 1fr)' : `${TOOLS_PANEL_WIDTH_PX}px minmax(0, 1fr)` } : undefined}
-      className={mode === 'docked' ? 'grid h-[100dvh] w-full overflow-hidden' : 'grid h-[100dvh] w-full grid-rows-[3rem_minmax(0,1fr)] overflow-hidden'}
+      style={mode === 'docked' ? { gridTemplateColumns: collapsed ? '44px minmax(0, 1fr)' : `${TOOLS_PANEL_WIDTH_PX}px minmax(0, 1fr)` } : undefined}
+      className={mode === 'docked'
+        ? 'grid h-[100dvh] w-full overflow-hidden transition-[grid-template-columns] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
+        : 'grid h-[100dvh] w-full grid-rows-[3rem_minmax(0,1fr)] overflow-hidden'}
     >
       <style>{ROOM_CONTAINMENT_CSS}</style>
       {mode === 'docked' ? (
@@ -108,21 +110,22 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
           role="complementary"
           aria-label="Lesson tools"
           hidden={collapsed}
-          className="h-full min-h-0 overflow-y-auto border-r border-[#e5e1dd] bg-[#fbf9f8] p-4 font-sans text-[#27242d] dark:border-[#3a3580] dark:bg-[#14112e] dark:text-[#ece9fb]"
+          className="animate-dashboard-step-back h-full min-h-0 overflow-y-auto border-r border-[#e5e1dd] bg-[#fbf9f8] p-4 font-sans text-[#27242d] dark:border-[#3a3580] dark:bg-[#14112e] dark:text-[#ece9fb]"
         >
           {tools}
         </section>
       ) : (
-        <div key="bar" className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#3a3580] bg-[#1b1840] px-3 font-sans">
+        <div key="bar" className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#e5e1dd] bg-white px-3 font-sans dark:border-[#3a3580] dark:bg-[#1b1840]">
           <div className="inline-flex min-w-0 items-center gap-2">
             <img src="/kanvise_logo_small_blue.png" alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-md bg-white object-contain p-0.5" />
-            <span className="truncate text-sm font-semibold tracking-tight text-white">Kanvise</span>
+            <span className="truncate text-sm font-semibold tracking-tight text-[#180d62] dark:text-white">Kanvise</span>
           </div>
           <button
             type="button"
             onClick={() => onToolsOpenChange(true)}
             aria-haspopup="dialog"
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center gap-2 rounded-lg bg-[#312783] px-3.5 text-sm font-semibold text-white hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0]"
+            aria-expanded={toolsOpen}
+            className="dashboard-press inline-flex min-h-11 min-w-11 shrink-0 items-center gap-2 rounded-lg bg-[#312783] px-3.5 text-sm font-semibold text-white hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#312783] dark:bg-[#5b4fd6] dark:hover:bg-[#6b60e0] dark:focus-visible:outline-[#a9a2f0]"
           >
             <span className="material-symbols-outlined text-lg" aria-hidden="true">tune</span>
             Lesson tools
@@ -132,8 +135,8 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
       {mode === 'docked' && collapsed ? (
         <Tooltip content="Show Lesson tools" side="right" describes={false} className="h-full">
           <button
-            key="tab" type="button" onClick={() => setCollapsed(false)} aria-label="Show Lesson tools"
-            className="flex h-full min-h-11 w-11 shrink-0 flex-col items-center gap-2 border-r border-[#3a3580] bg-[#1b1840] pt-3 text-white hover:bg-[#26225a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#a9a2f0]"
+            key="tab" type="button" onClick={() => setCollapsed(false)} aria-label="Show Lesson tools" aria-expanded={false}
+            className="dashboard-press animate-dashboard-step-back flex h-full min-h-11 w-11 shrink-0 flex-col items-center gap-2 border-r border-[#e5e1dd] bg-[#fbf9f8] pt-3 text-[#180d62] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:border-[#3a3580] dark:bg-[#1b1840] dark:text-white dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]"
           >
             <span className="material-symbols-outlined text-xl" aria-hidden="true">chevron_right</span>
             <span className="rotate-180 text-[11px] font-semibold tracking-wide [writing-mode:vertical-rl]">Tools</span>

@@ -16,7 +16,6 @@ html.dark {
   --kanvise-room-accent: #a9a2f0;
 }
 
-html.dark body,
 html.dark #plugNmeet-app {
   background-color: var(--kanvise-room-bg);
   color: var(--kanvise-room-text);

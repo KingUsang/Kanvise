@@ -37,9 +37,9 @@ function useNow(everyMs = 30_000) {
   return now
 }
 
-const row = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-[#27242d] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:text-[#ece9fb] dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]'
-const iconButton = 'inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#474551] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:text-[#cfcaf8] dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]'
-const smallAction = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-[#d8d3d0] bg-white px-3 text-sm font-semibold text-[#312783] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] disabled:opacity-60 dark:border-[#3a3580] dark:!bg-[#26225a] dark:text-[#ece9fb] dark:hover:!bg-[#312783]'
+const row = 'dashboard-press flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-[#27242d] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:text-[#ece9fb] dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]'
+const iconButton = 'dashboard-press inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#474551] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:text-[#cfcaf8] dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]'
+const smallAction = 'dashboard-press inline-flex min-h-11 items-center justify-center rounded-lg border border-[#d8d3d0] bg-white px-3 text-sm font-semibold text-[#312783] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] disabled:opacity-60 dark:border-[#3a3580] dark:!bg-[#26225a] dark:text-[#ece9fb] dark:hover:!bg-[#312783]'
 
 function Card({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
@@ -52,7 +52,7 @@ function Card({ title, children, id }: { title: string; children: ReactNode; id?
 
 function Panel({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   return (
-    <section aria-label={title} className="pb-8">
+    <section aria-label={title} className="animate-dashboard-step-forward pb-8">
       <div className="flex items-center gap-1">
         <button type="button" onClick={onBack} aria-label="Back to Lesson tools" className={iconButton}><span className="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
         <h2 className="text-base font-semibold text-[#180d62] dark:text-white">{title}</h2>
@@ -70,7 +70,7 @@ function Welcome({ onClose }: { onClose: () => void }) {
     ['assignment', 'Everything comes back to the lesson page'],
   ]
   return (
-    <Dialog labelledBy={titleId} onClose={onClose} className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm outline-none">
+    <Dialog labelledBy={titleId} onClose={onClose} className="animate-dashboard-scrim-in fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" panelClassName="animate-dashboard-dialog-in w-full max-w-sm outline-none">
       <div className="rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl dark:border dark:border-[#3a3580] dark:!bg-[#1b1840] dark:text-[#ece9fb]">
         <h1 id={titleId} className="text-lg font-medium text-[#180d62] dark:text-white">Welcome to your classroom</h1>
         <ul className="mt-4 space-y-3">
@@ -237,7 +237,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
   if (view === 'notes') return <NotesPanel model={model} onBack={goBack} />
 
   return (
-    <div className="space-y-4 pb-8" data-lesson-tools={model.classId}>
+    <div className="animate-dashboard-step-back space-y-4 pb-8" data-lesson-tools={model.classId}>
       {welcome ? <Welcome onClose={() => { store(WELCOME_KEY, '1'); setWelcome(false) }} /> : null}
       {concernOpen ? <ReportConcern toAdmins={Boolean(state?.concern_to_admins)} send={model.concern} onClose={() => setConcernOpen(false)} /> : null}
 
@@ -245,30 +245,30 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         <h2 className="min-w-0 flex-1 text-base font-semibold text-[#180d62] dark:text-white">Lesson tools</h2>
         {collapse ? (
           <Tooltip content="Hide Lesson tools" side="bottom" describes={false}>
-            <button type="button" onClick={collapse} aria-label="Hide Lesson tools" className={iconButton}>
+            <button type="button" onClick={collapse} aria-label="Hide Lesson tools" aria-expanded={true} className={iconButton}>
               <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
             </button>
           </Tooltip>
         ) : null}
       </header>
 
-      {!model.online ? <p role="status" className="rounded-lg bg-[#fff4e5] px-3 py-2 text-sm text-[#7a4a00]">You&apos;re offline. What you see here may be out of date.</p> : null}
-      {model.refreshFailed && model.online ? <p role="status" className="rounded-lg bg-[#fff4e5] px-3 py-2 text-sm text-[#7a4a00]">We couldn&apos;t refresh. <button type="button" onClick={model.reload} className="min-h-11 font-semibold underline">Try again</button></p> : null}
+      {!model.online ? <p role="status" className="rounded-lg bg-[#fff4e5] px-3 py-2 text-sm text-[#7a4a00] dark:bg-[#33240d] dark:text-[#ffd28a]">You&apos;re offline. What you see here may be out of date.</p> : null}
+      {model.refreshFailed && model.online ? <p role="status" className="rounded-lg bg-[#fff4e5] px-3 py-2 text-sm text-[#7a4a00] dark:bg-[#33240d] dark:text-[#ffd28a]">We couldn&apos;t refresh. <button type="button" onClick={model.reload} className="min-h-11 font-semibold underline">Try again</button></p> : null}
 
       {admins.length > 0 ? (
-        <p className="text-sm text-[#474551]" role="status">
+        <p className="text-sm text-[#474551] dark:text-[#cfcaf8]" role="status">
           {admins.map((item) => (item.role === 'admin_watch' ? `${item.name ?? 'An admin'} is watching.` : `${item.name ?? 'An admin'} (admin) is leading.`)).join(' ')}
         </p>
       ) : null}
       {readOnly ? (
-        <div className="rounded-lg bg-[#f3f1ff] p-3 text-sm text-[#27242d]">
+        <div className="rounded-lg bg-[#f3f1ff] p-3 text-sm text-[#27242d] dark:bg-[#26225a] dark:text-[#ece9fb]">
           <p>You&apos;re watching. You can see the plan, the notes and who is here.</p>
           <button type="button" onClick={() => void model.leadTheRoom()} disabled={action.busy === 'lead'} className={`${lightPrimary} mt-2`}>{action.busy === 'lead' ? 'Joining…' : 'Lead the room'}</button>
         </div>
       ) : null}
 
       <Card title="Lesson">
-        {lesson.status === 'loading' && !data ? <p role="status" className="text-sm text-[#66616c]">Loading the lesson…</p> : null}
+        {lesson.status === 'loading' && !data ? <p role="status" className="text-sm text-[#66616c] dark:text-[#b9b3f0]">Loading the lesson…</p> : null}
         {lesson.status === 'error' && !data ? <ErrorLine text={lesson.error} onRetry={model.reload} /> : null}
         {!running && state ? (
           <div>
@@ -284,18 +284,18 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         ) : null}
         {running ? (
           <div>
-            <p className="flex items-center gap-2 text-sm font-semibold text-[#27242d] dark:text-white"><span className="h-2.5 w-2.5 rounded-full bg-[#1e9e5a]" aria-hidden="true" />Running · {minutes} min</p>
+            <p className="flex items-center gap-2 text-sm font-semibold text-[#27242d] dark:text-white"><span className="animate-dashboard-live-pulse h-2.5 w-2.5 rounded-full bg-[#1e9e5a]" aria-hidden="true" />Running · {minutes} min</p>
             {data ? <p className="mt-1 text-sm text-[#474551] dark:text-[#cfcaf8]">{data.title}, {clock(data.scheduled_at, tz)}</p> : null}
-            {recording?.decision === 'recorded' ? <p className="mt-2 flex items-center gap-2 text-sm text-[#474551] dark:text-[#cfcaf8]"><span className="h-2.5 w-2.5 rounded-full bg-[#d93025]" aria-hidden="true" />Recording</p> : null}
+            {recording?.decision === 'recorded' ? <p className="mt-2 flex items-center gap-2 text-sm text-[#474551] dark:text-[#cfcaf8]"><span className="animate-dashboard-live-pulse h-2.5 w-2.5 rounded-full bg-[#d93025]" aria-hidden="true" />Recording</p> : null}
             {missing.length > 0 ? <p className="mt-2 text-sm text-[#474551] dark:text-[#cfcaf8]">Not recording: {nameList(missing)} {missing.length === 1 ? "hasn't" : "haven't"} consented.</p> : null}
           </div>
         ) : null}
         {action.error ? <p role="alert" className="mt-2 text-sm text-[#ba1a1a] dark:text-[#ff8a8a]">{action.error}</p> : null}
 
         <div className="mt-3 space-y-1">
-          <button type="button" className={row} onClick={() => open('plan')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">menu_book</span><span className="flex-1">Lesson plan</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
-          <button type="button" className={row} onClick={() => open('last')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">history</span><span className="flex-1">Last lesson</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
-          <button type="button" className={row} onClick={() => open('notes')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">edit_note</span><span className="flex-1">Notes</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('plan')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">menu_book</span><span className="flex-1">Lesson plan</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('last')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">history</span><span className="flex-1">Last lesson</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('notes')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">edit_note</span><span className="flex-1">Notes</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
         </div>
 
         {!readOnly && running ? (
@@ -358,9 +358,9 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
                   </div>
                 ) : null}
                 {link?.other_device_opened_at && !readOnly ? (
-                  <p className="mt-2 text-sm leading-6 text-[#7a4a00]">
+                  <p className="mt-2 text-sm leading-6 text-[#7a4a00] dark:text-[#ffd28a]">
                     {student.first_name}&apos;s link was just opened on another device.{' '}
-                    <button type="button" onClick={() => void model.newLink(student.id)} disabled={action.busy === `link:${student.id}`} className="inline-flex min-h-11 items-center font-semibold text-[#312783] underline">Get a new link</button>
+                    <button type="button" onClick={() => void model.newLink(student.id)} disabled={action.busy === `link:${student.id}`} className="inline-flex min-h-11 items-center font-semibold text-[#312783] underline dark:text-[#a9a2f0]">Get a new link</button>
                   </p>
                 ) : null}
               </li>
