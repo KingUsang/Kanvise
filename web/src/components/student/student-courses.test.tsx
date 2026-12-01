@@ -97,12 +97,12 @@ describe('StudentCourseView (SA-08)', () => {
     <StudentCourseView state={{ kind: 'ready', data: STUDENT_COURSE_PAGE }} onOpenFile={noop} onRetry={noop} {...props} />,
   )
 
-  it('has the header, tutors, a Courses link back and only the Plan and Resources tabs', () => {
+  it('has the header, tutors, a Courses link back and the Plan, Quizzes and Resources tabs', () => {
     view()
     expect(screen.getByRole('heading', { level: 1, name: 'Algebra 1 Small Group' })).toBeInTheDocument()
     expect(screen.getByText('Michael Chen')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Courses/ })).toHaveAttribute('href', '/dashboard/student/courses')
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Plan', 'Resources'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Plan', 'Quizzes', 'Resources'])
   })
 
   it('shows the progress line and Taught, Knows it and Next with words, and nothing for not yet', () => {
@@ -171,8 +171,8 @@ describe('StudentCourseView (SA-08)', () => {
     }
   })
 
-  it('never offers lessons, quizzes, homework, joining or Kavi', () => {
+  it('never offers lessons, homework, joining or Kavi inside the course tabs', () => {
     view()
-    expect(screen.queryByText(/lesson|quiz|homework|join|kavi/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/lesson|homework|join|kavi/i)).not.toBeInTheDocument()
   })
 })
