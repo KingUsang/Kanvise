@@ -43,6 +43,10 @@ type Acting =
   | { kind: 'reschedule'; id: string; initial?: { start: string; end: string } }
   | { kind: 'cancel'; id: string }
 
+function subscribeHydrated() {
+  return () => undefined
+}
+
 /**
  * The Calendar page (CAL-01). The view, date, filters and time zone stay in
  * the URL (?view=week&day=2026-11-27&course=...), so Back and shared links
@@ -56,6 +60,7 @@ export function CalendarClient() {
   const accountId = useActiveAccountId()
   const session = useDashboardSession()
   const online = useOnline()
+  const hydrated = useSyncExternalStore(subscribeHydrated, () => true, () => false)
   const tier = useSyncExternalStore(subscribeTier, currentTier, () => 'desktop' as Tier)
   const search = searchParams.toString()
   const userId = session.data?.user?.id ?? ''
@@ -179,6 +184,8 @@ export function CalendarClient() {
     }
     refresh()
   }
+
+  if (!hydrated) return <CalendarSkeleton />
 
   return (
     <>

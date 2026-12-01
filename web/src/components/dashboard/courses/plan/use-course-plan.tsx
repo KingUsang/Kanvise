@@ -226,7 +226,7 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
     />
   ) : null
 
-  const build: ReactNode = course && !hasPlan && course.status === 'active' && course.permissions.can_edit
+  const build: ReactNode = course && !hasPlan && !course.is_trial && course.status === 'active' && course.permissions.can_edit
     ? <BuildPlanCard starting={starting} onStartBlank={() => void startBlank()} onCopy={() => setCopying(true)} draft={course.plan_status === 'draft'} />
     : null
   const summary: ReactNode = course && hasPlan ? <PlanSummaryCard course={course} pendingChanges={pending} onReview={() => setReviewing(true)} /> : null
