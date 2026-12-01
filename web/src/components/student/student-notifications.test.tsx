@@ -19,7 +19,7 @@ const items = [
 ]
 
 describe('StudentNotificationsView (SA-09)', () => {
-  it('lists the events newest first with when they happened and no links', () => {
+  it('lists the events newest first with when they happened and links known events', () => {
     render(<StudentNotificationsView items={items} now={now} />)
     expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
     const rows = screen.getAllByRole('listitem')
@@ -27,7 +27,9 @@ describe('StudentNotificationsView (SA-09)', () => {
     expect(rows[0]).toHaveAttribute('data-unread', 'true')
     expect(rows[1]).toHaveTextContent('Yesterday')
     expect(rows[1]).not.toHaveAttribute('data-unread')
-    expect(screen.queryAllByRole('link')).toHaveLength(0)
+    expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: 'Open' })[0]).toHaveAttribute('href', '/class/class%2F1')
+    expect(screen.getAllByRole('link', { name: 'Open' })[1]).toHaveAttribute('href', '/dashboard/student/mocks/b')
   })
 
   it('has an empty state, a loading state and a failed state with Try again', () => {
