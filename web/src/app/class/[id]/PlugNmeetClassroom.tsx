@@ -61,7 +61,6 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
   const [issue, setIssue] = useState<string | null>(null)
   const [mounting, setMounting] = useState(true)
   const [confirmLeave, setConfirmLeave] = useState(false)
-  const [copied, setCopied] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
   const [concernOpen, setConcernOpen] = useState(false)
   const toolsOpenRef = useRef(false)
@@ -78,9 +77,9 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
     const marker = { kanviseClass: classId }
     window.history.pushState(marker, '', window.location.href)
     const onPopState = () => {
-      // The tools sheet owns its own Back entry. Its pop, or the pop it makes
-      // when closed another way, must not open the Leave class question.
-      if (toolsOpenRef.current || Date.now() - toolsClosedAt.current < 1100) return
+      // The tools sheet and other open dialogs own their own Back/close flow and
+      // must not open the Leave class question.
+      if (toolsOpenRef.current || Date.now() - toolsClosedAt.current < 1100 || document.querySelector('[role="dialog"]')) return
       window.history.pushState(marker, '', window.location.href)
       setConfirmLeave(true)
     }
@@ -182,26 +181,20 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
       {/* PlugNmeet's own CSS establishes the document and mount height, including
           its mobile safe-area behaviour. Do not wrap this in a Kanvise viewport. */}
       <div ref={rootRef} id="plugNmeet-app" data-kanvise-class-id={classId} aria-label={`${classTitle} classroom`} />
-      {isHost && shareUrl && !mounting && !issue ? <button
-        type="button"
-        onClick={() => void navigator.clipboard.writeText(shareUrl).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1800) })}
-        className="fixed right-3 top-3 z-[60] inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/70 bg-white/95 px-3 text-sm font-semibold text-[#312783] shadow-lg backdrop-blur"
-        aria-label="Copy class link"
-      ><span className="material-symbols-outlined text-lg" aria-hidden="true">link</span>{copied ? 'Copied' : 'Copy class link'}</button> : null}
       {mounting && !issue ? (
-        <main className="fixed inset-0 z-20 flex min-h-full items-center justify-center bg-[#fbf9f8] px-6 font-sans" aria-live="polite">
+        <main className="absolute inset-0 z-20 flex min-h-full items-center justify-center bg-[#fbf9f8] px-6 font-sans dark:bg-[#14112e]" aria-live="polite">
           <section className="w-full max-w-sm text-center">
-            <img src="/kanvise_logo_small_blue.png" alt="Kanvise" width="48" height="48" className="mx-auto h-12 w-12 object-contain" />
-            <h1 className="mt-6 text-xl font-semibold text-[#180d62]">{classTitle}</h1>
-            <div className="mt-8 flex items-center justify-center gap-3 text-sm font-medium text-[#474551]">
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#d9d5e8] border-t-[#312783]" aria-hidden="true" />
+            <img src="/kanvise_logo_small_blue.png" alt="Kanvise" width="48" height="48" className="mx-auto h-12 w-12 rounded-md object-contain dark:bg-white dark:p-0.5" />
+            <h1 className="mt-6 text-xl font-semibold text-[#180d62] dark:text-white">{classTitle}</h1>
+            <div className="mt-8 flex items-center justify-center gap-3 text-sm font-medium text-[#474551] dark:text-[#cfcaf8]">
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#d9d5e8] border-t-[#312783] dark:border-white/25 dark:border-t-white" aria-hidden="true" />
               <span>Connecting to class</span>
             </div>
           </section>
         </main>
       ) : null}
-      {issue ? <section className="fixed inset-x-4 top-24 z-20 mx-auto max-w-md rounded-xl bg-white p-6 text-center text-[#180d62] shadow-xl"><h1 className="text-lg font-bold">Couldn&apos;t load the classroom</h1><p className="mt-2 text-sm text-slate-600">{issue}</p><Link href={isHost ? '/dashboard' : '/dashboard/student/classes'} className="mt-5 inline-flex rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-semibold text-white">Back to classes</Link></section> : null}
-      {confirmLeave ? <Dialog labelledBy="leave-class-title" onClose={() => setConfirmLeave(false)} className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-5" panelClassName="w-full max-w-sm outline-none"><div className="w-full rounded-2xl bg-white p-6 shadow-2xl"><h1 id="leave-class-title" className="text-lg font-bold text-[#180d62]">Leave lesson?</h1><p className="mt-2 text-sm text-slate-600">You will leave the classroom. You can come back while the lesson is running.</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setConfirmLeave(false)} className="min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-slate-700">Stay</button><button type="button" onClick={leaveClass} className="min-h-11 rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-semibold text-white">Leave lesson</button></div></div></Dialog> : null}
+      {issue ? <section className="absolute inset-x-4 top-24 z-20 mx-auto max-w-md rounded-xl bg-white p-6 text-center text-[#180d62] shadow-xl dark:border dark:border-[#3a3580] dark:bg-[#1b1840] dark:text-[#ece9fb]"><h1 className="text-lg font-bold">Couldn&apos;t load the classroom</h1><p className="mt-2 text-sm text-slate-600 dark:text-[#cfcaf8]">{issue}</p><Link href={isHost ? '/dashboard' : '/dashboard/student/classes'} className="mt-5 inline-flex rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-semibold text-white">Back to classes</Link></section> : null}
+      {confirmLeave ? <Dialog labelledBy="leave-class-title" onClose={() => setConfirmLeave(false)} className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-5" panelClassName="w-full max-w-sm outline-none"><div className="w-full rounded-2xl bg-white p-6 shadow-2xl dark:border dark:border-[#3a3580] dark:bg-[#1b1840] dark:text-[#ece9fb]"><h1 id="leave-class-title" className="text-lg font-bold text-[#180d62] dark:text-white">Leave lesson?</h1><p className="mt-2 text-sm text-slate-600 dark:text-[#cfcaf8]">You will leave the classroom. You can come back while the lesson is running.</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setConfirmLeave(false)} className="min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 dark:text-[#cfcaf8]">Stay</button><button type="button" onClick={leaveClass} className="min-h-11 rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-semibold text-white">Leave lesson</button></div></div></Dialog> : null}
     </ClassroomLayout>
   )
 }
