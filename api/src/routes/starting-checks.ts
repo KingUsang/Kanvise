@@ -53,7 +53,7 @@ const accept = z.object({ student_id: uuid, attempt_id: uuid, topic_ids: z.array
 
 type AccountUser = TenantUser & { school_id: string }
 type IssuedStudent = {
-  student: { id: string; first_name?: string | null; last_name?: string | null; email?: string | null }
+  student: { id: string; first_name?: string | null; last_name?: string | null; email?: string | null; phone?: string | null }
   generated: { raw: string; hash: string }
   student_id: string
   token_hash: string
@@ -91,6 +91,16 @@ function displayName(profile: { first_name?: string | null; last_name?: string |
 function token() {
   const raw = randomBytes(32).toString('base64url')
   return { raw, hash: createHash('sha256').update(raw).digest('hex') }
+}
+
+export function startingCheckMessage(firstName: string, link: string) {
+  return `Hi ${firstName}, here's your starting check: ${link}`
+}
+
+export function startingCheckWhatsAppUrl(phone: string | null | undefined, message: string) {
+  const digits = (phone || '').replace(/[^\d]/g, '')
+  if (digits.length < 7 || digits.length > 15) return null
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
 }
 
 function checkQuestionsComplete(topicIds: string[], questions: Array<z.infer<typeof question>>) {
@@ -243,7 +253,7 @@ startingChecksRouter.post('/:id/send', requireMembershipRole('admin', 'tutor'), 
   const recipients = await db.from('starting_check_recipients').select('student_id').eq('school_id', user.school_id).eq('check_id', check.id)
   if (recipients.error) return c.json({ error: 'Could not load starting check students', code: 'DATABASE_ERROR' }, 503)
   if (!recipients.data?.length) return c.json({ error: 'Select at least one Student', code: 'NO_STUDENTS' }, 400)
-  const students = await db.from('user_profiles').select('id, first_name, last_name, email').eq('school_id', user.school_id).in('id', recipients.data.map((row: any) => row.student_id))
+  const students = await db.from('user_profiles').select('id, first_name, last_name, email, phone').eq('school_id', user.school_id).in('id', recipients.data.map((row: any) => row.student_id))
   if (students.error) return c.json({ error: 'Could not load starting check students', code: 'DATABASE_ERROR' }, 503)
   const issued: IssuedStudent[] = (students.data || []).map((student: IssuedStudent['student']) => {
     const generated = token()
@@ -272,15 +282,22 @@ startingChecksRouter.post('/:id/send', requireMembershipRole('admin', 'tutor'), 
   }
   return c.json({ data: {
     check_id: check.id,
-    students: issued.map((item: IssuedStudent) => ({
-      id: item.student.id,
-      name: [item.student.first_name, item.student.last_name].filter(Boolean).join(' ') || 'Student',
-      delivery: item.student.email ? 'deferred_to_notification_step' : 'copy_link',
-      link: item.student.email ? null : `${frontendUrl()}/starting-check/${item.generated.raw}`,
-      attempt_id: byStudent.get(item.student.id)?.attempt_id ?? null,
-      expires_at: item.student.email ? null : expiresAt,
-    })),
-  }, message: 'Starting check prepared. Students with no email have a personal link to copy.' })
+    students: issued.map((item: IssuedStudent) => {
+      const name = [item.student.first_name, item.student.last_name].filter(Boolean).join(' ') || 'Student'
+      const link = item.student.email ? null : `${frontendUrl()}/starting-check/${item.generated.raw}`
+      const message = link ? startingCheckMessage(item.student.first_name || 'there', link) : null
+      return {
+        id: item.student.id,
+        name,
+        delivery: item.student.email ? 'deferred_to_notification_step' : 'copy_link',
+        link,
+        message,
+        whatsapp_url: message ? startingCheckWhatsAppUrl(item.student.phone, message) : null,
+        attempt_id: byStudent.get(item.student.id)?.attempt_id ?? null,
+        expires_at: item.student.email ? null : expiresAt,
+      }
+    }),
+  }, message: 'Starting check prepared. Students with no email have a personal message to copy or send on WhatsApp.' })
 })
 
 startingChecksRouter.post('/:id/remind/:studentId', requireMembershipRole('admin', 'tutor'), async c => {

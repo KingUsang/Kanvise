@@ -25,7 +25,7 @@ export type StudentLinkState = { first_name: string | null; tutor_first_name: st
   | { role: string; state: 'sign_in' }
 )
 
-export type LinkItem = { student_id: string; name: string; url: string; whatsapp_url: string | null; email_url: string | null; other_device_opened_at: string | null; shared_at?: string | null }
+export type LinkItem = { student_id: string; name: string; url: string; message?: string; whatsapp_url: string | null; email_url: string | null; other_device_opened_at: string | null; shared_at?: string | null }
 
 export type AttendanceRow = {
   person_id: string | null

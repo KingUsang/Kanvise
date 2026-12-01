@@ -60,7 +60,7 @@ export async function saveStartingCheck(id: string, input: Omit<StartingCheckDra
 }
 
 export async function sendStartingCheck(id: string) {
-  return (await apiRequest<{ data: { check_id: string; students: Array<{ id: string; name: string; delivery: string; link: string | null }> } }>(`${base()}/${encodeURIComponent(id)}/send`, "We couldn't send the starting check.", request('POST'))).data
+  return (await apiRequest<{ data: { check_id: string; students: Array<{ id: string; name: string; delivery: string; link: string | null; message: string | null; whatsapp_url: string | null }> } }>(`${base()}/${encodeURIComponent(id)}/send`, "We couldn't send the starting check.", request('POST'))).data
 }
 
 export async function remindStartingCheck(id: string, studentId: string) {

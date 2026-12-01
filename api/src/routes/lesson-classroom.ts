@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireMembershipRole } from '../middleware/auth'
 import { UUID_PATTERN } from '../lib/product-courses'
 import { claimConnection, ensureLessonLink, lessonLinkState, releaseConnection, replaceLessonLink, touchConnection, type LinkRole } from '../lib/lesson-links'
-import { whatsAppUrl, lessonWords } from '../lib/join-links'
+import { lessonShareMessage, whatsAppUrl, lessonWords } from '../lib/join-links'
 import {
   adminModeFor,
   adminsInRoom,
@@ -148,12 +148,13 @@ lessonClassroomRouter.get('/:id/links', staff, async (c) => {
     const { data: people, error } = await db.from('user_profiles').select('id, first_name, last_name, email, phone').in('id', studentIds.length ? studentIds : ['00000000-0000-0000-0000-000000000000'])
     if (error) throw error
     const words = lessonWords(lesson.scheduled_at, lesson.timezone || 'UTC')
-    const items: Array<{ student_id: string; name: string; url: string; whatsapp_url: string | null; email_url: string | null }> = []
+    const items: Array<{ student_id: string; name: string; url: string; message: string; whatsapp_url: string | null; email_url: string | null }> = []
     for (const person of (people || []) as Array<{ id: string; first_name: string | null; last_name: string | null; email: string | null; phone: string | null }>) {
       const link = await ensureLessonLink({ schoolId: lesson.school_id, actorId: userOf(c).id, lessonId: lesson.id, personId: person.id, role: 'student' })
       const firstName = person.first_name || 'there'
+      const message = lessonShareMessage({ firstName, weekday: words.weekday, time: words.time, link: link.url })
       items.push({
-        student_id: person.id, name: `${person.first_name || ''} ${person.last_name || ''}`.trim(), url: link.url,
+        student_id: person.id, name: `${person.first_name || ''} ${person.last_name || ''}`.trim(), url: link.url, message,
         whatsapp_url: whatsAppUrl({ phone: person.phone, firstName, weekday: words.weekday, time: words.time, link: link.url }),
         email_url: person.email
           ? `mailto:${person.email}?subject=${encodeURIComponent(`Your lesson on ${words.weekday} at ${words.time}`)}&body=${encodeURIComponent(`Hi ${firstName}, here's your link for ${words.weekday}'s lesson at ${words.time}: ${link.url}`)}`

@@ -37,7 +37,7 @@ vi.mock('../middleware/account-projection', () => ({
 vi.mock('../lib/course-management-access', () => ({ tutorCanManageCourse: async () => ({ allowed: true }) }))
 vi.mock('../lib/student-course-access', () => ({ studentHasCourseAccess: async () => true }))
 
-import { publicStartingChecksRouter, startingChecksRouter } from './starting-checks'
+import { publicStartingChecksRouter, startingCheckMessage, startingCheckWhatsAppUrl, startingChecksRouter } from './starting-checks'
 
 function seed(over: Record<string, any[]> = {}) {
   return createMemoryDb({
@@ -131,5 +131,15 @@ describe('public Starting Check boundary', () => {
     expect(res.status).toBe(200)
     expect(res.body.data).toHaveLength(1)
     expect(res.body.data[0].id).toBe(CHECK)
+  })
+})
+
+describe('Starting Check no-email fallback', () => {
+  it('builds a user-triggered WhatsApp message and rejects unusable phone values', () => {
+    const message = startingCheckMessage('Casey', 'https://app.example/starting-check/token')
+    expect(message).toBe('Hi Casey, here\'s your starting check: https://app.example/starting-check/token')
+    expect(startingCheckWhatsAppUrl('+234 801 234 5678', message)).toBe(`https://wa.me/2348012345678?text=${encodeURIComponent(message)}`)
+    expect(startingCheckWhatsAppUrl(null, message)).toBeNull()
+    expect(startingCheckWhatsAppUrl('123', message)).toBeNull()
   })
 })

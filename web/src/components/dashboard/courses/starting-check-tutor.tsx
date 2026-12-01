@@ -143,7 +143,7 @@ export function StartingCheckFlow({
   const [topicIds, setTopicIds] = useState<string[]>([])
   const [questions, setQuestions] = useState<DraftQuestion[]>([])
   const [checkId, setCheckId] = useState<string | null>(initialCheckId)
-  const [sentLinks, setSentLinks] = useState<Array<{ id: string; name: string; link: string | null }>>([])
+  const [sentLinks, setSentLinks] = useState<Array<{ id: string; name: string; link: string | null; message: string | null; whatsapp_url: string | null }>>([])
   const [selectedQuestion, setSelectedQuestion] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -291,7 +291,7 @@ export function StartingCheckFlow({
       if (kaviDraftId) {
         void updateKaviDraftStatus(kaviDraftId, editedAfterKavi ? 'partly_used' : 'used').catch(() => undefined)
       }
-      setSentLinks(delivery.students.map((student) => ({ id: student.id, name: student.name, link: student.link })))
+      setSentLinks(delivery.students.map((student) => ({ id: student.id, name: student.name, link: student.link, message: student.message, whatsapp_url: student.whatsapp_url })))
       setStep('results')
       toast.success('Starting check sent.')
       void queryClient.invalidateQueries({ queryKey: ['course-starting-checks', courseId] })
@@ -546,7 +546,6 @@ function ResultsStep({
       setAcceptingAttemptId(null)
     }
   }
-
   const handleRemind = async (studentId: string) => {
     setRemindingStudentId(studentId)
     setReminderError(null)
@@ -565,7 +564,7 @@ function ResultsStep({
     <div className="space-y-5">
       {links.length > 0 ? (
         <div role="status" aria-live="polite" className="rounded-dashboard-panel bg-dashboard-surface-subtle p-4 text-dashboard-small">
-          The check is ready. Students with no email have a personal link to copy.
+          The check is ready. Students with no email have a personal message to copy or send on WhatsApp.
         </div>
       ) : null}
       {links.length ? (
@@ -576,18 +575,21 @@ function ResultsStep({
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-dashboard-panel border border-dashboard-outline p-3">
                 <span className="font-semibold">{item.name}</span>
                 {link ? (
-                  <button
-                    type="button"
-                    className="min-h-11 rounded-dashboard-control px-3 text-dashboard-primary underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
-                    onClick={() =>
-                      void navigator.clipboard
-                        ?.writeText(link)
-                        .then(() => toast.success('Link copied.'))
-                        .catch(() => toast.info("We couldn't copy the link. Try again."))
-                    }
-                  >
-                    Copy link
-                  </button>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="min-h-11 rounded-dashboard-control px-3 text-dashboard-primary underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+                      onClick={() =>
+                        void navigator.clipboard
+                          ?.writeText(item.message || link)
+                          .then(() => toast.success(item.message ? 'Message copied.' : 'Link copied.'))
+                          .catch(() => toast.info("We couldn't copy the message. Try again."))
+                      }
+                    >
+                      {item.message ? 'Copy message' : 'Copy link'}
+                    </button>
+                    {item.whatsapp_url ? <a href={item.whatsapp_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-dashboard-control px-3 text-dashboard-primary underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">WhatsApp</a> : null}
+                  </span>
                 ) : resultByStudent.get(item.id)?.finished_at ? (
                   <span className="text-dashboard-small text-dashboard-muted">Finished</span>
                 ) : (
