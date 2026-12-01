@@ -177,7 +177,63 @@ AFTER INSERT ON public.tutor_course_assignments
 REFERENCING NEW TABLE AS new_rows
 FOR EACH STATEMENT EXECUTE FUNCTION public.queue_course_assignment_notification();
 
+-- NTF-111 is a separate transition from NTF-110. When a statement creates the
+-- first non-self Tutor assignment for a course, notify that course's Students;
+-- adding another Tutor beside an existing one must not create a duplicate
+-- Student alert. The transition table lets this remain correct for bulk
+-- inserts, while the assignment id makes retries idempotent through the
+-- durable_jobs dedupe constraint.
+CREATE OR REPLACE FUNCTION public.queue_course_tutor_changed_notification()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_group record;
+  v_key text;
+BEGIN
+  FOR v_group IN
+    SELECT DISTINCT ON (inserted.school_id, inserted.course_id)
+      inserted.school_id, inserted.course_id, inserted.tutor_id, inserted.id AS assignment_id
+    FROM new_tutor_rows AS inserted
+    WHERE inserted.tutor_id IS DISTINCT FROM inserted.assigned_by
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.tutor_course_assignments AS prior
+        WHERE prior.school_id = inserted.school_id
+          AND prior.course_id = inserted.course_id
+          AND NOT EXISTS (
+            SELECT 1
+            FROM new_tutor_rows AS current_insert
+            WHERE current_insert.id = prior.id
+          )
+      )
+    ORDER BY inserted.school_id, inserted.course_id, inserted.id
+  LOOP
+    v_key := 'course_tutor_changed:' || v_group.school_id::text || ':' ||
+      v_group.course_id::text || ':' || v_group.assignment_id::text;
+    PERFORM public.enqueue_step9_notification(
+      'notify_account_lifecycle',
+      v_key,
+      jsonb_build_object(
+        'schoolId', v_group.school_id, 'kind', 'course_tutor_changed',
+        'courseId', v_group.course_id, 'tutorId', v_group.tutor_id
+      )
+    );
+  END LOOP;
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS course_tutor_changed_notification_outbox ON public.tutor_course_assignments;
+CREATE TRIGGER course_tutor_changed_notification_outbox
+AFTER INSERT ON public.tutor_course_assignments
+REFERENCING NEW TABLE AS new_tutor_rows
+FOR EACH STATEMENT EXECUTE FUNCTION public.queue_course_tutor_changed_notification();
+
 REVOKE ALL ON FUNCTION public.queue_account_invitation_notification() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.queue_account_membership_notification() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.revoke_staff_membership_on_profile_detach() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.queue_course_assignment_notification() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.queue_course_tutor_changed_notification() FROM PUBLIC, anon, authenticated;

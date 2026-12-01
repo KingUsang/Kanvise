@@ -55,6 +55,28 @@ describe('NTF-101–111 account lifecycle contracts', () => {
     expect(migration).toContain("'assignmentIds'")
   })
 
+  it('keeps Tutor assignment and Student Tutor-change enqueue paths separate and idempotent', () => {
+    const assignmentStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.queue_course_assignment_notification()')
+    const tutorChangeStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.queue_course_tutor_changed_notification()')
+    const assignmentTrigger = migration.slice(assignmentStart, tutorChangeStart)
+    const tutorChangeTrigger = migration.slice(tutorChangeStart)
+
+    expect(assignmentTrigger).toContain("'course_assigned'")
+    expect(assignmentTrigger).toContain('REFERENCING NEW TABLE AS new_rows')
+    expect(assignmentTrigger).toContain('tutor_id IS DISTINCT FROM assigned_by')
+    expect(assignmentTrigger).not.toContain("'course_tutor_changed'")
+
+    expect(tutorChangeTrigger).toContain('course_tutor_changed_notification_outbox')
+    expect(tutorChangeTrigger).toContain('REFERENCING NEW TABLE AS new_tutor_rows')
+    expect(tutorChangeTrigger).toContain('tutor_id IS DISTINCT FROM inserted.assigned_by')
+    expect(tutorChangeTrigger).toContain('NOT EXISTS')
+    expect(tutorChangeTrigger).toContain('current_insert.id = prior.id')
+    expect(tutorChangeTrigger).toContain("'course_tutor_changed:'")
+    expect(tutorChangeTrigger).toContain("'course_tutor_changed'")
+    expect(tutorChangeTrigger).toContain("'courseId', v_group.course_id")
+    expect(tutorChangeTrigger).toContain("'tutorId', v_group.tutor_id")
+  })
+
   it('sends accepted-student alerts to the inviter and current course Tutors only', async () => {
     const deliver = vi.fn(async () => ({ ...result, event: 'student_invitation_accepted' as const }))
     await notifyStudentInvitationAccepted({
