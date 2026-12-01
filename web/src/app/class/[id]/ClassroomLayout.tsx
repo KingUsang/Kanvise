@@ -101,7 +101,7 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
       style={mode === 'docked' ? { gridTemplateColumns: collapsed ? '44px minmax(0, 1fr)' : `${TOOLS_PANEL_WIDTH_PX}px minmax(0, 1fr)` } : undefined}
       className={mode === 'docked'
         ? 'grid h-[100dvh] w-full overflow-hidden transition-[grid-template-columns] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
-        : 'grid h-[100dvh] w-full grid-rows-[3rem_minmax(0,1fr)] overflow-hidden'}
+        : 'grid h-[100dvh] w-full grid-rows-[minmax(0,1fr)] overflow-hidden'}
     >
       <style>{ROOM_CONTAINMENT_CSS}</style>
       {mode === 'docked' ? (
@@ -115,22 +115,20 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
           {tools}
         </section>
       ) : (
-        <div key="bar" className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#e5e1dd] bg-white px-3 font-sans dark:border-[#3a3580] dark:bg-[#1b1840]">
-          <div className="inline-flex min-w-0 items-center gap-2">
-            <img src="/kanvise_logo_small_blue.png" alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-md bg-white object-contain p-0.5" />
-            <span className="truncate text-sm font-semibold tracking-tight text-[#180d62] dark:text-white">Kanvise</span>
-          </div>
+        <Tooltip content="Lesson tools" side="top" describes={false}>
           <button
+            key="bar"
             type="button"
             onClick={() => onToolsOpenChange(true)}
+            aria-label="Lesson tools"
             aria-haspopup="dialog"
             aria-expanded={toolsOpen}
-            className="dashboard-press inline-flex min-h-11 min-w-11 shrink-0 items-center gap-2 rounded-lg bg-[#312783] px-3.5 text-sm font-semibold text-white hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#312783] dark:bg-[#5b4fd6] dark:hover:bg-[#6b60e0] dark:focus-visible:outline-[#a9a2f0]"
+            className="dashboard-press fixed bottom-20 right-3 z-[55] inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#3a3580] bg-[#312783] px-3.5 text-sm font-semibold text-white shadow-lg hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0] dark:bg-[#5b4fd6] dark:hover:bg-[#6b60e0]"
           >
             <span className="material-symbols-outlined text-lg" aria-hidden="true">tune</span>
-            Lesson tools
+            <span>Tools</span>
           </button>
-        </div>
+        </Tooltip>
       )}
       {mode === 'docked' && collapsed ? (
         <Tooltip content="Show Lesson tools" side="right" describes={false} className="h-full">
