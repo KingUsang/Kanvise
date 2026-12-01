@@ -18,8 +18,8 @@ import { subjectLevel } from '@/lib/courses-format'
 
 /** CRS-06, top of Summary and full width on the Course plan tab: shown while a course has no plan. */
 export function BuildPlanCardSlot({ course }: { course: CourseDetail }) {
-  // The sample course already has a plan, and an archived course cannot take one.
-  if (course.plan_outline || course.status !== 'active' || !course.permissions.can_edit) return null
+  // The sample course already has a plan, trial courses do not use a plan, and an archived course cannot take one.
+  if (course.plan_outline || course.is_trial || course.status !== 'active' || !course.permissions.can_edit) return null
   return (
     <Card data-slot="build-plan-card" aria-labelledby="build-plan-title">
       <h2 id="build-plan-title" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Build the course plan</h2>
