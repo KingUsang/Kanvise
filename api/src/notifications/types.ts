@@ -1,4 +1,5 @@
 import type { EmailTemplateInputs } from '../emails/types'
+import type { NotificationRowKey } from './rows'
 
 export const notificationEmailEvents = {
   live_class_reminder: 'live_class_reminder',
@@ -54,6 +55,8 @@ export type NotificationRequest<K extends NotificationEvent> = EmailInputFor<K> 
   batchSize?: number
   /** Who the email is from: "Michael Chen via Kanvise". Defaults to the account's name (18 NTF-04). */
   senderName?: string
+  /** Select an explicit preference row when an event type is shared by audiences. */
+  channelRules?: Partial<{ push: NotificationRowKey | 'always'; email: NotificationRowKey | 'always' }>
 }
 
 export type NotificationFailure = {

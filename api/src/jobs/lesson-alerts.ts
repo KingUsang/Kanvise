@@ -2,10 +2,10 @@ import { supabase } from '../lib/supabase'
 import { lessonWords } from '../lib/join-links'
 import { ensureLessonLink } from '../lib/lesson-links'
 import { NOT_STARTED_ALERT_MINUTES, WAITING_FRESH_MS } from '../lib/classroom-state'
-import { notifyLessonNotStarted, notifyLessonReminder, notifyStudentWaiting } from '../notifications/triggers'
+import { notifyLessonNotStarted, notifyLessonReminder, notifyStudentWaiting, notifyTutorLessonReminder } from '../notifications/triggers'
 
 /*
- * The scheduled lesson alerts (07 CR-11, 18 NTF-207, NTF-212). Runs every minute. "Student is waiting" (NTF-211) and
+ * The scheduled lesson alerts (07 CR-11, 18 NTF-207, NTF-208, NTF-212). Runs every minute. "Student is waiting" (NTF-211) and
  * "Tutor started" (NTF-209) are sent by the routes, the moment they happen.
  *
  * Nothing here keeps its own "sent" flag. The notification ledgers (in-app row, push and email delivery keys) are the
@@ -112,6 +112,7 @@ export const alertsRepository: AlertsRepository = {
 export type AlertsDependencies = {
   repository: AlertsRepository
   remind: typeof notifyLessonReminder
+  tutorReminder: typeof notifyTutorLessonReminder
   notStarted: typeof notifyLessonNotStarted
   waiting: typeof notifyStudentWaiting
   /** The student's personal link (made when they have none). */
@@ -122,6 +123,7 @@ export type AlertsDependencies = {
 const defaults: AlertsDependencies = {
   repository: alertsRepository,
   remind: notifyLessonReminder,
+  tutorReminder: notifyTutorLessonReminder,
   notStarted: notifyLessonNotStarted,
   waiting: notifyStudentWaiting,
   linkFor: async (lesson, studentId) => (await ensureLessonLink({ schoolId: lesson.school_id, actorId: lesson.tutor_id, lessonId: lesson.id, personId: studentId, role: 'student' })).url,
@@ -154,11 +156,23 @@ export async function runLessonReminders(now = new Date(), dependencies: AlertsD
       if (minutesAway <= REMIND_MINUTES && start - changedAt >= REMIND_MINUTES * 60_000) due.push({ day: false })
       if (settings.remind24h && minutesAway > REMIND_MINUTES && start - changedAt >= REMIND_DAY_MINUTES * 60_000) due.push({ day: true })
       if (due.length === 0) continue
-      const studentIds = await repository.studentIds(lesson)
-      if (studentIds.length === 0) continue
       const zone = lesson.timezone || settings.timeZone || 'UTC'
       const { time } = lessonWords(lesson.scheduled_at, zone)
-      const [tutorFirstName, courseName] = await Promise.all([repository.tutorFirstName(lesson.id, lesson.tutor_id), repository.courseName(lesson.course_id)])
+      const courseName = await repository.courseName(lesson.course_id)
+      // NTF-208 is independent of student enrolment: the assigned tutor is a
+      // current account member and must receive their reminder unless already
+      // present in the classroom.
+      if (due.some(({ day }) => !day) && !(await repository.tutorInRoom(lesson.id, lesson.tutor_id))) {
+        const result = await dependencies.tutorReminder({
+          id: lesson.id, schoolId: lesson.school_id, tutorId: lesson.tutor_id, title: lesson.title,
+          courseName, startsAt: lesson.scheduled_at, time,
+        })
+        sent += result.inAppCreated
+        failures += result.failures.length
+      }
+      const studentIds = await repository.studentIds(lesson)
+      if (studentIds.length === 0) continue
+      const tutorFirstName = await repository.tutorFirstName(lesson.id, lesson.tutor_id)
       const links = new Map<string, string>()
       for (const studentId of studentIds) links.set(studentId, await dependencies.linkFor(lesson, studentId))
       for (const { day } of due) {

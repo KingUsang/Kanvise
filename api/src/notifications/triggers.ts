@@ -199,6 +199,33 @@ export function notifyLessonReminder(input: {
   })
 }
 
+/** NTF-208: every lesson's assigned tutor gets the 30-minute reminder. The
+ * event type is shared with the student reminder for durable ledger
+ * compatibility, but the preference row is explicitly CFG-N, never SA-10. */
+export function notifyTutorLessonReminder(input: {
+  id: string; schoolId: string; tutorId: string; title: string; courseName: string; startsAt: string; time: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `Your lesson with ${input.courseName} starts at ${input.time}.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'lesson_reminder',
+    recipients: { staffIds: [input.tutorId] },
+    title: `Lesson at ${input.time}`,
+    body,
+    relatedEntityType: 'live_class',
+    relatedEntityId: input.id,
+    channelRules: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName,
+      classTitle: input.title,
+      courseName: input.courseName,
+      startsAt: input.startsAt,
+      joinUrl: `${frontendUrl()}${notificationPath('classroom', input.id)}`,
+    }),
+    push: { body, url: notificationPath('classroom', input.id) },
+  })
+}
+
 /** NTF-209: the tutor pressed Start lesson. Never emailed. */
 export function notifyLessonStarted(input: {
   id: string; schoolId: string; studentIds: string[]; tutorFirstName: string

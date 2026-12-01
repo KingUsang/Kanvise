@@ -13,7 +13,7 @@ const lesson = (over: Partial<AlertLesson> = {}): AlertLesson => ({
 })
 
 function deps(over: { lessons?: AlertLesson[]; remind24h?: boolean; changedAt?: string; tutorInRoom?: boolean; waiting?: string[] } = {}) {
-  const calls = { remind: vi.fn(async () => ({ inAppCreated: 2, failures: [] }) as any), notStarted: vi.fn(async () => ({ inAppCreated: 1, pushSent: 1, failures: [] }) as any), waiting: vi.fn(async () => ({ inAppCreated: 1, failures: [] }) as any) }
+  const calls = { remind: vi.fn(async () => ({ inAppCreated: 2, failures: [] }) as any), tutorReminder: vi.fn(async () => ({ inAppCreated: 1, failures: [] }) as any), notStarted: vi.fn(async () => ({ inAppCreated: 1, pushSent: 1, failures: [] }) as any), waiting: vi.fn(async () => ({ inAppCreated: 1, failures: [] }) as any) }
   const lessons = over.lessons ?? [lesson()]
   const value: AlertsDependencies = {
     repository: {
@@ -27,7 +27,7 @@ function deps(over: { lessons?: AlertLesson[]; remind24h?: boolean; changedAt?: 
       tutorInRoom: async () => over.tutorInRoom ?? false,
       waitingFirstNames: async () => over.waiting ?? [],
     },
-    remind: calls.remind, notStarted: calls.notStarted, waiting: calls.waiting,
+    remind: calls.remind, tutorReminder: calls.tutorReminder, notStarted: calls.notStarted, waiting: calls.waiting,
     linkFor: async (_lesson, studentId) => `https://app.example/join/lesson/${studentId}`,
     logger: { info: vi.fn(), error: vi.fn() },
   }
@@ -42,6 +42,18 @@ describe('student reminder (CR-11, NTF-207)', () => {
     const input = (calls.remind.mock.calls[0] as any[])[0]
     expect(input).toMatchObject({ day: false, studentIds: ['s1', 's2'], tutorFirstName: 'Michael', time: '4:30 PM' })
     expect(input.joinUrlFor('s2')).toBe('https://app.example/join/lesson/s2')
+  })
+  it('also reminds the assigned tutor at 30 minutes, even when no students are enrolled', async () => {
+    const { value, calls } = deps({ lessons: [lesson({ students_managed: false })] })
+    value.repository.studentIds = async () => []
+    await runLessonReminders(NOW, value)
+    expect(calls.tutorReminder).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1', tutorId: 't1', time: '4:30 PM' }))
+    expect(calls.remind).not.toHaveBeenCalled()
+  })
+  it('does not remind a tutor already in the classroom', async () => {
+    const { value, calls } = deps({ tutorInRoom: true })
+    await runLessonReminders(NOW, value)
+    expect(calls.tutorReminder).not.toHaveBeenCalled()
   })
   it('reads every page, so a 24 hour reminder beyond the first 200 lessons is not skipped', async () => {
     const full = Array.from({ length: UPCOMING_PAGE }, (_, index) => lesson({ id: `early-${index}`, scheduled_at: minutes(45) }))

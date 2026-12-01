@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { StudentNotificationsView } from './student-notifications-view'
+import { StudentNotificationsView, studentNotificationHref } from './student-notifications-view'
 
 const api = vi.hoisted(() => ({ fetch: vi.fn(), read: vi.fn() }))
 vi.mock('@/lib/student-app-api', async (importOriginal) => ({
@@ -32,13 +32,19 @@ describe('StudentNotificationsView (SA-09)', () => {
 
   it('has an empty state, a loading state and a failed state with Try again', () => {
     const { rerender } = render(<StudentNotificationsView items={[]} />)
-    expect(screen.getByText('Nothing new yet.')).toBeInTheDocument()
+    expect(screen.getByText("You're all caught up.")).toBeInTheDocument()
     rerender(<StudentNotificationsView items={[]} loading />)
     expect(screen.getByRole('status', { name: 'Loading notifications' })).toBeInTheDocument()
     const retry = vi.fn()
     rerender(<StudentNotificationsView items={[]} error onRetry={retry} />)
     expect(screen.getByText("We couldn't load your notifications.")).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
+  it('links known notifications to their destination and leaves unknown legacy types readable', () => {
+    expect(studentNotificationHref({ type: 'class_cancelled', related_entity_id: 'class/1' })).toBe('/class/class%2F1')
+    expect(studentNotificationHref({ type: 'class_recap_ready', related_entity_id: 'class-1' })).toBe('/dashboard/student/classes/class-1/recording')
+    expect(studentNotificationHref({ type: 'old_event', related_entity_id: 'x' })).toBeNull()
   })
 })
 
@@ -60,7 +66,7 @@ describe('StudentNotifications', () => {
   it('does not mark anything when nothing is new', async () => {
     api.fetch.mockResolvedValue({ items: [], unread_count: 0 })
     mount()
-    expect(await screen.findByText('Nothing new yet.')).toBeInTheDocument()
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument()
     expect(api.read).not.toHaveBeenCalled()
   })
 })

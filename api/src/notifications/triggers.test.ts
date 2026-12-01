@@ -6,6 +6,7 @@ import {
   notifyLiveClassReminder,
   notifyLessonNotStarted,
   notifyLessonReminder,
+  notifyTutorLessonReminder,
   notifyLessonStarted,
   notifyStudentWaiting,
   notifyMockFullyGraded,
@@ -124,6 +125,17 @@ describe('lesson alerts (07 CR-11, 18 NTF-207 to NTF-212)', () => {
   it('student reminder: the 24 hour one is its own event', async () => {
     await notifyLessonReminder({ id: 'l1', schoolId: 's1', studentIds: ['a'], tutorFirstName: 'Michael', title: 'Q', courseName: 'A', startsAt: 'x', time: '4:00 PM', day: true, joinUrlFor: () => '' }, deliver as any)
     expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ event: 'lesson_reminder_day', body: 'Your lesson with Michael is tomorrow at 4:00 PM.' }))
+  })
+
+  it('tutor reminder uses the tutor CFG-N row, classroom destination, and existing email template', async () => {
+    await notifyTutorLessonReminder({ id: 'l1', schoolId: 's1', tutorId: 't1', title: 'Quadratics', courseName: 'Algebra', startsAt: '2026-12-01T15:00:00Z', time: '4:00 PM' }, deliver as any)
+    const request = (deliver.mock.calls[0] as any[])[0]
+    expect(request).toMatchObject({
+      event: 'lesson_reminder', recipients: { staffIds: ['t1'] },
+      channelRules: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
+      push: { body: 'Your lesson with Algebra starts at 4:00 PM.', url: '/class/l1' },
+    })
+    expect(request.emailInput({ id: 't1', firstName: 'Tutor' }).joinUrl).toBe('https://kanvise.test/class/l1')
   })
 
   it('lesson started: "Michael has started your lesson. Join now."', async () => {

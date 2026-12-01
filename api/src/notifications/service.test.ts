@@ -230,6 +230,22 @@ describe('deliverNotification', () => {
       expect(state.get('email')).toEqual({ status: 'skipped', error: 'Switched off' })
     })
 
+    it('uses an explicit CFG-N override when a reminder event is addressed to a tutor', async () => {
+      const { repository } = withPreferences([
+        { personId: 'student-1', rowKey: 'my_lesson_reminders', pushOn: false, emailOn: false },
+      ])
+      const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+      const sendPush = push()
+      await deliverNotification({
+        ...request,
+        event: 'lesson_reminder' as const,
+        recipients: { staffIds: ['student-1'] },
+        channelRules: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
+      }, { repository, sendEmail, sendPush, logger: quietLogger })
+      expect(sendEmail).not.toHaveBeenCalled()
+      expect(sendPush).not.toHaveBeenCalled()
+    })
+
     it('skips a switched-off push and still emails', async () => {
       const { repository, state } = withPreferences([{ personId: 'student-1', rowKey: 'student_push', pushOn: false, emailOn: null }])
       const sendEmail = vi.fn(async () => ({ id: 'email-1' }))

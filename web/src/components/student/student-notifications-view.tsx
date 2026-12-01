@@ -6,9 +6,33 @@ import { notificationTime } from '@/lib/student-notification-time'
 import type { StudentNotification } from '@/lib/student-app-api'
 
 /**
- * SA-09: what the student was sent, newest first. Only events that exist are
- * listed; each row says what happened and nothing links to a later-step page.
+ * SA-09: what the student was sent, newest first. Known events link to the
+ * account-scoped page they describe; unknown legacy events remain readable.
  */
+export function studentNotificationHref(item: Pick<StudentNotification, 'type' | 'related_entity_id'>): string | null {
+  const id = item.related_entity_id
+  switch (item.type) {
+    case 'class_cancelled':
+    case 'live_class_reminder':
+    case 'lesson_reminder':
+    case 'lesson_reminder_day':
+    case 'lesson_started':
+    case 'lesson_remind':
+      return id ? `/class/${encodeURIComponent(id)}` : null
+    case 'class_recap_ready':
+      return id ? `/dashboard/student/classes/${encodeURIComponent(id)}/recording` : null
+    case 'submission_graded':
+    case 'assignment_deadline':
+      return '/dashboard/student/assignments'
+    case 'mock_published':
+      return id ? `/dashboard/student/mocks/${encodeURIComponent(id)}` : null
+    case 'mock_fully_graded':
+      return id ? `/dashboard/student/mocks/result/${encodeURIComponent(id)}` : null
+    default:
+      return null
+  }
+}
+
 export function StudentNotificationsView({ items, loading, error, onRetry, now }: {
   items: StudentNotification[]
   loading?: boolean
@@ -25,7 +49,7 @@ export function StudentNotificationsView({ items, loading, error, onRetry, now }
         </SkeletonGroup>
       ) : error ? <ErrorState size="card" message="We couldn't load your notifications." onRetry={onRetry ?? (() => undefined)} />
         : items.length === 0 ? (
-          <EmptyState icon={<Bell aria-hidden="true" className="size-6" />} title="Nothing new yet." body="When your tutor books a lesson or sends something, it will show up here." />
+          <EmptyState icon={<Bell aria-hidden="true" className="size-6" />} title="You're all caught up." body="When your tutor books a lesson or sends something, it will show up here." />
         ) : (
           <ul className={cardClassName({ padding: 'none', className: 'divide-y divide-dashboard-outline' })}>
             {items.map((item) => (
@@ -36,6 +60,7 @@ export function StudentNotificationsView({ items, loading, error, onRetry, now }
                   {item.body ? <p className="mt-0.5 text-dashboard-small text-dashboard-muted">{item.body}</p> : null}
                 </div>
                 <time dateTime={item.created_at} className="shrink-0 text-dashboard-small text-dashboard-muted">{notificationTime(item.created_at, now)}</time>
+                {studentNotificationHref(item) ? <a className="shrink-0 self-center rounded-lg px-3 py-2 text-sm font-semibold text-dashboard-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={studentNotificationHref(item)!}>Open</a> : null}
               </li>
             ))}
           </ul>

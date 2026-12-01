@@ -12,14 +12,16 @@ import { AccountSwitcher, useAccountMemberships } from '@/components/account/acc
 import { useAccountAppGuard } from '@/components/account/use-account-app-guard';
 import { takeAccountSwitch } from '@/lib/shell-preferences';
 import { toast } from '@/lib/toast';
+import { useActiveAccountId } from '@/lib/account-preference';
 import { StudentShellFrame } from './student-shell-frame';
 
-export const studentDashboardQueryKey = ['student-dashboard'] as const;
+export const studentDashboardQueryKey = (accountId: string | null) => ['student-dashboard', accountId] as const;
 
 /** The student's name and tutor or agency (also read by Home). */
 export function useStudentDashboard() {
+  const accountId = useActiveAccountId();
   return useQuery<StudentDashboardData>({
-    queryKey: studentDashboardQueryKey,
+    queryKey: studentDashboardQueryKey(accountId),
     queryFn: async () => {
       const response = await authenticatedFetch(createClient(), `${getApiUrl()}/dashboard/student`, { cache: 'no-store' });
       const body = await response.json().catch(() => null);
@@ -32,8 +34,9 @@ export function useStudentDashboard() {
 /** The data-aware student shell. The frame itself is in student-shell-frame.tsx. */
 export function StudentShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const accountId = useActiveAccountId();
   const dashboard = useStudentDashboard().data;
-  const notifications = useQuery({ queryKey: studentQueryKeys.notifications, queryFn: fetchStudentNotifications, refetchInterval: 60_000 });
+  const notifications = useQuery({ queryKey: studentQueryKeys.notifications(accountId), queryFn: fetchStudentNotifications, refetchInterval: 60_000 });
   // A person with a tutoring account of their own as well can switch from here.
   const memberships = useAccountMemberships();
   // A stale app hint can land a staff-account selection here; go to the staff app.

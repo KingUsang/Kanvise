@@ -85,7 +85,7 @@ studentSettingsRouter.get('/students/me/notifications', jwtVerificationMiddlewar
   const user = c.get('user')
   const account = c.get('account')!
   const [list, unread] = await Promise.all([
-    supabase.from('notifications').select('id, type, title, body, is_read, created_at')
+    supabase.from('notifications').select('id, type, title, body, is_read, created_at, related_entity_type, related_entity_id')
       .eq('user_id', user.id).eq('school_id', account.id).order('created_at', { ascending: false }).limit(NOTIFICATION_LIST_LIMIT),
     supabase.from('notifications').select('id', { count: 'exact', head: true })
       .eq('user_id', user.id).eq('school_id', account.id).eq('is_read', false),

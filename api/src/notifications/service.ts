@@ -11,7 +11,7 @@ import { sendWebPushNotification } from '../push/service'
 import { holdSentClaim, retryWrite } from '../lib/retry-write'
 import { buildUnsubscribeLinks } from '../emails/footer'
 import { resolveAccountTimeZone } from '../emails/format-email-time'
-import { emailClassification, notificationChannelRows, rowDefault, type ChannelRule } from './rows'
+import { notificationChannelRows, rowDefault, type ChannelRule } from './rows'
 import { issueUnsubscribeToken } from './unsubscribe'
 
 type Logger = Pick<Console, 'info' | 'error'>
@@ -82,7 +82,11 @@ export async function deliverNotification<K extends NotificationEvent>(
   const batchSize = Math.max(1, Math.min(request.batchSize ?? 25, 100))
 
   // Which switch decides each channel (rows.ts). 'always' is never skipped.
-  const channelRules = notificationChannelRows[request.event]
+  const defaults = notificationChannelRows[request.event]
+  const channelRules: { push: ChannelRule; email: ChannelRule } = {
+    push: request.channelRules?.push ?? defaults.push,
+    email: request.channelRules?.email ?? defaults.email,
+  }
   const switchableRows = [...new Set([channelRules.push, channelRules.email]
     .filter((rule): rule is Exclude<ChannelRule, 'always'> => rule !== 'always'))]
 
@@ -224,10 +228,10 @@ export async function deliverNotification<K extends NotificationEvent>(
         }
         const { senderName, timeZone } = await loadEmailContext()
         // A switchable email always carries its own unsubscribe link (18 NTF-04).
-        const classification = emailClassification[emailEvent]
-        const unsubscribe = classification.kind === 'switchable'
+        const emailRule = channelRules.email
+        const unsubscribe = emailRule !== 'always'
           ? buildUnsubscribeLinks(await (dependencies.issueUnsubscribeToken || issueUnsubscribeToken)({
-            personId: recipient.id, schoolId: request.schoolId, rowKey: classification.row,
+            personId: recipient.id, schoolId: request.schoolId, rowKey: emailRule,
           }))
           : undefined
         const sent = await dependencies.sendEmail(emailEvent, {
@@ -240,8 +244,9 @@ export async function deliverNotification<K extends NotificationEvent>(
         } as never)
         providerAccepted = true
         result.emailsSent += 1
-        // The provider accepted the message. If the ledger write keeps failing the
-        // delivery stays claimed (and the claim is held for a day) rather than failed, so it is not re-sent.
+        // The provider accepted the message. This is not proof of inbox delivery
+        // or a non-bounce outcome. If the ledger write keeps failing the delivery
+        // stays claimed (and the claim is held for a day) rather than re-sent.
         const recorded = await retryWrite(() => dependencies.repository.markDeliverySent(key, sent.id))
         if (!recorded) {
           dependencies.logger.error('notification.email_sent_state_write_failed', { key })

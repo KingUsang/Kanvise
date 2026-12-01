@@ -16,6 +16,7 @@ import {
 import { signOutStudent } from '@/lib/student-sign-out'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from '@/lib/toast'
+import { useActiveAccountId } from '@/lib/account-preference'
 import { studentDashboardQueryKey } from './student-shell'
 import { StudentMeView } from './student-me-view'
 
@@ -71,12 +72,16 @@ function useDevicePush() {
 /** SA-10 Me. */
 export function StudentMe() {
   const queryClient = useQueryClient()
+  const accountId = useActiveAccountId()
   const params = useSearchParams()
   const [pendingEmail, setPendingEmail] = useState<string | null>(null)
   const [selectedTutor, setSelectedTutor] = useState<string | null>(() => (typeof window === 'undefined' ? null : readTutorFilter()))
-  const settings = useQuery({ queryKey: studentQueryKeys.settings, queryFn: fetchStudentSettings })
-  const switches = useQuery({ queryKey: studentQueryKeys.switches, queryFn: fetchNotificationSwitches })
-  const tutors = useQuery({ queryKey: studentQueryKeys.tutors, queryFn: fetchStudentTutors })
+  const settingsKey = studentQueryKeys.settings(accountId)
+  const switchesKey = studentQueryKeys.switches(accountId)
+  const tutorsKey = studentQueryKeys.tutors(accountId)
+  const settings = useQuery({ queryKey: settingsKey, queryFn: fetchStudentSettings })
+  const switches = useQuery({ queryKey: switchesKey, queryFn: fetchNotificationSwitches })
+  const tutors = useQuery({ queryKey: tutorsKey, queryFn: fetchStudentTutors })
   const install = useInstall()
   const device = useDevicePush()
 
@@ -103,20 +108,20 @@ export function StudentMe() {
       pendingEmail={pendingEmail}
       onSaveProfile={async (values) => {
         const saved = await saveStudentProfile({ first_name: values.first_name, last_name: values.last_name, ...(values.phone === undefined ? {} : { phone: values.phone }), timezone: values.timezone })
-        queryClient.setQueryData(studentQueryKeys.settings, (current: typeof settings.data) => current ? { ...current, profile: { ...current.profile, ...saved } } : current)
-        await queryClient.invalidateQueries({ queryKey: studentDashboardQueryKey })
+        queryClient.setQueryData(settingsKey, (current: typeof settings.data) => current ? { ...current, profile: { ...current.profile, ...saved } } : current)
+        await queryClient.invalidateQueries({ queryKey: studentDashboardQueryKey(accountId) })
         toast.success('Saved.')
       }}
       onPhoto={async (file) => {
         const url = await uploadPublicImage('profile_photo', profile.id, file)
-        queryClient.setQueryData(studentQueryKeys.settings, (current: typeof settings.data) => current ? { ...current, profile: { ...current.profile, profile_photo_url: url } } : current)
+        queryClient.setQueryData(settingsKey, (current: typeof settings.data) => current ? { ...current, profile: { ...current.profile, profile_photo_url: url } } : current)
       }}
       onChangeEmail={async (input) => { await requestEmailChange(input); setPendingEmail(input.new_email.toLowerCase()); toast.info('We sent a link to the new address.') }}
       onChangePassword={changePassword}
       switches={switches.data}
       onSwitch={async (patch: Partial<NotificationSwitches>) => {
         await saveNotificationSwitches(patch)
-        queryClient.setQueryData(studentQueryKeys.switches, (current: NotificationSwitches | undefined) => current ? { ...current, ...patch } : current)
+        queryClient.setQueryData(switchesKey, (current: NotificationSwitches | undefined) => current ? { ...current, ...patch } : current)
       }}
       device={device}
       tutors={tutors.data ?? []}
