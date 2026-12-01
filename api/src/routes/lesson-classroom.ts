@@ -26,6 +26,10 @@ import { concernAdmins, sendConcern } from '../lib/lesson-concern'
 import { notifyLessonRemind, notifyLessonStarted, notifyStudentWaiting } from '../notifications/triggers'
 import { ensurePlugNmeetReady } from '../plugnmeet/classroom-lifecycle'
 import { createTestRoom, getPlugNmeetClientConfig } from '../plugnmeet/provider'
+import {
+  handleLessonRestartForKaviSafe,
+  handleLessonSummaryFinalizedForKaviSafe,
+} from '../kavi/jobs/maintenance'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
 /*
@@ -474,6 +478,7 @@ lessonClassroomRouter.post('/:id/restart', staff, async (c) => {
     if (accountOf(c).role === 'admin' && lesson.tutor_id !== userOf(c).id && await adminMode(lesson.id, userOf(c).id) === 'watch') return watching(c)
     const { data, error } = await db.rpc('restart_lesson', { p_school_id: lesson.school_id, p_actor_id: userOf(c).id, p_lesson_id: lesson.id })
     if (error) return answer(c, error, 'restart the lesson')
+    await handleLessonRestartForKaviSafe({ schoolId: lesson.school_id, lessonId: lesson.id })
     const recording = await decideRecording(lesson.school_id, lesson.id)
     return c.json({ data: { ...data, recording } })
   } catch (error) {
@@ -498,6 +503,10 @@ lessonClassroomRouter.post('/:id/no-summary-needed', staff, async (c) => {
       p_reason: parsed.data.reason ?? null, p_note: parsed.data.note ?? null,
     })
     if (error) return answer(c, error, 'close this lesson')
+    await handleLessonSummaryFinalizedForKaviSafe({
+      schoolId: found.lesson.school_id,
+      lessonId: found.lesson.id,
+    })
     return c.json({ data })
   } catch (error) {
     return answer(c, error, 'close this lesson')

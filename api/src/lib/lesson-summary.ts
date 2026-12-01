@@ -30,6 +30,8 @@ type SummaryRow = {
   no_homework: boolean
   completed_at: string | null
   edited_at: string | null
+  earlier_summary?: string | null
+  kavi_draft_used?: boolean
 }
 
 type StudentRow = { student_id: string; went_well: string | null; work_on: string | null; include_anyway: boolean }
@@ -80,7 +82,7 @@ async function loadChildren(accountId: string, lessonId: string) {
 }
 
 async function loadSummaryRow(accountId: string, lessonId: string) {
-  return rethrow(await db.from('lesson_summaries').select('lesson_id, status, went_well, work_on, extra_covered, per_student, no_homework, completed_at, edited_at')
+  return rethrow(await db.from('lesson_summaries').select('lesson_id, status, went_well, work_on, extra_covered, per_student, no_homework, completed_at, edited_at, earlier_summary, kavi_draft_used')
     .eq('school_id', accountId).eq('lesson_id', lessonId).maybeSingle()) as SummaryRow | null
 }
 
@@ -171,7 +173,18 @@ export async function loadStaffSummary(lesson: SummaryLesson & { title: string }
     closed: recap?.closed_without_summary ? { reason: recap.closed_reason, note: recap.closed_note } : null,
     missed: recap?.missed_at ? { let_know: recap.missed_let_know } : null,
     summary: summary
-      ? { status: summary.status, went_well: summary.went_well, work_on: summary.work_on, per_student: summary.per_student, no_homework: summary.no_homework, extra_covered: summary.extra_covered, completed_at: summary.completed_at, edited_at: summary.edited_at }
+      ? {
+          status: summary.status,
+          went_well: summary.went_well,
+          work_on: summary.work_on,
+          per_student: summary.per_student,
+          no_homework: summary.no_homework,
+          extra_covered: summary.extra_covered,
+          completed_at: summary.completed_at,
+          edited_at: summary.edited_at,
+          earlier_summary: summary.earlier_summary ?? null,
+          kavi_draft_used: Boolean(summary.kavi_draft_used),
+        }
       : null,
     topic_ids: children.topicIds,
     ticked_in_lesson_topic_ids: fromLesson,
@@ -209,6 +222,7 @@ export async function loadStudentSummary(lesson: SummaryLesson, studentId: strin
     edited_at: summary.edited_at,
     went_well: own?.went_well || summary.went_well,
     work_on: own?.work_on || summary.work_on,
+    ...(summary.earlier_summary ? { earlier_summary: summary.earlier_summary } : {}),
     covered: children.topicIds.flatMap((id) => (titles.has(id) ? [{ topic_id: id, title: titles.get(id) as string, mark: marks.get(id) ?? null }] : [])),
     extra_covered: summary.extra_covered,
     homework,

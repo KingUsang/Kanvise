@@ -33,6 +33,10 @@ import {
 import { lessonEndsAt } from '../lib/lesson-status'
 import { loadStaffSummary } from '../lib/lesson-summary'
 import { isValidTimezone, localDateString, localDayRange, resolveReportingTimezone } from '../lib/reporting-period'
+import {
+  enqueueKaviSuggestionRefreshSafe,
+  handleLessonSummaryFinalizedForKaviSafe,
+} from '../kavi/jobs/maintenance'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
 /*
@@ -899,6 +903,7 @@ const summaryBodySchema = z.object({
     work_on: z.string().max(5000).nullable().optional(),
     include_anyway: z.boolean().optional(),
   }).strict()).max(200).default([]),
+  kavi_draft_used: z.boolean().optional(),
 }).strict()
 
 async function summaryOf(c: any, lesson: LessonRow) {
@@ -923,10 +928,18 @@ lessonHubRouter.put('/:id/summary', staff, async (c) => {
   try {
     const found = await reachLesson(c, c.req.param('id') as string)
     if ('error' in found) return found.error
+    const { kavi_draft_used, ...summaryPayload } = parsed.data
     const { data, error } = await db.rpc('save_lesson_summary', {
-      p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id, p_body: parsed.data,
+      p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id, p_body: summaryPayload,
     })
     if (error) return answer(c, error, 'save the summary')
+    if (kavi_draft_used !== undefined) {
+      await db
+        .from('lesson_summaries')
+        .update({ kavi_draft_used })
+        .eq('school_id', accountOf(c).id)
+        .eq('lesson_id', found.lesson.id)
+    }
     return c.json({ data })
   } catch (error) {
     return failed(c, error, 'save the summary')
@@ -940,6 +953,19 @@ lessonHubRouter.post('/:id/summary/complete', staff, async (c) => {
     if ('error' in found) return found.error
     const { data, error } = await db.rpc('complete_lesson_summary', { p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id })
     if (error) return answer(c, error, 'complete the summary')
+    await handleLessonSummaryFinalizedForKaviSafe({
+      schoolId: accountOf(c).id,
+      lessonId: found.lesson.id,
+    })
+    if (found.lesson.course_id) {
+      await enqueueKaviSuggestionRefreshSafe({
+        schoolId: accountOf(c).id,
+        courseId: found.lesson.course_id,
+        tutorId: found.lesson.tutor_id ?? userOf(c).id,
+        trigger: 'summary_completed',
+        sourceEntityId: found.lesson.id,
+      })
+    }
     return c.json({ data })
   } catch (error) {
     return failed(c, error, 'complete the summary')

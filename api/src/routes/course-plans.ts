@@ -468,7 +468,11 @@ for (const [segment, config] of Object.entries(KINDS) as Array<[keyof typeof KIN
       const account = accountOf(c)
       const item = await loadItem(account.id, ready.plan, config.kind, c.req.param('itemId') as string)
       if (!item) return notFound(c, config.label[0].toUpperCase() + config.label.slice(1))
-      rethrow(await db.from(config.table).update({ ...(parsed.data as Record<string, unknown>), updated_at: new Date().toISOString() })
+      rethrow(await db.from(config.table).update({
+        ...(parsed.data as Record<string, unknown>),
+        ...(config.kind === 'module' ? { is_edited: true } : {}),
+        updated_at: new Date().toISOString(),
+      })
         .eq('school_id', account.id).eq('id', item.row.id))
       const fresh = rethrow(await db.from(config.table).select(config.columns).eq('school_id', account.id).eq('id', item.row.id).maybeSingle()) as Row | null
       return c.json({ data: { kind: config.kind, ...fresh } })

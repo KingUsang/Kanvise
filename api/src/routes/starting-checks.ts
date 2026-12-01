@@ -13,6 +13,7 @@ import type { TenantVariables, TenantUser } from '../types'
 import { tutorCanManageCourse } from '../lib/course-management-access'
 import { studentHasCourseAccess } from '../lib/student-course-access'
 import { mapSafeRpcError } from '../lib/safe-rpc-error'
+import { enqueueKaviSuggestionRefreshSafe } from '../kavi/jobs/maintenance'
 
 /** Step 8's bounded Without-Kavi diagnostic flow (04 DIAG-D/P/S/R). */
 export const startingChecksRouter = new Hono<{ Variables: TenantVariables }>()
@@ -309,6 +310,12 @@ startingChecksRouter.post('/:id/finish', async c => {
   if (!attempt) return c.json({ error: 'Starting check not found', code: 'NOT_FOUND' }, 404)
   const { data, error } = await db.rpc('finish_starting_check', { p_school_id: user.school_id, p_attempt_id: attempt.id })
   if (error) return safeRpc(c, error, 'Could not finish the starting check')
+  await enqueueKaviSuggestionRefreshSafe({
+    schoolId: user.school_id,
+    courseId: check.course_id,
+    trigger: 'starting_check_finished',
+    sourceEntityId: attempt.id,
+  })
   return c.json({ data: { finished: true, message: 'All done, thanks. Your tutor will use this to plan your lessons.', result_count: data?.results?.length ?? 0 } })
 })
 
@@ -383,5 +390,14 @@ publicStartingChecksRouter.post('/:token/finish', async c => {
   if (!attempt) return c.json({ error: 'This link has expired. Ask your tutor for a new one.', code: 'LINK_EXPIRED' }, 410)
   const { error } = await db.rpc('finish_starting_check', { p_school_id: attempt.school_id, p_attempt_id: attempt.id })
   if (error) return safeRpc(c, error, 'Could not finish the starting check')
+  const check = await loadCheck(attempt.school_id, attempt.check_id)
+  if (check) {
+    await enqueueKaviSuggestionRefreshSafe({
+      schoolId: attempt.school_id,
+      courseId: check.course_id,
+      trigger: 'starting_check_finished',
+      sourceEntityId: attempt.id,
+    })
+  }
   return c.json({ data: { finished: true, message: 'All done, thanks. Your tutor will use this to plan your lessons.' } })
 })
