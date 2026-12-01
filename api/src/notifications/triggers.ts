@@ -296,3 +296,72 @@ export function notifyLessonNotStarted(input: {
     push: { body: pushBody, url: notificationPath('classroom', input.id) },
   })
 }
+
+/** NTF-409: the Student gets a Bell and an essential email when the tutor sends a check. */
+export function notifyStartingCheckSent(input: {
+  id: string; schoolId: string; studentId: string; tutorName: string; courseName: string; checkUrl: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.tutorName} sent you a short check before your first lesson.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'starting_check_sent',
+    recipients: { recipientIds: [input.studentId] },
+    title: 'Your starting check is ready',
+    body,
+    relatedEntityType: 'starting_check',
+    relatedEntityId: input.id,
+    channels: { inApp: true, push: false, email: true },
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName,
+      tutorName: input.tutorName,
+      courseName: input.courseName,
+      checkUrl: input.checkUrl,
+    }),
+    push: { body, url: input.checkUrl },
+  })
+}
+
+/** NTF-410: reminders are email-only; the tutor UI keeps the copy/WhatsApp path for no-email Students. */
+export function notifyStartingCheckReminder(input: {
+  id: string; schoolId: string; studentId: string; tutorName: string; checkUrl: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.tutorName}'s short check is waiting for you.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'starting_check_reminder',
+    recipients: { recipientIds: [input.studentId] },
+    title: 'Your starting check is waiting',
+    body,
+    relatedEntityType: 'starting_check',
+    relatedEntityId: input.id,
+    channels: { inApp: false, push: false, email: true },
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName,
+      tutorName: input.tutorName,
+      checkUrl: input.checkUrl,
+    }),
+    push: { body, url: input.checkUrl },
+  })
+}
+
+/** NTF-411: a finished check is sent to the assigned course staff and is preference-controlled. */
+export function notifyStartingCheckFinished(input: {
+  id: string; schoolId: string; courseId: string; tutorIds: string[]; studentName: string; courseName: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.studentName} finished the starting check for ${input.courseName}.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'starting_check_finished',
+    recipients: { staffIds: input.tutorIds },
+    title: 'Starting check finished',
+    body,
+    relatedEntityType: 'starting_check',
+    relatedEntityId: input.id,
+    emailInput: () => ({
+      studentName: input.studentName,
+      courseName: input.courseName,
+      resultsUrl: `${frontendUrl()}${notificationPath('course', input.courseId)}`,
+    }),
+    push: { body, url: notificationPath('course', input.courseId) },
+  })
+}

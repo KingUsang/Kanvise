@@ -21,6 +21,9 @@ export const notificationEmailEvents = {
   lesson_remind: null,
   student_waiting: null,
   lesson_not_started: null,
+  starting_check_sent: 'starting_check_sent',
+  starting_check_reminder: 'starting_check_reminder',
+  starting_check_finished: 'starting_check_finished',
 } as const
 
 export type NotificationEvent = keyof typeof notificationEmailEvents
@@ -57,6 +60,8 @@ export type NotificationRequest<K extends NotificationEvent> = EmailInputFor<K> 
   senderName?: string
   /** Select an explicit preference row when an event type is shared by audiences. */
   channelRules?: Partial<{ push: NotificationRowKey | 'always'; email: NotificationRowKey | 'always' }>
+  /** Explicitly omit a channel when the product contract calls for a Bell/email-only message. */
+  channels?: Partial<{ inApp: boolean; push: boolean; email: boolean }>
 }
 
 export type NotificationFailure = {

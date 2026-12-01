@@ -75,6 +75,24 @@ const cases: Array<{
     expected: ['WAEC Mock 1', '84/100', 'MOCK GRADED'],
     link: 'https://kanvise.com/mocks/1/results',
   },
+  {
+    event: 'starting_check_sent',
+    input: { firstName: 'Chidi', tutorName: 'Michael', courseName: 'Physics', checkUrl: 'https://kanvise.com/starting-check/token' },
+    expected: ['Michael', 'short check', 'Start the check'],
+    link: 'https://kanvise.com/starting-check/token',
+  },
+  {
+    event: 'starting_check_reminder',
+    input: { firstName: 'Chidi', tutorName: 'Michael', checkUrl: 'https://kanvise.com/starting-check/token' },
+    expected: ['Michael', 'waiting', 'Carry on with the check'],
+    link: 'https://kanvise.com/starting-check/token',
+  },
+  {
+    event: 'starting_check_finished',
+    input: { studentName: 'Chidi', courseName: 'Physics', resultsUrl: 'https://kanvise.com/dashboard/courses/course-1' },
+    expected: ['Chidi', 'Physics', 'See the results'],
+    link: 'https://kanvise.com/dashboard/courses/course-1',
+  },
 ]
 
 describe('initial email templates', () => {
@@ -139,7 +157,7 @@ describe('initial email templates', () => {
       .toBe('Welcome to Kanvise, Ada Bcc: attacker@example.com')
   })
 
-  it.each(['tutor_invitation', 'student_invitation', 'welcome', 'payment_confirmed', 'class_cancellation'] as const)(
+  it.each(['tutor_invitation', 'student_invitation', 'welcome', 'payment_confirmed', 'class_cancellation', 'starting_check_sent', 'starting_check_reminder'] as const)(
     'essential %s says why it was sent and has no unsubscribe link or header',
     async (event) => {
       const input = cases.find((item) => item.event === event)!.input
@@ -157,7 +175,7 @@ describe('initial email templates', () => {
     expect(result.text).toContain('because Bright Minds teaches you on Kanvise.')
   })
 
-  it.each(['live_class_reminder', 'assignment_deadline', 'submission_graded', 'mock_published', 'mock_fully_graded'] as const)(
+  it.each(['live_class_reminder', 'assignment_deadline', 'submission_graded', 'mock_published', 'mock_fully_graded', 'starting_check_finished'] as const)(
     'switchable %s has an Unsubscribe link and one-click headers',
     async (event) => {
       const input = cases.find((item) => item.event === event)!.input

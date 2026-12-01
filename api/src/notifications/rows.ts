@@ -186,6 +186,15 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
   mock_published: { kind: 'switchable', ntf: 'NTF-407', row: 'quiz_emails' },
   // No NTF-01 entry for a quiz result email; switchable with the quiz emails.
   mock_fully_graded: { kind: 'switchable', ntf: null, row: 'quiz_emails' },
+  starting_check_sent: {
+    kind: 'always', ntf: 'NTF-409',
+    reason: (input) => `You're getting this because ${clean(input.tutorName)} sent you a starting check on Kanvise.`,
+  },
+  starting_check_reminder: {
+    kind: 'always', ntf: 'NTF-410',
+    reason: (input) => `You're getting this because ${clean(input.tutorName)} sent you a starting check reminder on Kanvise.`,
+  },
+  starting_check_finished: { kind: 'switchable', ntf: 'NTF-411', row: 'starting_check_finished' },
   // Onboarding emails to new tutors and admins: no NTF-01 entry.
   founder_letter: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
   meet_kavi: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
@@ -223,4 +232,7 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   // NTF-211 and NTF-212 go to the tutor and follow their CFG-N rows.
   student_waiting: { push: 'student_waiting', email: 'always' },
   lesson_not_started: { push: 'lesson_not_started', email: 'lesson_not_started' },
+  starting_check_sent: { push: 'always', email: 'always' },
+  starting_check_reminder: { push: 'always', email: 'always' },
+  starting_check_finished: { push: 'starting_check_finished', email: 'starting_check_finished' },
 }

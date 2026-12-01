@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { parseApiResponse } from '@/lib/api-request'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { apiRequest, parseApiResponse } from '@/lib/api-request'
 
 type Question = {
   id: string
@@ -21,7 +21,7 @@ type Payload = {
 const apiUrl = () => process.env.NEXT_PUBLIC_API_URL || ''
 const LOAD_ERROR = 'We could not load this Starting Check. Ask your tutor for a new link.'
 
-export function StartingCheckClient({ token }: { token: string }) {
+export function StartingCheckClient({ token, checkId }: { token?: string; checkId?: string }) {
   const [payload, setPayload] = useState<Payload | null>(null)
   const [position, setPosition] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
@@ -31,10 +31,15 @@ export function StartingCheckClient({ token }: { token: string }) {
   const [finished, setFinished] = useState(false)
 
   const question = payload?.questions[position]
+  const path = token
+    ? `/public/starting-checks/${encodeURIComponent(token)}`
+    : `/starting-checks/${encodeURIComponent(checkId || '')}`
+  const request = useCallback(<T,>(suffix = '', init?: RequestInit) => token
+    ? fetch(`${apiUrl()}${path}${suffix}`, init).then(response => parseApiResponse<T>(response, LOAD_ERROR))
+    : apiRequest<T>(`${apiUrl()}${path}${suffix}`, LOAD_ERROR, init), [token, path])
   useEffect(() => {
     let active = true
-    fetch(`${apiUrl()}/public/starting-checks/${encodeURIComponent(token)}`, { cache: 'no-store' })
-      .then(response => parseApiResponse<{ data: Payload }>(response, LOAD_ERROR))
+    request<{ data: Payload }>('', { cache: 'no-store' })
       .then(result => {
         if (!active) return
         setPayload(result.data)
@@ -45,7 +50,7 @@ export function StartingCheckClient({ token }: { token: string }) {
       .catch((reason: unknown) => active && setError(reason instanceof Error ? reason.message : LOAD_ERROR))
       .finally(() => active && setLoading(false))
     return () => { active = false }
-  }, [token])
+  }, [request])
 
   const progress = useMemo(() => {
     if (!payload?.questions.length) return 'No questions yet'
@@ -58,11 +63,10 @@ export function StartingCheckClient({ token }: { token: string }) {
     setPending(true)
     setError(null)
     try {
-      const response = await fetch(`${apiUrl()}/public/starting-checks/${encodeURIComponent(token)}/answers`, {
+      await request('/answers', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question_id: question.id, option_index: optionIndex }),
       })
-      await parseApiResponse(response, 'We could not save that answer. Try again.')
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : 'We could not save that answer. Try again.')
     } finally {
@@ -75,8 +79,7 @@ export function StartingCheckClient({ token }: { token: string }) {
     setPending(true)
     setError(null)
     try {
-      const response = await fetch(`${apiUrl()}/public/starting-checks/${encodeURIComponent(token)}/finish`, { method: 'POST' })
-      await parseApiResponse(response, 'We could not finish this Starting Check. Try again.')
+      await request('/finish', { method: 'POST' })
       setFinished(true)
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : 'We could not finish this Starting Check. Try again.')

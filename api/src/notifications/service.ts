@@ -147,7 +147,9 @@ export async function deliverNotification<K extends NotificationEvent>(
         }
       }
 
-      if (!await alreadySent('in_app')) try {
+      if (request.channels?.inApp === false) {
+        await record('in_app', 'skipped', 'Not requested for this notification')
+      } else if (!await alreadySent('in_app')) try {
         const created = await dependencies.repository.createInApp({
           schoolId: request.schoolId,
           recipientId: recipient.id,
@@ -164,8 +166,10 @@ export async function deliverNotification<K extends NotificationEvent>(
         await record('in_app', 'failed', errorMessage(error))
       }
 
-      const pushSentBefore = await alreadySent('push')
-      if (!pushSentBefore && !channelOn(recipient.id, 'push')) {
+      const pushSentBefore = request.channels?.push === false ? false : await alreadySent('push')
+      if (request.channels?.push === false) {
+        await record('push', 'skipped', 'Not requested for this notification')
+      } else if (!pushSentBefore && !channelOn(recipient.id, 'push')) {
         result.switchedOff += 1
         await record('push', 'skipped', 'Switched off')
       } else if (!pushSentBefore) try {
@@ -195,6 +199,10 @@ export async function deliverNotification<K extends NotificationEvent>(
       }
 
       if (!emailEvent || !request.emailInput) return
+      if (request.channels?.email === false) {
+        await record('email', 'skipped', 'Not requested for this notification')
+        return
+      }
       if (!recipient.email) {
         result.skippedNoEmail += 1
         await record('email', 'skipped', 'Recipient has no email address')

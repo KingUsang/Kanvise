@@ -46,6 +46,7 @@ describe('StudentNotificationsView (SA-09)', () => {
   it('links known notifications to their destination and leaves unknown legacy types readable', () => {
     expect(studentNotificationHref({ type: 'class_cancelled', related_entity_id: 'class/1' })).toBe('/class/class%2F1')
     expect(studentNotificationHref({ type: 'class_recap_ready', related_entity_id: 'class-1' })).toBe('/dashboard/student/classes/class-1/recording')
+    expect(studentNotificationHref({ type: 'starting_check_sent', related_entity_id: 'check-1' })).toBe('/dashboard/student/starting-check/check-1')
     expect(studentNotificationHref({ type: 'old_event', related_entity_id: 'x' })).toBeNull()
   })
 })

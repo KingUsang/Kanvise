@@ -28,6 +28,9 @@ export function studentNotificationHref(item: Pick<StudentNotification, 'type' |
       return id ? `/dashboard/student/mocks/${encodeURIComponent(id)}` : null
     case 'mock_fully_graded':
       return id ? `/dashboard/student/mocks/result/${encodeURIComponent(id)}` : null
+    case 'starting_check_sent':
+    case 'starting_check_reminder':
+      return id ? `/dashboard/student/starting-check/${encodeURIComponent(id)}` : null
     default:
       return null
   }

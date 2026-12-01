@@ -14,6 +14,7 @@ import { tutorCanManageCourse } from '../lib/course-management-access'
 import { studentHasCourseAccess } from '../lib/student-course-access'
 import { mapSafeRpcError } from '../lib/safe-rpc-error'
 import { enqueueKaviSuggestionRefreshSafe } from '../kavi/jobs/maintenance'
+import { notifyStartingCheckFinished, notifyStartingCheckReminder, notifyStartingCheckSent } from '../notifications/triggers'
 
 /** Step 8's bounded Without-Kavi diagnostic flow (04 DIAG-D/P/S/R). */
 export const startingChecksRouter = new Hono<{ Variables: TenantVariables }>()
@@ -75,6 +76,38 @@ function safeRpc(c: any, error: unknown, fallback: string, statuses: Record<stri
 
 function frontendUrl() {
   return (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '')
+}
+
+async function loadCourseName(schoolId: string, courseId: string) {
+  const { data, error } = await db.from('courses').select('name').eq('school_id', schoolId).eq('id', courseId).maybeSingle()
+  if (error) throw error
+  return data?.name || 'your course'
+}
+
+async function loadCourseStaffIds(schoolId: string, courseId: string) {
+  const { data, error } = await db.from('tutor_course_assignments').select('tutor_id').eq('school_id', schoolId).eq('course_id', courseId)
+  if (error) throw error
+  return [...new Set((data || []).map((row: any) => row.tutor_id).filter(Boolean))] as string[]
+}
+
+function displayName(profile: { first_name?: string | null; last_name?: string | null } | null | undefined, fallback: string) {
+  return [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || fallback
+}
+
+async function notifyFinishedStartingCheck(schoolId: string, check: any, studentId: string) {
+  const [courseName, tutorIds, profile] = await Promise.all([
+    loadCourseName(schoolId, check.course_id),
+    loadCourseStaffIds(schoolId, check.course_id),
+    db.from('user_profiles').select('first_name, last_name').eq('school_id', schoolId).eq('id', studentId).maybeSingle(),
+  ])
+  await notifyStartingCheckFinished({
+    id: check.id,
+    schoolId,
+    courseId: check.course_id,
+    tutorIds,
+    studentName: displayName(profile.data, 'Student'),
+    courseName,
+  })
 }
 
 function token() {
@@ -246,6 +279,20 @@ startingChecksRouter.post('/:id/send', requireMembershipRole('admin', 'tutor'), 
   })
   if (error) return safeRpc(c, error, 'Could not send the starting check', { STUDENT_NOT_ON_COURSE: 400 })
   const byStudent = new Map<string, { attempt_id?: string }>((attempts || []).map((row: any) => [row.student_id, row]))
+  try {
+    const courseName = await loadCourseName(user.school_id, check.course_id)
+    const tutorName = displayName(user, 'Your tutor')
+    await Promise.allSettled(issued.map(async (item) => notifyStartingCheckSent({
+      id: check.id,
+      schoolId: user.school_id,
+      studentId: item.student_id,
+      tutorName,
+      courseName,
+      checkUrl: `${frontendUrl()}/starting-check/${item.generated.raw}`,
+    })))
+  } catch (notificationError) {
+    console.error('starting_check.notification_setup_failed', { code: (notificationError as any)?.code })
+  }
   return c.json({ data: {
     check_id: check.id,
     students: issued.map((item: IssuedStudent) => ({
@@ -257,6 +304,42 @@ startingChecksRouter.post('/:id/send', requireMembershipRole('admin', 'tutor'), 
       expires_at: item.student.email ? null : expiresAt,
     })),
   }, message: 'Starting check prepared. Students with no email have a personal link to copy.' })
+})
+
+startingChecksRouter.post('/:id/remind/:studentId', requireMembershipRole('admin', 'tutor'), async c => {
+  const user = accountUser(c)
+  const check = await loadCheck(user.school_id, c.req.param('id') || '')
+  if (!check) return c.json({ error: 'Starting check not found', code: 'NOT_FOUND' }, 404)
+  const access = await canManage(user, check.course_id)
+  if (access.kind === 'error') return c.json({ error: 'Could not verify course access', code: 'COURSE_ACCESS_UNAVAILABLE' }, 503)
+  if (access.kind === 'denied') return c.json({ error: 'Starting check not found', code: 'NOT_FOUND' }, 404)
+  if (check.status !== 'sent') return c.json({ error: 'This starting check is not waiting for a response', code: 'CHECK_NOT_SENT' }, 409)
+  const studentId = c.req.param('studentId') || ''
+  const recipient = await db.from('starting_check_recipients').select('student_id').eq('school_id', user.school_id).eq('check_id', check.id).eq('student_id', studentId).maybeSingle()
+  if (recipient.error) return c.json({ error: 'Could not load starting check Student', code: 'DATABASE_ERROR' }, 503)
+  if (!recipient.data) return c.json({ error: 'Starting check Student not found', code: 'NOT_FOUND' }, 404)
+  const profile = await db.from('user_profiles').select('id, first_name, last_name, email').eq('school_id', user.school_id).eq('id', studentId).maybeSingle()
+  if (profile.error) return c.json({ error: 'Could not load starting check Student', code: 'DATABASE_ERROR' }, 503)
+  if (!profile.data?.email) return c.json({ data: { sent: false, code: 'NO_EMAIL', message: 'This Student has no email address. Use their personal link or WhatsApp.' } })
+  const attempt = await loadAttempt(user.school_id, check.id, studentId)
+  if (!attempt || attempt.finished_at) return c.json({ error: 'Starting check response not found', code: 'ATTEMPT_UNAVAILABLE' }, 404)
+  const generated = token()
+  const { data: rotated, error: rotateError } = await db.from('starting_check_attempts').update({ token_hash: generated.hash, token_expires_at: new Date(Date.now() + 14 * 86_400_000).toISOString() }).eq('school_id', user.school_id).eq('id', attempt.id).is('revoked_at', null).select('id').maybeSingle()
+  if (rotateError) return c.json({ error: 'Could not prepare the reminder', code: 'DATABASE_ERROR' }, 503)
+  if (!rotated) return c.json({ error: 'Starting check response not found', code: 'ATTEMPT_UNAVAILABLE' }, 404)
+  try {
+    await notifyStartingCheckReminder({
+      id: check.id,
+      schoolId: user.school_id,
+      studentId,
+      tutorName: displayName(user, 'Your tutor'),
+      checkUrl: `${frontendUrl()}/starting-check/${generated.raw}`,
+    })
+  } catch (notificationError) {
+    console.error('starting_check.reminder_failed', { code: (notificationError as any)?.code })
+    return c.json({ error: 'Could not send the reminder', code: 'NOTIFICATION_UNAVAILABLE' }, 503)
+  }
+  return c.json({ data: { sent: true, message: 'Reminder sent.' } })
 })
 
 async function loadAttempt(schoolId: string, checkId: string, studentId: string) {
@@ -328,6 +411,7 @@ startingChecksRouter.post('/:id/finish', async c => {
   if (!access) return c.json({ error: 'Starting check not found', code: 'NOT_FOUND' }, 404)
   const attempt = await loadAttempt(user.school_id, check.id, user.id)
   if (!attempt) return c.json({ error: 'Starting check not found', code: 'NOT_FOUND' }, 404)
+  const wasFinished = Boolean(attempt.finished_at)
   const { data, error } = await db.rpc('finish_starting_check', { p_school_id: user.school_id, p_attempt_id: attempt.id })
   if (error) return safeRpc(c, error, 'Could not finish the starting check')
   await enqueueKaviSuggestionRefreshSafe({
@@ -336,6 +420,13 @@ startingChecksRouter.post('/:id/finish', async c => {
     trigger: 'starting_check_finished',
     sourceEntityId: attempt.id,
   })
+  if (!wasFinished) {
+    try {
+      await notifyFinishedStartingCheck(user.school_id, check, user.id)
+    } catch (notificationError) {
+      console.error('starting_check.finished_notification_failed', { code: (notificationError as any)?.code })
+    }
+  }
   return c.json({ data: { finished: true, message: 'All done, thanks. Your tutor will use this to plan your lessons.', result_count: data?.results?.length ?? 0 } })
 })
 
@@ -408,6 +499,7 @@ publicStartingChecksRouter.post('/:token/answers', async c => {
 publicStartingChecksRouter.post('/:token/finish', async c => {
   const attempt = await publicAttempt(c.req.param('token'))
   if (!attempt) return c.json({ error: 'This link has expired. Ask your tutor for a new one.', code: 'LINK_EXPIRED' }, 410)
+  const wasFinished = Boolean(attempt.finished_at)
   const { error } = await db.rpc('finish_starting_check', { p_school_id: attempt.school_id, p_attempt_id: attempt.id })
   if (error) return safeRpc(c, error, 'Could not finish the starting check')
   const check = await loadCheck(attempt.school_id, attempt.check_id)
@@ -418,6 +510,13 @@ publicStartingChecksRouter.post('/:token/finish', async c => {
       trigger: 'starting_check_finished',
       sourceEntityId: attempt.id,
     })
+    if (!wasFinished) {
+      try {
+        await notifyFinishedStartingCheck(attempt.school_id, check, attempt.student_id)
+      } catch (notificationError) {
+        console.error('starting_check.finished_notification_failed', { code: (notificationError as any)?.code })
+      }
+    }
   }
   return c.json({ data: { finished: true, message: 'All done, thanks. Your tutor will use this to plan your lessons.' } })
 })

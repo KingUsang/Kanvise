@@ -63,6 +63,10 @@ export async function sendStartingCheck(id: string) {
   return (await apiRequest<{ data: { check_id: string; students: Array<{ id: string; name: string; delivery: string; link: string | null }> } }>(`${base()}/${encodeURIComponent(id)}/send`, "We couldn't send the starting check.", request('POST'))).data
 }
 
+export async function remindStartingCheck(id: string, studentId: string) {
+  return (await apiRequest<{ data: { sent: boolean; code?: string; message?: string } }>(`${base()}/${encodeURIComponent(id)}/remind/${encodeURIComponent(studentId)}`, "We couldn't send the reminder.", request('POST'))).data
+}
+
 export async function fetchStartingCheckResults(id: string): Promise<StartingCheckAttemptResult[]> {
   return (await apiRequest<{ data: StartingCheckAttemptResult[] }>(`${base()}/${encodeURIComponent(id)}/results`, "We couldn't load starting check results.")).data
 }

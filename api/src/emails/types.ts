@@ -75,6 +75,25 @@ export type MockFullyGradedEmailInput = {
   resultsUrl: string
 }
 
+export type StartingCheckSentEmailInput = {
+  firstName: string
+  tutorName: string
+  courseName: string
+  checkUrl: string
+}
+
+export type StartingCheckReminderEmailInput = {
+  firstName: string
+  tutorName: string
+  checkUrl: string
+}
+
+export type StartingCheckFinishedEmailInput = {
+  studentName: string
+  courseName: string
+  resultsUrl: string
+}
+
 export type LifecycleDripEmailInput = {
   firstName: string
   actionUrl: string
@@ -91,6 +110,9 @@ export type EmailTemplateInputs = {
   submission_graded: SubmissionGradedEmailInput
   mock_published: MockPublishedEmailInput
   mock_fully_graded: MockFullyGradedEmailInput
+  starting_check_sent: StartingCheckSentEmailInput
+  starting_check_reminder: StartingCheckReminderEmailInput
+  starting_check_finished: StartingCheckFinishedEmailInput
   founder_letter: LifecycleDripEmailInput
   meet_kavi: LifecycleDripEmailInput
   use_this_thing: LifecycleDripEmailInput

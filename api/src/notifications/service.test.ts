@@ -149,6 +149,18 @@ describe('deliverNotification', () => {
     }))
   })
 
+  it('honours explicit channel omissions for Bell/email-only notifications', async () => {
+    const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada' }])
+    const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+    const sendPush = vi.fn(async () => ({ sent: 1, alreadySent: 0, skipped: 0, failures: [] }))
+    const result = await deliverNotification({
+      ...request,
+      channels: { inApp: true, push: false, email: true },
+    }, { repository, sendEmail, sendPush, logger: quietLogger })
+    expect(result).toMatchObject({ inAppCreated: 1, emailsSent: 1, pushSent: 0 })
+    expect(sendPush).not.toHaveBeenCalled()
+  })
+
   it('continues email and in-app delivery when push fails', async () => {
     const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'ada@example.com', firstName: 'Ada' }])
     const sendEmail = vi.fn(async () => ({ id: 'email-1' }))

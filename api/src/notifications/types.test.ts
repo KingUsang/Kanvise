@@ -18,6 +18,9 @@ describe('notification type contract', () => {
       lesson_remind: null,
       student_waiting: null,
       lesson_not_started: null,
+      starting_check_sent: 'starting_check_sent',
+      starting_check_reminder: 'starting_check_reminder',
+      starting_check_finished: 'starting_check_finished',
     })
   })
 })

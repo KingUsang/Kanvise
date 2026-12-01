@@ -12,6 +12,9 @@ import {
   notifyMockFullyGraded,
   notifyMockPublished,
   notifySubmissionGraded,
+  notifyStartingCheckSent,
+  notifyStartingCheckReminder,
+  notifyStartingCheckFinished,
 } from './triggers'
 
 beforeEach(() => { process.env.FRONTEND_URL = 'https://kanvise.test/' })
@@ -159,5 +162,38 @@ describe('lesson alerts (07 CR-11, 18 NTF-207 to NTF-212)', () => {
     expect(first).toMatchObject({ event: 'lesson_not_started', title: "Your 4:00 PM lesson hasn't started", recipients: { staffIds: ['t1'] } })
     expect(first.push.body).toBe('Casey is waiting.')
     expect(second.push.body).toBe('Students can join once you start.')
+  })
+})
+
+describe('Starting Check alerts (18 NTF-409 to NTF-411)', () => {
+  const deliver = vi.fn(async () => result as any)
+  beforeEach(() => deliver.mockClear())
+
+  it('sends the initial Student alert by Bell and essential email, without push', async () => {
+    await notifyStartingCheckSent({ id: 'check-1', schoolId: 's1', studentId: 'student-1', tutorName: 'Michael Chen', courseName: 'Physics', checkUrl: 'https://kanvise.test/starting-check/token' }, deliver as any)
+    const request = (deliver.mock.calls[0] as any[])[0]
+    expect(request).toMatchObject({
+      event: 'starting_check_sent', recipients: { recipientIds: ['student-1'] },
+      channels: { inApp: true, push: false, email: true },
+      relatedEntityType: 'starting_check', relatedEntityId: 'check-1',
+    })
+    expect(request.emailInput({ id: 'student-1', firstName: 'Ada' })).toMatchObject({ tutorName: 'Michael Chen', checkUrl: 'https://kanvise.test/starting-check/token' })
+  })
+
+  it('keeps reminders email-only and targets one Student', async () => {
+    await notifyStartingCheckReminder({ id: 'check-1', schoolId: 's1', studentId: 'student-1', tutorName: 'Michael Chen', checkUrl: 'https://kanvise.test/starting-check/token' }, deliver as any)
+    expect(deliver.mock.calls[0][0]).toMatchObject({
+      event: 'starting_check_reminder', recipients: { recipientIds: ['student-1'] },
+      channels: { inApp: false, push: false, email: true },
+    })
+  })
+
+  it('notifies assigned staff with the course results destination when finished', async () => {
+    await notifyStartingCheckFinished({ id: 'check-1', schoolId: 's1', courseId: 'course-1', tutorIds: ['tutor-1'], studentName: 'Ada Okafor', courseName: 'Physics' }, deliver as any)
+    expect(deliver.mock.calls[0][0]).toMatchObject({
+      event: 'starting_check_finished', recipients: { staffIds: ['tutor-1'] },
+      push: { url: '/dashboard/courses/course-1' },
+    })
+    expect(deliver.mock.calls[0][0].emailInput({ id: 'tutor-1', firstName: 'Michael' }).resultsUrl).toBe('https://kanvise.test/dashboard/courses/course-1')
   })
 })

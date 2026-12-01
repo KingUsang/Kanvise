@@ -29,6 +29,12 @@ export const emailSubjects = {
     `New mock available: ${subjectValue(input.mockTitle)}`,
   mock_fully_graded: (input: EmailTemplateInputs['mock_fully_graded']) =>
     `Your mock result is ready: ${subjectValue(input.mockTitle)}`,
+  starting_check_sent: (input: EmailTemplateInputs['starting_check_sent']) =>
+    `${subjectValue(input.tutorName)} has sent you a short check`,
+  starting_check_reminder: (input: EmailTemplateInputs['starting_check_reminder']) =>
+    `Reminder: ${subjectValue(input.tutorName)}'s short check is waiting`,
+  starting_check_finished: (input: EmailTemplateInputs['starting_check_finished']) =>
+    `${subjectValue(input.studentName)} finished the starting check for ${subjectValue(input.courseName)}`,
   founder_letter: () => `There’s a reason we asked you to be here 💛`,
   meet_kavi: () => `Okay, I have something to tell you 👀`,
   use_this_thing: () => `You’re in. Now let’s actually use Kanvise 👀`,
