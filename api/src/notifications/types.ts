@@ -18,6 +18,13 @@ export const notificationEmailEvents = {
   lesson_reminder_day: 'live_class_reminder',
   lesson_start_reminder: null,
   lesson_started: null,
+  // NTF-201..206 lifecycle events keep distinct ledger keys while reusing the
+  // established lesson email renderer.
+  lesson_scheduled: 'lesson_lifecycle',
+  lesson_rescheduled: 'lesson_lifecycle',
+  lesson_series_changed: 'lesson_lifecycle',
+  student_added_to_lesson: 'lesson_lifecycle',
+  student_removed_from_lesson: 'lesson_lifecycle',
   // NTF-210: the tutor pressed Remind beside a student who is not here yet. Bell and push; the email is not built yet.
   lesson_remind: null,
   student_waiting: null,

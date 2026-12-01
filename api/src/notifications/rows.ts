@@ -172,6 +172,7 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
   },
   // NTF-207: students switch it in SA-10 Email reminders.
   live_class_reminder: { kind: 'switchable', ntf: 'NTF-207', row: 'lesson_reminders' },
+  lesson_lifecycle: { kind: 'always', ntf: null, reason: () => "You're getting this because you are enrolled in this lesson." },
   // NTF-204: always.
   class_cancellation: {
     kind: 'always', ntf: 'NTF-204',
@@ -230,6 +231,11 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   lesson_start_reminder: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
   // NTF-209: students' Push; never emailed.
   lesson_started: { push: 'student_push', email: 'always' },
+  lesson_scheduled: { push: 'always', email: 'always' },
+  lesson_rescheduled: { push: 'always', email: 'always' },
+  lesson_series_changed: { push: 'always', email: 'always' },
+  student_added_to_lesson: { push: 'always', email: 'always' },
+  student_removed_from_lesson: { push: 'always', email: 'always' },
   // NTF-210: a person sent it, so it always goes.
   lesson_remind: { push: 'always', email: 'always' },
   // NTF-211 and NTF-212 go to the tutor and follow their CFG-N rows.

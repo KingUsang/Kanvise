@@ -19,6 +19,7 @@ export const emailSubjects = {
     `Payment confirmed — ${subjectValue(input.programmeName)}`,
   live_class_reminder: (input: EmailTemplateInputs['live_class_reminder']) =>
     `Class reminder: ${subjectValue(input.classTitle)}`,
+  lesson_lifecycle: (input: EmailTemplateInputs['lesson_lifecycle']) => input.subject,
   class_cancellation: (input: EmailTemplateInputs['class_cancellation']) =>
     `Lesson cancelled: ${subjectValue(input.classTitle)}`,
   assignment_deadline: (input: EmailTemplateInputs['assignment_deadline']) =>

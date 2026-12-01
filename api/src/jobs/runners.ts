@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase'
 import { lessonWords } from '../lib/join-links'
 import { notifyAssignmentDeadline, notifyClassCancelled, notifyLiveClassReminder, notifyMockPublished, notifyStartingCheckFinished, notifyTutorLessonStartReminder } from '../notifications/triggers'
+import { deliverLessonLifecycleJob, type LessonLifecycleJob } from '../notifications/lesson-lifecycle'
 import { jobsRepository, type JobsRepository } from './repository'
 import { durableJobStore, type DurableJob, type DurableJobHandlers, type DurableJobStore } from './durable-jobs'
 
@@ -43,6 +44,7 @@ export const MOCK_NOTIFY_JOB = 'notify_mock_published'
 export const LIVE_CLASS_REMINDER_JOB = 'notify_live_class_reminder'
 // Queued by the cancel_live_class_with_outbox RPC in the same transaction as the cancellation.
 export const CLASS_CANCELLED_NOTIFY_JOB = 'notify_class_cancelled'
+export const LESSON_LIFECYCLE_NOTIFY_JOB = 'notify_lesson_lifecycle'
 export const STARTING_CHECK_FINISHED_NOTIFY_JOB = 'notify_starting_check_finished'
 export const TUTOR_LESSON_START_REMINDER_JOB = 'notify_tutor_lesson_start'
 
@@ -257,6 +259,10 @@ export function createNotificationJobHandlers(dependencies = defaults): DurableJ
       // Channel state is stored per recipient, so a retry only re-sends failed channels.
       const delivery = await dependencies.notifyCancelled(job.payload as any) as Delivery
       await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'class_cancelled')
+    },
+    [LESSON_LIFECYCLE_NOTIFY_JOB]: async (job) => {
+      const delivery = await deliverLessonLifecycleJob(job.payload as unknown as LessonLifecycleJob)
+      await finishNotification(job, delivery?.failures.length || 0, async () => {}, dependencies, 'lesson_lifecycle')
     },
     [STARTING_CHECK_FINISHED_NOTIFY_JOB]: async (job) => {
       const input = await dependencies.loadStartingCheckFinished(job.payload as StartingCheckFinishedPayload)

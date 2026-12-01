@@ -35,6 +35,16 @@ export type LiveClassReminderEmailInput = {
   joinUrl: string
 }
 
+export type LessonLifecycleEmailInput = {
+  firstName: string
+  classTitle: string
+  courseName: string
+  startsAt: string
+  actionUrl: string
+  subject: string
+  message: string
+}
+
 export type ClassCancellationEmailInput = {
   firstName: string
   classTitle: string
@@ -105,6 +115,7 @@ export type EmailTemplateInputs = {
   welcome: WelcomeEmailInput
   payment_confirmed: PaymentConfirmedEmailInput
   live_class_reminder: LiveClassReminderEmailInput
+  lesson_lifecycle: LessonLifecycleEmailInput
   class_cancellation: ClassCancellationEmailInput
   assignment_deadline: AssignmentDeadlineEmailInput
   submission_graded: SubmissionGradedEmailInput

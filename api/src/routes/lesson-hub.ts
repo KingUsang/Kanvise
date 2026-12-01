@@ -38,6 +38,7 @@ import {
   handleLessonSummaryFinalizedForKaviSafe,
 } from '../kavi/jobs/maintenance'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
+import { enqueueLessonLifecycle, holdLessonLifecycle } from '../notifications/lesson-lifecycle'
 
 /*
  * Lessons (05, 03 DB-03, 09). One router for the staff Lessons and Calendar
@@ -102,6 +103,16 @@ async function reachLesson(c: any, id: string): Promise<{ lesson: LessonRow } | 
 const skippedNote = (skipped: number) => (skipped > 0 ? `. ${skipped} later ${skipped === 1 ? 'lesson belongs' : 'lessons belong'} to another tutor and ${skipped === 1 ? 'was left as it is' : 'were left as they are'}.` : '')
 
 const sampleBlocked = (c: any) => c.json({ error: 'This is a sample course. Create your own course to schedule lessons.', code: 'SAMPLE_COURSE' }, 409)
+
+async function queueLifecycle(action: () => Promise<unknown>, label: string) {
+  try {
+    await action()
+  } catch (error) {
+    // The lesson mutation has already committed. Keep its response truthful and
+    // leave the operational failure visible for the scheduler/operator.
+    console.error(`[lesson-hub] ${label} notification queue failed`, error)
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Shared pieces: repeat rule, scoped query
@@ -584,6 +595,9 @@ lessonHubRouter.post('/', staff, async (c) => {
     })
     if (error) return answer(c, error, 'schedule the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
+    if (ids[0]) await queueLifecycle(() => enqueueLessonLifecycle({
+      event: 'lesson_scheduled', lessonId: ids[0], schoolId: account.id, seriesId: (data as any)?.series_id ?? null,
+    }), 'schedule')
     return c.json({
       data: { lesson_ids: ids, first_lesson_id: ids[0] ?? null, count: ids.length, series_id: (data as any)?.series_id ?? null },
       message: ids.length === 1 ? 'Lesson scheduled' : `${ids.length} lessons scheduled`,
@@ -788,7 +802,15 @@ lessonHubRouter.post('/:id/reschedule', staff, async (c) => {
     const fresh = await loadLessonById(account.id, found.lesson.id)
     const ids = ((data as any)?.lesson_ids || []) as string[]
     const skipped = Number((data as any)?.skipped) || 0
-    return c.json({ data: { lesson_ids: ids, skipped, series_id: (data as any)?.series_id ?? null, series_split: Boolean((data as any)?.series_split), lesson: fresh ? await lessonDetail(c, fresh) : null }, message: (ids.length === 1 ? 'Lesson moved' : `${ids.length} lessons moved`) + skippedNote(skipped) })
+    let heldMessageId: string | null = null
+    if (ids[0]) {
+      const event = parsed.data.scope === 'following' && (data as any)?.series_id ? 'lesson_series_changed' as const : 'lesson_rescheduled' as const
+      await queueLifecycle(async () => {
+        const held = await holdLessonLifecycle({ event, schoolId: account.id, actorId: userOf(c).id, lessonId: ids[0], seriesId: (data as any)?.series_id ?? null })
+        heldMessageId = held.id
+      }, 'reschedule')
+    }
+    return c.json({ data: { lesson_ids: ids, skipped, series_id: (data as any)?.series_id ?? null, series_split: Boolean((data as any)?.series_split), lesson: fresh ? await lessonDetail(c, fresh) : null, undo_seconds: UNDO_WINDOW_MS / 1000, held_message_id: heldMessageId }, message: (ids.length === 1 ? 'Lesson moved' : `${ids.length} lessons moved`) + skippedNote(skipped) })
   } catch (error) {
     return failed(c, error, 'move the lesson')
   }
@@ -834,12 +856,25 @@ lessonHubRouter.put('/:id/students', staff, async (c) => {
     const found = await reachLesson(c, c.req.param('id') as string)
     if ('error' in found) return found.error
     const account = accountOf(c)
+    const before = (rethrow(await db.from('lesson_students').select('student_id').eq('school_id', account.id).eq('lesson_id', found.lesson.id).is('removed_at', null)) as Array<{ student_id: string }> | null) || []
+    const beforeIds = before.map((row) => row.student_id)
+    const requestedIds = [...new Set(parsed.data.student_ids)]
     const { error } = await db.rpc('set_lesson_students', {
-      p_school_id: account.id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id, p_student_ids: [...new Set(parsed.data.student_ids)],
+      p_school_id: account.id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id, p_student_ids: requestedIds,
     })
     if (error) return answer(c, error, 'save the students')
+    const addedIds = requestedIds.filter((id) => !beforeIds.includes(id))
+    const removedIds = beforeIds.filter((id) => !requestedIds.includes(id))
+    for (const studentId of addedIds) await queueLifecycle(() => enqueueLessonLifecycle({
+      event: 'student_added_to_lesson', lessonId: found.lesson.id, schoolId: account.id, studentId,
+    }), 'student-add')
+    const heldMessageIds: string[] = []
+    for (const studentId of removedIds) await queueLifecycle(async () => {
+      const held = await holdLessonLifecycle({ event: 'student_removed_from_lesson', schoolId: account.id, actorId: userOf(c).id, lessonId: found.lesson.id, studentId })
+      heldMessageIds.push(held.id)
+    }, 'student-remove')
     const fresh = await loadLessonById(account.id, found.lesson.id)
-    return c.json({ data: fresh ? await lessonDetail(c, fresh) : null })
+    return c.json({ data: fresh ? await lessonDetail(c, fresh) : null, undo_seconds: heldMessageIds.length ? UNDO_WINDOW_MS / 1000 : 0, held_message_ids: heldMessageIds })
   } catch (error) {
     return failed(c, error, 'save the students')
   }

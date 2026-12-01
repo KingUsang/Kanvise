@@ -4,6 +4,7 @@ import { emailSubjects } from './subjects'
 import { AssignmentDeadlineEmail } from './templates/assignment-deadline'
 import { ClassCancellationEmail } from './templates/class-cancellation'
 import { LiveClassReminderEmail } from './templates/live-class-reminder'
+import { LessonLifecycleEmail } from './templates/lesson-lifecycle'
 import { MockFullyGradedEmail } from './templates/mock-fully-graded'
 import { MockPublishedEmail } from './templates/mock-published'
 import { PaymentConfirmedEmail } from './templates/payment-confirmed'
@@ -40,6 +41,7 @@ const linkFields: { [K in EmailEventName]: Array<keyof EmailTemplateInputs[K]> }
   welcome: ['dashboardUrl'],
   payment_confirmed: ['dashboardUrl'],
   live_class_reminder: ['joinUrl'],
+  lesson_lifecycle: ['actionUrl'],
   class_cancellation: ['dashboardUrl'],
   assignment_deadline: ['assignmentUrl'],
   submission_graded: ['submissionUrl'],
@@ -78,6 +80,7 @@ function buildEmail<K extends EmailEventName>(event: K, input: EmailTemplateInpu
     }
     case 'payment_confirmed': return <PaymentConfirmedEmail {...input as EmailTemplateInputs['payment_confirmed']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'live_class_reminder': return <LiveClassReminderEmail {...input as EmailTemplateInputs['live_class_reminder']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'lesson_lifecycle': return <LessonLifecycleEmail {...input as EmailTemplateInputs['lesson_lifecycle']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'class_cancellation': return <ClassCancellationEmail {...input as EmailTemplateInputs['class_cancellation']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'assignment_deadline': return <AssignmentDeadlineEmail {...input as EmailTemplateInputs['assignment_deadline']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'submission_graded': return <SubmissionGradedEmail {...input as EmailTemplateInputs['submission_graded']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />

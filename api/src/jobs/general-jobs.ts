@@ -10,6 +10,7 @@ import { runDurableJobs } from './durable-jobs'
 import { createNotificationJobHandlers } from './runners'
 import { storageCleanupHandlers } from './storage-cleanup'
 import { createHeldMessageJobHandlers } from '../notifications/held-messages'
+import { registerLessonLifecycleHeldBuilders } from '../notifications/lesson-lifecycle'
 
 function buildDefaultSuggestionHandlers() {
   const config = loadKaviConfig()
@@ -33,6 +34,7 @@ function buildDefaultSuggestionHandlers() {
 }
 
 export function runGeneralDurableJobs() {
+  registerLessonLifecycleHeldBuilders()
   return runDurableJobs({
     handlers: {
       ...createNotificationJobHandlers(),
