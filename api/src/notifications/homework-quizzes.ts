@@ -10,6 +10,7 @@ export type HomeworkQuizNotificationPayload = {
   kind: 'homework_set' | 'homework_due_changed' | 'homework_reminded' | 'homework_handed_in' | 'homework_marked' | 'homework_redo' | 'quiz_set' | 'quiz_finished'
   assignmentId?: string
   submissionId?: string
+  submissionVersion?: number
   studentId?: string
   quizId?: string
   attemptId?: string
@@ -131,23 +132,22 @@ export async function deliverHomeworkQuizNotification(payload: HomeworkQuizNotif
         ]) as Array<{ student_id: string; item_key: string; occurred_at: string }> || []
         const activeIds = new Set(await activeCourseStudents(payload.schoolId, item.course_id, groupItems.map((row) => row.student_id)))
         const eligible = groupItems.filter((row) => activeIds.has(row.student_id)).sort((a, b) => a.occurred_at.localeCompare(b.occurred_at) || a.item_key.localeCompare(b.item_key))
-        const additional = eligible.slice(1)
-        if (!additional.length) return null
+        const studentIds = [...new Set(eligible.map((row) => row.student_id))]
+        if (!studentIds.length) return null
         const staffIds = await courseStaff(payload.schoolId, item.course_id)
         if (!staffIds.length) return null
-        const group = payload.windowKey || String(Math.floor(Date.now() / 1_800_000))
-        const body = `${additional.length} students handed in ${item.title}.`
-        return deliver({ schoolId: payload.schoolId, event: 'homework_handed_in', recipients: { staffIds }, title: 'Homework handed in', body, relatedEntityType: 'assignment', relatedEntityId: `${item.id}:${group}`, channels: { email: false }, push: { title: 'Homework handed in', body, url: `${frontendUrl()}/dashboard/assignments/${item.id}/submissions` } } as any)
+        const body = `${studentIds.length} student${studentIds.length === 1 ? '' : 's'} handed in ${item.title}.`
+        return deliver({ schoolId: payload.schoolId, event: 'homework_handed_in', recipients: { staffIds }, title: 'Homework handed in', body, relatedEntityType: 'assignment', relatedEntityId: `${item.id}:window:${payload.windowKey}`, channels: { email: false }, push: { title: 'Homework handed in', body, url: `${frontendUrl()}/dashboard/assignments/${item.id}/submissions` } } as any)
       }
       if (!payload.submissionId) return null
-      const handIn = await query('submissions', 'id, student_id, submitted_at', [['eq', 'school_id', payload.schoolId], ['eq', 'id', payload.submissionId], ['eq', 'assignment_id', item.id], ['maybeSingle', '', undefined]]) as { id: string; student_id: string; submitted_at: string | null } | null
+      const handIn = await query('submissions', 'id, student_id, submitted_at, version', [['eq', 'school_id', payload.schoolId], ['eq', 'id', payload.submissionId], ['eq', 'assignment_id', item.id], ['maybeSingle', '', undefined]]) as { id: string; student_id: string; submitted_at: string | null; version: number } | null
       if (!handIn?.submitted_at || !(await activeCourseStudents(payload.schoolId, item.course_id, [handIn.student_id])).length) return null
       const staffIds = await courseStaff(payload.schoolId, item.course_id)
       if (!staffIds.length) return null
-      const group = payload.windowKey || String(Math.floor(Date.now() / 1_800_000))
       const student = await personName(payload.schoolId, handIn.student_id)
       const body = `${student} handed in ${item.title}.`
-      return deliver({ schoolId: payload.schoolId, event: 'homework_handed_in', recipients: { staffIds }, title: 'Homework handed in', body, relatedEntityType: 'assignment', relatedEntityId: `${item.id}:${group}`, channels: { email: false }, push: { title: 'Homework handed in', body, url: `${frontendUrl()}/dashboard/assignments/${item.id}/submissions` } } as any)
+      const version = payload.submissionVersion ?? handIn.version
+      return deliver({ schoolId: payload.schoolId, event: 'homework_handed_in', recipients: { staffIds }, title: 'Homework handed in', body, relatedEntityType: 'assignment', relatedEntityId: `${item.id}:event:${handIn.id}:${version}`, channels: { email: false }, push: { title: 'Homework handed in', body, url: `${frontendUrl()}/dashboard/assignments/${item.id}/submissions` } } as any)
     }
     if (payload.kind === 'homework_marked' || payload.kind === 'homework_redo') {
       if (!payload.submissionId) return null
@@ -190,23 +190,21 @@ export async function deliverHomeworkQuizNotification(payload: HomeworkQuizNotif
     ]) as Array<{ student_id: string; item_key: string; occurred_at: string }> || []
     const activeIds = new Set(await activeCourseStudents(payload.schoolId, quizzes.course_id, groupItems.map((row) => row.student_id)))
     const eligible = groupItems.filter((row) => activeIds.has(row.student_id)).sort((a, b) => a.occurred_at.localeCompare(b.occurred_at) || a.item_key.localeCompare(b.item_key))
-    const additional = eligible.slice(1)
-    if (!additional.length) return null
+    const studentIds = [...new Set(eligible.map((row) => row.student_id))]
+    if (!studentIds.length) return null
     const staffIds = await courseStaff(payload.schoolId, quizzes.course_id)
     if (!staffIds.length) return null
-    const group = payload.windowKey || String(Math.floor(Date.now() / 1_800_000))
-    const body = `${additional.length} students finished ${quizzes.title}.`
-    return deliver({ schoolId: payload.schoolId, event: 'quiz_finished', recipients: { staffIds }, title: 'Quiz finished', body, relatedEntityType: 'quiz', relatedEntityId: `${quizzes.id}:${group}`, channels: { email: false }, push: { title: 'Quiz finished', body, url: `${frontendUrl()}${notificationPath('learnerQuiz', quizzes.id)}` } } as any)
+    const body = `${studentIds.length} student${studentIds.length === 1 ? '' : 's'} finished ${quizzes.title}.`
+    return deliver({ schoolId: payload.schoolId, event: 'quiz_finished', recipients: { staffIds }, title: 'Quiz finished', body, relatedEntityType: 'quiz', relatedEntityId: `${quizzes.id}:window:${payload.windowKey}`, channels: { email: false }, push: { title: 'Quiz finished', body, url: `${frontendUrl()}${notificationPath('learnerQuiz', quizzes.id)}` } } as any)
   }
   if (!payload.attemptId) return null
   const attempts = await query('quiz_attempts', 'id, student_id, finished_at, score, total', [['eq', 'school_id', payload.schoolId], ['eq', 'quiz_id', quizzes.id], ['eq', 'id', payload.attemptId], ['maybeSingle', '', undefined]]) as { id: string; student_id: string; finished_at: string | null; score: number | null; total: number | null } | null
   if (!attempts?.finished_at || !(await activeCourseStudents(payload.schoolId, quizzes.course_id, [attempts.student_id])).length) return null
   const staffIds = await courseStaff(payload.schoolId, quizzes.course_id)
   if (!staffIds.length) return null
-  const group = payload.windowKey || String(Math.floor(Date.now() / 1_800_000))
   const student = await personName(payload.schoolId, attempts.student_id)
   const body = attempts.score == null || attempts.total == null
     ? `${student} finished ${quizzes.title}.`
     : `${student} finished ${quizzes.title}: ${attempts.score} out of ${attempts.total}.`
-  return deliver({ schoolId: payload.schoolId, event: 'quiz_finished', recipients: { staffIds }, title: 'Quiz finished', body, relatedEntityType: 'quiz', relatedEntityId: `${quizzes.id}:${group}`, channels: { email: false }, push: { title: 'Quiz finished', body, url: `${frontendUrl()}${notificationPath('learnerQuiz', quizzes.id)}` } } as any)
+  return deliver({ schoolId: payload.schoolId, event: 'quiz_finished', recipients: { staffIds }, title: 'Quiz finished', body, relatedEntityType: 'quiz', relatedEntityId: `${quizzes.id}:event:${attempts.id}`, channels: { email: false }, push: { title: 'Quiz finished', body, url: `${frontendUrl()}${notificationPath('learnerQuiz', quizzes.id)}` } } as any)
 }

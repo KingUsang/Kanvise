@@ -80,6 +80,7 @@ describe('Homework and Quiz notification contract', () => {
         homework_quiz_notification_groups: [
           { student_id: 'student-1', item_key: 'submission-1:1', occurred_at: '2026-12-01T15:00:00Z' },
           { student_id: 'student-2', item_key: 'submission-2:1', occurred_at: '2026-12-01T15:05:00Z' },
+          { student_id: 'student-2', item_key: 'submission-2:2', occurred_at: '2026-12-01T15:10:00Z' },
         ],
       }
       return chain(rows[table] ?? [])
@@ -91,10 +92,11 @@ describe('Homework and Quiz notification contract', () => {
 
     expect(deliver).toHaveBeenCalledWith(expect.objectContaining({
       event: 'homework_handed_in',
-      body: '1 students handed in HW.',
+      body: '2 students handed in HW.',
       recipients: { staffIds: ['tutor-1'] },
-      relatedEntityId: 'hw-1:202612011500',
+      relatedEntityId: 'hw-1:window:202612011500',
     }))
+    expect((deliver.mock.calls[0][0] as any).channels?.inApp).not.toBe(false)
   })
 
   it('flushes later quiz completions as one durable window aggregate', async () => {
@@ -109,6 +111,7 @@ describe('Homework and Quiz notification contract', () => {
           { student_id: 'student-1', item_key: 'attempt-1', occurred_at: '2026-12-01T15:00:00Z' },
           { student_id: 'student-2', item_key: 'attempt-2', occurred_at: '2026-12-01T15:06:00Z' },
           { student_id: 'student-3', item_key: 'attempt-3', occurred_at: '2026-12-01T15:07:00Z' },
+          { student_id: 'student-2', item_key: 'attempt-2:redo', occurred_at: '2026-12-01T15:08:00Z' },
         ],
       }
       return chain(rows[table] ?? [])
@@ -120,10 +123,11 @@ describe('Homework and Quiz notification contract', () => {
 
     expect(deliver).toHaveBeenCalledWith(expect.objectContaining({
       event: 'quiz_finished',
-      body: '2 students finished Forces quiz.',
+      body: '3 students finished Forces quiz.',
       recipients: { staffIds: ['tutor-1'] },
-      relatedEntityId: 'quiz-1:202612011500',
+      relatedEntityId: 'quiz-1:window:202612011500',
     }))
+    expect((deliver.mock.calls[0][0] as any).channels?.inApp).not.toBe(false)
   })
 
   it('names the Tutor in feedback-only homework marks', async () => {
