@@ -232,8 +232,6 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
     return { kind: 'out' as const, text: 'Not here yet' }
   }
 
-  const invite = () => { const target = document.getElementById('lesson-tools-students'); target?.scrollIntoView?.({ block: 'start' }); target?.querySelector<HTMLElement>('button, a')?.focus() }
-
   if (view === 'plan') return <PlanPanel model={model} onBack={goBack} />
   if (view === 'last') return <LastPanel model={model} onBack={goBack} />
   if (view === 'notes') return <NotesPanel model={model} onBack={goBack} />
@@ -245,7 +243,6 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
 
       <header className="flex items-center gap-1">
         <h2 className="min-w-0 flex-1 text-base font-semibold text-[#180d62] dark:text-white">Lesson tools</h2>
-        {students.length > 0 ? <button type="button" onClick={invite} className={`${smallAction} !px-2`}>Invite</button> : null}
         {collapse ? (
           <Tooltip content="Hide Lesson tools" side="bottom" describes={false}>
             <button type="button" onClick={collapse} aria-label="Hide Lesson tools" className={iconButton}>
