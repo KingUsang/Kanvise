@@ -65,12 +65,12 @@ describe('student design preview', () => {
     expect(screen.getAllByText(text).length).toBeGreaterThan(0)
   })
 
-  it('shows Lessons and Courses in the student tabs and never Homework', () => {
+  it('shows Lessons, Homework and Courses in the student tabs', () => {
     render(<StudentPreview state="sa-07-list" />)
     const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
     expect(bottom).toHaveTextContent('Lessons')
+    expect(bottom).toHaveTextContent('Homework')
     expect(bottom).toHaveTextContent('Courses')
-    expect(bottom).not.toHaveTextContent('Homework')
   })
 
   it('marks Lessons as current on the lesson states', () => {
