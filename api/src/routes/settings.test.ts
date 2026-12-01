@@ -122,8 +122,10 @@ describe('settings API', () => {
       mocks.rows.notification_preferences = () => [{ row_key: 'my_lesson_reminders', push_on: false, email_on: null }]
       const response = await request('/notifications')
       expect(response.status).toBe(200)
-      expect(response.body.data.rows).toHaveLength(10)
+      expect(response.body.data.rows).toHaveLength(12)
       expect(response.body.data.rows.find((row: any) => row.key === 'my_lesson_reminders')).toMatchObject({ push: false, email: true })
+      expect(response.body.data.rows.find((row: any) => row.key === 'lesson_not_held')).toMatchObject({ title: "My lesson didn't take place", push: true, email: null })
+      expect(response.body.data.rows.find((row: any) => row.key === 'recording_failed')).toMatchObject({ title: "A recording didn't save", push: true, email: null })
       expect(response.body.data.rows.some((row: any) => row.key === 'daily_summary')).toBe(false)
       expect(wrote('notification_preferences', 'eq').map((call) => call.args)).toEqual(expect.arrayContaining([
         ['person_id', ADMIN], ['school_id', 'account-1'],

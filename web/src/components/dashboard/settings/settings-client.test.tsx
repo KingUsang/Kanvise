@@ -79,7 +79,11 @@ beforeEach(() => {
   mocks.session = { isPending: false, data: { capabilities: { isAdmin: true, isTutor: true, organisationType: 'independent' } } }
   mocks.api.fetchMyProfile.mockResolvedValue(PROFILE)
   mocks.api.fetchAccountSettings.mockResolvedValue(ACCOUNT)
-  mocks.api.fetchNotificationSettings.mockResolvedValue({ rows: [{ key: 'my_lesson_reminders', title: 'Lesson reminder before my lesson', email_label: 'lesson reminder', channels: ['push', 'email'], note: null, push: true, email: true }] })
+  mocks.api.fetchNotificationSettings.mockResolvedValue({ rows: [
+    { key: 'my_lesson_reminders', title: 'Lesson reminder before my lesson', email_label: 'lesson reminder', channels: ['push', 'email'], note: null, push: true, email: true },
+    { key: 'lesson_not_held', title: "My lesson didn't take place", email_label: null, channels: ['push'], note: null, push: true, email: null },
+    { key: 'recording_failed', title: "A recording didn't save", email_label: null, channels: ['push'], note: null, push: true, email: null },
+  ] })
   mocks.api.saveAccountSettings.mockResolvedValue(undefined)
   mocks.api.requestEmailChange.mockResolvedValue(undefined)
   mocks.signIn.mockResolvedValue({ error: null })
@@ -119,6 +123,14 @@ describe('Settings page wiring', () => {
     fireEvent.click(toggle)
     await waitFor(() => expect(mocks.api.saveNotificationSetting).toHaveBeenCalledWith('my_lesson_reminders', 'push', false))
     expect(mocks.api.fetchAccountSettings).not.toHaveBeenCalled()
+  })
+
+  it('renders the canonical push-only CFG-N rows', async () => {
+    mocks.params = new URLSearchParams('section=notifications')
+    renderClient()
+    expect(await screen.findByRole('switch', { name: "My lesson didn't take place — Push" })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: "A recording didn't save — Push" })).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: "My lesson didn't take place — Email" })).toBeNull()
   })
 
   it('opens the section named in the URL and saves a Lessons choice', async () => {

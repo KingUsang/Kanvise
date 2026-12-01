@@ -3,7 +3,7 @@ import type { NotificationEvent } from './types'
 
 /**
  * The notification rows a person can switch, and how every message that exists
- * today is classified (18 NTF-01, 11 CFG-N, 09 SA-10).
+ * today is classified (18 NTF-01, 13 CFG-N, 09 SA-10).
  *
  * A row is one switch with a Push and an Email value. `screen` says where the
  * row will be shown: CFG-N is the staff Settings section and SA-10 is the
@@ -33,7 +33,7 @@ export type NotificationRow = {
 }
 
 export const notificationRows = {
-  // 12 CFG-N, in the spec's order.
+  // 13 CFG-N, in the spec's order.
   my_lesson_reminders: {
     title: 'Lesson reminder before my lesson', emailLabel: 'lesson reminder', audience: 'teaches', screen: 'CFG-N',
     channels: ['push', 'email'], defaults: { push: true, email: true }, scope: 'account',
@@ -45,6 +45,14 @@ export const notificationRows = {
   lesson_not_started: {
     title: "My lesson hasn't started on time", emailLabel: 'late lesson', audience: 'teaches', screen: 'CFG-N',
     channels: ['push', 'email'], defaults: { push: true, email: true }, scope: 'account',
+  },
+  lesson_not_held: {
+    title: "My lesson didn't take place", emailLabel: null, audience: 'teaches', screen: 'CFG-N',
+    channels: ['push'], defaults: { push: true, email: false }, scope: 'account',
+  },
+  recording_failed: {
+    title: "A recording didn't save", emailLabel: null, audience: 'teaches', screen: 'CFG-N',
+    channels: ['push'], defaults: { push: true, email: false }, scope: 'account',
   },
   student_lesson_messages: {
     title: 'A student sent a message about a lesson', emailLabel: 'lesson message', audience: 'teaches', screen: 'CFG-N',

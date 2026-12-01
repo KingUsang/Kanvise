@@ -10,6 +10,8 @@ describe('notification rows catalogue', () => {
       ['Lesson reminder before my lesson', true, true],
       ['A student is waiting for my lesson', true, false],
       ["My lesson hasn't started on time", true, true],
+      ["My lesson didn't take place", true, false],
+      ["A recording didn't save", true, false],
       ['A student sent a message about a lesson', true, false],
       ['Homework handed in', true, false],
       ['Quiz finished', true, false],
