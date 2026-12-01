@@ -6,7 +6,7 @@ import { ChevronRight } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { Badge } from '@/components/ui/badge'
 import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
-import { PageTitle } from '@/components/ui/page-title'
+import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { TabPanel, UnderlineTabs } from '@/components/ui/tabs'
 import { EmptyState, ErrorState, StaleDataNotice } from '@/components/dashboard/async-states'
@@ -109,7 +109,7 @@ export function StudentHomeworkListClient() {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5 px-dashboard-gutter py-6 sm:py-8">
-      <PageTitle
+      <PageHeader
         title="Homework"
         tabs={<UnderlineTabs label="Homework" idPrefix="student-homework" items={STUDENT_HOMEWORK_TABS} value={tab} onChange={(id) => setTab(id as StudentHomeworkTab)} />}
       />
