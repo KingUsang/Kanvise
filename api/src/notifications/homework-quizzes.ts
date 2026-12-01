@@ -15,6 +15,9 @@ export type HomeworkQuizNotificationPayload = {
   attemptId?: string
   /** A stable 30-minute bucket used for staff Page/Push grouping. */
   windowKey?: string
+  windowStart?: string
+  windowEnd?: string
+  grouped?: boolean
 }
 
 function frontendUrl() {
@@ -120,6 +123,22 @@ export async function deliverHomeworkQuizNotification(payload: HomeworkQuizNotif
     const name = await courseName(payload.schoolId, item.course_id)
     const tutor = await personName(payload.schoolId, item.tutor_id)
     if (payload.kind === 'homework_handed_in') {
+      if (payload.grouped) {
+        if (!payload.windowKey) return null
+        const groupItems = await query('homework_quiz_notification_groups', 'student_id, item_key, occurred_at', [
+          ['eq', 'school_id', payload.schoolId], ['eq', 'event_type', 'homework_handed_in'],
+          ['eq', 'assignment_id', item.id], ['eq', 'window_key', payload.windowKey],
+        ]) as Array<{ student_id: string; item_key: string; occurred_at: string }> || []
+        const activeIds = new Set(await activeCourseStudents(payload.schoolId, item.course_id, groupItems.map((row) => row.student_id)))
+        const eligible = groupItems.filter((row) => activeIds.has(row.student_id)).sort((a, b) => a.occurred_at.localeCompare(b.occurred_at) || a.item_key.localeCompare(b.item_key))
+        const additional = eligible.slice(1)
+        if (!additional.length) return null
+        const staffIds = await courseStaff(payload.schoolId, item.course_id)
+        if (!staffIds.length) return null
+        const group = payload.windowKey || String(Math.floor(Date.now() / 1_800_000))
+        const body = `${additional.length} students handed in ${item.title}.`
+        return deliver({ schoolId: payload.schoolId, event: 'homework_handed_in', recipients: { staffIds }, title: 'Homework handed in', body, relatedEntityType: 'assignment', relatedEntityId: `${item.id}:${group}`, channels: { email: false }, push: { title: 'Homework handed in', body, url: `${frontendUrl()}/dashboard/assignments/${item.id}/submissions` } } as any)
+      }
       if (!payload.submissionId) return null
       const handIn = await query('submissions', 'id, student_id, submitted_at', [['eq', 'school_id', payload.schoolId], ['eq', 'id', payload.submissionId], ['eq', 'assignment_id', item.id], ['maybeSingle', '', undefined]]) as { id: string; student_id: string; submitted_at: string | null } | null
       if (!handIn?.submitted_at || !(await activeCourseStudents(payload.schoolId, item.course_id, [handIn.student_id])).length) return null
@@ -137,7 +156,7 @@ export async function deliverHomeworkQuizNotification(payload: HomeworkQuizNotif
       const studentIds = await activeCourseStudents(payload.schoolId, item.course_id, [rows.student_id])
       if (!studentIds.length) return null
       const body = payload.kind === 'homework_marked'
-        ? rows.score == null ? `Your homework was marked: ${item.title}.` : `Your homework was marked: ${rows.score}/${item.max_mark ?? 10}.`
+        ? rows.score == null ? `${tutor} marked your ${item.title}.` : `Your homework was marked: ${rows.score}/${item.max_mark ?? 10}.`
         : `${tutor} asked you to redo ${item.title}.`
       return deliverHomework({ assignment: item, kind: payload.kind, studentIds, tutorName: tutor, courseName: name, relatedEntityId: item.id, bodyOverride: body }, deliver)
     }
@@ -163,9 +182,25 @@ export async function deliverHomeworkQuizNotification(payload: HomeworkQuizNotif
     const body = `New quiz: ${quizzes.title}${quizzes.due_at ? `, due ${dayLabel(quizzes.due_at)}.` : '.'}`
     return deliver({ schoolId: payload.schoolId, event: 'quiz_set', recipients: { recipientIds: studentIds }, title: body, body, relatedEntityType: 'quiz', relatedEntityId: quizzes.id, channels: { email: false }, push: { title: `New quiz from ${tutor}`, body, url: notificationPath('learnerQuiz', quizzes.id) } } as any)
   }
+  if (payload.grouped) {
+    if (!payload.windowKey) return null
+    const groupItems = await query('homework_quiz_notification_groups', 'student_id, item_key, occurred_at', [
+      ['eq', 'school_id', payload.schoolId], ['eq', 'event_type', 'quiz_finished'],
+      ['eq', 'quiz_id', quizzes.id], ['eq', 'window_key', payload.windowKey],
+    ]) as Array<{ student_id: string; item_key: string; occurred_at: string }> || []
+    const activeIds = new Set(await activeCourseStudents(payload.schoolId, quizzes.course_id, groupItems.map((row) => row.student_id)))
+    const eligible = groupItems.filter((row) => activeIds.has(row.student_id)).sort((a, b) => a.occurred_at.localeCompare(b.occurred_at) || a.item_key.localeCompare(b.item_key))
+    const additional = eligible.slice(1)
+    if (!additional.length) return null
+    const staffIds = await courseStaff(payload.schoolId, quizzes.course_id)
+    if (!staffIds.length) return null
+    const group = payload.windowKey || String(Math.floor(Date.now() / 1_800_000))
+    const body = `${additional.length} students finished ${quizzes.title}.`
+    return deliver({ schoolId: payload.schoolId, event: 'quiz_finished', recipients: { staffIds }, title: 'Quiz finished', body, relatedEntityType: 'quiz', relatedEntityId: `${quizzes.id}:${group}`, channels: { email: false }, push: { title: 'Quiz finished', body, url: `${frontendUrl()}${notificationPath('learnerQuiz', quizzes.id)}` } } as any)
+  }
   if (!payload.attemptId) return null
   const attempts = await query('quiz_attempts', 'id, student_id, finished_at, score, total', [['eq', 'school_id', payload.schoolId], ['eq', 'quiz_id', quizzes.id], ['eq', 'id', payload.attemptId], ['maybeSingle', '', undefined]]) as { id: string; student_id: string; finished_at: string | null; score: number | null; total: number | null } | null
-  if (!attempts?.finished_at) return null
+  if (!attempts?.finished_at || !(await activeCourseStudents(payload.schoolId, quizzes.course_id, [attempts.student_id])).length) return null
   const staffIds = await courseStaff(payload.schoolId, quizzes.course_id)
   if (!staffIds.length) return null
   const group = payload.windowKey || String(Math.floor(Date.now() / 1_800_000))
