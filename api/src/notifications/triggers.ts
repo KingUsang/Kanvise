@@ -10,6 +10,11 @@ function frontendUrl(): string {
   return value
 }
 
+function authenticatedStartingCheckUrl(checkId: string): string {
+  const destination = notificationPath('learnerStartingCheck', checkId)
+  return `${frontendUrl()}/auth/login?redirect=${encodeURIComponent(destination)}&flow=student`
+}
+
 export function notifyMockPublished(input: {
   id: string; schoolId: string; courseId?: string | null; programmeId?: string | null;
   audienceScope?: 'course' | 'programme' | 'school'; title: string; courseName: string; closesAt?: string | null
@@ -299,7 +304,7 @@ export function notifyLessonNotStarted(input: {
 
 /** NTF-409: the Student gets a Bell and an essential email when the tutor sends a check. */
 export function notifyStartingCheckSent(input: {
-  id: string; schoolId: string; studentId: string; tutorName: string; courseName: string; checkUrl: string
+  id: string; schoolId: string; studentId: string; tutorName: string; courseName: string
 }, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
   const body = `${input.tutorName} sent you a short check before your first lesson.`
   return deliver({
@@ -315,15 +320,15 @@ export function notifyStartingCheckSent(input: {
       firstName: recipient.firstName,
       tutorName: input.tutorName,
       courseName: input.courseName,
-      checkUrl: input.checkUrl,
+      checkUrl: authenticatedStartingCheckUrl(input.id),
     }),
-    push: { body, url: input.checkUrl },
+    push: { body, url: authenticatedStartingCheckUrl(input.id) },
   })
 }
 
 /** NTF-410: reminders are email-only; the tutor UI keeps the copy/WhatsApp path for no-email Students. */
 export function notifyStartingCheckReminder(input: {
-  id: string; schoolId: string; studentId: string; tutorName: string; checkUrl: string
+  id: string; schoolId: string; studentId: string; tutorName: string
 }, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
   const body = `${input.tutorName}'s short check is waiting for you.`
   return deliver({
@@ -338,9 +343,9 @@ export function notifyStartingCheckReminder(input: {
     emailInput: (recipient: NotificationRecipient) => ({
       firstName: recipient.firstName,
       tutorName: input.tutorName,
-      checkUrl: input.checkUrl,
+      checkUrl: authenticatedStartingCheckUrl(input.id),
     }),
-    push: { body, url: input.checkUrl },
+    push: { body, url: authenticatedStartingCheckUrl(input.id) },
   })
 }
 

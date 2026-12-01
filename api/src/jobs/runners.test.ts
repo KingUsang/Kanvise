@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { JobsRepository } from './repository'
+vi.mock('../lib/supabase', () => ({ supabase: {} }))
 import {
   LIVE_CLASS_REMINDER_JOB,
   MOCK_NOTIFY_JOB,
   createGuardedJob,
   CLASS_CANCELLED_NOTIFY_JOB,
+  STARTING_CHECK_FINISHED_NOTIFY_JOB,
   createNotificationJobHandlers,
   runAssignmentDeadlineJob,
   runLiveClassReminderJob,
@@ -29,6 +31,11 @@ function dependencies(overrides: Partial<JobsRepository> = {}): JobsDependencies
     notifyClass: vi.fn(async () => ({ failures: [] })) as any,
     notifyAssignment: vi.fn(async () => ({ failures: [] })) as any,
     notifyCancelled: vi.fn(async () => ({ failures: [] })) as any,
+    notifyStartingCheckFinished: vi.fn(async () => ({ failures: [] })) as any,
+    loadStartingCheckFinished: vi.fn(async () => ({
+      id: 'check-1', schoolId: 'school-1', courseId: 'course-1', tutorIds: ['tutor-1'],
+      studentName: 'Student', courseName: 'Physics',
+    })) as any,
     enqueue: vi.fn(async () => 'job') as any,
     logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
   }
@@ -108,6 +115,17 @@ describe('scheduled notification jobs', () => {
     await expect(handler(job)).rejects.toThrow(/class_cancelled delivery failure/)
     await expect(handler(job)).resolves.toBeUndefined()
     expect(deps.notifyCancelled).toHaveBeenCalledTimes(2)
+  })
+
+  it('retries a finished Starting Check notification without finishing the attempt again', async () => {
+    const deps = dependencies()
+    const handler = createNotificationJobHandlers(deps)[STARTING_CHECK_FINISHED_NOTIFY_JOB]
+    const job = { id: 'j', job_type: STARTING_CHECK_FINISHED_NOTIFY_JOB, payload: { schoolId: 'school-1', checkId: 'check-1', studentId: 'student-1' }, attempts: 1, max_attempts: 5 }
+    ;(deps.notifyStartingCheckFinished as any).mockResolvedValueOnce({ failures: [{ recipientId: 'tutor-1', channel: 'email' }] })
+    await expect(handler(job)).rejects.toThrow(/starting_check_finished delivery failure/)
+    await expect(handler(job)).resolves.toBeUndefined()
+    expect(deps.loadStartingCheckFinished).toHaveBeenCalledWith(job.payload)
+    expect(deps.notifyStartingCheckFinished).toHaveBeenCalledTimes(2)
   })
 
   it('keeps published weekly timetables materialized 12 weeks ahead', async () => {

@@ -170,22 +170,27 @@ describe('Starting Check alerts (18 NTF-409 to NTF-411)', () => {
   beforeEach(() => deliver.mockClear())
 
   it('sends the initial Student alert by Bell and essential email, without push', async () => {
-    await notifyStartingCheckSent({ id: 'check-1', schoolId: 's1', studentId: 'student-1', tutorName: 'Michael Chen', courseName: 'Physics', checkUrl: 'https://kanvise.test/starting-check/token' }, deliver as any)
+    await notifyStartingCheckSent({ id: 'check-1', schoolId: 's1', studentId: 'student-1', tutorName: 'Michael Chen', courseName: 'Physics' }, deliver as any)
     const request = (deliver.mock.calls[0] as any[])[0]
     expect(request).toMatchObject({
       event: 'starting_check_sent', recipients: { recipientIds: ['student-1'] },
       channels: { inApp: true, push: false, email: true },
       relatedEntityType: 'starting_check', relatedEntityId: 'check-1',
     })
-    expect(request.emailInput({ id: 'student-1', firstName: 'Ada' })).toMatchObject({ tutorName: 'Michael Chen', checkUrl: 'https://kanvise.test/starting-check/token' })
+    expect(request.emailInput({ id: 'student-1', firstName: 'Ada' })).toMatchObject({
+      tutorName: 'Michael Chen',
+      checkUrl: 'https://kanvise.test/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fcheck-1&flow=student',
+    })
   })
 
   it('keeps reminders email-only and targets one Student', async () => {
-    await notifyStartingCheckReminder({ id: 'check-1', schoolId: 's1', studentId: 'student-1', tutorName: 'Michael Chen', checkUrl: 'https://kanvise.test/starting-check/token' }, deliver as any)
+    await notifyStartingCheckReminder({ id: 'check-1', schoolId: 's1', studentId: 'student-1', tutorName: 'Michael Chen' }, deliver as any)
     expect(deliver.mock.calls[0][0]).toMatchObject({
       event: 'starting_check_reminder', recipients: { recipientIds: ['student-1'] },
       channels: { inApp: false, push: false, email: true },
     })
+    expect((deliver.mock.calls[0] as any[])[0].emailInput({ id: 'student-1', firstName: 'Ada' }).checkUrl)
+      .toBe('https://kanvise.test/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fcheck-1&flow=student')
   })
 
   it('notifies assigned staff with the course results destination when finished', async () => {

@@ -7,6 +7,7 @@ export const notificationRoutes = {
   learnerMock: '/dashboard/student/mocks/:id',
   learnerMockResult: '/dashboard/student/mocks/result/:id',
   learnerAssignments: '/dashboard/student/assignments',
+  learnerStartingCheck: '/dashboard/student/starting-check/:id',
   learnerClasses: '/dashboard/student/classes',
   learnerRecap: '/dashboard/student/classes/:id/recording',
   course: '/dashboard/courses/:id',

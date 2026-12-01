@@ -1,4 +1,5 @@
-import { notifyAssignmentDeadline, notifyClassCancelled, notifyLiveClassReminder, notifyMockPublished } from '../notifications/triggers'
+import { supabase } from '../lib/supabase'
+import { notifyAssignmentDeadline, notifyClassCancelled, notifyLiveClassReminder, notifyMockPublished, notifyStartingCheckFinished } from '../notifications/triggers'
 import { jobsRepository, type JobsRepository } from './repository'
 import { durableJobStore, type DurableJob, type DurableJobHandlers, type DurableJobStore } from './durable-jobs'
 
@@ -11,6 +12,8 @@ export type JobsDependencies = {
   notifyClass: typeof notifyLiveClassReminder
   notifyAssignment: typeof notifyAssignmentDeadline
   notifyCancelled: typeof notifyClassCancelled
+  notifyStartingCheckFinished: typeof notifyStartingCheckFinished
+  loadStartingCheckFinished: typeof loadStartingCheckFinished
   enqueue: DurableJobStore['enqueue']
   logger: Logger
 }
@@ -21,6 +24,8 @@ const defaults: JobsDependencies = {
   notifyClass: notifyLiveClassReminder,
   notifyAssignment: notifyAssignmentDeadline,
   notifyCancelled: notifyClassCancelled,
+  notifyStartingCheckFinished,
+  loadStartingCheckFinished,
   enqueue: (input) => durableJobStore.enqueue(input),
   logger: console,
 }
@@ -33,6 +38,34 @@ export const MOCK_NOTIFY_JOB = 'notify_mock_published'
 export const LIVE_CLASS_REMINDER_JOB = 'notify_live_class_reminder'
 // Queued by the cancel_live_class_with_outbox RPC in the same transaction as the cancellation.
 export const CLASS_CANCELLED_NOTIFY_JOB = 'notify_class_cancelled'
+export const STARTING_CHECK_FINISHED_NOTIFY_JOB = 'notify_starting_check_finished'
+
+export type StartingCheckFinishedPayload = { schoolId: string; checkId: string; studentId: string }
+export type StartingCheckFinishedNotification = Parameters<typeof notifyStartingCheckFinished>[0]
+
+export async function loadStartingCheckFinished(payload: StartingCheckFinishedPayload): Promise<StartingCheckFinishedNotification | null> {
+  const db = supabase as any
+  const { data: check, error: checkError } = await db.from('starting_checks')
+    .select('id, course_id').eq('school_id', payload.schoolId).eq('id', payload.checkId).maybeSingle()
+  if (checkError) throw checkError
+  if (!check) return null
+  const [course, assignments, profile] = await Promise.all([
+    db.from('courses').select('name').eq('school_id', payload.schoolId).eq('id', check.course_id).maybeSingle(),
+    db.from('tutor_course_assignments').select('tutor_id').eq('school_id', payload.schoolId).eq('course_id', check.course_id),
+    db.from('user_profiles').select('first_name, last_name').eq('school_id', payload.schoolId).eq('id', payload.studentId).maybeSingle(),
+  ])
+  if (course.error) throw course.error
+  if (assignments.error) throw assignments.error
+  if (profile.error) throw profile.error
+  return {
+    id: check.id,
+    schoolId: payload.schoolId,
+    courseId: check.course_id,
+    tutorIds: [...new Set((assignments.data || []).map((row: any) => row.tutor_id).filter(Boolean))],
+    studentName: [profile.data?.first_name, profile.data?.last_name].filter(Boolean).join(' ') || 'Student',
+    courseName: course.data?.name || 'your course',
+  }
+}
 
 export async function runMockPublicationJob(now = new Date(), dependencies = defaults) {
   const mocks = await dependencies.repository.claimDueMocks(now, 50)
@@ -160,6 +193,12 @@ export function createNotificationJobHandlers(dependencies = defaults): DurableJ
       // Channel state is stored per recipient, so a retry only re-sends failed channels.
       const delivery = await dependencies.notifyCancelled(job.payload as any) as Delivery
       await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'class_cancelled')
+    },
+    [STARTING_CHECK_FINISHED_NOTIFY_JOB]: async (job) => {
+      const input = await dependencies.loadStartingCheckFinished(job.payload as StartingCheckFinishedPayload)
+      if (!input) return
+      const delivery = await dependencies.notifyStartingCheckFinished(input) as Delivery
+      await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'starting_check_finished')
     },
   }
 }
