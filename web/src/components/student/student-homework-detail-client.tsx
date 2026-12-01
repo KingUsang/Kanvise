@@ -386,6 +386,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
         busy={submitMutation.isPending}
         size="sm"
         title="Hand in your work?"
+        subtitle={hw.title}
         footer={
           <>
             <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={submitMutation.isPending}>Cancel</Button>

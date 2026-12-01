@@ -322,6 +322,7 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
           busy={finishMutation.isPending}
           size="sm"
           title="Hand in your quiz?"
+          subtitle={quiz.title}
           footer={
             <>
               <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={finishMutation.isPending}>Cancel</Button>
