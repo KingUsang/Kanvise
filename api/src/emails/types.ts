@@ -134,6 +134,7 @@ export type CourseAssignedEmailInput = {
   courseName: string
   courseUrl: string
   lessonCount: number
+  courseCount?: number
 }
 
 export type CourseTutorChangedEmailInput = {

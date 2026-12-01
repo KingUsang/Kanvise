@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 
-const { from } = vi.hoisted(() => ({ from: vi.fn() }))
+const { from, listCourseLearnerIds, deliverNotification } = vi.hoisted(() => ({
+  from: vi.fn(), listCourseLearnerIds: vi.fn(), deliverNotification: vi.fn(),
+}))
 vi.mock('../lib/supabase', () => ({ supabase: { from } }))
+vi.mock('../lib/student-course-access', () => ({ listCourseLearnerIds }))
+vi.mock('./service', () => ({ deliverNotification }))
 
 import {
   notifyAccountAccessRemoved,
   notifyCourseAssigned,
   notifyCourseTutorChanged,
+  deliverAccountLifecycleJob,
   notifyStaffInvitationAccepted,
   notifyStudentInvitationAccepted,
   notifyStudentInvitationReminder,
@@ -32,6 +37,9 @@ const migration = readFileSync(new URL('../../../supabase/migrations/20261226090
 beforeEach(() => {
   process.env.FRONTEND_URL = 'https://kanvise.test'
   from.mockReset()
+  listCourseLearnerIds.mockReset()
+  deliverNotification.mockReset()
+  deliverNotification.mockResolvedValue(result)
 })
 describe('NTF-101–111 account lifecycle contracts', () => {
   it('keeps lifecycle intent in the same transaction as invitation, membership and assignment writes', () => {
@@ -42,6 +50,9 @@ describe('NTF-101–111 account lifecycle contracts', () => {
     expect(migration).toContain("'notify_account_lifecycle'")
     expect(migration).toContain("'student_invitation_accepted'")
     expect(migration).toContain("'course_tutor_changed'")
+    expect(migration).toContain('REFERENCING NEW TABLE AS new_rows')
+    expect(migration).toContain('assigned_by')
+    expect(migration).toContain("'assignmentIds'")
   })
 
   it('sends accepted-student alerts to the inviter and current course Tutors only', async () => {
@@ -87,14 +98,34 @@ describe('NTF-101–111 account lifecycle contracts', () => {
 
   it('uses the configurable course-assignment row and preserves course links', async () => {
     const deliver = vi.fn(async () => result)
-    await notifyCourseAssigned({ schoolId: 'school-1', courseId: 'course-1', tutorIds: ['tutor-1'], courseName: 'Physics', lessonCount: 3, schoolName: 'K School' }, deliver as any)
+    await notifyCourseAssigned({ schoolId: 'school-1', tutorIds: ['tutor-1'], courses: [{ courseId: 'course-1', courseName: 'Physics', lessonCount: 3 }], schoolName: 'K School' }, deliver as any)
     const request = deliver.mock.calls[0][0] as any
     expect(request).toMatchObject({
-      event: 'course_assigned', recipients: { staffIds: ['tutor-1'] }, channelRules: undefined,
+      event: 'course_assigned', recipients: { staffIds: ['tutor-1'] },
       push: { url: '/dashboard/courses/course-1' },
     })
     expect(request.emailInput({ id: 'tutor-1', schoolId: 'school-1', email: 'tutor@example.com', firstName: 'Tunde' })).toMatchObject({
       courseName: 'Physics', courseUrl: 'https://kanvise.test/dashboard/courses/course-1', lessonCount: 3,
+    })
+  })
+
+  it('batches one multi-course action into one Courses notification', async () => {
+    const deliver = vi.fn(async () => result)
+    await notifyCourseAssigned({
+      schoolId: 'school-1', tutorIds: ['tutor-1'], schoolName: 'K School', courses: [
+        { courseId: 'course-1', courseName: 'Physics', lessonCount: 2 },
+        { courseId: 'course-2', courseName: 'Biology', lessonCount: 1 },
+      ],
+    }, deliver as any)
+    const request = deliver.mock.calls[0][0] as any
+    expect(request).toMatchObject({
+      title: 'New courses assigned',
+      body: 'K School gave you 2 courses: Physics and Biology.',
+      push: { url: '/dashboard/courses' },
+      relatedEntityType: 'course_assignment_action',
+    })
+    expect(request.emailInput({ id: 'tutor-1', schoolId: 'school-1', email: 'tutor@example.com', firstName: 'Tunde' })).toMatchObject({
+      courseName: 'Physics and Biology', courseCount: 2, courseUrl: 'https://kanvise.test/dashboard/courses', lessonCount: 3,
     })
   })
 
@@ -103,6 +134,35 @@ describe('NTF-101–111 account lifecycle contracts', () => {
     await notifyCourseTutorChanged({ schoolId: 'school-1', courseId: 'course-1', studentIds: ['student-1'], tutorName: 'Tunde Tutor', courseName: 'Physics' }, deliver as any)
     expect(deliver).toHaveBeenCalledWith(expect.objectContaining({
       event: 'course_tutor_changed', recipients: { recipientIds: ['student-1'] }, relatedEntityId: 'course-1',
+    }))
+  })
+
+  it('uses canonical active-course learners for Tutor-change delivery', async () => {
+    listCourseLearnerIds.mockResolvedValue(['student-active'])
+    const rows: Record<string, unknown> = {
+      tutor_course_assignments: [{ id: 'assignment-1', tutor_id: 'tutor-1', course_id: 'course-1', assigned_by: 'admin-1' }],
+      account_memberships: [{ person_id: 'tutor-1' }],
+      courses: [{ id: 'course-1', name: 'Physics', status: 'active', is_sample: false }],
+      live_classes: null,
+      schools: { name: 'K School' },
+      user_profiles: { first_name: 'Tunde', last_name: 'Tutor' },
+    }
+    from.mockImplementation((table: string) => {
+      const value: any = {
+        select: () => value, eq: () => value, in: () => value, gte: () => value,
+        maybeSingle: () => value,
+        then: (resolve: (result: unknown) => unknown) => Promise.resolve(resolve({
+          data: rows[table] ?? [], error: null, count: table === 'live_classes' ? 0 : undefined,
+        })),
+      }
+      return value
+    })
+    await deliverAccountLifecycleJob({ kind: 'course_tutor_changed', schoolId: 'school-1', courseId: 'course-1', tutorId: 'tutor-1' })
+    // The worker must source this list from the canonical helper; a raw
+    // enrolments query would also include the revoked learner fixture.
+    expect(listCourseLearnerIds).toHaveBeenCalledWith('school-1', 'course-1')
+    expect(deliverNotification).toHaveBeenCalledWith(expect.objectContaining({
+      event: 'course_tutor_changed', recipients: { recipientIds: ['student-active'] },
     }))
   })
 })

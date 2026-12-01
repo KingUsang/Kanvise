@@ -143,42 +143,39 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  v_assignment_count bigint;
+  v_group record;
+  v_key text;
 BEGIN
-  PERFORM public.enqueue_step9_notification(
-    'notify_account_lifecycle',
-    'course_assigned:' || NEW.school_id::text || ':' || NEW.id::text,
-    jsonb_build_object(
-      'schoolId', NEW.school_id, 'kind', 'course_assigned',
-      'courseId', NEW.course_id, 'tutorId', NEW.tutor_id
-    )
-  );
-
-  SELECT count(*) INTO v_assignment_count
-  FROM public.tutor_course_assignments
-  WHERE school_id = NEW.school_id AND course_id = NEW.course_id;
-
-  -- With no primary-tutor column, the first active assignment is the only
-  -- deterministic transition from no tutor to a tutor. Adding another tutor
-  -- beside an existing one must not notify enrolled Students (NTF-111).
-  IF v_assignment_count = 1 THEN
+  -- A statement-level transition table preserves one user action when the
+  -- course command inserts several courses for the same Tutor. Self-assigned
+  -- rows are excluded here and rechecked by the worker before delivery.
+  FOR v_group IN
+    SELECT school_id, tutor_id, assigned_by,
+           pg_catalog.jsonb_agg(id::text ORDER BY id) AS assignment_ids
+    FROM new_rows
+    WHERE tutor_id IS DISTINCT FROM assigned_by
+    GROUP BY school_id, tutor_id, assigned_by
+  LOOP
+    v_key := 'course_assigned:' || v_group.school_id::text || ':' || v_group.tutor_id::text || ':' ||
+      md5(v_group.assignment_ids::text);
     PERFORM public.enqueue_step9_notification(
       'notify_account_lifecycle',
-      'course_tutor_changed:' || NEW.school_id::text || ':' || NEW.course_id::text || ':' || NEW.id::text,
+      v_key,
       jsonb_build_object(
-        'schoolId', NEW.school_id, 'kind', 'course_tutor_changed',
-        'courseId', NEW.course_id, 'tutorId', NEW.tutor_id
+        'schoolId', v_group.school_id, 'kind', 'course_assigned',
+        'tutorId', v_group.tutor_id, 'assignmentIds', v_group.assignment_ids
       )
     );
-  END IF;
-  RETURN NEW;
+  END LOOP;
+  RETURN NULL;
 END;
 $$;
 
 DROP TRIGGER IF EXISTS course_assignment_notification_outbox ON public.tutor_course_assignments;
 CREATE TRIGGER course_assignment_notification_outbox
 AFTER INSERT ON public.tutor_course_assignments
-FOR EACH ROW EXECUTE FUNCTION public.queue_course_assignment_notification();
+REFERENCING NEW TABLE AS new_rows
+FOR EACH STATEMENT EXECUTE FUNCTION public.queue_course_assignment_notification();
 
 REVOKE ALL ON FUNCTION public.queue_account_invitation_notification() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.queue_account_membership_notification() FROM PUBLIC, anon, authenticated;

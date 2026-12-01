@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { listCourseLearnerIds } from '../lib/student-course-access'
 import { notificationPath } from './routes'
 import { deliverNotification } from './service'
 import type { NotificationRecipient, NotificationRequest, NotificationResult } from './types'
@@ -13,6 +14,7 @@ export type AccountLifecycleJob = {
   authUserId?: string
   courseId?: string
   tutorId?: string
+  assignmentIds?: string[]
   role?: 'student' | 'tutor' | 'admin'
 }
 
@@ -81,19 +83,33 @@ export function notifyStudentInvitationReminder(input: {
 }
 
 export function notifyCourseAssigned(input: {
-  schoolId: string; courseId: string; tutorIds: string[]; courseName: string; lessonCount: number; schoolName: string
+  schoolId: string; tutorIds: string[]; courses: Array<{ courseId: string; courseName: string; lessonCount: number }>; schoolName: string
 }, deliver = deliverNotification): Promise<NotificationResult> {
-  const body = input.lessonCount > 0
-    ? `${input.schoolName} gave you ${input.courseName}, with ${input.lessonCount} upcoming lessons.`
-    : `${input.schoolName} gave you ${input.courseName}.`
+  const courses = input.courses
+  if (!courses.length) return Promise.resolve({
+    event: 'course_assigned', recipients: 0, inAppCreated: 0, emailsSent: 0, emailsAlreadySent: 0,
+    skippedNoEmail: 0, pushSent: 0, pushAlreadySent: 0, pushSkipped: 0, switchedOff: 0, failures: [],
+  })
+  const names = courses.map((course) => course.courseName)
+  const courseName = names.length > 1 ? names.join(' and ') : names[0]
+  const lessonCount = courses.reduce((total, course) => total + course.lessonCount, 0)
+  const multi = courses.length > 1
+  const body = multi
+    ? `${input.schoolName} gave you ${courses.length} courses: ${courseName}.`
+    : lessonCount > 0
+      ? `${input.schoolName} gave you ${courseName}, with ${lessonCount} upcoming lessons.`
+      : `${input.schoolName} gave you ${courseName}.`
+  const courseId = courses.length === 1 ? courses[0].courseId : undefined
+  const destination = courseId ? notificationPath('course', courseId) : '/dashboard/courses'
+  const title = multi ? 'New courses assigned' : `New course: ${courseName}`
   return deliver({
     schoolId: input.schoolId, event: 'course_assigned', recipients: { staffIds: input.tutorIds },
-    title: `New course: ${input.courseName}`, body, relatedEntityType: 'course', relatedEntityId: input.courseId,
+    title, body, relatedEntityType: multi ? 'course_assignment_action' : 'course', relatedEntityId: courseId || courses.map((course) => course.courseId).join(','),
     emailInput: (recipient: NotificationRecipient) => ({
-      firstName: recipient.firstName, courseName: input.courseName,
-      courseUrl: `${frontendUrl()}${notificationPath('course', input.courseId)}`, lessonCount: input.lessonCount,
+      firstName: recipient.firstName, courseName, courseCount: courses.length,
+      courseUrl: `${frontendUrl()}${destination}`, lessonCount,
     }),
-    push: { title: `New course: ${input.courseName}`, body, url: notificationPath('course', input.courseId) },
+    push: { title, body, url: destination },
   })
 }
 
@@ -149,23 +165,38 @@ async function loadAcceptedStudent(payload: AccountLifecycleJob, invitation: any
   return { invitationId: invitation.id, recipientIds: recipients, studentName: name(profile, 'A student') }
 }
 
-async function loadCourseAssignment(payload: AccountLifecycleJob) {
-  if (!payload.courseId || !payload.tutorId) return null
-  const [{ data: assignment, error: assignmentError }, { data: course, error: courseError }] = await Promise.all([
-    db.from('tutor_course_assignments').select('tutor_id').eq('school_id', payload.schoolId).eq('course_id', payload.courseId).eq('tutor_id', payload.tutorId).maybeSingle(),
-    db.from('courses').select('name, status, is_sample').eq('school_id', payload.schoolId).eq('id', payload.courseId).maybeSingle(),
-  ])
+async function loadCourseAssignments(payload: AccountLifecycleJob) {
+  const assignmentIds = Array.isArray((payload as any).assignmentIds)
+    ? (payload as any).assignmentIds.filter((id: unknown): id is string => typeof id === 'string')
+    : []
+  if (!assignmentIds.length && (!payload.courseId || !payload.tutorId)) return null
+  let assignmentQuery = db.from('tutor_course_assignments')
+    .select('id, tutor_id, course_id, assigned_by').eq('school_id', payload.schoolId)
+  assignmentQuery = assignmentIds.length
+    ? assignmentQuery.in('id', assignmentIds)
+    : assignmentQuery.eq('course_id', payload.courseId).eq('tutor_id', payload.tutorId)
+  const { data: assignments, error: assignmentError } = await assignmentQuery
   if (assignmentError) throw assignmentError
+  const eligibleAssignments = (assignments || []).filter((assignment: any) => assignment.tutor_id !== assignment.assigned_by)
+  if (!eligibleAssignments.length) return null
+  const tutorIds = [...new Set(eligibleAssignments.map((assignment: any) => assignment.tutor_id).filter(Boolean))]
+  const activeTutorIds = await activeStaff(payload.schoolId, tutorIds)
+  if (!activeTutorIds.length) return null
+  const courseIds = [...new Set(eligibleAssignments.map((assignment: any) => assignment.course_id).filter(Boolean))]
+  const { data: courses, error: courseError } = await db.from('courses').select('id, name, status, is_sample')
+    .eq('school_id', payload.schoolId).in('id', courseIds)
   if (courseError) throw courseError
-  if (!assignment || !course || course.status === 'archived' || course.is_sample) return null
-  const staffIds = await activeStaff(payload.schoolId, [payload.tutorId])
-  if (!staffIds.length) return null
-  const { count: lessonCount, error: lessonsError } = await db.from('live_classes').select('id', { count: 'exact', head: true })
-    .eq('school_id', payload.schoolId).eq('course_id', payload.courseId).eq('status', 'scheduled').gte('scheduled_at', new Date().toISOString())
-  if (lessonsError) throw lessonsError
+  const availableCourses = (courses || []).filter((course: any) => course.status !== 'archived' && !course.is_sample)
+  if (!availableCourses.length) return null
+  const courseInputs = await Promise.all(availableCourses.map(async (course: any) => {
+    const { count, error } = await db.from('live_classes').select('id', { count: 'exact', head: true })
+      .eq('school_id', payload.schoolId).eq('course_id', course.id).eq('status', 'scheduled').gte('scheduled_at', new Date().toISOString())
+    if (error) throw error
+    return { courseId: course.id as string, courseName: course.name as string, lessonCount: count || 0 }
+  }))
   const { data: school, error: schoolError } = await db.from('schools').select('name').eq('id', payload.schoolId).maybeSingle()
   if (schoolError) throw schoolError
-  return { courseName: course.name, lessonCount: lessonCount || 0, tutorIds: staffIds, schoolName: school?.name || 'Your agency' }
+  return { courses: courseInputs, tutorIds: activeTutorIds, schoolName: school?.name || 'Your agency' }
 }
 
 export async function deliverAccountLifecycleJob(payload: AccountLifecycleJob) {
@@ -231,21 +262,18 @@ export async function deliverAccountLifecycleJob(payload: AccountLifecycleJob) {
     return notifyStaffInvitationAccepted({ schoolId: payload.schoolId, invitationId: invitation.id, inviterId: recipients[0], personName: name(profile, 'A team member') })
   }
   if (payload.kind === 'course_assigned') {
-    const input = await loadCourseAssignment(payload)
-    return input ? notifyCourseAssigned({ schoolId: payload.schoolId, courseId: payload.courseId as string, ...input }) : null
+    const input = await loadCourseAssignments(payload)
+    return input ? notifyCourseAssigned({ schoolId: payload.schoolId, ...input }) : null
   }
   if (payload.kind === 'course_tutor_changed') {
     if (!payload.courseId || !payload.tutorId) return null
-    const input = await loadCourseAssignment(payload)
+    const input = await loadCourseAssignments(payload)
     if (!input) return null
-    const { data: enrolments, error: enrolmentError } = await db.from('enrolments').select('student_id')
-      .eq('school_id', payload.schoolId).eq('course_id', payload.courseId)
-    if (enrolmentError) throw enrolmentError
-    const studentIds = [...new Set((enrolments || []).map((row: any) => row.student_id).filter(Boolean))]
+    const studentIds = await listCourseLearnerIds(payload.schoolId, payload.courseId)
     if (!studentIds.length) return null
     const { data: tutor, error: tutorError } = await db.from('user_profiles').select('first_name, last_name').eq('id', payload.tutorId).maybeSingle()
     if (tutorError) throw tutorError
-    return notifyCourseTutorChanged({ schoolId: payload.schoolId, courseId: payload.courseId, studentIds, tutorName: name(tutor, 'Your tutor'), courseName: input.courseName })
+    return notifyCourseTutorChanged({ schoolId: payload.schoolId, courseId: payload.courseId, studentIds, tutorName: name(tutor, 'Your tutor'), courseName: input.courses[0]?.courseName || 'your course' })
   }
   if (payload.kind === 'account_access_removed') {
     if (!payload.personId) return null

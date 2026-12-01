@@ -26,8 +26,11 @@ export function AccountAccessRemovedEmail({ logoUrl, footer, ...input }: Account
 }
 
 export function CourseAssignedEmail({ logoUrl, footer, ...input }: CourseAssignedEmailInput & EmailChrome) {
-  return <BrandedLayout preview={`You're now teaching ${input.courseName}.`} logoUrl={logoUrl} footer={footer}>
-    <EmailHeading eyebrow="NEW COURSE">You're now teaching {input.courseName}</EmailHeading>
+  const heading = input.courseCount && input.courseCount > 1
+    ? `You're now teaching ${input.courseCount} courses: ${input.courseName}`
+    : `You're now teaching ${input.courseName}`
+  return <BrandedLayout preview={`${heading}.`} logoUrl={logoUrl} footer={footer}>
+    <EmailHeading eyebrow="NEW COURSE">{heading}</EmailHeading>
     <Text style={templateStyles.copy}>Hi {input.firstName}, this course has been added to your teaching list.</Text>
     <Text style={templateStyles.detail}><strong>Upcoming lessons:</strong> {input.lessonCount}</Text>
     <EmailButton href={input.courseUrl}>Open the course</EmailButton>
