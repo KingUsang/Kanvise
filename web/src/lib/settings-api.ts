@@ -114,8 +114,8 @@ export async function requestStudentDataExport(id: string) {
 /** @deprecated Kept for existing Settings preview callers; exports are now queued. */
 export const downloadStudentData = requestStudentDataExport
 
-export async function downloadRequestedExport(token: string) {
-  return apiRequest<{ data: { url: string } }>(`${getApiUrl()}/settings/data/exports/${encodeURIComponent(token)}`, "We couldn't open that export. Request a new one.")
+export async function downloadRequestedExport(exportId: string) {
+  return apiRequest<{ data: { url: string } }>(`${getApiUrl()}/settings/data/exports/${encodeURIComponent(exportId)}`, "We couldn't open that export. Request a new one.")
 }
 
 export async function deleteStudentData(id: string, confirmName: string) {

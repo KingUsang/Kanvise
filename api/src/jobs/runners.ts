@@ -361,7 +361,7 @@ export function createNotificationJobHandlers(dependencies = defaults): DurableJ
       await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'account_lifecycle')
     },
     [DATA_EXPORT_READY_JOB]: async (job) => {
-      await prepareDataExport(job.payload as unknown as { exportId: string; schoolId: string; exportToken: string })
+      await prepareDataExport(job.payload as unknown as { exportId: string; schoolId: string })
     },
   }
 }

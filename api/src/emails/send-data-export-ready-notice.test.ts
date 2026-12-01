@@ -6,7 +6,6 @@ describe('NTF-115 data export ready notice', () => {
     const send = vi.fn().mockResolvedValue({ id: 'provider-id', provider: 'resend' })
     await sendDataExportReadyNotice({
       email: 'admin@example.com',
-      exportToken: 'opaque-token',
       exportId: 'export-1',
       env: { FRONTEND_URL: 'https://kanvise.com', EMAIL_FROM: 'Kanvise <noreply@example.com>', RESEND_API_KEY: 're_test' } as NodeJS.ProcessEnv,
       send,
@@ -16,7 +15,7 @@ describe('NTF-115 data export ready notice', () => {
       subject: DATA_EXPORT_READY_SUBJECT,
       html: expect.stringContaining('Download export'),
       html: expect.stringContaining('7 days'),
-      html: expect.stringContaining('opaque-token'),
+      html: expect.stringContaining('export-1'),
     }), expect.objectContaining({
       event: 'data_export_ready',
       idempotencyKey: 'data-export-ready:export-1:admin@example.com',

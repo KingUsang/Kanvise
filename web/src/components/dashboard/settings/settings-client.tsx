@@ -94,17 +94,17 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
     if (params.get('email') === 'confirmed') toast.success('Your email has changed.')
   }, [params])
 
-  const exportToken = params.get('export')
+  const exportId = params.get('export')
   useEffect(() => {
-    if (!exportToken || session.isPending || !caps) return
+    if (!exportId || session.isPending || !caps) return
     let active = true
-    downloadRequestedExport(exportToken).then((result) => {
+    downloadRequestedExport(exportId).then((result) => {
       if (active) window.location.assign(result.data.url)
     }).catch(() => {
       if (active) toast.error('We couldn\'t open that export. Request a new one.')
     })
     return () => { active = false }
-  }, [exportToken, session.isPending, caps])
+  }, [exportId, session.isPending, caps])
 
   const refreshAccount = () => queryClient.invalidateQueries({ queryKey: ['settings', 'account', accountId] })
   const refreshSession = () => queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.capabilities })

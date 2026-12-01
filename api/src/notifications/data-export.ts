@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { sendDataExportReadyNotice } from '../emails/send-data-export-ready-notice'
 import { supabase } from '../lib/supabase'
 import { buildPrivateFileKey, uploadPrivateObject } from '../storage/r2'
@@ -21,10 +20,6 @@ const EXPORT_TABLES: Array<{ table: string; column: string; columns?: string }> 
   { table: 'push_subscriptions', column: 'user_id', columns: 'id' },
   { table: 'avatar_configs', column: 'user_id' },
 ]
-
-export function hashExportToken(token: string) {
-  return createHash('sha256').update(token).digest('hex')
-}
 
 async function accountStudent(schoolId: string, studentId: string) {
   if (!UUID_PATTERN.test(studentId)) return null
@@ -62,10 +57,10 @@ export async function buildStudentExport(schoolId: string, studentId: string) {
     if (error) throw error
     out[entry.table] = data || []
   }
-  return { out, email: String(student.email || '').trim().toLowerCase() }
+  return out
 }
 
-export async function prepareDataExport(payload: { exportId: string; schoolId: string; exportToken: string }) {
+export async function prepareDataExport(payload: { exportId: string; schoolId: string }) {
   const { data: request, error: requestError } = await db.from('data_export_requests')
     .select('id, school_id, requester_id, student_id, status, file_key')
     .eq('id', payload.exportId).maybeSingle()
@@ -73,12 +68,11 @@ export async function prepareDataExport(payload: { exportId: string; schoolId: s
   if (!request) throw new Error('DATA_EXPORT_REQUEST_NOT_FOUND')
   if (request.status !== 'ready') {
     const built = await buildStudentExport(request.school_id, request.student_id)
-    if (!built.email) throw new Error('DATA_EXPORT_REQUESTER_EMAIL_MISSING')
     const fileKey = buildPrivateFileKey(request.school_id, 'data_export', request.id, 'json', request.id)
     await uploadPrivateObject({
       fileKey,
       schoolId: request.school_id,
-      body: Buffer.from(JSON.stringify(built.out), 'utf8'),
+      body: Buffer.from(JSON.stringify(built), 'utf8'),
       contentType: 'application/json',
     })
     const { error: updateError } = await db.from('data_export_requests').update({
@@ -92,7 +86,6 @@ export async function prepareDataExport(payload: { exportId: string; schoolId: s
   if (!requester?.email) throw new Error('DATA_EXPORT_REQUESTER_EMAIL_MISSING')
   await sendDataExportReadyNotice({
     email: requester.email,
-    exportToken: payload.exportToken,
     exportId: request.id,
   })
 }

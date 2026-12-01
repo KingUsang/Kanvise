@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -11,7 +11,7 @@ import {
 } from '../middleware/auth'
 import { sendEmailChangeNotice } from '../emails/send-email-change-notice'
 import { createPresignedDownload } from '../storage/r2'
-import { DATA_EXPORT_TTL_DAYS, hashExportToken } from '../notifications/data-export'
+import { DATA_EXPORT_TTL_DAYS } from '../notifications/data-export'
 import {
   accountSettingsSchema,
   resolveAccountSettings,
@@ -436,13 +436,10 @@ settingsRouter.post('/data/students/:id/export', adminOnly, async (c) => {
   try {
     const student = await accountStudent(account.id, c.req.param('id') as string)
     if (!student) return c.json({ error: "We couldn't find that student.", code: 'NOT_FOUND' }, 404)
-    const exportToken = randomBytes(32).toString('base64url')
     const { data: exportId, error } = await db.rpc('request_data_export', {
       p_school_id: account.id,
       p_requester_id: c.get('user').id,
       p_student_id: student.id,
-      p_token_hash: hashExportToken(exportToken),
-      p_export_token: exportToken,
     })
     if (error || !exportId) return unavailable(c, error || new Error('missing export id'), 'student_export_request')
     return c.json({ data: { requested: true, export_id: String(exportId), expires_in_days: DATA_EXPORT_TTL_DAYS } }, 202)
@@ -451,17 +448,17 @@ settingsRouter.post('/data/students/:id/export', adminOnly, async (c) => {
   }
 })
 
-// The emailed link still requires the verified requester and active account.
-// A different signed-in person receives the same not-found response as an
-// expired or unknown token.
-settingsRouter.get('/data/exports/:token', adminOnly, async (c) => {
+// The emailed link carries only the request UUID; it still requires the
+// verified requester and active account. A different signed-in person receives
+// the same not-found response as an expired or unknown export.
+settingsRouter.get('/data/exports/:exportId', adminOnly, async (c) => {
   const account = c.get('account') as AccountContext
-  const token = c.req.param('token')
-  if (!/^[A-Za-z0-9_-]{40,100}$/.test(token)) return c.json({ error: 'This export link has expired.', code: 'EXPORT_EXPIRED' }, 410)
+  const exportId = c.req.param('exportId')
+  if (!UUID_PATTERN.test(exportId)) return c.json({ error: 'This export link has expired.', code: 'EXPORT_EXPIRED' }, 410)
   const { data: request, error } = await db.from('data_export_requests')
     .select('id, status, file_key, expires_at')
     .eq('school_id', account.id).eq('requester_id', c.get('user').id)
-    .eq('token_hash', hashExportToken(token)).maybeSingle()
+    .eq('id', exportId).maybeSingle()
   if (error) return unavailable(c, error, 'student_export_download')
   if (!request || (request.expires_at && new Date(request.expires_at).getTime() <= Date.now())) {
     return c.json({ error: 'This export link has expired.', code: 'EXPORT_EXPIRED' }, 410)

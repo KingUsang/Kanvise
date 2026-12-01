@@ -15,7 +15,6 @@ type NoticeSender = (
 
 export async function sendDataExportReadyNotice(input: {
   email: string
-  exportToken: string
   exportId: string
   env?: NodeJS.ProcessEnv
   send?: NoticeSender
@@ -24,9 +23,8 @@ export async function sendDataExportReadyNotice(input: {
   const config = getEmailConfig(env)
   const email = input.email.trim().toLowerCase()
   if (!email) throw new Error('email is required')
-  if (!input.exportToken.trim()) throw new Error('exportToken is required')
   const frontendUrl = env.FRONTEND_URL!.trim().replace(/\/$/, '')
-  const actionUrl = `${frontendUrl}/dashboard/settings?section=data&export=${encodeURIComponent(input.exportToken)}`
+  const actionUrl = `${frontendUrl}/dashboard/settings?section=data&export=${encodeURIComponent(input.exportId)}`
   const rendered = <AuthActionEmail
     actionLabel={DATA_EXPORT_READY_ACTION}
     actionUrl={actionUrl}
