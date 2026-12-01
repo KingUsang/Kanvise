@@ -22,10 +22,12 @@ import {
   type TeachingAnswers,
 } from '@/lib/settings-api'
 import { isSettingsSectionId, visibleSettingsSections, type SettingsRow, type SettingsSectionId } from '@/lib/settings-catalogue'
+import { useKaviAvailability, useSaveKaviSettings } from '@/lib/kavi/hooks'
 import { uploadPublicImage } from '@/lib/settings-upload'
 import { toast } from '@/lib/toast'
 import { DataSection, type DataApi } from './data-section'
 import { GeneralSection } from './general-section'
+import { KaviSection } from './kavi-section'
 import { ProfileSection } from './profile-section'
 import { SecuritySection } from './security-section'
 import { SettingsSkeleton } from './settings-skeleton'
@@ -52,8 +54,12 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
   const isAdmin = Boolean(caps?.isAdmin)
   const isAgency = caps?.organisationType === 'centre'
 
+  const kavi = useKaviAvailability(isAdmin)
+  const saveKaviMutation = useSaveKaviSettings()
+  const showKavi = kavi.data?.configured !== false
+
   const requested = params.get('section')
-  const visible = useMemo(() => new Set(visibleSettingsSections(isAdmin).map((section) => section.id)), [isAdmin])
+  const visible = useMemo(() => new Set(visibleSettingsSections(isAdmin, showKavi).map((section) => section.id)), [isAdmin, showKavi])
   const asked = isSettingsSectionId(requested) ? requested : initialSection ?? null
   const section = asked && visible.has(asked) ? asked : null
   const rowParam = params.get('row')
@@ -123,9 +129,22 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
   }
 
   let content: React.ReactNode
-  const active: SettingsSectionId = section ?? (visibleSettingsSections(isAdmin)[0]?.id ?? 'profile')
+  const active: SettingsSectionId = section ?? (visibleSettingsSections(isAdmin, showKavi)[0]?.id ?? 'profile')
   const accountLoading = isAdmin && !account.data && !account.isError
-  if (active === 'profile' || active === 'security') {
+  if (active === 'kavi') {
+    if (kavi.isPending && !kavi.data) content = <SettingsSkeleton />
+    else if (kavi.isError || !kavi.data) content = <ErrorState size="card" message="We couldn't load Kavi settings." onRetry={() => void kavi.refetch()} />
+    else {
+      content = (
+        <KaviSection
+          settings={kavi.data.settings}
+          canManageSettings={kavi.data.can_manage_settings}
+          save={(patch) => saveKaviMutation.mutateAsync(patch)}
+          highlight={highlight}
+        />
+      )
+    }
+  } else if (active === 'profile' || active === 'security') {
     if (profile.isError || !profile.data) content = <ErrorState size="card" message="We couldn't load your profile." onRetry={() => void profile.refetch()} />
     else if (active === 'profile') {
       const mine = profile.data
@@ -188,7 +207,7 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
 
   if (!caps) return <PageLoadingState label="Loading settings" />
   return (
-    <SettingsView isAdmin={isAdmin} section={section} onSelect={(next) => { setQuery(''); go(next) }} query={query} onQuery={setQuery} onPickRow={pickRow}>
+    <SettingsView isAdmin={isAdmin} showKavi={showKavi} section={section} onSelect={(next) => { setQuery(''); go(next) }} query={query} onQuery={setQuery} onPickRow={pickRow}>
       {content}
     </SettingsView>
   )

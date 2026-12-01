@@ -5,9 +5,18 @@ describe('Settings groups and sections (D-17 to D-19)', () => {
   it('lists PERSONAL, LESSONS and ACCOUNT with the spec section names for an admin or independent tutor', () => {
     expect(groupedSettingsSections(true).map((group) => [group.label, group.sections.map((section) => section.label)])).toEqual([
       ['PERSONAL', ['My profile', 'Sign-in and security']],
+      ['LESSONS', ['How you teach', 'Lessons and classroom', 'Kavi']],
+      ['ACCOUNT', ['General', 'Data and privacy']],
+    ])
+  })
+
+  it('hides Kavi when showKavi is false (Without Kavi)', () => {
+    expect(groupedSettingsSections(true, false).map((group) => [group.label, group.sections.map((section) => section.label)])).toEqual([
+      ['PERSONAL', ['My profile', 'Sign-in and security']],
       ['LESSONS', ['How you teach', 'Lessons and classroom']],
       ['ACCOUNT', ['General', 'Data and privacy']],
     ])
+    expect(findSettingRows('writing style', true, false)).toEqual([])
   })
 
   it('shows an agency tutor only the PERSONAL group', () => {
@@ -15,10 +24,9 @@ describe('Settings groups and sections (D-17 to D-19)', () => {
     expect(visibleSettingsSections(false).map((section) => section.id)).toEqual(['profile', 'security'])
   })
 
-  it('has no Notifications, Kavi or Billing, and no team setting', () => {
+  it('has no Notifications or Billing, and no team setting', () => {
     const everything = JSON.stringify([groupedSettingsSections(true), SETTINGS_ROWS])
-    for (const word of ['Notifications', 'Kavi\'s', 'Billing', 'Team', 'I teach too']) expect(everything).not.toContain(word)
-    expect(groupedSettingsSections(true).flatMap((group) => group.sections.map((section) => section.label))).not.toContain('Kavi')
+    for (const word of ['Notifications', 'Billing', 'Team', 'I teach too']) expect(everything).not.toContain(word)
   })
 })
 

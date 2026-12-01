@@ -1,11 +1,17 @@
 /*
  * What Settings (12) shows. Groups and section names are D-17 to D-19:
- * PERSONAL, LESSONS, ACCOUNT. Notifications, Kavi and Billing are not here
- * because they do not exist yet; the left list and search leave them out
- * (hidden, not disabled).
+ * PERSONAL, LESSONS, ACCOUNT. Notifications and Billing are not here yet;
+ * Kavi appears under LESSONS when Kavi is configured.
  */
 export type SettingsGroupId = 'personal' | 'lessons' | 'account'
-export type SettingsSectionId = 'profile' | 'security' | 'teach' | 'lessons' | 'general' | 'data'
+export type SettingsSectionId =
+  | 'profile'
+  | 'security'
+  | 'teach'
+  | 'lessons'
+  | 'kavi'
+  | 'general'
+  | 'data'
 
 export type SettingsSection = {
   id: SettingsSectionId
@@ -26,16 +32,19 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'security', group: 'personal', label: 'Sign-in and security', personal: true },
   { id: 'teach', group: 'lessons', label: 'How you teach', personal: false },
   { id: 'lessons', group: 'lessons', label: 'Lessons and classroom', personal: false },
+  { id: 'kavi', group: 'lessons', label: 'Kavi', personal: false },
   { id: 'general', group: 'account', label: 'General', personal: false },
   { id: 'data', group: 'account', label: 'Data and privacy', personal: false },
 ]
 
-export function visibleSettingsSections(isAdmin: boolean) {
-  return SETTINGS_SECTIONS.filter((section) => isAdmin || section.personal)
+export function visibleSettingsSections(isAdmin: boolean, showKavi = true) {
+  return SETTINGS_SECTIONS.filter(
+    (section) => (isAdmin || section.personal) && (showKavi || section.id !== 'kavi'),
+  )
 }
 
-export function groupedSettingsSections(isAdmin: boolean) {
-  const sections = visibleSettingsSections(isAdmin)
+export function groupedSettingsSections(isAdmin: boolean, showKavi = true) {
+  const sections = visibleSettingsSections(isAdmin, showKavi)
   return (Object.keys(SETTINGS_GROUP_LABELS) as SettingsGroupId[])
     .map((id) => ({ id, label: SETTINGS_GROUP_LABELS[id], sections: sections.filter((section) => section.group === id) }))
     .filter((group) => group.sections.length > 0)
@@ -74,6 +83,13 @@ export const SETTINGS_ROWS: SettingsRow[] = [
   { id: 'record-lessons', title: 'Record lessons', line: 'Lessons are recorded only when every student has consent.', section: 'lessons', card: 'Recordings' },
   { id: 'watch-recordings', title: 'Students can watch recordings', line: 'Students can play back lessons they were in.', section: 'lessons', card: 'Recordings' },
   { id: 'keep-recordings', title: 'Keep recordings for', line: 'Recordings are deleted after this. Summaries are kept.', section: 'lessons', card: 'Recordings' },
+  { id: 'kavi-style', title: 'Writing style', line: 'One style shapes what Kavi drafts for you: lesson summaries, course plans and homework instructions.', section: 'kavi', card: 'Writing style' },
+  { id: 'kavi-language', title: 'Language', line: 'English, written in British spelling.', section: 'kavi', card: 'Language and levels' },
+  { id: 'kavi-levels', title: 'How you name levels', line: 'Kavi uses these names when it mentions a level.', section: 'kavi', card: 'Language and levels' },
+  { id: 'kavi-summaries', title: 'Kavi drafts lesson summaries', line: 'From the recording, or from your lesson notes when you press Draft with Kavi.', section: 'kavi', card: 'What Kavi does' },
+  { id: 'kavi-suggestions', title: 'Kavi suggestions on the dashboard', line: 'Suggested next steps on your dashboard based on recent lessons.', section: 'kavi', card: 'What Kavi does' },
+  { id: 'kavi-homework-feedback', title: 'Kavi can read handed-in work when you ask for feedback', line: 'Only when you press Draft feedback with Kavi.', section: 'kavi', card: 'What Kavi does' },
+  { id: 'kavi-data', title: 'Where your data goes', line: 'Kavi runs on Deepgram and Anthropic Claude. Nothing is used to train models.', section: 'kavi', card: 'Where your data goes' },
   { id: 'account-name', title: 'Name', line: 'The agency name, or the name of your tutoring.', section: 'general', card: null },
   { id: 'logo', title: 'Logo', line: 'Optional. Shown in the student app.', section: 'general', card: null },
   { id: 'country', title: 'Country and currency', line: 'Used later for billing.', section: 'general', card: null },
@@ -92,10 +108,10 @@ export function rowPlace(row: SettingsRow) {
 }
 
 /** Find a setting: rows the person can see whose title, line or place has every typed word. */
-export function findSettingRows(term: string, isAdmin: boolean): SettingsRow[] {
+export function findSettingRows(term: string, isAdmin: boolean, showKavi = true): SettingsRow[] {
   const words = term.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return []
-  const visible = new Set(visibleSettingsSections(isAdmin).map((section) => section.id))
+  const visible = new Set(visibleSettingsSections(isAdmin, showKavi).map((section) => section.id))
   return SETTINGS_ROWS.filter((row) => visible.has(row.section)).filter((row) => {
     const haystack = `${row.title} ${row.line} ${rowPlace(row)}`.toLowerCase()
     return words.every((word) => haystack.includes(word))

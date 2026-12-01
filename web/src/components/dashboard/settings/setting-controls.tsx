@@ -131,11 +131,11 @@ export function AutoToggleRow({ id, title, line, value, save, highlight, disable
 }
 
 /** A choice that saves as it is changed. */
-export function AutoChoiceRow<T extends string | number>({ id, title, line, value, options, save, highlight }: {
-  id: string; title: string; line: ReactNode; value: T; options: Array<{ value: T; label: string }>; save: (next: T) => Promise<unknown>; highlight?: boolean
+export function AutoChoiceRow<T extends string | number>({ id, title, line, value, options, save, highlight, disabled }: {
+  id: string; title: string; line: ReactNode; value: T; options: Array<{ value: T; label: string }>; save: (next: T) => Promise<unknown>; highlight?: boolean; disabled?: boolean
 }) {
   const { status, shown, change } = useRowSave(value, save)
-  return <SettingRow id={id} title={title} line={line} status={status} highlight={highlight}><Choice value={shown} label={title} options={options} disabled={status === 'saving'} onChange={(next) => void change(next)} /></SettingRow>
+  return <SettingRow id={id} title={title} line={line} status={status} highlight={highlight}><Choice value={shown} label={title} options={options} disabled={disabled || status === 'saving'} onChange={(next) => void change(next)} /></SettingRow>
 }
 
 /** A form card's footer: Save changes, disabled until something changes. */
