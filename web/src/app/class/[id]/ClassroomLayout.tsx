@@ -115,7 +115,7 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
           {tools}
         </section>
       ) : (
-        <Tooltip content="Lesson tools" side="top" describes={false}>
+        <Tooltip content="Lesson tools" side="top" describes={false} className="fixed bottom-20 right-3 z-[55] inline-flex">
           <button
             key="bar"
             type="button"
@@ -123,7 +123,7 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
             aria-label="Lesson tools"
             aria-haspopup="dialog"
             aria-expanded={toolsOpen}
-            className="dashboard-press fixed bottom-20 right-3 z-[55] inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#3a3580] bg-[#312783] px-3.5 text-sm font-semibold text-white shadow-lg hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0] dark:bg-[#5b4fd6] dark:hover:bg-[#6b60e0]"
+            className="dashboard-press inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#3a3580] bg-[#312783] px-3.5 text-sm font-semibold text-white shadow-lg hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0] dark:bg-[#5b4fd6] dark:hover:bg-[#6b60e0]"
           >
             <span className="material-symbols-outlined text-lg" aria-hidden="true">tune</span>
             <span>Tools</span>
