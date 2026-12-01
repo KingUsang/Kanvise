@@ -110,7 +110,7 @@ describe('Students list (STU-01)', () => {
 
     cleanup()
     setup({ state: { kind: 'loading' } })
-    expect(screen.getByRole('status')).toHaveTextContent('Loading students…')
+    expect(screen.getByRole('status', { name: 'Loading students' })).toBeInTheDocument()
 
     cleanup()
     const { onFiltersChange } = setup({ state: { kind: 'ready', list: list([], { hasStudents: true }) }, filters: { ...filters, q: 'kel' } })
