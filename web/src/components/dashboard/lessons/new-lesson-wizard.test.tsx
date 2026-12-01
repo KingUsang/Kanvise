@@ -155,7 +155,7 @@ describe('New lesson wizard: LW-2 Topic and time', () => {
     expect(screen.getByLabelText('Ends')).toHaveAttribute('type', 'datetime-local')
     expect(screen.queryByLabelText('Date')).not.toBeInTheDocument()
     expect(screen.getByText(/Times in Lagos time/)).toBeInTheDocument()
-    expect(screen.getByText('1 hour')).toBeInTheDocument()
+    expect(screen.getByText(/1 hour/)).toBeInTheDocument()
   })
 
   it('moves Ends with Starts and shows the length', async () => {

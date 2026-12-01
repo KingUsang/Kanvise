@@ -182,13 +182,13 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
           its mobile safe-area behaviour. Do not wrap this in a Kanvise viewport. */}
       <div ref={rootRef} id="plugNmeet-app" data-kanvise-class-id={classId} aria-label={`${classTitle} classroom`} />
       {mounting && !issue ? (
-        <main className="absolute inset-0 z-20 flex min-h-full items-center justify-center bg-[#fbf9f8] px-6 font-sans dark:bg-[#14112e]" aria-live="polite">
+        <main className="absolute inset-0 z-20 flex min-h-full items-center justify-center bg-[#14112e] px-6 font-sans text-white" aria-live="polite">
           <section className="w-full max-w-sm text-center">
-            <img src="/kanvise_logo_small_blue.png" alt="Kanvise" width="48" height="48" className="mx-auto h-12 w-12 rounded-md object-contain dark:bg-white dark:p-0.5" />
-            <h1 className="mt-6 text-xl font-semibold text-[#180d62] dark:text-white">{classTitle}</h1>
-            <div className="mt-8 flex items-center justify-center gap-3 text-sm font-medium text-[#474551] dark:text-[#cfcaf8]">
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#d9d5e8] border-t-[#312783] dark:border-white/25 dark:border-t-white" aria-hidden="true" />
-              <span>Connecting to class</span>
+            <img src="/kanvise_logo_small_blue.png" alt="Kanvise" width="48" height="48" className="mx-auto h-12 w-12 rounded-md bg-white object-contain p-0.5" />
+            <h1 className="mt-6 text-xl font-semibold text-white">{classTitle}</h1>
+            <div className="mt-8 flex items-center justify-center gap-3 text-sm font-medium text-[#cfcaf8]">
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/25 border-t-white motion-reduce:animate-none" aria-hidden="true" />
+              <span>Connecting to class…</span>
             </div>
           </section>
         </main>
