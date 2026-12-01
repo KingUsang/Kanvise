@@ -26,6 +26,7 @@ EMAIL_PROVIDER_ORDER=resend,brevo,mailjet    # optional; unconfigured providers 
 EMAIL_PROVIDER_TIMEOUT_MS=3500               # optional, 500 to 10000
 EMAIL_PROVIDER_USAGE_THRESHOLD_PERCENT=95    # optional; share of the daily limit before the router moves on
 SEND_EMAIL_HOOK_SECRET=v1,whsec_...          # required for Supabase Auth email (see below)
+EMAIL_DELIVERY_WEBHOOK_SECRET=...             # required for normalized provider delivery events
 ```
 
 `api/.env.example` lists only the Resend variables. Which providers hold live keys in staging and production is **unverified**.
@@ -65,6 +66,14 @@ To move the logo to R2, upload it to the public bucket (see [Cloudflare R2 publi
 ## Supabase Auth email
 
 `POST /webhooks/supabase/send-email` (`api/src/routes/webhooks.ts`) verifies the Standard Webhooks signature with `SEND_EMAIL_HOOK_SECRET` and renders the message with `api/src/emails/supabase-auth.tsx`. A missing secret returns 503; a bad signature returns 401. Several secrets can be set separated by `|` to rotate.
+
+`POST /webhooks/email-delivery` accepts only a separately signed, normalized
+provider event. A provider submission response records `accepted`, not
+`delivered`; `delivered`, `bounced` and `suppressed` are recorded only when the
+configured provider adapter forwards a verified event with its provider event
+and message IDs. Provider-specific webhook configuration and hosted delivery
+evidence remain environment-dependent and must not be inferred from the send
+response.
 
 In each hosted Supabase project, enable **Authentication → Hooks → Send Email** and point it at `https://<api-host>/webhooks/supabase/send-email`. Whether that is enabled in staging and production is **unverified**.
 

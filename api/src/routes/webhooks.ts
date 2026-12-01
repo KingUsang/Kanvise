@@ -6,6 +6,7 @@ import { studentHasCourseAccess } from '../lib/student-course-access'
 import { verifyPlugNmeetWebhook } from '../plugnmeet/client'
 import { createPresignedUpload, verifyPrivateUpload } from '../storage/r2'
 import { enqueueKaviRecordingPipelineSafe } from '../kavi/jobs/recording-summary'
+import { handleEmailDeliveryWebhook } from './email-delivery-webhook'
 
 /**
  * Records the tutor's or an admin's time in the room. An admin's role is the choice they made for this lesson (Lead or
@@ -45,6 +46,7 @@ function validRecorderSignature(body: string, supplied: string | null | undefine
 }
 
 webhooksRouter.post('/supabase/send-email', (c) => handleSupabaseEmailHook(c.req.raw))
+webhooksRouter.post('/email-delivery', (c) => handleEmailDeliveryWebhook(c.req.raw))
 
 // The recorder has no public ingress. After boot, its systemd timer sends this
 // signed, outbound heartbeat only once the capture service is active. This is

@@ -118,6 +118,8 @@ export async function runOnboardingDripJob() {
         const recorded = await retryWrite(async () => {
           const { error: sentError } = await supabase.from('email_deliveries').update({
             status: 'sent',
+            delivery_state: 'accepted',
+            delivery_state_at: new Date().toISOString(),
             provider_message_id: result.id,
             sent_at: new Date().toISOString(),
             last_error: null,
@@ -135,7 +137,7 @@ export async function runOnboardingDripJob() {
         if (!providerAccepted) {
           const message = err instanceof Error ? err.message : 'Unknown drip delivery error'
           const { error: failedError } = await supabase.from('email_deliveries').update({
-            status: 'failed', last_error: message.slice(0, 500), claimed_until: null, updated_at: new Date().toISOString(),
+            status: 'failed', delivery_state: 'failed', delivery_state_at: new Date().toISOString(), last_error: message.slice(0, 500), delivery_error: message.slice(0, 500), claimed_until: null, updated_at: new Date().toISOString(),
           }).eq('idempotency_key', idempotencyKey)
           if (failedError) console.error(`Failed to record drip ${step.key} failure`, failedError)
         }

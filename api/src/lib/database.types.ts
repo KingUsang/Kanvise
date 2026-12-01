@@ -840,16 +840,30 @@ isOneToOne: false
                   Relationships: [
 
                   ]
-                },"email_deliveries": {
+                },"email_delivery_events": {
                   Row: {
-                    "attempt_count": number,"claimed_until": string | null,"created_at": string,"event_type": string,"id": string,"idempotency_key": string,"last_error": string | null,"provider_message_id": string | null,"recipient_email": string,"sent_at": string | null,"status": string,"updated_at": string
+                    "created_at": string,"id": string,"occurred_at": string,"provider": string,"provider_event_id": string,"provider_message_id": string | null,"reason": string | null,"state": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempt_count"?: number,"claimed_until"?: string | null,"created_at"?: string,"event_type": string,"id"?: string,"idempotency_key": string,"last_error"?: string | null,"provider_message_id"?: string | null,"recipient_email": string,"sent_at"?: string | null,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"occurred_at": string,"provider": string,"provider_event_id": string,"provider_message_id"?: string | null,"reason"?: string | null,"state": string
                   }
                   Update: {
-                    "attempt_count"?: number,"claimed_until"?: string | null,"created_at"?: string,"event_type"?: string,"id"?: string,"idempotency_key"?: string,"last_error"?: string | null,"provider_message_id"?: string | null,"recipient_email"?: string,"sent_at"?: string | null,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"occurred_at"?: string,"provider"?: string,"provider_event_id"?: string,"provider_message_id"?: string | null,"reason"?: string | null,"state"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"email_deliveries": {
+                  Row: {
+                    "attempt_count": number,"claimed_until": string | null,"created_at": string,"delivery_error": string | null,"delivery_state": string,"delivery_state_at": string | null,"event_type": string,"id": string,"idempotency_key": string,"last_error": string | null,"provider_message_id": string | null,"recipient_email": string,"sent_at": string | null,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_count"?: number,"claimed_until"?: string | null,"created_at"?: string,"delivery_error"?: string | null,"delivery_state"?: string,"delivery_state_at"?: string | null,"event_type": string,"id"?: string,"idempotency_key": string,"last_error"?: string | null,"provider_message_id"?: string | null,"recipient_email": string,"sent_at"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "attempt_count"?: number,"claimed_until"?: string | null,"created_at"?: string,"delivery_error"?: string | null,"delivery_state"?: string,"delivery_state_at"?: string | null,"event_type"?: string,"id"?: string,"idempotency_key"?: string,"last_error"?: string | null,"provider_message_id"?: string | null,"recipient_email"?: string,"sent_at"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
 
@@ -4366,6 +4380,9 @@ isOneToOne: false
                            },
 "record_email_provider_result":
 { Args: { "p_cooldown_until"?: string,"p_error"?: string,"p_provider": string,"p_quota_failure"?: boolean,"p_recipient_count": number,"p_succeeded": boolean }; Returns: undefined
+                           },
+"record_email_delivery_event":
+{ Args: { "p_occurred_at": string,"p_provider": string,"p_provider_event_id": string,"p_provider_message_id": string | null,"p_reason"?: string | null,"p_state": string }; Returns: boolean
                            },
 "record_invitation_start":
 { Args: { "p_invitation_id": string,"p_supabase_auth_id": string }; Returns: Json

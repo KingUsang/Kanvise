@@ -4,6 +4,7 @@ import type { NotificationEvent, NotificationRecipient, RecipientSelector } from
 
 export type DeliveryRecord = {
   status: 'pending' | 'sent' | 'failed'
+  delivery_state?: 'pending' | 'accepted' | 'delivered' | 'bounced' | 'suppressed' | 'failed'
   provider_message_id: string | null
   attempt_count: number
 }
@@ -22,6 +23,9 @@ export type NotificationRepository = {
   createDelivery(key: string, event: NotificationEvent, recipientEmail: string): Promise<void>
   getDelivery(key: string): Promise<DeliveryRecord>
   claimDelivery(key: string): Promise<boolean>
+  /** Records provider acceptance; it is not inbox delivery. */
+  markDeliveryAccepted?(key: string, providerMessageId: string | null): Promise<void>
+  /** Legacy method name retained for older doubles and direct email paths. */
   markDeliverySent(key: string, providerMessageId: string | null): Promise<void>
   markDeliveryFailed(key: string, error: string): Promise<void>
   /** Per-channel delivery state (DEV-NTF-004). Optional so older doubles keep working. */
@@ -180,7 +184,7 @@ export const notificationRepository: NotificationRepository = {
 
   async getDelivery(key) {
     const { data, error } = await supabase.from('email_deliveries')
-      .select('status, provider_message_id, attempt_count')
+      .select('status, delivery_state, provider_message_id, attempt_count')
       .eq('idempotency_key', key)
       .single()
     if (error || !data) throw error || new Error('Email delivery record not found')
@@ -197,6 +201,7 @@ export const notificationRepository: NotificationRepository = {
   async markDeliverySent(key, providerMessageId) {
     const { error } = await supabase.from('email_deliveries').update({
       status: 'sent', provider_message_id: providerMessageId, sent_at: new Date().toISOString(),
+      delivery_state: 'accepted', delivery_state_at: new Date().toISOString(),
       last_error: null, claimed_until: null, updated_at: new Date().toISOString(),
     }).eq('idempotency_key', key)
     if (error) throw error
@@ -204,7 +209,7 @@ export const notificationRepository: NotificationRepository = {
 
   async markDeliveryFailed(key, message) {
     const { error } = await supabase.from('email_deliveries').update({
-      status: 'failed', last_error: message.slice(0, 500), claimed_until: null, updated_at: new Date().toISOString(),
+      status: 'failed', delivery_state: 'failed', delivery_state_at: new Date().toISOString(), last_error: message.slice(0, 500), delivery_error: message.slice(0, 500), claimed_until: null, updated_at: new Date().toISOString(),
     }).eq('idempotency_key', key)
     if (error) throw error
   },

@@ -110,7 +110,10 @@ export type NotificationResult = {
   event: NotificationEvent
   recipients: number
   inAppCreated: number
+  /** Legacy field: provider submissions accepted, not inbox delivery. */
   emailsSent: number
+  /** Provider acknowledgements only; this is not proof of inbox delivery. */
+  emailsAccepted?: number
   emailsAlreadySent: number
   skippedNoEmail: number
   pushSent: number

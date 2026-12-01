@@ -48,6 +48,7 @@ export async function deliverNotification<K extends NotificationEvent>(
     recipients: 0,
     inAppCreated: 0,
     emailsSent: 0,
+    emailsAccepted: 0,
     emailsAlreadySent: 0,
     skippedNoEmail: 0,
     pushSent: 0,
@@ -252,10 +253,12 @@ export async function deliverNotification<K extends NotificationEvent>(
         } as never)
         providerAccepted = true
         result.emailsSent += 1
+        result.emailsAccepted = (result.emailsAccepted || 0) + 1
         // The provider accepted the message. This is not proof of inbox delivery
         // or a non-bounce outcome. If the ledger write keeps failing the delivery
         // stays claimed (and the claim is held for a day) rather than re-sent.
-        const recorded = await retryWrite(() => dependencies.repository.markDeliverySent(key, sent.id))
+        const markAccepted = dependencies.repository.markDeliveryAccepted || dependencies.repository.markDeliverySent
+        const recorded = await retryWrite(() => markAccepted(key, sent.id))
         if (!recorded) {
           dependencies.logger.error('notification.email_sent_state_write_failed', { key })
           await holdSentClaim('email_deliveries', key)
