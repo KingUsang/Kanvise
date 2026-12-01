@@ -37,14 +37,14 @@ function useNow(everyMs = 30_000) {
   return now
 }
 
-const row = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-[#27242d] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783]'
-const iconButton = 'inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#474551] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783]'
-const smallAction = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-[#d8d3d0] bg-white px-3 text-sm font-semibold text-[#312783] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] disabled:opacity-60'
+const row = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-[#27242d] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:text-[#ece9fb] dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]'
+const iconButton = 'inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#474551] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:text-[#cfcaf8] dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]'
+const smallAction = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-[#d8d3d0] bg-white px-3 text-sm font-semibold text-[#312783] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] disabled:opacity-60 dark:border-[#3a3580] dark:bg-[#26225a] dark:text-[#ece9fb] dark:hover:bg-[#312783]'
 
 function Card({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
-    <section id={id} aria-label={title} className="rounded-xl border border-[#e5e1dd] bg-white p-4">
-      <h3 className="text-sm font-semibold text-[#180d62]">{title}</h3>
+    <section id={id} aria-label={title} className="rounded-xl border border-[#e5e1dd] bg-white p-4 dark:border-[#3a3580] dark:bg-[#1b1840]">
+      <h3 className="text-sm font-semibold text-[#180d62] dark:text-white">{title}</h3>
       <div className="mt-3">{children}</div>
     </section>
   )
@@ -52,10 +52,10 @@ function Card({ title, children, id }: { title: string; children: ReactNode; id?
 
 function Panel({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   return (
-    <section aria-label={title}>
+    <section aria-label={title} className="pb-8">
       <div className="flex items-center gap-1">
         <button type="button" onClick={onBack} aria-label="Back to Lesson tools" className={iconButton}><span className="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
-        <h2 className="text-base font-semibold text-[#180d62]">{title}</h2>
+        <h2 className="text-base font-semibold text-[#180d62] dark:text-white">{title}</h2>
       </div>
       <div className="mt-3">{children}</div>
     </section>
@@ -70,12 +70,12 @@ function Welcome({ onClose }: { onClose: () => void }) {
     ['assignment', 'Everything comes back to the lesson page'],
   ]
   return (
-    <Dialog labelledBy={titleId} onClose={onClose} closeOnBack className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm outline-none">
-      <div className="rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl">
-        <h1 id={titleId} className="text-lg font-medium text-[#180d62]">Welcome to your classroom</h1>
+    <Dialog labelledBy={titleId} onClose={onClose} className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm outline-none">
+      <div className="rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl dark:border dark:border-[#3a3580] dark:bg-[#1b1840] dark:text-[#ece9fb]">
+        <h1 id={titleId} className="text-lg font-medium text-[#180d62] dark:text-white">Welcome to your classroom</h1>
         <ul className="mt-4 space-y-3">
           {rows.map(([icon, text]) => (
-            <li key={text} className="flex items-center gap-3 text-sm"><span className="material-symbols-outlined text-[#312783]" aria-hidden="true">{icon}</span>{text}</li>
+            <li key={text} className="flex items-center gap-3 text-sm"><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">{icon}</span>{text}</li>
           ))}
         </ul>
         <button type="button" onClick={onClose} data-autofocus className={`${lightPrimary} mt-6 w-full`}>Got it</button>
@@ -119,13 +119,13 @@ function NotesPanel({ model, onBack }: { model: LessonToolsModel; onBack: () => 
     : notes.status === 'offline' ? "You're offline. Your note will save when you're back." : notes.status === 'error' ? "We couldn't save your note." : ''
   return (
     <Panel title="Notes" onBack={onBack}>
-      <p className="text-sm leading-6 text-[#474551]">Only you, your admins and the course&apos;s tutors can see these. Students never do.</p>
+      <p className="text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">Only you, your admins and the course&apos;s tutors can see these. Students never do.</p>
       <label className="mt-3 block">
         <span className="sr-only">Lesson notes</span>
         <textarea
           value={notes.text} onChange={(event) => notes.set(event.target.value)} readOnly={readOnly} rows={12}
           placeholder="e.g. Elimination method, Q1-6. Good on setting up equations. Mixed up signs on Q3 and Q5."
-          className="w-full rounded-lg border border-[#8b8580] bg-white p-3 text-base leading-6 focus:border-[#312783] focus:outline-none read-only:bg-[#f7f5f4]"
+          className="w-full rounded-lg border border-[#8b8580] bg-white p-3 text-base leading-6 text-[#27242d] focus:border-[#312783] focus:outline-none read-only:bg-[#f7f5f4] dark:border-[#4a4590] dark:bg-[#14112e] dark:text-[#ece9fb] dark:focus:border-[#a9a2f0] dark:read-only:bg-[#1b1840]"
         />
       </label>
       {readOnly ? <p className="mt-2 text-sm text-[#66616c]">You&apos;re watching, so you can read the notes but not change them.</p> : null}
@@ -242,17 +242,17 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
   if (view === 'notes') return <NotesPanel model={model} onBack={goBack} />
 
   return (
-    <div className="space-y-4" data-lesson-tools={model.classId}>
+    <div className="space-y-4 pb-8" data-lesson-tools={model.classId}>
       {welcome ? <Welcome onClose={() => { store(WELCOME_KEY, '1'); setWelcome(false) }} /> : null}
       {concernOpen ? <ReportConcern toAdmins={Boolean(state?.concern_to_admins)} send={model.concern} onClose={() => setConcernOpen(false)} /> : null}
 
       <header className="flex items-center gap-1">
-        <h2 className="min-w-0 flex-1 text-base font-semibold text-[#180d62]">Lesson tools</h2>
+        <h2 className="min-w-0 flex-1 text-base font-semibold text-[#180d62] dark:text-white">Lesson tools</h2>
         {students.length > 0 ? <button type="button" onClick={invite} className={`${smallAction} !px-2`}>Invite</button> : null}
         <button type="button" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? 'Turn alert sounds off' : 'Turn alert sounds on'} className={iconButton}>
           <span className="material-symbols-outlined" aria-hidden="true">{sound ? 'volume_up' : 'volume_off'}</span>
         </button>
-        {collapse ? <button type="button" onClick={collapse} aria-label="Hide Lesson tools" className={iconButton}><span className="material-symbols-outlined" aria-hidden="true">left_panel_close</span></button> : null}
+        {collapse ? <button type="button" onClick={collapse} aria-label="Hide Lesson tools" className={smallAction}><span className="material-symbols-outlined text-base" aria-hidden="true">chevron_left</span><span>Hide</span></button> : null}
       </header>
 
       {!model.online ? <p role="status" className="rounded-lg bg-[#fff4e5] px-3 py-2 text-sm text-[#7a4a00]">You&apos;re offline. What you see here may be out of date.</p> : null}
@@ -275,11 +275,11 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         {lesson.status === 'error' && !data ? <ErrorLine text={lesson.error} onRetry={model.reload} /> : null}
         {!running && state ? (
           <div>
-            <p className="text-sm font-semibold text-[#27242d]">No lesson running.</p>
-            <p className="mt-1 text-sm leading-6 text-[#474551]">{readOnly ? 'The lesson has not started.' : 'Start the lesson to let students in.'}</p>
+            <p className="text-sm font-semibold text-[#27242d] dark:text-white">No lesson running.</p>
+            <p className="mt-1 text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">{readOnly ? 'The lesson has not started.' : 'Start the lesson to let students in.'}</p>
             {data ? (
-              <div className="mt-3 flex items-center gap-3 rounded-lg bg-[#f7f5f4] p-3">
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{data.title}</p><p className="text-xs text-[#66616c]">{dayWord(data.scheduled_at, tz)}, {clock(data.scheduled_at, tz)}</p></div>
+              <div className="mt-3 flex items-center gap-3 rounded-lg bg-[#f7f5f4] p-3 dark:bg-[#14112e]">
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold dark:text-white">{data.title}</p><p className="text-xs text-[#66616c] dark:text-[#b9b3f0]">{dayWord(data.scheduled_at, tz)}, {clock(data.scheduled_at, tz)}</p></div>
                 {readOnly ? null : <button type="button" onClick={() => void model.start()} disabled={action.busy === 'start'} className={lightPrimary}>{action.busy === 'start' ? 'Starting…' : 'Start'}</button>}
               </div>
             ) : null}
@@ -287,30 +287,30 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         ) : null}
         {running ? (
           <div>
-            <p className="flex items-center gap-2 text-sm font-semibold text-[#27242d]"><span className="h-2.5 w-2.5 rounded-full bg-[#1e9e5a]" aria-hidden="true" />Running · {minutes} min</p>
-            {data ? <p className="mt-1 text-sm text-[#474551]">{data.title}, {clock(data.scheduled_at, tz)}</p> : null}
-            {recording?.decision === 'recorded' ? <p className="mt-2 flex items-center gap-2 text-sm text-[#474551]"><span className="h-2.5 w-2.5 rounded-full bg-[#d93025]" aria-hidden="true" />Recording</p> : null}
-            {missing.length > 0 ? <p className="mt-2 text-sm text-[#474551]">Not recording: {nameList(missing)} {missing.length === 1 ? "hasn't" : "haven't"} consented.</p> : null}
+            <p className="flex items-center gap-2 text-sm font-semibold text-[#27242d] dark:text-white"><span className="h-2.5 w-2.5 rounded-full bg-[#1e9e5a]" aria-hidden="true" />Running · {minutes} min</p>
+            {data ? <p className="mt-1 text-sm text-[#474551] dark:text-[#cfcaf8]">{data.title}, {clock(data.scheduled_at, tz)}</p> : null}
+            {recording?.decision === 'recorded' ? <p className="mt-2 flex items-center gap-2 text-sm text-[#474551] dark:text-[#cfcaf8]"><span className="h-2.5 w-2.5 rounded-full bg-[#d93025]" aria-hidden="true" />Recording</p> : null}
+            {missing.length > 0 ? <p className="mt-2 text-sm text-[#474551] dark:text-[#cfcaf8]">Not recording: {nameList(missing)} {missing.length === 1 ? "hasn't" : "haven't"} consented.</p> : null}
           </div>
         ) : null}
-        {action.error ? <p role="alert" className="mt-2 text-sm text-[#ba1a1a]">{action.error}</p> : null}
+        {action.error ? <p role="alert" className="mt-2 text-sm text-[#ba1a1a] dark:text-[#ff8a8a]">{action.error}</p> : null}
 
         <div className="mt-3 space-y-1">
-          <button type="button" className={row} onClick={() => open('plan')}><span className="material-symbols-outlined text-[#312783]" aria-hidden="true">menu_book</span><span className="flex-1">Lesson plan</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
-          <button type="button" className={row} onClick={() => open('last')}><span className="material-symbols-outlined text-[#312783]" aria-hidden="true">history</span><span className="flex-1">Last lesson</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
-          <button type="button" className={row} onClick={() => open('notes')}><span className="material-symbols-outlined text-[#312783]" aria-hidden="true">edit_note</span><span className="flex-1">Notes</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('plan')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">menu_book</span><span className="flex-1">Lesson plan</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('last')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">history</span><span className="flex-1">Last lesson</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('notes')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">edit_note</span><span className="flex-1">Notes</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
         </div>
 
         {!readOnly && running ? (
           confirmEnd ? (
-            <div className="mt-3 rounded-lg border border-[#e5b4b4] bg-[#fff8f8] p-3">
-              <p className="text-sm leading-6 text-[#27242d]">End the lesson for everyone? Students leave the classroom and the recording stops.</p>
+            <div className="mt-3 rounded-lg border border-[#e5b4b4] bg-[#fff8f8] p-3 dark:border-[#7a2e2e] dark:bg-[#2a151b]">
+              <p className="text-sm leading-6 text-[#27242d] dark:text-[#ece9fb]">End the lesson for everyone? Students leave the classroom and the recording stops.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => void model.end()} disabled={action.busy === 'end'} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#ba1a1a] px-4 text-sm font-semibold text-white hover:bg-[#9d1616] disabled:opacity-60">{action.busy === 'end' ? 'Ending…' : 'End lesson'}</button>
                 <button type="button" onClick={() => setConfirmEnd(false)} className={lightSecondary}>Cancel</button>
               </div>
             </div>
-          ) : <button type="button" onClick={() => setConfirmEnd(true)} className={`${lightDanger} mt-3 w-full`}>End lesson</button>
+          ) : <button type="button" onClick={() => setConfirmEnd(true)} className={`${lightDanger} mt-3 w-full dark:border-[#7a2e2e] dark:bg-[#2a151b] dark:text-[#ff9c9c] dark:hover:bg-[#3a1d25]`}>End lesson</button>
         ) : null}
       </Card>
 
@@ -335,7 +335,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
 
       <Card title="Students" id="lesson-tools-students">
         {lesson.status === 'loading' && !data ? <p role="status" className="text-sm text-[#66616c]">Loading the students…</p> : null}
-        {data && students.length === 0 ? <p className="text-sm text-[#474551]">No students on this lesson yet.</p> : null}
+        {data && students.length === 0 ? <p className="text-sm text-[#474551] dark:text-[#cfcaf8]">No students on this lesson yet.</p> : null}
         <ul className="space-y-4">
           {students.map((student) => {
             const status = statusOf(student.id)
@@ -345,8 +345,8 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
             return (
               <li key={student.id}>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="min-w-0 truncate text-sm font-semibold text-[#27242d]">{name}</p>
-                  <p className={`shrink-0 text-xs font-semibold ${status.kind === 'in' ? 'text-[#1e7d4a]' : status.kind === 'waiting' ? 'text-[#7a4a00]' : 'text-[#66616c]'}`}>{status.text}</p>
+                  <p className="min-w-0 truncate text-sm font-semibold text-[#27242d] dark:text-white">{name}</p>
+                  <p className={`shrink-0 text-xs font-semibold ${status.kind === 'in' ? 'text-[#1e7d4a] dark:text-[#7be0a6]' : status.kind === 'waiting' ? 'text-[#7a4a00] dark:text-[#ffd28a]' : 'text-[#66616c] dark:text-[#b9b3f0]'}`}>{status.text}</p>
                 </div>
                 {status.kind !== 'in' ? (
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -374,7 +374,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
 
       {alertsOpen ? <AlertsTip onAnswered={() => setAlertsOpen(false)} /> : null}
 
-      <p className="pt-2 text-center"><button type="button" onClick={() => setConcernOpen(true)} className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-[#66616c] underline hover:text-[#27242d]">Report a concern</button></p>
+      <p className="pt-2 text-center"><button type="button" onClick={() => setConcernOpen(true)} className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-[#66616c] underline hover:text-[#27242d] dark:text-[#b9b3f0] dark:hover:text-white">Report a concern</button></p>
     </div>
   )
 }

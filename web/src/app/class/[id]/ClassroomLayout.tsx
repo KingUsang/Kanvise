@@ -9,7 +9,21 @@ export const DOCK_QUERY = '(min-width: 1024px)'
 /** From this width the drawer opens from the side (tablet); below it, from the bottom (phone). */
 export const SIDE_DRAWER_QUERY = '(min-width: 640px)'
 export const TOOLS_PANEL_WIDTH_PX = 320
-const TOOLS_BAR_HEIGHT = '3rem'
+
+const ROOM_CONTAINMENT_CSS = `
+[data-classroom-room] #plugNmeet-app {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+[data-classroom-room] #plugNmeet-app .h-screen,
+[data-classroom-room] #plugNmeet-app .h-dvh,
+[data-classroom-room] #plugNmeet-app .min-h-screen {
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+}
+`
 
 function useMatches(query: string): boolean {
   return useSyncExternalStore(
@@ -51,9 +65,10 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
   if (!tools) {
     if (!bar) return <>{children}</>
     return (
-      <div data-classroom-layout="bare" className="flex h-[100dvh] w-full flex-col">
+      <div data-classroom-layout="bare" className="grid h-[100dvh] w-full grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
+        <style>{ROOM_CONTAINMENT_CSS}</style>
         {bar}
-        <div key="room" data-classroom-room style={{ transform: 'translateZ(0)' }} className="relative min-h-0 min-w-0 flex-1">{children}</div>
+        <div key="room" data-classroom-room style={{ transform: 'translateZ(0)' }} className="relative h-full min-h-0 min-w-0 overflow-hidden">{children}</div>
       </div>
     )
   }
@@ -61,24 +76,29 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
 
   return (
     <ToolsLayoutContext.Provider value={{ mode, collapse: mode === 'docked' ? () => setCollapsed(true) : null }}>
-    <div data-classroom-layout={mode} className={mode === 'docked' ? 'flex h-[100dvh] w-full' : 'flex h-[100dvh] w-full flex-col'}>
+    <div
+      data-classroom-layout={mode}
+      style={mode === 'docked' ? { gridTemplateColumns: collapsed ? 'auto minmax(0, 1fr)' : `${TOOLS_PANEL_WIDTH_PX}px minmax(0, 1fr)` } : undefined}
+      className={mode === 'docked' ? 'grid h-[100dvh] w-full overflow-hidden' : 'grid h-[100dvh] w-full grid-rows-[3rem_minmax(0,1fr)] overflow-hidden'}
+    >
+      <style>{ROOM_CONTAINMENT_CSS}</style>
       {mode === 'docked' ? (
-        <aside
+        <section
           key="dock"
+          role="complementary"
           aria-label="Lesson tools"
-          style={{ width: TOOLS_PANEL_WIDTH_PX }}
           hidden={collapsed}
-          className="h-full shrink-0 overflow-y-auto border-r border-[#e5e1dd] bg-[#fbf9f8] p-4 font-sans text-[#27242d]"
+          className="h-full min-h-0 overflow-y-auto border-r border-[#e5e1dd] bg-[#fbf9f8] p-4 font-sans text-[#27242d] dark:border-[#3a3580] dark:bg-[#14112e] dark:text-[#ece9fb]"
         >
           {tools}
-        </aside>
+        </section>
       ) : (
-        <div key="bar" style={{ height: TOOLS_BAR_HEIGHT }} className="flex shrink-0 items-center justify-between gap-2 border-b border-[#3a3580] bg-[#1b1840] px-3 font-sans">
+        <div key="bar" className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#3a3580] bg-[#1b1840] px-3 font-sans">
           <button
             type="button"
             onClick={() => onToolsOpenChange(true)}
             aria-haspopup="dialog"
-            className="inline-flex min-h-11 min-w-11 items-center gap-2 rounded-lg bg-[#312783] px-4 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0]"
+            className="inline-flex min-h-11 min-w-11 items-center gap-2 rounded-lg bg-[#312783] px-4 text-sm font-semibold text-white hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0]"
           >
             <span className="material-symbols-outlined text-lg" aria-hidden="true">tune</span>
             Lesson tools
@@ -88,8 +108,11 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
       {mode === 'docked' && collapsed ? (
         <button
           key="tab" type="button" onClick={() => setCollapsed(false)} aria-label="Show Lesson tools"
-          className="flex h-full min-h-11 w-11 shrink-0 items-start justify-center border-r border-[#3a3580] bg-[#1b1840] pt-3 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#a9a2f0]"
-        ><span className="material-symbols-outlined text-xl" aria-hidden="true">chevron_right</span></button>
+          className="flex h-full min-h-11 w-11 shrink-0 flex-col items-center gap-2 border-r border-[#3a3580] bg-[#1b1840] pt-3 text-white hover:bg-[#26225a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#a9a2f0]"
+        >
+          <span className="material-symbols-outlined text-xl" aria-hidden="true">chevron_right</span>
+          <span className="rotate-180 text-[11px] font-semibold tracking-wide [writing-mode:vertical-rl]">Tools</span>
+        </button>
       ) : null}
       {/* The transform makes this cell the containing block for PlugNMeet's fixed-position
           parts, so they stay inside the room area instead of covering the tools. */}
@@ -97,13 +120,15 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
         key="room"
         data-classroom-room
         style={{ transform: 'translateZ(0)' }}
-        className="relative h-full min-h-0 min-w-0 flex-1"
+        className="relative h-full min-h-0 min-w-0 overflow-hidden"
       >
         {children}
       </div>
       {mode === 'drawer' ? (
-        <Sheet open={toolsOpen} onClose={() => onToolsOpenChange(false)} title="Lesson tools" side={sideDrawer ? 'right' : 'bottom'}>
-          {tools}
+        <Sheet open={toolsOpen} onClose={() => onToolsOpenChange(false)} title="Lesson tools" hideTitle side={sideDrawer ? 'right' : 'bottom'}>
+          <div className="-m-4 min-h-full bg-[#fbf9f8] p-4 font-sans text-[#27242d] dark:bg-[#14112e] dark:text-[#ece9fb]">
+            {tools}
+          </div>
         </Sheet>
       ) : null}
     </div>
