@@ -39,11 +39,11 @@ function useNow(everyMs = 30_000) {
 
 const row = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-[#27242d] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:text-[#ece9fb] dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]'
 const iconButton = 'inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#474551] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:text-[#cfcaf8] dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]'
-const smallAction = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-[#d8d3d0] bg-white px-3 text-sm font-semibold text-[#312783] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] disabled:opacity-60 dark:border-[#3a3580] dark:bg-[#26225a] dark:text-[#ece9fb] dark:hover:bg-[#312783]'
+const smallAction = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-[#d8d3d0] bg-white px-3 text-sm font-semibold text-[#312783] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] disabled:opacity-60 dark:border-[#3a3580] dark:!bg-[#26225a] dark:text-[#ece9fb] dark:hover:!bg-[#312783]'
 
 function Card({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
-    <section id={id} aria-label={title} className="rounded-xl border border-[#e5e1dd] bg-white p-4 dark:border-[#3a3580] dark:bg-[#1b1840]">
+    <section id={id} aria-label={title} className="rounded-xl border border-[#e5e1dd] bg-white p-4 dark:border-[#3a3580] dark:!bg-[#1b1840]">
       <h3 className="text-sm font-semibold text-[#180d62] dark:text-white">{title}</h3>
       <div className="mt-3">{children}</div>
     </section>
@@ -71,7 +71,7 @@ function Welcome({ onClose }: { onClose: () => void }) {
   ]
   return (
     <Dialog labelledBy={titleId} onClose={onClose} className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm outline-none">
-      <div className="rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl dark:border dark:border-[#3a3580] dark:bg-[#1b1840] dark:text-[#ece9fb]">
+      <div className="rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl dark:border dark:border-[#3a3580] dark:!bg-[#1b1840] dark:text-[#ece9fb]">
         <h1 id={titleId} className="text-lg font-medium text-[#180d62] dark:text-white">Welcome to your classroom</h1>
         <ul className="mt-4 space-y-3">
           {rows.map(([icon, text]) => (
@@ -125,7 +125,7 @@ function NotesPanel({ model, onBack }: { model: LessonToolsModel; onBack: () => 
         <textarea
           value={notes.text} onChange={(event) => notes.set(event.target.value)} readOnly={readOnly} rows={12}
           placeholder="e.g. Elimination method, Q1-6. Good on setting up equations. Mixed up signs on Q3 and Q5."
-          className="w-full rounded-lg border border-[#8b8580] bg-white p-3 text-base leading-6 text-[#27242d] focus:border-[#312783] focus:outline-none read-only:bg-[#f7f5f4] dark:border-[#4a4590] dark:bg-[#14112e] dark:text-[#ece9fb] dark:focus:border-[#a9a2f0] dark:read-only:bg-[#1b1840]"
+          className="w-full rounded-lg border border-[#8b8580] bg-white p-3 text-base leading-6 text-[#27242d] focus:border-[#312783] focus:outline-none read-only:bg-[#f7f5f4] dark:border-[#4a4590] dark:!bg-[#14112e] dark:text-[#ece9fb] dark:focus:border-[#a9a2f0] dark:read-only:!bg-[#1b1840]"
         />
       </label>
       {readOnly ? <p className="mt-2 text-sm text-[#66616c]">You&apos;re watching, so you can read the notes but not change them.</p> : null}
