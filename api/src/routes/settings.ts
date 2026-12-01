@@ -20,6 +20,7 @@ import { ONBOARDING_DEFAULTS, resolveOnboardingAnswers, type Audience } from '..
 import { containsPattern } from '../lib/global-search'
 import { syncSignInHint } from '../lib/account-hint'
 import type { AccountContext, TenantVariables } from '../types'
+import { notificationRows, type NotificationRow, type NotificationRowKey } from '../notifications/rows'
 
 /*
  * Settings (12). Personal settings (profile, email) are open to every staff
@@ -50,6 +51,72 @@ const saveFailed = (c: any, error: unknown, what: string) => {
 async function loadTeaching(accountId: string) {
   return db.from('account_onboarding_answers').select('audience, class_format, subjects').eq('school_id', accountId).maybeSingle()
 }
+
+const notificationPreferencePatchSchema = z.object({
+  row_key: z.string().trim().min(1).max(64),
+  channel: z.enum(['push', 'email']),
+  value: z.boolean(),
+}).strict()
+
+function visibleStaffNotificationRows(account: AccountContext) {
+  const teaches = account.role === 'tutor' || (account.role === 'admin' && account.canTeach)
+  return (Object.entries(notificationRows) as Array<[NotificationRowKey, NotificationRow]>)
+    .filter(([, row]) => row.screen === 'CFG-N')
+    .filter(([, row]) => {
+      if (row.audience === 'teaches' || row.audience === 'agency_tutor_or_teaching_admin') return teaches
+      return row.audience === 'agency_admin' && account.role === 'admin'
+    })
+}
+
+function notificationView(rows: ReturnType<typeof visibleStaffNotificationRows>, saved: Array<{ row_key: string; push_on: boolean | null; email_on: boolean | null }>) {
+  const byKey = new Map(saved.map((row) => [row.row_key, row]))
+  return rows.map(([key, row]) => {
+    const stored = byKey.get(key)
+    return {
+      key,
+      title: row.title,
+      email_label: row.emailLabel,
+      channels: row.channels,
+      note: row.note ?? null,
+      push: row.channels.includes('push') ? (stored?.push_on ?? row.defaults.push) : null,
+      email: row.channels.includes('email') ? (stored?.email_on ?? row.defaults.email) : null,
+    }
+  })
+}
+
+// CFG-N: staff notification preferences are account-scoped and use the
+// verified active membership context. The event catalogue remains the single
+// source of row names, channels and defaults.
+settingsRouter.get('/notifications', staff, async (c) => {
+  const account = c.get('account') as AccountContext
+  const rows = visibleStaffNotificationRows(account)
+  const keys = rows.map(([key]) => key)
+  const result = await db.from('notification_preferences').select('row_key, push_on, email_on')
+    .eq('person_id', c.get('user').id).eq('school_id', account.id).in('row_key', keys)
+  if (result.error) return unavailable(c, result.error, 'notifications_load')
+  return c.json({ data: { rows: notificationView(rows, result.data || []) } })
+})
+
+settingsRouter.patch('/notifications', staff, async (c) => {
+  const account = c.get('account') as AccountContext
+  const parsed = notificationPreferencePatchSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'That notification setting is not valid.', code: 'VALIDATION_ERROR' }, 400)
+  const rows = visibleStaffNotificationRows(account)
+  const row = rows.find(([key]) => key === parsed.data.row_key)
+  if (!row || !row[1].channels.includes(parsed.data.channel)) {
+    return c.json({ error: 'That notification setting is not available for your account.', code: 'NOTIFICATION_SETTING_UNAVAILABLE' }, 400)
+  }
+  const values = {
+    person_id: c.get('user').id,
+    school_id: account.id,
+    row_key: parsed.data.row_key,
+    ...(parsed.data.channel === 'push' ? { push_on: parsed.data.value } : { email_on: parsed.data.value }),
+    updated_at: new Date().toISOString(),
+  }
+  const { error } = await db.from('notification_preferences').upsert(values, { onConflict: 'person_id,school_id,row_key' })
+  if (error) return saveFailed(c, error, 'notifications_save')
+  return c.json({ data: { saved: true } })
+})
 
 // CFG-L, CFG-A, CFG-T: everything the Admin view of Settings reads.
 settingsRouter.get('/account', adminOnly, async (c) => {

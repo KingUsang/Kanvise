@@ -44,6 +44,18 @@ export type MyProfile = {
 export type StudentChoice = { id: string; name: string; email: string | null }
 export type DeletionPreview = { student: { id: string; name: string }; counts: Record<string, number> }
 
+export type NotificationSettingRow = {
+  key: string
+  title: string
+  email_label: string | null
+  channels: Array<'push' | 'email'>
+  note: string | null
+  push: boolean | null
+  email: boolean | null
+}
+
+export type NotificationSettings = { rows: NotificationSettingRow[] }
+
 const json = { 'Content-Type': 'application/json' }
 const SAVE_FAILED = "Couldn't save. Try again."
 
@@ -58,6 +70,17 @@ export async function saveAccountSettings(patch: Partial<AccountSettings>) {
 
 export async function saveTeaching(patch: Partial<TeachingAnswers>) {
   await apiRequest(`${getApiUrl()}/settings/teaching`, SAVE_FAILED, { method: 'PATCH', headers: json, body: JSON.stringify(patch) })
+}
+
+export async function fetchNotificationSettings() {
+  const body = await apiRequest<{ data: NotificationSettings }>(`${getApiUrl()}/settings/notifications`, "We couldn't load your notification settings. Try again.", { cache: 'no-store' })
+  return body.data
+}
+
+export async function saveNotificationSetting(rowKey: string, channel: 'push' | 'email', value: boolean) {
+  await apiRequest(`${getApiUrl()}/settings/notifications`, SAVE_FAILED, {
+    method: 'PATCH', headers: json, body: JSON.stringify({ row_key: rowKey, channel, value }),
+  })
 }
 
 export async function fetchMyProfile() {

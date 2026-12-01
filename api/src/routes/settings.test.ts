@@ -47,7 +47,7 @@ function builder(table: string) {
     then: (resolve: (v: any) => void, reject: (e: unknown) => void) => Promise.resolve(result()).then(resolve, reject),
     maybeSingle: async () => { const data = result().data as any; return { data: Array.isArray(data) ? data[0] ?? null : data, error: null } },
   }
-  for (const method of ['select', 'eq', 'neq', 'in', 'or', 'ilike', 'order', 'limit', 'insert', 'update']) {
+  for (const method of ['select', 'eq', 'neq', 'in', 'or', 'ilike', 'order', 'limit', 'insert', 'update', 'upsert']) {
     value[method] = (...args: unknown[]) => { record.calls.push({ method, args }); return value }
   }
   return value
@@ -114,6 +114,30 @@ describe('settings API', () => {
     expect(wrote('schools', 'update')[0].args[0]).toMatchObject({ classroom_opens_minutes: 10, record_lessons: false })
     expect((await request('/account', { method: 'PATCH', body: { classroom_opens_minutes: 11 } })).status).toBe(400)
     expect((await request('/account', { method: 'PATCH', body: {} })).status).toBe(400)
+  })
+
+  describe('staff notification preferences (CFG-N)', () => {
+    it('returns only rows allowed by the active membership view with catalogue defaults', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'm-1', role: 'tutor', membershipRole: 'tutor', canTeach: false }
+      mocks.rows.notification_preferences = () => [{ row_key: 'my_lesson_reminders', push_on: false, email_on: null }]
+      const response = await request('/notifications')
+      expect(response.status).toBe(200)
+      expect(response.body.data.rows).toHaveLength(10)
+      expect(response.body.data.rows.find((row: any) => row.key === 'my_lesson_reminders')).toMatchObject({ push: false, email: true })
+      expect(response.body.data.rows.some((row: any) => row.key === 'daily_summary')).toBe(false)
+      expect(wrote('notification_preferences', 'eq').map((call) => call.args)).toEqual(expect.arrayContaining([
+        ['person_id', ADMIN], ['school_id', 'account-1'],
+      ]))
+    })
+
+    it('updates only a visible channel and rejects hidden or unsupported rows', async () => {
+      mocks.account = { id: 'account-1', membershipId: 'm-1', role: 'tutor', membershipRole: 'tutor', canTeach: false }
+      const saved = await request('/notifications', { method: 'PATCH', body: { row_key: 'student_waiting', channel: 'email', value: true } })
+      expect(saved).toMatchObject({ status: 200, body: { data: { saved: true } } })
+      expect(wrote('notification_preferences', 'upsert')[0].args[0]).toMatchObject({ person_id: ADMIN, school_id: 'account-1', row_key: 'student_waiting', email_on: true })
+      expect((await request('/notifications', { method: 'PATCH', body: { row_key: 'daily_summary', channel: 'email', value: false } })).status).toBe(400)
+      expect((await request('/notifications', { method: 'PATCH', body: { row_key: 'student_waiting', channel: 'sms', value: false } })).status).toBe(400)
+    })
   })
 
   it('saves How you teach without touching the account type', async () => {

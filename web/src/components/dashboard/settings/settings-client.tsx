@@ -15,6 +15,8 @@ import {
   fetchMyProfile,
   requestEmailChange,
   saveAccountSettings,
+  fetchNotificationSettings,
+  saveNotificationSetting,
   saveMyProfile,
   saveTeaching,
   searchStudentsForData,
@@ -33,6 +35,7 @@ import { SecuritySection } from './security-section'
 import { SettingsSkeleton } from './settings-skeleton'
 import { SettingsView } from './settings-view'
 import { LessonsSection, TeachSection } from './teach-and-lessons-sections'
+import { NotificationsSection } from './notifications-section'
 
 const HIGHLIGHT_MS = 2000
 
@@ -69,6 +72,7 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
 
   const profile = useQuery({ queryKey: ['settings', 'profile', accountId], queryFn: fetchMyProfile, enabled: !session.isPending })
   const account = useQuery({ queryKey: ['settings', 'account', accountId], queryFn: fetchAccountSettings, enabled: isAdmin })
+  const notifications = useQuery({ queryKey: ['settings', 'notifications', accountId], queryFn: fetchNotificationSettings, enabled: !session.isPending && Boolean(caps) })
 
   const go = useCallback((next: SettingsSectionId | null, row?: string) => {
     const search = new URLSearchParams()
@@ -105,6 +109,11 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
     await saveTeaching(patch)
     await refreshAccount()
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountId, queryClient])
+
+  const saveNotification = useCallback(async (rowKey: string, channel: 'push' | 'email', value: boolean) => {
+    await saveNotificationSetting(rowKey, channel, value)
+    await queryClient.invalidateQueries({ queryKey: ['settings', 'notifications', accountId] })
   }, [accountId, queryClient])
 
   const pickRow = (row: SettingsRow) => { setQuery(''); go(row.section, row.id) }
@@ -181,6 +190,10 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
         />
       )
     }
+  } else if (active === 'notifications') {
+    if (notifications.isPending && !notifications.data) content = <SettingsSkeleton />
+    else if (notifications.isError || !notifications.data) content = <ErrorState size="card" message="We couldn't load your notification settings." onRetry={() => void notifications.refetch()} />
+    else content = <NotificationsSection rows={notifications.data.rows} save={saveNotification} />
   } else if (accountLoading || account.isPending) {
     content = <SettingsSkeleton />
   } else if (account.isError || !account.data) {

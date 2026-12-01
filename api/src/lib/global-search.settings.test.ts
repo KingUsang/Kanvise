@@ -20,14 +20,15 @@ describe('settings in global search (SH-05, 12 Search and Jump to)', () => {
     expect(searchSettings({ role: 'tutor' }, 'delete')).toEqual([])
   })
 
-  it('has nothing for sections that do not exist yet', () => {
-    for (const term of ['notification', 'kavi', 'billing', 'writing style']) {
+  it('finds personal notification settings and leaves later sections hidden', () => {
+    expect(searchSettings({ role: 'tutor' }, 'notification').map((result) => result.name)).toEqual(['Notification preferences'])
+    for (const term of ['kavi', 'billing', 'writing style']) {
       expect(searchSettings({ role: 'admin' }, term)).toEqual([])
     }
   })
 
   it('never links to a hidden section', () => {
     const hrefs = searchSettings({ role: 'admin' }, 'a').map((result) => result.href)
-    for (const href of hrefs) expect(href).toMatch(/section=(profile|security|teach|lessons|general|data)&/)
+    for (const href of hrefs) expect(href).toMatch(/section=(profile|security|notifications|teach|lessons|general|data)&/)
   })
 })

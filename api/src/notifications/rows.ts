@@ -3,11 +3,11 @@ import type { NotificationEvent } from './types'
 
 /**
  * The notification rows a person can switch, and how every message that exists
- * today is classified (18 NTF-01, 12 CFG-N, 09 SA-10).
+ * today is classified (18 NTF-01, 11 CFG-N, 09 SA-10).
  *
  * A row is one switch with a Push and an Email value. `screen` says where the
- * row will be shown: CFG-N (step 9) and SA-10 (step 3) are not built yet, and
- * 'internal' rows are never shown in a settings screen. They exist so that an
+ * row will be shown: CFG-N is the staff Settings section and SA-10 is the
+ * student Me section; 'internal' rows are never shown in a settings screen. They exist so that an
  * email with no NTF-01 entry still has an unsubscribe link (00 section 19).
  *
  * `emailLabel` completes the unsubscribe page sentence:
