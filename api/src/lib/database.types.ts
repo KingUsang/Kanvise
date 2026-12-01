@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "account_invitations": {
                   Row: {
-                    "accepted_at": string | null,"auth_started_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"metadata": NonNullable<Json>,"role": string,"school_id": string,"status": string,"student_profile_id": string | null,"supabase_auth_id": string | null,"token_hash": string,"tutor_invite_id": string | null,"updated_at": string
+                    "accepted_at": string | null,"auth_started_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"metadata": NonNullable<Json>,"reminder_sent_at": string | null,"role": string,"school_id": string,"status": string,"student_profile_id": string | null,"supabase_auth_id": string | null,"token_hash": string,"tutor_invite_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"auth_started_at"?: string | null,"created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by": string,"metadata"?: NonNullable<Json>,"role": string,"school_id": string,"status"?: string,"student_profile_id"?: string | null,"supabase_auth_id"?: string | null,"token_hash": string,"tutor_invite_id"?: string | null,"updated_at"?: string
+                    "accepted_at"?: string | null,"auth_started_at"?: string | null,"created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by": string,"metadata"?: NonNullable<Json>,"reminder_sent_at"?: string | null,"role": string,"school_id": string,"status"?: string,"student_profile_id"?: string | null,"supabase_auth_id"?: string | null,"token_hash": string,"tutor_invite_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"auth_started_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"metadata"?: NonNullable<Json>,"role"?: string,"school_id"?: string,"status"?: string,"student_profile_id"?: string | null,"supabase_auth_id"?: string | null,"token_hash"?: string,"tutor_invite_id"?: string | null,"updated_at"?: string
+                    "accepted_at"?: string | null,"auth_started_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"metadata"?: NonNullable<Json>,"reminder_sent_at"?: string | null,"role"?: string,"school_id"?: string,"status"?: string,"student_profile_id"?: string | null,"supabase_auth_id"?: string | null,"token_hash"?: string,"tutor_invite_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -4355,6 +4355,9 @@ isOneToOne: false
                            },
 "issue_account_invitation":
 { Args: { "p_email": string,"p_expires_at": string,"p_invited_by": string,"p_metadata"?: Json,"p_role": string,"p_school_id": string,"p_student_profile_id"?: string,"p_token_hash": string }; Returns: Json
+                           },
+"prepare_student_invitation_reminder":
+{ Args: { "p_expires_at": string,"p_invitation_id": string,"p_token_hash": string }; Returns: Json | null
                            },
 "materialize_class_timetable":
 { Args: { "p_horizon_days"?: number,"p_school_id": string,"p_timetable_id": string }; Returns: number

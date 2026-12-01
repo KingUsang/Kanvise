@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { listCourseLearnerIds } from '../lib/student-course-access'
+import { createInvitationToken, invitationTokenHash, INVITATION_TTL_MS } from '../lib/account-invitations'
 import { notificationPath } from './routes'
 import { deliverNotification } from './service'
 import type { NotificationRecipient, NotificationRequest, NotificationResult } from './types'
@@ -137,6 +138,19 @@ async function readInvitation(payload: AccountLifecycleJob) {
   return data as any
 }
 
+async function prepareStudentInvitationReminder(invitationId: string) {
+  const token = createInvitationToken()
+  const expiresAt = new Date(Date.now() + INVITATION_TTL_MS).toISOString()
+  const { data, error } = await db.rpc('prepare_student_invitation_reminder', {
+    p_invitation_id: invitationId,
+    p_token_hash: invitationTokenHash(token),
+    p_expires_at: expiresAt,
+  })
+  if (error) throw error
+  if (!data || data.already_sent) return null
+  return { token, expiresAt }
+}
+
 async function activeStaff(schoolId: string, ids: string[]) {
   if (!ids.length) return []
   const { data, error } = await db.from('account_memberships').select('person_id')
@@ -203,9 +217,10 @@ export async function deliverAccountLifecycleJob(payload: AccountLifecycleJob) {
   if (payload.kind === 'student_invitation_reminder') {
     const invitation = await readInvitation(payload)
     if (!invitation || invitation.role !== 'student' || invitation.status !== 'pending' || invitation.reminder_sent_at
-      || new Date(invitation.expires_at).getTime() <= Date.now()) return null
-    const inviteUrl = typeof invitation.metadata?.reminder_url === 'string' ? invitation.metadata.reminder_url : ''
-    if (!inviteUrl) return null
+      || new Date(invitation.expires_at).getTime() <= Date.now() || !invitation.student_profile_id) return null
+    const prepared = await prepareStudentInvitationReminder(invitation.id)
+    if (!prepared) return null
+    const inviteUrl = `${frontendUrl()}/invite?token=${encodeURIComponent(prepared.token)}`
     const [{ data: inviter, error: inviterError }, { data: school, error: schoolError }] = await Promise.all([
       db.from('user_profiles').select('first_name, last_name').eq('id', invitation.invited_by).maybeSingle(),
       db.from('schools').select('name').eq('id', payload.schoolId).maybeSingle(),
@@ -222,7 +237,7 @@ export async function deliverAccountLifecycleJob(payload: AccountLifecycleJob) {
       schoolName: school?.name || 'your tutoring agency',
       programmeName: typeof invitation.metadata?.programme_name === 'string' ? invitation.metadata.programme_name : 'your class',
       inviteUrl,
-      expiresAt: invitation.expires_at,
+      expiresAt: prepared.expiresAt,
     })
     if (!delivery.failures.length) {
       const { error } = await db.from('account_invitations').update({ reminder_sent_at: new Date().toISOString() })

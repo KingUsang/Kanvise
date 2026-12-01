@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 
-const { from, listCourseLearnerIds, deliverNotification } = vi.hoisted(() => ({
-  from: vi.fn(), listCourseLearnerIds: vi.fn(), deliverNotification: vi.fn(),
+const { from, rpc, listCourseLearnerIds, deliverNotification } = vi.hoisted(() => ({
+  from: vi.fn(), rpc: vi.fn(), listCourseLearnerIds: vi.fn(), deliverNotification: vi.fn(),
 }))
-vi.mock('../lib/supabase', () => ({ supabase: { from } }))
+vi.mock('../lib/supabase', () => ({ supabase: { from, rpc } }))
 vi.mock('../lib/student-course-access', () => ({ listCourseLearnerIds }))
 vi.mock('./service', () => ({ deliverNotification }))
 
@@ -33,10 +33,12 @@ const result = {
 }
 
 const migration = readFileSync(new URL('../../../supabase/migrations/20261226090000_step9_account_invitation_assignment_notifications.sql', import.meta.url), 'utf8')
+const reminderMigration = readFileSync(new URL('../../../supabase/migrations/20261228090000_step9_invitation_lifecycle_completion.sql', import.meta.url), 'utf8')
 
 beforeEach(() => {
   process.env.FRONTEND_URL = 'https://kanvise.test'
   from.mockReset()
+  rpc.mockReset()
   listCourseLearnerIds.mockReset()
   deliverNotification.mockReset()
   deliverNotification.mockResolvedValue(result)
@@ -102,7 +104,7 @@ describe('NTF-101–111 account lifecycle contracts', () => {
     }))
   })
 
-  it('keeps invitation reminders email-only and requires a trusted reissue URL', async () => {
+  it('keeps invitation reminders email-only and accepts a one-time reissue URL', async () => {
     const deliver = vi.fn(async () => ({ ...result, event: 'student_invitation_reminder' as const }))
     await notifyStudentInvitationReminder({
       schoolId: 'school-1', invitationId: 'inv-3', recipientIds: ['student-1'], invitedByName: 'Ada Admin',
@@ -116,6 +118,52 @@ describe('NTF-101–111 account lifecycle contracts', () => {
     expect(request.emailInput({ id: 'student-1', schoolId: 'school-1', email: 'student@example.com', firstName: 'Sam' })).toMatchObject({
       inviteUrl: 'https://kanvise.test/invite?token=one-time', programmeName: 'Physics',
     })
+  })
+
+  it('queues NTF-102 for emailed Student invitations without persisting a raw token', () => {
+    expect(reminderMigration).toContain("NEW.created_at + interval '72 hours'")
+    expect(reminderMigration).toContain('prepare_student_invitation_reminder')
+    expect(reminderMigration).toContain('p_token_hash')
+    expect(reminderMigration).toContain('email_deliveries')
+    expect(reminderMigration).not.toContain('reminder_url')
+    expect(reminderMigration).not.toContain('durable_jobs.payload')
+  })
+
+  it('rotates the Student invitation token in-process and marks the reminder after accepted delivery', async () => {
+    const invitation = {
+      id: 'inv-4', school_id: 'school-1', invited_by: 'admin-1', role: 'student', status: 'pending',
+      expires_at: '2026-12-08T00:00:00Z', reminder_sent_at: null, student_profile_id: 'student-1',
+      email: 'student@example.com', metadata: { programme_name: 'Physics' },
+    }
+    const values: Record<string, unknown> = {
+      account_invitations: invitation,
+      user_profiles: { first_name: 'Ada', last_name: 'Admin' },
+      schools: { name: 'K School' },
+    }
+    rpc.mockResolvedValue({ data: { already_sent: false }, error: null })
+    const calls: string[] = []
+    from.mockImplementation((table: string) => {
+      const query: any = {
+        select: () => query,
+        update: (value: unknown) => { calls.push(JSON.stringify(value)); return query },
+        eq: () => query,
+        is: () => query,
+        maybeSingle: () => Promise.resolve({ data: values[table] || null, error: null }),
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve(resolve({ data: null, error: null })),
+      }
+      return query
+    })
+
+    await deliverAccountLifecycleJob({ kind: 'student_invitation_reminder', schoolId: 'school-1', invitationId: 'inv-4' })
+
+    expect(rpc).toHaveBeenCalledWith('prepare_student_invitation_reminder', expect.objectContaining({
+      p_invitation_id: 'inv-4', p_token_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+    }))
+    const request = deliverNotification.mock.calls[0][0] as any
+    expect(request).toMatchObject({ event: 'student_invitation_reminder', recipients: { recipientIds: ['student-1'] } })
+    expect(request.emailInput({ id: 'student-1', schoolId: 'school-1', email: invitation.email, firstName: 'Ada' }).inviteUrl)
+      .toMatch(/^https:\/\/kanvise\.test\/invite\?token=[A-Za-z0-9_-]{43}$/)
+    expect(calls.some((call) => call.includes('reminder_sent_at'))).toBe(true)
   })
 
   it('uses the configurable course-assignment row and preserves course links', async () => {
