@@ -412,10 +412,12 @@ describe('Join links on the lesson page (LP-05)', () => {
 
   it('counts Copy, WhatsApp and Email as sent', async () => {
     const links = linksState()
-    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
     render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={links} />)
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
     await waitFor(() => expect(links.onShared).toHaveBeenCalledWith('s-1'))
+    expect(writeText).toHaveBeenCalledWith('https://app.example/join/lesson/abc')
     fireEvent.click(screen.getByRole('link', { name: 'Email' }))
     expect(links.onShared).toHaveBeenCalledTimes(2)
   })

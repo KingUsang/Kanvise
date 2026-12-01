@@ -47,7 +47,7 @@ export function StudentLinkBlock({ studentId, firstName, links }: { studentId: s
   const link = links.items[studentId]
   if (!link) return null
   const copy = async () => {
-    const text = link.message || link.url
+    const text = link.email_url ? link.url : (link.message || link.url)
     try {
       await navigator.clipboard.writeText(text)
       toast.success(link.message && !link.email_url ? 'Message copied.' : 'Link copied.')
