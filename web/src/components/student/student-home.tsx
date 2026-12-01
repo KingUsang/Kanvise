@@ -66,12 +66,20 @@ export function StudentHome() {
   const lessons = useQuery({ queryKey: studentLessonKeys.next, queryFn: () => fetchStudentLessons('upcoming', 1) })
   // The tutor's name for the empty lines, when no lesson names one yet.
   const courses = useQuery({ queryKey: studentCourseKeys.list, queryFn: fetchStudentCourses })
+  // I22: the tutor's name comes from the selected account, not from whichever account comes first.
+  const accountId = dashboard.data?.school?.id ?? null
+  const homeworkQuery = useQuery({
+    queryKey: studentHomeworkKeys.list(accountId, 'to_do'),
+    queryFn: () => listStudentHomework('to_do'),
+    enabled: Boolean(dashboard.data),
+  })
+  const quizzesQuery = useQuery({
+    queryKey: studentQuizKeys.list(accountId, 'to_take'),
+    queryFn: () => listStudentQuizzes('to_take'),
+    enabled: Boolean(dashboard.data),
+  })
   if (dashboard.isPending) return <PageLoadingState label="Loading Home" />
   if (dashboard.isError || !dashboard.data) return <div className="mx-auto max-w-3xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Home." onRetry={() => void dashboard.refetch()} /></div>
-  // I22: the tutor's name comes from the selected account, not from whichever account comes first.
-  const accountId = dashboard.data.school?.id ?? null
-  const homeworkQuery = useQuery({ queryKey: studentHomeworkKeys.list(accountId, 'to_do'), queryFn: () => listStudentHomework('to_do') })
-  const quizzesQuery = useQuery({ queryKey: studentQuizKeys.list(accountId, 'to_take'), queryFn: () => listStudentQuizzes('to_take') })
   const inAccount = <T extends { account: { id: string } }>(items: T[] | undefined) => (items ?? []).filter((item) => !accountId || item.account.id === accountId)
   const accountLessons = inAccount(lessons.data?.rows)
   const accountCourses = inAccount(courses.data)
