@@ -93,7 +93,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
             return (
               <li key={tab.href} className="flex-1">
                 <Link href={tab.href} aria-current={active ? 'page' : undefined} className={`relative flex h-full w-full flex-col items-center justify-center gap-1 text-xs ${active ? 'font-bold text-dashboard-foreground' : 'font-medium text-dashboard-muted'} ${focusRing}`}>
-                  {active ? <span data-location-bar="" aria-hidden="true" className="absolute inset-x-6 top-0 h-[3px] rounded-b-full bg-dashboard-location" /> : null}
+                  {active ? <span data-location-bar="" aria-hidden="true" className="absolute inset-x-6 bottom-0 h-[3px] rounded-t-full bg-dashboard-location" /> : null}
                   <Icon aria-hidden="true" className="size-5" />{tab.label}
                 </Link>
               </li>

@@ -95,7 +95,7 @@ export function BottomBar({ capabilities, pathname, moreOpen, onOpenMore, hidden
           )
           const content = (
             <>
-              {active ? <span data-location-bar="" aria-hidden="true" className="absolute left-1/2 top-0 h-[3px] w-8 -translate-x-1/2 rounded-b-full bg-dashboard-location" /> : null}
+              {active ? <span data-location-bar="" aria-hidden="true" className="absolute left-1/2 bottom-0 h-[3px] w-8 -translate-x-1/2 rounded-t-full bg-dashboard-location" /> : null}
               <Icon aria-hidden="true" className="size-6" strokeWidth={active ? 2.25 : 1.75} />
               <span className="max-w-full truncate px-1">{tab.label}</span>
             </>
