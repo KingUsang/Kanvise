@@ -15,8 +15,10 @@ describe('PlugNmeet provider contract', () => {
     expect(request.metadata.room_features.shared_note_pad_features.is_allow).toBe(true)
     expect(request.metadata.room_features.external_media_player_features.is_allow).toBe(true)
     expect(request.metadata.room_features.chat_features.is_allow_file_upload).toBe(false)
+    expect(request.metadata.room_features.insights_features.is_allow).toBe(false)
     expect(request.metadata.room_features.insights_features.transcription_features?.is_allow).toBe(false)
-    expect(request.metadata.room_features.insights_features.ai_features?.ai_text_chat_features?.is_allow).toBe(true)
+    expect(request.metadata.room_features.insights_features.ai_features?.is_allow).toBe(false)
+    expect(request.metadata.room_features.insights_features.ai_features?.ai_text_chat_features?.is_allow).toBe(false)
     expect(request.metadata.room_features.insights_features.ai_features?.meeting_summarization_features?.is_allow).toBe(false)
   })
 

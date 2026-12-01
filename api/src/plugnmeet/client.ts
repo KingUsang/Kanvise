@@ -159,15 +159,13 @@ export function enrolledRoomFeatures(): PlugNmeetRoomFeatures {
     display_external_link_features: { is_allow: false },
     ingress_features: { is_allow: false },
     polls_features: { is_allow: true },
-    // Keep audio transcription and automatic summaries off. The AI chat
-    // service starts disabled; a tutor may enable it for only themself when
-    // using PlugNmeet's native poll generator.
+    // Disable all PlugNMeet AI, transcription, and automatic summary features.
     insights_features: {
-      is_allow: true,
+      is_allow: false,
       transcription_features: { is_allow: false },
       ai_features: {
-        is_allow: true,
-        ai_text_chat_features: { is_allow: true },
+        is_allow: false,
+        ai_text_chat_features: { is_allow: false },
         meeting_summarization_features: { is_allow: false },
       },
     },
