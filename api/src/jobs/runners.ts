@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase'
 import { lessonWords } from '../lib/join-links'
 import { notifyAssignmentDeadline, notifyClassCancelled, notifyLiveClassReminder, notifyMockPublished, notifyStartingCheckFinished, notifyTutorLessonStartReminder } from '../notifications/triggers'
 import { deliverHomeworkQuizNotification, type HomeworkQuizNotificationPayload } from '../notifications/homework-quizzes'
+import { deliverAccountLifecycleJob, type AccountLifecycleJob } from '../notifications/account-lifecycle'
 import { deliverLessonLifecycleJob, type LessonLifecycleJob } from '../notifications/lesson-lifecycle'
 import {
   loadLessonSummaryNotification,
@@ -67,6 +68,7 @@ export const LESSON_SUMMARY_NOTIFY_JOB = 'notify_lesson_summary'
 export const SUMMARY_TO_WRITE_NOTIFY_JOB = 'notify_summary_to_write'
 export const RECORDING_LIFECYCLE_NOTIFY_JOB = 'notify_recording_lifecycle'
 export const HOMEWORK_QUIZ_NOTIFY_JOB = 'notify_homework_quiz'
+export const ACCOUNT_LIFECYCLE_NOTIFY_JOB = 'notify_account_lifecycle'
 
 export type StartingCheckFinishedPayload = { schoolId: string; checkId: string; studentId: string }
 export type StartingCheckFinishedNotification = Parameters<typeof notifyStartingCheckFinished>[0]
@@ -351,6 +353,11 @@ export function createNotificationJobHandlers(dependencies = defaults): DurableJ
       const delivery = await deliverHomeworkQuizNotification(job.payload as unknown as HomeworkQuizNotificationPayload)
       if (!delivery) return
       await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'homework_quiz')
+    },
+    [ACCOUNT_LIFECYCLE_NOTIFY_JOB]: async (job) => {
+      const delivery = await deliverAccountLifecycleJob(job.payload as unknown as AccountLifecycleJob)
+      if (!delivery) return
+      await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'account_lifecycle')
     },
   }
 }

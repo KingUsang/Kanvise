@@ -122,6 +122,27 @@ export type StartingCheckFinishedEmailInput = {
   resultsUrl: string
 }
 
+export type StudentInvitationReminderEmailInput = StudentInvitationEmailInput
+
+export type AccountAccessRemovedEmailInput = {
+  firstName: string
+  schoolName: string
+}
+
+export type CourseAssignedEmailInput = {
+  firstName: string
+  courseName: string
+  courseUrl: string
+  lessonCount: number
+}
+
+export type CourseTutorChangedEmailInput = {
+  firstName: string
+  tutorName: string
+  courseName: string
+  courseUrl: string
+}
+
 export type LifecycleDripEmailInput = {
   firstName: string
   actionUrl: string
@@ -144,6 +165,10 @@ export type EmailTemplateInputs = {
   starting_check_sent: StartingCheckSentEmailInput
   starting_check_reminder: StartingCheckReminderEmailInput
   starting_check_finished: StartingCheckFinishedEmailInput
+  student_invitation_reminder: StudentInvitationReminderEmailInput
+  account_access_removed: AccountAccessRemovedEmailInput
+  course_assigned: CourseAssignedEmailInput
+  course_tutor_changed: CourseTutorChangedEmailInput
   founder_letter: LifecycleDripEmailInput
   meet_kavi: LifecycleDripEmailInput
   use_this_thing: LifecycleDripEmailInput

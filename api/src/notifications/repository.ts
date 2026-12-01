@@ -68,6 +68,20 @@ export const notificationRepository: NotificationRepository = {
       return uniqueRecipients((staff || []).map((row) => ({
         id: row.id as string, schoolId: row.school_id as string, email: row.email as string | null, firstName: row.first_name as string,
       })))
+    } else if ('formerStaffIds' in selector) {
+      const ids = [...new Set(selector.formerStaffIds)]
+      if (ids.length === 0) return []
+      const { data: memberships, error: membershipError } = await supabase.from('account_memberships')
+        .select('person_id').eq('school_id', schoolId).in('person_id', ids).in('role', ['admin', 'tutor']).in('status', ['revoked', 'suspended'])
+      if (membershipError) throw membershipError
+      const allowed = [...new Set((memberships || []).map((row) => row.person_id as string))]
+      if (!allowed.length) return []
+      const { data: staff, error: staffError } = await supabase.from('user_profiles')
+        .select('id, email, first_name').in('id', allowed)
+      if (staffError) throw staffError
+      return uniqueRecipients((staff || []).map((row) => ({
+        id: row.id as string, schoolId, email: row.email as string | null, firstName: row.first_name as string,
+      })))
     } else if ('school' in selector) {
       const { data, error } = await supabase.from('user_profiles').select('id')
         .eq('school_id', schoolId).eq('role', 'student').eq('is_active', true)

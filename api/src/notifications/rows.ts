@@ -196,6 +196,19 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
     reason: (input) => `You're getting this because ${clean(input.tutorName)} sent you a starting check reminder on Kanvise.`,
   },
   starting_check_finished: { kind: 'switchable', ntf: 'NTF-411', row: 'starting_check_finished' },
+  student_invitation_reminder: {
+    kind: 'always', ntf: 'NTF-102',
+    reason: (input) => `You're getting this because ${clean(input.invitedByName)} invited you to Kanvise.`,
+  },
+  account_access_removed: {
+    kind: 'always', ntf: null,
+    reason: (input) => `You're getting this because your access to ${clean(input.schoolName)} changed.`,
+  },
+  course_assigned: { kind: 'switchable', ntf: 'NTF-110', row: 'courses_given_to_me' },
+  course_tutor_changed: {
+    kind: 'always', ntf: 'NTF-111',
+    reason: (input) => `You're getting this because ${clean(input.tutorName)} is now your tutor for ${clean(input.courseName)}.`,
+  },
   homework_set: {
     kind: 'always', ntf: 'NTF-401',
     reason: (input) => `You're getting this because ${clean(input.tutorName)} set homework for you on Kanvise.`,
@@ -249,6 +262,12 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   starting_check_sent: { push: 'always', email: 'always' },
   starting_check_reminder: { push: 'always', email: 'always' },
   starting_check_finished: { push: 'starting_check_finished', email: 'starting_check_finished' },
+  student_invitation_reminder: { push: 'always', email: 'always' },
+  student_invitation_accepted: { push: 'always', email: 'always' },
+  staff_invitation_accepted: { push: 'always', email: 'always' },
+  account_access_removed: { push: 'always', email: 'always' },
+  course_assigned: { push: 'courses_given_to_me', email: 'courses_given_to_me' },
+  course_tutor_changed: { push: 'always', email: 'always' },
   lesson_summary_completed: { push: 'student_push', email: 'always' },
   lesson_summary_edited: { push: 'student_push', email: 'always' },
   lesson_missed: { push: 'student_push', email: 'always' },

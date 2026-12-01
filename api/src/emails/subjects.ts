@@ -39,6 +39,14 @@ export const emailSubjects = {
     `Reminder: ${subjectValue(input.tutorName)}'s short check is waiting`,
   starting_check_finished: (input: EmailTemplateInputs['starting_check_finished']) =>
     `${subjectValue(input.studentName)} finished the starting check for ${subjectValue(input.courseName)}`,
+  student_invitation_reminder: (input: EmailTemplateInputs['student_invitation_reminder']) =>
+    `Reminder: ${subjectValue(input.invitedByName)} has invited you to Kanvise`,
+  account_access_removed: (input: EmailTemplateInputs['account_access_removed']) =>
+    `You no longer have access to ${subjectValue(input.schoolName)}`,
+  course_assigned: (input: EmailTemplateInputs['course_assigned']) =>
+    `You're now teaching ${subjectValue(input.courseName)}`,
+  course_tutor_changed: (input: EmailTemplateInputs['course_tutor_changed']) =>
+    `${subjectValue(input.tutorName)} is now your tutor for ${subjectValue(input.courseName)}`,
   founder_letter: () => `There’s a reason we asked you to be here 💛`,
   meet_kavi: () => `Okay, I have something to tell you 👀`,
   use_this_thing: () => `You’re in. Now let’s actually use Kanvise 👀`,

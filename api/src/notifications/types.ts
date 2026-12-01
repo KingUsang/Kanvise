@@ -32,6 +32,13 @@ export const notificationEmailEvents = {
   starting_check_sent: 'starting_check_sent',
   starting_check_reminder: 'starting_check_reminder',
   starting_check_finished: 'starting_check_finished',
+  student_invitation_reminder: 'student_invitation_reminder',
+  // Acceptance is an in-app staff alert; it intentionally has no email template.
+  student_invitation_accepted: null,
+  staff_invitation_accepted: null,
+  account_access_removed: 'account_access_removed',
+  course_assigned: 'course_assigned',
+  course_tutor_changed: 'course_tutor_changed',
   // Step 9 summary and recording notifications. These are separate ledger
   // events so an edited summary or recording failure cannot suppress another
   // channel or lifecycle transition for the same lesson.
@@ -70,6 +77,8 @@ export type RecipientSelector =
   | { recipientIds: string[] }
   /** Tutors and admins (active Tutor or Admin membership), for the alerts a tutor gets (18 NTF-208, NTF-211, NTF-212). */
   | { staffIds: string[] }
+  /** Former staff can receive the one removal email after membership revocation. */
+  | { formerStaffIds: string[] }
   | { school: true }
   | { enrolment: { type: 'programme' | 'sub_programme' | 'course'; id: string } }
 

@@ -15,6 +15,7 @@ import { TutorInvitationEmail } from './templates/tutor-invitation'
 import { StudentInvitationEmail } from './templates/student-invitation'
 import { WelcomeEmail } from './templates/welcome'
 import { StartingCheckFinishedEmail, StartingCheckReminderEmail, StartingCheckSentEmail } from './templates/starting-check'
+import { AccountAccessRemovedEmail, CourseAssignedEmail, CourseTutorChangedEmail, StudentInvitationReminderEmail } from './templates/account-lifecycle'
 import { 
   WelcomePilotEmail, 
   FounderLetterEmail,
@@ -54,6 +55,10 @@ const linkFields: { [K in EmailEventName]: Array<keyof EmailTemplateInputs[K]> }
   starting_check_sent: ['checkUrl'],
   starting_check_reminder: ['checkUrl'],
   starting_check_finished: ['resultsUrl'],
+  student_invitation_reminder: ['inviteUrl'],
+  account_access_removed: [],
+  course_assigned: ['courseUrl'],
+  course_tutor_changed: ['courseUrl'],
   founder_letter: ['actionUrl'],
   meet_kavi: ['actionUrl'],
   use_this_thing: ['actionUrl'],
@@ -95,6 +100,10 @@ function buildEmail<K extends EmailEventName>(event: K, input: EmailTemplateInpu
     case 'starting_check_sent': return <StartingCheckSentEmail {...input as EmailTemplateInputs['starting_check_sent']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'starting_check_reminder': return <StartingCheckReminderEmail {...input as EmailTemplateInputs['starting_check_reminder']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'starting_check_finished': return <StartingCheckFinishedEmail {...input as EmailTemplateInputs['starting_check_finished']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'student_invitation_reminder': return <StudentInvitationReminderEmail {...input as EmailTemplateInputs['student_invitation_reminder']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'account_access_removed': return <AccountAccessRemovedEmail {...input as EmailTemplateInputs['account_access_removed']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'course_assigned': return <CourseAssignedEmail {...input as EmailTemplateInputs['course_assigned']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'course_tutor_changed': return <CourseTutorChangedEmail {...input as EmailTemplateInputs['course_tutor_changed']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'founder_letter': return <FounderLetterEmail {...input as EmailTemplateInputs['founder_letter']} logoUrl={logoUrl} footer={footer} />
     case 'meet_kavi': return <MeetKaviEmail {...input as EmailTemplateInputs['meet_kavi']} logoUrl={logoUrl} footer={footer} />
     case 'use_this_thing': return <LetUsUseThisEmail {...input as EmailTemplateInputs['use_this_thing']} logoUrl={logoUrl} footer={footer} />

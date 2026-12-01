@@ -1,0 +1,264 @@
+import { supabase } from '../lib/supabase'
+import { notificationPath } from './routes'
+import { deliverNotification } from './service'
+import type { NotificationRecipient, NotificationRequest, NotificationResult } from './types'
+
+/** Account and roster notifications covered by redesign/18 (NTF-101..111). */
+export type AccountLifecycleJob = {
+  kind: 'student_invitation_reminder' | 'student_invitation_accepted' | 'staff_invitation_accepted'
+    | 'account_access_removed' | 'course_assigned' | 'course_tutor_changed'
+  schoolId: string
+  invitationId?: string
+  personId?: string
+  authUserId?: string
+  courseId?: string
+  tutorId?: string
+  role?: 'student' | 'tutor' | 'admin'
+}
+
+const db = supabase as any
+
+function frontendUrl() {
+  const value = process.env.FRONTEND_URL?.replace(/\/$/, '')
+  if (!value) throw new Error('FRONTEND_URL is required for account notification links')
+  return value
+}
+
+function name(row: { first_name?: string | null; last_name?: string | null } | null | undefined, fallback: string) {
+  return [row?.first_name, row?.last_name].filter(Boolean).join(' ').trim() || fallback
+}
+
+export function notifyStudentInvitationAccepted(input: {
+  schoolId: string; invitationId: string; recipientIds: string[]; studentName: string
+}, deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.studentName} accepted their invitation.`
+  return deliver({
+    schoolId: input.schoolId, event: 'student_invitation_accepted', recipients: { staffIds: input.recipientIds },
+    title: 'Student joined', body, relatedEntityType: 'account_invitation', relatedEntityId: input.invitationId,
+    channels: { push: false, email: false }, push: { body, url: '/dashboard/students' },
+  })
+}
+
+export function notifyStaffInvitationAccepted(input: {
+  schoolId: string; invitationId: string; inviterId: string; personName: string
+}, deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.personName} accepted your invitation.`
+  return deliver({
+    schoolId: input.schoolId, event: 'staff_invitation_accepted', recipients: { staffIds: [input.inviterId] },
+    title: 'Invitation accepted', body, relatedEntityType: 'account_invitation', relatedEntityId: input.invitationId,
+    channels: { push: false, email: false }, push: { body, url: '/dashboard/team' },
+  })
+}
+
+export function notifyAccountAccessRemoved(input: {
+  schoolId: string; personId: string; schoolName: string; firstName: string
+}, deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `You no longer have access to ${input.schoolName} on Kanvise.`
+  return deliver({
+    schoolId: input.schoolId, event: 'account_access_removed', recipients: { formerStaffIds: [input.personId] },
+    title: 'Account access changed', body, relatedEntityType: 'account_membership', relatedEntityId: input.personId,
+    emailInput: (recipient: NotificationRecipient) => ({ firstName: recipient.firstName || input.firstName, schoolName: input.schoolName }),
+    channels: { inApp: false, push: false }, push: { body, url: '/auth/login' },
+  })
+}
+
+export function notifyStudentInvitationReminder(input: {
+  schoolId: string; invitationId: string; recipientIds: string[]; invitedByName: string; schoolName: string
+  programmeName: string; inviteUrl: string; expiresAt: string
+}, deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.invitedByName} is still waiting for you to join ${input.schoolName} on Kanvise.`
+  return deliver({
+    schoolId: input.schoolId, event: 'student_invitation_reminder', recipients: { recipientIds: input.recipientIds },
+    title: 'Your Kanvise invitation is still waiting', body,
+    relatedEntityType: 'account_invitation', relatedEntityId: input.invitationId,
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName, invitedByName: input.invitedByName, schoolName: input.schoolName,
+      programmeName: input.programmeName, inviteUrl: input.inviteUrl, expiresAt: input.expiresAt,
+    }),
+    channels: { inApp: false, push: false, email: true },
+    push: { body, url: '/auth/login' },
+  })
+}
+
+export function notifyCourseAssigned(input: {
+  schoolId: string; courseId: string; tutorIds: string[]; courseName: string; lessonCount: number; schoolName: string
+}, deliver = deliverNotification): Promise<NotificationResult> {
+  const body = input.lessonCount > 0
+    ? `${input.schoolName} gave you ${input.courseName}, with ${input.lessonCount} upcoming lessons.`
+    : `${input.schoolName} gave you ${input.courseName}.`
+  return deliver({
+    schoolId: input.schoolId, event: 'course_assigned', recipients: { staffIds: input.tutorIds },
+    title: `New course: ${input.courseName}`, body, relatedEntityType: 'course', relatedEntityId: input.courseId,
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName, courseName: input.courseName,
+      courseUrl: `${frontendUrl()}${notificationPath('course', input.courseId)}`, lessonCount: input.lessonCount,
+    }),
+    push: { title: `New course: ${input.courseName}`, body, url: notificationPath('course', input.courseId) },
+  })
+}
+
+export function notifyCourseTutorChanged(input: {
+  schoolId: string; courseId: string; studentIds: string[]; tutorName: string; courseName: string
+}, deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.tutorName} is now your tutor for ${input.courseName}.`
+  return deliver({
+    schoolId: input.schoolId, event: 'course_tutor_changed', recipients: { recipientIds: input.studentIds },
+    title: `New tutor for ${input.courseName}`, body, relatedEntityType: 'course', relatedEntityId: input.courseId,
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName, tutorName: input.tutorName, courseName: input.courseName,
+      courseUrl: `${frontendUrl()}${notificationPath('course', input.courseId)}`,
+    }),
+    push: { title: `New tutor for ${input.courseName}`, body, url: notificationPath('course', input.courseId) },
+  })
+}
+
+async function readInvitation(payload: AccountLifecycleJob) {
+  if (!payload.invitationId) return null
+  const { data, error } = await db.from('account_invitations')
+    .select('id, school_id, invited_by, role, status, expires_at, created_at, reminder_sent_at, student_profile_id, email, metadata')
+    .eq('id', payload.invitationId).eq('school_id', payload.schoolId).maybeSingle()
+  if (error) throw error
+  return data as any
+}
+
+async function activeStaff(schoolId: string, ids: string[]) {
+  if (!ids.length) return []
+  const { data, error } = await db.from('account_memberships').select('person_id')
+    .eq('school_id', schoolId).eq('status', 'active').in('role', ['admin', 'tutor']).in('person_id', ids)
+  if (error) throw error
+  return [...new Set((data || []).map((row: any) => row.person_id).filter(Boolean))]
+}
+
+async function loadAcceptedStudent(payload: AccountLifecycleJob, invitation: any) {
+  if (!invitation || invitation.role !== 'student' || invitation.status !== 'accepted' || !invitation.student_profile_id) return null
+  const [{ data: profile, error: profileError }, { data: enrolments, error: enrolmentError }] = await Promise.all([
+    db.from('user_profiles').select('first_name, last_name').eq('id', invitation.student_profile_id).maybeSingle(),
+    db.from('enrolments').select('course_id').eq('school_id', payload.schoolId).eq('student_id', invitation.student_profile_id),
+  ])
+  if (profileError) throw profileError
+  if (enrolmentError) throw enrolmentError
+  const courseIds = [...new Set((enrolments || []).map((row: any) => row.course_id).filter(Boolean))]
+  const tutorIds = new Set<string>()
+  for (const courseId of courseIds) {
+    const { data, error } = await db.from('tutor_course_assignments').select('tutor_id')
+      .eq('school_id', payload.schoolId).eq('course_id', courseId)
+    if (error) throw error
+    for (const row of data || []) if (row.tutor_id) tutorIds.add(row.tutor_id)
+  }
+  const recipients = await activeStaff(payload.schoolId, [invitation.invited_by, ...tutorIds])
+  return { invitationId: invitation.id, recipientIds: recipients, studentName: name(profile, 'A student') }
+}
+
+async function loadCourseAssignment(payload: AccountLifecycleJob) {
+  if (!payload.courseId || !payload.tutorId) return null
+  const [{ data: assignment, error: assignmentError }, { data: course, error: courseError }] = await Promise.all([
+    db.from('tutor_course_assignments').select('tutor_id').eq('school_id', payload.schoolId).eq('course_id', payload.courseId).eq('tutor_id', payload.tutorId).maybeSingle(),
+    db.from('courses').select('name, status, is_sample').eq('school_id', payload.schoolId).eq('id', payload.courseId).maybeSingle(),
+  ])
+  if (assignmentError) throw assignmentError
+  if (courseError) throw courseError
+  if (!assignment || !course || course.status === 'archived' || course.is_sample) return null
+  const staffIds = await activeStaff(payload.schoolId, [payload.tutorId])
+  if (!staffIds.length) return null
+  const { count: lessonCount, error: lessonsError } = await db.from('live_classes').select('id', { count: 'exact', head: true })
+    .eq('school_id', payload.schoolId).eq('course_id', payload.courseId).eq('status', 'scheduled').gte('scheduled_at', new Date().toISOString())
+  if (lessonsError) throw lessonsError
+  const { data: school, error: schoolError } = await db.from('schools').select('name').eq('id', payload.schoolId).maybeSingle()
+  if (schoolError) throw schoolError
+  return { courseName: course.name, lessonCount: lessonCount || 0, tutorIds: staffIds, schoolName: school?.name || 'Your agency' }
+}
+
+export async function deliverAccountLifecycleJob(payload: AccountLifecycleJob) {
+  if (payload.kind === 'student_invitation_reminder') {
+    const invitation = await readInvitation(payload)
+    if (!invitation || invitation.role !== 'student' || invitation.status !== 'pending' || invitation.reminder_sent_at
+      || new Date(invitation.expires_at).getTime() <= Date.now()) return null
+    const inviteUrl = typeof invitation.metadata?.reminder_url === 'string' ? invitation.metadata.reminder_url : ''
+    if (!inviteUrl) return null
+    const [{ data: inviter, error: inviterError }, { data: school, error: schoolError }] = await Promise.all([
+      db.from('user_profiles').select('first_name, last_name').eq('id', invitation.invited_by).maybeSingle(),
+      db.from('schools').select('name').eq('id', payload.schoolId).maybeSingle(),
+    ])
+    if (inviterError) throw inviterError
+    if (schoolError) throw schoolError
+    const recipientIds = invitation.student_profile_id ? [invitation.student_profile_id] : []
+    if (!recipientIds.length) return null
+    const delivery = await notifyStudentInvitationReminder({
+      schoolId: payload.schoolId,
+      invitationId: invitation.id,
+      recipientIds,
+      invitedByName: name(inviter, 'Your Tutor'),
+      schoolName: school?.name || 'your tutoring agency',
+      programmeName: typeof invitation.metadata?.programme_name === 'string' ? invitation.metadata.programme_name : 'your class',
+      inviteUrl,
+      expiresAt: invitation.expires_at,
+    })
+    if (!delivery.failures.length) {
+      const { error } = await db.from('account_invitations').update({ reminder_sent_at: new Date().toISOString() })
+        .eq('id', invitation.id).eq('status', 'pending').is('reminder_sent_at', null)
+      if (error) throw error
+    }
+    return delivery
+  }
+  if (payload.kind === 'student_invitation_accepted') {
+    const invitation = await readInvitation(payload)
+    const input = await loadAcceptedStudent(payload, invitation)
+    return input ? notifyStudentInvitationAccepted({ schoolId: payload.schoolId, ...input }) : null
+  }
+  if (payload.kind === 'staff_invitation_accepted') {
+    const invitation = await readInvitation(payload)
+    if (!invitation || invitation.status !== 'accepted' || !['admin', 'tutor'].includes(invitation.role)) return null
+    const recipients = await activeStaff(payload.schoolId, [invitation.invited_by])
+    if (!recipients.length) return null
+    let profile: any = null
+    let error: any = null
+    if (payload.personId) {
+      const result = await db.from('user_profiles').select('first_name, last_name').eq('id', payload.personId).maybeSingle()
+      profile = result.data
+      error = result.error
+    }
+    if (!profile && payload.authUserId) {
+      const result = await db.from('user_profiles').select('first_name, last_name').eq('supabase_auth_id', payload.authUserId).maybeSingle()
+      profile = result.data
+      error = result.error
+    }
+    if (!profile && invitation.email) {
+      const result = await db.from('user_profiles').select('first_name, last_name').eq('email', invitation.email).maybeSingle()
+      profile = result.data
+      error = result.error
+    }
+    if (error) throw error
+    return notifyStaffInvitationAccepted({ schoolId: payload.schoolId, invitationId: invitation.id, inviterId: recipients[0], personName: name(profile, 'A team member') })
+  }
+  if (payload.kind === 'course_assigned') {
+    const input = await loadCourseAssignment(payload)
+    return input ? notifyCourseAssigned({ schoolId: payload.schoolId, courseId: payload.courseId as string, ...input }) : null
+  }
+  if (payload.kind === 'course_tutor_changed') {
+    if (!payload.courseId || !payload.tutorId) return null
+    const input = await loadCourseAssignment(payload)
+    if (!input) return null
+    const { data: enrolments, error: enrolmentError } = await db.from('enrolments').select('student_id')
+      .eq('school_id', payload.schoolId).eq('course_id', payload.courseId)
+    if (enrolmentError) throw enrolmentError
+    const studentIds = [...new Set((enrolments || []).map((row: any) => row.student_id).filter(Boolean))]
+    if (!studentIds.length) return null
+    const { data: tutor, error: tutorError } = await db.from('user_profiles').select('first_name, last_name').eq('id', payload.tutorId).maybeSingle()
+    if (tutorError) throw tutorError
+    return notifyCourseTutorChanged({ schoolId: payload.schoolId, courseId: payload.courseId, studentIds, tutorName: name(tutor, 'Your tutor'), courseName: input.courseName })
+  }
+  if (payload.kind === 'account_access_removed') {
+    if (!payload.personId) return null
+    const { data: school, error: schoolError } = await db.from('schools').select('name').eq('id', payload.schoolId).maybeSingle()
+    if (schoolError) throw schoolError
+    const { data: profile, error: profileError } = await db.from('user_profiles').select('first_name').eq('id', payload.personId).maybeSingle()
+    if (profileError) throw profileError
+    return notifyAccountAccessRemoved({ schoolId: payload.schoolId, personId: payload.personId, schoolName: school?.name || 'your agency', firstName: profile?.first_name || 'there' })
+  }
+  // NTF-102 is intentionally kept as a durable marker until the invitation's
+  // one-time token can be reissued atomically. Never send a reminder with a
+  // guessed or reusable URL; the worker records the source state instead.
+  return null
+}
+
+export type { NotificationRequest }
