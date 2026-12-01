@@ -8,6 +8,6 @@ export function LessonLifecycleEmail({ logoUrl, footer, timeZone, ...input }: Le
     <EmailHeading eyebrow="LESSON UPDATE">{input.subject}</EmailHeading>
     <Text style={templateStyles.copy}>Hi {input.firstName}, <strong>{input.message}</strong></Text>
     <Text style={templateStyles.detail}><strong>Lesson:</strong> {input.classTitle}<br /><strong>Starts:</strong> {formatEmailDateTime(input.startsAt, timeZone)}<br /><strong>Course:</strong> {input.courseName}</Text>
-    <EmailButton href={input.actionUrl}>Open lesson</EmailButton>
+    <EmailButton href={input.actionUrl}>{input.actionLabel || 'Open lesson'}</EmailButton>
   </BrandedLayout>
 }

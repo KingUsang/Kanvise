@@ -4189,6 +4189,9 @@ isOneToOne: false
 "reschedule_lessons":
 { Args: { "p_actor_id": string,"p_duration_minutes": number,"p_lesson_id": string,"p_local_start": string,"p_school_id": string,"p_scope": string }; Returns: Json
                            },
+"reschedule_lessons_with_lifecycle_outbox":
+{ Args: { "p_actor_id": string,"p_duration_minutes": number,"p_lesson_id": string,"p_local_start": string,"p_school_id": string,"p_scope": string }; Returns: Json
+                           },
 "restore_lessons":
 { Args: { "p_actor_id": string,"p_lesson_ids": (string)[],"p_school_id": string }; Returns: Json
                            },
@@ -4198,7 +4201,13 @@ isOneToOne: false
 "schedule_lessons":
 { Args: { "p_actor_id": string,"p_count": number,"p_course_id": string,"p_duration_minutes": number,"p_interval_weeks": number,"p_local_start": string,"p_plan_topic_id": string,"p_school_id": string,"p_student_ids": (string)[],"p_timezone": string,"p_title": string,"p_tutor_id": string,"p_until": string,"p_weekdays": (number)[] }; Returns: Json
                            },
+"schedule_lessons_with_lifecycle_outbox":
+{ Args: { "p_actor_id": string,"p_count": number,"p_course_id": string,"p_duration_minutes": number,"p_interval_weeks": number,"p_local_start": string,"p_plan_topic_id": string,"p_school_id": string,"p_student_ids": (string)[],"p_timezone": string,"p_title": string,"p_tutor_id": string,"p_until": string,"p_weekdays": (number)[] }; Returns: Json
+                           },
 "set_lesson_students":
+{ Args: { "p_actor_id": string,"p_lesson_id": string,"p_school_id": string,"p_student_ids": (string)[] }; Returns: Json
+                           },
+"set_lesson_students_with_lifecycle_outbox":
 { Args: { "p_actor_id": string,"p_lesson_id": string,"p_school_id": string,"p_student_ids": (string)[] }; Returns: Json
                            },
 "set_lesson_tutor":

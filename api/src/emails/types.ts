@@ -41,6 +41,7 @@ export type LessonLifecycleEmailInput = {
   courseName: string
   startsAt: string
   actionUrl: string
+  actionLabel?: string
   subject: string
   message: string
 }
