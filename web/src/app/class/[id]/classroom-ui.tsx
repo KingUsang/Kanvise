@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
@@ -55,15 +54,12 @@ export function ActionButton({ className, children, ...props }: ButtonHTMLAttrib
   return <button type="button" {...props} className={`${className} w-full sm:w-auto`}>{children}</button>
 }
 
-/** The full-page dark screen: logo on the left, an optional link on the right, a centred card. */
+/** The full-page dark screen: optional top link on the right, a centred card. */
 export function DarkScreen({ top, children, label }: { top?: ReactNode; children: ReactNode; label: string }) {
   return (
     <main aria-label={label} className="flex min-h-[100dvh] flex-col bg-[#14112e] font-sans text-white">
-      <header className="flex min-h-14 items-center justify-between gap-3 px-4 sm:px-6">
-        <Image src="/kanvise_logo_small_blue.png" alt="Kanvise" width={32} height={32} className="h-8 w-8 rounded-md bg-white object-contain p-0.5" priority />
-        {top}
-      </header>
-      <div className="flex flex-1 items-center justify-center px-4 pb-10 pt-2 sm:px-6">{children}</div>
+      {top ? <header className="flex min-h-14 items-center justify-end gap-3 px-4 sm:px-6">{top}</header> : null}
+      <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">{children}</div>
     </main>
   )
 }

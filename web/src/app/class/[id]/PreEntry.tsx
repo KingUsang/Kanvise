@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import type { RecordingLine } from '@/lib/classroom-api'
-import { ActionButton, clock, dayWord, DarkCard, DarkLink, DarkScreen, darkPrimary, darkSecondary, LessonCard, Spinner, SUPPORT_HREF } from './classroom-ui'
+import { ActionButton, clock, dayWord, DarkCard, DarkScreen, darkPrimary, darkSecondary, LessonCard, Spinner, SUPPORT_HREF } from './classroom-ui'
 
 export type PreEntryLesson = { title: string; startsAt: string; endsAt: string | null; timezone: string | null }
 
@@ -36,20 +36,19 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
 }) {
   const [why, setWhy] = useState(initialWhy)
   const lessonPage = `/dashboard/lessons/${encodeURIComponent(lessonId)}`
-  const top = <DarkLink href={lessonPage}>Back to lesson</DarkLink>
   const range = lesson ? `${dayWord(lesson.startsAt, lesson.timezone)}, ${clock(lesson.startsAt, lesson.timezone)}${lesson.endsAt ? ` - ${clock(lesson.endsAt, lesson.timezone)}` : ''}` : ''
 
   if (view.kind === 'loading') {
-    return <DarkScreen label="Classroom" top={top}><DarkCard><div role="status" className="flex items-center justify-center gap-3 py-6 text-sm font-medium text-[#e4e1fb]"><Spinner /><span>Loading the classroom…</span></div></DarkCard></DarkScreen>
+    return <DarkScreen label="Classroom"><DarkCard><div role="status" className="flex items-center justify-center gap-3 py-6 text-sm font-medium text-[#e4e1fb]"><Spinner /><span>Loading the classroom…</span></div></DarkCard></DarkScreen>
   }
   if (view.kind === 'offline') {
-    return <DarkScreen label="Classroom" top={top}><DarkCard>
+    return <DarkScreen label="Classroom"><DarkCard>
       <h1 className="text-xl font-semibold">You&apos;re offline</h1>
       <p className="mt-2 text-sm leading-6 text-[#cfcaf8]">We&apos;ll open the classroom when your connection returns.</p>
     </DarkCard></DarkScreen>
   }
   if (view.kind === 'unavailable') {
-    return <DarkScreen label="Classroom" top={top}><DarkCard>
+    return <DarkScreen label="Classroom"><DarkCard>
       <h1 className="text-xl font-semibold">We can&apos;t open the classroom right now.</h1>
       <p className="mt-2 text-sm leading-6 text-[#cfcaf8]">{view.message || "Our classroom server isn't responding. Try again in a minute."}</p>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -60,13 +59,13 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
   }
   if (view.kind === 'not_found' || view.kind === 'cancelled' || view.kind === 'ended') {
     const text = view.kind === 'not_found' ? "We can't find this lesson." : view.kind === 'cancelled' ? 'This lesson was cancelled.' : 'This lesson has ended.'
-    return <DarkScreen label="Classroom" top={top}><DarkCard>
+    return <DarkScreen label="Classroom"><DarkCard>
       <h1 className="text-xl font-semibold">{text}</h1>
       <div className="mt-6"><Link href={view.kind === 'not_found' ? '/dashboard' : lessonPage} className={`${darkPrimary} w-full sm:w-auto`}>{view.kind === 'not_found' ? 'Back to dashboard' : 'Open the lesson'}</Link></div>
     </DarkCard></DarkScreen>
   }
   if (view.kind === 'ended_automatically') {
-    return <DarkScreen label="Classroom" top={top}><DarkCard>
+    return <DarkScreen label="Classroom"><DarkCard>
       <h1 className="text-xl font-semibold">This lesson ended{view.endedAt ? ` at ${clock(view.endedAt, lesson?.timezone)}` : ''} because everyone had left.</h1>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <ActionButton className={darkPrimary} onClick={onRestart} disabled={busy === 'restart'}>{busy === 'restart' ? 'Restarting…' : 'Restart this lesson'}</ActionButton>
@@ -79,7 +78,7 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
 
   const recording = view.recording
   return (
-    <DarkScreen label="Classroom" top={top}>
+    <DarkScreen label="Classroom">
       <DarkCard>
         <h1 className="text-xl font-semibold">{lesson ? `Start your ${clock(lesson.startsAt, lesson.timezone)} lesson` : 'Start your lesson'}</h1>
         {lesson ? (

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { createContext, useContext, useState, useSyncExternalStore } from 'react'
 import { Sheet } from '@/components/ui/sheet'
+import { Tooltip } from '@/components/ui/tooltip'
 
 /** From this width the Lesson tools panel sits beside the room (07 CR-03). Below it, tools open from a button above the room. */
 export const DOCK_QUERY = '(min-width: 1024px)'
@@ -11,6 +12,12 @@ export const SIDE_DRAWER_QUERY = '(min-width: 640px)'
 export const TOOLS_PANEL_WIDTH_PX = 320
 
 const ROOM_CONTAINMENT_CSS = `
+html:has([data-classroom-layout]),
+html:has([data-classroom-layout]) body {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+}
 [data-classroom-room] #plugNmeet-app {
   height: 100%;
   width: 100%;
@@ -22,6 +29,13 @@ const ROOM_CONTAINMENT_CSS = `
   height: 100% !important;
   min-height: 0 !important;
   max-height: 100% !important;
+}
+html.dark:has([data-classroom-layout]) {
+  color-scheme: dark;
+}
+html.dark:has([data-classroom-layout]) [role="complementary"],
+html.dark:has([data-classroom-layout]) [data-layout^="sheet-"] > div {
+  scrollbar-color: #4a4590 #14112e;
 }
 html.dark:has([data-classroom-layout]) [data-layout^="sheet-"],
 html.dark:has([data-classroom-layout]) [data-layout^="sheet-"] > header {
@@ -100,11 +114,15 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
         </section>
       ) : (
         <div key="bar" className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#3a3580] bg-[#1b1840] px-3 font-sans">
+          <div className="inline-flex min-w-0 items-center gap-2">
+            <img src="/kanvise_logo_small_blue.png" alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-md bg-white object-contain p-0.5" />
+            <span className="truncate text-sm font-semibold tracking-tight text-white">Kanvise</span>
+          </div>
           <button
             type="button"
             onClick={() => onToolsOpenChange(true)}
             aria-haspopup="dialog"
-            className="inline-flex min-h-11 min-w-11 items-center gap-2 rounded-lg bg-[#312783] px-4 text-sm font-semibold text-white hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0]"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center gap-2 rounded-lg bg-[#312783] px-3.5 text-sm font-semibold text-white hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0]"
           >
             <span className="material-symbols-outlined text-lg" aria-hidden="true">tune</span>
             Lesson tools
@@ -112,13 +130,15 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
         </div>
       )}
       {mode === 'docked' && collapsed ? (
-        <button
-          key="tab" type="button" onClick={() => setCollapsed(false)} aria-label="Show Lesson tools"
-          className="flex h-full min-h-11 w-11 shrink-0 flex-col items-center gap-2 border-r border-[#3a3580] bg-[#1b1840] pt-3 text-white hover:bg-[#26225a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#a9a2f0]"
-        >
-          <span className="material-symbols-outlined text-xl" aria-hidden="true">chevron_right</span>
-          <span className="rotate-180 text-[11px] font-semibold tracking-wide [writing-mode:vertical-rl]">Tools</span>
-        </button>
+        <Tooltip content="Show Lesson tools" side="right" describes={false} className="h-full">
+          <button
+            key="tab" type="button" onClick={() => setCollapsed(false)} aria-label="Show Lesson tools"
+            className="flex h-full min-h-11 w-11 shrink-0 flex-col items-center gap-2 border-r border-[#3a3580] bg-[#1b1840] pt-3 text-white hover:bg-[#26225a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#a9a2f0]"
+          >
+            <span className="material-symbols-outlined text-xl" aria-hidden="true">chevron_right</span>
+            <span className="rotate-180 text-[11px] font-semibold tracking-wide [writing-mode:vertical-rl]">Tools</span>
+          </button>
+        </Tooltip>
       ) : null}
       {/* The transform makes this cell the containing block for PlugNMeet's fixed-position
           parts, so they stay inside the room area instead of covering the tools. */}
