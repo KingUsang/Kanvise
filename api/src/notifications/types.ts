@@ -16,6 +16,7 @@ export const notificationEmailEvents = {
   // from this part: NTF-209 is never emailed, NTF-211 has no email, and the NTF-212 email is not built yet (push only).
   lesson_reminder: 'live_class_reminder',
   lesson_reminder_day: 'live_class_reminder',
+  lesson_start_reminder: null,
   lesson_started: null,
   // NTF-210: the tutor pressed Remind beside a student who is not here yet. Bell and push; the email is not built yet.
   lesson_remind: null,

@@ -225,6 +225,9 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   // NTF-207: students switch Push and Email reminders in SA-10. The 24 hour one follows the same two switches.
   lesson_reminder: { push: 'student_push', email: 'lesson_reminders' },
   lesson_reminder_day: { push: 'student_push', email: 'lesson_reminders' },
+  // NTF-208 owner amendment: a start-time Tutor reminder is push-only, while
+  // the existing 30-minute event above remains push + email.
+  lesson_start_reminder: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
   // NTF-209: students' Push; never emailed.
   lesson_started: { push: 'student_push', email: 'always' },
   // NTF-210: a person sent it, so it always goes.

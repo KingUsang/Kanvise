@@ -1,5 +1,5 @@
 import cron, { type ScheduledTask } from 'node-cron'
-import { runAssignmentDeadlineJob, runMockPublicationJob, runTimetableMaterializationJob } from './runners'
+import { runAssignmentDeadlineJob, runMockPublicationJob, runTimetableMaterializationJob, runTutorLessonStartReminderJob } from './runners'
 import { runLessonAlertsJob } from './lesson-alerts'
 import { runLessonAutoEnd, runRecordingRetention } from './lesson-auto-end'
 import { runLiveClassRecordingJob } from './live-class-recording'
@@ -27,6 +27,7 @@ export function startScheduledJobs() {
     // Student reminder at the CFG-L time and the tutor's "not started" alert (07 CR-11). Replaces the older 15 minute
     // live_class_reminder tick, which would otherwise send a second reminder for the same lesson.
     { expression: '* * * * *', guarded: createGuardedJob('lesson_alerts', () => runLessonAlertsJob()) },
+    { expression: '* * * * *', guarded: createGuardedJob('tutor_lesson_start_reminder', () => runTutorLessonStartReminderJob()) },
     { expression: '* * * * *', guarded: createGuardedJob('lesson_auto_end', () => runLessonAutoEnd()) },
     { expression: '41 * * * *', guarded: createGuardedJob('recording_retention', () => runRecordingRetention()) },
     { expression: '* * * * *', guarded: createGuardedJob('durable_jobs', () => runGeneralDurableJobs()) },

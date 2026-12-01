@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
-import { notifyAssignmentDeadline, notifyClassCancelled, notifyLiveClassReminder, notifyMockPublished, notifyStartingCheckFinished } from '../notifications/triggers'
+import { lessonWords } from '../lib/join-links'
+import { notifyAssignmentDeadline, notifyClassCancelled, notifyLiveClassReminder, notifyMockPublished, notifyStartingCheckFinished, notifyTutorLessonStartReminder } from '../notifications/triggers'
 import { jobsRepository, type JobsRepository } from './repository'
 import { durableJobStore, type DurableJob, type DurableJobHandlers, type DurableJobStore } from './durable-jobs'
 
@@ -14,6 +15,8 @@ export type JobsDependencies = {
   notifyCancelled: typeof notifyClassCancelled
   notifyStartingCheckFinished: typeof notifyStartingCheckFinished
   loadStartingCheckFinished: typeof loadStartingCheckFinished
+  notifyTutorLessonStart: typeof notifyTutorLessonStartReminder
+  loadTutorLessonStart: typeof loadTutorLessonStart
   enqueue: DurableJobStore['enqueue']
   logger: Logger
 }
@@ -26,6 +29,8 @@ const defaults: JobsDependencies = {
   notifyCancelled: notifyClassCancelled,
   notifyStartingCheckFinished,
   loadStartingCheckFinished,
+  notifyTutorLessonStart: notifyTutorLessonStartReminder,
+  loadTutorLessonStart,
   enqueue: (input) => durableJobStore.enqueue(input),
   logger: console,
 }
@@ -39,9 +44,12 @@ export const LIVE_CLASS_REMINDER_JOB = 'notify_live_class_reminder'
 // Queued by the cancel_live_class_with_outbox RPC in the same transaction as the cancellation.
 export const CLASS_CANCELLED_NOTIFY_JOB = 'notify_class_cancelled'
 export const STARTING_CHECK_FINISHED_NOTIFY_JOB = 'notify_starting_check_finished'
+export const TUTOR_LESSON_START_REMINDER_JOB = 'notify_tutor_lesson_start'
 
 export type StartingCheckFinishedPayload = { schoolId: string; checkId: string; studentId: string }
 export type StartingCheckFinishedNotification = Parameters<typeof notifyStartingCheckFinished>[0]
+export type TutorLessonStartPayload = { id: string; schoolId: string; tutorId: string; startsAt: string }
+export type TutorLessonStartNotification = Parameters<typeof notifyTutorLessonStartReminder>[0]
 
 export async function loadStartingCheckFinished(payload: StartingCheckFinishedPayload): Promise<StartingCheckFinishedNotification | null> {
   const db = supabase as any
@@ -64,6 +72,41 @@ export async function loadStartingCheckFinished(payload: StartingCheckFinishedPa
     tutorIds: [...new Set((assignments.data || []).map((row: any) => row.tutor_id).filter(Boolean))],
     studentName: [profile.data?.first_name, profile.data?.last_name].filter(Boolean).join(' ') || 'Student',
     courseName: course.data?.name || 'your course',
+  }
+}
+
+const LESSON_START_ELIGIBLE_STATUSES = ['scheduled', 'starting', 'ready', 'live']
+
+export async function loadTutorLessonStart(payload: TutorLessonStartPayload): Promise<TutorLessonStartNotification | null> {
+  const db = supabase as any
+  const { data: lesson, error: lessonError } = await db.from('live_classes')
+    .select('id, school_id, tutor_id, title, scheduled_at, timezone, course_id, status, lesson_started_at')
+    .eq('school_id', payload.schoolId).eq('id', payload.id).maybeSingle()
+  if (lessonError) throw lessonError
+  if (!lesson || !LESSON_START_ELIGIBLE_STATUSES.includes(lesson.status) || lesson.lesson_started_at
+    || lesson.tutor_id !== payload.tutorId || Date.parse(lesson.scheduled_at) !== Date.parse(payload.startsAt)
+    || Date.parse(lesson.scheduled_at) > Date.now()) return null
+
+  const { data: presence, error: presenceError } = await db.from('lesson_presence').select('id')
+    .eq('lesson_id', lesson.id).eq('person_id', lesson.tutor_id).is('left_at', null).limit(1).maybeSingle()
+  if (presenceError) throw presenceError
+  if (presence) return null
+
+  const [course, school] = await Promise.all([
+    db.from('courses').select('name').eq('school_id', payload.schoolId).eq('id', lesson.course_id).maybeSingle(),
+    db.from('schools').select('timezone').eq('id', payload.schoolId).maybeSingle(),
+  ])
+  if (course.error) throw course.error
+  if (school.error) throw school.error
+  const zone = lesson.timezone || school.data?.timezone || 'UTC'
+  return {
+    id: lesson.id,
+    schoolId: lesson.school_id,
+    tutorId: lesson.tutor_id,
+    title: lesson.title,
+    courseName: course.data?.name || 'Your course',
+    startsAt: lesson.scheduled_at,
+    time: lessonWords(lesson.scheduled_at, zone).time,
   }
 }
 
@@ -122,6 +165,27 @@ export async function runLiveClassReminderJob(now = new Date(), dependencies = d
   }
   const result = summary('live_class_reminder', classes.length, failures)
   dependencies.logger.info('job.live_class_reminder.complete', result)
+  return result
+}
+
+export async function runTutorLessonStartReminderJob(now = new Date(), dependencies = defaults) {
+  const start = new Date(now.getTime() - 5 * 60_000)
+  const lessons = await dependencies.repository.findDueTutorLessonStarts(start, now, 50)
+  let failures = 0
+  for (const lesson of lessons) {
+    try {
+      await dependencies.enqueue({
+        jobType: TUTOR_LESSON_START_REMINDER_JOB,
+        dedupeKey: `${TUTOR_LESSON_START_REMINDER_JOB}:${lesson.id}`,
+        payload: { id: lesson.id, schoolId: lesson.schoolId, tutorId: lesson.tutorId, startsAt: lesson.startsAt },
+      })
+    } catch (error) {
+      failures += 1
+      dependencies.logger.error('job.tutor_lesson_start.item_failed', { lessonId: lesson.id, error })
+    }
+  }
+  const result = summary('tutor_lesson_start', lessons.length, failures)
+  dependencies.logger.info('job.tutor_lesson_start.complete', result)
   return result
 }
 
@@ -199,6 +263,12 @@ export function createNotificationJobHandlers(dependencies = defaults): DurableJ
       if (!input) return
       const delivery = await dependencies.notifyStartingCheckFinished(input) as Delivery
       await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'starting_check_finished')
+    },
+    [TUTOR_LESSON_START_REMINDER_JOB]: async (job) => {
+      const input = await dependencies.loadTutorLessonStart(job.payload as TutorLessonStartPayload)
+      if (!input) return
+      const delivery = await dependencies.notifyTutorLessonStart(input) as Delivery
+      await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'tutor_lesson_start')
     },
   }
 }

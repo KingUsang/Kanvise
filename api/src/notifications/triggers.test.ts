@@ -7,6 +7,7 @@ import {
   notifyLessonNotStarted,
   notifyLessonReminder,
   notifyTutorLessonReminder,
+  notifyTutorLessonStartReminder,
   notifyLessonStarted,
   notifyStudentWaiting,
   notifyMockFullyGraded,
@@ -139,6 +140,17 @@ describe('lesson alerts (07 CR-11, 18 NTF-207 to NTF-212)', () => {
       push: { body: 'Your lesson with Algebra starts at 4:00 PM.', url: '/class/l1' },
     })
     expect(request.emailInput({ id: 't1', firstName: 'Tutor' }).joinUrl).toBe('https://kanvise.test/class/l1')
+  })
+
+  it('scheduled-start Tutor reminder is push-only and uses a distinct once-per-lesson event', async () => {
+    await notifyTutorLessonStartReminder({ id: 'l1', schoolId: 's1', tutorId: 't1', title: 'Quadratics', courseName: 'Algebra', startsAt: '2026-12-01T15:00:00Z', time: '4:00 PM' }, deliver as any)
+    const request = (deliver.mock.calls[0] as any[])[0]
+    expect(request).toMatchObject({
+      event: 'lesson_start_reminder', recipients: { staffIds: ['t1'] },
+      channels: { inApp: false, email: false },
+      channelRules: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
+      push: { body: 'Your lesson with Algebra is starting now.', url: '/class/l1' },
+    })
   })
 
   it('lesson started: "Michael has started your lesson. Join now."', async () => {

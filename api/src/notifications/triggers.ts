@@ -231,6 +231,26 @@ export function notifyTutorLessonReminder(input: {
   })
 }
 
+/** NTF-208 owner amendment: a Tutor gets one push at the scheduled start when
+ * the lesson has not started and they are not already in the classroom. */
+export function notifyTutorLessonStartReminder(input: {
+  id: string; schoolId: string; tutorId: string; title: string; courseName: string; startsAt: string; time: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `Your lesson with ${input.courseName} is starting now.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'lesson_start_reminder',
+    recipients: { staffIds: [input.tutorId] },
+    title: 'Your lesson is starting',
+    body,
+    relatedEntityType: 'live_class',
+    relatedEntityId: input.id,
+    channels: { inApp: false, email: false },
+    channelRules: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
+    push: { body, url: notificationPath('classroom', input.id) },
+  })
+}
+
 /** NTF-209: the tutor pressed Start lesson. Never emailed. */
 export function notifyLessonStarted(input: {
   id: string; schoolId: string; studentIds: string[]; tutorFirstName: string

@@ -14,6 +14,7 @@ describe('notification type contract', () => {
       kavi_draft_ready: null,
       lesson_reminder: 'live_class_reminder',
       lesson_reminder_day: 'live_class_reminder',
+      lesson_start_reminder: null,
       lesson_started: null,
       lesson_remind: null,
       student_waiting: null,

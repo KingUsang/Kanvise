@@ -7,9 +7,11 @@ import {
   createGuardedJob,
   CLASS_CANCELLED_NOTIFY_JOB,
   STARTING_CHECK_FINISHED_NOTIFY_JOB,
+  TUTOR_LESSON_START_REMINDER_JOB,
   createNotificationJobHandlers,
   runAssignmentDeadlineJob,
   runLiveClassReminderJob,
+  runTutorLessonStartReminderJob,
   runMockPublicationJob,
   runTimetableMaterializationJob,
   type JobsDependencies,
@@ -22,6 +24,7 @@ function dependencies(overrides: Partial<JobsRepository> = {}): JobsDependencies
     async markMockPublicationNotified() {},
     async findDueLiveClasses() { return [] },
     async markLiveClassReminderSent() {},
+    async findDueTutorLessonStarts() { return [] },
     async findDueAssignments() { return [] },
     ...overrides,
   }
@@ -35,6 +38,11 @@ function dependencies(overrides: Partial<JobsRepository> = {}): JobsDependencies
     loadStartingCheckFinished: vi.fn(async () => ({
       id: 'check-1', schoolId: 'school-1', courseId: 'course-1', tutorIds: ['tutor-1'],
       studentName: 'Student', courseName: 'Physics',
+    })) as any,
+    notifyTutorLessonStart: vi.fn(async () => ({ failures: [] })) as any,
+    loadTutorLessonStart: vi.fn(async () => ({
+      id: 'lesson-1', schoolId: 'school-1', tutorId: 'tutor-1', title: 'Lesson', courseName: 'Physics',
+      startsAt: '2026-07-20T12:00:00Z', time: '1:00 PM',
     })) as any,
     enqueue: vi.fn(async () => 'job') as any,
     logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
@@ -93,6 +101,32 @@ describe('scheduled notification jobs', () => {
     })
     ;(deps.enqueue as any).mockRejectedValueOnce(new Error('db down'))
     await expect(runLiveClassReminderJob(now, deps)).resolves.toMatchObject({ failures: 1 })
+  })
+
+  it('enqueues one deduplicated Tutor start reminder for the bounded start window', async () => {
+    const deps = dependencies({
+      async findDueTutorLessonStarts(start, end, limit) {
+        expect(start.toISOString()).toBe('2026-07-20T11:55:00.000Z')
+        expect(end.toISOString()).toBe('2026-07-20T12:00:00.000Z')
+        expect(limit).toBe(50)
+        return [{ id: 'lesson-1', schoolId: 'school-1', tutorId: 'tutor-1', title: 'Lesson', courseName: 'Physics', startsAt: end.toISOString(), timezone: 'UTC' }]
+      },
+    })
+    await expect(runTutorLessonStartReminderJob(now, deps)).resolves.toEqual({ name: 'tutor_lesson_start', processed: 1, failures: 0 })
+    expect(deps.enqueue).toHaveBeenCalledWith({
+      jobType: TUTOR_LESSON_START_REMINDER_JOB,
+      dedupeKey: 'notify_tutor_lesson_start:lesson-1',
+      payload: { id: 'lesson-1', schoolId: 'school-1', tutorId: 'tutor-1', startsAt: '2026-07-20T12:00:00.000Z' },
+    })
+  })
+
+  it('drops a stale start job after reschedule or classroom entry', async () => {
+    const deps = dependencies()
+    const handler = createNotificationJobHandlers(deps)[TUTOR_LESSON_START_REMINDER_JOB]
+    const job = { id: 'j', job_type: TUTOR_LESSON_START_REMINDER_JOB, payload: { id: 'lesson-1', schoolId: 'school-1', tutorId: 'tutor-1', startsAt: '2026-07-20T12:00:00Z' }, attempts: 1, max_attempts: 5 }
+    ;(deps.loadTutorLessonStart as any).mockResolvedValueOnce(null)
+    await expect(handler(job)).resolves.toBeUndefined()
+    expect(deps.notifyTutorLessonStart).not.toHaveBeenCalled()
   })
 
   it('marks a reminder sent after delivery and retries partial failures', async () => {
