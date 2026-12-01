@@ -29,7 +29,7 @@ const MAX_COURSES = 2000
 
 export type PlanStatus = 'draft' | 'active' | 'archived'
 export type PlanRow = { id: string; course_id: string; status: PlanStatus; copied_from_plan_id: string | null; created_at: string }
-export type ModuleRow = { id: string; plan_id: string; title: string; description: string | null; position: number }
+export type ModuleRow = { id: string; plan_id: string; title: string; description: string | null; why_this_order?: string | null; is_edited?: boolean; position: number }
 export type TopicRow = { id: string; module_id: string; title: string; position: number; seed_key: string | null }
 export type ObjectiveRow = { id: string; topic_id: string; text: string; position: number }
 export type PlanTree = { modules: ModuleRow[]; topics: TopicRow[]; objectives: ObjectiveRow[] }
@@ -57,7 +57,7 @@ export async function loadPlan(accountId: string, courseId: string): Promise<Pla
 }
 
 export async function loadPlanTree(accountId: string, plan: PlanRow): Promise<PlanTree> {
-  const modules = await selectAll<ModuleRow>((from, to) => db.from('plan_modules').select('id, plan_id, title, description, position')
+  const modules = await selectAll<ModuleRow>((from, to) => db.from('plan_modules').select('id, plan_id, title, description, why_this_order, is_edited, position')
     .eq('school_id', accountId).eq('plan_id', plan.id).order('position', { ascending: true }).range(from, to))
   const topics = await selectAll<TopicRow>((from, to) => db.from('plan_topics').select('id, module_id, title, position, seed_key')
     .eq('school_id', accountId).eq('course_id', plan.course_id).order('id', { ascending: true }).range(from, to))
@@ -127,6 +127,8 @@ export type ModuleOut = {
   id: string
   title: string
   description: string | null
+  why_this_order: string | null
+  is_edited: boolean
   position: number
   state: ModuleState
   topic_count: number
@@ -201,6 +203,8 @@ export function assemblePlanView(input: { tree: PlanTree; statuses: StatusRow[];
       id: module.id,
       title: module.title,
       description: module.description,
+      why_this_order: module.why_this_order ?? null,
+      is_edited: Boolean(module.is_edited),
       position: module.position,
       state: moduleState(topics.length, coveredEverywhere, touched),
       topic_count: topics.length,

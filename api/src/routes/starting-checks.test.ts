@@ -118,4 +118,18 @@ describe('public Starting Check boundary', () => {
     expect(mocks.db.wrote('starting_check_recipients', 'delete')).toHaveLength(0)
     expect(mocks.db.rpcCalls[0].name).toBe('replace_starting_check_draft')
   })
+
+  it('lists non-cancelled starting checks for a course', async () => {
+    const courseId = '50000000-0000-4000-8000-000000000001'
+    mocks.db = seed({
+      starting_checks: [
+        { id: CHECK, school_id: ACCOUNT, course_id: courseId, status: 'sent', length: 'quick', sent_at: '2026-12-01T10:00:00Z', created_at: '2026-12-01T09:00:00Z' },
+        { id: '10000000-0000-4000-8000-000000000002', school_id: ACCOUNT, course_id: courseId, status: 'cancelled', length: 'quick', sent_at: null, created_at: '2026-12-01T08:00:00Z' },
+      ],
+    })
+    const res = await request(startingChecksRouter, `/?course_id=${courseId}`)
+    expect(res.status).toBe(200)
+    expect(res.body.data).toHaveLength(1)
+    expect(res.body.data[0].id).toBe(CHECK)
+  })
 })

@@ -1,5 +1,6 @@
 import { getApiUrl } from '@/config/api'
 import { apiRequest } from '@/lib/api-request'
+import type { CoursePlanModuleDraft } from '@/lib/kavi/types'
 
 /*
  * Course plans (04 CRS-04, CRS-06, CRS-08). The plan, its statuses and the
@@ -37,6 +38,8 @@ export type PlanModule = {
   id: string
   title: string
   description: string | null
+  why_this_order?: string | null
+  is_edited?: boolean
   position: number
   state: ModuleState
   topic_count: number
@@ -155,6 +158,38 @@ export async function activateDraftPlan(courseId: string): Promise<CoursePlan> {
   return (await send<{ data: CoursePlan }>(plan(courseId, '/use'), "We couldn't use this plan. Try again.", json('POST'))).data
 }
 
+export async function saveKaviCoursePlanDraft(
+  courseId: string,
+  input: { draft_id: string; modules: CoursePlanModuleDraft[] },
+): Promise<CoursePlan> {
+  return (
+    await send<{ data: CoursePlan }>(
+      plan(courseId, '/from-kavi'),
+      "We couldn't save this draft plan. Try again.",
+      json('POST', input),
+    )
+  ).data
+}
+
+export async function applyKaviModuleReplacements(
+  courseId: string,
+  input: {
+    draft_id: string
+    decisions: Array<{ source_module_id: string; decision: 'replace' | 'keep' }>
+  },
+): Promise<{ plan: CoursePlan; replaced_count: number; kept_count: number }> {
+  const body = await send<{ data: CoursePlan; replaced_count: number; kept_count: number }>(
+    plan(courseId, '/apply-kavi-replacements'),
+    "We couldn't update the course plan modules. Try again.",
+    json('POST', input),
+  )
+  return {
+    plan: body.data,
+    replaced_count: body.replaced_count,
+    kept_count: body.kept_count,
+  }
+}
+
 export async function addModule(courseId: string, input: { title: string; description?: string | null; position?: number }) {
   return (await send<{ data: { id: string } }>(plan(courseId, '/modules'), "We couldn't add this module. Try again.", json('POST', input))).data
 }
@@ -169,7 +204,7 @@ export async function addObjective(courseId: string, topicId: string, input: { t
 
 const SEGMENT: Record<ItemKind, string> = { module: 'modules', topic: 'topics', objective: 'objectives' }
 
-export async function editPlanItem(courseId: string, kind: ItemKind, itemId: string, input: { title?: string; description?: string | null; text?: string }) {
+export async function editPlanItem(courseId: string, kind: ItemKind, itemId: string, input: { title?: string; description?: string | null; why_this_order?: string | null; text?: string }) {
   await send(plan(courseId, `/${SEGMENT[kind]}/${enc(itemId)}`), `We couldn't save this ${kind}. Try again.`, json('PATCH', input))
 }
 

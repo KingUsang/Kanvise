@@ -150,6 +150,26 @@ async function insertDraft(user: AccountUser, data: z.infer<typeof draft>) {
 
 startingChecksRouter.use('/*', jwtVerificationMiddleware, profileResolutionMiddleware, accountContextMiddleware, accountUserProjection)
 
+startingChecksRouter.get('/', requireMembershipRole('admin', 'tutor'), async c => {
+  const courseId = new URL(c.req.url).searchParams.get('course_id') || ''
+  if (!uuid.safeParse(courseId).success) {
+    return c.json({ error: 'Choose a valid course.', code: 'VALIDATION_ERROR' }, 400)
+  }
+  const user = accountUser(c)
+  const access = await canManage(user, courseId)
+  if (access.kind === 'error') return c.json({ error: 'Could not verify course access', code: 'COURSE_ACCESS_UNAVAILABLE' }, 503)
+  if (access.kind === 'denied') return c.json({ error: 'This course is not available to you', code: 'NOT_FOUND' }, 404)
+  const { data, error } = await db
+    .from('starting_checks')
+    .select('id, course_id, status, length, sent_at, created_at')
+    .eq('school_id', user.school_id)
+    .eq('course_id', courseId)
+    .neq('status', 'cancelled')
+    .order('created_at', { ascending: false })
+  if (error) return c.json({ error: 'Could not load starting checks', code: 'DATABASE_ERROR' }, 503)
+  return c.json({ data: data || [] })
+})
+
 startingChecksRouter.post('/', requireMembershipRole('admin', 'tutor'), async c => {
   const parsed = draft.safeParse(await c.req.json().catch(() => null))
   if (!parsed.success) return c.json({ error: 'Choose a course, topics, students and valid questions.', code: 'VALIDATION_ERROR' }, 400)

@@ -14,9 +14,16 @@ import {
 import { coursePlanQueryKeys } from '@/lib/course-plan-query-keys'
 import { courseQueryKeys, type CourseDetail } from '@/lib/courses-api'
 import { useOnline } from '@/lib/offline/use-online'
+import { useKaviAvailability, useLatestKaviDraft } from '@/lib/kavi/hooks'
+import { levelOptionsForScheme } from '@/lib/kavi/levels'
+import { kaviQueryKeys } from '@/lib/kavi/query-keys'
+import type { CoursePlanDraft } from '@/lib/kavi/types'
+import { KaviDraftFooter } from '@/components/kavi/kavi-draft-footer'
 import { toast } from '@/lib/toast'
 import { BuildPlanCard, PlanSummaryCard } from './plan-cards'
 import { CopyPlanDialog, COPY_OFFLINE_REASON } from './copy-plan-dialog'
+import { CoursePlanDraftDialog } from './kavi-course-plan-dialog'
+import { RegenerateModulesDialog } from './kavi-regenerate-modules-dialog'
 import { planAsText, planTitle, withMove, withNextMove } from './plan-model'
 import { PlanPrint } from './plan-export'
 import { PlanTabView, type PlanTabState } from './plan-tab-view'
@@ -49,6 +56,18 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
   const [removing, setRemoving] = useState(false)
   const [removalFailure, setRemovalFailure] = useState<string | null>(null)
   const [printing, setPrinting] = useState(false)
+  const [draftingWithKavi, setDraftingWithKavi] = useState(false)
+  const [regeneratingModules, setRegeneratingModules] = useState(false)
+
+  const kaviEnabled = Boolean(course && !course.is_sample)
+  const kaviAvailability = useKaviAvailability(kaviEnabled)
+  const latestPlanDraft = useLatestKaviDraft<CoursePlanDraft>({
+    feature: 'course_plan',
+    relatedType: 'course',
+    relatedId: courseId,
+    enabled: kaviEnabled && Boolean(kaviAvailability.data?.features.course_plan),
+    pollIntervalMs: 2500,
+  })
 
   const planKey = keys.plan(courseId, viewing)
   const plan = useQuery({
@@ -160,12 +179,28 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
     }
   }
 
-  const exportItems = (data: CoursePlan | undefined): MenuItem[] => {
-    const modules: PlanModule[] = data?.modules ?? []
-    const title = data ? planTitle(data.course) : ''
+  const data = plan.data
+  const canUseKaviPlan = Boolean(course && !course.is_sample && kaviAvailability.data?.features.course_plan)
+  const canRegenerateModules = Boolean(
+    course &&
+      !course.is_sample &&
+      kaviAvailability.data?.features.regenerate_untouched_modules &&
+      data &&
+      data.modules.length > 0 &&
+      data.can.edit_plan &&
+      data.plan?.status === 'active',
+  )
+  const levelOptions = levelOptionsForScheme(kaviAvailability.data?.settings.level_scheme)
+
+  const exportItems = (currentData: CoursePlan | undefined): MenuItem[] => {
+    const modules: PlanModule[] = currentData?.modules ?? []
+    const title = currentData ? planTitle(currentData.course) : ''
     return [
       { label: 'Copy as text', onSelect: () => { void navigator.clipboard?.writeText(planAsText(title, modules)).then(() => toast.success('Plan copied.')).catch(() => toast.info("We couldn't copy the plan. Try again.")) } },
       { label: 'Download as PDF', onSelect: () => setPrinting(true) },
+      ...(canRegenerateModules
+        ? [{ label: 'Regenerate untouched modules', disabled: !online, reason: online ? undefined : PLAN_OFFLINE_REASON, onSelect: () => setRegeneratingModules(true) }]
+        : []),
       { type: 'separator' },
       { label: 'Copy plan from another course', disabled: !online, reason: online ? undefined : COPY_OFFLINE_REASON, onSelect: () => setCopying(true) },
     ] as MenuItem[]
@@ -174,8 +209,13 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
   const planState: PlanTabState = !hasPlan
     ? { kind: 'ready', plan: emptyPlan(course) }
     : plan.isPending ? { kind: 'loading' } : plan.isError ? { kind: 'error' } : { kind: 'ready', plan: plan.data }
-  const data = plan.data
   const viewValue = viewing ?? data?.view.student_id ?? PLAN_VIEW_EVERYONE
+
+  const hasUneditedKaviModules = Boolean(data?.modules.some((m) => Boolean(m.why_this_order) && !m.is_edited))
+  const headerFeedbackId = hasUneditedKaviModules ? (latestPlanDraft.data?.draft?.id ?? null) : null
+  const kaviHeaderFeedback = headerFeedbackId ? (
+    <KaviDraftFooter draftId={headerFeedbackId} feature="course_plan" compact />
+  ) : undefined
 
   const tab: ReactNode = course ? (
     <PlanTabView
@@ -185,6 +225,10 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
       offlineReason={offlineReason}
       starting={starting}
       exportItems={exportItems(data)}
+      onDraftWithKavi={canUseKaviPlan && online ? () => setDraftingWithKavi(true) : undefined}
+      kaviInProgress={Boolean(latestPlanDraft.data?.in_progress)}
+      levelOptions={levelOptions}
+      kaviFeedback={kaviHeaderFeedback}
       actions={{
         onRetry: () => void plan.refetch(),
         onViewing: setViewing,
@@ -193,7 +237,24 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
         onAddTopic: async (moduleId, title) => { await after(addTopic(courseId, moduleId, { title })); await plan.refetch() },
         onAddObjective: async (topicId, text) => { await after(addObjective(courseId, topicId, { text })); await plan.refetch() },
         onEdit: async (kind, id, values) => {
-          await after(editPlanItem(courseId, kind, id, kind === 'objective' ? { text: values.text } : kind === 'module' ? { title: values.title, description: values.description?.trim() ? values.description : null } : { title: values.title }))
+          await after(
+            editPlanItem(
+              courseId,
+              kind,
+              id,
+              kind === 'objective'
+                ? { text: values.text }
+                : kind === 'module'
+                  ? {
+                      title: values.title,
+                      description: values.description?.trim() ? values.description : null,
+                      ...('why_this_order' in values
+                        ? { why_this_order: values.why_this_order?.trim() ? values.why_this_order : null }
+                        : {}),
+                    }
+                  : { title: values.title },
+            ),
+          )
           await plan.refetch()
         },
         onMove: (kind, id, toIndex) => {
@@ -226,10 +287,21 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
     />
   ) : null
 
-  const build: ReactNode = course && !hasPlan && !course.is_trial && course.status === 'active' && course.permissions.can_edit
-    ? <BuildPlanCard starting={starting} onStartBlank={() => void startBlank()} onCopy={() => setCopying(true)} draft={course.plan_status === 'draft'} />
+  const build: ReactNode = course && (!hasPlan || course.plan_status === 'draft') && !course.is_trial && course.status === 'active' && course.permissions.can_edit
+    ? (
+      <BuildPlanCard
+        starting={starting}
+        onStartBlank={() => void startBlank()}
+        onCopy={() => setCopying(true)}
+        onDraftWithKavi={canUseKaviPlan && online && course.plan_status !== 'draft' ? () => setDraftingWithKavi(true) : undefined}
+        kaviInProgress={Boolean(latestPlanDraft.data?.in_progress)}
+        draft={course.plan_status === 'draft'}
+      />
+    )
     : null
-  const summary: ReactNode = course && hasPlan ? <PlanSummaryCard course={course} pendingChanges={pending} onReview={() => setReviewing(true)} /> : null
+  const summary: ReactNode = course && hasPlan && course.plan_status !== 'draft'
+    ? <PlanSummaryCard course={course} pendingChanges={pending} onReview={() => setReviewing(true)} />
+    : null
 
   const sourceState = sources.isError && !sources.data ? 'error' : sources.data ? 'ready' : 'loading'
   const dialogs: ReactNode = course ? (
@@ -273,6 +345,47 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
         onCancel={() => { setRemoval(null); setRemovalFailure(null) }}
       />
       {printing && data ? <PlanPrint title={planTitle(data.course)} courseName={data.course.name} modules={data.modules} onDone={() => setPrinting(false)} /> : null}
+      <CoursePlanDraftDialog
+        open={draftingWithKavi}
+        course={{
+          id: course.id,
+          name: course.name,
+          subject: course.subject,
+          level: course.level,
+          description: course.description,
+        }}
+        levelOptions={levelOptions}
+        recoveredDraft={latestPlanDraft.data?.draft?.draft ?? null}
+        recoveredDraftId={latestPlanDraft.data?.draft?.id ?? null}
+        inProgressRequestId={latestPlanDraft.data?.in_progress ? latestPlanDraft.data.active_request_id : null}
+        onClose={() => setDraftingWithKavi(false)}
+        onSaved={(savedPlan) => {
+          queryClient.setQueryData(keys.plan(course.id, null), savedPlan)
+          refresh()
+          void queryClient.invalidateQueries({ queryKey: kaviQueryKeys.latestDraft(accountId, 'course_plan', 'course', course.id) })
+          setDraftingWithKavi(false)
+          toast.success('Course plan saved as draft.')
+          onOpenPlan()
+        }}
+        onStartBlank={() => {
+          setDraftingWithKavi(false)
+          void startBlank()
+        }}
+      />
+      <RegenerateModulesDialog
+        open={regeneratingModules}
+        courseId={course.id}
+        onClose={() => setRegeneratingModules(false)}
+        onApplied={(applied) => {
+          queryClient.setQueryData(planKey, applied.plan)
+          refresh()
+          toast.success(
+            applied.replaced_count > 0
+              ? `Updated ${applied.replaced_count} ${applied.replaced_count === 1 ? 'module' : 'modules'}.`
+              : 'Kept all existing modules.',
+          )
+        }}
+      />
     </>
   ) : null
 
