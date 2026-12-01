@@ -150,11 +150,81 @@ function submissionStatus(sub: { submitted_at: string; is_late: boolean; score: 
 
 homeworkRouter.get('/', async (c) => {
   const user = c.get('user')
+  const tab = c.req.query('tab') ?? 'all'
+  const courseId = c.req.query('course_id')
+
+  if (user.role === 'student') {
+    const enrolledCourseIds = await loadStudentCourseIds(user.id, user.school_id)
+    if (!enrolledCourseIds.length) return c.json({ data: [] })
+    const targetCourseIds = courseId
+      ? (enrolledCourseIds.includes(courseId) ? [courseId] : [])
+      : enrolledCourseIds
+    if (!targetCourseIds.length) return c.json({ data: [] })
+
+    const { data, error } = await db.from('assignments')
+      .select('id, course_id, title, deadline_at, hand_in_mode, marking_mode, max_mark, closed_at, for_student_ids, is_published')
+      .eq('school_id', user.school_id)
+      .eq('is_published', true)
+      .in('course_id', targetCourseIds)
+      .order('deadline_at', { ascending: true })
+      .limit(200)
+    if (error) return c.json({ error: 'Failed to load homework', code: 'DB_ERROR' }, 503)
+
+    const visible = (data || []).filter((hw: HomeworkRow) => !hw.for_student_ids || hw.for_student_ids.includes(user.id))
+    const ids = visible.map((hw: HomeworkRow) => hw.id)
+    const courseIds = [...new Set(visible.map((hw: HomeworkRow) => hw.course_id))]
+
+    const [{ data: subs }, { data: courseRows }] = await Promise.all([
+      ids.length
+        ? db.from('submissions')
+          .select('assignment_id, submitted_at, is_late, score, reviewed_at, redo_asked_at')
+          .eq('school_id', user.school_id)
+          .eq('student_id', user.id)
+          .in('assignment_id', ids)
+        : Promise.resolve({ data: [] }),
+      courseIds.length
+        ? db.from('courses').select('id, name, colour').eq('school_id', user.school_id).in('id', courseIds)
+        : Promise.resolve({ data: [] }),
+    ])
+
+    const subMap = new Map<string, any>((subs || []).map((s: any) => [s.assignment_id, s]))
+    const courseMap = new Map<string, { id: string; name: string; colour: string | null }>((courseRows || []).map((r: any) => [r.id, r]))
+
+    const mapped = visible.map((hw: HomeworkRow) => {
+      const sub = subMap.get(hw.id) ?? null
+      const subStatus = submissionStatus(sub)
+      const status = homeworkStatus(hw)
+      const course = courseMap.get(hw.course_id)
+      return {
+        id: hw.id,
+        course_id: hw.course_id,
+        course_name: course?.name ?? '',
+        course_colour: course?.colour ?? null,
+        title: hw.title,
+        deadline_at: hw.deadline_at,
+        status,
+        submission_status: subStatus,
+        is_late: sub?.is_late ?? false,
+        score: sub?.score ?? null,
+        max_mark: hw.max_mark,
+        marking_mode: hw.marking_mode,
+        submitted_at: sub?.submitted_at ?? null,
+        reviewed_at: sub?.reviewed_at ?? null,
+        redo_asked_at: sub?.redo_asked_at ?? null,
+      }
+    }).filter((row: any) => {
+      if (tab === 'to_do') return (row.submission_status === 'not_handed_in' || row.submission_status === 'redo_asked') && row.status !== 'closed'
+      if (tab === 'handed_in') return row.submission_status === 'handed_in'
+      if (tab === 'marked') return row.submission_status === 'marked'
+      return true
+    })
+
+    return c.json({ data: mapped })
+  }
+
   if (user.role !== 'admin' && user.role !== 'tutor') {
     return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
   }
-  const tab = c.req.query('tab') ?? 'all'
-  const courseId = c.req.query('course_id')
 
   let query = db.from('assignments')
     .select('id, course_id, title, deadline_at, hand_in_mode, marking_mode, max_mark, closed_at, for_student_ids, is_published')
@@ -358,6 +428,9 @@ homeworkRouter.get('/:id', async (c) => {
     return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   }
   const { data: subs } = await db.from('submissions').select('id, submitted_at, is_late, score, feedback, reviewed_at, redo_asked_at, answer_text, version, changed_at').eq('school_id', user.school_id).eq('assignment_id', id).eq('student_id', user.id).maybeSingle()
+  const { data: subFiles } = subs
+    ? await db.from('submission_files').select('position, file_key, file_name, content_type, size_bytes').eq('submission_id', subs.id).order('position')
+    : { data: [] }
   return c.json({
     data: {
       id: hw.id,
@@ -369,7 +442,10 @@ homeworkRouter.get('/:id', async (c) => {
       hand_in_mode: hw.hand_in_mode,
       marking_mode: hw.marking_mode,
       max_mark: hw.max_mark,
-      submission: subs ?? null,
+      attachment_file_key: hw.attachment_file_key,
+      attachment_file_name: hw.attachment_file_name,
+      submission_status: submissionStatus(subs ?? null),
+      submission: subs ? { ...subs, files: subFiles ?? [] } : null,
     },
   })
 })

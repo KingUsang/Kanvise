@@ -7,12 +7,12 @@ function frame(pathname: string, unread = 0) {
 }
 
 describe('StudentShellFrame (SA-03)', () => {
-  it('has tabs only for the pages that ship: Home, Lessons, Courses and Me', () => {
+  it('has tabs for the shipped student pages: Home, Lessons, Homework, Courses and Me', () => {
     frame('/dashboard/student')
-    expect(STUDENT_TABS.map((tab) => tab.label)).toEqual(['Home', 'Lessons', 'Courses', 'Me'])
+    expect(STUDENT_TABS.map((tab) => tab.label)).toEqual(['Home', 'Lessons', 'Homework', 'Courses', 'Me'])
     const bottom = screen.getByRole('navigation', { name: 'Student bottom bar' })
-    expect(within(bottom).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Lessons', 'Courses', 'Me'])
-    for (const hidden of ['Homework', 'Calendar', 'Quizzes']) {
+    expect(within(bottom).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Lessons', 'Homework', 'Courses', 'Me'])
+    for (const hidden of ['Calendar', 'Quizzes']) {
       expect(screen.queryByText(hidden)).not.toBeInTheDocument()
     }
   })

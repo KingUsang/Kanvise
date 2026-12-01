@@ -8,8 +8,10 @@ import { createClient } from '@/lib/supabase/client'
 import { useQuery } from '@tanstack/react-query'
 import { fetchStudentCourses, studentCourseKeys, tutorFirstName } from '@/lib/student-courses'
 import { fetchStudentLessons, studentLessonKeys, tutorFirst } from '@/lib/student-lessons'
+import { dueDateLabel, listStudentHomework, studentHomeworkKeys } from '@/lib/homework-api'
+import { listStudentQuizzes, studentQuizKeys } from '@/lib/quizzes-api'
 import { useStudentDashboard } from './student-shell'
-import { StudentHomeView } from './student-home-view'
+import { StudentHomeView, type StudentHomeTodoItem, type StudentHomeTodos } from './student-home-view'
 
 /** The card is shown once: after Turn on notifications or Not now it never comes back. */
 export const REMINDER_ANSWERED_KEY = 'kanvise-student-reminder-card'
@@ -68,6 +70,8 @@ export function StudentHome() {
   if (dashboard.isError || !dashboard.data) return <div className="mx-auto max-w-3xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Home." onRetry={() => void dashboard.refetch()} /></div>
   // I22: the tutor's name comes from the selected account, not from whichever account comes first.
   const accountId = dashboard.data.school?.id ?? null
+  const homeworkQuery = useQuery({ queryKey: studentHomeworkKeys.list(accountId, 'to_do'), queryFn: () => listStudentHomework('to_do') })
+  const quizzesQuery = useQuery({ queryKey: studentQuizKeys.list(accountId, 'to_take'), queryFn: () => listStudentQuizzes('to_take') })
   const inAccount = <T extends { account: { id: string } }>(items: T[] | undefined) => (items ?? []).filter((item) => !accountId || item.account.id === accountId)
   const accountLessons = inAccount(lessons.data?.rows)
   const accountCourses = inAccount(courses.data)
@@ -76,5 +80,37 @@ export function StudentHome() {
   const view = lessons.isPending ? { kind: 'loading' as const }
     : ready ? { kind: 'ready' as const, next: ready.rows[0] ?? null, more: ready.rows.slice(1, 3) }
       : { kind: 'error' as const, onRetry: () => void lessons.refetch() }
-  return <StudentHomeView firstName={dashboard.data.student.first_name} tutor={tutor} today={new Date()} timeZone={dashboard.data.timezone} reminder={reminder} lessons={view} />
+  const todoItems: StudentHomeTodoItem[] = [
+    ...(homeworkQuery.data ?? []).map((hw) => {
+      const due = dueDateLabel(hw.deadline_at)
+      return {
+        kind: 'homework' as const,
+        id: hw.id,
+        courseId: hw.course_id,
+        courseName: hw.course_name,
+        courseColour: hw.course_colour,
+        title: hw.title,
+        meta: hw.submission_status === 'redo_asked' ? 'Redo asked' : due.text,
+        href: `/dashboard/student/homework/${hw.id}`,
+        urgent: due.overdue,
+      }
+    }),
+    ...(quizzesQuery.data ?? []).map((q) => ({
+      kind: 'quiz' as const,
+      id: q.id,
+      courseId: q.course_id,
+      courseName: q.course_name ?? '',
+      courseColour: q.course_colour ?? null,
+      title: q.title,
+      meta: q.attempt?.started_at ? 'Quiz in progress' : 'Quiz to take',
+      href: `/dashboard/student/quizzes/${q.id}`,
+      urgent: Boolean(q.due_at && new Date(q.due_at).getTime() < Date.now()),
+    })),
+  ]
+  const todos: StudentHomeTodos = homeworkQuery.isPending && quizzesQuery.isPending
+    ? { kind: 'loading' }
+    : homeworkQuery.isError && quizzesQuery.isError
+      ? { kind: 'error', onRetry: () => { void homeworkQuery.refetch(); void quizzesQuery.refetch() } }
+      : { kind: 'ready', items: todoItems }
+  return <StudentHomeView firstName={dashboard.data.student.first_name} tutor={tutor} today={new Date()} timeZone={dashboard.data.timezone} reminder={reminder} lessons={view} todos={todos} />
 }

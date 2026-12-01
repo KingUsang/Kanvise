@@ -149,9 +149,74 @@ async function quizQuestions(schoolId: string, quizId: string) {
 
 quizzesRouter.get('/', async (c) => {
   const user = c.get('user')
-  if (user.role !== 'admin' && user.role !== 'tutor') return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
   const tab = c.req.query('tab') ?? 'sent'
   const courseId = c.req.query('course_id')
+
+  if (user.role === 'student') {
+    const enrolledCourseIds = await loadStudentCourseIds(user.id, user.school_id)
+    if (!enrolledCourseIds.length) return c.json({ data: [] })
+    const targetCourseIds = courseId
+      ? (enrolledCourseIds.includes(courseId) ? [courseId] : [])
+      : enrolledCourseIds
+    if (!targetCourseIds.length) return c.json({ data: [] })
+
+    const { data: assigned } = await db.from('quiz_students').select('quiz_id').eq('student_id', user.id)
+    const assignedIds = (assigned || []).map((r: any) => r.quiz_id).filter(Boolean)
+    if (!assignedIds.length) return c.json({ data: [] })
+
+    const { data: quizRows, error } = await db.from('quizzes')
+      .select('id, course_id, title, status, due_at, sent_at, closed_at, created_at, show_answers')
+      .eq('school_id', user.school_id)
+      .in('id', assignedIds)
+      .in('course_id', targetCourseIds)
+      .in('status', ['sent', 'closed'])
+      .order('due_at', { ascending: true })
+      .limit(200)
+    if (error) return c.json({ error: 'Failed to load quizzes', code: 'DB_ERROR' }, 503)
+
+    const visibleIds = (quizRows || []).map((q: any) => q.id)
+    const courseIds = [...new Set((quizRows || []).map((q: any) => q.course_id))]
+    const [{ data: attempts }, { data: courseRows }] = await Promise.all([
+      visibleIds.length
+        ? db.from('quiz_attempts').select('quiz_id, started_at, finished_at, score, total, is_late').eq('student_id', user.id).in('quiz_id', visibleIds)
+        : Promise.resolve({ data: [] }),
+      courseIds.length
+        ? db.from('courses').select('id, name, colour').eq('school_id', user.school_id).in('id', courseIds)
+        : Promise.resolve({ data: [] }),
+    ])
+    const attemptMap = new Map<string, any>((attempts || []).map((a: any) => [a.quiz_id, a]))
+    const courseMap = new Map<string, any>((courseRows || []).map((r: any) => [r.id, r]))
+
+    const mapped = (quizRows || []).map((quiz: any) => {
+      const attempt = attemptMap.get(quiz.id) ?? null
+      const course = courseMap.get(quiz.course_id)
+      return {
+        id: quiz.id,
+        course_id: quiz.course_id,
+        course_name: course?.name ?? '',
+        course_colour: course?.colour ?? null,
+        title: quiz.title,
+        status: quiz.status,
+        due_at: quiz.due_at,
+        show_answers: quiz.show_answers,
+        attempt: attempt ? {
+          started_at: attempt.started_at,
+          finished_at: attempt.finished_at,
+          score: quiz.show_answers && attempt.finished_at ? attempt.score : null,
+          total: quiz.show_answers && attempt.finished_at ? attempt.total : null,
+          is_late: attempt.is_late ?? false,
+        } : null,
+      }
+    }).filter((row: any) => {
+      if (tab === 'to_take') return !row.attempt?.finished_at && row.status === 'sent'
+      if (tab === 'done') return Boolean(row.attempt?.finished_at)
+      return true
+    })
+
+    return c.json({ data: mapped })
+  }
+
+  if (user.role !== 'admin' && user.role !== 'tutor') return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 
   let query = db.from('quizzes').select('id, course_id, title, status, due_at, sent_at, closed_at, created_at')
     .eq('school_id', user.school_id).order('created_at', { ascending: false }).limit(200)
@@ -330,7 +395,7 @@ quizzesRouter.get('/:id', async (c) => {
   if (!enrolled) return c.json({ error: 'Not on this quiz', code: 'NOT_ON_QUIZ' }, 403)
 
   // Return question count and quiz metadata; questions revealed after start
-  const { data: qCount } = await db.from('quiz_questions').select('id', { count: 'exact', head: true }).eq('quiz_id', id)
+  const { count: qCount } = await db.from('quiz_questions').select('id', { count: 'exact', head: true }).eq('quiz_id', id)
   const { data: attempt } = await db.from('quiz_attempts').select('id, started_at, finished_at, score, total').eq('quiz_id', id).eq('student_id', user.id).maybeSingle()
 
   return c.json({
@@ -342,7 +407,13 @@ quizzesRouter.get('/:id', async (c) => {
       due_at: quiz.due_at,
       question_count: qCount ?? 0,
       show_answers: quiz.show_answers,
-      attempt: attempt ?? null,
+      attempt: attempt ? {
+        id: attempt.id,
+        started_at: attempt.started_at,
+        finished_at: attempt.finished_at,
+        score: quiz.show_answers && attempt.finished_at ? attempt.score : null,
+        total: quiz.show_answers && attempt.finished_at ? attempt.total : null,
+      } : null,
     },
   })
 })
@@ -563,6 +634,52 @@ quizzesRouter.post('/:id/finish', async (c) => {
 courseQuizzesRouter.get('/:courseId/quizzes', async (c) => {
   const user = c.get('user')
   const courseId = c.req.param('courseId')
+  if (user.role === 'student') {
+    const enrolledCourseIds = await loadStudentCourseIds(user.id, user.school_id)
+    if (!enrolledCourseIds.includes(courseId)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+
+    const { data: assigned } = await db.from('quiz_students').select('quiz_id').eq('student_id', user.id)
+    const assignedIds = (assigned || []).map((r: any) => r.quiz_id).filter(Boolean)
+    if (!assignedIds.length) return c.json({ data: [] })
+
+    const { data: quizRows, error } = await db.from('quizzes')
+      .select('id, course_id, title, status, due_at, sent_at, closed_at, created_at, show_answers')
+      .eq('school_id', user.school_id)
+      .eq('course_id', courseId)
+      .in('id', assignedIds)
+      .in('status', ['sent', 'closed'])
+      .order('created_at', { ascending: false })
+      .limit(200)
+    if (error) return c.json({ error: 'Failed to load', code: 'DB_ERROR' }, 503)
+
+    const visibleIds = (quizRows || []).map((q: any) => q.id)
+    const { data: attempts } = visibleIds.length
+      ? await db.from('quiz_attempts').select('quiz_id, started_at, finished_at, score, total, is_late').eq('student_id', user.id).in('quiz_id', visibleIds)
+      : { data: [] }
+    const attemptMap = new Map<string, any>((attempts || []).map((a: any) => [a.quiz_id, a]))
+
+    return c.json({
+      data: (quizRows || []).map((quiz: any) => {
+        const attempt = attemptMap.get(quiz.id) ?? null
+        return {
+          id: quiz.id,
+          course_id: quiz.course_id,
+          title: quiz.title,
+          status: quiz.status,
+          due_at: quiz.due_at,
+          show_answers: quiz.show_answers,
+          attempt: attempt ? {
+            started_at: attempt.started_at,
+            finished_at: attempt.finished_at,
+            score: quiz.show_answers && attempt.finished_at ? attempt.score : null,
+            total: quiz.show_answers && attempt.finished_at ? attempt.total : null,
+            is_late: attempt.is_late ?? false,
+          } : null,
+        }
+      }),
+    })
+  }
+
   if (user.role !== 'admin' && user.role !== 'tutor') return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
   if (!(await canManageQuiz(user, courseId))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 

@@ -159,3 +159,128 @@ export function submissionLabel(isLate: boolean, days: number): string {
   if (days <= 1) return 'Handed in 1 day late'
   return `Handed in ${days} days late`
 }
+
+export type StudentHomeworkTab = 'to_do' | 'handed_in' | 'marked'
+export type StudentSubmissionStatus = 'not_handed_in' | 'handed_in' | 'marked' | 'redo_asked'
+
+export type StudentHomeworkListItem = {
+  id: string
+  course_id: string
+  course_name: string
+  course_colour: string | null
+  title: string
+  deadline_at: string
+  status: HomeworkStatus
+  submission_status: StudentSubmissionStatus
+  is_late: boolean
+  score: number | null
+  max_mark: number
+  marking_mode: 'mark' | 'feedback'
+  submitted_at: string | null
+  reviewed_at: string | null
+  redo_asked_at: string | null
+}
+
+export type StudentSubmissionFile = {
+  position?: number
+  file_key: string
+  file_name: string
+  content_type?: string
+  size_bytes?: number
+}
+
+export type StudentHomeworkDetail = {
+  id: string
+  course_id: string
+  title: string
+  description: string | null
+  deadline_at: string
+  status: HomeworkStatus
+  hand_in_mode: 'both' | 'files' | 'text'
+  marking_mode: 'mark' | 'feedback'
+  max_mark: number
+  attachment_file_key: string | null
+  attachment_file_name: string | null
+  submission_status: StudentSubmissionStatus
+  submission: {
+    id: string
+    submitted_at: string
+    is_late: boolean
+    score: number | null
+    feedback: string | null
+    reviewed_at: string | null
+    redo_asked_at: string | null
+    answer_text: string | null
+    version: number
+    changed_at: string | null
+    files: StudentSubmissionFile[]
+  } | null
+}
+
+export const studentHomeworkKeys = {
+  all: ['student', 'homework'] as const,
+  list: (accountId: string | null, tab: StudentHomeworkTab | 'all') => ['student', 'homework', accountId, tab] as const,
+  detail: (accountId: string | null, id: string) => ['student', 'homework', accountId, 'detail', id] as const,
+}
+
+export async function listStudentHomework(tab: StudentHomeworkTab | 'all' = 'to_do'): Promise<StudentHomeworkListItem[]> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/homework?tab=${tab}`)
+  if (!response.ok) throw new Error('Failed to load homework')
+  const body = await response.json()
+  return body.data ?? []
+}
+
+export async function getStudentHomework(id: string): Promise<StudentHomeworkDetail> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/homework/${encodeURIComponent(id)}`)
+  if (!response.ok) {
+    if (response.status === 404) throw new Error('NOT_FOUND')
+    throw new Error('Failed to load homework')
+  }
+  const body = await response.json()
+  return body.data
+}
+
+export async function handInHomework(
+  id: string,
+  data: { answer_text?: string | null; files?: StudentSubmissionFile[] },
+): Promise<{ submission_id: string; version: number; is_late: boolean }> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/homework/${encodeURIComponent(id)}/hand-in`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(body.error ?? body.code ?? 'Failed to hand in homework')
+  }
+  const body = await response.json()
+  return body.data
+}
+
+export async function presignHomeworkSubmission(assignmentId: string, file: File): Promise<{ presigned_url: string; file_key: string }> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/storage/presign/upload`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      file_name: file.name,
+      content_type: file.type || 'application/octet-stream',
+      file_size_bytes: file.size,
+      entity_type: 'submission',
+      assignment_id: assignmentId,
+    }),
+  })
+  if (!response.ok) throw new Error("That didn't upload. Check your connection and try again.")
+  const body = await response.json()
+  return body.data
+}
+
+export async function presignHomeworkDownload(fileKey: string): Promise<string> {
+  const response = await authenticatedApiFetch(`${getApiUrl()}/storage/presign/download`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ file_key: fileKey }),
+  })
+  if (!response.ok) throw new Error('Failed to open file')
+  const body = await response.json()
+  return body.data?.presigned_url ?? body.url
+}

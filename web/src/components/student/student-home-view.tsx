@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { BellRing, CalendarDays, ClipboardCheck } from 'lucide-react'
+import { BellRing, CalendarDays, ChevronRight, ClipboardCheck } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, Panel } from '@/components/ui/card'
 import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
@@ -50,7 +51,24 @@ function NextLesson({ lessons, tutor, today, timeZone }: { lessons: StudentHomeL
   )
 }
 
-export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, lessons = { kind: 'ready', next: null, more: [] } }: {
+export type StudentHomeTodoItem = {
+  kind: 'homework' | 'quiz'
+  id: string
+  courseId: string
+  courseName: string
+  courseColour: string | null
+  title: string
+  meta: string
+  href: string
+  urgent?: boolean
+}
+
+export type StudentHomeTodos =
+  | { kind: 'loading' }
+  | { kind: 'error'; onRetry: () => void }
+  | { kind: 'ready'; items: StudentHomeTodoItem[] }
+
+export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, lessons = { kind: 'ready', next: null, more: [] }, todos = { kind: 'ready', items: [] } }: {
   firstName: string
   /** The tutor's or agency's name, as the student knows them. */
   tutor: string
@@ -59,6 +77,7 @@ export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, l
   /** The one-time reminder card; left out once the student has answered it. */
   /** Upcoming lessons. Without them the card says none is booked. */
   lessons?: StudentHomeLessons
+  todos?: StudentHomeTodos
   reminder?: { onTurnOn: () => void; onNotNow: () => void; pending?: boolean; error?: string | null } | null
 }) {
   return (
@@ -97,10 +116,37 @@ export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, l
       ) : null}
 
       <Panel title="To do" aria-label="To do">
-        <div className="flex items-center gap-3 text-dashboard-muted">
-          <ClipboardCheck aria-hidden="true" className="size-5 shrink-0" />
-          <p className="text-sm">{NOTHING_DUE}</p>
-        </div>
+        {todos.kind === 'loading' ? (
+          <SkeletonGroup label="Loading your to do list"><Skeleton className="h-14 w-full" /></SkeletonGroup>
+        ) : todos.kind === 'error' ? (
+          <ErrorState size="card" message="We couldn't load your to do list." onRetry={todos.onRetry} />
+        ) : todos.items.length === 0 ? (
+          <div className="flex items-center gap-3 text-dashboard-muted">
+            <ClipboardCheck aria-hidden="true" className="size-5 shrink-0" />
+            <p className="text-sm">{NOTHING_DUE}</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-dashboard-outline">
+            {todos.items.map((item) => (
+              <li key={`${item.kind}-${item.id}`} className="py-2 first:pt-0 last:pb-0">
+                <Link
+                  href={item.href}
+                  className="flex min-h-11 items-center gap-3 rounded-dashboard-control px-1 py-1 hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+                >
+                  <CourseSwatch color={courseColorOf({ id: item.courseId, colour: item.courseColour })} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-dashboard-foreground">{item.title}</span>
+                    <span className="block truncate text-dashboard-secondary text-dashboard-muted">
+                      {[item.courseName, item.meta].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  {item.urgent ? <Badge tone="danger">Overdue</Badge> : null}
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </Panel>
 
       {lessons.kind === 'ready' && !lessons.next ? <Card className="flex items-start gap-3 bg-dashboard-surface-subtle">

@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { ChevronDown, ChevronLeft, Download, Folder as FolderIcon } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Folder as FolderIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
@@ -13,6 +14,7 @@ import { SegmentedProgress, TopicChip } from '@/components/dashboard/courses/pla
 import { KIND_LABELS, KindIcon, formatUploaded } from '@/components/dashboard/resources/resource-parts'
 import { formatBytes, type CourseResourceFile } from '@/lib/resources-api'
 import { progressLine, tutorFirstName, tutorNames, type StudentCoursePage } from '@/lib/student-courses'
+import type { StudentQuizListItem } from '@/lib/quizzes-api'
 
 export type StudentCourseState =
   | { kind: 'loading' }
@@ -20,10 +22,22 @@ export type StudentCourseState =
   | { kind: 'notFound' }
   | { kind: 'ready'; data: StudentCoursePage; refreshFailed?: boolean }
 
-/** Plan and Resources. Quizzes arrive with quizzes, so there is no tab for them yet. */
-export const STUDENT_COURSE_TABS = [{ id: 'plan', label: 'Plan' }, { id: 'resources', label: 'Resources' }]
-export type StudentCourseTab = 'plan' | 'resources'
-export const parseStudentCourseTab = (value: string | null): StudentCourseTab => (value === 'resources' ? 'resources' : 'plan')
+export type StudentCourseQuizzesState =
+  | { kind: 'loading' }
+  | { kind: 'error'; onRetry: () => void }
+  | { kind: 'ready'; rows: StudentQuizListItem[] }
+
+export const STUDENT_COURSE_TABS = [
+  { id: 'plan', label: 'Plan' },
+  { id: 'quizzes', label: 'Quizzes' },
+  { id: 'resources', label: 'Resources' },
+]
+export type StudentCourseTab = 'plan' | 'quizzes' | 'resources'
+export const parseStudentCourseTab = (value: string | null): StudentCourseTab => {
+  if (value === 'resources') return 'resources'
+  if (value === 'quizzes') return 'quizzes'
+  return 'plan'
+}
 
 export function StudentCourseSkeleton() {
   return (
@@ -117,15 +131,72 @@ export function StudentResources({ data, onOpen }: { data: StudentCoursePage; on
   )
 }
 
+function QuizzesTab({ quizzes, tutor }: { quizzes?: StudentCourseQuizzesState; tutor: string }) {
+  if (!quizzes || quizzes.kind === 'loading') {
+    return (
+      <SkeletonGroup label="Loading quizzes" className="space-y-3">
+        <Skeleton className="h-20 w-full rounded-dashboard-panel" />
+        <Skeleton className="h-20 w-full rounded-dashboard-panel" />
+      </SkeletonGroup>
+    )
+  }
+  if (quizzes.kind === 'error') {
+    return <ErrorState message="We couldn't load quizzes." onRetry={quizzes.onRetry} />
+  }
+  if (quizzes.rows.length === 0) {
+    return <EmptyState entity="quiz" title="No quizzes yet." body={`Quizzes ${tutor} sets on this course show up here.`} />
+  }
+  const toTake = quizzes.rows.filter((q) => !q.attempt?.finished_at && q.status === 'sent')
+  const done = quizzes.rows.filter((q) => Boolean(q.attempt?.finished_at))
+  const renderSection = (heading: string, list: StudentQuizListItem[]) =>
+    list.length === 0 ? null : (
+      <section aria-label={heading} className="space-y-2">
+        <h2 className="text-dashboard-small font-semibold text-dashboard-muted">{heading}</h2>
+        <ul className="space-y-3">
+          {list.map((q) => (
+            <li key={q.id}>
+              <Link
+                href={`/dashboard/student/quizzes/${q.id}`}
+                className="flex min-h-11 items-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4 shadow-dashboard-card hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-semibold text-dashboard-foreground">{q.title}</span>
+                  <span className="mt-1 inline-block">
+                    {q.attempt?.finished_at ? (
+                      <Badge tone="success">
+                        {q.show_answers && q.attempt.score != null ? `Done · ${q.attempt.score}/${q.attempt.total}` : 'Done'}
+                      </Badge>
+                    ) : (
+                      <Badge tone="info">{q.attempt?.started_at ? 'In progress' : 'To take'}</Badge>
+                    )}
+                  </span>
+                </span>
+                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-dashboard-muted" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+
+  return (
+    <div className="space-y-5">
+      {renderSection('To take', toTake)}
+      {renderSection('Done', done)}
+    </div>
+  )
+}
+
 export const OFFLINE_COURSE = "You're offline. Connect to see this course."
 
-/** SA-08: header, tutors, then Plan and Resources. Lessons, Quizzes and Homework are not here yet. */
-export function StudentCourseView({ state, tab: tabProp, onTab, onOpenFile, onRetry, online = true }: {
+/** SA-08: header, tutors, Plan, Quizzes and Resources. */
+export function StudentCourseView({ state, tab: tabProp, onTab, onOpenFile, onRetry, quizzes, online = true }: {
   state: StudentCourseState
   tab?: StudentCourseTab
   onTab?: (tab: StudentCourseTab) => void
   onOpenFile: (file: CourseResourceFile, download: boolean) => void
   onRetry: () => void
+  quizzes?: StudentCourseQuizzesState
   online?: boolean
 }) {
   const [localTab, setLocalTab] = useState<StudentCourseTab>('plan')
@@ -153,6 +224,7 @@ export function StudentCourseView({ state, tab: tabProp, onTab, onOpenFile, onRe
         tabs={<UnderlineTabs label="Course" idPrefix="student-course" items={STUDENT_COURSE_TABS} value={tab} onChange={(id) => setTab(id as StudentCourseTab)} />}
       />
       <TabPanel idPrefix="student-course" id="plan" active={tab === 'plan'}><PlanTab data={data} /></TabPanel>
+      <TabPanel idPrefix="student-course" id="quizzes" active={tab === 'quizzes'}><QuizzesTab quizzes={quizzes} tutor={tutorFirstName(data.course.tutors)} /></TabPanel>
       <TabPanel idPrefix="student-course" id="resources" active={tab === 'resources'}><StudentResources data={data} onOpen={onOpenFile} /></TabPanel>
     </>,
   )
