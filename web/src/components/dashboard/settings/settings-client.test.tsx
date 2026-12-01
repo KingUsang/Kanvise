@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   session: { isPending: false, data: { capabilities: { isAdmin: true, isTutor: true, organisationType: 'independent' } } } as { isPending: boolean; data: unknown },
   api: {
     fetchMyProfile: vi.fn(), fetchAccountSettings: vi.fn(), saveAccountSettings: vi.fn(), saveTeaching: vi.fn(), saveMyProfile: vi.fn(), requestEmailChange: vi.fn(),
-    searchStudentsForData: vi.fn(), fetchDeletionPreview: vi.fn(), downloadStudentData: vi.fn(), deleteStudentData: vi.fn(), fetchNotificationSettings: vi.fn(), saveNotificationSetting: vi.fn(),
+    searchStudentsForData: vi.fn(), fetchDeletionPreview: vi.fn(), requestStudentDataExport: vi.fn(), downloadStudentData: vi.fn(), downloadRequestedExport: vi.fn(), deleteStudentData: vi.fn(), fetchNotificationSettings: vi.fn(), saveNotificationSetting: vi.fn(),
   },
   signIn: vi.fn(),
   updateUser: vi.fn(),

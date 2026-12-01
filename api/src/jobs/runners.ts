@@ -21,6 +21,7 @@ import {
 } from '../notifications/summary-recording'
 import { jobsRepository, type JobsRepository } from './repository'
 import { durableJobStore, type DurableJob, type DurableJobHandlers, type DurableJobStore } from './durable-jobs'
+import { DATA_EXPORT_READY_JOB, prepareDataExport } from '../notifications/data-export'
 
 type Logger = Pick<Console, 'info' | 'error' | 'warn'>
 type Delivery = { failures: unknown[] }
@@ -358,6 +359,9 @@ export function createNotificationJobHandlers(dependencies = defaults): DurableJ
       const delivery = await deliverAccountLifecycleJob(job.payload as unknown as AccountLifecycleJob)
       if (!delivery) return
       await finishNotification(job, delivery.failures.length, async () => {}, dependencies, 'account_lifecycle')
+    },
+    [DATA_EXPORT_READY_JOB]: async (job) => {
+      await prepareDataExport(job.payload as unknown as { exportId: string; schoolId: string; exportToken: string })
     },
   }
 }

@@ -35,6 +35,18 @@ describe('Supabase auth email delivery', () => {
     expect(url.searchParams.get('type')).toBe('invite')
   })
 
+  it('uses the NTF-114 password-reset subject and action', () => {
+    const [message] = buildSupabaseAuthMessages({
+      ...basePayload,
+      email_data: { ...basePayload.email_data, email_action_type: 'recovery' },
+    }, 'https://example.supabase.co')
+    expect(message).toEqual(expect.objectContaining({
+      subject: 'Reset your Kanvise password',
+      actionLabel: 'Choose a new password',
+    }))
+    expect(message.actionUrl).toContain('type=recovery')
+  })
+
   it('uses Supabase’s reversed secure email-change token/hash mapping', () => {
     const messages = buildSupabaseAuthMessages({
       user: { id: 'user-1', email: 'old@example.com', new_email: 'new@example.com' },

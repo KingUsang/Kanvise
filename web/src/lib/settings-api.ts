@@ -107,14 +107,15 @@ export async function fetchDeletionPreview(id: string) {
   return body.data
 }
 
-export async function downloadStudentData(id: string) {
-  const body = await apiRequest<Record<string, unknown>>(`${getApiUrl()}/settings/data/students/${encodeURIComponent(id)}/export`, "We couldn't prepare the export. Try again.")
-  const url = URL.createObjectURL(new Blob([JSON.stringify(body, null, 2)], { type: 'application/json' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'student-data.json'
-  link.click()
-  URL.revokeObjectURL(url)
+export async function requestStudentDataExport(id: string) {
+  await apiRequest(`${getApiUrl()}/settings/data/students/${encodeURIComponent(id)}/export`, "We couldn't request the export. Try again.", { method: 'POST', headers: json })
+}
+
+/** @deprecated Kept for existing Settings preview callers; exports are now queued. */
+export const downloadStudentData = requestStudentDataExport
+
+export async function downloadRequestedExport(token: string) {
+  return apiRequest<{ data: { url: string } }>(`${getApiUrl()}/settings/data/exports/${encodeURIComponent(token)}`, "We couldn't open that export. Request a new one.")
 }
 
 export async function deleteStudentData(id: string, confirmName: string) {

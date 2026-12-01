@@ -48,11 +48,10 @@ const actionContent: Record<string, { subject: string; heading: string; body: st
     kaviSignOff: true,
   },
   recovery: {
-    subject: 'Need to get back in?',
-    heading: 'I’ve got you.',
-    body: 'Looks like you need a little help getting back into Kanvise.\n\nNo worries. I’ve got you.',
-    actionLabel: 'Reset your password →',
-    kaviSignOff: true,
+    subject: 'Reset your Kanvise password',
+    heading: 'Choose a new password.',
+    body: 'Use the secure button below to choose a new password for your Kanvise account.',
+    actionLabel: 'Choose a new password',
   },
   invite: {
     subject: 'You’re invited to Kanvise 👀',
@@ -91,7 +90,7 @@ function verificationUrl(input: {
   supabaseUrl: string
   tokenHash?: string
 }) {
-  if (!input.tokenHash || !['invite', 'magiclink', 'email_change'].includes(input.action)) return undefined
+  if (!input.tokenHash || !['invite', 'magiclink', 'email_change', 'recovery'].includes(input.action)) return undefined
   const url = new URL('/auth/v1/verify', input.supabaseUrl)
   url.searchParams.set('token', input.tokenHash)
   url.searchParams.set('type', input.action)
@@ -144,8 +143,10 @@ export function buildSupabaseAuthMessages(
   return messages
 }
 
-// Account emails are essential (18 NTF-112 to NTF-114): no unsubscribe link,
-// and the footer says why the email was sent (NTF-04).
+// Account emails are essential (18 NTF-112 and NTF-114): no unsubscribe link,
+// and the footer says why the email was sent (NTF-04). NTF-113 is a
+// post-password-change event, which Supabase's Send Email Hook does not emit;
+// this integration must not manufacture one from a browser self-report.
 const authEmailReasons: Record<string, string> = {
   signup: "You're getting this because this email address was used to sign up for Kanvise.",
   recovery: "You're getting this because someone asked to reset the password for this Kanvise account.",

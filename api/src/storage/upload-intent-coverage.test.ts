@@ -14,6 +14,8 @@ const CONSUMING_ROUTE: Record<string, string | null> = {
   profile_photo: 'storage.ts', promo: 'promos.ts',
   // Never presigned through recordUploadIntent paths (CLIENT_UPLOAD_TYPES excludes them).
   live_class_presentation: null, live_class_recording: null, live_class_transcript: null, feedback_screenshot: null,
+  // Data exports are worker-produced private objects, not client upload intents.
+  data_export: null,
 }
 
 describe('upload intent coverage', () => {

@@ -9,7 +9,8 @@ import { dashboardQueryKeys, useDashboardSession } from '@/lib/dashboard-session
 import { createClient } from '@/lib/supabase/client'
 import {
   deleteStudentData,
-  downloadStudentData,
+  downloadRequestedExport,
+  requestStudentDataExport,
   fetchAccountSettings,
   fetchDeletionPreview,
   fetchMyProfile,
@@ -42,7 +43,7 @@ const HIGHLIGHT_MS = 2000
 const dataApi: DataApi = {
   search: searchStudentsForData,
   preview: fetchDeletionPreview,
-  download: downloadStudentData,
+  requestExport: requestStudentDataExport,
   remove: deleteStudentData,
 }
 
@@ -92,6 +93,18 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
   useEffect(() => {
     if (params.get('email') === 'confirmed') toast.success('Your email has changed.')
   }, [params])
+
+  const exportToken = params.get('export')
+  useEffect(() => {
+    if (!exportToken || session.isPending || !caps) return
+    let active = true
+    downloadRequestedExport(exportToken).then((result) => {
+      if (active) window.location.assign(result.data.url)
+    }).catch(() => {
+      if (active) toast.error('We couldn\'t open that export. Request a new one.')
+    })
+    return () => { active = false }
+  }, [exportToken, session.isPending, caps])
 
   const refreshAccount = () => queryClient.invalidateQueries({ queryKey: ['settings', 'account', accountId] })
   const refreshSession = () => queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.capabilities })

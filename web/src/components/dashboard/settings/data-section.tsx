@@ -11,7 +11,10 @@ import { SettingRow, SettingsCard } from './setting-controls'
 export type DataApi = {
   search: (q: string) => Promise<StudentChoice[]>
   preview: (id: string) => Promise<DeletionPreview>
-  download: (id: string) => Promise<void>
+  /** New NTF-115 request path. */
+  requestExport?: (id: string) => Promise<void>
+  /** Compatibility for preview/test callers that still provide the old name. */
+  download?: (id: string) => Promise<void>
   remove: (id: string, confirmName: string) => Promise<void>
 }
 
@@ -113,7 +116,11 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
   async function exportFirst() {
     setExporting(true)
     setFailure(null)
-    try { await api.download(student.id) } catch (error) { setFailure(error instanceof Error ? error.message : "We couldn't prepare the export. Try again.") } finally { setExporting(false) }
+    try {
+      const request = api.requestExport || api.download
+      if (!request) throw new Error("We couldn't request the export. Try again.")
+      await request(student.id)
+    } catch (error) { setFailure(error instanceof Error ? error.message : "We couldn't request the export. Try again.") } finally { setExporting(false) }
   }
 
   return (
@@ -146,7 +153,7 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
             <li>A short log line that the data was deleted, by whom and when, with no student details.</li>
           </ul>
         </section>
-        <Button variant="outline" pending={exporting} onClick={() => void exportFirst()}>Export {first}&apos;s data first</Button>
+        <Button variant="outline" pending={exporting} onClick={() => void exportFirst()}>Request {first}&apos;s export first</Button>
         <Field label={`Type ${student.name} to confirm`}>
           <input className={fieldControlClassName} value={typed} autoComplete="off" onChange={(event) => setTyped(event.target.value)} />
         </Field>
@@ -163,19 +170,24 @@ export function DataSection({ api, onDeleted, highlight }: { api: DataApi; onDel
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
-  async function download() {
+  async function requestExport() {
     if (!exportStudent) return
     setExporting(true)
     setExportError(null)
-    try { await api.download(exportStudent.id) } catch (error) { setExportError(error instanceof Error ? error.message : "We couldn't prepare the export. Try again.") } finally { setExporting(false) }
+    try {
+      const request = api.requestExport || api.download
+      if (!request) throw new Error("We couldn't request the export. Try again.")
+      await request(exportStudent.id)
+    } catch (error) { setExportError(error instanceof Error ? error.message : "We couldn't request the export. Try again.") } finally { setExporting(false) }
   }
 
   return (
     <div className="space-y-6">
       <SettingsCard id="export" title="Export" details="Download the records Kanvise holds about a student.">
-        <SettingRow id="export-student" title="Export a student's data" line="Downloads everything Kanvise holds about this student as one file." highlight={highlight === 'export-student'}>
+        <SettingRow id="export-student" title="Export a student's data" line="We'll email you a link when the export is ready." highlight={highlight === 'export-student'}>
           <StudentPicker api={api} chosen={exportStudent} onChoose={setExportStudent} />
-          <Button variant="outline" pending={exporting} disabled={!exportStudent} onClick={() => void download()}>Download</Button>
+          <Button variant="outline" pending={exporting} disabled={!exportStudent} onClick={() => void requestExport()}>Request export</Button>
+          {exporting ? null : <p className="basis-full text-dashboard-small text-dashboard-muted">We&apos;ll email you a download link when it&apos;s ready.</p>}
           {exportError ? <p role="alert" className="basis-full text-dashboard-small text-dashboard-danger">{exportError}</p> : null}
         </SettingRow>
       </SettingsCard>

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -10,6 +10,8 @@ import {
   requireMembershipRole,
 } from '../middleware/auth'
 import { sendEmailChangeNotice } from '../emails/send-email-change-notice'
+import { createPresignedDownload } from '../storage/r2'
+import { DATA_EXPORT_TTL_DAYS, hashExportToken } from '../notifications/data-export'
 import {
   accountSettingsSchema,
   resolveAccountSettings,
@@ -423,6 +425,57 @@ settingsRouter.get('/data/students/:id/export', adminOnly, async (c) => {
     return c.json(out)
   } catch (error) {
     return unavailable(c, error, 'student_export')
+  }
+})
+
+// NTF-115: queue preparation rather than claiming that the synchronous legacy
+// download is the ready export. The SQL function inserts the request and its
+// durable job together, so a successful response cannot lose the work item.
+settingsRouter.post('/data/students/:id/export', adminOnly, async (c) => {
+  const account = c.get('account') as AccountContext
+  try {
+    const student = await accountStudent(account.id, c.req.param('id') as string)
+    if (!student) return c.json({ error: "We couldn't find that student.", code: 'NOT_FOUND' }, 404)
+    const exportToken = randomBytes(32).toString('base64url')
+    const { data: exportId, error } = await db.rpc('request_data_export', {
+      p_school_id: account.id,
+      p_requester_id: c.get('user').id,
+      p_student_id: student.id,
+      p_token_hash: hashExportToken(exportToken),
+      p_export_token: exportToken,
+    })
+    if (error || !exportId) return unavailable(c, error || new Error('missing export id'), 'student_export_request')
+    return c.json({ data: { requested: true, export_id: String(exportId), expires_in_days: DATA_EXPORT_TTL_DAYS } }, 202)
+  } catch (error) {
+    return unavailable(c, error, 'student_export_request')
+  }
+})
+
+// The emailed link still requires the verified requester and active account.
+// A different signed-in person receives the same not-found response as an
+// expired or unknown token.
+settingsRouter.get('/data/exports/:token', adminOnly, async (c) => {
+  const account = c.get('account') as AccountContext
+  const token = c.req.param('token')
+  if (!/^[A-Za-z0-9_-]{40,100}$/.test(token)) return c.json({ error: 'This export link has expired.', code: 'EXPORT_EXPIRED' }, 410)
+  const { data: request, error } = await db.from('data_export_requests')
+    .select('id, status, file_key, expires_at')
+    .eq('school_id', account.id).eq('requester_id', c.get('user').id)
+    .eq('token_hash', hashExportToken(token)).maybeSingle()
+  if (error) return unavailable(c, error, 'student_export_download')
+  if (!request || (request.expires_at && new Date(request.expires_at).getTime() <= Date.now())) {
+    return c.json({ error: 'This export link has expired.', code: 'EXPORT_EXPIRED' }, 410)
+  }
+  if (request.status === 'pending') return c.json({ error: 'Your export is still being prepared.', code: 'EXPORT_PENDING', retryable: true }, 202)
+  if (request.status !== 'ready' || !request.file_key) return c.json({ error: "We couldn't prepare that export. Request a new one.", code: 'EXPORT_UNAVAILABLE' }, 503)
+  try {
+    const url = await createPresignedDownload(request.file_key, account.id, DATA_EXPORT_TTL_DAYS * 24 * 60 * 60, {
+      responseCacheControl: 'private, no-store',
+      responseContentDisposition: 'attachment; filename="kanvise-export.json"',
+    })
+    return c.json({ data: { url } })
+  } catch (downloadError) {
+    return unavailable(c, downloadError, 'student_export_download')
   }
 })
 
