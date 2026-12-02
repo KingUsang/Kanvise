@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useActiveAccountId } from '@/lib/account-preference'
 import {
   fetchKaviAvailability,
+  fetchKaviSuggestions,
   fetchLatestKaviDraft,
   mapKaviErrorMessage,
   saveKaviSettings,
@@ -31,6 +32,22 @@ export function useKaviAvailability(enabled = true) {
     queryKey: kaviQueryKeys.availability(accountId),
     queryFn: fetchKaviAvailability,
     enabled,
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export function useKaviSuggestions(params: {
+  scope: 'dashboard' | 'student'
+  studentId?: string
+  enabled?: boolean
+}) {
+  const accountId = useActiveAccountId()
+  const { scope, studentId, enabled = true } = params
+  return useQuery({
+    queryKey: kaviQueryKeys.suggestions(accountId, scope, studentId),
+    queryFn: () => fetchKaviSuggestions(scope, studentId),
+    enabled: enabled && (scope !== 'student' || Boolean(studentId)),
     staleTime: 60_000,
     retry: false,
   })

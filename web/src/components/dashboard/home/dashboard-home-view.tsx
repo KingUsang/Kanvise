@@ -4,6 +4,12 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { CalendarX, ChevronLeft, ChevronRight, ClipboardPen, FileWarning, Link2, UserRoundCheck, UserRoundX, Users, Video, X } from 'lucide-react'
 import { LinkButton } from '@/components/dashboard/action-controls'
+import {
+  KaviNotNowPrompt,
+  KaviSuggestionCard,
+  type KaviDismissReason,
+} from '@/components/kavi/kavi-suggestion-card'
+import { KaviMark } from '@/components/onboarding/kavi-line'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/card'
 import { AlertDialog } from '@/components/ui/dialog'
@@ -11,6 +17,7 @@ import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
+import type { KaviSuggestionCardDraft } from '@/lib/kavi/types'
 import { dismissWelcome, isWelcomeDismissed } from '@/lib/shell-preferences'
 import { toast } from '@/lib/toast'
 import {
@@ -392,26 +399,81 @@ function NeedsAttentionPanel({ students, tutors, notStarted, withoutTutor, links
 }
 
 /**
- * Suggestions (DB-06): the fixed-rule cards, at most three, hidden when there
- * are none. Use this sets the lesson's topic (the parent shows Undo); Schedule
- * a lesson opens the wizard on that course. Not now hides the card for this visit.
- * Needs work twice (step 6) also sets the next lesson's topic. The Why not? question is not built yet.
+ * Suggestions (DB-06): fixed-rule cards first plus up to 3 total cards with Kavi.
+ * Use this sets the lesson's topic or runs Kavi's action; Not now hides the card and
+ * shows an inline optional "Why not?" feedback prompt.
  */
-function SuggestionsPanel({ suggestions, timezone, online, onUse }: {
+function SuggestionsPanel({
+  suggestions,
+  timezone,
+  online,
+  onUse,
+  kaviSuggestionsEnabled = false,
+  kaviCards = [],
+  onUseKaviCard,
+  kaviDraftId = null,
+  onDismissSuggestion,
+}: {
   suggestions: DashboardSuggestion[]
   timezone: string
   online: boolean
   onUse?: (suggestion: TopicSuggestion) => Promise<void>
+  kaviSuggestionsEnabled?: boolean
+  kaviCards?: KaviSuggestionCardDraft[]
+  kaviDraftId?: string | null
+  onUseKaviCard?: (card: KaviSuggestionCardDraft) => Promise<void>
+  onDismissSuggestion?: (params: {
+    ruleCardKey?: string
+    draftId?: string
+    reasonChip?: KaviDismissReason | null
+  }) => void
 }) {
   const [hidden, setHidden] = useState<string[]>([])
   const [pending, setPending] = useState<string | null>(null)
-  const keyOf = (suggestion: DashboardSuggestion) => suggestion.kind === 'nothing_booked_next_week' ? `week:${suggestion.course_id}` : `${suggestion.kind === 'needs_work_twice' ? 'work' : 'topic'}:${suggestion.lesson_id}`
-  const shown = suggestions.filter((suggestion) => !hidden.includes(keyOf(suggestion)))
-  if (!shown.length) return null
+  const [whyNot, setWhyNot] = useState<Array<{ id: string; ruleCardKey?: string; draftId?: string }>>([])
+
+  const keyOf = (suggestion: DashboardSuggestion) =>
+    suggestion.kind === 'nothing_booked_next_week'
+      ? `week:${suggestion.course_id}`
+      : `${suggestion.kind === 'needs_work_twice' ? 'work' : 'topic'}:${suggestion.lesson_id}`
+
+  const shownRule = suggestions.filter((suggestion) => !hidden.includes(keyOf(suggestion)))
+  const visibleKavi = kaviCards
+    .filter((card) => !hidden.includes(`card:${card.card_key}`))
+    .slice(0, Math.max(0, 3 - shownRule.length))
+
+  if (!shownRule.length && !visibleKavi.length && !whyNot.length) return null
+
+  const triggerNotNow = (id: string, meta: { ruleCardKey?: string; draftId?: string }) => {
+    setHidden((current) => [...current, id])
+    setWhyNot((current) => [...current, { id, ...meta }])
+  }
+
+  const resolveWhyNot = (id: string, meta: { ruleCardKey?: string; draftId?: string }, reasonChip?: KaviDismissReason | null) => {
+    setWhyNot((current) => current.filter((item) => item.id !== id))
+    onDismissSuggestion?.({
+      ruleCardKey: meta.ruleCardKey,
+      draftId: meta.draftId,
+      reasonChip: reasonChip ?? null,
+    })
+  }
+
   return (
-    <Panel aria-labelledby="dashboard-suggestions" title={<span id="dashboard-suggestions">Suggestions</span>}>
+    <Panel
+      aria-labelledby="dashboard-suggestions"
+      title={
+        kaviSuggestionsEnabled ? (
+          <span id="dashboard-suggestions" className="inline-flex items-center gap-2">
+            <KaviMark />
+            <span>Kavi suggests</span>
+          </span>
+        ) : (
+          <span id="dashboard-suggestions">Suggestions</span>
+        )
+      }
+    >
       <ul className="space-y-3">
-        {shown.map((suggestion) => {
+        {shownRule.map((suggestion) => {
           const key = keyOf(suggestion)
           return (
             <li key={key} className="rounded-dashboard-control border border-dashboard-outline p-3">
@@ -439,11 +501,50 @@ function SuggestionsPanel({ suggestions, timezone, online, onUse }: {
                 ) : (
                   <LinkButton href={`${NEW_LESSON_HREF}&course=${suggestion.course_id}`} variant="secondary">Schedule a lesson</LinkButton>
                 )}
-                <button type="button" onClick={() => setHidden((current) => [...current, key])} className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-semibold text-dashboard-muted hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Not now</button>
+                <button type="button" onClick={() => triggerNotNow(key, { ruleCardKey: key })} className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-semibold text-dashboard-muted hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Not now</button>
               </div>
             </li>
           )
         })}
+
+        {visibleKavi.map((card) => {
+          const cardId = `card:${card.card_key}`
+          return (
+            <li key={cardId}>
+              <KaviSuggestionCard
+                card={card}
+                online={online}
+                pending={pending === cardId}
+                onUse={async (target) => {
+                  if (!onUseKaviCard) return
+                  setPending(cardId)
+                  try {
+                    await onUseKaviCard(target)
+                    setHidden((current) => [...current, cardId])
+                  } catch {
+                    /* parent reports error */
+                  } finally {
+                    setPending(null)
+                  }
+                }}
+                onNotNow={() =>
+                  triggerNotNow(cardId, {
+                    ...(kaviDraftId ? { draftId: kaviDraftId } : { ruleCardKey: card.card_key }),
+                  })
+                }
+              />
+            </li>
+          )
+        })}
+
+        {whyNot.map((item) => (
+          <li key={`why:${item.id}`}>
+            <KaviNotNowPrompt
+              onSelectReason={(reason) => resolveWhyNot(item.id, item, reason)}
+              onSkip={() => resolveWhyNot(item.id, item, null)}
+            />
+          </li>
+        ))}
       </ul>
     </Panel>
   )
@@ -528,7 +629,7 @@ function SampleCourseBanner({ courseId, onDelete }: { courseId: string; onDelete
   )
 }
 
-export function DashboardHomeView({ overview, firstName, agencyName = '', welcomeKey = 'device', now, mineOnly, onMineOnlyChange, onWeekChange, sampleCourse = null, sampleLoading = false, onDeleteSample, online = true, onUseSuggestion }: {
+export function DashboardHomeView({ overview, firstName, agencyName = '', welcomeKey = 'device', now, mineOnly, onMineOnlyChange, onWeekChange, sampleCourse = null, sampleLoading = false, onDeleteSample, online = true, onUseSuggestion, kaviSuggestionsEnabled = false, kaviCards = [], kaviDraftId = null, onUseKaviCard, onDismissSuggestion }: {
   overview: DashboardOverview
   firstName: string
   /** For the Welcome banner (DB-02). */
@@ -548,6 +649,15 @@ export function DashboardHomeView({ overview, firstName, agencyName = '', welcom
   online?: boolean
   /** Sets the lesson's topic from a suggestion; the parent shows Undo. */
   onUseSuggestion?: (suggestion: TopicSuggestion) => Promise<void>
+  kaviSuggestionsEnabled?: boolean
+  kaviCards?: KaviSuggestionCardDraft[]
+  kaviDraftId?: string | null
+  onUseKaviCard?: (card: KaviSuggestionCardDraft) => Promise<void>
+  onDismissSuggestion?: (params: {
+    ruleCardKey?: string
+    draftId?: string
+    reasonChip?: KaviDismissReason | null
+  }) => void
 }) {
   // After Delete sample data the next banner waits for the next visit (DB-02).
   const [sampleDeleted, setSampleDeleted] = useState(false)
@@ -581,7 +691,17 @@ export function DashboardHomeView({ overview, firstName, agencyName = '', welcom
       <TodayPanel overview={overview} timezone={timezone} showTutor={showTutor} toggle={toggle} online={online} />
       {overview.needs_attention || overview.links_to_send || overview.summaries_to_write || overview.summaries_overdue ? <NeedsAttentionPanel toWrite={overview.summaries_to_write} overdue={overview.summaries_overdue} students={overview.needs_attention?.students_not_joined} tutors={overview.needs_attention?.tutors_not_joined} notStarted={overview.needs_attention?.lessons_not_started} withoutTutor={overview.needs_attention?.lessons_without_tutor} links={overview.links_to_send} timezone={timezone} now={now} /> : null}
       <WeekPanel key={overview.week.offset} overview={overview} timezone={timezone} showTutor={showTutor} onWeekChange={onWeekChange} />
-      <SuggestionsPanel suggestions={overview.suggestions ?? []} timezone={timezone} online={online} onUse={onUseSuggestion} />
+      <SuggestionsPanel
+        suggestions={overview.suggestions ?? []}
+        timezone={timezone}
+        online={online}
+        onUse={onUseSuggestion}
+        kaviSuggestionsEnabled={kaviSuggestionsEnabled}
+        kaviCards={kaviCards}
+        kaviDraftId={kaviDraftId}
+        onUseKaviCard={onUseKaviCard}
+        onDismissSuggestion={onDismissSuggestion}
+      />
     </div>
   )
 }

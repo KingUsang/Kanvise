@@ -5,12 +5,23 @@ import { useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiRequestError } from '@/lib/api-request'
 import { useActiveAccountId } from '@/lib/account-preference'
+import { updateKaviDraftStatus } from '@/lib/kavi/api'
+import { useKaviAvailability, useKaviSuggestions } from '@/lib/kavi/hooks'
+import {
+  applyKaviSuggestionCard,
+  dismissKaviSuggestion,
+  type KaviHomeworkPrefill,
+} from '@/lib/kavi/suggestion-actions'
+import { useOnline } from '@/lib/offline/use-online'
 import { toast } from '@/lib/toast'
 import { studentName } from '@/lib/student-format'
 import {
   addNote, addToCourse, changeNote, deleteNote, fetchCourseOptions, fetchNotes, fetchStudent, removeFromCourse, removeStudent,
   resendInvite, setRecordingAccess, setRecordingConsent, type StudentDetail,
 } from '@/lib/students-api'
+import { SetHomeworkDialog } from '@/components/dashboard/homework/set-homework-dialog'
+import { AskKaviCard } from './ask-kavi-card'
+import { KaviStudentSuggestionsCard } from './kavi-student-suggestions-card'
 import { AddToCourseDialog, EditStudentDialog, GoalDialog, StudentConfirmDialog, type StudentConfirmation } from './student-dialogs'
 import { StudentNotesPanel } from './student-notes-panel'
 import { StudentPageView, type StudentPageState } from './student-page-view'
@@ -22,11 +33,19 @@ export function StudentPageClient({ studentId }: { studentId: string }) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const accountId = useActiveAccountId()
+  const online = useOnline()
   const key = ['students', accountId, 'detail', studentId] as const
   const student = useQuery({ queryKey: key, queryFn: () => fetchStudent(studentId), retry: (count, error) => !(error instanceof ApiRequestError && error.status === 404) && count < 2 })
   const notes = useQuery({ queryKey: [...key, 'notes'], queryFn: () => fetchNotes(studentId), enabled: student.isSuccess })
   const canManage = student.data?.can_manage === true
   const courses = useQuery({ queryKey: ['students', accountId, 'courses'], queryFn: fetchCourseOptions, enabled: canManage })
+  const kaviAvailability = useKaviAvailability(student.isSuccess)
+  const kaviSuggestionsEnabled = Boolean(kaviAvailability.data?.features.suggestion_cards)
+  const kaviSuggestions = useKaviSuggestions({
+    scope: 'student',
+    studentId,
+    enabled: student.isSuccess && kaviSuggestionsEnabled,
+  })
 
   const [editing, setEditing] = useState<{ focusEmail: boolean } | null>(null)
   const [goalOpen, setGoalOpen] = useState(false)
@@ -35,6 +54,7 @@ export function StudentPageClient({ studentId }: { studentId: string }) {
   const [confirmation, setConfirmation] = useState<StudentConfirmation | null>(null)
   const [pending, setPending] = useState(false)
   const [resentAt, setResentAt] = useState<string | null>(null)
+  const [kaviHomeworkDraft, setKaviHomeworkDraft] = useState<KaviHomeworkPrefill | null>(null)
 
   const setStudent = (next: StudentDetail) => {
     queryClient.setQueryData(key, next)
@@ -97,11 +117,53 @@ export function StudentPageClient({ studentId }: { studentId: string }) {
     ? new Date(Date.parse(resentAt) + HOUR_MS).toISOString()
     : student.data?.invited_at ? new Date(Date.parse(student.data.invited_at) + HOUR_MS).toISOString() : null
 
+  const first = student.data?.first_name || (student.data ? studentName(student.data) : 'this student')
+  const primaryCourseId = student.data?.courses[0]?.id
+
   return (
     <>
       <StudentPageView
         state={state}
         resendBlockedUntil={blockedUntil}
+        insightsSlot={
+          student.data ? (
+            <>
+              <KaviStudentSuggestionsCard
+                kaviEnabled={kaviSuggestionsEnabled}
+                cards={kaviSuggestions.data?.cards ?? []}
+                draftId={kaviSuggestions.data?.draft_id ?? null}
+                fallbackCourseId={primaryCourseId}
+                online={online}
+                onUseCard={async (card) => {
+                  await applyKaviSuggestionCard({
+                    card,
+                    draftId: kaviSuggestions.data?.draft_id ?? null,
+                    accountId,
+                    queryClient,
+                    onOpenHomework: setKaviHomeworkDraft,
+                  })
+                }}
+                onDismissCard={dismissKaviSuggestion}
+              />
+              <AskKaviCard
+                studentId={studentId}
+                studentFirstName={first}
+                primaryCourseId={primaryCourseId}
+                online={online}
+                onUseSuggestion={async (card, draftId) => {
+                  await applyKaviSuggestionCard({
+                    card,
+                    draftId,
+                    accountId,
+                    queryClient,
+                    onOpenHomework: setKaviHomeworkDraft,
+                  })
+                }}
+                onDismissSuggestion={dismissKaviSuggestion}
+              />
+            </>
+          ) : null
+        }
         actions={{
           onEdit: (focus) => setEditing({ focusEmail: focus === 'email' }),
           onEditGoal: () => setGoalOpen(true),
@@ -147,6 +209,23 @@ export function StudentPageClient({ studentId }: { studentId: string }) {
             onPin={async (note, pinned) => { await changeNote(studentId, note.id, { pinned }); await refreshNotes() }}
             onDelete={async (note) => { await deleteNote(studentId, note.id); await refreshNotes() }}
           />
+          {kaviHomeworkDraft ? (
+            <SetHomeworkDialog
+              open
+              courseId={kaviHomeworkDraft.courseId}
+              initialTitle={kaviHomeworkDraft.title}
+              initialDescription={kaviHomeworkDraft.instructions}
+              fromKaviSuggestion
+              onClose={() => setKaviHomeworkDraft(null)}
+              onSuccess={() => {
+                if (kaviHomeworkDraft.draftId) {
+                  void updateKaviDraftStatus(kaviHomeworkDraft.draftId, 'used').catch(() => undefined)
+                }
+                setKaviHomeworkDraft(null)
+                toast.success('Homework set.')
+              }}
+            />
+          ) : null}
         </>
       ) : null}
     </>
