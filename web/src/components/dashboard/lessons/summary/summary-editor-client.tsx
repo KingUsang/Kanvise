@@ -319,6 +319,7 @@ export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { les
           lessonTitle={lesson.title}
           initialTitle={homeworkPrefill?.title}
           initialDescription={homeworkPrefill?.description}
+          fromKaviSuggestion={Boolean(homeworkPrefill)}
         />
       ) : null}
       <CloseWithoutSummaryDialog open={closing} onClose={() => setClosing(false)} onConfirm={close} />
