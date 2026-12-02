@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ModalDialog } from '@/components/ui/dialog'
 import { fieldControlClassName } from '@/components/ui/field'
@@ -43,20 +43,39 @@ type Props = {
   /** Pre-fills the linked lesson when opened from a lesson context. */
   lessonId?: string
   lessonTitle?: string
+  initialTitle?: string
+  initialDescription?: string
   /** Opens as a side sheet over the classroom when in Lesson tools (CR-03). */
   asSheet?: boolean
 }
 
-export function SetHomeworkDialog({ open, onClose, onSuccess, courseId, courseName, lessonId, lessonTitle }: Props) {
+export function SetHomeworkDialog({
+  open,
+  onClose,
+  onSuccess,
+  courseId,
+  courseName,
+  lessonId,
+  lessonTitle,
+  initialTitle,
+  initialDescription,
+}: Props) {
   const courses = useCourses()
   const [selectedCourse, setSelectedCourse] = useState(courseId ?? '')
-  const [title, setTitle] = useState('')
+  const [title, setTitle] = useState(initialTitle ?? '')
   const [deadline, setDeadline] = useState('')
-  const [description, setDescription] = useState('')
+  const [description, setDescription] = useState(initialDescription ?? '')
   const [markingMode, setMarkingMode] = useState<'mark' | 'feedback'>('mark')
   const [maxMark, setMaxMark] = useState('10')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      if (initialTitle !== undefined) setTitle(initialTitle)
+      if (initialDescription !== undefined) setDescription(initialDescription)
+    }
+  }, [open, initialTitle, initialDescription])
 
   // Default deadline: tomorrow at 6:00 PM
   function defaultDeadline() {

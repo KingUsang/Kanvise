@@ -112,11 +112,12 @@ const NOTES_DELAY_MS = 800
  * Lesson notes (LP-01): one note per lesson, saved as you type. Staff only;
  * the API never sends it to a student.
  */
-export function LessonNotes({ lessonId, initial, save = saveLessonNotes, delayMs = NOTES_DELAY_MS }: {
+export function LessonNotes({ lessonId, initial, save = saveLessonNotes, delayMs = NOTES_DELAY_MS, onBodyChange }: {
   lessonId: string
   initial: string
   save?: (id: string, body: string) => Promise<unknown>
   delayMs?: number
+  onBodyChange?: (body: string) => void
 }) {
   const online = useOnline()
   const [body, setBody] = useState(initial)
@@ -165,7 +166,12 @@ export function LessonNotes({ lessonId, initial, save = saveLessonNotes, delayMs
         maxLength={20_000}
         placeholder={NOTES_PLACEHOLDER}
         value={body}
-        onChange={(event) => { latest.current = event.target.value; setDirty(true); setBody(event.target.value) }}
+        onChange={(event) => {
+          latest.current = event.target.value
+          setDirty(true)
+          setBody(event.target.value)
+          onBodyChange?.(event.target.value)
+        }}
       />
       <SaveStatus state={shown} savedAt={savedAt} onRetry={() => { void flush() }} />
       {!online && shown === 'couldnt-save' ? <p className="text-dashboard-small text-dashboard-muted">You&apos;re offline. Keep this page open and it saves when you&apos;re back online.</p> : null}
@@ -296,7 +302,7 @@ function BeforeHomeworkCard({ homework, zone }: { homework: LessonDetail['before
  * Lesson page (LP-01, LP-02). Before this lesson and anything Kavi are not
  * here: they are left out until their steps, never disabled.
  */
-export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session, summary, banner, beforeHomework }: {
+export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session, summary, banner, beforeHomework, lessonPlanSlot }: {
   state: LessonPageState
   actions: LessonPageActions
   /** The tab named in the address, or null: then the page opens on its default tab for the status. */
@@ -320,6 +326,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
    * lesson, with Open, or "Nothing is due before this lesson." Left out until step 7 ships.
    */
   beforeHomework?: ReactNode
+  lessonPlanSlot?: ReactNode
 }) {
   const online = useOnline()
   if (state.kind === 'loading') return <LessonPageSkeleton />
@@ -425,8 +432,13 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
             </TabPanel>
           ) : null}
           <TabPanel idPrefix="lesson" id="plan" active={activeTab === 'plan'}>
-            <Card>
+            <Card className="space-y-5">
               <PlanTab lesson={lesson} plan={plan} canLink={permissions.can_reschedule} onLinkTopic={actions.onLinkTopic} />
+              {lessonPlanSlot ? (
+                <div className="border-t border-dashboard-outline pt-4">
+                  {lessonPlanSlot}
+                </div>
+              ) : null}
             </Card>
           </TabPanel>
           <TabPanel idPrefix="lesson" id="notes" active={activeTab === 'notes'}>

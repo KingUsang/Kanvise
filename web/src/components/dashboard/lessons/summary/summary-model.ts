@@ -19,6 +19,7 @@ export type Draft = {
   /** Group: write a summary per student (the toggle Same for everyone is off). */
   perStudent: boolean
   noHomework: boolean
+  kaviDraftUsed?: boolean
   topicIds: string[]
   extra: string[]
   /** "topicId:studentId" to the choice. */
@@ -41,6 +42,7 @@ export function draftFrom(data: StaffSummary): Draft {
     workOn: saved?.work_on ?? '',
     perStudent: saved?.per_student ?? false,
     noHomework: saved?.no_homework ?? false,
+    ...(saved?.kavi_draft_used ? { kaviDraftUsed: true } : {}),
     topicIds: saved ? [...data.topic_ids] : [...data.ticked_in_lesson_topic_ids],
     extra: saved ? [...saved.extra_covered] : [],
     marks: Object.fromEntries(data.marks.map((row) => [markKey(row.topic_id, row.student_id), row.mark])),
@@ -56,6 +58,7 @@ export function inputFrom(draft: Draft): SummaryInput {
     work_on: draft.workOn,
     per_student: draft.perStudent,
     no_homework: draft.noHomework,
+    ...(draft.kaviDraftUsed ? { kavi_draft_used: true } : {}),
     topic_ids: draft.topicIds,
     extra_covered: draft.extra.map((line) => line.trim()).filter(Boolean),
     marks: Object.entries(draft.marks).flatMap(([key, mark]) => {

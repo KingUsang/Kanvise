@@ -26,6 +26,7 @@ import { MarkMissedDialog, SummaryBanner, SummaryTabContent, type SummaryQuery }
 import { SummaryPrint } from './summary/summary-print'
 import { closeLessonWithoutSummary, undoCloseWithoutSummary } from '@/lib/lesson-summary-api'
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from './lesson-people-dialogs'
+import { KaviLessonPlanPanel } from './kavi-lesson-plan-panel'
 import { useLessonLinks } from './student-links'
 
 /** The lesson page at /dashboard/lessons/:id. The tab is in the URL (?tab=notes) so it can be shared. */
@@ -196,6 +197,13 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
           />
         ) : undefined}
         session={lesson && tab === 'session' ? <LessonSessionTab lessonId={lesson.id} title={lesson.title} courseName={lesson.course?.name ?? null} scheduledAt={lesson.scheduled_at} zone={lesson.timezone} /> : undefined}
+        lessonPlanSlot={lesson ? (
+          <KaviLessonPlanPanel
+            lessonId={lesson.id}
+            canEdit={lesson.permissions.can_reschedule}
+            hasLinkedTopic={Boolean(lesson.topic)}
+          />
+        ) : undefined}
         actions={{
           onReschedule: () => setRescheduling(true),
           onCancel: () => setCancelling(true),
