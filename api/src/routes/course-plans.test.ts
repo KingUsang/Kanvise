@@ -1228,4 +1228,24 @@ describe('Review changes (CRS-08)', () => {
       expect(mocks.db.rows('kavi_drafts')[0].status).toBe('used')
     })
   })
+
+  describe('DELETE /:id/plan', () => {
+    it('deletes the course plan and returns deleted: true, blocking sample/archived/empty courses', async () => {
+      withPlan()
+      const deleted = await request(`/${COURSE}/plan`, { method: 'DELETE' })
+      expect(deleted.status).toBe(200)
+      expect(deleted.body.data).toEqual({ deleted: true })
+      expect(mocks.db.rows('course_plans')).toHaveLength(0)
+
+      const missing = await request(`/${COURSE}/plan`, { method: 'DELETE' })
+      expect(missing.status).toBe(404)
+
+      mocks.db = createMemoryDb({
+        courses: [course(ARCHIVED, { status: 'archived' }), course(SAMPLE, { is_sample: true })],
+        course_plans: [{ id: PLAN, school_id: A, course_id: ARCHIVED, status: 'active', copied_from_plan_id: null, created_at: '2026-11-02T10:00:00Z' }],
+      })
+      expect((await request(`/${ARCHIVED}/plan`, { method: 'DELETE' })).status).toBe(409)
+      expect((await request(`/${SAMPLE}/plan`, { method: 'DELETE' })).status).toBe(409)
+    })
+  })
 })

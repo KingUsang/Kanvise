@@ -7,7 +7,7 @@ import type { MenuItem } from '@/components/ui/menu'
 import { useActiveAccountId } from '@/lib/account-preference'
 import { ApiRequestError } from '@/lib/api-request'
 import {
-  acceptProposals, addModule, addObjective, addTopic, copyPlanFrom, editPlanItem, fetchCoursePlan, fetchPlanSources, fetchProposals,
+  acceptProposals, addModule, addObjective, addTopic, copyPlanFrom, deleteCoursePlan, editPlanItem, fetchCoursePlan, fetchPlanSources, fetchProposals,
   movePlanItem, orderNext, PLAN_VIEW_EVERYONE, removeFromNext, removePlanItem, restorePlanItem, saveCourseLevel, setTopicStatus,
   startBlankPlan, activateDraftPlan, type CoursePlan, type ItemKind, type PlanModule, type PlanSource,
 } from '@/lib/course-plan-api'
@@ -56,6 +56,9 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
   const [removing, setRemoving] = useState(false)
   const [removalFailure, setRemovalFailure] = useState<string | null>(null)
   const [printing, setPrinting] = useState(false)
+  const [confirmingDeletePlan, setConfirmingDeletePlan] = useState(false)
+  const [deletingPlan, setDeletingPlan] = useState(false)
+  const [deletePlanFailure, setDeletePlanFailure] = useState<string | null>(null)
   const [draftingWithKavi, setDraftingWithKavi] = useState(false)
   const [regeneratingModules, setRegeneratingModules] = useState(false)
 
@@ -179,6 +182,23 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
     }
   }
 
+  async function confirmDeletePlan() {
+    if (!course || deletingPlan) return
+    setDeletingPlan(true)
+    setDeletePlanFailure(null)
+    try {
+      await deleteCoursePlan(course.id)
+      queryClient.removeQueries({ queryKey: keys.course(course.id) })
+      refresh()
+      setConfirmingDeletePlan(false)
+      toast.success('Course plan deleted.')
+    } catch (error) {
+      setDeletePlanFailure(error instanceof Error ? error.message : "We couldn't delete this course plan. Try again.")
+    } finally {
+      setDeletingPlan(false)
+    }
+  }
+
   const data = plan.data
   const canUseKaviPlan = Boolean(course && !course.is_sample && kaviAvailability.data?.features.course_plan)
   const canRegenerateModules = Boolean(
@@ -189,6 +209,13 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
       data.modules.length > 0 &&
       data.can.edit_plan &&
       data.plan?.status === 'active',
+  )
+  const canDeletePlan = Boolean(
+    course &&
+      !course.is_sample &&
+      data?.plan &&
+      data.can.edit_plan &&
+      course.status === 'active',
   )
   const levelOptions = levelOptionsForScheme(kaviAvailability.data?.settings.level_scheme)
 
@@ -203,6 +230,21 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
         : []),
       { type: 'separator' },
       { label: 'Copy plan from another course', disabled: !online, reason: online ? undefined : COPY_OFFLINE_REASON, onSelect: () => setCopying(true) },
+      ...(canDeletePlan
+        ? [
+            { type: 'separator' as const },
+            {
+              label: 'Delete course plan',
+              tone: 'danger' as const,
+              disabled: !online,
+              reason: online ? undefined : PLAN_OFFLINE_REASON,
+              onSelect: () => {
+                setDeletePlanFailure(null)
+                setConfirmingDeletePlan(true)
+              },
+            },
+          ]
+        : []),
     ] as MenuItem[]
   }
 
@@ -343,6 +385,21 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
         pending={removing}
         onConfirm={() => void confirmRemoval()}
         onCancel={() => { setRemoval(null); setRemovalFailure(null) }}
+      />
+      <AlertDialog
+        open={confirmingDeletePlan}
+        title="Delete course plan?"
+        description={
+          <>
+            This deletes the course plan, its modules and topics, and any student progress on them. Past lessons and summaries stay, and you can build a new plan afterwards.
+            {deletePlanFailure ? <span role="alert" className="mt-3 block font-semibold text-dashboard-danger">{deletePlanFailure}</span> : null}
+          </>
+        }
+        confirmLabel="Delete course plan"
+        tone="danger"
+        pending={deletingPlan}
+        onConfirm={() => void confirmDeletePlan()}
+        onCancel={() => { setConfirmingDeletePlan(false); setDeletePlanFailure(null) }}
       />
       {printing && data ? <PlanPrint title={planTitle(data.course)} courseName={data.course.name} modules={data.modules} onDone={() => setPrinting(false)} /> : null}
       <CoursePlanDraftDialog

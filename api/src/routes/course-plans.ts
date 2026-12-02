@@ -336,6 +336,29 @@ coursePlansRouter.post('/:id/plan/use', staff, async (c) => {
   }
 })
 
+// Delete the entire course plan (modules, topics cascade; lessons/summaries stay).
+coursePlansRouter.delete('/:id/plan', staff, async (c) => {
+  try {
+    const found = await reach(c)
+    if ('response' in found) return found.response
+    if (found.course.is_sample) return sampleBlocked(c)
+    const ready = await planToEdit(c, found.course)
+    if ('response' in ready) return ready.response
+    const account = accountOf(c)
+    rethrow(
+      await db
+        .from('course_plans')
+        .delete()
+        .eq('school_id', account.id)
+        .eq('course_id', found.course.id)
+        .eq('id', ready.plan.id),
+    )
+    return c.json({ data: { deleted: true } })
+  } catch (error) {
+    return failed(c, error, 'delete this course plan')
+  }
+})
+
 const kaviPlanBodySchema = z.object({
   draft_id: uuid,
   modules: z.array(z.object({

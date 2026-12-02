@@ -158,6 +158,10 @@ export async function activateDraftPlan(courseId: string): Promise<CoursePlan> {
   return (await send<{ data: CoursePlan }>(plan(courseId, '/use'), "We couldn't use this plan. Try again.", json('POST'))).data
 }
 
+export async function deleteCoursePlan(courseId: string): Promise<void> {
+  await send(plan(courseId), "We couldn't delete this course plan. Try again.", json('DELETE'))
+}
+
 export async function saveKaviCoursePlanDraft(
   courseId: string,
   input: { draft_id: string; modules: CoursePlanModuleDraft[] },
