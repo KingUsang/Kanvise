@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { KaviMark } from '@/components/onboarding/kavi-line'
 import { Card } from '@/components/ui/card'
 import { Button, LinkButton } from '@/components/ui/button'
 import { OnlineOnlyButton } from '@/components/ui/online-only-button'
@@ -17,12 +18,14 @@ export const START_OFFLINE_REASON = "You're offline. You can start a plan when y
  * another course. Draft with Kavi is not built, so it is not in the page
  * (hidden, not disabled). A Draft plan reads as 04 says, with Review draft.
  */
-export function BuildPlanCard({ draft = false, starting, onStartBlank, onCopy }: {
-  /** The course has a Draft plan (made by Kavi in a later step). */
+export function BuildPlanCard({ draft = false, starting, onStartBlank, onCopy, onDraftWithKavi, kaviInProgress = false }: {
+  /** The course has a Draft plan. */
   draft?: boolean
   starting: boolean
   onStartBlank: () => void
   onCopy: () => void
+  onDraftWithKavi?: () => void
+  kaviInProgress?: boolean
 }) {
   return (
     <Card data-slot="build-plan-card" aria-labelledby="build-plan-title">
@@ -37,7 +40,13 @@ export function BuildPlanCard({ draft = false, starting, onStartBlank, onCopy }:
           <LinkButton href="?tab=plan" scroll={false} variant="primary">Review draft</LinkButton>
         ) : (
           <>
-            <OnlineOnlyButton variant="primary" offlineReason={START_OFFLINE_REASON} pending={starting} onClick={onStartBlank}>Start blank</OnlineOnlyButton>
+            {onDraftWithKavi ? (
+              <Button type="button" variant="primary" onClick={onDraftWithKavi} disabled={starting} className="gap-2">
+                <KaviMark />
+                {kaviInProgress ? 'Kavi is drafting…' : 'Draft with Kavi'}
+              </Button>
+            ) : null}
+            <OnlineOnlyButton variant={onDraftWithKavi ? 'outline' : 'primary'} offlineReason={START_OFFLINE_REASON} pending={starting} onClick={onStartBlank}>Start blank</OnlineOnlyButton>
             <Button variant="outline" onClick={onCopy} disabled={starting}>Copy plan from another course</Button>
           </>
         )}

@@ -37,6 +37,9 @@ import {
   sampleStatusRows,
 } from '../lib/sample-course'
 import { lastChange, NEXT_LIMIT, orderProposals, TOPIC_STATUSES, type StatusRow } from '../lib/topic-status'
+import { regenerateUntouchedModulesDraftSchema } from '../kavi/contracts'
+import { applyConfirmedModuleReplacements, SupabaseCoursePlanDataSource } from '../kavi/features/course-plan'
+import { KaviConflictError } from '../kavi/service'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
 /*
@@ -333,6 +336,206 @@ coursePlansRouter.post('/:id/plan/use', staff, async (c) => {
   }
 })
 
+// Delete the entire course plan (modules, topics cascade; lessons/summaries stay).
+coursePlansRouter.delete('/:id/plan', staff, async (c) => {
+  try {
+    const found = await reach(c)
+    if ('response' in found) return found.response
+    if (found.course.is_sample) return sampleBlocked(c)
+    const ready = await planToEdit(c, found.course)
+    if ('response' in ready) return ready.response
+    const account = accountOf(c)
+    rethrow(
+      await db
+        .from('course_plans')
+        .delete()
+        .eq('school_id', account.id)
+        .eq('course_id', found.course.id)
+        .eq('id', ready.plan.id),
+    )
+    return c.json({ data: { deleted: true } })
+  } catch (error) {
+    return failed(c, error, 'delete this course plan')
+  }
+})
+
+const kaviPlanBodySchema = z.object({
+  draft_id: uuid,
+  modules: z.array(z.object({
+    title: z.string().trim().min(1).max(120),
+    description: optionalText(300),
+    why_this_order: optionalText(500),
+    topics: z.array(z.object({
+      title: z.string().trim().min(1).max(160),
+      objectives: z.array(z.string().trim().min(1).max(300)).max(PLAN_LIMITS.objectives).default([]),
+    }).strict()).max(PLAN_LIMITS.topics).default([]),
+  }).strict()).min(1).max(PLAN_LIMITS.modules),
+}).strict()
+
+coursePlansRouter.post('/:id/plan/from-kavi', staff, async (c) => {
+  const parsed = kaviPlanBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return firstIssue(c, parsed.error, { modules: 'Add at least one module.' })
+  try {
+    const found = await reach(c)
+    if ('response' in found) return found.response
+    const { course } = found
+    const account = accountOf(c)
+    if (course.status === 'archived') return archivedBlocked(c)
+    if (await loadPlan(account.id, course.id)) {
+      return c.json({ error: 'This course already has a plan.', code: 'PLAN_EXISTS' }, 409)
+    }
+    const { error } = await db.rpc('create_course_plan', {
+      p_school_id: account.id,
+      p_course_id: course.id,
+      p_created_by: (c.get('user') as TenantUser).id,
+      p_status: 'draft',
+      p_modules: parsed.data.modules.map((m) => ({
+        title: m.title,
+        description: m.description,
+        topics: m.topics,
+      })),
+      p_copied_from: null,
+    })
+    if (error) {
+      if (dbCode(error) === 'PLAN_EXISTS') return c.json({ error: 'This course already has a plan.', code: 'PLAN_EXISTS' }, 409)
+      if (dbCode(error) === 'LIMIT_REACHED') return c.json({ error: 'This plan has too many items.', code: 'PLAN_LIMIT' }, 409)
+      throw error
+    }
+    const createdPlan = await loadPlan(account.id, course.id)
+    if (createdPlan) {
+      const now = new Date().toISOString()
+      for (const [index, mod] of parsed.data.modules.entries()) {
+        if (!mod.why_this_order) continue
+        await db.from('plan_modules')
+          .update({ why_this_order: mod.why_this_order, is_edited: false, updated_at: now })
+          .eq('school_id', account.id)
+          .eq('plan_id', createdPlan.id)
+          .eq('position', index + 1)
+      }
+    }
+    await db.from('kavi_drafts')
+      .update({ status: 'used' })
+      .eq('school_id', account.id)
+      .eq('id', parsed.data.draft_id)
+      .eq('related_id', course.id)
+    const result = await planPayload(c, course)
+    if ('problem' in result) return result.problem
+    return c.json({ data: result.data }, 201)
+  } catch (error) {
+    return failed(c, error, 'save this draft plan')
+  }
+})
+
+const applyReplacementsBodySchema = z.object({
+  draft_id: uuid,
+  decisions: z.array(z.object({
+    source_module_id: uuid,
+    decision: z.enum(['replace', 'keep']),
+  }).strict()).min(1).max(PLAN_LIMITS.modules),
+}).strict()
+
+coursePlansRouter.post('/:id/plan/apply-kavi-replacements', staff, async (c) => {
+  const parsed = applyReplacementsBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return invalid(c, 'decisions', 'Choose Replace or Keep explicitly for every module.')
+  try {
+    const found = await reach(c)
+    if ('response' in found) return found.response
+    const ready = await planToEdit(c, found.course)
+    if ('response' in ready) return ready.response
+    const account = accountOf(c)
+
+    const { data: draftRow, error: draftErr } = await db.from('kavi_drafts')
+      .select('id, output')
+      .eq('school_id', account.id)
+      .eq('id', parsed.data.draft_id)
+      .eq('feature', 'regenerate_untouched_modules')
+      .eq('related_id', found.course.id)
+      .maybeSingle()
+    if (draftErr) throw draftErr
+    if (!draftRow) return notFound(c, 'Kavi draft')
+
+    const parsedDraft = regenerateUntouchedModulesDraftSchema.safeParse(draftRow.output)
+    if (!parsedDraft.success) return notFound(c, 'Kavi draft')
+
+    const kaviSource = new SupabaseCoursePlanDataSource(db)
+    const currentModules = await kaviSource.getCoursePlanModules(account.id, found.course.id)
+    let applied
+    try {
+      applied = applyConfirmedModuleReplacements({
+        currentModules,
+        draft: parsedDraft.data,
+        confirm: parsed.data,
+      })
+    } catch (err) {
+      if (err instanceof KaviConflictError) {
+        return c.json({ error: err.message, code: err.code }, 409)
+      }
+      throw err
+    }
+
+    const currentById = new Map(currentModules.map((m) => [m.id, m]))
+    const replacements = applied.modules
+      .filter((item): item is Extract<typeof item, { kind: 'replaced_by_kavi' }> => item.kind === 'replaced_by_kavi')
+      .sort((a, b) => (currentById.get(a.sourceModuleId)?.position ?? 0) - (currentById.get(b.sourceModuleId)?.position ?? 0))
+
+    const now = new Date().toISOString()
+    for (const item of replacements) {
+      const liveMod = currentById.get(item.sourceModuleId)
+      if (!liveMod) continue
+      const { error: rmError } = await db.rpc('plan_remove_item', {
+        p_school_id: account.id,
+        p_kind: 'module',
+        p_item_id: item.sourceModuleId,
+        p_force: true,
+      })
+      if (rmError) throw rmError
+
+      const { data: insertedIds, error: insError } = await db.rpc('plan_insert_nodes', {
+        p_school_id: account.id,
+        p_kind: 'module',
+        p_parent_id: ready.plan.id,
+        p_position: liveMod.position,
+        p_nodes: [{
+          title: item.replacement.title.slice(0, 120),
+          description: item.replacement.description?.slice(0, 300) ?? null,
+          topics: item.replacement.topics.map((t) => ({
+            title: t.title.slice(0, 160),
+            objectives: t.objectives.map((o) => o.slice(0, 300)),
+          })),
+        }],
+      })
+      if (insError) throw insError
+
+      const insertedId = Array.isArray(insertedIds) ? insertedIds[0] : null
+      if (typeof insertedId === 'string') {
+        await db.from('plan_modules')
+          .update({
+            why_this_order: item.replacement.why_this_order?.slice(0, 500) ?? null,
+            is_edited: false,
+            updated_at: now,
+          })
+          .eq('school_id', account.id)
+          .eq('id', insertedId)
+      }
+    }
+
+    await db.from('kavi_drafts')
+      .update({ status: applied.draftStatus })
+      .eq('school_id', account.id)
+      .eq('id', parsed.data.draft_id)
+
+    const result = await planPayload(c, found.course)
+    if ('problem' in result) return result.problem
+    return c.json({
+      data: result.data,
+      replaced_count: applied.replacedCount,
+      kept_count: applied.keptProposalCount,
+    })
+  } catch (error) {
+    return failed(c, error, 'apply Kavi module replacements')
+  }
+})
+
 // ---------------------------------------------------------------------------
 // Editing modules, topics and objectives
 // ---------------------------------------------------------------------------
@@ -346,7 +549,7 @@ type KindConfig = {
 }
 
 const KINDS: Record<'modules' | 'topics' | 'objectives', KindConfig> = {
-  modules: { kind: 'module', table: 'plan_modules', columns: 'id, plan_id, title, description, position', label: 'module', limit: PLAN_LIMITS.modules },
+  modules: { kind: 'module', table: 'plan_modules', columns: 'id, plan_id, title, description, why_this_order, is_edited, position', label: 'module', limit: PLAN_LIMITS.modules },
   topics: { kind: 'topic', table: 'plan_topics', columns: 'id, module_id, title, position', label: 'topic', limit: PLAN_LIMITS.topics },
   objectives: { kind: 'objective', table: 'plan_objectives', columns: 'id, topic_id, text, position', label: 'objective', limit: PLAN_LIMITS.objectives },
 }
@@ -359,7 +562,7 @@ const createBodies = {
   objectives: z.object({ text: z.string().trim().min(1).max(300), position: position.optional() }).strict(),
 }
 const patchBodies = {
-  modules: z.object({ title: z.string().trim().min(1).max(120), description: optionalText(300) }).partial().strict().refine((value) => Object.keys(value).length > 0),
+  modules: z.object({ title: z.string().trim().min(1).max(120), description: optionalText(300), why_this_order: optionalText(500) }).partial().strict().refine((value) => Object.keys(value).length > 0),
   topics: z.object({ title: z.string().trim().min(1).max(160) }).strict(),
   objectives: z.object({ text: z.string().trim().min(1).max(300) }).strict(),
 }
@@ -367,6 +570,7 @@ const fieldMessages: Record<string, string> = {
   title: 'Give it a name of up to 120 characters.',
   text: 'Write up to 300 characters.',
   description: 'Keep the line to 300 characters.',
+  why_this_order: 'Keep the ordering note to 500 characters.',
   position: 'Choose a place in the list.',
 }
 
@@ -468,7 +672,11 @@ for (const [segment, config] of Object.entries(KINDS) as Array<[keyof typeof KIN
       const account = accountOf(c)
       const item = await loadItem(account.id, ready.plan, config.kind, c.req.param('itemId') as string)
       if (!item) return notFound(c, config.label[0].toUpperCase() + config.label.slice(1))
-      rethrow(await db.from(config.table).update({ ...(parsed.data as Record<string, unknown>), updated_at: new Date().toISOString() })
+      rethrow(await db.from(config.table).update({
+        ...(parsed.data as Record<string, unknown>),
+        ...(config.kind === 'module' ? { is_edited: true } : {}),
+        updated_at: new Date().toISOString(),
+      })
         .eq('school_id', account.id).eq('id', item.row.id))
       const fresh = rethrow(await db.from(config.table).select(config.columns).eq('school_id', account.id).eq('id', item.row.id).maybeSingle()) as Row | null
       return c.json({ data: { kind: config.kind, ...fresh } })

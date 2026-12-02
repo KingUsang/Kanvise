@@ -10,6 +10,7 @@ import type { AccountContext, TenantVariables, TenantUser } from '../types'
 import { tutorCanManageCourse } from '../lib/course-management-access'
 import { listCourseLearnerIds, loadStudentCourseIds, studentHasCourseAccess } from '../lib/student-course-access'
 import { mapSafeRpcError } from '../lib/safe-rpc-error'
+import { enqueueKaviSuggestionRefreshSafe } from '../kavi/jobs/maintenance'
 
 /*
  * Homework routes (10 HW-01 to HW-05, 20 DM-12). The DB functions hand_in_homework and mark_homework do the
@@ -596,6 +597,16 @@ homeworkRouter.post('/:id/mark/:studentId', async (c) => {
       NOT_HANDED_IN: 409,
     })
     return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
+  }
+
+  if (!data.redo) {
+    await enqueueKaviSuggestionRefreshSafe({
+      schoolId: user.school_id,
+      courseId: hw.course_id,
+      tutorId: user.id,
+      trigger: 'homework_marked',
+      sourceEntityId: id,
+    })
   }
 
   return c.json({ data: result })

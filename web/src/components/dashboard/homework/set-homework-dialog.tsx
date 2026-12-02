@@ -1,10 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ModalDialog } from '@/components/ui/dialog'
 import { fieldControlClassName } from '@/components/ui/field'
+import { KaviDraftFooter } from '@/components/kavi/kavi-draft-footer'
+import { KaviStreamBanner } from '@/components/kavi/kavi-stream-banner'
+import { KaviMark } from '@/components/onboarding/kavi-line'
 import { setHomework, type SetHomeworkBody } from '@/lib/homework-api'
+import { updateKaviDraftStatus } from '@/lib/kavi/api'
+import { useKaviAvailability, useKaviStream } from '@/lib/kavi/hooks'
+import type { HomeworkSuggestionDraft } from '@/lib/kavi/types'
 import { useQuery } from '@tanstack/react-query'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
 import { getApiUrl } from '@/config/api'
@@ -43,20 +50,53 @@ type Props = {
   /** Pre-fills the linked lesson when opened from a lesson context. */
   lessonId?: string
   lessonTitle?: string
+  initialTitle?: string
+  initialDescription?: string
+  fromKaviSuggestion?: boolean
   /** Opens as a side sheet over the classroom when in Lesson tools (CR-03). */
   asSheet?: boolean
 }
 
-export function SetHomeworkDialog({ open, onClose, onSuccess, courseId, courseName, lessonId, lessonTitle }: Props) {
+export function SetHomeworkDialog({
+  open,
+  onClose,
+  onSuccess,
+  courseId,
+  courseName,
+  lessonId,
+  lessonTitle,
+  initialTitle,
+  initialDescription,
+  fromKaviSuggestion = false,
+}: Props) {
   const courses = useCourses()
+  const kaviAvailability = useKaviAvailability(open && Boolean(lessonId))
+  const canSuggestHomework = Boolean(lessonId && kaviAvailability.data?.features.homework_suggestion)
+  const kaviStream = useKaviStream<HomeworkSuggestionDraft>('homework_suggestion')
+
   const [selectedCourse, setSelectedCourse] = useState(courseId ?? '')
-  const [title, setTitle] = useState('')
+  const [title, setTitle] = useState(initialTitle ?? '')
   const [deadline, setDeadline] = useState('')
-  const [description, setDescription] = useState('')
+  const [description, setDescription] = useState(initialDescription ?? '')
   const [markingMode, setMarkingMode] = useState<'mark' | 'feedback'>('mark')
   const [maxMark, setMaxMark] = useState('10')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showKaviOrigin, setShowKaviOrigin] = useState(fromKaviSuggestion)
+  const [kaviDraftId, setKaviDraftId] = useState<string | null>(null)
+  const [editedAfterKavi, setEditedAfterKavi] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      if (initialTitle !== undefined) setTitle(initialTitle)
+      if (initialDescription !== undefined) setDescription(initialDescription)
+      setShowKaviOrigin(fromKaviSuggestion)
+      setKaviDraftId(null)
+      setEditedAfterKavi(false)
+      kaviStream.reset()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialTitle, initialDescription, fromKaviSuggestion])
 
   // Default deadline: tomorrow at 6:00 PM
   function defaultDeadline() {
@@ -88,6 +128,9 @@ export function SetHomeworkDialog({ open, onClose, onSuccess, courseId, courseNa
     setBusy(true)
     try {
       const result = await setHomework(data)
+      if (kaviDraftId) {
+        void updateKaviDraftStatus(kaviDraftId, editedAfterKavi ? 'partly_used' : 'used').catch(() => undefined)
+      }
       onSuccess(result.id)
     } catch (err) {
       const msg = (err as Error).message
@@ -120,6 +163,67 @@ export function SetHomeworkDialog({ open, onClose, onSuccess, courseId, courseNa
       }
     >
       <form id="set-homework-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        {showKaviOrigin ? (
+          <div>
+            <Badge tone="info">From Kavi&apos;s suggestion</Badge>
+          </div>
+        ) : null}
+
+        {canSuggestHomework && !showKaviOrigin ? (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={kaviStream.phase === 'preparing' || kaviStream.phase === 'retrying'}
+                onClick={() => {
+                  if (!lessonId) return
+                  void kaviStream.start(
+                    { lesson_id: lessonId },
+                    {
+                      onDone: (draft, draftId) => {
+                        setTitle(draft.title)
+                        setDescription(draft.instructions)
+                        setKaviDraftId(draftId)
+                        setEditedAfterKavi(false)
+                        setShowKaviOrigin(true)
+                      },
+                    },
+                  )
+                }}
+                className="gap-2"
+              >
+                <KaviMark />
+                Draft with Kavi
+              </Button>
+            </div>
+            <KaviStreamBanner
+              phase={kaviStream.phase}
+              preparingLabel="Kavi is suggesting homework…"
+              errorMessage={kaviStream.errorMessage}
+              retryable={kaviStream.retryable}
+              onStop={() => void kaviStream.stop()}
+              onRetry={() => {
+                if (!lessonId) return
+                void kaviStream.start({ lesson_id: lessonId })
+              }}
+            />
+          </div>
+        ) : null}
+
+        {kaviDraftId ? (
+          <KaviDraftFooter
+            draftId={kaviDraftId}
+            feature="homework_suggestion"
+            compact
+            onDiscard={() => {
+              setKaviDraftId(null)
+              setShowKaviOrigin(false)
+              kaviStream.reset()
+            }}
+          />
+        ) : null}
+
         {!courseId ? (
           <div className="space-y-1">
             <label htmlFor="hw-course" className="block text-dashboard-small font-semibold text-dashboard-foreground">Course</label>
@@ -144,7 +248,11 @@ export function SetHomeworkDialog({ open, onClose, onSuccess, courseId, courseNa
             className={fieldControlClassName}
             placeholder="e.g. Simultaneous equations worksheet"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              setTitle(e.target.value)
+              setShowKaviOrigin(false)
+              if (kaviDraftId) setEditedAfterKavi(true)
+            }}
             maxLength={120}
             required
           />
@@ -172,7 +280,11 @@ export function SetHomeworkDialog({ open, onClose, onSuccess, courseId, courseNa
             maxLength={10_000}
             placeholder="What to do, and what to hand in"
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              setDescription(e.target.value)
+              setShowKaviOrigin(false)
+              if (kaviDraftId) setEditedAfterKavi(true)
+            }}
           />
         </div>
 

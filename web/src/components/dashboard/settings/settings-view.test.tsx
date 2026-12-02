@@ -17,7 +17,7 @@ describe('Settings layout (12)', () => {
     expect(screen.getByText('Set up Kanvise the way you teach.')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
     expect(['PERSONAL', 'LESSONS', 'ACCOUNT'].every((label) => within(nav).getByText(label))).toBe(true)
-    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'How you teach', 'Lessons and classroom', 'General', 'Data and privacy'])
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'How you teach', 'Lessons and classroom', 'Kavi', 'General', 'Data and privacy'])
     expect(screen.getByRole('searchbox', { name: 'Find a setting' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Jump to/ })).toBeNull()
     expect(screen.queryByText(/Jump to/)).toBeNull()

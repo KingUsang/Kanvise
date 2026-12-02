@@ -57,11 +57,12 @@ const linkButton = 'inline-flex min-h-11 min-w-11 items-center text-sm font-semi
  * quizzes, Summaries and Attendance tabs are left out until their pages
  * exist. They are hidden, not disabled.
  */
-export function StudentPageView({ state, actions, resendBlockedUntil }: {
+export function StudentPageView({ state, actions, resendBlockedUntil, insightsSlot }: {
   state: StudentPageState
   actions: StudentPageActions
   /** The next time Resend invite works, when an invitation went out less than an hour ago. */
   resendBlockedUntil?: string | null
+  insightsSlot?: ReactNode
 }) {
   const [tab, setTab] = useState('summary')
   if (state.kind === 'loading') {
@@ -222,6 +223,8 @@ export function StudentPageView({ state, actions, resendBlockedUntil }: {
                 </div>
               </div>
             </Card>
+
+            {insightsSlot}
 
             <Card>
               <SectionTitle action={<button type="button" className={linkButton} onClick={actions.onOpenNotes}>All notes</button>}>Student notes</SectionTitle>

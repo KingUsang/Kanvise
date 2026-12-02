@@ -520,7 +520,7 @@ export class SupabaseAssessmentsDataSource implements AssessmentsDataSource {
         .maybeSingle(),
       this.db
         .from('starting_check_attempts')
-        .select('id, school_id, check_id, status')
+        .select('id, school_id, check_id, started_at, finished_at, revoked_at')
         .eq('school_id', schoolId)
         .eq('check_id', startingCheckId)
         .eq('id', attemptId)
@@ -538,28 +538,86 @@ export class SupabaseAssessmentsDataSource implements AssessmentsDataSource {
     if (!course) return null
 
     const { data: answerRows } = await this.db
-      .from('starting_check_topic_results')
-      .select('topic_id, topic_title, module_position, topic_position, result')
+      .from('starting_check_results')
+      .select('topic_id, result')
       .eq('school_id', schoolId)
       .eq('attempt_id', attemptId)
-      .order('module_position', { ascending: true })
-      .order('topic_position', { ascending: true })
 
-    const outcomes: StartingCheckTopicOutcome[] = (Array.isArray(answerRows) ? answerRows : []).map(
-      (r: any, idx: number) => ({
-        topicId: String(r.topic_id),
-        topicTitle: String(r.topic_title ?? ''),
-        modulePosition: typeof r.module_position === 'number' ? r.module_position : 0,
-        topicPosition: typeof r.topic_position === 'number' ? r.topic_position : idx,
-        result:
-          r.result === 'knew' ||
-          r.result === 'didnt_know' ||
-          r.result === 'not_sure_yet' ||
-          r.result === 'skipped'
-            ? r.result
-            : 'not_sure_yet',
-      }),
-    )
+    const resultRows: any[] = Array.isArray(answerRows) ? answerRows : []
+    const topicIds = resultRows
+      .map((r) => (typeof r?.topic_id === 'string' ? r.topic_id : null))
+      .filter((v): v is string => Boolean(v))
+
+    const topicMetaMap = new Map<
+      string,
+      { title: string; modulePosition: number; topicPosition: number }
+    >()
+    if (topicIds.length > 0) {
+      const { data: topicRowsRaw } = await this.db
+        .from('plan_topics')
+        .select('id, module_id, title, position')
+        .eq('school_id', schoolId)
+        .in('id', topicIds)
+      const topicRows: any[] = Array.isArray(topicRowsRaw) ? topicRowsRaw : []
+      const moduleIds = Array.from(
+        new Set(
+          topicRows
+            .map((t) => (typeof t?.module_id === 'string' ? t.module_id : null))
+            .filter((v): v is string => Boolean(v)),
+        ),
+      )
+      const modulePosMap = new Map<string, number>()
+      if (moduleIds.length > 0) {
+        const { data: modRowsRaw } = await this.db
+          .from('plan_modules')
+          .select('id, position')
+          .eq('school_id', schoolId)
+          .in('id', moduleIds)
+        for (const m of Array.isArray(modRowsRaw) ? modRowsRaw : []) {
+          modulePosMap.set(String(m.id), typeof m.position === 'number' ? m.position : 0)
+        }
+      }
+      for (const t of topicRows) {
+        topicMetaMap.set(String(t.id), {
+          title: String(t.title ?? ''),
+          modulePosition: modulePosMap.get(String(t.module_id)) ?? 0,
+          topicPosition: typeof t.position === 'number' ? t.position : 0,
+        })
+      }
+    }
+
+    const mapResult = (raw: unknown): StartingCheckTopicOutcome['result'] => {
+      if (raw === 'knows_it' || raw === 'knew') return 'knew'
+      if (raw === 'needs_work' || raw === 'didnt_know') return 'didnt_know'
+      if (raw === 'skipped') return 'skipped'
+      return 'not_sure_yet'
+    }
+
+    const outcomes: StartingCheckTopicOutcome[] = resultRows
+      .map((r: any, idx: number) => {
+        const topicId = String(r.topic_id)
+        const meta = topicMetaMap.get(topicId)
+        return {
+          topicId,
+          topicTitle: meta?.title ?? '',
+          modulePosition: meta?.modulePosition ?? 0,
+          topicPosition: meta?.topicPosition ?? idx,
+          result: mapResult(r.result),
+        }
+      })
+      .sort((a, b) =>
+        a.modulePosition !== b.modulePosition
+          ? a.modulePosition - b.modulePosition
+          : a.topicPosition - b.topicPosition,
+      )
+
+    const derivedStatus: StartingCheckAttemptSnapshot['status'] = attempt.revoked_at
+      ? 'cancelled'
+      : attempt.finished_at
+        ? 'finished'
+        : attempt.started_at
+          ? 'started'
+          : 'sent'
 
     const courseName = String(course.name ?? '')
     return {
@@ -570,12 +628,7 @@ export class SupabaseAssessmentsDataSource implements AssessmentsDataSource {
       courseSubject:
         typeof course.subject === 'string' && course.subject.trim() ? course.subject : courseName,
       courseLevel: typeof course.level === 'string' ? course.level : null,
-      status:
-        attempt.status === 'finished' ||
-        attempt.status === 'started' ||
-        attempt.status === 'cancelled'
-          ? attempt.status
-          : 'sent',
+      status: derivedStatus,
       outcomes,
     }
   }

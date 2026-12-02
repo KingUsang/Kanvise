@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -46,7 +46,7 @@ export type PlanTabActions = PlanRowActions & {
  * no plan, otherwise the header, the Viewing selector, the Next strip and the
  * modules. All data and saving are in the container; this only draws.
  */
-export function PlanTabView({ state, viewing, announcement, offlineReason, starting, exportItems, actions }: {
+export function PlanTabView({ state, viewing, announcement, offlineReason, starting, exportItems, actions, onDraftWithKavi, kaviInProgress, levelOptions, kaviFeedback }: {
   state: PlanTabState
   /** `everyone` or a student id. */
   viewing: string
@@ -56,6 +56,10 @@ export function PlanTabView({ state, viewing, announcement, offlineReason, start
   starting: boolean
   exportItems: MenuItem[]
   actions: PlanTabActions
+  onDraftWithKavi?: () => void
+  kaviInProgress?: boolean
+  levelOptions?: string[]
+  kaviFeedback?: ReactNode
 }) {
   const [expanded, setExpanded] = useState<Set<string> | null>(null)
   const [addingModule, setAddingModule] = useState(false)
@@ -68,7 +72,7 @@ export function PlanTabView({ state, viewing, announcement, offlineReason, start
   const status = plan.plan?.status ?? 'none'
   if (!plan.plan || status === 'none') {
     if (!plan.can.edit_plan || plan.course.status === 'archived') return <Card><p className="text-dashboard-muted">This course has no plan yet.</p></Card>
-    return <BuildPlanCard starting={starting} onStartBlank={actions.onStartBlank} onCopy={actions.onCopy} />
+    return <BuildPlanCard starting={starting} onStartBlank={actions.onStartBlank} onCopy={actions.onCopy} onDraftWithKavi={onDraftWithKavi} kaviInProgress={kaviInProgress} />
   }
 
   const readOnly = status !== 'active' || plan.course.status === 'archived'
@@ -112,6 +116,8 @@ export function PlanTabView({ state, viewing, announcement, offlineReason, start
         plan={plan}
         canEdit={canEdit}
         offlineReason={offlineReason}
+        levelOptions={levelOptions}
+        kaviFeedback={kaviFeedback}
         onSaveLevel={actions.onSaveLevel}
         onAddModule={() => setAddingModule(true)}
         exportItems={exportItems}

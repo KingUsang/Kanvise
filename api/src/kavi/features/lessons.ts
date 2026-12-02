@@ -370,7 +370,7 @@ export class SupabaseLessonsDataSource implements LessonsDataSource {
           .maybeSingle(),
         this.db
           .from('lesson_summaries')
-          .select('covered_topics, what_to_work_on')
+          .select('lesson_id, work_on, extra_covered')
           .eq('school_id', schoolId)
           .eq('course_id', courseId)
           .eq('status', 'complete')
@@ -418,12 +418,38 @@ export class SupabaseLessonsDataSource implements LessonsDataSource {
         }
       }
 
-      if (prevSummary && typeof prevSummary.what_to_work_on === 'string') {
+      if (prevSummary && typeof prevSummary.work_on === 'string') {
+        const coveredTitles: string[] = []
+        if (typeof prevSummary.lesson_id === 'string') {
+          const { data: sumTopics } = await this.db
+            .from('lesson_summary_topics')
+            .select('topic_id')
+            .eq('school_id', schoolId)
+            .eq('lesson_id', prevSummary.lesson_id)
+          const sumTopicIds = (Array.isArray(sumTopics) ? sumTopics : [])
+            .map((r: any) => r?.topic_id)
+            .filter((v): v is string => typeof v === 'string')
+          if (sumTopicIds.length > 0) {
+            const { data: pTopics } = await this.db
+              .from('plan_topics')
+              .select('id, title')
+              .eq('school_id', schoolId)
+              .in('id', sumTopicIds)
+            for (const pt of Array.isArray(pTopics) ? pTopics : []) {
+              if (typeof pt?.title === 'string' && pt.title.trim()) {
+                coveredTitles.push(pt.title.trim())
+              }
+            }
+          }
+        }
+        if (Array.isArray(prevSummary.extra_covered)) {
+          for (const item of prevSummary.extra_covered) {
+            if (typeof item === 'string' && item.trim()) coveredTitles.push(item.trim())
+          }
+        }
         lastCompletedSummary = {
-          whatWeCovered: Array.isArray(prevSummary.covered_topics)
-            ? prevSummary.covered_topics.filter((v: unknown): v is string => typeof v === 'string')
-            : [],
-          whatToWorkOn: prevSummary.what_to_work_on,
+          whatWeCovered: coveredTitles,
+          whatToWorkOn: prevSummary.work_on,
         }
       }
     }
@@ -481,7 +507,60 @@ export class SupabaseLessonsDataSource implements LessonsDataSource {
       recDraft?.status !== 'failed'
 
     let courseTopics: Array<{ id: string; title: string; objectives: string[] }> = []
+    let tickedObjectivesInLesson: string[] = []
+    let studentFirstNames: string[] = []
     let lastWhatToWorkOn: string | null = null
+
+    let studentIds: string[] = []
+    if (lesson.students_managed) {
+      const { data: lsRows } = await this.db
+        .from('lesson_students')
+        .select('student_id')
+        .eq('school_id', schoolId)
+        .eq('lesson_id', lessonId)
+        .is('removed_at', null)
+      studentIds = (Array.isArray(lsRows) ? lsRows : [])
+        .map((r: any) => r?.student_id)
+        .filter((v): v is string => typeof v === 'string')
+    } else if (courseId) {
+      const { data: enrolRows } = await this.db
+        .from('enrolments')
+        .select('student_id')
+        .eq('school_id', schoolId)
+        .eq('course_id', courseId)
+      studentIds = (Array.isArray(enrolRows) ? enrolRows : [])
+        .map((r: any) => r?.student_id)
+        .filter((v): v is string => typeof v === 'string')
+    }
+    const uniqueStudentIds = Array.from(new Set(studentIds))
+    if (uniqueStudentIds.length > 0) {
+      const { data: profiles } = await this.db
+        .from('user_profiles')
+        .select('id, first_name')
+        .in('id', uniqueStudentIds)
+      studentFirstNames = (Array.isArray(profiles) ? profiles : [])
+        .map((p: any) => (typeof p?.first_name === 'string' ? p.first_name.trim() : ''))
+        .filter((n) => n.length > 0)
+    }
+
+    const { data: tickRows } = await this.db
+      .from('lesson_objective_ticks')
+      .select('objective_id')
+      .eq('school_id', schoolId)
+      .eq('lesson_id', lessonId)
+    const tickedObjIds = (Array.isArray(tickRows) ? tickRows : [])
+      .map((r: any) => r?.objective_id)
+      .filter((v): v is string => typeof v === 'string')
+    if (tickedObjIds.length > 0) {
+      const { data: tickedObjRows } = await this.db
+        .from('plan_objectives')
+        .select('text')
+        .eq('school_id', schoolId)
+        .in('id', tickedObjIds)
+      tickedObjectivesInLesson = (Array.isArray(tickedObjRows) ? tickedObjRows : [])
+        .map((o: any) => (typeof o?.text === 'string' ? o.text.trim() : ''))
+        .filter((t) => t.length > 0)
+    }
 
     if (courseId) {
       const [{ data: plan }, { data: prevSummary }] = await Promise.all([
@@ -494,7 +573,7 @@ export class SupabaseLessonsDataSource implements LessonsDataSource {
           .maybeSingle(),
         this.db
           .from('lesson_summaries')
-          .select('what_to_work_on')
+          .select('work_on')
           .eq('school_id', schoolId)
           .eq('course_id', courseId)
           .eq('status', 'complete')
@@ -517,16 +596,32 @@ export class SupabaseLessonsDataSource implements LessonsDataSource {
             .eq('school_id', schoolId)
             .in('module_id', modIds)
           const tRows: any[] = Array.isArray(topicsRaw) ? topicsRaw : []
+          const topicIds = tRows.map((t) => t.id)
+          const objsByTopic = new Map<string, string[]>()
+          if (topicIds.length > 0) {
+            const { data: objRows } = await this.db
+              .from('plan_objectives')
+              .select('topic_id, text, position')
+              .eq('school_id', schoolId)
+              .in('topic_id', topicIds)
+              .order('position', { ascending: true })
+            for (const o of Array.isArray(objRows) ? objRows : []) {
+              if (typeof o?.topic_id !== 'string' || typeof o?.text !== 'string') continue
+              const list = objsByTopic.get(o.topic_id) ?? []
+              list.push(o.text)
+              objsByTopic.set(o.topic_id, list)
+            }
+          }
           courseTopics = tRows.map((t) => ({
             id: String(t.id),
             title: String(t.title ?? ''),
-            objectives: [],
+            objectives: objsByTopic.get(String(t.id)) ?? [],
           }))
         }
       }
 
-      if (typeof prevSummary?.what_to_work_on === 'string') {
-        lastWhatToWorkOn = prevSummary.what_to_work_on
+      if (typeof prevSummary?.work_on === 'string') {
+        lastWhatToWorkOn = prevSummary.work_on
       }
     }
 
@@ -537,9 +632,9 @@ export class SupabaseLessonsDataSource implements LessonsDataSource {
       tutorId: typeof lesson.tutor_id === 'string' ? lesson.tutor_id : null,
       lessonTopic: String(lesson.title ?? lesson.topic ?? ''),
       hasUsableRecordingSummaryRoute,
-      studentFirstNames: [],
+      studentFirstNames,
       courseTopics,
-      tickedObjectivesInLesson: [],
+      tickedObjectivesInLesson,
       quickCheckTotals: [],
       lastWhatToWorkOn,
     }
@@ -548,12 +643,12 @@ export class SupabaseLessonsDataSource implements LessonsDataSource {
   async readSingleLessonNotesWithGrant(grant: LessonNotesAccessGrant): Promise<string | null> {
     const { data, error } = await this.db
       .from('lesson_notes')
-      .select('text')
+      .select('body')
       .eq('school_id', grant.schoolId)
       .eq('lesson_id', grant.lessonId)
       .maybeSingle()
 
     if (error) throw new Error(`Failed to read lesson_notes (${error.code ?? 'db_error'})`)
-    return typeof data?.text === 'string' ? data.text : null
+    return typeof data?.body === 'string' ? data.body : null
   }
 }

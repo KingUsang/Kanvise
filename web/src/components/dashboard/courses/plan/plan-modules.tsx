@@ -304,6 +304,9 @@ function ModuleRow({ module, index, count, expanded, onToggle, ctx, actions, sor
             fields={[
               { key: 'title', label: 'Module name', value: module.title, maxLength: 120 },
               { key: 'description', label: 'One-line description', value: module.description ?? '', maxLength: 300 },
+              ...(module.why_this_order
+                ? [{ key: 'why_this_order', label: 'Why this order', value: module.why_this_order, maxLength: 500 }]
+                : []),
             ]}
             disabledReason={ctx.offlineReason}
             onCancel={() => setEditing(false)}
@@ -339,7 +342,16 @@ function ModuleRow({ module, index, count, expanded, onToggle, ctx, actions, sor
         </div>
       )}
       <div id={bodyId} hidden={!expanded || editing}>
-        {expanded && !editing ? <TopicList module={module} ctx={ctx} actions={actions} startAdding={startAdding} /> : null}
+        {expanded && !editing ? (
+          <>
+            {module.why_this_order ? (
+              <p className="border-t border-dashboard-outline px-4 py-2 text-dashboard-secondary text-dashboard-muted">
+                <span className="font-semibold text-dashboard-foreground">Why this order:</span> {module.why_this_order}
+              </p>
+            ) : null}
+            <TopicList module={module} ctx={ctx} actions={actions} startAdding={startAdding} />
+          </>
+        ) : null}
       </div>
     </li>
   )

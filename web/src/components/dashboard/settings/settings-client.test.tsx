@@ -13,6 +13,35 @@ const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
   updateUser: vi.fn(),
   signOut: vi.fn(),
+  kaviSave: vi.fn(),
+  kaviAvailability: {
+    configured: true,
+    transcription_configured: true,
+    can_manage_settings: true,
+    features: {
+      course_plan: true,
+      regenerate_untouched_modules: true,
+      starting_check_questions: true,
+      suggested_topic_order: true,
+      lesson_plan: true,
+      summary_from_recording: true,
+      summary_from_notes: true,
+      homework_suggestion: true,
+      homework_feedback: true,
+      quiz_questions: true,
+      ask_kavi: true,
+      suggestion_cards: true,
+    },
+    settings: {
+      writing_style: 'structured',
+      language: 'en-GB',
+      level_scheme: 'none',
+      audience: 'both',
+      draft_lesson_summaries: true,
+      dashboard_suggestions: true,
+      read_handed_in_work: true,
+    },
+  },
 }))
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace }), useSearchParams: () => mocks.params }))
@@ -21,6 +50,10 @@ vi.mock('@/lib/dashboard-session', () => ({ dashboardQueryKeys: { capabilities: 
 vi.mock('@/lib/account-preference', () => ({ useActiveAccountId: () => 'account-1' }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { signInWithPassword: mocks.signIn, updateUser: mocks.updateUser, signOut: mocks.signOut } }) }))
 vi.mock('@/lib/settings-api', () => mocks.api)
+vi.mock('@/lib/kavi/hooks', () => ({
+  useKaviAvailability: () => ({ isPending: false, isError: false, data: mocks.kaviAvailability, refetch: vi.fn() }),
+  useSaveKaviSettings: () => ({ mutateAsync: mocks.kaviSave }),
+}))
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), info: vi.fn() } }))
 
 import { SettingsClient } from './settings-client'
@@ -61,11 +94,11 @@ describe('Settings page wiring', () => {
     expect(screen.getByRole('status', { name: 'Loading settings' })).toBeInTheDocument()
   })
 
-  it('gives an independent tutor every section, with no Billing, Notifications or Kavi', async () => {
+  it('gives an independent tutor every section including Kavi, with no Billing or Notifications', async () => {
     renderClient()
     const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
-    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'How you teach', 'Lessons and classroom', 'General', 'Data and privacy'])
-    expect(screen.queryByText(/Billing|Notifications|Kavi/)).toBeNull()
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'How you teach', 'Lessons and classroom', 'Kavi', 'General', 'Data and privacy'])
+    expect(screen.queryByText(/Billing|Notifications/)).toBeNull()
     expect(await screen.findByText('Your details')).toBeInTheDocument()
   })
 
@@ -145,5 +178,12 @@ describe('Settings page wiring', () => {
     renderClient()
     expect(await screen.findByText("We couldn't load your settings.")).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
+  it('opens the Kavi section when section=kavi is requested', async () => {
+    mocks.params = new URLSearchParams('section=kavi')
+    renderClient()
+    expect(await screen.findByRole('heading', { name: 'Writing style' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Where your data goes' })).toBeInTheDocument()
   })
 })

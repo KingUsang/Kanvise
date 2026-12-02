@@ -12,13 +12,28 @@ import { rememberCompletion } from '@/lib/lesson-summary-undo'
 import type { FieldState } from '@/lib/offline/save-queue'
 import { useOnline } from '@/lib/offline/use-online'
 import { toast } from '@/lib/toast'
+import { updateKaviDraftStatus } from '@/lib/kavi/api'
+import type { LessonSummaryDraft } from '@/lib/kavi/types'
 import { LessonNotes } from '../lesson-page-view'
 import { SetHomeworkDialog } from '../../homework/set-homework-dialog'
 import { CloseWithoutSummaryDialog } from './close-without-summary-dialog'
+import { KaviSummaryCard } from './kavi-summary-card'
 import { HomeworkSummarySlot, SummaryEditorView, type DraftUpdate, type EditorState } from './summary-editor-view'
 import { draftFrom, inputFrom, sameDraft, summaryProblem, type Draft } from './summary-model'
 
 const SAVE_DELAY_MS = 800
+
+type ActiveKaviSummaryState = {
+  draft: LessonSummaryDraft
+  draftId: string
+  feature: 'summary_from_recording' | 'summary_from_notes'
+  wentWellDrafted: boolean
+  workOnDrafted: boolean
+  wentWellSuggestion: string | null
+  workOnSuggestion: string | null
+  homeworkDismissed: boolean
+  editedAfterKavi: boolean
+}
 
 /** The editor at /dashboard/lessons/:id/summary. Autosaves as the tutor types (08 SM-01). */
 export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { lessonId: string; delayMs?: number }) {
@@ -44,6 +59,10 @@ export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { les
   const [showProblem, setShowProblem] = useState(false)
   const [closing, setClosing] = useState(false)
   const [homeworkOpen, setHomeworkOpen] = useState(false)
+  const [homeworkPrefill, setHomeworkPrefill] = useState<{ title: string; description: string } | null>(null)
+  const [liveNotes, setLiveNotes] = useState('')
+  const [notesOpenRequest, setNotesOpenRequest] = useState(0)
+  const [kaviState, setKaviState] = useState<ActiveKaviSummaryState | null>(null)
   const latest = useRef<Draft | null>(null)
   const attempt = useRef(0)
 
@@ -53,6 +72,7 @@ export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { les
       const first = draftFrom(data)
       latest.current = first
       setDraft(first)
+      setLiveNotes(data.notes.body)
     }
   }, [data])
 
@@ -90,6 +110,71 @@ export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { les
     setDraft(next)
     setDirty(true)
     setShowProblem(false)
+    setKaviState((prev) => {
+      if (!prev) return null
+      const wentWellEdited = next.wentWell !== current.wentWell
+      const workOnEdited = next.workOn !== current.workOn
+      if (!wentWellEdited && !workOnEdited) {
+        return { ...prev, editedAfterKavi: true }
+      }
+      return {
+        ...prev,
+        wentWellDrafted: wentWellEdited ? false : prev.wentWellDrafted,
+        workOnDrafted: workOnEdited ? false : prev.workOnDrafted,
+        editedAfterKavi: true,
+      }
+    })
+  }
+
+  const applyKaviDraft = (
+    kaviDraft: LessonSummaryDraft,
+    draftId: string,
+    feature: 'summary_from_recording' | 'summary_from_notes',
+  ) => {
+    const current = latest.current
+    if (!current) return
+
+    const canFillWentWell = !current.wentWell.trim() && Boolean(kaviDraft.what_went_well.trim())
+    const canFillWorkOn = !current.workOn.trim() && Boolean(kaviDraft.what_to_work_on.trim())
+
+    const nextStudents = { ...current.students }
+    for (const override of kaviDraft.student_work_on_overrides) {
+      const existing = nextStudents[override.student_id] ?? {
+        went_well: '',
+        work_on: '',
+        include_anyway: false,
+      }
+      if (!existing.work_on.trim() && override.what_to_work_on.trim()) {
+        nextStudents[override.student_id] = {
+          ...existing,
+          work_on: override.what_to_work_on,
+        }
+      }
+    }
+
+    const nextDraft: Draft = {
+      ...current,
+      wentWell: canFillWentWell ? kaviDraft.what_went_well : current.wentWell,
+      workOn: canFillWorkOn ? kaviDraft.what_to_work_on : current.workOn,
+      students: nextStudents,
+      kaviDraftUsed: true,
+    }
+
+    latest.current = nextDraft
+    setDraft(nextDraft)
+    setDirty(true)
+    setShowProblem(false)
+    setKaviState({
+      draft: kaviDraft,
+      draftId,
+      feature,
+      wentWellDrafted: canFillWentWell,
+      workOnDrafted: canFillWorkOn,
+      wentWellSuggestion: !canFillWentWell && kaviDraft.what_went_well.trim() ? kaviDraft.what_went_well : null,
+      workOnSuggestion: !canFillWorkOn && kaviDraft.what_to_work_on.trim() ? kaviDraft.what_to_work_on : null,
+      homeworkDismissed: false,
+      editedAfterKavi: false,
+    })
   }
 
   const invalidate = () => {
@@ -111,6 +196,12 @@ export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { les
     try {
       if (!(await flush())) throw new Error("We couldn't save the summary first. Nothing was completed. Try again.")
       const result = await completeSummary(lessonId)
+      if (kaviState?.draftId) {
+        void updateKaviDraftStatus(
+          kaviState.draftId,
+          kaviState.editedAfterKavi ? 'partly_used' : 'used',
+        ).catch(() => undefined)
+      }
       invalidate()
       if (result.already) { router.push(`/dashboard/lessons/${lessonId}?tab=summary`); return }
       rememberCompletion({ lessonId, proposals: result.proposals_added })
@@ -154,10 +245,83 @@ export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { les
         completing={completing}
         onComplete={() => void complete()}
         onNoSummary={() => setClosing(true)}
-        notes={<LessonNotes lessonId={lessonId} initial={data?.notes.body ?? ''} save={saveLessonNotes} />}
-        homeworkSlot={data ? <HomeworkSummarySlot items={data.homework} onSet={() => setHomeworkOpen(true)} /> : undefined}
+        notesOpenRequest={notesOpenRequest}
+        kaviTopSlot={data && lesson ? (
+          <KaviSummaryCard
+            lessonId={lessonId}
+            lessonNotes={liveNotes}
+            hasShownDraft={Boolean(kaviState)}
+            shownDraftId={kaviState?.draftId ?? null}
+            shownDraftFeature={kaviState?.feature ?? null}
+            onApplyDraft={applyKaviDraft}
+            onDiscardDraft={() => setKaviState(null)}
+            onOpenNotes={() => setNotesOpenRequest((c) => c + 1)}
+            onFlushNotes={async () => {
+              await saveLessonNotes(lessonId, liveNotes).catch(() => undefined)
+            }}
+          />
+        ) : undefined}
+        kaviCoveredPicks={kaviState?.draft.covered_topic_picks}
+        kaviWentWellDrafted={Boolean(kaviState?.wentWellDrafted)}
+        kaviWentWellSuggestion={kaviState?.wentWellSuggestion ? {
+          text: kaviState.wentWellSuggestion,
+          onUse: () => {
+            onDraft((c) => ({ ...c, wentWell: kaviState.wentWellSuggestion! }))
+            setKaviState((prev) => prev ? { ...prev, wentWellDrafted: true, wentWellSuggestion: null } : null)
+          },
+        } : null}
+        kaviWorkOnDrafted={Boolean(kaviState?.workOnDrafted)}
+        kaviWorkOnSuggestion={kaviState?.workOnSuggestion ? {
+          text: kaviState.workOnSuggestion,
+          onUse: () => {
+            onDraft((c) => ({ ...c, workOn: kaviState.workOnSuggestion! }))
+            setKaviState((prev) => prev ? { ...prev, workOnDrafted: true, workOnSuggestion: null } : null)
+          },
+        } : null}
+        kaviHomeworkSuggestion={kaviState && !kaviState.homeworkDismissed && kaviState.draft.homework_suggestion ? {
+          title: kaviState.draft.homework_suggestion.title,
+          instructions: kaviState.draft.homework_suggestion.instructions,
+          onUse: () => {
+            setHomeworkPrefill({
+              title: kaviState.draft.homework_suggestion!.title,
+              description: kaviState.draft.homework_suggestion!.instructions,
+            })
+            setHomeworkOpen(true)
+            setKaviState((prev) => prev ? { ...prev, homeworkDismissed: true } : null)
+          },
+        } : null}
+        notes={
+          <LessonNotes
+            lessonId={lessonId}
+            initial={data?.notes.body ?? ''}
+            save={saveLessonNotes}
+            onBodyChange={setLiveNotes}
+          />
+        }
+        homeworkSlot={data ? (
+          <HomeworkSummarySlot
+            items={data.homework}
+            onSet={() => {
+              setHomeworkPrefill(null)
+              setHomeworkOpen(true)
+            }}
+          />
+        ) : undefined}
       />
-      {homeworkOpen && lesson ? <SetHomeworkDialog open onClose={() => setHomeworkOpen(false)} onSuccess={() => { setHomeworkOpen(false); invalidate() }} courseId={lesson.course?.id} courseName={lesson.course?.name} lessonId={lesson.id} lessonTitle={lesson.title} /> : null}
+      {homeworkOpen && lesson ? (
+        <SetHomeworkDialog
+          open
+          onClose={() => { setHomeworkOpen(false); setHomeworkPrefill(null) }}
+          onSuccess={() => { setHomeworkOpen(false); setHomeworkPrefill(null); invalidate() }}
+          courseId={lesson.course?.id}
+          courseName={lesson.course?.name}
+          lessonId={lesson.id}
+          lessonTitle={lesson.title}
+          initialTitle={homeworkPrefill?.title}
+          initialDescription={homeworkPrefill?.description}
+          fromKaviSuggestion={Boolean(homeworkPrefill)}
+        />
+      ) : null}
       <CloseWithoutSummaryDialog open={closing} onClose={() => setClosing(false)} onConfirm={close} />
     </>
   )

@@ -37,6 +37,32 @@ describe('CRS-06 Build the course plan', () => {
     expect(document.body.textContent).not.toMatch(/Kavi/i)
   })
 
+  it('shows Draft with Kavi when Kavi callback is provided', () => {
+    const onDraftWithKavi = vi.fn()
+    render(
+      <BuildPlanCard
+        starting={false}
+        onStartBlank={vi.fn()}
+        onCopy={vi.fn()}
+        onDraftWithKavi={onDraftWithKavi}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Draft with Kavi' }))
+    expect(onDraftWithKavi).toHaveBeenCalledOnce()
+  })
+
+  it('shows why_this_order inside an expanded Kavi-drafted module', () => {
+    const base = groupPlan()
+    const withWhy = groupPlan({
+      modules: [
+        { ...base.modules[0], why_this_order: 'Builds number fluency first.' },
+        ...base.modules.slice(1),
+      ],
+    })
+    tab(withWhy)
+    expect(screen.getByText(/Builds number fluency first\./)).toBeInTheDocument()
+  })
+
   it('fills the empty Course plan tab for a tutor who can edit, and says so read-only', () => {
     tab(noPlan())
     expect(screen.getByRole('button', { name: 'Start blank' })).toBeInTheDocument()

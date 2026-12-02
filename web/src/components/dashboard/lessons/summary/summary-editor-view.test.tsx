@@ -262,3 +262,40 @@ describe('after Complete and for a closed lesson', () => {
     expect(screen.getByText(/You're offline\. Keep this page open and it saves when you're back online\./)).toBeInTheDocument()
   })
 })
+
+describe('Kavi summary integration in editor view', () => {
+  it('renders Kavi picks unticked so Complete stays blocked until tutor ticks them, and exposes Kavi suggests + Use this', () => {
+    const onUseWentWell = vi.fn()
+    const onUseHw = vi.fn()
+    render(
+      <Harness
+        data={oneToOne()}
+        kaviCoveredPicks={[{ topic_id: 'p-2', label: 'Graphs', evidence: 'Plotted two lines' }]}
+        kaviWentWellSuggestion={{ text: 'Student checked solutions carefully.', onUse: onUseWentWell }}
+        kaviHomeworkSuggestion={{ title: '5 graphing problems', instructions: 'Plot y = 2x + 1', onUse: onUseHw }}
+      />,
+    )
+
+    const pickBox = screen.getByRole('checkbox', { name: /Graphs/ })
+    expect(pickBox).not.toBeChecked()
+    expect(screen.getByText("Kavi's pick")).toBeInTheDocument()
+    expect(screen.getByText('Plotted two lines')).toBeInTheDocument()
+
+    // Unticked pick does not satisfy Complete validation
+    fireEvent.click(screen.getAllByRole('button', { name: 'Complete' })[0])
+    expect(screen.getByRole('alert')).toHaveTextContent(COMPLETE_PROBLEM)
+
+    // Kavi suggests section and homework suggestion
+    expect(screen.getByText('Student checked solutions carefully.')).toBeInTheDocument()
+    expect(screen.getByText('5 graphing problems')).toBeInTheDocument()
+    const useButtons = screen.getAllByRole('button', { name: 'Use this' })
+    fireEvent.click(useButtons[0])
+    expect(onUseWentWell).toHaveBeenCalledOnce()
+    fireEvent.click(useButtons[1])
+    expect(onUseHw).toHaveBeenCalledOnce()
+
+    // Ticking the pick adds it to covered topics
+    fireEvent.click(pickBox)
+    expect(screen.queryByText("Kavi's pick")).not.toBeInTheDocument()
+  })
+})

@@ -7,11 +7,19 @@ import {
   DashboardHomeSkeleton,
   DashboardHomeView,
 } from "@/components/dashboard/home/dashboard-home-view";
+import { SetHomeworkDialog } from "@/components/dashboard/homework/set-homework-dialog";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { getApiUrl } from "@/config/api";
 import { useActiveAccountId } from "@/lib/account-preference";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
+import { updateKaviDraftStatus } from "@/lib/kavi/api";
+import { useKaviAvailability, useKaviSuggestions } from "@/lib/kavi/hooks";
+import {
+  applyKaviSuggestionCard,
+  dismissKaviSuggestion,
+  type KaviHomeworkPrefill,
+} from "@/lib/kavi/suggestion-actions";
 import { lessonQueryKeys, setLessonTopic } from "@/lib/lessons-api";
 import { useOnline } from "@/lib/offline/use-online";
 import { dashboardQueryKeys, useDashboardSession } from "@/lib/dashboard-session";
@@ -42,11 +50,19 @@ export function DashboardHomeClient() {
   const online = useOnline();
   const [weekOffset, setWeekOffset] = useState(0);
   const [mineOnly, setMineOnly] = useState(false);
+  const [kaviHomeworkDraft, setKaviHomeworkDraft] = useState<KaviHomeworkPrefill | null>(null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  const kaviAvailability = useKaviAvailability(sessionQuery.isSuccess);
+  const kaviSuggestionsEnabled = Boolean(kaviAvailability.data?.features.suggestion_cards);
+  const kaviSuggestions = useKaviSuggestions({
+    scope: "dashboard",
+    enabled: sessionQuery.isSuccess && kaviSuggestionsEnabled,
+  });
 
   const overviewQuery = useQuery({
     queryKey: [...dashboardQueryKeys.summary, "overview", weekOffset, mineOnly],
@@ -99,6 +115,19 @@ export function DashboardHomeClient() {
         sampleCourse={showSample ? sampleQuery.sample : null}
         sampleLoading={sampleLoading}
         online={online}
+        kaviSuggestionsEnabled={kaviSuggestionsEnabled}
+        kaviCards={kaviSuggestions.data?.cards ?? []}
+        kaviDraftId={kaviSuggestions.data?.draft_id ?? null}
+        onUseKaviCard={async (card) => {
+          await applyKaviSuggestionCard({
+            card,
+            draftId: kaviSuggestions.data?.draft_id ?? null,
+            accountId: activeAccountId,
+            queryClient,
+            onOpenHomework: setKaviHomeworkDraft,
+          });
+        }}
+        onDismissSuggestion={dismissKaviSuggestion}
         onUseSuggestion={async (suggestion) => {
           try {
             await setLessonTopic(suggestion.lesson_id, { plan_topic_id: suggestion.topic.id });
@@ -127,6 +156,23 @@ export function DashboardHomeClient() {
           void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup });
         }}
       />
+      {kaviHomeworkDraft ? (
+        <SetHomeworkDialog
+          open
+          courseId={kaviHomeworkDraft.courseId}
+          initialTitle={kaviHomeworkDraft.title}
+          initialDescription={kaviHomeworkDraft.instructions}
+          fromKaviSuggestion
+          onClose={() => setKaviHomeworkDraft(null)}
+          onSuccess={() => {
+            if (kaviHomeworkDraft.draftId) {
+              void updateKaviDraftStatus(kaviHomeworkDraft.draftId, "used").catch(() => undefined);
+            }
+            setKaviHomeworkDraft(null);
+            toast.success("Homework set.");
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1040,14 +1040,14 @@ export class SupabaseRecordingSummaryDataSource implements RecordingSummaryDataS
       await Promise.all([
         this.db
           .from('live_classes')
-          .select('id, school_id, course_id, tutor_id, title, status')
+          .select('id, school_id, course_id, tutor_id, title, status, students_managed')
           .eq('school_id', schoolId)
           .eq('id', lessonId)
           .maybeSingle(),
         this.db
           .from('live_class_recordings')
           .select(
-            'id, live_class_id, r2_file_key, content_type, status, duration_seconds, recording_version, delete_after, started_at, ended_at',
+            'id, live_class_id, r2_file_key, content_type, status, duration_seconds, version, delete_after, started_at, ended_at',
           )
           .eq('id', recordingId)
           .eq('live_class_id', lessonId)
@@ -1062,14 +1062,14 @@ export class SupabaseRecordingSummaryDataSource implements RecordingSummaryDataS
 
     // Resolve lesson students & verify EVERY student has recording consent (`00 §14d`, `20 DM-24`)
     let studentIds: string[] = []
-    const { data: lessonStudents } = await this.db
-      .from('lesson_students')
-      .select('student_id')
-      .eq('school_id', schoolId)
-      .eq('lesson_id', lessonId)
-
-    if (Array.isArray(lessonStudents) && lessonStudents.length > 0) {
-      studentIds = lessonStudents
+    if (lesson.students_managed) {
+      const { data: lessonStudents } = await this.db
+        .from('lesson_students')
+        .select('student_id')
+        .eq('school_id', schoolId)
+        .eq('lesson_id', lessonId)
+        .is('removed_at', null)
+      studentIds = (Array.isArray(lessonStudents) ? lessonStudents : [])
         .map((r: any) => r?.student_id)
         .filter((v): v is string => typeof v === 'string')
     } else if (courseId) {
@@ -1078,7 +1078,6 @@ export class SupabaseRecordingSummaryDataSource implements RecordingSummaryDataS
         .select('student_id')
         .eq('school_id', schoolId)
         .eq('course_id', courseId)
-        .eq('status', 'active')
       studentIds = (Array.isArray(enrolments) ? enrolments : [])
         .map((r: any) => r?.student_id)
         .filter((v): v is string => typeof v === 'string')
@@ -1091,25 +1090,27 @@ export class SupabaseRecordingSummaryDataSource implements RecordingSummaryDataS
     if (uniqueStudentIds.length > 0) {
       const [{ data: consents }, { data: profiles }] = await Promise.all([
         this.db
-          .from('student_recording_consents')
-          .select('student_id, consented')
+          .from('student_details')
+          .select('student_id, recording_consent')
           .eq('school_id', schoolId)
           .in('student_id', uniqueStudentIds),
         this.db
           .from('user_profiles')
-          .select('id, full_name')
+          .select('id, first_name')
           .in('id', uniqueStudentIds),
       ])
 
       const consentedSet = new Set(
         (Array.isArray(consents) ? consents : [])
-          .filter((row: any) => row?.consented === true && typeof row?.student_id === 'string')
+          .filter(
+            (row: any) => row?.recording_consent === true && typeof row?.student_id === 'string',
+          )
           .map((row: any) => String(row.student_id)),
       )
       allStudentsConsented = uniqueStudentIds.every((sid) => consentedSet.has(sid))
 
       studentFirstNames = (Array.isArray(profiles) ? profiles : [])
-        .map((p: any) => String(p?.full_name ?? '').trim().split(/\s+/)[0] ?? '')
+        .map((p: any) => (typeof p?.first_name === 'string' ? p.first_name.trim() : ''))
         .filter((n) => n.length > 0)
     }
 
@@ -1127,7 +1128,27 @@ export class SupabaseRecordingSummaryDataSource implements RecordingSummaryDataS
     }
 
     let courseTopics: Array<{ id: string; title: string; objectives: string[] }> = []
+    let tickedObjectivesInLesson: string[] = []
     let lastWhatToWorkOn: string | null = null
+
+    const { data: tickRows } = await this.db
+      .from('lesson_objective_ticks')
+      .select('objective_id')
+      .eq('school_id', schoolId)
+      .eq('lesson_id', lessonId)
+    const tickedObjIds = (Array.isArray(tickRows) ? tickRows : [])
+      .map((r: any) => r?.objective_id)
+      .filter((v): v is string => typeof v === 'string')
+    if (tickedObjIds.length > 0) {
+      const { data: tickedObjRows } = await this.db
+        .from('plan_objectives')
+        .select('text')
+        .eq('school_id', schoolId)
+        .in('id', tickedObjIds)
+      tickedObjectivesInLesson = (Array.isArray(tickedObjRows) ? tickedObjRows : [])
+        .map((o: any) => (typeof o?.text === 'string' ? o.text.trim() : ''))
+        .filter((t) => t.length > 0)
+    }
 
     if (courseId) {
       const [{ data: plan }, { data: prevSummary }] = await Promise.all([
@@ -1140,7 +1161,7 @@ export class SupabaseRecordingSummaryDataSource implements RecordingSummaryDataS
           .maybeSingle(),
         this.db
           .from('lesson_summaries')
-          .select('what_to_work_on')
+          .select('work_on')
           .eq('school_id', schoolId)
           .eq('course_id', courseId)
           .eq('status', 'complete')
@@ -1162,16 +1183,33 @@ export class SupabaseRecordingSummaryDataSource implements RecordingSummaryDataS
             .select('id, title')
             .eq('school_id', schoolId)
             .in('module_id', modIds)
-          courseTopics = (Array.isArray(topicsRaw) ? topicsRaw : []).map((t: any) => ({
+          const tRows: any[] = Array.isArray(topicsRaw) ? topicsRaw : []
+          const topicIds = tRows.map((t) => t.id)
+          const objsByTopic = new Map<string, string[]>()
+          if (topicIds.length > 0) {
+            const { data: objRows } = await this.db
+              .from('plan_objectives')
+              .select('topic_id, text, position')
+              .eq('school_id', schoolId)
+              .in('topic_id', topicIds)
+              .order('position', { ascending: true })
+            for (const o of Array.isArray(objRows) ? objRows : []) {
+              if (typeof o?.topic_id !== 'string' || typeof o?.text !== 'string') continue
+              const list = objsByTopic.get(o.topic_id) ?? []
+              list.push(o.text)
+              objsByTopic.set(o.topic_id, list)
+            }
+          }
+          courseTopics = tRows.map((t: any) => ({
             id: String(t.id),
             title: String(t.title ?? ''),
-            objectives: [],
+            objectives: objsByTopic.get(String(t.id)) ?? [],
           }))
         }
       }
 
-      if (typeof prevSummary?.what_to_work_on === 'string') {
-        lastWhatToWorkOn = prevSummary.what_to_work_on
+      if (typeof prevSummary?.work_on === 'string') {
+        lastWhatToWorkOn = prevSummary.work_on
       }
     }
 
@@ -1180,10 +1218,10 @@ export class SupabaseRecordingSummaryDataSource implements RecordingSummaryDataS
       lessonId,
       recordingId: String(recording.id),
       currentRecordingVersion:
-        typeof recording.recording_version === 'number' && recording.recording_version >= 1
-          ? recording.recording_version
+        typeof recording.version === 'number' && recording.version >= 1
+          ? recording.version
           : 1,
-      lessonStatus: String(lesson.status ?? 'awaiting_summary'),
+      lessonStatus: String(lesson.status ?? 'completed'),
       recordingStatus: String(recording.status ?? 'pending'),
       audioStorageKey: typeof recording.r2_file_key === 'string' ? recording.r2_file_key : null,
       audioContentType: String(recording.content_type ?? 'video/mp4'),
@@ -1195,7 +1233,7 @@ export class SupabaseRecordingSummaryDataSource implements RecordingSummaryDataS
       lessonTopic: String(lesson.title ?? ''),
       studentFirstNames,
       courseTopics,
-      tickedObjectivesInLesson: [],
+      tickedObjectivesInLesson,
       quickCheckTotals: [],
       lastWhatToWorkOn,
     }

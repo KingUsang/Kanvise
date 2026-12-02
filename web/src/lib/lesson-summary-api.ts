@@ -34,6 +34,7 @@ export type StaffSummary = {
     per_student: boolean
     no_homework: boolean
     extra_covered: string[]
+    kavi_draft_used?: boolean
     completed_at: string | null
     edited_at: string | null
   } | null
@@ -55,6 +56,7 @@ export type SummaryInput = {
   work_on: string
   per_student: boolean
   no_homework: boolean
+  kavi_draft_used?: boolean
   topic_ids: string[]
   extra_covered: string[]
   marks: Array<{ topic_id: string; student_id: string; mark: SummaryMark }>

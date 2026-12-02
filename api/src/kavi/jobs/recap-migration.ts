@@ -310,21 +310,29 @@ export class SupabaseLegacyRecapMigrationDataSource implements LegacyRecapMigrat
       const lessonId = String(row.live_class_id)
       const courseId = typeof row.course_id === 'string' ? row.course_id : null
 
-      const { data: rec } = await this.db
-        .from('live_class_recordings')
-        .select('id, delete_after')
-        .eq('live_class_id', lessonId)
-        .maybeSingle()
+      const [{ data: rec }, { data: lessonRow }] = await Promise.all([
+        this.db
+          .from('live_class_recordings')
+          .select('id, delete_after')
+          .eq('live_class_id', lessonId)
+          .maybeSingle(),
+        this.db
+          .from('live_classes')
+          .select('students_managed')
+          .eq('school_id', schoolId)
+          .eq('id', lessonId)
+          .maybeSingle(),
+      ])
 
       let studentIds: string[] = []
-      const { data: lessonStudents } = await this.db
-        .from('lesson_students')
-        .select('student_id')
-        .eq('school_id', schoolId)
-        .eq('lesson_id', lessonId)
-
-      if (Array.isArray(lessonStudents) && lessonStudents.length > 0) {
-        studentIds = lessonStudents
+      if (lessonRow?.students_managed) {
+        const { data: lessonStudents } = await this.db
+          .from('lesson_students')
+          .select('student_id')
+          .eq('school_id', schoolId)
+          .eq('lesson_id', lessonId)
+          .is('removed_at', null)
+        studentIds = (Array.isArray(lessonStudents) ? lessonStudents : [])
           .map((r: any) => r?.student_id)
           .filter((v): v is string => typeof v === 'string')
       } else if (courseId) {
@@ -333,7 +341,6 @@ export class SupabaseLegacyRecapMigrationDataSource implements LegacyRecapMigrat
           .select('student_id')
           .eq('school_id', schoolId)
           .eq('course_id', courseId)
-          .eq('status', 'active')
         studentIds = (Array.isArray(enrolments) ? enrolments : [])
           .map((r: any) => r?.student_id)
           .filter((v): v is string => typeof v === 'string')
@@ -343,13 +350,15 @@ export class SupabaseLegacyRecapMigrationDataSource implements LegacyRecapMigrat
       let allStudentsConsented = false
       if (uniqueStudents.length > 0) {
         const { data: consents } = await this.db
-          .from('student_recording_consents')
-          .select('student_id, consented')
+          .from('student_details')
+          .select('student_id, recording_consent')
           .eq('school_id', schoolId)
           .in('student_id', uniqueStudents)
         const consentedSet = new Set(
           (Array.isArray(consents) ? consents : [])
-            .filter((c: any) => c?.consented === true && typeof c?.student_id === 'string')
+            .filter(
+              (c: any) => c?.recording_consent === true && typeof c?.student_id === 'string',
+            )
             .map((c: any) => String(c.student_id)),
         )
         allStudentsConsented = uniqueStudents.every((sid) => consentedSet.has(sid))
@@ -403,11 +412,15 @@ export class SupabaseLegacyRecapMigrationDataSource implements LegacyRecapMigrat
     lessonId: string,
     status: 'complete' | 'awaiting_summary',
   ): Promise<void> {
+    // live_classes_status_check allows ('scheduled','starting','ready','live','ending','completed','interrupted','cancelled').
+    // Both completed summaries and lessons awaiting summary stay 'completed' on live_classes.
+    const dbStatus = status === 'complete' || status === 'awaiting_summary' ? 'completed' : 'completed'
     const { error } = await this.db
       .from('live_classes')
-      .update({ status })
+      .update({ status: dbStatus })
       .eq('school_id', schoolId)
       .eq('id', lessonId)
+      .neq('status', 'cancelled')
     if (error) {
       throw new Error(`Failed to update lesson status for DM-29 (${error.code ?? 'db_error'})`)
     }

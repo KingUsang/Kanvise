@@ -1139,4 +1139,113 @@ describe('Review changes (CRS-08)', () => {
       expect(mocks.db.rpcCalls.some((call: any) => call.name === 'apply_topic_status_changes')).toBe(false)
     })
   })
+
+  describe('Kavi plan draft & untouched module replacement', () => {
+    it('creates a draft plan from Kavi modules with why_this_order, marks draft used, and rejects duplicate', async () => {
+      const draftId = id(9, 1)
+      mocks.db = seed({
+        kavi_drafts: [{ id: draftId, school_id: A, feature: 'course_plan', related_type: 'course', related_id: COURSE, status: 'ready' }],
+      })
+
+      const { status: code, body } = await request(`/${COURSE}/plan/from-kavi`, {
+        method: 'POST',
+        body: {
+          draft_id: draftId,
+          modules: [{
+            title: 'Foundations',
+            description: 'Core algebra concepts',
+            why_this_order: 'Builds number fluency before equations.',
+            topics: [{ title: 'Variables', objectives: ['Write expressions'] }],
+          }],
+        },
+      })
+      expect(code).toBe(201)
+      expect(body.data.plan.status).toBe('draft')
+      expect(body.data.modules[0]).toMatchObject({
+        title: 'Foundations',
+        why_this_order: 'Builds number fluency before equations.',
+        is_edited: false,
+      })
+      expect(mocks.db.rows('kavi_drafts')[0].status).toBe('used')
+
+      const dup = await request(`/${COURSE}/plan/from-kavi`, {
+        method: 'POST',
+        body: {
+          draft_id: draftId,
+          modules: [{ title: 'Extra', description: null, why_this_order: null, topics: [] }],
+        },
+      })
+      expect([dup.status, dup.body.code]).toEqual([409, 'PLAN_EXISTS'])
+    })
+
+    it('applies explicit Replace/Keep module decisions and blocks modules that became in use', async () => {
+      const draftId = id(9, 2)
+      withPlan({
+        topic_statuses: [status(T1, ALEX, 'taught')],
+        kavi_drafts: [{
+          id: draftId,
+          school_id: A,
+          feature: 'regenerate_untouched_modules',
+          related_type: 'course',
+          related_id: COURSE,
+          status: 'ready',
+          output: {
+            kept_module_count: 1,
+            modules: [{
+              source_module_id: M2,
+              original_title: 'Equations',
+              replacement: {
+                title: 'Algebraic Equations',
+                description: 'Step-by-step solving',
+                why_this_order: 'Connects arithmetic to balancing.',
+                topics: [{ title: 'Balance method', objectives: ['Solve one-step equations'] }],
+              },
+            }],
+          },
+        }],
+      })
+
+      const conflict = await request(`/${COURSE}/plan/apply-kavi-replacements`, {
+        method: 'POST',
+        body: {
+          draft_id: draftId,
+          decisions: [{ source_module_id: M1, decision: 'replace' }],
+        },
+      })
+      expect(conflict.status).toBe(409)
+
+      const { status: code, body } = await request(`/${COURSE}/plan/apply-kavi-replacements`, {
+        method: 'POST',
+        body: {
+          draft_id: draftId,
+          decisions: [{ source_module_id: M2, decision: 'replace' }],
+        },
+      })
+      expect(code).toBe(200)
+      expect(body.replaced_count).toBe(1)
+      expect(body.data.modules.map((m: any) => m.title)).toEqual(['Numbers', 'Algebraic Equations'])
+      expect(body.data.modules[1].why_this_order).toBe('Connects arithmetic to balancing.')
+      expect(mocks.db.rows('kavi_drafts')[0].status).toBe('used')
+    })
+  })
+
+  describe('DELETE /:id/plan', () => {
+    it('deletes the course plan and returns deleted: true, blocking sample/archived/empty courses', async () => {
+      withPlan()
+      const deleted = await request(`/${COURSE}/plan`, { method: 'DELETE' })
+      expect(deleted.status).toBe(200)
+      expect(deleted.body.data).toEqual({ deleted: true })
+      expect(mocks.db.rows('course_plans')).toHaveLength(0)
+
+      const missing = await request(`/${COURSE}/plan`, { method: 'DELETE' })
+      expect(missing.status).toBe(404)
+
+      mocks.db = createMemoryDb({
+        courses: [course(ARCHIVED, { status: 'archived' }), course(SAMPLE, { is_sample: true })],
+        course_plans: [{ id: PLAN, school_id: A, course_id: ARCHIVED, status: 'active', copied_from_plan_id: null, created_at: '2026-11-02T10:00:00Z' }],
+      })
+      expect((await request(`/${ARCHIVED}/plan`, { method: 'DELETE' })).status).toBe(409)
+      expect((await request(`/${SAMPLE}/plan`, { method: 'DELETE' })).status).toBe(409)
+    })
+  })
 })

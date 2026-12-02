@@ -2,12 +2,16 @@
 
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { KaviMark } from '@/components/onboarding/kavi-line'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { ErrorState } from '@/components/dashboard/async-states'
+import { setTopicStatus } from '@/lib/course-plan-api'
+import { submitKaviFeedback } from '@/lib/kavi/api'
+import { useKaviAvailability } from '@/lib/kavi/hooks'
 import { getQuiz, closeQuiz, type QuizDetail } from '@/lib/quizzes-api'
 import { toast } from '@/lib/toast'
 import { useActiveAccountId } from '@/lib/account-preference'
@@ -32,9 +36,45 @@ function StudentAttemptRow({ student, questions }: { student: QuizDetail['studen
 }
 
 function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () => void }) {
+  const kavi = useKaviAvailability()
+  const kaviEnabled = Boolean(kavi.data?.configured)
+  const [dismissedTopics, setDismissedTopics] = useState<Set<string>>(() => new Set())
+  const [makingNext, setMakingNext] = useState(false)
+
   const isClosed = quiz.status === 'closed'
   const totalStudents = quiz.students.length
   const doneStudents = quiz.students.filter((s) => s.status === 'done').length
+  const weakTopic = quiz.by_topic.find(
+    (topic) => topic.total > 0 && topic.correct / topic.total <= 0.5 && !dismissedTopics.has(topic.topic_id),
+  )
+
+  async function handleMakeTopicNext(topicId: string) {
+    if (makingNext) return
+    setMakingNext(true)
+    try {
+      await setTopicStatus(quiz.course_id, topicId, {
+        student_id: 'everyone',
+        status: 'next',
+        why: 'Missed on quiz',
+      })
+      toast.success('Added to Next.')
+      setDismissedTopics((prev) => new Set([...prev, topicId]))
+      onRefetch()
+    } catch {
+      toast.info("We couldn't add that topic to Next. Try again.")
+    } finally {
+      setMakingNext(false)
+    }
+  }
+
+  function handleDismissWeakTopic(topicId: string) {
+    setDismissedTopics((prev) => new Set([...prev, topicId]))
+    void submitKaviFeedback({
+      rule_card_key: `quiz_weak_topic:${quiz.id}:${topicId}`,
+      feature: 'suggestion_cards',
+      rating: 'not_now',
+    }).catch(() => undefined)
+  }
 
   async function handleClose() {
     if (!confirm('Close this quiz? Students won\'t be able to start it.')) return
@@ -103,6 +143,41 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
         </div>
 
         <div className="space-y-4">
+          {weakTopic ? (
+            <Card aria-labelledby="quiz-weak-topic-suggestion" className="border-dashboard-primary/30 bg-dashboard-primary/5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {kaviEnabled ? <KaviMark /> : null}
+                  <h2 id="quiz-weak-topic-suggestion" className="text-dashboard-small font-semibold text-dashboard-foreground">
+                    {kaviEnabled ? 'Kavi suggests' : 'Suggestion'}
+                  </h2>
+                </div>
+                {kaviEnabled ? <Badge tone="info">Kavi&apos;s pick</Badge> : null}
+              </div>
+              <p className="mt-2 text-dashboard-small text-dashboard-foreground">
+                Most students missed {weakTopic.title}. Make it Next?
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="primary"
+                  pending={makingNext}
+                  onClick={() => void handleMakeTopicNext(weakTopic.topic_id)}
+                >
+                  Make it Next
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={makingNext}
+                  onClick={() => handleDismissWeakTopic(weakTopic.topic_id)}
+                >
+                  Not now
+                </Button>
+              </div>
+            </Card>
+          ) : null}
+
           <Card aria-labelledby="quiz-questions-count">
             <h2 id="quiz-questions-count" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Questions</h2>
             <p className="mt-1 text-dashboard-foreground">{quiz.questions.length} question{quiz.questions.length !== 1 ? 's' : ''}</p>

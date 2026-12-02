@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { createPresignedDownload, deletePrivateObject, privateObjectExists } from '../storage/r2'
+import { purgeLessonTranscriptsAndUnusedDraftsSafe } from '../kavi/jobs/maintenance'
 
 /*
  * Recordings (17 REC-01 to REC-06). A recording belongs to a lesson. "Deleted" is kept on the row (deleted_at,
@@ -72,6 +73,10 @@ export async function deleteRecording(recording: RecordingRow, schoolId: string,
     .update({ deleted_at: new Date().toISOString(), deleted_by: actorId, deleted_reason: reason })
     .eq('id', recording.id).is('deleted_at', null)
   if (error) throw error
+  await purgeLessonTranscriptsAndUnusedDraftsSafe({
+    schoolId,
+    lessonId: recording.live_class_id,
+  })
   return true
 }
 

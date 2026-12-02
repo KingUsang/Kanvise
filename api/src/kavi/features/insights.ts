@@ -814,16 +814,185 @@ export class SupabaseInsightsDataSource implements InsightsDataSource {
 
     const { data, error } = await this.db
       .from('tutor_course_assignments')
-      .select('course_id, ended_at')
+      .select('course_id')
       .eq('school_id', actor.schoolId)
       .eq('tutor_id', actor.personId)
     if (error) {
       throw new Error(`Failed to load tutor course assignments (${error.code ?? 'db_error'})`)
     }
     return (Array.isArray(data) ? data : [])
-      .filter((r: any) => r?.ended_at === undefined || r?.ended_at === null)
       .map((r: any) => r?.course_id)
       .filter((v): v is string => typeof v === 'string')
+  }
+
+  private async loadTopicTitleMap(
+    schoolId: string,
+    topicIds: readonly string[],
+  ): Promise<Map<string, string>> {
+    const map = new Map<string, string>()
+    const unique = Array.from(new Set(topicIds.filter((id) => typeof id === 'string' && id.length > 0)))
+    if (unique.length === 0) return map
+    const { data } = await this.db
+      .from('plan_topics')
+      .select('id, title')
+      .eq('school_id', schoolId)
+      .in('id', unique)
+    for (const row of Array.isArray(data) ? data : []) {
+      if (typeof row?.id === 'string' && typeof row?.title === 'string') {
+        map.set(row.id, row.title)
+      }
+    }
+    return map
+  }
+
+  private async mapSummaryRows(
+    schoolId: string,
+    summariesRaw: any[],
+  ): Promise<CompletedSummaryEvidence[]> {
+    const rows = Array.isArray(summariesRaw) ? summariesRaw : []
+    if (rows.length === 0) return []
+
+    const lessonIds = rows
+      .map((s) => (typeof s?.lesson_id === 'string' ? s.lesson_id : null))
+      .filter((v): v is string => Boolean(v))
+
+    const topicIdsByLesson = new Map<string, string[]>()
+    const allTopicIds: string[] = []
+    if (lessonIds.length > 0) {
+      const { data: sumTopics } = await this.db
+        .from('lesson_summary_topics')
+        .select('lesson_id, topic_id')
+        .eq('school_id', schoolId)
+        .in('lesson_id', lessonIds)
+      for (const st of Array.isArray(sumTopics) ? sumTopics : []) {
+        if (typeof st?.lesson_id !== 'string' || typeof st?.topic_id !== 'string') continue
+        const list = topicIdsByLesson.get(st.lesson_id) ?? []
+        list.push(st.topic_id)
+        topicIdsByLesson.set(st.lesson_id, list)
+        allTopicIds.push(st.topic_id)
+      }
+    }
+
+    const topicTitles = await this.loadTopicTitleMap(schoolId, allTopicIds)
+
+    return rows.map((s: any) => {
+      const lessonId = String(s.lesson_id)
+      const covered: string[] = []
+      for (const tid of topicIdsByLesson.get(lessonId) ?? []) {
+        const title = topicTitles.get(tid)
+        if (title) covered.push(title)
+      }
+      if (Array.isArray(s.extra_covered)) {
+        for (const extra of s.extra_covered) {
+          if (typeof extra === 'string' && extra.trim()) covered.push(extra.trim())
+        }
+      }
+      return {
+        id: lessonId,
+        courseId: String(s.course_id),
+        lessonId,
+        completedAt: String(s.completed_at ?? new Date().toISOString()),
+        whatWeCovered: covered,
+        whatWentWell: String(s.went_well ?? s.earlier_summary ?? ''),
+        whatToWorkOn: String(s.work_on ?? ''),
+      }
+    })
+  }
+
+  private async mapTopicStatusRows(
+    schoolId: string,
+    statusesRaw: any[],
+  ): Promise<TopicStatusEvidence[]> {
+    const rows = Array.isArray(statusesRaw) ? statusesRaw : []
+    if (rows.length === 0) return []
+    const topicTitles = await this.loadTopicTitleMap(
+      schoolId,
+      rows.map((t) => String(t.topic_id ?? '')),
+    )
+    return rows.map((t: any) => {
+      const topicId = String(t.topic_id)
+      return {
+        id: topicId,
+        courseId: String(t.course_id),
+        topicId,
+        topicTitle: topicTitles.get(topicId) ?? 'Course topic',
+        status: (['next', 'taught', 'knows_it', 'needs_work'].includes(t.status)
+          ? t.status
+          : 'next') as TopicStatusEvidence['status'],
+      }
+    })
+  }
+
+  private async loadStartingCheckResultsForCourses(params: {
+    schoolId: string
+    visibleCourseIds: readonly string[]
+    studentId?: string
+    limit: number
+  }): Promise<StartingCheckResultEvidence[]> {
+    const { data: checksRaw } = await this.db
+      .from('starting_checks')
+      .select('id, course_id')
+      .eq('school_id', params.schoolId)
+      .in('course_id', [...params.visibleCourseIds])
+
+    const checks = Array.isArray(checksRaw) ? checksRaw : []
+    if (checks.length === 0) return []
+
+    const courseByCheck = new Map<string, string>()
+    for (const chk of checks) {
+      if (typeof chk?.id === 'string' && typeof chk?.course_id === 'string') {
+        courseByCheck.set(chk.id, chk.course_id)
+      }
+    }
+    const checkIds = Array.from(courseByCheck.keys())
+    if (checkIds.length === 0) return []
+
+    let attemptQuery = this.db
+      .from('starting_check_attempts')
+      .select('id, check_id, finished_at')
+      .eq('school_id', params.schoolId)
+      .in('check_id', checkIds)
+      .not('finished_at', 'is', null)
+      .order('finished_at', { ascending: false })
+      .limit(params.limit)
+
+    if (params.studentId) {
+      attemptQuery = attemptQuery.eq('student_id', params.studentId)
+    }
+
+    const { data: attemptsRaw } = await attemptQuery
+    const attempts = Array.isArray(attemptsRaw) ? attemptsRaw : []
+    if (attempts.length === 0) return []
+
+    const attemptIds = attempts.map((a: any) => String(a.id))
+    const { data: resultsRaw } = await this.db
+      .from('starting_check_results')
+      .select('attempt_id, result')
+      .eq('school_id', params.schoolId)
+      .in('attempt_id', attemptIds)
+
+    const countsByAttempt = new Map<string, { total: number; knew: number; needs: number }>()
+    for (const r of Array.isArray(resultsRaw) ? resultsRaw : []) {
+      if (typeof r?.attempt_id !== 'string') continue
+      const bucket = countsByAttempt.get(r.attempt_id) ?? { total: 0, knew: 0, needs: 0 }
+      bucket.total += 1
+      if (r.result === 'knows_it') bucket.knew += 1
+      else if (r.result === 'needs_work' || r.result === 'not_sure') bucket.needs += 1
+      countsByAttempt.set(r.attempt_id, bucket)
+    }
+
+    return attempts.map((a: any) => {
+      const aid = String(a.id)
+      const counts = countsByAttempt.get(aid) ?? { total: 0, knew: 0, needs: 0 }
+      return {
+        id: aid,
+        courseId: courseByCheck.get(String(a.check_id)) ?? params.visibleCourseIds[0],
+        checkedTopicsCount: counts.total,
+        knewCount: counts.knew,
+        needsTeachingCount: counts.needs,
+        finishedAt: String(a.finished_at ?? new Date().toISOString()),
+      }
+    })
   }
 
   async authorizeStudentInsightsAccess(
@@ -897,18 +1066,29 @@ export class SupabaseInsightsDataSource implements InsightsDataSource {
       filterCourseId,
     )
 
-    const { data: profile } = await this.db
-      .from('user_profiles')
-      .select('id, first_name, full_name, goal')
-      .eq('id', studentId)
-      .maybeSingle()
+    const [{ data: profile }, { data: studentDetail }] = await Promise.all([
+      this.db
+        .from('user_profiles')
+        .select('id, first_name')
+        .eq('id', studentId)
+        .maybeSingle(),
+      this.db
+        .from('student_details')
+        .select('goal')
+        .eq('school_id', actor.schoolId)
+        .eq('student_id', studentId)
+        .maybeSingle(),
+    ])
 
     const firstName =
       typeof profile?.first_name === 'string' && profile.first_name.trim().length > 0
         ? profile.first_name.trim()
-        : String(profile?.full_name ?? 'Student').trim().split(/\s+/)[0] || 'Student'
+        : 'Student'
 
-    const goal = typeof profile?.goal === 'string' && profile.goal.trim() ? profile.goal.trim() : null
+    const goal =
+      typeof studentDetail?.goal === 'string' && studentDetail.goal.trim()
+        ? studentDetail.goal.trim()
+        : null
 
     if (visibleCourseIds.length === 0) {
       return {
@@ -932,13 +1112,13 @@ export class SupabaseInsightsDataSource implements InsightsDataSource {
       { data: statusesRaw },
       { data: submissionsRaw },
       { data: quizzesRaw },
-      { data: checksRaw },
-      { data: attendanceRaw },
+      { data: courseLessonsRaw },
       { data: upcomingRaw },
+      startingCheckResults,
     ] = await Promise.all([
       this.db
         .from('lesson_summaries')
-        .select('id, course_id, lesson_id, completed_at, covered_topics, what_went_well, what_to_work_on, earlier_summary')
+        .select('lesson_id, course_id, completed_at, went_well, work_on, extra_covered, earlier_summary')
         .eq('school_id', actor.schoolId)
         .in('course_id', visibleCourseIds)
         .eq('status', 'complete')
@@ -946,45 +1126,29 @@ export class SupabaseInsightsDataSource implements InsightsDataSource {
         .limit(15),
       this.db
         .from('topic_statuses')
-        .select('id, course_id, topic_id, status')
+        .select('course_id, topic_id, status')
         .eq('school_id', actor.schoolId)
         .eq('student_id', studentId)
         .in('course_id', visibleCourseIds)
         .limit(50),
       this.db
         .from('submissions')
-        .select('id, assignment_id, score, feedback, graded_at')
+        .select('id, assignment_id, score, feedback, reviewed_at')
         .eq('school_id', actor.schoolId)
         .eq('student_id', studentId)
-        .not('graded_at', 'is', null)
-        .order('graded_at', { ascending: false })
+        .not('reviewed_at', 'is', null)
+        .order('reviewed_at', { ascending: false })
         .limit(12),
       this.db
-        .from('quiz_attempts')
-        .select('id, course_id, title, score, max_score, finished_at')
+        .from('quizzes')
+        .select('id, course_id, title')
         .eq('school_id', actor.schoolId)
-        .eq('student_id', studentId)
-        .in('course_id', visibleCourseIds)
-        .not('finished_at', 'is', null)
-        .order('finished_at', { ascending: false })
-        .limit(12),
+        .in('course_id', visibleCourseIds),
       this.db
-        .from('starting_check_attempts')
-        .select('id, course_id, answered_count, knew_count, needs_teaching_count, finished_at')
+        .from('live_classes')
+        .select('id, course_id')
         .eq('school_id', actor.schoolId)
-        .eq('student_id', studentId)
-        .in('course_id', visibleCourseIds)
-        .eq('status', 'finished')
-        .order('finished_at', { ascending: false })
-        .limit(6),
-      this.db
-        .from('attendance_records')
-        .select('id, live_class_id, course_id, status, joined_at')
-        .eq('school_id', actor.schoolId)
-        .eq('student_id', studentId)
-        .in('course_id', visibleCourseIds)
-        .order('joined_at', { ascending: false })
-        .limit(20),
+        .in('course_id', visibleCourseIds),
       this.db
         .from('live_classes')
         .select('id, course_id, scheduled_at, title')
@@ -994,78 +1158,115 @@ export class SupabaseInsightsDataSource implements InsightsDataSource {
         .gte('scheduled_at', new Date().toISOString())
         .order('scheduled_at', { ascending: true })
         .limit(8),
+      this.loadStartingCheckResultsForCourses({
+        schoolId: actor.schoolId,
+        visibleCourseIds,
+        studentId,
+        limit: 6,
+      }),
     ])
 
-    const completedSummaries: CompletedSummaryEvidence[] = (Array.isArray(summariesRaw) ? summariesRaw : []).map(
-      (s: any) => ({
-        id: String(s.id),
-        courseId: String(s.course_id),
-        lessonId: String(s.lesson_id),
-        completedAt: String(s.completed_at ?? new Date().toISOString()),
-        whatWeCovered: Array.isArray(s.covered_topics)
-          ? s.covered_topics.filter((v: unknown): v is string => typeof v === 'string')
-          : [],
-        whatWentWell: String(s.what_went_well ?? s.earlier_summary ?? ''),
-        whatToWorkOn: String(s.what_to_work_on ?? ''),
-      }),
-    )
+    const [completedSummaries, topicStatuses] = await Promise.all([
+      this.mapSummaryRows(actor.schoolId, summariesRaw ?? []),
+      this.mapTopicStatusRows(actor.schoolId, statusesRaw ?? []),
+    ])
 
-    const topicStatuses: TopicStatusEvidence[] = (Array.isArray(statusesRaw) ? statusesRaw : []).map(
-      (t: any) => ({
-        id: String(t.id),
-        courseId: String(t.course_id),
-        topicId: String(t.topic_id),
-        topicTitle: String(t.topic_title ?? 'Course topic'),
-        status: (['next', 'taught', 'knows_it', 'needs_work'].includes(t.status)
-          ? t.status
-          : 'next') as TopicStatusEvidence['status'],
-      }),
+    const subRows: any[] = Array.isArray(submissionsRaw) ? submissionsRaw : []
+    const assignmentIds = Array.from(
+      new Set(
+        subRows
+          .map((s) => (typeof s?.assignment_id === 'string' ? s.assignment_id : null))
+          .filter((v): v is string => Boolean(v)),
+      ),
     )
+    const assignmentMeta = new Map<string, { courseId: string; title: string }>()
+    if (assignmentIds.length > 0) {
+      const { data: assignmentsRaw } = await this.db
+        .from('assignments')
+        .select('id, course_id, title')
+        .eq('school_id', actor.schoolId)
+        .in('course_id', visibleCourseIds)
+        .in('id', assignmentIds)
+      for (const a of Array.isArray(assignmentsRaw) ? assignmentsRaw : []) {
+        if (typeof a?.id === 'string' && typeof a?.course_id === 'string') {
+          assignmentMeta.set(a.id, {
+            courseId: a.course_id,
+            title: String(a.title ?? 'Homework'),
+          })
+        }
+      }
+    }
+    const markedHomework: MarkedHomeworkEvidence[] = subRows
+      .filter((h: any) => assignmentMeta.has(String(h.assignment_id)))
+      .map((h: any) => {
+        const meta = assignmentMeta.get(String(h.assignment_id))!
+        return {
+          id: String(h.id),
+          courseId: meta.courseId,
+          title: meta.title,
+          markLabel: h.score !== null && h.score !== undefined ? String(h.score) : null,
+          feedback: typeof h.feedback === 'string' ? h.feedback : null,
+          markedAt: String(h.reviewed_at ?? new Date().toISOString()),
+        }
+      })
 
-    const markedHomework: MarkedHomeworkEvidence[] = (Array.isArray(submissionsRaw) ? submissionsRaw : []).map(
-      (h: any) => ({
-        id: String(h.id),
-        courseId: visibleCourseIds[0],
-        title: String(h.title ?? 'Homework'),
-        markLabel: h.score !== null && h.score !== undefined ? String(h.score) : null,
-        feedback: typeof h.feedback === 'string' ? h.feedback : null,
-        markedAt: String(h.graded_at ?? new Date().toISOString()),
-      }),
-    )
+    const quizMeta = new Map<string, { courseId: string; title: string }>()
+    for (const q of Array.isArray(quizzesRaw) ? quizzesRaw : []) {
+      if (typeof q?.id === 'string' && typeof q?.course_id === 'string') {
+        quizMeta.set(q.id, {
+          courseId: q.course_id,
+          title: String(q.title ?? 'Quiz'),
+        })
+      }
+    }
+    let quizResults: QuizResultEvidence[] = []
+    if (quizMeta.size > 0) {
+      const { data: attemptRows } = await this.db
+        .from('quiz_attempts')
+        .select('id, quiz_id, score, total, finished_at')
+        .eq('school_id', actor.schoolId)
+        .eq('student_id', studentId)
+        .in('quiz_id', Array.from(quizMeta.keys()))
+        .not('finished_at', 'is', null)
+        .order('finished_at', { ascending: false })
+        .limit(12)
+      quizResults = (Array.isArray(attemptRows) ? attemptRows : []).map((q: any) => {
+        const meta = quizMeta.get(String(q.quiz_id))
+        return {
+          id: String(q.id),
+          courseId: meta?.courseId ?? visibleCourseIds[0],
+          title: meta?.title ?? 'Quiz',
+          score: Number(q.score ?? 0),
+          maxScore: Math.max(1, Number(q.total ?? 1)),
+          finishedAt: String(q.finished_at ?? new Date().toISOString()),
+        }
+      })
+    }
 
-    const quizResults: QuizResultEvidence[] = (Array.isArray(quizzesRaw) ? quizzesRaw : []).map(
-      (q: any) => ({
-        id: String(q.id),
-        courseId: String(q.course_id),
-        title: String(q.title ?? 'Quiz'),
-        score: Number(q.score ?? 0),
-        maxScore: Math.max(1, Number(q.max_score ?? 1)),
-        finishedAt: String(q.finished_at ?? new Date().toISOString()),
-      }),
-    )
-
-    const startingCheckResults: StartingCheckResultEvidence[] = (Array.isArray(checksRaw) ? checksRaw : []).map(
-      (c: any) => ({
-        id: String(c.id),
-        courseId: String(c.course_id),
-        checkedTopicsCount: Number(c.answered_count ?? 0),
-        knewCount: Number(c.knew_count ?? 0),
-        needsTeachingCount: Number(c.needs_teaching_count ?? 0),
-        finishedAt: String(c.finished_at ?? new Date().toISOString()),
-      }),
-    )
-
-    const attendance: AttendanceEvidence[] = (Array.isArray(attendanceRaw) ? attendanceRaw : []).map(
-      (a: any) => ({
+    const courseByLesson = new Map<string, string>()
+    for (const l of Array.isArray(courseLessonsRaw) ? courseLessonsRaw : []) {
+      if (typeof l?.id === 'string' && typeof l?.course_id === 'string') {
+        courseByLesson.set(l.id, l.course_id)
+      }
+    }
+    let attendance: AttendanceEvidence[] = []
+    if (courseByLesson.size > 0) {
+      const { data: attendanceRaw } = await this.db
+        .from('attendance_records')
+        .select('id, live_class_id, joined_at')
+        .eq('school_id', actor.schoolId)
+        .eq('student_id', studentId)
+        .in('live_class_id', Array.from(courseByLesson.keys()))
+        .order('joined_at', { ascending: false })
+        .limit(20)
+      attendance = (Array.isArray(attendanceRaw) ? attendanceRaw : []).map((a: any) => ({
         id: String(a.id),
-        courseId: String(a.course_id),
+        courseId: courseByLesson.get(String(a.live_class_id)) ?? visibleCourseIds[0],
         lessonId: String(a.live_class_id),
-        status: (['attended', 'late', 'left_early', 'missed'].includes(a.status)
-          ? a.status
-          : 'attended') as AttendanceEvidence['status'],
+        status: 'attended' as const,
         occurredAt: String(a.joined_at ?? new Date().toISOString()),
-      }),
-    )
+      }))
+    }
 
     const upcomingLessons: UpcomingLessonSlot[] = (Array.isArray(upcomingRaw) ? upcomingRaw : []).map(
       (l: any) => ({
@@ -1120,12 +1321,12 @@ export class SupabaseInsightsDataSource implements InsightsDataSource {
     const [
       { data: summariesRaw },
       { data: statusesRaw },
-      { data: checksRaw },
       { data: upcomingRaw },
+      startingCheckResults,
     ] = await Promise.all([
       this.db
         .from('lesson_summaries')
-        .select('id, course_id, lesson_id, completed_at, covered_topics, what_went_well, what_to_work_on, earlier_summary')
+        .select('lesson_id, course_id, completed_at, went_well, work_on, extra_covered, earlier_summary')
         .eq('school_id', actor.schoolId)
         .in('course_id', visibleCourseIds)
         .eq('status', 'complete')
@@ -1133,19 +1334,11 @@ export class SupabaseInsightsDataSource implements InsightsDataSource {
         .limit(20),
       this.db
         .from('topic_statuses')
-        .select('id, course_id, topic_id, status')
+        .select('course_id, topic_id, status')
         .eq('school_id', actor.schoolId)
         .in('course_id', visibleCourseIds)
         .in('status', ['needs_work', 'next'])
         .limit(40),
-      this.db
-        .from('starting_check_attempts')
-        .select('id, course_id, answered_count, knew_count, needs_teaching_count, finished_at')
-        .eq('school_id', actor.schoolId)
-        .in('course_id', visibleCourseIds)
-        .eq('status', 'finished')
-        .order('finished_at', { ascending: false })
-        .limit(10),
       this.db
         .from('live_classes')
         .select('id, course_id, scheduled_at, title')
@@ -1155,39 +1348,26 @@ export class SupabaseInsightsDataSource implements InsightsDataSource {
         .gte('scheduled_at', new Date().toISOString())
         .order('scheduled_at', { ascending: true })
         .limit(12),
+      this.loadStartingCheckResultsForCourses({
+        schoolId: actor.schoolId,
+        visibleCourseIds,
+        limit: 10,
+      }),
+    ])
+
+    const [completedSummaries, topicStatuses] = await Promise.all([
+      this.mapSummaryRows(actor.schoolId, summariesRaw ?? []),
+      this.mapTopicStatusRows(actor.schoolId, statusesRaw ?? []),
     ])
 
     return {
       schoolId: actor.schoolId,
       personId: actor.personId,
       visibleCourseIds,
-      completedSummaries: (Array.isArray(summariesRaw) ? summariesRaw : []).map((s: any) => ({
-        id: String(s.id),
-        courseId: String(s.course_id),
-        lessonId: String(s.lesson_id),
-        completedAt: String(s.completed_at ?? new Date().toISOString()),
-        whatWeCovered: Array.isArray(s.covered_topics)
-          ? s.covered_topics.filter((v: unknown): v is string => typeof v === 'string')
-          : [],
-        whatWentWell: String(s.what_went_well ?? s.earlier_summary ?? ''),
-        whatToWorkOn: String(s.what_to_work_on ?? ''),
-      })),
-      topicStatuses: (Array.isArray(statusesRaw) ? statusesRaw : []).map((t: any) => ({
-        id: String(t.id),
-        courseId: String(t.course_id),
-        topicId: String(t.topic_id),
-        topicTitle: String(t.topic_title ?? 'Course topic'),
-        status: (t.status === 'needs_work' ? 'needs_work' : 'next') as TopicStatusEvidence['status'],
-      })),
+      completedSummaries,
+      topicStatuses,
       markedHomework: [],
-      startingCheckResults: (Array.isArray(checksRaw) ? checksRaw : []).map((c: any) => ({
-        id: String(c.id),
-        courseId: String(c.course_id),
-        checkedTopicsCount: Number(c.answered_count ?? 0),
-        knewCount: Number(c.knew_count ?? 0),
-        needsTeachingCount: Number(c.needs_teaching_count ?? 0),
-        finishedAt: String(c.finished_at ?? new Date().toISOString()),
-      })),
+      startingCheckResults,
       upcomingLessons: (Array.isArray(upcomingRaw) ? upcomingRaw : []).map((l: any) => ({
         id: String(l.id),
         courseId: String(l.course_id),

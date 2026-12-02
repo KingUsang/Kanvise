@@ -1,10 +1,11 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Avatar } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button, LinkButton } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ModalDialog } from '@/components/ui/dialog'
@@ -17,6 +18,7 @@ import { ErrorState } from '@/components/dashboard/async-states'
 import type { FieldState } from '@/lib/offline/save-queue'
 import { lessonPersonName, type LessonDetail } from '@/lib/lessons-api'
 import type { HomeworkSummaryItem, StaffSummary, SummaryMark, SummaryStudent } from '@/lib/lesson-summary-api'
+import type { LessonSummaryDraft } from '@/lib/kavi/types'
 import { formatDay } from '@/lib/lessons-format'
 import {
   editedText, MARK_LABEL, markKey, SUMMARY_HOMEWORK_ENABLED, viewFor, WENT_WELL_PLACEHOLDER, WORK_ON_PLACEHOLDER,
@@ -50,10 +52,31 @@ export function SummaryEditorSkeleton() {
   )
 }
 
-function Section({ id, title, children, invalid = false, hint }: { id: string; title: string; children: ReactNode; invalid?: boolean; hint?: string }) {
+function Section({ id, title, children, invalid = false, hint, kaviDrafted = false }: {
+  id: string
+  title: string
+  children: ReactNode
+  invalid?: boolean
+  hint?: string
+  kaviDrafted?: boolean
+}) {
   return (
-    <Card role="region" aria-labelledby={id} className={invalid ? 'border-dashboard-danger ring-1 ring-dashboard-danger' : ''} data-invalid={invalid ? 'true' : undefined}>
-      <h2 id={id} className="text-dashboard-section-title font-semibold text-dashboard-foreground">{title}</h2>
+    <Card
+      role="region"
+      aria-labelledby={id}
+      className={
+        invalid
+          ? 'border-dashboard-danger ring-1 ring-dashboard-danger'
+          : kaviDrafted
+            ? 'border-dashboard-primary/40'
+            : ''
+      }
+      data-invalid={invalid ? 'true' : undefined}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={id} className="text-dashboard-section-title font-semibold text-dashboard-foreground">{title}</h2>
+        {kaviDrafted ? <Badge tone="info">Kavi&apos;s draft</Badge> : null}
+      </div>
       {hint ? <p className="mt-1 text-dashboard-small text-dashboard-muted">{hint}</p> : null}
       <div className="mt-3 space-y-3">{children}</div>
     </Card>
@@ -156,6 +179,14 @@ export type SummaryEditorProps = {
   /** Step 7 supplies the Homework section here. Not drawn while SUMMARY_HOMEWORK_ENABLED is off. */
   homeworkSlot?: ReactNode
   previewOpen?: boolean
+  kaviTopSlot?: ReactNode
+  kaviCoveredPicks?: LessonSummaryDraft['covered_topic_picks']
+  kaviWentWellDrafted?: boolean
+  kaviWentWellSuggestion?: { text: string; onUse: () => void } | null
+  kaviWorkOnDrafted?: boolean
+  kaviWorkOnSuggestion?: { text: string; onUse: () => void } | null
+  kaviHomeworkSuggestion?: { title: string; instructions: string; onUse: () => void } | null
+  notesOpenRequest?: number
 }
 
 export type DraftUpdate = Draft | ((current: Draft) => Draft)
@@ -198,10 +229,36 @@ function Unavailable({ lesson, data }: { lesson: LessonDetail; data: StaffSummar
   )
 }
 
-function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online, onRetrySave, problem, completing, onComplete, onNoSummary, notes, homeworkSlot }: SummaryEditorProps & { data: StaffSummary; lesson: LessonDetail }) {
+function EditorReady({
+  data,
+  lesson,
+  draft,
+  onDraft,
+  saveState,
+  savedAt,
+  online,
+  onRetrySave,
+  problem,
+  completing,
+  onComplete,
+  onNoSummary,
+  notes,
+  homeworkSlot,
+  kaviTopSlot,
+  kaviCoveredPicks = [],
+  kaviWentWellDrafted = false,
+  kaviWentWellSuggestion = null,
+  kaviWorkOnDrafted = false,
+  kaviWorkOnSuggestion = null,
+  kaviHomeworkSuggestion = null,
+  notesOpenRequest = 0,
+}: SummaryEditorProps & { data: StaffSummary; lesson: LessonDetail }) {
   const [adding, setAdding] = useState(false)
   const [previewing, setPreviewing] = useState(false)
   const [notesOpen, setNotesOpen] = useState(data.notes.body.trim().length > 0)
+  useEffect(() => {
+    if (notesOpenRequest > 0) setNotesOpen(true)
+  }, [notesOpenRequest])
   const included = data.students.filter((student) => student.included)
   const group = data.students.length > 1
   const [activeStudent, setActiveStudent] = useState(included[0]?.id ?? '')
@@ -211,6 +268,26 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
   const linkedTopicId = lesson.topic?.id ?? null
 
   if (data.state !== 'closed' && data.state !== 'awaiting' && data.state !== 'complete') return <Unavailable lesson={lesson} data={data} />
+
+  const untickedKaviPicks = kaviCoveredPicks.filter((pick) => {
+    if (pick.topic_id && topicsById.has(pick.topic_id)) {
+      return !draft.topicIds.includes(pick.topic_id)
+    }
+    return !draft.extra.includes(pick.label)
+  })
+
+  const acceptKaviPick = (pick: LessonSummaryDraft['covered_topic_picks'][number]) => {
+    if (pick.topic_id && topicsById.has(pick.topic_id)) {
+      setTopic(pick.topic_id, true)
+    } else {
+      onDraft((current) => ({
+        ...current,
+        extra: current.extra.includes(pick.label)
+          ? current.extra
+          : [...current.extra, pick.label].slice(0, 20),
+      }))
+    }
+  }
 
   const complete = data.state === 'complete'
   const offlineReason = online ? undefined : COMPLETE_OFFLINE_REASON
@@ -274,6 +351,7 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
       ) : null}
       {complete ? <Alert tone="info">This summary is complete. Changes save as you type, and your student sees the latest version.</Alert> : null}
       {problem ? <Alert role="alert">{problem.message}</Alert> : null}
+      {kaviTopSlot}
 
       {group || absent.length > 0 ? (
         <Card aria-label="Who it's for" className="space-y-3">
@@ -361,6 +439,32 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
               </li>
             )
           })}
+          {untickedKaviPicks.map((pick, idx) => (
+            <li
+              key={`kavi-pick-${pick.topic_id ?? idx}-${pick.label}`}
+              className="rounded-dashboard-control border border-dashboard-primary/30 bg-dashboard-primary/5 p-3"
+            >
+              <label className="flex min-h-11 cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-5 shrink-0 accent-[var(--dashboard-primary)]"
+                  checked={false}
+                  onChange={() => acceptKaviPick(pick)}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-dashboard-foreground">{pick.label}</span>
+                    <Badge tone="info">Kavi&apos;s pick</Badge>
+                  </span>
+                  {pick.evidence ? (
+                    <span className="mt-0.5 block text-dashboard-small text-dashboard-muted">
+                      {pick.evidence}
+                    </span>
+                  ) : null}
+                </span>
+              </label>
+            </li>
+          ))}
           {draft.extra.map((line, index) => (
             <li key={`${line}-${index}`} className="flex min-h-11 items-center justify-between gap-3 rounded-dashboard-control border border-dashboard-outline px-3">
               <span className="min-w-0 break-words">{line}</span>
@@ -371,20 +475,38 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
         <button type="button" className={quiet} onClick={() => setAdding(true)}><Plus aria-hidden="true" className="size-4" />Add something else we covered</button>
       </Section>
 
-      <Section id="summary-went-well" title="What went well" invalid={Boolean(problem && !problem.comment && !draft.workOn.trim())}>
+      <Section id="summary-went-well" title="What went well" invalid={Boolean(problem && !problem.comment && !draft.workOn.trim())} kaviDrafted={kaviWentWellDrafted}>
         {group && draft.perStudent && activeId ? (
           <TextBox id={`went-well-${activeId}`} label={`What went well for ${lessonPersonName(included.find((student) => student.id === activeId) as SummaryStudent)}`} value={note(activeId).went_well} onChange={(value) => setNote(activeId, { went_well: value })} placeholder={WENT_WELL_PLACEHOLDER} />
         ) : (
           <TextBox id="went-well" label="What went well" value={draft.wentWell} onChange={(value) => onDraft((current) => ({ ...current, wentWell: value }))} placeholder={WENT_WELL_PLACEHOLDER} />
         )}
+        {kaviWentWellSuggestion ? (
+          <div className="space-y-2 rounded-dashboard-control border border-dashboard-primary/30 bg-dashboard-primary/5 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-dashboard-small font-semibold text-dashboard-foreground">Kavi suggests</span>
+              <Button type="button" variant="outline" onClick={kaviWentWellSuggestion.onUse}>Use this</Button>
+            </div>
+            <p className="whitespace-pre-line text-dashboard-small text-dashboard-foreground">{kaviWentWellSuggestion.text}</p>
+          </div>
+        ) : null}
       </Section>
 
-      <Section id="summary-work-on" title="What to work on" invalid={Boolean(problem && !problem.comment && !draft.wentWell.trim())}>
+      <Section id="summary-work-on" title="What to work on" invalid={Boolean(problem && !problem.comment && !draft.wentWell.trim())} kaviDrafted={kaviWorkOnDrafted}>
         {group && draft.perStudent && activeId ? (
           <TextBox id={`work-on-${activeId}`} label={`What to work on for ${lessonPersonName(included.find((student) => student.id === activeId) as SummaryStudent)}`} value={note(activeId).work_on} onChange={(value) => setNote(activeId, { work_on: value })} placeholder={WORK_ON_PLACEHOLDER} />
         ) : (
           <TextBox id="work-on" label="What to work on" value={draft.workOn} onChange={(value) => onDraft((current) => ({ ...current, workOn: value }))} placeholder={WORK_ON_PLACEHOLDER} />
         )}
+        {kaviWorkOnSuggestion ? (
+          <div className="space-y-2 rounded-dashboard-control border border-dashboard-primary/30 bg-dashboard-primary/5 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-dashboard-small font-semibold text-dashboard-foreground">Kavi suggests</span>
+              <Button type="button" variant="outline" onClick={kaviWorkOnSuggestion.onUse}>Use this</Button>
+            </div>
+            <p className="whitespace-pre-line text-dashboard-small text-dashboard-foreground">{kaviWorkOnSuggestion.text}</p>
+          </div>
+        ) : null}
         <p className="text-dashboard-small text-dashboard-muted">Specific examples help most.</p>
         {group && !draft.perStudent ? (
           <>
@@ -403,7 +525,19 @@ function EditorReady({ data, lesson, draft, onDraft, saveState, savedAt, online,
         ) : null}
       </Section>
 
-      {SUMMARY_HOMEWORK_ENABLED && homeworkSlot ? <Section id="summary-homework" title="Homework">{homeworkSlot}</Section> : null}
+      {SUMMARY_HOMEWORK_ENABLED && (homeworkSlot || kaviHomeworkSuggestion) ? (
+        <Section id="summary-homework" title="Homework">
+          {homeworkSlot}
+          {kaviHomeworkSuggestion ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-dashboard-control border border-dashboard-primary/30 bg-dashboard-primary/5 p-3">
+              <p className="text-dashboard-small text-dashboard-foreground">
+                <span className="font-semibold">Kavi suggests homework:</span> {kaviHomeworkSuggestion.title}
+              </p>
+              <Button type="button" variant="outline" onClick={kaviHomeworkSuggestion.onUse}>Use this</Button>
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
 
       <Section id="summary-notes" title="Lesson notes">
         {notesOpen ? notes : <button type="button" className={quiet} onClick={() => setNotesOpen(true)}><Plus aria-hidden="true" className="size-4" />Add lesson notes</button>}

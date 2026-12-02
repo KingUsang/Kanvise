@@ -19,8 +19,9 @@ import {
  * the right. On phones the list is the first screen and a section opens with
  * a back arrow (16 Settings).
  */
-export function SettingsView({ isAdmin, section, onSelect, query, onQuery, onPickRow, children }: {
+export function SettingsView({ isAdmin, showKavi = true, section, onSelect, query, onQuery, onPickRow, children }: {
   isAdmin: boolean
+  showKavi?: boolean
   /** null: nothing chosen yet. Desktop shows the first section, phones show the list. */
   section: SettingsSectionId | null
   onSelect: (id: SettingsSectionId | null) => void
@@ -29,11 +30,11 @@ export function SettingsView({ isAdmin, section, onSelect, query, onQuery, onPic
   onPickRow: (row: SettingsRow) => void
   children: ReactNode
 }) {
-  const groups = groupedSettingsSections(isAdmin)
+  const groups = groupedSettingsSections(isAdmin, showKavi)
   const first = groups[0]?.sections[0]?.id ?? 'profile'
   const current = section ?? first
   const searching = query.trim().length > 0
-  const results = searching ? findSettingRows(query, isAdmin) : []
+  const results = searching ? findSettingRows(query, isAdmin, showKavi) : []
 
   return (
     <div className="mx-auto w-full max-w-[1100px]">
