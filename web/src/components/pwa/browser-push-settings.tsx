@@ -30,6 +30,11 @@ export function BrowserPushSettings({ token: initialToken, previewState, preview
   const [error, setError] = useState<'load' | 'save' | null>(previewError ?? null)
 
   async function refresh() {
+    if (previewState) {
+      setState(previewState)
+      setError(previewError ?? null)
+      return
+    }
     setState('loading')
     setError(null)
     const nextToken = initialToken || await getCurrentAccessToken(createClient())
@@ -61,6 +66,10 @@ export function BrowserPushSettings({ token: initialToken, previewState, preview
 
   async function toggle() {
     if (previewState) {
+      if (previewError === 'save') {
+        setError('save')
+        return
+      }
       setState((current) => current === 'enabled' ? 'disabled' : 'enabled')
       setError(null)
       return

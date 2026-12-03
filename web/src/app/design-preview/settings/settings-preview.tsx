@@ -52,7 +52,9 @@ const SECTION_OF: Record<string, SettingsSectionId> = {
 
 function pushStateFor(state: string): BrowserPushState {
   const value = state.replace('cfg-n-', '')
-  return value === 'blocked' || value === 'unsupported' || value === 'enabled' || value === 'loading' || value === 'unavailable' ? value : 'disabled'
+  if (value === 'error') return 'unavailable'
+  if (value === 'blocked' || value === 'unsupported' || value === 'enabled' || value === 'loading' || value === 'unavailable') return value
+  return 'disabled'
 }
 
 function sectionFor(state: string): SettingsSectionId | null {
@@ -103,7 +105,7 @@ export function SettingsPreview({ role, state }: { role: Role; state: string }) 
           ) : null}
         </>
       )
-    } else if (active === 'notifications') content = <NotificationsSection rows={NOTIFICATION_ROWS} save={state === 'cfg-n-save-error' ? async () => { throw new Error('preview') } : resolved} browserPushState={pushStateFor(state)} browserPushError={state === 'cfg-n-error' ? 'load' : null} />
+    } else if (active === 'notifications') content = <NotificationsSection rows={NOTIFICATION_ROWS} save={resolved} browserPushState={pushStateFor(state)} browserPushError={state === 'cfg-n-error' ? 'load' : state === 'cfg-n-save-error' ? 'save' : null} />
     else if (active === 'teach') content = <TeachSection teaching={TEACHING} save={resolved} />
     else if (active === 'lessons') content = <LessonsSection settings={settings} save={resolved} highlight={state === 'cfg-highlight' ? 'record-lessons' : null} />
     else if (active === 'general') content = <GeneralSection settings={settings} onSave={resolved} onLogo={resolved} showTeamLink={role === 'admin'} />
