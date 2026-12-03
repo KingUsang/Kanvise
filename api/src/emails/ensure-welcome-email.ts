@@ -42,6 +42,8 @@ const deliveryStore: WelcomeDeliveryStore = {
   async markSent(idempotencyKey, providerMessageId) {
     const { error } = await supabase.from('email_deliveries').update({
       status: 'sent',
+      delivery_state: 'accepted',
+      delivery_state_at: new Date().toISOString(),
       provider_message_id: providerMessageId,
       sent_at: new Date().toISOString(),
       last_error: null,
@@ -53,6 +55,8 @@ const deliveryStore: WelcomeDeliveryStore = {
   async markFailed(idempotencyKey, safeError) {
     const { error } = await supabase.from('email_deliveries').update({
       status: 'failed',
+      delivery_state: 'failed',
+      delivery_state_at: new Date().toISOString(),
       last_error: safeError.slice(0, 500),
       claimed_until: null,
       updated_at: new Date().toISOString(),
@@ -98,7 +102,8 @@ export async function ensureWelcomeEmail(
       idempotencyKey,
     })
     providerAccepted = true
-    // The email is delivered. A failing ledger write must not mark it failed.
+    // The provider accepted the email. A failing ledger write must not mark it failed;
+    // inbox delivery remains unknown until a provider event arrives.
     const recorded = await retryWrite(() => dependencies.store.markSent(idempotencyKey, result.id))
     if (!recorded) {
       console.error('email.sent_state_write_failed', { event: 'welcome', idempotencyKey })

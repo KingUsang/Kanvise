@@ -1,12 +1,14 @@
 /*
  * What Settings (12) shows. Groups and section names are D-17 to D-19:
- * PERSONAL, LESSONS, ACCOUNT. Notifications and Billing are not here yet;
- * Kavi appears under LESSONS when Kavi is configured.
+ * PERSONAL, LESSONS, ACCOUNT. Notification preferences are personal controls;
+ * Kavi appears under LESSONS when Kavi is configured, and Billing remains
+ * hidden until its contract exists.
  */
 export type SettingsGroupId = 'personal' | 'lessons' | 'account'
 export type SettingsSectionId =
   | 'profile'
   | 'security'
+  | 'notifications'
   | 'teach'
   | 'lessons'
   | 'kavi'
@@ -30,6 +32,7 @@ export const SETTINGS_GROUP_LABELS: Record<SettingsGroupId, string> = {
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'profile', group: 'personal', label: 'My profile', personal: true },
   { id: 'security', group: 'personal', label: 'Sign-in and security', personal: true },
+  { id: 'notifications', group: 'personal', label: 'Notifications', personal: true },
   { id: 'teach', group: 'lessons', label: 'How you teach', personal: false },
   { id: 'lessons', group: 'lessons', label: 'Lessons and classroom', personal: false },
   { id: 'kavi', group: 'lessons', label: 'Kavi', personal: false },
@@ -73,6 +76,7 @@ export const SETTINGS_ROWS: SettingsRow[] = [
   { id: 'email', title: 'Email', line: 'This is the email you sign in with.', section: 'security', card: null },
   { id: 'password', title: 'Password', line: 'Must be at least 8 characters.', section: 'security', card: null },
   { id: 'devices', title: 'Sign out everywhere else', line: 'Signs you out of Kanvise on every other phone and computer.', section: 'security', card: null },
+  { id: 'notification-preferences', title: 'Notification preferences', line: 'Choose which lesson and teaching updates reach you.', section: 'notifications', card: null },
   { id: 'audience', title: 'Who you mostly teach', line: 'Sets the default lesson length and the reading level of what Kavi writes for students.', section: 'teach', card: null },
   { id: 'class-format', title: 'How you usually teach', line: 'Sets how the People step of the New course wizard starts.', section: 'teach', card: null },
   { id: 'subjects', title: 'Subjects', line: 'Suggested first in the New course wizard.', section: 'teach', card: null },

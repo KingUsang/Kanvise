@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "account_invitations": {
                   Row: {
-                    "accepted_at": string | null,"auth_started_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"metadata": NonNullable<Json>,"role": string,"school_id": string,"status": string,"student_profile_id": string | null,"supabase_auth_id": string | null,"token_hash": string,"tutor_invite_id": string | null,"updated_at": string
+                    "accepted_at": string | null,"auth_started_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"metadata": NonNullable<Json>,"reminder_sent_at": string | null,"role": string,"school_id": string,"status": string,"student_profile_id": string | null,"supabase_auth_id": string | null,"token_hash": string,"tutor_invite_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"auth_started_at"?: string | null,"created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by": string,"metadata"?: NonNullable<Json>,"role": string,"school_id": string,"status"?: string,"student_profile_id"?: string | null,"supabase_auth_id"?: string | null,"token_hash": string,"tutor_invite_id"?: string | null,"updated_at"?: string
+                    "accepted_at"?: string | null,"auth_started_at"?: string | null,"created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by": string,"metadata"?: NonNullable<Json>,"reminder_sent_at"?: string | null,"role": string,"school_id": string,"status"?: string,"student_profile_id"?: string | null,"supabase_auth_id"?: string | null,"token_hash": string,"tutor_invite_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"auth_started_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"metadata"?: NonNullable<Json>,"role"?: string,"school_id"?: string,"status"?: string,"student_profile_id"?: string | null,"supabase_auth_id"?: string | null,"token_hash"?: string,"tutor_invite_id"?: string | null,"updated_at"?: string
+                    "accepted_at"?: string | null,"auth_started_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"metadata"?: NonNullable<Json>,"reminder_sent_at"?: string | null,"role"?: string,"school_id"?: string,"status"?: string,"student_profile_id"?: string | null,"supabase_auth_id"?: string | null,"token_hash"?: string,"tutor_invite_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -840,16 +840,30 @@ isOneToOne: false
                   Relationships: [
 
                   ]
-                },"email_deliveries": {
+                },"email_delivery_events": {
                   Row: {
-                    "attempt_count": number,"claimed_until": string | null,"created_at": string,"event_type": string,"id": string,"idempotency_key": string,"last_error": string | null,"provider_message_id": string | null,"recipient_email": string,"sent_at": string | null,"status": string,"updated_at": string
+                    "created_at": string,"id": string,"occurred_at": string,"provider": string,"provider_event_id": string,"provider_message_id": string | null,"reason": string | null,"state": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempt_count"?: number,"claimed_until"?: string | null,"created_at"?: string,"event_type": string,"id"?: string,"idempotency_key": string,"last_error"?: string | null,"provider_message_id"?: string | null,"recipient_email": string,"sent_at"?: string | null,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"occurred_at": string,"provider": string,"provider_event_id": string,"provider_message_id"?: string | null,"reason"?: string | null,"state": string
                   }
                   Update: {
-                    "attempt_count"?: number,"claimed_until"?: string | null,"created_at"?: string,"event_type"?: string,"id"?: string,"idempotency_key"?: string,"last_error"?: string | null,"provider_message_id"?: string | null,"recipient_email"?: string,"sent_at"?: string | null,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"occurred_at"?: string,"provider"?: string,"provider_event_id"?: string,"provider_message_id"?: string | null,"reason"?: string | null,"state"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"email_deliveries": {
+                  Row: {
+                    "attempt_count": number,"claimed_until": string | null,"created_at": string,"delivery_error": string | null,"delivery_state": string,"delivery_state_at": string | null,"event_type": string,"id": string,"idempotency_key": string,"last_error": string | null,"provider_message_id": string | null,"recipient_email": string,"sent_at": string | null,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_count"?: number,"claimed_until"?: string | null,"created_at"?: string,"delivery_error"?: string | null,"delivery_state"?: string,"delivery_state_at"?: string | null,"event_type": string,"id"?: string,"idempotency_key": string,"last_error"?: string | null,"provider_message_id"?: string | null,"recipient_email": string,"sent_at"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "attempt_count"?: number,"claimed_until"?: string | null,"created_at"?: string,"delivery_error"?: string | null,"delivery_state"?: string,"delivery_state_at"?: string | null,"event_type"?: string,"id"?: string,"idempotency_key"?: string,"last_error"?: string | null,"provider_message_id"?: string | null,"recipient_email"?: string,"sent_at"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
 
@@ -4189,6 +4203,9 @@ isOneToOne: false
 "reschedule_lessons":
 { Args: { "p_actor_id": string,"p_duration_minutes": number,"p_lesson_id": string,"p_local_start": string,"p_school_id": string,"p_scope": string }; Returns: Json
                            },
+"reschedule_lessons_with_lifecycle_outbox":
+{ Args: { "p_actor_id": string,"p_duration_minutes": number,"p_lesson_id": string,"p_local_start": string,"p_school_id": string,"p_scope": string }; Returns: Json
+                           },
 "restore_lessons":
 { Args: { "p_actor_id": string,"p_lesson_ids": (string)[],"p_school_id": string }; Returns: Json
                            },
@@ -4198,7 +4215,13 @@ isOneToOne: false
 "schedule_lessons":
 { Args: { "p_actor_id": string,"p_count": number,"p_course_id": string,"p_duration_minutes": number,"p_interval_weeks": number,"p_local_start": string,"p_plan_topic_id": string,"p_school_id": string,"p_student_ids": (string)[],"p_timezone": string,"p_title": string,"p_tutor_id": string,"p_until": string,"p_weekdays": (number)[] }; Returns: Json
                            },
+"schedule_lessons_with_lifecycle_outbox":
+{ Args: { "p_actor_id": string,"p_count": number,"p_course_id": string,"p_duration_minutes": number,"p_interval_weeks": number,"p_local_start": string,"p_plan_topic_id": string,"p_school_id": string,"p_student_ids": (string)[],"p_timezone": string,"p_title": string,"p_tutor_id": string,"p_until": string,"p_weekdays": (number)[] }; Returns: Json
+                           },
 "set_lesson_students":
+{ Args: { "p_actor_id": string,"p_lesson_id": string,"p_school_id": string,"p_student_ids": (string)[] }; Returns: Json
+                           },
+"set_lesson_students_with_lifecycle_outbox":
 { Args: { "p_actor_id": string,"p_lesson_id": string,"p_school_id": string,"p_student_ids": (string)[] }; Returns: Json
                            },
 "set_lesson_tutor":
@@ -4333,6 +4356,9 @@ isOneToOne: false
 "issue_account_invitation":
 { Args: { "p_email": string,"p_expires_at": string,"p_invited_by": string,"p_metadata"?: Json,"p_role": string,"p_school_id": string,"p_student_profile_id"?: string,"p_token_hash": string }; Returns: Json
                            },
+"prepare_student_invitation_reminder":
+{ Args: { "p_expires_at": string,"p_invitation_id": string,"p_token_hash": string }; Returns: Json | null
+                           },
 "materialize_class_timetable":
 { Args: { "p_horizon_days"?: number,"p_school_id": string,"p_timetable_id": string }; Returns: number
                            },
@@ -4357,6 +4383,9 @@ isOneToOne: false
                            },
 "record_email_provider_result":
 { Args: { "p_cooldown_until"?: string,"p_error"?: string,"p_provider": string,"p_quota_failure"?: boolean,"p_recipient_count": number,"p_succeeded": boolean }; Returns: undefined
+                           },
+"record_email_delivery_event":
+{ Args: { "p_occurred_at": string,"p_provider": string,"p_provider_event_id": string,"p_provider_message_id": string | null,"p_reason"?: string | null,"p_state": string }; Returns: boolean
                            },
 "record_invitation_start":
 { Args: { "p_invitation_id": string,"p_supabase_auth_id": string }; Returns: Json

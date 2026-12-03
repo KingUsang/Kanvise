@@ -811,6 +811,10 @@ confirmed this reading (00 section 19).
    minutes before: **Your lesson with Casey starts at 4:00 PM.** with **Open
    classroom** (NTF-208). On by default, switchable in 12 CFG-N. Admins who
    don't teach the lesson get no reminder.
+   At the scheduled start, the same Tutor also gets one push-only reminder if
+   the lesson has not started and they are not already in the classroom. This
+   start-time reminder is a separate idempotent event; it does not add an email
+   or change the existing 30-minute reminder.
 2. **Students are reminded too, by the account's setting.** 12 CFG-L **Remind
    students** (30 minutes before, on; 24 hours before, off) decides what
    students get (NTF-207). A student can switch off push or email reminders

@@ -3,11 +3,11 @@ import type { NotificationEvent } from './types'
 
 /**
  * The notification rows a person can switch, and how every message that exists
- * today is classified (18 NTF-01, 12 CFG-N, 09 SA-10).
+ * today is classified (18 NTF-01, 13 CFG-N, 09 SA-10).
  *
  * A row is one switch with a Push and an Email value. `screen` says where the
- * row will be shown: CFG-N (step 9) and SA-10 (step 3) are not built yet, and
- * 'internal' rows are never shown in a settings screen. They exist so that an
+ * row will be shown: CFG-N is the staff Settings section and SA-10 is the
+ * student Me section; 'internal' rows are never shown in a settings screen. They exist so that an
  * email with no NTF-01 entry still has an unsubscribe link (00 section 19).
  *
  * `emailLabel` completes the unsubscribe page sentence:
@@ -33,7 +33,7 @@ export type NotificationRow = {
 }
 
 export const notificationRows = {
-  // 12 CFG-N, in the spec's order.
+  // 13 CFG-N, in the spec's order.
   my_lesson_reminders: {
     title: 'Lesson reminder before my lesson', emailLabel: 'lesson reminder', audience: 'teaches', screen: 'CFG-N',
     channels: ['push', 'email'], defaults: { push: true, email: true }, scope: 'account',
@@ -45,6 +45,14 @@ export const notificationRows = {
   lesson_not_started: {
     title: "My lesson hasn't started on time", emailLabel: 'late lesson', audience: 'teaches', screen: 'CFG-N',
     channels: ['push', 'email'], defaults: { push: true, email: true }, scope: 'account',
+  },
+  lesson_not_held: {
+    title: "My lesson didn't take place", emailLabel: null, audience: 'teaches', screen: 'CFG-N',
+    channels: ['push'], defaults: { push: true, email: false }, scope: 'account',
+  },
+  recording_failed: {
+    title: "A recording didn't save", emailLabel: null, audience: 'teaches', screen: 'CFG-N',
+    channels: ['push'], defaults: { push: true, email: false }, scope: 'account',
   },
   student_lesson_messages: {
     title: 'A student sent a message about a lesson', emailLabel: 'lesson message', audience: 'teaches', screen: 'CFG-N',
@@ -94,12 +102,12 @@ export const notificationRows = {
   homework_emails: {
     title: 'Homework emails', emailLabel: 'homework', audience: 'student', screen: 'internal',
     channels: ['email'], defaults: { push: false, email: true }, scope: 'account',
-    note: 'Homework due tomorrow and homework marked emails. NTF-401 and NTF-405 replace them in step 6.',
+    note: 'Retained for legacy assignment mail; NTF-401 is essential and does not use this switch.',
   },
   quiz_emails: {
     title: 'Quiz emails', emailLabel: 'quiz', audience: 'student', screen: 'internal',
     channels: ['email'], defaults: { push: false, email: true }, scope: 'account',
-    note: 'Mock published and mock results emails. NTF-407 replaces them in step 6.',
+    note: 'Retained for historical Mock mail; canonical Quiz notifications are Bell/Push only.',
   },
   kanvise_tips: {
     title: 'Kanvise tips', emailLabel: 'Kanvise tip', audience: 'staff', screen: 'internal',
@@ -164,6 +172,9 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
   },
   // NTF-207: students switch it in SA-10 Email reminders.
   live_class_reminder: { kind: 'switchable', ntf: 'NTF-207', row: 'lesson_reminders' },
+  // NTF-212: Tutors switch the late-warning email in CFG-N.
+  lesson_not_started: { kind: 'switchable', ntf: 'NTF-212', row: 'lesson_not_started' },
+  lesson_lifecycle: { kind: 'always', ntf: null, reason: () => "You're getting this because you are enrolled in this lesson." },
   // NTF-204: always.
   class_cancellation: {
     kind: 'always', ntf: 'NTF-204',
@@ -178,6 +189,33 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
   mock_published: { kind: 'switchable', ntf: 'NTF-407', row: 'quiz_emails' },
   // No NTF-01 entry for a quiz result email; switchable with the quiz emails.
   mock_fully_graded: { kind: 'switchable', ntf: null, row: 'quiz_emails' },
+  starting_check_sent: {
+    kind: 'always', ntf: 'NTF-409',
+    reason: (input) => `You're getting this because ${clean(input.tutorName)} sent you a starting check on Kanvise.`,
+  },
+  starting_check_reminder: {
+    kind: 'always', ntf: 'NTF-410',
+    reason: (input) => `You're getting this because ${clean(input.tutorName)} sent you a starting check reminder on Kanvise.`,
+  },
+  starting_check_finished: { kind: 'switchable', ntf: 'NTF-411', row: 'starting_check_finished' },
+  student_invitation_reminder: {
+    kind: 'always', ntf: 'NTF-102',
+    reason: (input) => `You're getting this because ${clean(input.invitedByName)} invited you to Kanvise.`,
+  },
+  account_access_removed: {
+    kind: 'always', ntf: null,
+    reason: (input) => `You're getting this because your access to ${clean(input.schoolName)} changed.`,
+  },
+  course_assigned: { kind: 'switchable', ntf: 'NTF-110', row: 'courses_given_to_me' },
+  course_tutor_changed: {
+    kind: 'always', ntf: 'NTF-111',
+    reason: (input) => `You're getting this because ${clean(input.tutorName)} is now your tutor for ${clean(input.courseName)}.`,
+  },
+  homework_set: {
+    kind: 'always', ntf: 'NTF-401',
+    reason: (input) => `You're getting this because ${clean(input.tutorName)} set homework for you on Kanvise.`,
+  },
+  summary_to_write: { kind: 'switchable', ntf: 'NTF-304', row: 'summary_to_write' },
   // Onboarding emails to new tutors and admins: no NTF-01 entry.
   founder_letter: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
   meet_kavi: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
@@ -208,11 +246,50 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   // NTF-207: students switch Push and Email reminders in SA-10. The 24 hour one follows the same two switches.
   lesson_reminder: { push: 'student_push', email: 'lesson_reminders' },
   lesson_reminder_day: { push: 'student_push', email: 'lesson_reminders' },
+  // NTF-208 owner amendment: a start-time Tutor reminder is push-only, while
+  // the existing 30-minute event above remains push + email.
+  lesson_start_reminder: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
   // NTF-209: students' Push; never emailed.
   lesson_started: { push: 'student_push', email: 'always' },
+  lesson_scheduled: { push: 'always', email: 'always' },
+  lesson_rescheduled: { push: 'always', email: 'always' },
+  lesson_series_changed: { push: 'always', email: 'always' },
+  student_added_to_lesson: { push: 'always', email: 'always' },
+  student_removed_from_lesson: { push: 'always', email: 'always' },
   // NTF-210: a person sent it, so it always goes.
   lesson_remind: { push: 'always', email: 'always' },
   // NTF-211 and NTF-212 go to the tutor and follow their CFG-N rows.
   student_waiting: { push: 'student_waiting', email: 'always' },
   lesson_not_started: { push: 'lesson_not_started', email: 'lesson_not_started' },
+  lesson_not_held: { push: 'lesson_not_held', email: 'always' },
+  // NTF-215 is a person-sent message: the service applies email as a fallback
+  // only when push was not delivered, without a preference switch.
+  tutor_lesson_message: { push: 'always', email: 'always' },
+  // NTF-216 follows the Tutor's CFG-N message switch and uses email only when
+  // push is not delivered.
+  student_lesson_message: { push: 'student_lesson_messages', email: 'student_lesson_messages' },
+  lesson_link_opened_elsewhere: { push: 'always', email: 'always' },
+  starting_check_sent: { push: 'always', email: 'always' },
+  starting_check_reminder: { push: 'always', email: 'always' },
+  starting_check_finished: { push: 'starting_check_finished', email: 'starting_check_finished' },
+  student_invitation_reminder: { push: 'always', email: 'always' },
+  student_invitation_accepted: { push: 'always', email: 'always' },
+  staff_invitation_accepted: { push: 'always', email: 'always' },
+  account_access_removed: { push: 'always', email: 'always' },
+  course_assigned: { push: 'courses_given_to_me', email: 'courses_given_to_me' },
+  course_tutor_changed: { push: 'always', email: 'always' },
+  lesson_summary_completed: { push: 'student_push', email: 'always' },
+  lesson_summary_edited: { push: 'student_push', email: 'always' },
+  lesson_missed: { push: 'student_push', email: 'always' },
+  summary_to_write: { push: 'summary_to_write', email: 'summary_to_write' },
+  recording_ready: { push: 'student_push', email: 'always' },
+  recording_failed: { push: 'recording_failed', email: 'always' },
+  homework_set: { push: 'student_push', email: 'always' },
+  homework_due_changed: { push: 'student_push', email: 'always' },
+  homework_reminded: { push: 'always', email: 'always' },
+  homework_handed_in: { push: 'homework_handed_in', email: 'always' },
+  homework_marked: { push: 'student_push', email: 'always' },
+  homework_redo: { push: 'student_push', email: 'always' },
+  quiz_set: { push: 'student_push', email: 'always' },
+  quiz_finished: { push: 'quiz_finished', email: 'always' },
 }

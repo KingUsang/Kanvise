@@ -111,8 +111,10 @@ SELECT is(public.backfill_lesson_students(), 0, 'running the backfill again chan
 SELECT is((SELECT count(*)::int FROM public.lesson_clashes('00000000-0000-4000-8000-0000000f7a01', '00000000-0000-4000-8000-0000000f7b04',
   ARRAY['00000000-0000-4000-8000-0000000f7b10']::uuid[], ARRAY[now() + interval '80 days 10 minutes'], 30, ARRAY[]::uuid[]) WHERE kind = 'student'), 1, 'a student clash with an older lesson is now seen');
 SELECT lives_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f7a01', '00000000-0000-4000-8000-0000000f7b03', '00000000-0000-4000-8000-0000000f7f10', 'this', NULL) $$, 'a backfilled lesson can be cancelled');
-SELECT is((SELECT jsonb_array_length(payload -> 'studentIds') FROM public.durable_jobs WHERE job_type = 'notify_class_cancelled' AND payload ->> 'id' = '00000000-0000-4000-8000-0000000f7f10'), 2,
-  'its notice names the two students on its list');
+SELECT results_eq($$ SELECT event, params ->> 'lessonId', status, release_at > now() + interval '4 minutes'
+  FROM public.held_messages WHERE subject_key = 'lesson:00000000-0000-4000-8000-0000000f7f10' $$,
+  $$ VALUES ('lesson_cancelled'::text, '00000000-0000-4000-8000-0000000f7f10'::text, 'held'::text, true) $$,
+  'its cancellation is held for the Undo window');
 
 -- ---------------------------------------------------------------------------
 -- I14, I32: this and following checks every lesson and splits the series

@@ -516,13 +516,18 @@ homeworkRouter.post('/:id/remind/:studentId', async (c) => {
   }
   if (hw.for_student_ids && !hw.for_student_ids.includes(studentId)) return c.json({ error: 'Student is not on this homework', code: 'NOT_FOUND' }, 404)
 
+  const { data: submission, error: submissionError } = await db.from('submissions').select('id')
+    .eq('school_id', user.school_id).eq('assignment_id', id).eq('student_id', studentId).maybeSingle()
+  if (submissionError) return c.json({ error: 'Could not verify hand-in status', code: 'DB_ERROR' }, 503)
+  if (submission) return c.json({ error: 'This student has already handed in', code: 'ALREADY_SUBMITTED' }, 409)
+
   const today = new Date().toISOString().slice(0, 10)
   const { data: existing } = await db.from('homework_reminders')
     .select('reminded_at').eq('assignment_id', id).eq('student_id', studentId)
-    .gte('reminded_at', `${today}T00:00:00Z`).maybeSingle()
+    .eq('reminded_on', today).maybeSingle()
   if (existing) return c.json({ data: { sent: false, reason: 'already_reminded_today' } })
 
-  const { error: reminderError } = await db.from('homework_reminders').upsert({ assignment_id: id, student_id: studentId, school_id: user.school_id, reminded_by: user.id, reminded_at: new Date().toISOString() })
+  const { error: reminderError } = await db.from('homework_reminders').upsert({ assignment_id: id, student_id: studentId, school_id: user.school_id, reminded_by: user.id, reminded_at: new Date().toISOString(), reminded_on: today })
   if (reminderError) return c.json({ error: 'Could not send reminder', code: 'DB_ERROR' }, 503)
   return c.json({ data: { sent: true } })
 })

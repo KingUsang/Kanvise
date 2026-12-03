@@ -246,7 +246,7 @@ describe('Data and privacy (CFG-D, STU-11)', () => {
     expect(await within(dialog).findByText('4 notes · 12 homework · 1 quiz')).toBeInTheDocument()
     expect(within(dialog).getByText(/Recordings of lessons stay for the other students\. Casey's name is removed from them, but their voice and video stay in the recording until it expires\./)).toBeInTheDocument()
     expect(within(dialog).getByText(/One-to-one lesson recordings, transcripts, summaries and uploaded files are not deleted by this yet\./)).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: "Export Casey's data first" })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: "Request Casey's export first" })).toBeInTheDocument()
     const remove = within(dialog).getByRole('button', { name: 'Delete data' })
     expect(remove).toBeDisabled()
     fireEvent.change(within(dialog).getByLabelText('Type Casey Davis to confirm'), { target: { value: 'Casey' } })
@@ -295,11 +295,11 @@ describe('Data and privacy (CFG-D, STU-11)', () => {
     expect(await within(dialog).findByText("We couldn't delete the data. Nothing was deleted. Try again.")).toBeInTheDocument()
   })
 
-  it('downloads a student\'s data and leaves out Export everything and Close account until they exist', async () => {
+  it('requests a student\'s export and leaves out Export everything and Close account until they exist', async () => {
     const dataApi = api()
     render(<DataSection api={dataApi} />)
     const row = await pickStudent('row-export-student')
-    fireEvent.click(within(row).getByRole('button', { name: 'Download' }))
+    fireEvent.click(within(row).getByRole('button', { name: 'Request export' }))
     await waitFor(() => expect(dataApi.download).toHaveBeenCalledWith('s-1'))
     expect(screen.queryByText(/Export everything|Close account/)).toBeNull()
   })

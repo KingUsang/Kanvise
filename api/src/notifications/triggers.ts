@@ -10,6 +10,11 @@ function frontendUrl(): string {
   return value
 }
 
+function authenticatedStartingCheckUrl(checkId: string): string {
+  const destination = notificationPath('learnerStartingCheck', checkId)
+  return `${frontendUrl()}/auth/login?redirect=${encodeURIComponent(destination)}&flow=student`
+}
+
 export function notifyMockPublished(input: {
   id: string; schoolId: string; courseId?: string | null; programmeId?: string | null;
   audienceScope?: 'course' | 'programme' | 'school'; title: string; courseName: string; closesAt?: string | null
@@ -199,6 +204,53 @@ export function notifyLessonReminder(input: {
   })
 }
 
+/** NTF-208: every lesson's assigned tutor gets the 30-minute reminder. The
+ * event type is shared with the student reminder for durable ledger
+ * compatibility, but the preference row is explicitly CFG-N, never SA-10. */
+export function notifyTutorLessonReminder(input: {
+  id: string; schoolId: string; tutorId: string; title: string; courseName: string; startsAt: string; time: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `Your lesson with ${input.courseName} starts at ${input.time}.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'lesson_reminder',
+    recipients: { staffIds: [input.tutorId] },
+    title: `Lesson at ${input.time}`,
+    body,
+    relatedEntityType: 'live_class',
+    relatedEntityId: input.id,
+    channelRules: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName,
+      classTitle: input.title,
+      courseName: input.courseName,
+      startsAt: input.startsAt,
+      joinUrl: `${frontendUrl()}${notificationPath('classroom', input.id)}`,
+    }),
+    push: { body, url: notificationPath('classroom', input.id) },
+  })
+}
+
+/** NTF-208 owner amendment: a Tutor gets one push at the scheduled start when
+ * the lesson has not started and they are not already in the classroom. */
+export function notifyTutorLessonStartReminder(input: {
+  id: string; schoolId: string; tutorId: string; title: string; courseName: string; startsAt: string; time: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `Your lesson with ${input.courseName} is starting now.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'lesson_start_reminder',
+    recipients: { staffIds: [input.tutorId] },
+    title: 'Your lesson is starting',
+    body,
+    relatedEntityType: 'live_class',
+    relatedEntityId: input.id,
+    channels: { inApp: false, email: false },
+    channelRules: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
+    push: { body, url: notificationPath('classroom', input.id) },
+  })
+}
+
 /** NTF-209: the tutor pressed Start lesson. Never emailed. */
 export function notifyLessonStarted(input: {
   id: string; schoolId: string; studentIds: string[]; tutorFirstName: string
@@ -250,9 +302,10 @@ export function notifyStudentWaiting(input: {
   })
 }
 
-/** NTF-212: 10 minutes after the start time, not started. Push only until the email is built. */
+/** NTF-212: 10 minutes after the start time, not started. */
 export function notifyLessonNotStarted(input: {
-  id: string; schoolId: string; tutorId: string; time: string; waitingFirstNames: string[]
+  id: string; schoolId: string; tutorId: string; title: string; courseName: string; startsAt: string
+  time: string; emailTime: string; waitingFirstNames: string[]
 }, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
   const names = input.waitingFirstNames
   const pushBody = names.length === 0 ? 'Students can join once you start.'
@@ -266,6 +319,84 @@ export function notifyLessonNotStarted(input: {
     body: names.length === 0 ? `Your ${input.time} lesson hasn't started.` : `Your ${input.time} lesson hasn't started. ${pushBody}`,
     relatedEntityType: 'live_class',
     relatedEntityId: input.id,
+    channelRules: { push: 'lesson_not_started', email: 'lesson_not_started' },
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName,
+      classTitle: input.title,
+      courseName: input.courseName,
+      startsAt: input.startsAt,
+      time: input.emailTime,
+      classroomUrl: `${frontendUrl()}${notificationPath('classroom', input.id)}`,
+    }),
     push: { body: pushBody, url: notificationPath('classroom', input.id) },
+  })
+}
+
+/** NTF-409: the Student gets a Bell and an essential email when the tutor sends a check. */
+export function notifyStartingCheckSent(input: {
+  id: string; schoolId: string; studentId: string; tutorName: string; courseName: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.tutorName} sent you a short check before your first lesson.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'starting_check_sent',
+    recipients: { recipientIds: [input.studentId] },
+    title: 'Your starting check is ready',
+    body,
+    relatedEntityType: 'starting_check',
+    relatedEntityId: input.id,
+    channels: { inApp: true, push: false, email: true },
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName,
+      tutorName: input.tutorName,
+      courseName: input.courseName,
+      checkUrl: authenticatedStartingCheckUrl(input.id),
+    }),
+    push: { body, url: authenticatedStartingCheckUrl(input.id) },
+  })
+}
+
+/** NTF-410: reminders are email-only; the tutor UI keeps the copy/WhatsApp path for no-email Students. */
+export function notifyStartingCheckReminder(input: {
+  id: string; schoolId: string; studentId: string; tutorName: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.tutorName}'s short check is waiting for you.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'starting_check_reminder',
+    recipients: { recipientIds: [input.studentId] },
+    title: 'Your starting check is waiting',
+    body,
+    relatedEntityType: 'starting_check',
+    relatedEntityId: input.id,
+    channels: { inApp: false, push: false, email: true },
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName,
+      tutorName: input.tutorName,
+      checkUrl: authenticatedStartingCheckUrl(input.id),
+    }),
+    push: { body, url: authenticatedStartingCheckUrl(input.id) },
+  })
+}
+
+/** NTF-411: a finished check is sent to the assigned course staff and is preference-controlled. */
+export function notifyStartingCheckFinished(input: {
+  id: string; schoolId: string; courseId: string; tutorIds: string[]; studentName: string; courseName: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  const body = `${input.studentName} finished the starting check for ${input.courseName}.`
+  return deliver({
+    schoolId: input.schoolId,
+    event: 'starting_check_finished',
+    recipients: { staffIds: input.tutorIds },
+    title: 'Starting check finished',
+    body,
+    relatedEntityType: 'starting_check',
+    relatedEntityId: input.id,
+    emailInput: () => ({
+      studentName: input.studentName,
+      courseName: input.courseName,
+      resultsUrl: `${frontendUrl()}${notificationPath('course', input.courseId)}`,
+    }),
+    push: { body, url: notificationPath('course', input.courseId) },
   })
 }

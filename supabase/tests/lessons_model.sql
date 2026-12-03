@@ -254,13 +254,18 @@ CREATE TEMP TABLE lm_cancel AS
 SELECT is((SELECT jsonb_array_length(res -> 'lesson_ids') FROM lm_cancel), 1, 'one lesson was cancelled');
 SELECT results_eq($$ SELECT status, cancelled_by::text, cancelled_at IS NOT NULL FROM public.live_classes WHERE id = ((SELECT res FROM lm_one) -> 'lesson_ids' ->> 0)::uuid $$,
   $$ VALUES ('cancelled'::text, '00000000-0000-4000-8000-0000000f6b03'::text, true) $$, 'it is cancelled, with who and when');
-SELECT results_eq($$ SELECT payload ->> 'reason', jsonb_array_length(payload -> 'studentIds'), status, run_at > now() + interval '4 minutes' FROM public.durable_jobs WHERE job_type = 'notify_class_cancelled' AND payload ->> 'id' = ((SELECT res FROM lm_one) -> 'lesson_ids' ->> 0) $$,
-  $$ VALUES ('Tutor is ill'::text, 2, 'pending'::text, true) $$, 'the notice for its two students waits five minutes');
+SELECT results_eq($$ SELECT event, params ->> 'lessonId', status, release_at > now() + interval '4 minutes'
+  FROM public.held_messages WHERE subject_key = 'lesson:' || ((SELECT res FROM lm_one) -> 'lesson_ids' ->> 0) $$,
+  $$ VALUES ('lesson_cancelled'::text, ((SELECT res FROM lm_one) -> 'lesson_ids' ->> 0), 'held'::text, true) $$,
+  'the cancellation waits five minutes in the Undo window');
 SELECT throws_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', ((SELECT res FROM lm_one) -> 'lesson_ids' ->> 0)::uuid, 'this', NULL) $$,
   'P0001', 'LESSON_NOT_EDITABLE', 'a cancelled lesson cannot be cancelled again');
 SELECT is((SELECT count(*)::int FROM public.live_classes WHERE school_id = '00000000-0000-4000-8000-0000000f6a01' AND status = 'cancelled'), 1, 'only that lesson is cancelled');
 SELECT lives_ok($$ SELECT public.restore_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', ARRAY[((SELECT res FROM lm_one) -> 'lesson_ids' ->> 0)::uuid]) $$, 'Undo puts the lesson back');
-SELECT results_eq($$ SELECT l.status, l.cancelled_at IS NULL, j.status FROM public.live_classes l, public.durable_jobs j WHERE l.id = ((SELECT res FROM lm_one) -> 'lesson_ids' ->> 0)::uuid AND j.payload ->> 'id' = l.id::text $$,
+SELECT results_eq($$ SELECT l.status, l.cancelled_at IS NULL, h.status
+  FROM public.live_classes l, public.held_messages h
+  WHERE l.id = ((SELECT res FROM lm_one) -> 'lesson_ids' ->> 0)::uuid
+    AND h.subject_key = 'lesson:' || l.id::text AND h.event = 'lesson_cancelled' $$,
   $$ VALUES ('scheduled'::text, true, 'cancelled'::text) $$, 'and the waiting notice is cancelled');
 -- This and following on the series, then Undo too late.
 CREATE TEMP TABLE lm_cancel2 AS
@@ -427,8 +432,10 @@ INSERT INTO public.live_classes (id, school_id, course_id, tutor_id, title, sche
   ('00000000-0000-4000-8000-0000000f6f06', '00000000-0000-4000-8000-0000000f6a01', (SELECT id FROM lm_course WHERE k = 'c1'), '00000000-0000-4000-8000-0000000f6b03', 'Older lesson', now() + interval '70 days', 60, '00000000-0000-4000-8000-0000000f6b01', 'scheduled', true, 'enrolled_learners');
 SELECT is((SELECT students_managed FROM public.live_classes WHERE id = '00000000-0000-4000-8000-0000000f6f06'), false, 'the older lesson has no student list of its own');
 SELECT lives_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', '00000000-0000-4000-8000-0000000f6f06', 'this', 'Tutor is ill') $$, 'an older lesson can be cancelled');
-SELECT results_eq($$ SELECT payload ->> 'courseId', payload ? 'studentIds', payload ->> 'reason', status, run_at > now() + interval '4 minutes' FROM public.durable_jobs WHERE job_type = 'notify_class_cancelled' AND payload ->> 'id' = '00000000-0000-4000-8000-0000000f6f06' $$,
-  $$ VALUES ((SELECT id::text FROM lm_course WHERE k = 'c1'), false, 'Tutor is ill'::text, 'pending'::text, true) $$, 'its notice is queued with the course and no student list');
+SELECT results_eq($$ SELECT event, params ->> 'lessonId', status, release_at > now() + interval '4 minutes'
+  FROM public.held_messages WHERE subject_key = 'lesson:00000000-0000-4000-8000-0000000f6f06' $$,
+  $$ VALUES ('lesson_cancelled'::text, '00000000-0000-4000-8000-0000000f6f06'::text, 'held'::text, true) $$,
+  'its cancellation is held for the Undo window');
 -- A managed lesson whose students were all erased queues no notice.
 SELECT is((SELECT count(*)::int FROM public.durable_jobs WHERE job_type = 'notify_class_cancelled' AND payload ->> 'id' = ((SELECT res FROM lm_sue) -> 'lesson_ids' ->> 0)), 0, 'no notice has been queued for the managed lesson with nobody left');
 SELECT lives_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000f6a01', '00000000-0000-4000-8000-0000000f6b03', ((SELECT res FROM lm_sue) -> 'lesson_ids' ->> 0)::uuid, 'this', NULL) $$, 'the managed lesson with nobody left can be cancelled');

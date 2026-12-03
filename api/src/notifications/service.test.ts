@@ -149,6 +149,31 @@ describe('deliverNotification', () => {
     }))
   })
 
+  it('uses an event-specific push title when the Bell title differs', async () => {
+    const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: null, firstName: 'Ada' }])
+    const sendPush = vi.fn(async () => ({ sent: 1, alreadySent: 0, skipped: 0, failures: [] }))
+
+    await deliverNotification({ ...request, title: 'Michael added a summary of Monday\'s lesson.', push: { ...request.push, title: 'Lesson summary ready' } }, {
+      repository, sendEmail: vi.fn(), sendPush, logger: quietLogger,
+    })
+
+    expect(sendPush).toHaveBeenCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({ title: 'Lesson summary ready' }),
+    }))
+  })
+
+  it('honours explicit channel omissions for Bell/email-only notifications', async () => {
+    const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada' }])
+    const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+    const sendPush = vi.fn(async () => ({ sent: 1, alreadySent: 0, skipped: 0, failures: [] }))
+    const result = await deliverNotification({
+      ...request,
+      channels: { inApp: true, push: false, email: true },
+    }, { repository, sendEmail, sendPush, logger: quietLogger })
+    expect(result).toMatchObject({ inAppCreated: 1, emailsSent: 1, pushSent: 0 })
+    expect(sendPush).not.toHaveBeenCalled()
+  })
+
   it('continues email and in-app delivery when push fails', async () => {
     const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'ada@example.com', firstName: 'Ada' }])
     const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
@@ -228,6 +253,22 @@ describe('deliverNotification', () => {
       expect(sendPush).toHaveBeenCalledOnce()
       expect(result.switchedOff).toBe(1)
       expect(state.get('email')).toEqual({ status: 'skipped', error: 'Switched off' })
+    })
+
+    it('uses an explicit CFG-N override when a reminder event is addressed to a tutor', async () => {
+      const { repository } = withPreferences([
+        { personId: 'student-1', rowKey: 'my_lesson_reminders', pushOn: false, emailOn: false },
+      ])
+      const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+      const sendPush = push()
+      await deliverNotification({
+        ...request,
+        event: 'lesson_reminder' as const,
+        recipients: { staffIds: ['student-1'] },
+        channelRules: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
+      }, { repository, sendEmail, sendPush, logger: quietLogger })
+      expect(sendEmail).not.toHaveBeenCalled()
+      expect(sendPush).not.toHaveBeenCalled()
     })
 
     it('skips a switched-off push and still emails', async () => {

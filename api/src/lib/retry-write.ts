@@ -1,7 +1,7 @@
 /**
  * Retry a short database write a few times. Used after an external side effect
  * (an email or push was already accepted by the provider) so a transient write
- * failure does not turn a delivered message back into a retryable one.
+ * failure does not turn an externally accepted message back into a retryable one.
  */
 export async function retryWrite(write: () => Promise<void>, attempts = 3, delayMs = 200): Promise<boolean> {
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
@@ -16,7 +16,7 @@ export async function retryWrite(write: () => Promise<void>, attempts = 3, delay
 }
 
 /**
- * Last resort after the provider accepted a message but the "sent" write kept
+ * Last resort after the provider accepted a message but the acceptance write kept
  * failing: push the delivery claim out by a day so the claim expiry does not
  * hand the row to another worker that would send it again. Best effort.
  */

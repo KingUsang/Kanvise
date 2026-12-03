@@ -206,6 +206,7 @@ describe('links', () => {
     as('tutor', TUTOR)
     const first = (await staff(`/${LESSON}/links`)).body.data.items[0]
     expect(first.url).toMatch(/^https:\/\/app\.example\/join\/lesson\/[A-Za-z0-9_-]{43}$/)
+    expect(first.message).toContain("here's your link for")
     expect(first.whatsapp_url).toContain('https://wa.me/2348012345678?text=')
     expect(first.email_url).toContain('mailto:casey@example.com')
     const second = (await staff(`/${LESSON}/links`)).body.data.items[0]

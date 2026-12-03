@@ -25,6 +25,7 @@ import {
   createStartingCheck,
   fetchCourseStartingChecks,
   fetchStartingCheckResults,
+  remindStartingCheck,
   saveStartingCheck,
   sendStartingCheck,
   type StartingCheckAttemptResult,
@@ -142,7 +143,7 @@ export function StartingCheckFlow({
   const [topicIds, setTopicIds] = useState<string[]>([])
   const [questions, setQuestions] = useState<DraftQuestion[]>([])
   const [checkId, setCheckId] = useState<string | null>(initialCheckId)
-  const [sentLinks, setSentLinks] = useState<Array<{ name: string; link: string | null }>>([])
+  const [sentLinks, setSentLinks] = useState<Array<{ id: string; name: string; link: string | null; message: string | null; whatsapp_url: string | null }>>([])
   const [selectedQuestion, setSelectedQuestion] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -290,7 +291,7 @@ export function StartingCheckFlow({
       if (kaviDraftId) {
         void updateKaviDraftStatus(kaviDraftId, editedAfterKavi ? 'partly_used' : 'used').catch(() => undefined)
       }
-      setSentLinks(delivery.students.map((student) => ({ name: student.name, link: student.link })))
+      setSentLinks(delivery.students.map((student) => ({ id: student.id, name: student.name, link: student.link, message: student.message, whatsapp_url: student.whatsapp_url })))
       setStep('results')
       toast.success('Starting check sent.')
       void queryClient.invalidateQueries({ queryKey: ['course-starting-checks', courseId] })
@@ -371,6 +372,11 @@ export function StartingCheckFlow({
         onAccepted={() => {
           void queryClient.invalidateQueries({ queryKey: coursePlanQueryKeys(accountId).course(courseId) })
           void resultQuery.refetch()
+        }}
+        onRemind={async (studentId: string) => {
+          const outcome = await remindStartingCheck(activeCheckId as string, studentId)
+          if (!outcome.sent) throw new Error(outcome.message || 'This Student has no email address. Use their personal link or WhatsApp.')
+          toast.success('Reminder sent.')
         }}
       />
     ) : null}
@@ -489,22 +495,32 @@ function ResultsStep({
   onClose,
   onRetry,
   onAccepted,
+  onRemind,
 }: {
   courseId: string
   checkId: string | null
   students: CourseStudent[]
   topicTitleById: Map<string, string>
   canSuggestOrder: boolean
-  links: Array<{ name: string; link: string | null }>
+  links: Array<{
+    id: string
+    name: string
+    link: string | null
+    message: string | null
+    whatsapp_url: string | null
+  }>
   results: StartingCheckAttemptResult[]
   loading: boolean
   error: string | null
   onClose: () => void
   onRetry: () => void
   onAccepted: () => void
+  onRemind: (studentId: string) => Promise<void>
 }) {
   const [acceptingAttemptId, setAcceptingAttemptId] = useState<string | null>(null)
   const [acceptedIds, setAcceptedIds] = useState<Set<string>>(() => new Set())
+  const [remindingStudentId, setRemindingStudentId] = useState<string | null>(null)
+  const [reminderError, setReminderError] = useState<string | null>(null)
   const studentMap = useMemo(
     () =>
       new Map(
@@ -536,12 +552,25 @@ function ResultsStep({
       setAcceptingAttemptId(null)
     }
   }
+  const handleRemind = async (studentId: string) => {
+    setRemindingStudentId(studentId)
+    setReminderError(null)
+    try {
+      await onRemind(studentId)
+    } catch (cause) {
+      setReminderError(cause instanceof Error ? cause.message : "We couldn't send the reminder.")
+    } finally {
+      setRemindingStudentId(null)
+    }
+  }
+
+  const resultByStudent = new Map(results.map((attempt) => [attempt.student_id, attempt]))
 
   return (
     <div className="space-y-5">
       {links.length > 0 ? (
         <div role="status" aria-live="polite" className="rounded-dashboard-panel bg-dashboard-surface-subtle p-4 text-dashboard-small">
-          The check is ready. Students with no email have a personal link to copy.
+          The check is ready. Students with no email have a personal message to copy or send on WhatsApp.
         </div>
       ) : null}
       {links.length ? (
@@ -549,29 +578,40 @@ function ResultsStep({
           {links.map((item) => {
             const link = item.link
             return (
-              <li key={item.name} className="flex flex-wrap items-center justify-between gap-3 rounded-dashboard-panel border border-dashboard-outline p-3">
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-dashboard-panel border border-dashboard-outline p-3">
                 <span className="font-semibold">{item.name}</span>
                 {link ? (
-                  <button
-                    type="button"
-                    className="min-h-11 rounded-dashboard-control px-3 text-dashboard-primary underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
-                    onClick={() =>
-                      void navigator.clipboard
-                        ?.writeText(link)
-                        .then(() => toast.success('Link copied.'))
-                        .catch(() => toast.info("We couldn't copy the link. Try again."))
-                    }
-                  >
-                    Copy link
-                  </button>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="min-h-11 rounded-dashboard-control px-3 text-dashboard-primary underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+                      onClick={() =>
+                        void navigator.clipboard
+                          ?.writeText(item.message || link)
+                          .then(() => toast.success(item.message ? 'Message copied.' : 'Link copied.'))
+                          .catch(() => toast.info("We couldn't copy the message. Try again."))
+                      }
+                    >
+                      {item.message ? 'Copy message' : 'Copy link'}
+                    </button>
+                    {item.whatsapp_url ? <a href={item.whatsapp_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-dashboard-control px-3 text-dashboard-primary underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">WhatsApp</a> : null}
+                  </span>
+                ) : resultByStudent.get(item.id)?.finished_at ? (
+                  <span className="text-dashboard-small text-dashboard-muted">Finished</span>
                 ) : (
-                  <span className="text-dashboard-small text-dashboard-muted">Email delivery queued</span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-dashboard-small text-dashboard-muted">Email delivery queued</span>
+                    <Button type="button" variant="outline" pending={remindingStudentId === item.id} onClick={() => void handleRemind(item.id)}>
+                      {remindingStudentId === item.id ? 'Sending…' : 'Send a reminder'}
+                    </Button>
+                  </span>
                 )}
               </li>
             )
           })}
         </ul>
       ) : null}
+      {reminderError ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{reminderError}</p> : null}
       <section aria-labelledby="starting-results-heading" className="space-y-3">
         <h3 id="starting-results-heading" className="font-semibold">Results</h3>
         {loading ? (

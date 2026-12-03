@@ -6,7 +6,17 @@ export type DueMock = {
   audienceScope: 'course' | 'programme' | 'school' | 'combination' | 'direct_link'; title: string; courseName: string
 }
 export type DueLiveClass = { id: string; schoolId: string; courseId: string; title: string; courseName: string; startsAt: string }
+export type DueTutorLessonStart = {
+  id: string
+  schoolId: string
+  tutorId: string
+  title: string
+  courseName: string
+  startsAt: string
+  timezone: string | null
+}
 export type DueAssignment = { id: string; schoolId: string; courseId: string; title: string; courseName: string; deadlineAt: string; recipientIds: string[] }
+export type DueSummaryToWrite = { id: string; schoolId: string }
 
 export type JobsRepository = {
   materializeTimetableClasses(horizonDays: number): Promise<number>
@@ -14,7 +24,9 @@ export type JobsRepository = {
   markMockPublicationNotified(id: string): Promise<void>
   findDueLiveClasses(windowStart: Date, windowEnd: Date, limit: number): Promise<DueLiveClass[]>
   markLiveClassReminderSent(id: string): Promise<void>
+  findDueTutorLessonStarts(windowStart: Date, windowEnd: Date, limit: number): Promise<DueTutorLessonStart[]>
   findDueAssignments(windowStart: Date, windowEnd: Date, limit: number): Promise<DueAssignment[]>
+  findDueSummaryToWrite(now: Date, limit: number): Promise<DueSummaryToWrite[]>
 }
 
 export const jobsRepository: JobsRepository = {
@@ -98,6 +110,28 @@ export const jobsRepository: JobsRepository = {
     if (error) throw error
   },
 
+  async findDueTutorLessonStarts(windowStart, windowEnd, limit) {
+    const { data, error } = await supabase.from('live_classes')
+      .select('id, school_id, tutor_id, title, scheduled_at, timezone, course_id, course:courses!live_classes_course_id_fkey(name)')
+      .in('status', ['scheduled', 'starting', 'ready', 'live'])
+      .is('lesson_started_at', null)
+      .not('course_id', 'is', null)
+      .gte('scheduled_at', windowStart.toISOString())
+      .lte('scheduled_at', windowEnd.toISOString())
+      .order('scheduled_at', { ascending: true }).order('id', { ascending: true })
+      .limit(limit)
+    if (error) throw error
+    return (data || []).flatMap((item: any) => item.tutor_id && item.course_id ? [{
+      id: item.id,
+      schoolId: item.school_id,
+      tutorId: item.tutor_id,
+      title: item.title,
+      courseName: item.course?.name || 'Your course',
+      startsAt: item.scheduled_at,
+      timezone: item.timezone || null,
+    }] : [])
+  },
+
   async findDueAssignments(windowStart, windowEnd, limit) {
     const { data, error } = await supabase.from('assignments')
       .select('id, school_id, course_id, title, deadline_at, course:courses(name)')
@@ -124,6 +158,19 @@ export const jobsRepository: JobsRepository = {
       })
     }
     return results
+  },
+
+  async findDueSummaryToWrite(now, limit) {
+    const cutoff = new Date(now.getTime() - 24 * 60 * 60_000)
+    const { data, error } = await supabase.from('live_classes')
+      .select('id, school_id, ended_at')
+      .in('status', ['completed', 'interrupted'])
+      .not('ended_at', 'is', null)
+      .lte('ended_at', cutoff.toISOString())
+      .order('ended_at', { ascending: true })
+      .limit(limit)
+    if (error) throw error
+    return (data || []).map((row) => ({ id: row.id, schoolId: row.school_id }))
   },
 }
 

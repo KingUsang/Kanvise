@@ -52,7 +52,7 @@ beforeEach(() => {
   mocks.updateDraftStatus.mockResolvedValue({})
   mocks.create.mockResolvedValue({ id: 'check-1', questions: [] })
   mocks.save.mockResolvedValue({ id: 'check-1', questions: [] })
-  mocks.send.mockResolvedValue({ students: [{ name: 'Casey Davis', link: 'http://localhost/starting-check/abc' }] })
+  mocks.send.mockResolvedValue({ students: [{ id: 's-1', name: 'Casey Davis', link: 'http://localhost/starting-check/abc', message: "Hi Casey, here's your starting check: http://localhost/starting-check/abc", whatsapp_url: 'https://wa.me/2348012345678?text=check' }] })
 })
 
 function renderCard() {
@@ -89,7 +89,9 @@ describe('Tutor Starting Check surfaces', () => {
     fillQuestion('What is x when x + 2 = 4?')
     fireEvent.click(within(editor).getByRole('button', { name: /Send starting check/ }))
     await waitFor(() => expect(mocks.send).toHaveBeenCalledWith('check-1'))
-    expect(await screen.findByRole('dialog', { name: 'Starting check sent' })).toHaveTextContent('Copy link')
+    const results = await screen.findByRole('dialog', { name: 'Starting check sent' })
+    expect(results).toHaveTextContent('Copy message')
+    expect(within(results).getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/2348012345678?text=check')
   })
 
   it('reuses the created draft when delivery fails and the Tutor retries', async () => {

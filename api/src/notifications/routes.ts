@@ -7,8 +7,16 @@ export const notificationRoutes = {
   learnerMock: '/dashboard/student/mocks/:id',
   learnerMockResult: '/dashboard/student/mocks/result/:id',
   learnerAssignments: '/dashboard/student/assignments',
+  learnerHomework: '/dashboard/student/assignments',
+  learnerQuiz: '/dashboard/quizzes/:id',
+  learnerStartingCheck: '/dashboard/student/starting-check/:id',
   learnerClasses: '/dashboard/student/classes',
+  learnerLessons: '/dashboard/student/lessons',
+  learnerLesson: '/dashboard/student/lessons/:id',
   learnerRecap: '/dashboard/student/classes/:id/recording',
+  lessonSummary: '/dashboard/lessons/:id/summary',
+  recordings: '/dashboard/recordings',
+  course: '/dashboard/courses/:id',
   classroom: '/class/:id',
 } as const
 

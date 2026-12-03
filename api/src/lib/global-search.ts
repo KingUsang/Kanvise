@@ -56,8 +56,8 @@ const groupLabels: Record<SearchType, string> = {
 }
 
 /**
- * Settings that exist (12 Search and Jump to). Kavi, Notifications and Billing
- * are left out until they exist. `personal` rows are the only ones an agency
+ * Settings that exist (12 Search and Jump to). Kavi and Billing remain hidden
+ * until their contracts exist. `personal` rows are the only ones an agency
  * tutor sees.
  */
 type SettingEntry = { id: string; title: string; section: string; sectionLabel: string; card: string | null; personal: boolean; words?: string }
@@ -71,6 +71,7 @@ const SETTINGS_CATALOGUE: SettingEntry[] = [
   { id: 'email', title: 'Email', section: 'security', sectionLabel: 'Sign-in and security', card: null, personal: true, words: 'change email address' },
   { id: 'password', title: 'Password', section: 'security', sectionLabel: 'Sign-in and security', card: null, personal: true },
   { id: 'devices', title: 'Sign out everywhere else', section: 'security', sectionLabel: 'Sign-in and security', card: null, personal: true, words: 'devices sessions' },
+  { id: 'notification-preferences', title: 'Notification preferences', section: 'notifications', sectionLabel: 'Notifications', card: null, personal: true, words: 'push email alerts reminders' },
   { id: 'audience', title: 'Who you mostly teach', section: 'teach', sectionLabel: 'How you teach', card: null, personal: false, words: 'children teens adults' },
   { id: 'class-format', title: 'How you usually teach', section: 'teach', sectionLabel: 'How you teach', card: null, personal: false, words: 'one-to-one small groups' },
   { id: 'subjects', title: 'Subjects', section: 'teach', sectionLabel: 'How you teach', card: null, personal: false },

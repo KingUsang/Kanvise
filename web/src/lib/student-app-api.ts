@@ -5,16 +5,16 @@ import type { StudentSettings } from '@/lib/student-settings'
 const json = { 'Content-Type': 'application/json' }
 const SAVE_FAILED = "Couldn't save. Try again."
 
-export type StudentNotification = { id: string; type: string; title: string; body: string; is_read: boolean; created_at: string }
+export type StudentNotification = { id: string; type: string; title: string; body: string; is_read: boolean; created_at: string; related_entity_type?: string | null; related_entity_id?: string | null }
 export type StudentNotificationList = { items: StudentNotification[]; unread_count: number }
 export type NotificationSwitches = { push: boolean; email_reminders: boolean }
 export type StudentTutor = { id: string; school_id: string; name: string }
 
 export const studentQueryKeys = {
-  settings: ['student-me', 'settings'] as const,
-  switches: ['student-me', 'switches'] as const,
-  tutors: ['student-me', 'tutors'] as const,
-  notifications: ['student-notifications'] as const,
+  settings: (accountId: string | null) => ['student-me', accountId, 'settings'] as const,
+  switches: (accountId: string | null) => ['student-me', accountId, 'switches'] as const,
+  tutors: (accountId: string | null) => ['student-me', accountId, 'tutors'] as const,
+  notifications: (accountId: string | null) => ['student-notifications', accountId] as const,
 }
 
 export async function fetchStudentNotifications() {

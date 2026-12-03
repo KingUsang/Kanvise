@@ -44,6 +44,18 @@ export type MyProfile = {
 export type StudentChoice = { id: string; name: string; email: string | null }
 export type DeletionPreview = { student: { id: string; name: string }; counts: Record<string, number> }
 
+export type NotificationSettingRow = {
+  key: string
+  title: string
+  email_label: string | null
+  channels: Array<'push' | 'email'>
+  note: string | null
+  push: boolean | null
+  email: boolean | null
+}
+
+export type NotificationSettings = { rows: NotificationSettingRow[] }
+
 const json = { 'Content-Type': 'application/json' }
 const SAVE_FAILED = "Couldn't save. Try again."
 
@@ -58,6 +70,17 @@ export async function saveAccountSettings(patch: Partial<AccountSettings>) {
 
 export async function saveTeaching(patch: Partial<TeachingAnswers>) {
   await apiRequest(`${getApiUrl()}/settings/teaching`, SAVE_FAILED, { method: 'PATCH', headers: json, body: JSON.stringify(patch) })
+}
+
+export async function fetchNotificationSettings() {
+  const body = await apiRequest<{ data: NotificationSettings }>(`${getApiUrl()}/settings/notifications`, "We couldn't load your notification settings. Try again.", { cache: 'no-store' })
+  return body.data
+}
+
+export async function saveNotificationSetting(rowKey: string, channel: 'push' | 'email', value: boolean) {
+  await apiRequest(`${getApiUrl()}/settings/notifications`, SAVE_FAILED, {
+    method: 'PATCH', headers: json, body: JSON.stringify({ row_key: rowKey, channel, value }),
+  })
 }
 
 export async function fetchMyProfile() {
@@ -84,14 +107,15 @@ export async function fetchDeletionPreview(id: string) {
   return body.data
 }
 
-export async function downloadStudentData(id: string) {
-  const body = await apiRequest<Record<string, unknown>>(`${getApiUrl()}/settings/data/students/${encodeURIComponent(id)}/export`, "We couldn't prepare the export. Try again.")
-  const url = URL.createObjectURL(new Blob([JSON.stringify(body, null, 2)], { type: 'application/json' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'student-data.json'
-  link.click()
-  URL.revokeObjectURL(url)
+export async function requestStudentDataExport(id: string) {
+  await apiRequest(`${getApiUrl()}/settings/data/students/${encodeURIComponent(id)}/export`, "We couldn't request the export. Try again.", { method: 'POST', headers: json })
+}
+
+/** @deprecated Kept for existing Settings preview callers; exports are now queued. */
+export const downloadStudentData = requestStudentDataExport
+
+export async function downloadRequestedExport(exportId: string) {
+  return apiRequest<{ data: { url: string } }>(`${getApiUrl()}/settings/data/exports/${encodeURIComponent(exportId)}`, "We couldn't open that export. Request a new one.")
 }
 
 export async function deleteStudentData(id: string, confirmName: string) {

@@ -47,11 +47,12 @@ export function StudentLinkBlock({ studentId, firstName, links }: { studentId: s
   const link = links.items[studentId]
   if (!link) return null
   const copy = async () => {
+    const text = link.email_url ? link.url : (link.message || link.url)
     try {
-      await navigator.clipboard.writeText(link.url)
-      toast.success('Link copied.')
+      await navigator.clipboard.writeText(text)
+      toast.success(link.message && !link.email_url ? 'Message copied.' : 'Link copied.')
     } catch {
-      toast.info("We couldn't copy the link. Select it and copy it by hand.")
+      toast.info(`We couldn't copy the ${link.message && !link.email_url ? 'message' : 'link'}. Select it and copy it by hand.`)
       return
     }
     links.onShared(studentId)
@@ -66,7 +67,7 @@ export function StudentLinkBlock({ studentId, firstName, links }: { studentId: s
           onFocus={(event) => event.currentTarget.select()}
           className={`${fieldControlClassName} min-h-11 min-w-0 flex-1 basis-48 text-dashboard-small`}
         />
-        <button type="button" onClick={() => void copy()} className={actionClass}><Copy aria-hidden="true" className="size-4" />Copy</button>
+        <button type="button" onClick={() => void copy()} className={actionClass}><Copy aria-hidden="true" className="size-4" />{link.message && !link.email_url ? 'Copy message' : 'Copy'}</button>
         {link.whatsapp_url ? (
           <a href={link.whatsapp_url} target="_blank" rel="noopener noreferrer" onClick={() => links.onShared(studentId)} className={actionClass}><MessageCircle aria-hidden="true" className="size-4" />WhatsApp</a>
         ) : null}

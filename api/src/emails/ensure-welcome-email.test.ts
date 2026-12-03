@@ -45,7 +45,7 @@ describe('ensureWelcomeEmail', () => {
     expect(send).toHaveBeenCalledOnce()
   })
 
-  it('does not mark a delivered email failed when the sent-state write fails', async () => {
+  it('does not mark an accepted email failed when the state write fails', async () => {
     const store = createStore()
     const markFailed = vi.spyOn(store, 'markFailed')
     vi.spyOn(store, 'markSent').mockRejectedValue(new Error('db down'))

@@ -569,7 +569,7 @@ lessonHubRouter.post('/', staff, async (c) => {
     if (course.is_sample) return sampleBlocked(c)
     if (course.status === 'archived') return c.json({ error: 'Restore this course before you schedule lessons.', code: 'COURSE_ARCHIVED' }, 409)
     const tutorId = isAdminOf(c) ? (input.tutor_id ?? user.id) : user.id
-    const { data, error } = await db.rpc('schedule_lessons', {
+    const { data, error } = await db.rpc('schedule_lessons_with_lifecycle_outbox', {
       p_school_id: account.id,
       p_actor_id: user.id,
       p_course_id: course.id,
@@ -776,7 +776,7 @@ lessonHubRouter.post('/:id/reschedule', staff, async (c) => {
     const found = await reachLesson(c, c.req.param('id') as string)
     if ('error' in found) return found.error
     const account = accountOf(c)
-    const { data, error } = await db.rpc('reschedule_lessons', {
+    const { data, error } = await db.rpc('reschedule_lessons_with_lifecycle_outbox', {
       p_school_id: account.id,
       p_actor_id: userOf(c).id,
       p_lesson_id: found.lesson.id,
@@ -788,7 +788,8 @@ lessonHubRouter.post('/:id/reschedule', staff, async (c) => {
     const fresh = await loadLessonById(account.id, found.lesson.id)
     const ids = ((data as any)?.lesson_ids || []) as string[]
     const skipped = Number((data as any)?.skipped) || 0
-    return c.json({ data: { lesson_ids: ids, skipped, series_id: (data as any)?.series_id ?? null, series_split: Boolean((data as any)?.series_split), lesson: fresh ? await lessonDetail(c, fresh) : null }, message: (ids.length === 1 ? 'Lesson moved' : `${ids.length} lessons moved`) + skippedNote(skipped) })
+    const heldMessageId = (data as any)?.held_message_id ?? null
+    return c.json({ data: { lesson_ids: ids, skipped, series_id: (data as any)?.series_id ?? null, series_split: Boolean((data as any)?.series_split), lesson: fresh ? await lessonDetail(c, fresh) : null, undo_seconds: UNDO_WINDOW_MS / 1000, held_message_id: heldMessageId }, message: (ids.length === 1 ? 'Lesson moved' : `${ids.length} lessons moved`) + skippedNote(skipped) })
   } catch (error) {
     return failed(c, error, 'move the lesson')
   }
@@ -797,6 +798,7 @@ lessonHubRouter.post('/:id/reschedule', staff, async (c) => {
 const cancelBodySchema = z.object({
   scope: z.enum(['this', 'following']).default('this'),
   reason: z.string().trim().max(500).nullish().transform((value) => (value ? value : null)),
+  let_students_know: z.boolean().default(false),
 }).strict()
 
 // POST /lesson-hub/:id/cancel (LP-04). Students get the cancellation notice five minutes later, so Undo can stop it.
@@ -808,8 +810,9 @@ lessonHubRouter.post('/:id/cancel', staff, async (c) => {
     const found = await reachLesson(c, c.req.param('id') as string)
     if ('error' in found) return found.error
     const account = accountOf(c)
-    const { data, error } = await db.rpc('cancel_lessons', {
+    const { data, error } = await db.rpc(parsed.data.let_students_know ? 'cancel_lessons_with_exception_outbox' : 'cancel_lessons', {
       p_school_id: account.id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id, p_scope: parsed.data.scope, p_reason: parsed.data.reason,
+      ...(parsed.data.let_students_know ? { p_let_students_know: true } : {}),
     })
     if (error) return answer(c, error, 'cancel the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
@@ -834,12 +837,14 @@ lessonHubRouter.put('/:id/students', staff, async (c) => {
     const found = await reachLesson(c, c.req.param('id') as string)
     if ('error' in found) return found.error
     const account = accountOf(c)
-    const { error } = await db.rpc('set_lesson_students', {
-      p_school_id: account.id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id, p_student_ids: [...new Set(parsed.data.student_ids)],
+    const requestedIds = [...new Set(parsed.data.student_ids)]
+    const { data, error } = await db.rpc('set_lesson_students_with_lifecycle_outbox', {
+      p_school_id: account.id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id, p_student_ids: requestedIds,
     })
     if (error) return answer(c, error, 'save the students')
+    const heldMessageIds = ((data as any)?.held_message_ids || []) as string[]
     const fresh = await loadLessonById(account.id, found.lesson.id)
-    return c.json({ data: fresh ? await lessonDetail(c, fresh) : null })
+    return c.json({ data: fresh ? await lessonDetail(c, fresh) : null, undo_seconds: heldMessageIds.length ? UNDO_WINDOW_MS / 1000 : 0, held_message_ids: heldMessageIds })
   } catch (error) {
     return failed(c, error, 'save the students')
   }

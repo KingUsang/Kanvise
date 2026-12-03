@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   session: { isPending: false, data: { capabilities: { isAdmin: true, isTutor: true, organisationType: 'independent' } } } as { isPending: boolean; data: unknown },
   api: {
     fetchMyProfile: vi.fn(), fetchAccountSettings: vi.fn(), saveAccountSettings: vi.fn(), saveTeaching: vi.fn(), saveMyProfile: vi.fn(), requestEmailChange: vi.fn(),
-    searchStudentsForData: vi.fn(), fetchDeletionPreview: vi.fn(), downloadStudentData: vi.fn(), deleteStudentData: vi.fn(),
+    searchStudentsForData: vi.fn(), fetchDeletionPreview: vi.fn(), requestStudentDataExport: vi.fn(), downloadStudentData: vi.fn(), downloadRequestedExport: vi.fn(), deleteStudentData: vi.fn(), fetchNotificationSettings: vi.fn(), saveNotificationSetting: vi.fn(),
   },
   signIn: vi.fn(),
   updateUser: vi.fn(),
@@ -79,6 +79,11 @@ beforeEach(() => {
   mocks.session = { isPending: false, data: { capabilities: { isAdmin: true, isTutor: true, organisationType: 'independent' } } }
   mocks.api.fetchMyProfile.mockResolvedValue(PROFILE)
   mocks.api.fetchAccountSettings.mockResolvedValue(ACCOUNT)
+  mocks.api.fetchNotificationSettings.mockResolvedValue({ rows: [
+    { key: 'my_lesson_reminders', title: 'Lesson reminder before my lesson', email_label: 'lesson reminder', channels: ['push', 'email'], note: null, push: true, email: true },
+    { key: 'lesson_not_held', title: "My lesson didn't take place", email_label: null, channels: ['push'], note: null, push: true, email: null },
+    { key: 'recording_failed', title: "A recording didn't save", email_label: null, channels: ['push'], note: null, push: true, email: null },
+  ] })
   mocks.api.saveAccountSettings.mockResolvedValue(undefined)
   mocks.api.requestEmailChange.mockResolvedValue(undefined)
   mocks.signIn.mockResolvedValue({ error: null })
@@ -94,11 +99,11 @@ describe('Settings page wiring', () => {
     expect(screen.getByRole('status', { name: 'Loading settings' })).toBeInTheDocument()
   })
 
-  it('gives an independent tutor every section including Kavi, with no Billing or Notifications', async () => {
+  it('gives an independent tutor every current section including Notifications and Kavi, with no Billing', async () => {
     renderClient()
     const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
-    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'How you teach', 'Lessons and classroom', 'Kavi', 'General', 'Data and privacy'])
-    expect(screen.queryByText(/Billing|Notifications/)).toBeNull()
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'Notifications', 'How you teach', 'Lessons and classroom', 'Kavi', 'General', 'Data and privacy'])
+    expect(screen.queryByText('Billing')).toBeNull()
     expect(await screen.findByText('Your details')).toBeInTheDocument()
   })
 
@@ -106,8 +111,26 @@ describe('Settings page wiring', () => {
     mocks.session = { isPending: false, data: { capabilities: { isAdmin: false, isTutor: true, organisationType: 'centre' } } }
     renderClient()
     const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
-    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security'])
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'Notifications'])
     expect(mocks.api.fetchAccountSettings).not.toHaveBeenCalled()
+  })
+
+  it('loads and saves staff notification preferences without loading account settings for a tutor', async () => {
+    mocks.session = { isPending: false, data: { capabilities: { isAdmin: false, isTutor: true, organisationType: 'centre' } } }
+    mocks.params = new URLSearchParams('section=notifications')
+    renderClient()
+    const toggle = await screen.findByRole('switch', { name: 'Lesson reminder before my lesson — Push' })
+    fireEvent.click(toggle)
+    await waitFor(() => expect(mocks.api.saveNotificationSetting).toHaveBeenCalledWith('my_lesson_reminders', 'push', false))
+    expect(mocks.api.fetchAccountSettings).not.toHaveBeenCalled()
+  })
+
+  it('renders the canonical push-only CFG-N rows', async () => {
+    mocks.params = new URLSearchParams('section=notifications')
+    renderClient()
+    expect(await screen.findByRole('switch', { name: "My lesson didn't take place — Push" })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: "A recording didn't save — Push" })).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: "My lesson didn't take place — Email" })).toBeNull()
   })
 
   it('opens the section named in the URL and saves a Lessons choice', async () => {

@@ -16,6 +16,7 @@ import {
 import { signOutStudent } from '@/lib/student-sign-out'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from '@/lib/toast'
+import { useActiveAccountId } from '@/lib/account-preference'
 import { studentDashboardQueryKey } from './student-shell'
 import { StudentMeView } from './student-me-view'
 
@@ -40,18 +41,20 @@ function useInstall() {
   return null
 }
 
-function useDevicePush() {
+function useDevicePush(accountId: string | null) {
   const [state, setState] = useState<BrowserPushState>('loading')
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let live = true
+    setState('loading')
+    setError(null)
     void getCurrentAccessToken(createClient())
       .then((token) => token ? getBrowserPushState(token) : 'unavailable' as const)
       .then((next) => { if (live) setState(next) })
       .catch(() => { if (live) setState('unavailable') })
     return () => { live = false }
-  }, [])
+  }, [accountId])
   async function toggle() {
     setWorking(true)
     setError(null)
@@ -59,8 +62,8 @@ function useDevicePush() {
       const token = await getCurrentAccessToken(createClient())
       if (!token) throw new Error("Couldn't change notifications. Try again.")
       if (state === 'enabled') { await disableBrowserPush(token); setState('disabled') } else { await enableBrowserPush(token); setState('enabled') }
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Couldn't change notifications. Try again.")
+    } catch {
+      setError("Couldn't change notifications. Try again.")
     } finally {
       setWorking(false)
     }
@@ -71,14 +74,18 @@ function useDevicePush() {
 /** SA-10 Me. */
 export function StudentMe() {
   const queryClient = useQueryClient()
+  const accountId = useActiveAccountId()
   const params = useSearchParams()
   const [pendingEmail, setPendingEmail] = useState<string | null>(null)
   const [selectedTutor, setSelectedTutor] = useState<string | null>(() => (typeof window === 'undefined' ? null : readTutorFilter()))
-  const settings = useQuery({ queryKey: studentQueryKeys.settings, queryFn: fetchStudentSettings })
-  const switches = useQuery({ queryKey: studentQueryKeys.switches, queryFn: fetchNotificationSwitches })
-  const tutors = useQuery({ queryKey: studentQueryKeys.tutors, queryFn: fetchStudentTutors })
+  const settingsKey = studentQueryKeys.settings(accountId)
+  const switchesKey = studentQueryKeys.switches(accountId)
+  const tutorsKey = studentQueryKeys.tutors(accountId)
+  const settings = useQuery({ queryKey: settingsKey, queryFn: fetchStudentSettings })
+  const switches = useQuery({ queryKey: switchesKey, queryFn: fetchNotificationSwitches })
+  const tutors = useQuery({ queryKey: tutorsKey, queryFn: fetchStudentTutors })
   const install = useInstall()
-  const device = useDevicePush()
+  const device = useDevicePush(accountId)
 
   useEffect(() => { if (params?.get('email') === 'confirmed') toast.success('Your email has changed.') }, [params])
 
@@ -103,20 +110,20 @@ export function StudentMe() {
       pendingEmail={pendingEmail}
       onSaveProfile={async (values) => {
         const saved = await saveStudentProfile({ first_name: values.first_name, last_name: values.last_name, ...(values.phone === undefined ? {} : { phone: values.phone }), timezone: values.timezone })
-        queryClient.setQueryData(studentQueryKeys.settings, (current: typeof settings.data) => current ? { ...current, profile: { ...current.profile, ...saved } } : current)
-        await queryClient.invalidateQueries({ queryKey: studentDashboardQueryKey })
+        queryClient.setQueryData(settingsKey, (current: typeof settings.data) => current ? { ...current, profile: { ...current.profile, ...saved } } : current)
+        await queryClient.invalidateQueries({ queryKey: studentDashboardQueryKey(accountId) })
         toast.success('Saved.')
       }}
       onPhoto={async (file) => {
         const url = await uploadPublicImage('profile_photo', profile.id, file)
-        queryClient.setQueryData(studentQueryKeys.settings, (current: typeof settings.data) => current ? { ...current, profile: { ...current.profile, profile_photo_url: url } } : current)
+        queryClient.setQueryData(settingsKey, (current: typeof settings.data) => current ? { ...current, profile: { ...current.profile, profile_photo_url: url } } : current)
       }}
       onChangeEmail={async (input) => { await requestEmailChange(input); setPendingEmail(input.new_email.toLowerCase()); toast.info('We sent a link to the new address.') }}
       onChangePassword={changePassword}
       switches={switches.data}
       onSwitch={async (patch: Partial<NotificationSwitches>) => {
         await saveNotificationSwitches(patch)
-        queryClient.setQueryData(studentQueryKeys.switches, (current: NotificationSwitches | undefined) => current ? { ...current, ...patch } : current)
+        queryClient.setQueryData(switchesKey, (current: NotificationSwitches | undefined) => current ? { ...current, ...patch } : current)
       }}
       device={device}
       tutors={tutors.data ?? []}

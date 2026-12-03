@@ -11,7 +11,7 @@ import { sendWebPushNotification } from '../push/service'
 import { holdSentClaim, retryWrite } from '../lib/retry-write'
 import { buildUnsubscribeLinks } from '../emails/footer'
 import { resolveAccountTimeZone } from '../emails/format-email-time'
-import { emailClassification, notificationChannelRows, rowDefault, type ChannelRule } from './rows'
+import { notificationChannelRows, rowDefault, type ChannelRule } from './rows'
 import { issueUnsubscribeToken } from './unsubscribe'
 
 type Logger = Pick<Console, 'info' | 'error'>
@@ -48,6 +48,7 @@ export async function deliverNotification<K extends NotificationEvent>(
     recipients: 0,
     inAppCreated: 0,
     emailsSent: 0,
+    emailsAccepted: 0,
     emailsAlreadySent: 0,
     skippedNoEmail: 0,
     pushSent: 0,
@@ -82,7 +83,11 @@ export async function deliverNotification<K extends NotificationEvent>(
   const batchSize = Math.max(1, Math.min(request.batchSize ?? 25, 100))
 
   // Which switch decides each channel (rows.ts). 'always' is never skipped.
-  const channelRules = notificationChannelRows[request.event]
+  const defaults = notificationChannelRows[request.event]
+  const channelRules: { push: ChannelRule; email: ChannelRule } = {
+    push: request.channelRules?.push ?? defaults.push,
+    email: request.channelRules?.email ?? defaults.email,
+  }
   const switchableRows = [...new Set([channelRules.push, channelRules.email]
     .filter((rule): rule is Exclude<ChannelRule, 'always'> => rule !== 'always'))]
 
@@ -132,6 +137,7 @@ export async function deliverNotification<K extends NotificationEvent>(
       const channelKey = (channel: 'in_app' | 'push' | 'email') => ({
         schoolId: request.schoolId, event: request.event, relatedEntityId: request.relatedEntityId, recipientId: recipient.id, channel,
       })
+      let pushDelivered = false
       // Channel state is bookkeeping only: a failure to read or write it must
       // never block delivery or turn into a delivery failure.
       const alreadySent = async (channel: 'in_app' | 'push' | 'email') => {
@@ -143,7 +149,9 @@ export async function deliverNotification<K extends NotificationEvent>(
         }
       }
 
-      if (!await alreadySent('in_app')) try {
+      if (request.channels?.inApp === false) {
+        await record('in_app', 'skipped', 'Not requested for this notification')
+      } else if (!await alreadySent('in_app')) try {
         const created = await dependencies.repository.createInApp({
           schoolId: request.schoolId,
           recipientId: recipient.id,
@@ -160,8 +168,11 @@ export async function deliverNotification<K extends NotificationEvent>(
         await record('in_app', 'failed', errorMessage(error))
       }
 
-      const pushSentBefore = await alreadySent('push')
-      if (!pushSentBefore && !channelOn(recipient.id, 'push')) {
+      const pushSentBefore = request.channels?.push === false ? false : await alreadySent('push')
+      pushDelivered = pushSentBefore
+      if (request.channels?.push === false) {
+        await record('push', 'skipped', 'Not requested for this notification')
+      } else if (!pushSentBefore && !channelOn(recipient.id, 'push')) {
         result.switchedOff += 1
         await record('push', 'skipped', 'Switched off')
       } else if (!pushSentBefore) try {
@@ -171,7 +182,7 @@ export async function deliverNotification<K extends NotificationEvent>(
           event: request.event,
           relatedEntityId: request.relatedEntityId,
           payload: {
-            title: request.title,
+            title: request.push.title ?? request.title,
             body: request.push.body,
             url: request.push.url,
             tag: `${request.event}:${request.relatedEntityId}`,
@@ -180,6 +191,7 @@ export async function deliverNotification<K extends NotificationEvent>(
         result.pushSent += push.sent
         result.pushAlreadySent += push.alreadySent
         result.pushSkipped += push.skipped
+        pushDelivered = push.sent > 0 || push.alreadySent > 0
         for (const failure of push.failures) {
           result.failures.push({ recipientId: recipient.id, channel: 'push', error: failure.error })
         }
@@ -191,9 +203,17 @@ export async function deliverNotification<K extends NotificationEvent>(
       }
 
       if (!emailEvent || !request.emailInput) return
+      if (request.channels?.email === false) {
+        await record('email', 'skipped', 'Not requested for this notification')
+        return
+      }
       if (!recipient.email) {
         result.skippedNoEmail += 1
         await record('email', 'skipped', 'Recipient has no email address')
+        return
+      }
+      if (request.emailOnlyWithoutPush && pushDelivered) {
+        await record('email', 'skipped', 'Push was delivered')
         return
       }
       if (await alreadySent('email')) {
@@ -224,10 +244,10 @@ export async function deliverNotification<K extends NotificationEvent>(
         }
         const { senderName, timeZone } = await loadEmailContext()
         // A switchable email always carries its own unsubscribe link (18 NTF-04).
-        const classification = emailClassification[emailEvent]
-        const unsubscribe = classification.kind === 'switchable'
+        const emailRule = channelRules.email
+        const unsubscribe = emailRule !== 'always'
           ? buildUnsubscribeLinks(await (dependencies.issueUnsubscribeToken || issueUnsubscribeToken)({
-            personId: recipient.id, schoolId: request.schoolId, rowKey: classification.row,
+            personId: recipient.id, schoolId: request.schoolId, rowKey: emailRule,
           }))
           : undefined
         const sent = await dependencies.sendEmail(emailEvent, {
@@ -240,9 +260,12 @@ export async function deliverNotification<K extends NotificationEvent>(
         } as never)
         providerAccepted = true
         result.emailsSent += 1
-        // The provider accepted the message. If the ledger write keeps failing the
-        // delivery stays claimed (and the claim is held for a day) rather than failed, so it is not re-sent.
-        const recorded = await retryWrite(() => dependencies.repository.markDeliverySent(key, sent.id))
+        result.emailsAccepted = (result.emailsAccepted || 0) + 1
+        // The provider accepted the message. This is not proof of inbox delivery
+        // or a non-bounce outcome. If the ledger write keeps failing the delivery
+        // stays claimed (and the claim is held for a day) rather than re-sent.
+        const markAccepted = dependencies.repository.markDeliveryAccepted || dependencies.repository.markDeliverySent
+        const recorded = await retryWrite(() => markAccepted(key, sent.id))
         if (!recorded) {
           dependencies.logger.error('notification.email_sent_state_write_failed', { key })
           await holdSentClaim('email_deliveries', key)

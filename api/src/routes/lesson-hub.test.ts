@@ -462,14 +462,14 @@ describe('schedule (LW-3)', () => {
   const body = { course_id: COURSE, tutor_id: TUTOR, title: 'Factorising', student_ids: [ALEX, CASEY], timezone: 'Africa/Lagos', starts_at_local: '2031-03-04T10:00', duration_minutes: 60 }
 
   beforeEach(() => {
-    mocks.db.rpcHandlers.schedule_lessons = () => ({ data: { lesson_ids: ['l-1'], series_id: null } })
+    mocks.db.rpcHandlers.schedule_lessons_with_lifecycle_outbox = () => ({ data: { lesson_ids: ['l-1'], series_id: null } })
   })
 
   it('schedules one lesson through one database function', async () => {
     const { status, body: result } = await request('/', { method: 'POST', body })
     expect(status).toBe(201)
     expect(result).toMatchObject({ data: { lesson_ids: ['l-1'], first_lesson_id: 'l-1', count: 1 }, message: 'Lesson scheduled' })
-    expect(mocks.db.rpcCalls[0]).toMatchObject({ name: 'schedule_lessons', args: {
+    expect(mocks.db.rpcCalls[0]).toMatchObject({ name: 'schedule_lessons_with_lifecycle_outbox', args: {
       p_school_id: A, p_actor_id: ADMIN, p_course_id: COURSE, p_tutor_id: TUTOR, p_title: 'Factorising', p_plan_topic_id: null,
       p_timezone: 'Africa/Lagos', p_local_start: '2031-03-04T10:00', p_duration_minutes: 60, p_student_ids: [ALEX, CASEY], p_weekdays: null, p_count: null,
     } })
@@ -484,7 +484,7 @@ describe('schedule (LW-3)', () => {
   })
 
   it('passes a repeat and says how many lessons were made', async () => {
-    mocks.db.rpcHandlers.schedule_lessons = () => ({ data: { lesson_ids: ['a', 'b', 'c'], series_id: 's-1' } })
+    mocks.db.rpcHandlers.schedule_lessons_with_lifecycle_outbox = () => ({ data: { lesson_ids: ['a', 'b', 'c'], series_id: 's-1' } })
     const { body: result } = await request('/', { method: 'POST', body: { ...body, repeat: { weekdays: [2, 4], every_weeks: 1, until: '2031-04-01' } } })
     expect(result).toMatchObject({ data: { count: 3, series_id: 's-1' }, message: '3 lessons scheduled' })
     expect(mocks.db.rpcCalls[0].args).toMatchObject({ p_weekdays: [2, 4], p_interval_weeks: 1, p_count: null, p_until: '2031-04-01' })
@@ -520,7 +520,7 @@ describe('schedule (LW-3)', () => {
   it.each([
     ['TUTOR_NOT_ON_COURSE', 400], ['STUDENT_NOT_ON_COURSE', 400], ['NOT_IN_FUTURE', 400], ['TOO_MANY_LESSONS', 400], ['COURSE_NOT_AVAILABLE', 409], ['NOT_ALLOWED', 403],
   ])('maps %s to %i', async (code, status) => {
-    mocks.db.rpcHandlers.schedule_lessons = () => ({ error: { message: code } })
+    mocks.db.rpcHandlers.schedule_lessons_with_lifecycle_outbox = () => ({ error: { message: code } })
     const result = await request('/', { method: 'POST', body })
     expect(result.status).toBe(status)
     expect(result.body.code).toBe(code)
@@ -528,7 +528,7 @@ describe('schedule (LW-3)', () => {
 
   it('answers 503 for any other database failure, with nothing from the database in it', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    mocks.db.rpcHandlers.schedule_lessons = () => ({ error: { code: '23P01', message: 'conflicting key value violates exclusion constraint' } })
+    mocks.db.rpcHandlers.schedule_lessons_with_lifecycle_outbox = () => ({ error: { code: '23P01', message: 'conflicting key value violates exclusion constraint' } })
     const { status, body: result } = await request('/', { method: 'POST', body })
     expect(status).toBe(503)
     expect(result.code).toBe('LESSONS_UNAVAILABLE')
@@ -593,15 +593,15 @@ describe('changing a lesson', () => {
   const ok = (name: string, data: any = { lesson_ids: [MINE] }) => { mocks.db.rpcHandlers[name] = () => ({ data }) }
 
   it('moves a lesson', async () => {
-    ok('reschedule_lessons')
+    ok('reschedule_lessons_with_lifecycle_outbox')
     const { status, body } = await request(`/${MINE}/reschedule`, { method: 'POST', body: { starts_at_local: '2031-03-05T11:00', scope: 'following', duration_minutes: 90 } })
     expect(status).toBe(200)
     expect(body.message).toBe('Lesson moved')
-    expect(mocks.db.rpcCalls[0]).toMatchObject({ name: 'reschedule_lessons', args: { p_school_id: A, p_actor_id: ADMIN, p_lesson_id: MINE, p_local_start: '2031-03-05T11:00', p_duration_minutes: 90, p_scope: 'following' } })
+    expect(mocks.db.rpcCalls[0]).toMatchObject({ name: 'reschedule_lessons_with_lifecycle_outbox', args: { p_school_id: A, p_actor_id: ADMIN, p_lesson_id: MINE, p_local_start: '2031-03-05T11:00', p_duration_minutes: 90, p_scope: 'following' } })
   })
 
   it('moves a lesson to start at 23:30 and end after midnight, and says when a series was split', async () => {
-    ok('reschedule_lessons', { lesson_ids: [MINE, NEXT], skipped: 0, series_id: 'new-series', series_split: true })
+    ok('reschedule_lessons_with_lifecycle_outbox', { lesson_ids: [MINE, NEXT], skipped: 0, series_id: 'new-series', series_split: true })
     const { status, body } = await request(`/${MINE}/reschedule`, { method: 'POST', body: { starts_at_local: '2031-03-05T23:30', scope: 'following', duration_minutes: 90 } })
     expect(status).toBe(200)
     expect(mocks.db.rpcCalls[0].args).toMatchObject({ p_local_start: '2031-03-05T23:30', p_duration_minutes: 90 })
@@ -617,7 +617,7 @@ describe('changing a lesson', () => {
   })
 
   it('says how many later lessons of another tutor a move or a cancel left alone', async () => {
-    ok('reschedule_lessons', { lesson_ids: [MINE], skipped: 2 })
+    ok('reschedule_lessons_with_lifecycle_outbox', { lesson_ids: [MINE], skipped: 2 })
     const moved = await request(`/${MINE}/reschedule`, { method: 'POST', body: { starts_at_local: '2031-03-05T11:00', scope: 'following' } })
     expect(moved.body.data.skipped).toBe(2)
     expect(moved.body.message).toBe('Lesson moved. 2 later lessons belong to another tutor and were left as they are.')
@@ -636,7 +636,7 @@ describe('changing a lesson', () => {
   })
 
   it('does not call the database for a lesson the tutor does not own', async () => {
-    ok('reschedule_lessons')
+    ok('reschedule_lessons_with_lifecycle_outbox')
     as('tutor', TUTOR)
     expect((await request(`/${THEIRS}/reschedule`, { method: 'POST', body: { starts_at_local: '2031-03-05T11:00' } })).status).toBe(404)
     expect((await request(`/${THEIRS}/cancel`, { method: 'POST', body: {} })).status).toBe(404)
@@ -647,7 +647,7 @@ describe('changing a lesson', () => {
 
   it('maps a move into a slot another lesson of the tutor just took (N8): the second of two moves fails', async () => {
     let taken = false
-    mocks.db.rpcHandlers.reschedule_lessons = () => {
+    mocks.db.rpcHandlers.reschedule_lessons_with_lifecycle_outbox = () => {
       if (taken) return { error: { message: 'SLOT_TAKEN' } }
       taken = true
       return { data: { lesson_ids: [MINE] } }
@@ -661,7 +661,7 @@ describe('changing a lesson', () => {
   })
 
   it('maps a move to the past', async () => {
-    mocks.db.rpcHandlers.reschedule_lessons = () => ({ error: { message: 'NOT_IN_FUTURE' } })
+    mocks.db.rpcHandlers.reschedule_lessons_with_lifecycle_outbox = () => ({ error: { message: 'NOT_IN_FUTURE' } })
     const { status, body } = await request(`/${MINE}/reschedule`, { method: 'POST', body: { starts_at_local: '2020-01-01T10:00' } })
     expect(status).toBe(400)
     expect(body.error).toBe('Choose a time in the future.')
@@ -697,10 +697,10 @@ describe('changing a lesson', () => {
   })
 
   it('sets the students of a lesson and the tutor', async () => {
-    ok('set_lesson_students', { added: 0, removed: 1 })
+    ok('set_lesson_students_with_lifecycle_outbox', { added: 0, removed: 1 })
     ok('set_lesson_tutor')
     expect((await request(`/${MINE}/students`, { method: 'PUT', body: { student_ids: [ALEX] } })).status).toBe(200)
-    expect(mocks.db.rpcCalls[0]).toMatchObject({ name: 'set_lesson_students', args: { p_lesson_id: MINE, p_student_ids: [ALEX] } })
+    expect(mocks.db.rpcCalls[0]).toMatchObject({ name: 'set_lesson_students_with_lifecycle_outbox', args: { p_lesson_id: MINE, p_student_ids: [ALEX] } })
     expect((await request(`/${MINE}/tutor`, { method: 'PUT', body: { tutor_id: TUTOR_2 } })).status).toBe(200)
     expect((await request('/change-tutor', { method: 'POST', body: { lesson_ids: [MINE, NEXT], tutor_id: TUTOR_2 } })).body.data.lesson_ids).toEqual([MINE])
     expect((await request(`/${MINE}/students`, { method: 'PUT', body: { student_ids: [] } })).status).toBe(400)

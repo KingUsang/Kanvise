@@ -10,6 +10,8 @@ describe('notification rows catalogue', () => {
       ['Lesson reminder before my lesson', true, true],
       ['A student is waiting for my lesson', true, false],
       ["My lesson hasn't started on time", true, true],
+      ["My lesson didn't take place", true, false],
+      ["A recording didn't save", true, false],
       ['A student sent a message about a lesson', true, false],
       ['Homework handed in', true, false],
       ['Quiz finished', true, false],
@@ -43,6 +45,10 @@ describe('notification rows catalogue', () => {
       const template = notificationEmailEvents[event as keyof typeof notificationEmailEvents]
       if (!template) continue
       const classification = emailClassification[template]
+      if (event === 'student_lesson_message') {
+        expect(rules.email, event).toBe('student_lesson_messages')
+        continue
+      }
       expect(rules.email, event).toBe(classification.kind === 'always' ? 'always' : classification.row)
     }
   })

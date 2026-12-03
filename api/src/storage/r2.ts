@@ -17,6 +17,7 @@ export const PRIVATE_UPLOAD_TYPES = [
   'live_class_recording',
   'live_class_transcript',
   'feedback_screenshot',
+  'data_export',
 ] as const
 
 export type PrivateUploadType = typeof PRIVATE_UPLOAD_TYPES[number]

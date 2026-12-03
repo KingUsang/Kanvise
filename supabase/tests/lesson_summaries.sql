@@ -139,7 +139,9 @@ SELECT is((SELECT count(*)::int FROM public.topic_statuses WHERE topic_id = pg_t
 SELECT is((SELECT why FROM public.topic_status_events WHERE topic_id = pg_temp.topic('Factorising') AND new_status = 'none' ORDER BY changed_at DESC LIMIT 1), 'Set back (lesson reopened)', 'and the history says why');
 SELECT is((SELECT count(*)::int FROM public.topic_status_proposals WHERE source_id = (SELECT id FROM ls_l) AND state IN ('pending', 'accepted')), 0, 'no proposal from the reopened summary is left');
 SELECT is((SELECT count(*)::int FROM public.live_class_recaps WHERE live_class_id = (SELECT id FROM ls_l) AND published_at IS NOT NULL), 0, 'the lesson is Awaiting summary again');
-UPDATE public.lesson_summaries SET completed_at = now() - interval '1 hour', status = 'complete' WHERE lesson_id = (SELECT id FROM ls_l);
+UPDATE public.lesson_summaries
+SET completed_at = now() - interval '1 hour', status = 'complete', completed_by = '00000000-0000-4000-8000-0000000fa103'
+WHERE lesson_id = (SELECT id FROM ls_l);
 SELECT throws_ok($$ SELECT public.reopen_lesson_summary('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa103', (SELECT id FROM ls_l)) $$, 'P0001', 'UNDO_EXPIRED', 'Undo runs out after 5 minutes');
 
 -- Mark as missed: only when nobody came.

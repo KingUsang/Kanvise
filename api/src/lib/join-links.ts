@@ -37,10 +37,14 @@ export function joinUrl(token: string, origin = process.env.FRONTEND_URL || ''):
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/
 
 /** "Hi Casey, here's your link for Monday's lesson at 4:00 PM: {link}" (05 LP-05). */
+export function lessonShareMessage(input: { firstName: string; weekday: string; time: string; link: string }): string {
+  return `Hi ${input.firstName}, here's your link for ${input.weekday}'s lesson at ${input.time}: ${input.link}`
+}
+
 export function whatsAppUrl(input: { phone: string | null | undefined; firstName: string; weekday: string; time: string; link: string }): string | null {
   const digits = (input.phone || '').replace(/[^\d]/g, '')
   if (digits.length < 7 || digits.length > 15) return null
-  const text = `Hi ${input.firstName}, here's your link for ${input.weekday}'s lesson at ${input.time}: ${input.link}`
+  const text = lessonShareMessage(input)
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
 }
 

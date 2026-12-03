@@ -8,12 +8,12 @@ const NOW = new Date('2026-12-01T15:00:00.000Z')
 const minutes = (value: number) => new Date(NOW.getTime() + value * 60_000).toISOString()
 
 const lesson = (over: Partial<AlertLesson> = {}): AlertLesson => ({
-  id: 'l1', school_id: 'a1', course_id: 'c1', tutor_id: 't1', title: 'Quadratics', scheduled_at: minutes(30), timezone: 'Africa/Lagos',
+  id: 'l1', school_id: 'a1', course_id: 'c1', tutor_id: 't1', title: 'Quadratics', scheduled_at: minutes(30), duration_minutes: 60, timezone: 'Africa/Lagos',
   students_managed: true, status: 'scheduled', lesson_started_at: null, ...over,
 })
 
 function deps(over: { lessons?: AlertLesson[]; remind24h?: boolean; changedAt?: string; tutorInRoom?: boolean; waiting?: string[] } = {}) {
-  const calls = { remind: vi.fn(async () => ({ inAppCreated: 2, failures: [] }) as any), notStarted: vi.fn(async () => ({ inAppCreated: 1, pushSent: 1, failures: [] }) as any), waiting: vi.fn(async () => ({ inAppCreated: 1, failures: [] }) as any) }
+  const calls = { remind: vi.fn(async () => ({ inAppCreated: 2, failures: [] }) as any), tutorReminder: vi.fn(async () => ({ inAppCreated: 1, failures: [] }) as any), notStarted: vi.fn(async () => ({ inAppCreated: 1, pushSent: 1, failures: [] }) as any), waiting: vi.fn(async () => ({ inAppCreated: 1, failures: [] }) as any) }
   const lessons = over.lessons ?? [lesson()]
   const value: AlertsDependencies = {
     repository: {
@@ -27,7 +27,7 @@ function deps(over: { lessons?: AlertLesson[]; remind24h?: boolean; changedAt?: 
       tutorInRoom: async () => over.tutorInRoom ?? false,
       waitingFirstNames: async () => over.waiting ?? [],
     },
-    remind: calls.remind, notStarted: calls.notStarted, waiting: calls.waiting,
+    remind: calls.remind, tutorReminder: calls.tutorReminder, notStarted: calls.notStarted, waiting: calls.waiting,
     linkFor: async (_lesson, studentId) => `https://app.example/join/lesson/${studentId}`,
     logger: { info: vi.fn(), error: vi.fn() },
   }
@@ -42,6 +42,18 @@ describe('student reminder (CR-11, NTF-207)', () => {
     const input = (calls.remind.mock.calls[0] as any[])[0]
     expect(input).toMatchObject({ day: false, studentIds: ['s1', 's2'], tutorFirstName: 'Michael', time: '4:30 PM' })
     expect(input.joinUrlFor('s2')).toBe('https://app.example/join/lesson/s2')
+  })
+  it('also reminds the assigned tutor at 30 minutes, even when no students are enrolled', async () => {
+    const { value, calls } = deps({ lessons: [lesson({ students_managed: false })] })
+    value.repository.studentIds = async () => []
+    await runLessonReminders(NOW, value)
+    expect(calls.tutorReminder).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1', tutorId: 't1', time: '4:30 PM' }))
+    expect(calls.remind).not.toHaveBeenCalled()
+  })
+  it('does not remind a tutor already in the classroom', async () => {
+    const { value, calls } = deps({ tutorInRoom: true })
+    await runLessonReminders(NOW, value)
+    expect(calls.tutorReminder).not.toHaveBeenCalled()
   })
   it('reads every page, so a 24 hour reminder beyond the first 200 lessons is not skipped', async () => {
     const full = Array.from({ length: UPCOMING_PAGE }, (_, index) => lesson({ id: `early-${index}`, scheduled_at: minutes(45) }))
@@ -86,7 +98,10 @@ describe('not started on time (CR-11, NTF-212)', () => {
   it('tells the tutor, naming who is waiting', async () => {
     const { value, calls } = deps({ lessons: [lesson({ scheduled_at: minutes(-11) })], waiting: ['Casey'] })
     await runLessonNotStarted(NOW, value)
-    expect(calls.notStarted).toHaveBeenCalledWith({ id: 'l1', schoolId: 'a1', tutorId: 't1', time: '3:49 PM', waitingFirstNames: ['Casey'] })
+    expect(calls.notStarted).toHaveBeenCalledWith({
+      id: 'l1', schoolId: 'a1', tutorId: 't1', title: 'Quadratics', courseName: 'Algebra 1', startsAt: minutes(-11),
+      time: '3:49 PM', emailTime: '3:49 PM WAT', waitingFirstNames: ['Casey'],
+    })
   })
   it('does nothing when the tutor is already in the classroom', async () => {
     const { value, calls } = deps({ lessons: [lesson({ scheduled_at: minutes(-11) })], tutorInRoom: true })
@@ -111,5 +126,29 @@ describe('a student is waiting (CR-11, NTF-211)', () => {
     const result = await runLessonAlertsJob(NOW, value)
     expect(result.notStarted.sent).toBe(2)
     expect(result.waiting.sent).toBe(1)
+  })
+})
+
+describe('lesson not held (NTF-214)', () => {
+  it('queues only after the scheduled lesson duration has elapsed', async () => {
+    const { value } = deps({ lessons: [lesson({ scheduled_at: minutes(-61), duration_minutes: 60 })] })
+    const enqueueException = vi.fn(async () => 'job-1')
+    value.repository.notHeld = async () => [lesson({ scheduled_at: minutes(-61), duration_minutes: 60 })]
+    value.enqueueException = enqueueException
+
+    await runLessonAlertsJob(NOW, value)
+
+    expect(enqueueException).toHaveBeenCalledWith({ kind: 'lesson_not_held', schoolId: 'a1', lessonId: 'l1' })
+  })
+
+  it('does not queue a lesson still inside its scheduled duration', async () => {
+    const { value } = deps()
+    const enqueueException = vi.fn(async () => 'job-1')
+    value.repository.notHeld = async () => [lesson({ scheduled_at: minutes(-30), duration_minutes: 60 })]
+    value.enqueueException = enqueueException
+
+    await runLessonAlertsJob(NOW, value)
+
+    expect(enqueueException).not.toHaveBeenCalled()
   })
 })

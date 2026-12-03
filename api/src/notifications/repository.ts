@@ -4,6 +4,7 @@ import type { NotificationEvent, NotificationRecipient, RecipientSelector } from
 
 export type DeliveryRecord = {
   status: 'pending' | 'sent' | 'failed'
+  delivery_state?: 'pending' | 'accepted' | 'delivered' | 'bounced' | 'suppressed' | 'failed'
   provider_message_id: string | null
   attempt_count: number
 }
@@ -22,6 +23,9 @@ export type NotificationRepository = {
   createDelivery(key: string, event: NotificationEvent, recipientEmail: string): Promise<void>
   getDelivery(key: string): Promise<DeliveryRecord>
   claimDelivery(key: string): Promise<boolean>
+  /** Records provider acceptance; it is not inbox delivery. */
+  markDeliveryAccepted?(key: string, providerMessageId: string | null): Promise<void>
+  /** Legacy method name retained for older doubles and direct email paths. */
   markDeliverySent(key: string, providerMessageId: string | null): Promise<void>
   markDeliveryFailed(key: string, error: string): Promise<void>
   /** Per-channel delivery state (DEV-NTF-004). Optional so older doubles keep working. */
@@ -52,7 +56,21 @@ export const notificationRepository: NotificationRepository = {
   async resolveRecipients(schoolId, selector) {
     let recipientIds: string[]
 
-    if ('recipientIds' in selector) {
+    if ('pendingStudentInvitation' in selector) {
+      const { invitationId, studentId } = selector.pendingStudentInvitation
+      const { data: invitation, error: invitationError } = await supabase.from('account_invitations')
+        .select('student_profile_id')
+        .eq('id', invitationId)
+        .eq('school_id', schoolId)
+        .eq('student_profile_id', studentId)
+        .eq('role', 'student')
+        .eq('status', 'pending')
+        .gt('expires_at', new Date().toISOString())
+        .maybeSingle()
+      if (invitationError) throw invitationError
+      if (!invitation) return []
+      recipientIds = [invitation.student_profile_id as string]
+    } else if ('recipientIds' in selector) {
       recipientIds = [...new Set(selector.recipientIds)]
     } else if ('staffIds' in selector) {
       const ids = [...new Set(selector.staffIds)]
@@ -67,6 +85,20 @@ export const notificationRepository: NotificationRepository = {
       if (staffError) throw staffError
       return uniqueRecipients((staff || []).map((row) => ({
         id: row.id as string, schoolId: row.school_id as string, email: row.email as string | null, firstName: row.first_name as string,
+      })))
+    } else if ('formerStaffIds' in selector) {
+      const ids = [...new Set(selector.formerStaffIds)]
+      if (ids.length === 0) return []
+      const { data: memberships, error: membershipError } = await supabase.from('account_memberships')
+        .select('person_id').eq('school_id', schoolId).in('person_id', ids).in('role', ['admin', 'tutor']).in('status', ['revoked', 'suspended'])
+      if (membershipError) throw membershipError
+      const allowed = [...new Set((memberships || []).map((row) => row.person_id as string))]
+      if (!allowed.length) return []
+      const { data: staff, error: staffError } = await supabase.from('user_profiles')
+        .select('id, email, first_name').in('id', allowed)
+      if (staffError) throw staffError
+      return uniqueRecipients((staff || []).map((row) => ({
+        id: row.id as string, schoolId, email: row.email as string | null, firstName: row.first_name as string,
       })))
     } else if ('school' in selector) {
       const { data, error } = await supabase.from('user_profiles').select('id')
@@ -118,8 +150,12 @@ export const notificationRepository: NotificationRepository = {
       recipientIds = [...new Set((data || []).map((row) => row.student_id as string))]
     }
 
-    // Only people with an active Learner membership receive account content (DEV-NTF-001).
-    recipientIds = await filterActiveLearnerIds(schoolId, recipientIds)
+    // Only the pending Student invitation exception may bypass an active
+    // Learner membership (NTF-09/NTF-101..102). All ordinary Student content
+    // remains fail-closed on canonical account membership.
+    if (!('pendingStudentInvitation' in selector)) {
+      recipientIds = await filterActiveLearnerIds(schoolId, recipientIds)
+    }
     if (recipientIds.length === 0) return []
     const recipients: NotificationRecipient[] = []
     for (let offset = 0; offset < recipientIds.length; offset += 100) {
@@ -166,7 +202,7 @@ export const notificationRepository: NotificationRepository = {
 
   async getDelivery(key) {
     const { data, error } = await supabase.from('email_deliveries')
-      .select('status, provider_message_id, attempt_count')
+      .select('status, delivery_state, provider_message_id, attempt_count')
       .eq('idempotency_key', key)
       .single()
     if (error || !data) throw error || new Error('Email delivery record not found')
@@ -183,6 +219,7 @@ export const notificationRepository: NotificationRepository = {
   async markDeliverySent(key, providerMessageId) {
     const { error } = await supabase.from('email_deliveries').update({
       status: 'sent', provider_message_id: providerMessageId, sent_at: new Date().toISOString(),
+      delivery_state: 'accepted', delivery_state_at: new Date().toISOString(),
       last_error: null, claimed_until: null, updated_at: new Date().toISOString(),
     }).eq('idempotency_key', key)
     if (error) throw error
@@ -190,7 +227,7 @@ export const notificationRepository: NotificationRepository = {
 
   async markDeliveryFailed(key, message) {
     const { error } = await supabase.from('email_deliveries').update({
-      status: 'failed', last_error: message.slice(0, 500), claimed_until: null, updated_at: new Date().toISOString(),
+      status: 'failed', delivery_state: 'failed', delivery_state_at: new Date().toISOString(), last_error: message.slice(0, 500), delivery_error: message.slice(0, 500), claimed_until: null, updated_at: new Date().toISOString(),
     }).eq('idempotency_key', key)
     if (error) throw error
   },

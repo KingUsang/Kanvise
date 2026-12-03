@@ -19,7 +19,8 @@ function one(value: string | string[] | undefined) {
  * cfg-list (phone: the section list is the first screen), cfg-loading, cfg-error;
  * cfg-p (My profile), cfg-s (Sign-in and security), cfg-s-email (Change your email),
  * cfg-s-email-wrong (wrong password), cfg-s-email-sent (link sent line);
- * cfg-t (How you teach), cfg-l (Lessons and classroom), cfg-a (General),
+ * cfg-n (Notifications), cfg-n-blocked, cfg-n-unsupported, cfg-n-enabled,
+ * cfg-n-loading, cfg-n-error and cfg-n-save-error; cfg-t (How you teach), cfg-l (Lessons and classroom), cfg-a (General),
  * cfg-d (Data and privacy), cfg-d-delete (Delete a student's data, STU-11),
  * cfg-d-delete-typed (name typed), cfg-d-delete-error;
  * cfg-search ("record"), cfg-search-empty ("zoom"), cfg-highlight (a row found by search).

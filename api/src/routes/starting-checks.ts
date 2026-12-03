@@ -14,6 +14,7 @@ import { tutorCanManageCourse } from '../lib/course-management-access'
 import { studentHasCourseAccess } from '../lib/student-course-access'
 import { mapSafeRpcError } from '../lib/safe-rpc-error'
 import { enqueueKaviSuggestionRefreshSafe } from '../kavi/jobs/maintenance'
+import { notifyStartingCheckReminder, notifyStartingCheckSent } from '../notifications/triggers'
 
 /** Step 8's bounded Without-Kavi diagnostic flow (04 DIAG-D/P/S/R). */
 export const startingChecksRouter = new Hono<{ Variables: TenantVariables }>()
@@ -52,7 +53,7 @@ const accept = z.object({ student_id: uuid, attempt_id: uuid, topic_ids: z.array
 
 type AccountUser = TenantUser & { school_id: string }
 type IssuedStudent = {
-  student: { id: string; first_name?: string | null; last_name?: string | null; email?: string | null }
+  student: { id: string; first_name?: string | null; last_name?: string | null; email?: string | null; phone?: string | null }
   generated: { raw: string; hash: string }
   student_id: string
   token_hash: string
@@ -77,9 +78,29 @@ function frontendUrl() {
   return (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '')
 }
 
+async function loadCourseName(schoolId: string, courseId: string) {
+  const { data, error } = await db.from('courses').select('name').eq('school_id', schoolId).eq('id', courseId).maybeSingle()
+  if (error) throw error
+  return data?.name || 'your course'
+}
+
+function displayName(profile: { first_name?: string | null; last_name?: string | null } | null | undefined, fallback: string) {
+  return [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || fallback
+}
+
 function token() {
   const raw = randomBytes(32).toString('base64url')
   return { raw, hash: createHash('sha256').update(raw).digest('hex') }
+}
+
+export function startingCheckMessage(firstName: string, link: string) {
+  return `Hi ${firstName}, here's your starting check: ${link}`
+}
+
+export function startingCheckWhatsAppUrl(phone: string | null | undefined, message: string) {
+  const digits = (phone || '').replace(/[^\d]/g, '')
+  if (digits.length < 7 || digits.length > 15) return null
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
 }
 
 function checkQuestionsComplete(topicIds: string[], questions: Array<z.infer<typeof question>>) {
@@ -232,7 +253,7 @@ startingChecksRouter.post('/:id/send', requireMembershipRole('admin', 'tutor'), 
   const recipients = await db.from('starting_check_recipients').select('student_id').eq('school_id', user.school_id).eq('check_id', check.id)
   if (recipients.error) return c.json({ error: 'Could not load starting check students', code: 'DATABASE_ERROR' }, 503)
   if (!recipients.data?.length) return c.json({ error: 'Select at least one Student', code: 'NO_STUDENTS' }, 400)
-  const students = await db.from('user_profiles').select('id, first_name, last_name, email').eq('school_id', user.school_id).in('id', recipients.data.map((row: any) => row.student_id))
+  const students = await db.from('user_profiles').select('id, first_name, last_name, email, phone').eq('school_id', user.school_id).in('id', recipients.data.map((row: any) => row.student_id))
   if (students.error) return c.json({ error: 'Could not load starting check students', code: 'DATABASE_ERROR' }, 503)
   const issued: IssuedStudent[] = (students.data || []).map((student: IssuedStudent['student']) => {
     const generated = token()
@@ -246,17 +267,68 @@ startingChecksRouter.post('/:id/send', requireMembershipRole('admin', 'tutor'), 
   })
   if (error) return safeRpc(c, error, 'Could not send the starting check', { STUDENT_NOT_ON_COURSE: 400 })
   const byStudent = new Map<string, { attempt_id?: string }>((attempts || []).map((row: any) => [row.student_id, row]))
+  try {
+    const courseName = await loadCourseName(user.school_id, check.course_id)
+    const tutorName = displayName(user, 'Your tutor')
+    await Promise.allSettled(issued.map(async (item) => notifyStartingCheckSent({
+      id: check.id,
+      schoolId: user.school_id,
+      studentId: item.student_id,
+      tutorName,
+      courseName,
+    })))
+  } catch (notificationError) {
+    console.error('starting_check.notification_setup_failed', { code: (notificationError as any)?.code })
+  }
   return c.json({ data: {
     check_id: check.id,
-    students: issued.map((item: IssuedStudent) => ({
-      id: item.student.id,
-      name: [item.student.first_name, item.student.last_name].filter(Boolean).join(' ') || 'Student',
-      delivery: item.student.email ? 'deferred_to_notification_step' : 'copy_link',
-      link: item.student.email ? null : `${frontendUrl()}/starting-check/${item.generated.raw}`,
-      attempt_id: byStudent.get(item.student.id)?.attempt_id ?? null,
-      expires_at: item.student.email ? null : expiresAt,
-    })),
-  }, message: 'Starting check prepared. Students with no email have a personal link to copy.' })
+    students: issued.map((item: IssuedStudent) => {
+      const name = [item.student.first_name, item.student.last_name].filter(Boolean).join(' ') || 'Student'
+      const link = item.student.email ? null : `${frontendUrl()}/starting-check/${item.generated.raw}`
+      const message = link ? startingCheckMessage(item.student.first_name || 'there', link) : null
+      return {
+        id: item.student.id,
+        name,
+        delivery: item.student.email ? 'deferred_to_notification_step' : 'copy_link',
+        link,
+        message,
+        whatsapp_url: message ? startingCheckWhatsAppUrl(item.student.phone, message) : null,
+        attempt_id: byStudent.get(item.student.id)?.attempt_id ?? null,
+        expires_at: item.student.email ? null : expiresAt,
+      }
+    }),
+  }, message: 'Starting check prepared. Students with no email have a personal message to copy or send on WhatsApp.' })
+})
+
+startingChecksRouter.post('/:id/remind/:studentId', requireMembershipRole('admin', 'tutor'), async c => {
+  const user = accountUser(c)
+  const check = await loadCheck(user.school_id, c.req.param('id') || '')
+  if (!check) return c.json({ error: 'Starting check not found', code: 'NOT_FOUND' }, 404)
+  const access = await canManage(user, check.course_id)
+  if (access.kind === 'error') return c.json({ error: 'Could not verify course access', code: 'COURSE_ACCESS_UNAVAILABLE' }, 503)
+  if (access.kind === 'denied') return c.json({ error: 'Starting check not found', code: 'NOT_FOUND' }, 404)
+  if (check.status !== 'sent') return c.json({ error: 'This starting check is not waiting for a response', code: 'CHECK_NOT_SENT' }, 409)
+  const studentId = c.req.param('studentId') || ''
+  const recipient = await db.from('starting_check_recipients').select('student_id').eq('school_id', user.school_id).eq('check_id', check.id).eq('student_id', studentId).maybeSingle()
+  if (recipient.error) return c.json({ error: 'Could not load starting check Student', code: 'DATABASE_ERROR' }, 503)
+  if (!recipient.data) return c.json({ error: 'Starting check Student not found', code: 'NOT_FOUND' }, 404)
+  const profile = await db.from('user_profiles').select('id, first_name, last_name, email').eq('school_id', user.school_id).eq('id', studentId).maybeSingle()
+  if (profile.error) return c.json({ error: 'Could not load starting check Student', code: 'DATABASE_ERROR' }, 503)
+  if (!profile.data?.email) return c.json({ data: { sent: false, code: 'NO_EMAIL', message: 'This Student has no email address. Use their personal link or WhatsApp.' } })
+  const attempt = await loadAttempt(user.school_id, check.id, studentId)
+  if (!attempt || attempt.finished_at) return c.json({ error: 'Starting check response not found', code: 'ATTEMPT_UNAVAILABLE' }, 404)
+  try {
+    await notifyStartingCheckReminder({
+      id: check.id,
+      schoolId: user.school_id,
+      studentId,
+      tutorName: displayName(user, 'Your tutor'),
+    })
+  } catch (notificationError) {
+    console.error('starting_check.reminder_failed', { code: (notificationError as any)?.code })
+    return c.json({ error: 'Could not send the reminder', code: 'NOTIFICATION_UNAVAILABLE' }, 503)
+  }
+  return c.json({ data: { sent: true, message: 'Reminder sent.' } })
 })
 
 async function loadAttempt(schoolId: string, checkId: string, studentId: string) {

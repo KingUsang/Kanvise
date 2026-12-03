@@ -54,7 +54,7 @@ describe('student design preview', () => {
     ['sa-08-error', "We couldn't load this course."],
     ['sa-08-not-found', "We couldn't find that course."],
     ['sa-09-list', 'Your lesson on Mon was cancelled.'],
-    ['sa-09-empty', 'Nothing new yet.'],
+    ['sa-09-empty', "You're all caught up."],
     ['sa-09-error', "We couldn't load your notifications."],
     ['sa-10-me', 'Lesson times are shown in this timezone.'],
     ['sa-10-me-tutors', 'Bright Minds Academy'],

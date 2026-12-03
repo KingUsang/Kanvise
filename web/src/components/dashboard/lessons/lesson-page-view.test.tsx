@@ -380,7 +380,7 @@ describe('later steps remain hidden while the homework seam is present', () => {
 import type { LinkItem } from '@/lib/classroom-api'
 import { StudentLinkBlock, type StudentLinksState } from './student-links'
 
-const LINK: LinkItem = { student_id: 's-1', name: 'Alex Thompson', url: 'https://app.example/join/lesson/abc', whatsapp_url: 'https://wa.me/2348012345678?text=hi', email_url: 'mailto:alex@example.com', other_device_opened_at: null, shared_at: null }
+const LINK: LinkItem = { student_id: 's-1', name: 'Alex Thompson', url: 'https://app.example/join/lesson/abc', message: "Hi Alex, here's your lesson link.", whatsapp_url: 'https://wa.me/2348012345678?text=hi', email_url: 'mailto:alex@example.com', other_device_opened_at: null, shared_at: null }
 function linksState(over: Partial<StudentLinksState> = {}, item: Partial<LinkItem> = {}): StudentLinksState {
   return { kind: 'ready', items: { 's-1': { ...LINK, ...item } }, online: true, onRetry: vi.fn(), onShared: vi.fn(), onNewLink: vi.fn().mockResolvedValue(undefined), onRemove: vi.fn(), ...over }
 }
@@ -396,18 +396,28 @@ describe('Join links on the lesson page (LP-05)', () => {
   })
 
   it('hides WhatsApp without a phone number and Email without an address', () => {
-    render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={linksState({}, { whatsapp_url: null, email_url: null })} />)
+    render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={linksState({}, { message: "Hi Alex, here's your lesson link.", whatsapp_url: null, email_url: null })} />)
     expect(screen.queryByRole('link', { name: 'WhatsApp' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Email' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy message' })).toBeInTheDocument()
+  })
+
+  it('copies the prepared message for a no-email Student', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={linksState({}, { message: "Hi Alex, here's your lesson link.", whatsapp_url: null, email_url: null })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy message' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Hi Alex, here's your lesson link."))
   })
 
   it('counts Copy, WhatsApp and Email as sent', async () => {
     const links = linksState()
-    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
     render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={links} />)
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
     await waitFor(() => expect(links.onShared).toHaveBeenCalledWith('s-1'))
+    expect(writeText).toHaveBeenCalledWith('https://app.example/join/lesson/abc')
     fireEvent.click(screen.getByRole('link', { name: 'Email' }))
     expect(links.onShared).toHaveBeenCalledTimes(2)
   })

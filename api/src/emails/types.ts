@@ -35,6 +35,26 @@ export type LiveClassReminderEmailInput = {
   joinUrl: string
 }
 
+export type LessonNotStartedEmailInput = {
+  firstName: string
+  classTitle: string
+  courseName: string
+  startsAt: string
+  time: string
+  classroomUrl: string
+}
+
+export type LessonLifecycleEmailInput = {
+  firstName: string
+  classTitle: string
+  courseName: string
+  startsAt: string
+  actionUrl: string
+  actionLabel?: string
+  subject: string
+  message: string
+}
+
 export type ClassCancellationEmailInput = {
   firstName: string
   classTitle: string
@@ -52,12 +72,29 @@ export type AssignmentDeadlineEmailInput = {
   assignmentUrl: string
 }
 
+export type HomeworkSetEmailInput = {
+  firstName: string
+  tutorName: string
+  homeworkTitle: string
+  courseName: string
+  deadlineAt: string
+  homeworkUrl: string
+}
+
 export type SubmissionGradedEmailInput = {
   firstName: string
   assignmentTitle: string
   score: string
   feedback?: string
   submissionUrl: string
+}
+
+export type SummaryToWriteEmailInput = {
+  firstName: string
+  lessonTitle: string
+  courseName: string
+  endedAt: string
+  summaryUrl: string
 }
 
 export type MockPublishedEmailInput = {
@@ -75,6 +112,47 @@ export type MockFullyGradedEmailInput = {
   resultsUrl: string
 }
 
+export type StartingCheckSentEmailInput = {
+  firstName: string
+  tutorName: string
+  courseName: string
+  checkUrl: string
+}
+
+export type StartingCheckReminderEmailInput = {
+  firstName: string
+  tutorName: string
+  checkUrl: string
+}
+
+export type StartingCheckFinishedEmailInput = {
+  studentName: string
+  courseName: string
+  resultsUrl: string
+}
+
+export type StudentInvitationReminderEmailInput = StudentInvitationEmailInput
+
+export type AccountAccessRemovedEmailInput = {
+  firstName: string
+  schoolName: string
+}
+
+export type CourseAssignedEmailInput = {
+  firstName: string
+  courseName: string
+  courseUrl: string
+  lessonCount: number
+  courseCount?: number
+}
+
+export type CourseTutorChangedEmailInput = {
+  firstName: string
+  tutorName: string
+  courseName: string
+  courseUrl: string
+}
+
 export type LifecycleDripEmailInput = {
   firstName: string
   actionUrl: string
@@ -86,11 +164,22 @@ export type EmailTemplateInputs = {
   welcome: WelcomeEmailInput
   payment_confirmed: PaymentConfirmedEmailInput
   live_class_reminder: LiveClassReminderEmailInput
+  lesson_not_started: LessonNotStartedEmailInput
+  lesson_lifecycle: LessonLifecycleEmailInput
   class_cancellation: ClassCancellationEmailInput
   assignment_deadline: AssignmentDeadlineEmailInput
+  homework_set: HomeworkSetEmailInput
   submission_graded: SubmissionGradedEmailInput
+  summary_to_write: SummaryToWriteEmailInput
   mock_published: MockPublishedEmailInput
   mock_fully_graded: MockFullyGradedEmailInput
+  starting_check_sent: StartingCheckSentEmailInput
+  starting_check_reminder: StartingCheckReminderEmailInput
+  starting_check_finished: StartingCheckFinishedEmailInput
+  student_invitation_reminder: StudentInvitationReminderEmailInput
+  account_access_removed: AccountAccessRemovedEmailInput
+  course_assigned: CourseAssignedEmailInput
+  course_tutor_changed: CourseTutorChangedEmailInput
   founder_letter: LifecycleDripEmailInput
   meet_kavi: LifecycleDripEmailInput
   use_this_thing: LifecycleDripEmailInput
