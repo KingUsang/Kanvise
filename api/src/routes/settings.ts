@@ -454,7 +454,7 @@ settingsRouter.post('/data/students/:id/export', adminOnly, async (c) => {
 settingsRouter.get('/data/exports/:exportId', adminOnly, async (c) => {
   const account = c.get('account') as AccountContext
   const exportId = c.req.param('exportId')
-  if (!UUID_PATTERN.test(exportId)) return c.json({ error: 'This export link has expired.', code: 'EXPORT_EXPIRED' }, 410)
+  if (typeof exportId !== 'string' || !UUID_PATTERN.test(exportId)) return c.json({ error: 'This export link has expired.', code: 'EXPORT_EXPIRED' }, 410)
   const { data: request, error } = await db.from('data_export_requests')
     .select('id, status, file_key, expires_at')
     .eq('school_id', account.id).eq('requester_id', c.get('user').id)

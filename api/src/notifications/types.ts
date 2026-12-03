@@ -66,9 +66,11 @@ export const notificationEmailEvents = {
 
 export type NotificationEvent = keyof typeof notificationEmailEvents
 export type NotificationEmailEvent<K extends NotificationEvent> = NonNullable<typeof notificationEmailEvents[K]>
-type EmailInputFor<K extends NotificationEvent> = typeof notificationEmailEvents[K] extends null
-  ? { emailInput?: undefined }
-  : { emailInput: (recipient: NotificationRecipient) => EmailTemplateInputs[NotificationEmailEvent<K>] }
+type EmailInputFor<K extends NotificationEvent> = K extends NotificationEvent
+  ? typeof notificationEmailEvents[K] extends null
+    ? { emailInput?: undefined }
+    : { emailInput: (recipient: NotificationRecipient) => EmailTemplateInputs[NotificationEmailEvent<K>] }
+  : never
 
 export type NotificationRecipient = {
   id: string

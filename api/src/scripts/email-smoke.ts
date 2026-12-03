@@ -24,6 +24,15 @@ export const smokeInputs: { [K in EmailEventName]: EmailTemplateInputs[K] } = {
     firstName: 'Ada', classTitle: 'Physics Revision', courseName: 'Physics',
     startsAt: '2026-07-20T15:00:00Z', joinUrl: `${baseUrl}/class/smoke-class`,
   },
+  lesson_not_started: {
+    firstName: 'Ada', classTitle: 'Physics Revision', courseName: 'Physics',
+    startsAt: '2026-07-20T15:00:00Z', time: '3:00 PM', classroomUrl: `${baseUrl}/class/smoke-class`,
+  },
+  lesson_lifecycle: {
+    firstName: 'Ada', classTitle: 'Physics Revision', courseName: 'Physics',
+    startsAt: '2026-07-20T15:00:00Z', actionUrl: `${baseUrl}/dashboard/schedule/smoke-lesson`,
+    actionLabel: 'View lesson', subject: 'Lesson rescheduled', message: 'Your Physics lesson has been rescheduled.',
+  },
   class_cancellation: {
     firstName: 'Ada', classTitle: 'Physics Revision', scheduledAt: '2026-07-20T15:00:00Z',
     schoolName: 'Kanvise Demo School', dashboardUrl: `${baseUrl}/dashboard/schedule`, reason: 'Tutor unavailable',
@@ -31,6 +40,10 @@ export const smokeInputs: { [K in EmailEventName]: EmailTemplateInputs[K] } = {
   assignment_deadline: {
     firstName: 'Ada', assignmentTitle: 'Mechanics Essay', courseName: 'Physics',
     deadlineAt: '2026-07-21T15:00:00Z', assignmentUrl: `${baseUrl}/dashboard/assignments/smoke-assignment`,
+  },
+  homework_set: {
+    firstName: 'Ada', tutorName: 'Michael', homeworkTitle: 'Mechanics practice', courseName: 'Physics',
+    deadlineAt: '2026-07-21T15:00:00Z', homeworkUrl: `${baseUrl}/dashboard/homework/smoke-homework`,
   },
   submission_graded: {
     firstName: 'Ada', assignmentTitle: 'Mechanics Essay', score: '85', feedback: 'Clear and well structured.',
@@ -47,6 +60,21 @@ export const smokeInputs: { [K in EmailEventName]: EmailTemplateInputs[K] } = {
   starting_check_sent: { firstName: 'Ada', tutorName: 'Michael', courseName: 'Physics', checkUrl: `${baseUrl}/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fsmoke-check&flow=student` },
   starting_check_reminder: { firstName: 'Ada', tutorName: 'Michael', checkUrl: `${baseUrl}/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fsmoke-check&flow=student` },
   starting_check_finished: { studentName: 'Ada', courseName: 'Physics', resultsUrl: `${baseUrl}/dashboard/courses/smoke-course` },
+  summary_to_write: {
+    firstName: 'Ada', lessonTitle: 'Physics Revision', courseName: 'Physics', endedAt: '2026-07-20T16:00:00Z',
+    summaryUrl: `${baseUrl}/dashboard/lessons/smoke-lesson/summary`,
+  },
+  student_invitation_reminder: {
+    inviteUrl: `${baseUrl}/invite?token=smoke-test`, invitedByName: 'Amara Okafor',
+    schoolName: 'Kanvise Demo School', programmeName: 'WAEC Physics', expiresAt: '2026-07-27T12:00:00Z',
+  },
+  account_access_removed: { firstName: 'Ada', schoolName: 'Kanvise Demo School' },
+  course_assigned: {
+    firstName: 'Ada', courseName: 'Physics', courseUrl: `${baseUrl}/dashboard/courses/smoke-course`, lessonCount: 3,
+  },
+  course_tutor_changed: {
+    firstName: 'Ada', tutorName: 'Michael', courseName: 'Physics', courseUrl: `${baseUrl}/dashboard/courses/smoke-course`,
+  },
   founder_letter: { firstName: 'Ada', actionUrl: `${baseUrl}/dashboard` },
   meet_kavi: { firstName: 'Ada', actionUrl: `${baseUrl}/dashboard` },
   use_this_thing: { firstName: 'Ada', actionUrl: `${baseUrl}/dashboard` },

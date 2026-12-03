@@ -95,7 +95,9 @@ export async function loadStartingCheckFinished(payload: StartingCheckFinishedPa
     id: check.id,
     schoolId: payload.schoolId,
     courseId: check.course_id,
-    tutorIds: [...new Set((assignments.data || []).map((row: any) => row.tutor_id).filter(Boolean))],
+    tutorIds: [...new Set((assignments.data || [])
+      .map((row: any) => row.tutor_id)
+      .filter((id: unknown): id is string => typeof id === 'string'))],
     studentName: [profile.data?.first_name, profile.data?.last_name].filter(Boolean).join(' ') || 'Student',
     courseName: course.data?.name || 'your course',
   }

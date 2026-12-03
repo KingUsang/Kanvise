@@ -152,12 +152,14 @@ async function prepareStudentInvitationReminder(invitationId: string) {
   return { token, expiresAt }
 }
 
-async function activeStaff(schoolId: string, ids: string[]) {
+async function activeStaff(schoolId: string, ids: string[]): Promise<string[]> {
   if (!ids.length) return []
   const { data, error } = await db.from('account_memberships').select('person_id')
     .eq('school_id', schoolId).eq('status', 'active').in('role', ['admin', 'tutor']).in('person_id', ids)
   if (error) throw error
-  return [...new Set((data || []).map((row: any) => row.person_id).filter(Boolean))]
+  return [...new Set((data || [])
+    .map((row: any) => row.person_id)
+    .filter((id: unknown): id is string => typeof id === 'string'))]
 }
 
 async function hasActiveLearnerMembership(schoolId: string, personId: string) {
@@ -185,19 +187,29 @@ async function loadAcceptedStudent(payload: AccountLifecycleJob, invitation: any
   ])
   if (profileError) throw profileError
   if (enrolmentError) throw enrolmentError
-  const courseIds = [...new Set((enrolments || []).map((row: any) => row.course_id).filter(Boolean))]
+  const courseIds = [...new Set((enrolments || [])
+    .map((row: any) => row.course_id)
+    .filter((id: unknown): id is string => typeof id === 'string'))]
   const tutorIds = new Set<string>()
   for (const courseId of courseIds) {
     const { data, error } = await db.from('tutor_course_assignments').select('tutor_id')
       .eq('school_id', payload.schoolId).eq('course_id', courseId)
     if (error) throw error
-    for (const row of data || []) if (row.tutor_id) tutorIds.add(row.tutor_id)
+    for (const row of data || []) if (typeof row.tutor_id === 'string') tutorIds.add(row.tutor_id)
   }
-  const recipients = await activeStaff(payload.schoolId, [invitation.invited_by, ...tutorIds])
+  const staffIds = [invitation.invited_by, ...tutorIds]
+    .filter((id: unknown): id is string => typeof id === 'string')
+  const recipients = await activeStaff(payload.schoolId, staffIds)
   return { invitationId: invitation.id, recipientIds: recipients, studentName: name(profile, 'A student') }
 }
 
-async function loadCourseAssignments(payload: AccountLifecycleJob) {
+type CourseAssignmentInput = {
+  courses: Array<{ courseId: string; courseName: string; lessonCount: number }>
+  tutorIds: string[]
+  schoolName: string
+}
+
+async function loadCourseAssignments(payload: AccountLifecycleJob): Promise<CourseAssignmentInput | null> {
   const assignmentIds = Array.isArray((payload as any).assignmentIds)
     ? (payload as any).assignmentIds.filter((id: unknown): id is string => typeof id === 'string')
     : []
@@ -211,20 +223,25 @@ async function loadCourseAssignments(payload: AccountLifecycleJob) {
   if (assignmentError) throw assignmentError
   const eligibleAssignments = (assignments || []).filter((assignment: any) => assignment.tutor_id !== assignment.assigned_by)
   if (!eligibleAssignments.length) return null
-  const tutorIds = [...new Set(eligibleAssignments.map((assignment: any) => assignment.tutor_id).filter(Boolean))]
+  const tutorIds = [...new Set(eligibleAssignments
+    .map((assignment: any) => assignment.tutor_id)
+    .filter((id: unknown): id is string => typeof id === 'string'))]
   const activeTutorIds = await activeStaff(payload.schoolId, tutorIds)
   if (!activeTutorIds.length) return null
-  const courseIds = [...new Set(eligibleAssignments.map((assignment: any) => assignment.course_id).filter(Boolean))]
+  const courseIds = [...new Set(eligibleAssignments
+    .map((assignment: any) => assignment.course_id)
+    .filter((id: unknown): id is string => typeof id === 'string'))]
   const { data: courses, error: courseError } = await db.from('courses').select('id, name, status, is_sample')
     .eq('school_id', payload.schoolId).in('id', courseIds)
   if (courseError) throw courseError
-  const availableCourses = (courses || []).filter((course: any) => course.status !== 'archived' && !course.is_sample)
+  const availableCourses = (courses || []).filter((course: any): course is { id: string; name: string; status?: string; is_sample?: boolean } =>
+    typeof course.id === 'string' && typeof course.name === 'string' && course.status !== 'archived' && !course.is_sample)
   if (!availableCourses.length) return null
   const courseInputs = await Promise.all(availableCourses.map(async (course: any) => {
     const { count, error } = await db.from('live_classes').select('id', { count: 'exact', head: true })
       .eq('school_id', payload.schoolId).eq('course_id', course.id).eq('status', 'scheduled').gte('scheduled_at', new Date().toISOString())
     if (error) throw error
-    return { courseId: course.id as string, courseName: course.name as string, lessonCount: count || 0 }
+    return { courseId: course.id, courseName: course.name, lessonCount: count || 0 }
   }))
   const { data: school, error: schoolError } = await db.from('schools').select('name').eq('id', payload.schoolId).maybeSingle()
   if (schoolError) throw schoolError
@@ -294,7 +311,9 @@ export async function deliverAccountLifecycleJob(payload: AccountLifecycleJob) {
     if (error) throw error
     if (!profile || !await hasAcceptedStaffInvitation(payload.schoolId, profile)) return null
     if (!(await activeStaff(payload.schoolId, [profile.id])).length) return null
-    return notifyStaffInvitationAccepted({ schoolId: payload.schoolId, invitationId: invitation.id, inviterId: recipients[0], personName: name(profile, 'A team member') })
+    const [inviterId] = recipients
+    if (!inviterId) return null
+    return notifyStaffInvitationAccepted({ schoolId: payload.schoolId, invitationId: invitation.id, inviterId, personName: name(profile, 'A team member') })
   }
   if (payload.kind === 'course_assigned') {
     const input = await loadCourseAssignments(payload)
