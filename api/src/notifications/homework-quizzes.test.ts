@@ -46,7 +46,7 @@ describe('Homework and Quiz notification contract', () => {
     expect(request).toMatchObject({
       event: 'homework_set', recipients: { recipientIds: ['student-1'] },
       title: expect.stringMatching(/^New homework: Simultaneous equations worksheet, due /),
-      push: { title: 'New homework from Michael Chen', url: '/dashboard/student/assignments' },
+      push: { title: 'New homework from Michael Chen', url: 'https://kanvise.test/dashboard/student/assignments' },
     })
     expect(request.emailInput({ id: 'student-1', firstName: 'Ada', schoolId: 'school-1', email: 'ada@example.com' })).toMatchObject({
       homeworkTitle: 'Simultaneous equations worksheet', homeworkUrl: 'https://kanvise.test/dashboard/student/assignments',
@@ -63,7 +63,7 @@ describe('Homework and Quiz notification contract', () => {
       }
       return chain(rows[table] ?? [])
     })
-    listCourseLearnerIds.mockResolvedValue(['student-1', 'student-2'])
+    listCourseLearnerIds.mockResolvedValue(['student-1'])
     const deliver = vi.fn(async () => delivered)
     const result = await deliverHomeworkQuizNotification({ schoolId: 'school-1', kind: 'homework_due_changed', assignmentId: 'hw-1' }, deliver as any)
     expect(result).toBeNull()

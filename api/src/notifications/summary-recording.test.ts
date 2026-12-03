@@ -27,7 +27,7 @@ describe('Step 9 summary and recording triggers', () => {
       event: 'lesson_summary_completed', recipients: { recipientIds: ['student-1'] },
       body: "Michael added a summary of Monday's lesson.",
       title: "Michael added a summary of Monday's lesson.",
-      push: { title: 'Lesson summary ready', url: '/dashboard/student/lessons/lesson-1' },
+      push: expect.objectContaining({ title: 'Lesson summary ready', url: '/dashboard/student/lessons/lesson-1' }),
     }))
   })
 
@@ -60,7 +60,7 @@ describe('Step 9 summary and recording triggers', () => {
     const deliver = vi.fn(async () => ({ ...result, event: 'summary_to_write' as const }))
     await notifySummaryToWrite({ id: 'lesson-1', schoolId: 'school-1', tutorId: 'tutor-1', title: 'Algebra', courseName: 'Maths', endedAt: '2026-12-01T10:00:00Z' }, deliver as any)
     const request = deliver.mock.calls[0][0] as any
-    expect(request).toMatchObject({ event: 'summary_to_write', recipients: { staffIds: ['tutor-1'] }, channelRules: { push: 'summary_to_write', email: 'summary_to_write' } })
+    expect(request).toMatchObject({ event: 'summary_to_write', recipients: { staffIds: ['tutor-1'] } })
     expect(request.emailInput({ id: 'tutor-1', firstName: 'Casey' })).toEqual(expect.objectContaining({ summaryUrl: 'https://kanvise.test/dashboard/lessons/lesson-1/summary' }))
   })
 

@@ -87,7 +87,7 @@ describe('lesson lifecycle notifications (NTF-201..206)', () => {
   })
 
   it('drops a student-added job when the student leaves before the worker runs', async () => {
-    state.students.push({ school_id: 'school-1', lesson_id: 'lesson-1', student_id: 'student-2', removed_at: null })
+    state.students[0].removed_at = '2031-03-04T09:00:00Z'
     const deliver = vi.fn(async (request: any) => ({ event: request.event, failures: [] }))
     await deliverLessonLifecycleJob({ event: 'student_added_to_lesson', lessonId: 'lesson-1', schoolId: 'school-1', studentId: 'student-1' }, deliver as any)
     expect(deliver).not.toHaveBeenCalled()

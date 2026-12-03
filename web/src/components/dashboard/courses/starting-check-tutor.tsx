@@ -502,7 +502,13 @@ function ResultsStep({
   students: CourseStudent[]
   topicTitleById: Map<string, string>
   canSuggestOrder: boolean
-  links: Array<{ id: string; name: string; link: string | null }>
+  links: Array<{
+    id: string
+    name: string
+    link: string | null
+    message: string | null
+    whatsapp_url: string | null
+  }>
   results: StartingCheckAttemptResult[]
   loading: boolean
   error: string | null

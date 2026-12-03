@@ -85,13 +85,13 @@ const cases: Array<{
     event: 'starting_check_sent',
     input: { firstName: 'Chidi', tutorName: 'Michael', courseName: 'Physics', checkUrl: 'https://kanvise.com/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fcheck-1&flow=student' },
     expected: ['Michael', 'short check', 'Start the check'],
-    link: 'https://kanvise.com/starting-check/token',
+    link: 'https://kanvise.com/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fcheck-1&flow=student',
   },
   {
     event: 'starting_check_reminder',
     input: { firstName: 'Chidi', tutorName: 'Michael', checkUrl: 'https://kanvise.com/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fcheck-1&flow=student' },
     expected: ['Michael', 'waiting', 'Carry on with the check'],
-    link: 'https://kanvise.com/starting-check/token',
+    link: 'https://kanvise.com/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fcheck-1&flow=student',
   },
   {
     event: 'starting_check_finished',

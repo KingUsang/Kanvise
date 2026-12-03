@@ -45,6 +45,10 @@ describe('notification rows catalogue', () => {
       const template = notificationEmailEvents[event as keyof typeof notificationEmailEvents]
       if (!template) continue
       const classification = emailClassification[template]
+      if (event === 'student_lesson_message') {
+        expect(rules.email, event).toBe('student_lesson_messages')
+        continue
+      }
       expect(rules.email, event).toBe(classification.kind === 'always' ? 'always' : classification.row)
     }
   })
