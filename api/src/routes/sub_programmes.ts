@@ -1,12 +1,17 @@
 import { Hono } from 'hono'
 import { supabase } from '../lib/supabase'
-import { jwtVerificationMiddleware, profileResolutionMiddleware, tenantMiddleware, requireRole } from '../middleware/auth'
+import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireRole } from '../middleware/auth'
+import { accountUserProjection } from '../middleware/account-projection'
 
 export const subProgrammesRouter = new Hono<{ Variables: { user: any; jwt_payload?: any } }>()
 
+// Tenant and role come from the active membership of the account named by the
+// request, not from the profile's home account. (The mounted router for
+// /sub-programmes is routes/sub-programmes.ts; this older one is kept in line.)
 subProgrammesRouter.use('*', jwtVerificationMiddleware)
 subProgrammesRouter.use('*', profileResolutionMiddleware)
-subProgrammesRouter.use('*', tenantMiddleware)
+subProgrammesRouter.use('*', accountContextMiddleware)
+subProgrammesRouter.use('*', accountUserProjection)
 
 // ---------------------------------------------------------------------------
 // 1. PATCH /:id - Update Sub-Programme (Admin Only)
@@ -30,7 +35,10 @@ subProgrammesRouter.patch('/:id', requireRole('admin'), async (c) => {
     .select()
     .single()
 
-  if (error) return c.json({ error: error.message }, 500)
+  if (error) {
+    console.error('[sub-programmes] database error', { code: error.code })
+    return c.json({ error: 'Something went wrong. Please try again.', code: 'DATABASE_ERROR' }, 500)
+  }
   if (!subProgramme) return c.json({ error: 'SUB_PROGRAMME_NOT_FOUND' }, 404)
 
   return c.json({ sub_programme: subProgramme })
@@ -49,7 +57,10 @@ subProgrammesRouter.post('/:id/publish', requireRole('admin'), async (c) => {
     .eq('id', id)
     .eq('school_id', user.school_id)
 
-  if (error) return c.json({ error: error.message }, 500)
+  if (error) {
+    console.error('[sub-programmes] database error', { code: error.code })
+    return c.json({ error: 'Something went wrong. Please try again.', code: 'DATABASE_ERROR' }, 500)
+  }
   return c.json({ message: 'Sub-programme published' })
 })
 
@@ -63,7 +74,10 @@ subProgrammesRouter.post('/:id/unpublish', requireRole('admin'), async (c) => {
     .eq('id', id)
     .eq('school_id', user.school_id)
 
-  if (error) return c.json({ error: error.message }, 500)
+  if (error) {
+    console.error('[sub-programmes] database error', { code: error.code })
+    return c.json({ error: 'Something went wrong. Please try again.', code: 'DATABASE_ERROR' }, 500)
+  }
   return c.json({ message: 'Sub-programme unpublished' })
 })
 
@@ -91,6 +105,9 @@ subProgrammesRouter.delete('/:id', requireRole('admin'), async (c) => {
     .eq('id', id)
     .eq('school_id', user.school_id)
 
-  if (error) return c.json({ error: error.message }, 500)
+  if (error) {
+    console.error('[sub-programmes] database error', { code: error.code })
+    return c.json({ error: 'Something went wrong. Please try again.', code: 'DATABASE_ERROR' }, 500)
+  }
   return c.json({ message: 'Sub-programme deleted successfully' })
 })

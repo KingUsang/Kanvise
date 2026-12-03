@@ -1,5 +1,6 @@
 import { Button, Heading, Text } from '@react-email/components'
 import { BrandedLayout } from './branded-layout'
+import type { EmailFooter } from '../footer'
 
 export type AuthActionEmailProps = {
   actionLabel?: string
@@ -8,8 +9,11 @@ export type AuthActionEmailProps = {
   code?: string
   heading: string
   logoUrl: string
+  footer: EmailFooter
   preview: string
   kaviSignOff?: boolean
+  /** Leave out "If you did not request this, you can safely ignore this email." for emails that already say what to do if it was not you. */
+  hideIgnoreNote?: boolean
 }
 
 export function AuthActionEmail({
@@ -19,10 +23,12 @@ export function AuthActionEmail({
   code,
   heading,
   logoUrl,
+  footer,
   preview,
   kaviSignOff,
+  hideIgnoreNote,
 }: AuthActionEmailProps) {
-  return <BrandedLayout preview={preview} logoUrl={logoUrl}>
+  return <BrandedLayout preview={preview} logoUrl={logoUrl} footer={footer}>
     <Text style={styles.eyebrow}>KANVISE ACCOUNT SECURITY</Text>
     <Heading as="h1" style={styles.heading}>{heading}</Heading>
     {body.split('\n\n').map((paragraph, idx) => (
@@ -38,7 +44,7 @@ export function AuthActionEmail({
       {actionUrl}
     </Text>}
     {kaviSignOff && <Text style={styles.signature}>Kavi 💛</Text>}
-    <Text style={styles.note}>If you did not request this, you can safely ignore this email.</Text>
+    {!hideIgnoreNote && <Text style={styles.note}>If you did not request this, you can safely ignore this email.</Text>}
   </BrandedLayout>
 }
 

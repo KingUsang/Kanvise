@@ -3,7 +3,7 @@ import { sendTutorInvitation, type EmailTransport } from './send-tutor-invitatio
 
 const input = {
   to: 'tutor@example.com',
-  inviteUrl: 'https://kanvise.com/join?token=signed-token',
+  inviteUrl: 'https://kanvise.com/invite?token=durable-token',
   invitedByName: 'Ada Okafor',
   schoolName: 'Bright Minds Academy',
   expiresAt: '2026-07-27T12:00:00.000Z',
@@ -31,6 +31,18 @@ describe('sendTutorInvitation', () => {
     expect(sent?.html).toContain('https://kanvise.com/kanvise_logo_small_blue.png')
     expect(sent?.html).toContain('Accept invitation')
     expect(sent?.text).toContain(input.inviteUrl)
+  })
+
+  it('words a team member invitation for running the agency, not teaching', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test')
+    vi.stubEnv('EMAIL_FROM', 'Kanvise <noreply@kanvise.com>')
+    vi.stubEnv('FRONTEND_URL', 'https://kanvise.com')
+    let sent: Parameters<EmailTransport['send']>[0] | undefined
+    const transport: EmailTransport = { async send(payload) { sent = payload; return { data: { id: 'email_2' }, error: null } } }
+    await sendTutorInvitation({ ...input, role: 'admin' }, transport)
+    expect(sent?.subject).toBe('You’re invited to help run Bright Minds Academy')
+    expect(sent?.text).toContain('manage the agency')
+    expect(sent?.text).not.toContain('teaching tools')
   })
 
   it('turns provider failures into an actionable error', async () => {

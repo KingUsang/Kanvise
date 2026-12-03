@@ -41,34 +41,37 @@ describe('question-bank authoring helpers', () => {
     expect(courseOptionLabel({ id: '2', name: 'Mathematics' })).toBe('Mathematics')
   })
 
-  it('shows question banks to admins, tutors, and combined admin-tutors', () => {
-    expect(getDashboardNavItems({ isAdmin: true, isTutor: false }).some(item => item.href === '/dashboard/question-banks')).toBe(true)
-    expect(getDashboardNavItems({ isAdmin: false, isTutor: true }).some(item => item.href === '/dashboard/question-banks')).toBe(true)
-    expect(getDashboardNavItems({ isAdmin: true, isTutor: true }).some(item => item.href === '/dashboard/question-banks')).toBe(true)
+  it('keeps question banks open to admins, tutors, and combined admin-tutors', () => {
+    // Question banks are not a sidebar item in the redesign (SH-02); the route stays open to staff.
+    expect(canAccessDashboardPath('/dashboard/question-banks', { isAdmin: true, isTutor: false })).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/question-banks', { isAdmin: false, isTutor: true })).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/question-banks', { isAdmin: true, isTutor: true })).toBe(true)
   })
 
   it('classifies nested dashboard routes using their parent page privileges', () => {
     expect(getDashboardAccess('/dashboard/payments')).toBe('admin')
     expect(getDashboardAccess('/dashboard/mocks/mock-1/results')).toBe('shared')
-    expect(getDashboardAccess('/dashboard/assignments/assignment-1/submissions')).toBe('tutor')
+    expect(getDashboardAccess('/dashboard/assignments/assignment-1/submissions')).toBe('shared')
     expect(canAccessDashboardPath('/dashboard/payments', { isAdmin: false, isTutor: true })).toBe(false)
-    expect(canAccessDashboardPath('/dashboard/notes', { isAdmin: true, isTutor: false })).toBe(false)
-    expect(canAccessDashboardPath('/dashboard/notes', { isAdmin: true, isTutor: true })).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/assignments', { isAdmin: true, isTutor: false })).toBe(true)
+    expect(canAccessDashboardPath('/dashboard/assignments', { isAdmin: true, isTutor: true })).toBe(true)
+    // The old course files page redirects to Resources, which every staff member reaches (15).
+    expect(canAccessDashboardPath('/dashboard/notes', { isAdmin: true, isTutor: false })).toBe(true)
   })
 
-  it('keeps the operational timetable centre-only', () => {
+  it('keeps the operational timetable centre-only and out of the sidebar', () => {
     const independent = { isAdmin: true, isTutor: true, organisationType: 'independent' as const }
     const centre = { isAdmin: true, isTutor: false, organisationType: 'centre' as const }
     expect(getDashboardNavItems(independent).some(item => item.href === '/dashboard/timetable')).toBe(false)
     expect(canAccessDashboardPath('/dashboard/timetable', independent)).toBe(false)
-    expect(getDashboardNavItems(centre).some(item => item.href === '/dashboard/timetable')).toBe(true)
+    // The owner took Timetable out of the sidebar in step 4b; the page still opens by URL for a centre.
+    expect(getDashboardNavItems(centre).some(item => item.href === '/dashboard/timetable')).toBe(false)
     expect(canAccessDashboardPath('/dashboard/timetable', centre)).toBe(true)
   })
 
-  it('keeps a new Admin inside school setup until a centre is created', () => {
+  it('keeps a new Admin inside tutoring account setup until a tutoring account is created', () => {
     const onboarding = { isAdmin: true, isTutor: false, setupRequired: true }
-    expect(getDashboardNavItems(onboarding).map(item => item.href)).toContain('/dashboard/classes')
-    expect(getDashboardNavItems(onboarding).map(item => item.href)).toContain('/dashboard/school-setup')
+    expect(getDashboardNavItems(onboarding).map(item => item.href)).toEqual(['/dashboard/school-setup'])
     expect(canAccessDashboardPath('/dashboard/school-setup', onboarding)).toBe(true)
     expect(canAccessDashboardPath('/dashboard/classes', onboarding)).toBe(false)
   })

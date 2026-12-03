@@ -1,9 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const mocks = vi.hoisted(() => ({
-  importQuestionsFromDocumentText: vi.fn(),
-  importQuestionsFromPdf: vi.fn(),
-}))
+import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
 vi.mock('../middleware/auth', () => ({
@@ -12,84 +7,53 @@ vi.mock('../middleware/auth', () => ({
     c.set('user', { id: 'tutor-1', school_id: 'school-1', role: 'tutor' })
     await next()
   },
-  tenantMiddleware: async (_c: any, next: () => Promise<void>) => next(),
+  accountContextMiddleware: async (c: any, next: () => Promise<void>) => {
+    const u = c.get('user')
+    c.set('account', {
+      id: u.school_id,
+      membershipId: 'membership-1',
+      role: u.role === 'student' ? 'learner' : u.role,
+    })
+    await next()
+  },
   requireRole: () => async (_c: any, next: () => Promise<void>) => next(),
-}))
-vi.mock('../domain/mock-pdf-import', () => ({
-  MAX_MOCK_PDF_SIZE_BYTES: 15 * 1024 * 1024,
-  importQuestionsFromDocumentText: mocks.importQuestionsFromDocumentText,
-  importQuestionsFromPdf: mocks.importQuestionsFromPdf,
 }))
 
 import { mocksRouter } from './mocks'
 
-describe('AI mock document import route', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
+describe('retired mock PDF and Word document import routes (20 DM-20, DM-21)', () => {
+  it('returns 410 MOCK_IMPORT_RETIRED on POST /mocks/import/pdf without calling any external AI provider', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const form = new FormData()
+    form.append('file', new Blob(['%PDF-1.4'], { type: 'application/pdf' }), 'exam.pdf')
 
-  it('returns the editable AI draft from a DOCX text upload', async () => {
-    mocks.importQuestionsFromDocumentText.mockResolvedValue({
-      page_count: 2,
-      warnings: ['Confirm the answer key before publishing.'],
-      questions: [{
-        id: 'docx_1',
-        question_type: 'mcq',
-        question_text: 'What is 2 + 2?',
-        marks: 1,
-        options: [
-          { id: 'a', option_text: '3', is_correct: false },
-          { id: 'b', option_text: '4', is_correct: true },
-        ],
-        content_blocks: [],
-        review_reasons: [],
-      }],
+    const response = await mocksRouter.request('/import/pdf', {
+      method: 'POST',
+      body: form,
     })
 
+    expect(response.status).toBe(410)
+    expect(await response.json()).toEqual({
+      error:
+        'Document question import has been retired. Draft quiz questions with Kavi inside a course instead.',
+      code: 'MOCK_IMPORT_RETIRED',
+      retryable: false,
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
+  })
+
+  it('returns 410 MOCK_IMPORT_RETIRED on POST /mocks/import/document-text', async () => {
     const response = await mocksRouter.request('/import/document-text', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-import-job-id': '9147c666' },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ document_text: '1. What is 2 + 2?', file_name: 'maths.docx' }),
     })
 
-    expect(response.status).toBe(200)
-    expect(response.headers.get('x-import-job-id')).toBe('9147c666')
-    expect(mocks.importQuestionsFromDocumentText).toHaveBeenCalledWith('1. What is 2 + 2?', 'maths.docx')
+    expect(response.status).toBe(410)
     expect(await response.json()).toMatchObject({
-      data: {
-        page_count: 2,
-        job_id: '9147c666',
-        questions: [{ question_text: 'What is 2 + 2?' }],
-      },
+      code: 'MOCK_IMPORT_RETIRED',
+      retryable: false,
     })
-  })
-
-  it('rejects an upload when the AI cannot recognise any questions', async () => {
-    mocks.importQuestionsFromDocumentText.mockResolvedValue({ page_count: 1, warnings: ['No questions found'], questions: [] })
-
-    const response = await mocksRouter.request('/import/document-text', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ document_text: 'Cover page only' }),
-    })
-
-    expect(response.status).toBe(422)
-    expect(await response.json()).toMatchObject({ code: 'NO_QUESTIONS_FOUND' })
-  })
-
-  it('keeps provider diagnostics out of the tutor-facing import error', async () => {
-    mocks.importQuestionsFromDocumentText.mockRejectedValue(new Error('Gemini quota exceeded: projects/example/api-key'))
-
-    const response = await mocksRouter.request('/import/document-text', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ document_text: '1. What is 2 + 2?' }),
-    })
-
-    expect(response.status).toBe(422)
-    const body = await response.json()
-    expect(body).toMatchObject({ code: 'IMPORT_RATE_LIMITED', retryable: true })
-    expect(body.error).not.toContain('Gemini')
-    expect(body.error).not.toContain('api-key')
   })
 })

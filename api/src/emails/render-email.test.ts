@@ -4,6 +4,10 @@ import { emailSubjects } from './subjects'
 import type { EmailEventName, EmailTemplateInputs } from './types'
 
 const logoUrl = 'https://kanvise.com/kanvise_logo_small_blue.png'
+const unsubscribe = {
+  pageUrl: 'https://kanvise.com/unsubscribe?token=tok',
+  oneClickUrl: 'https://api.kanvise.com/unsubscribe/one-click?token=tok',
+}
 
 const cases: Array<{
   event: EmailEventName
@@ -13,14 +17,14 @@ const cases: Array<{
 }> = [
   {
     event: 'tutor_invitation',
-    input: { inviteUrl: 'https://kanvise.com/join?token=abc', invitedByName: 'Ada Okafor', schoolName: 'Bright Minds', expiresAt: '2026-07-27T12:00:00Z' },
+    input: { inviteUrl: 'https://kanvise.com/invite?token=abc', invitedByName: 'Ada Okafor', schoolName: 'Bright Minds', expiresAt: '2026-07-27T12:00:00Z' },
     expected: ['Ada Okafor', 'Bright Minds'],
-    link: 'https://kanvise.com/join?token=abc',
+    link: 'https://kanvise.com/invite?token=abc',
   },
   {
     event: 'student_invitation',
     input: { inviteUrl: 'https://kanvise.com/invite?token=abc', invitedByName: 'Ada Okafor', schoolName: 'Bright Minds', programmeName: 'WAEC Physics', expiresAt: '2026-07-27T12:00:00Z' },
-    expected: ['Ada Okafor', 'Bright Minds', 'WAEC Physics', 'reopen this same link'],
+    expected: ['Ada Okafor has invited you to Kanvise.', 'your lessons, homework and what Ada Okafor says after each lesson', 'Accept invitation', 'reopen this same link'],
     link: 'https://kanvise.com/invite?token=abc',
   },
   {
@@ -39,6 +43,12 @@ const cases: Array<{
     event: 'live_class_reminder',
     input: { firstName: 'Chidi', classTitle: 'Newton’s Laws', courseName: 'Physics', startsAt: '2026-07-20T15:00:00Z', joinUrl: 'https://kanvise.com/class/class-1' },
     expected: ['Newton’s Laws', 'Physics', 'CLASS REMINDER'],
+    link: 'https://kanvise.com/class/class-1',
+  },
+  {
+    event: 'lesson_not_started',
+    input: { firstName: 'Chidi', classTitle: 'Newton’s Laws', courseName: 'Physics', startsAt: '2026-07-20T15:00:00Z', time: '4:00 PM WAT', classroomUrl: 'https://kanvise.com/class/class-1' },
+    expected: ['Newton’s Laws', 'Physics', 'LESSON ALERT', 'Open classroom'],
     link: 'https://kanvise.com/class/class-1',
   },
   {
@@ -71,11 +81,29 @@ const cases: Array<{
     expected: ['WAEC Mock 1', '84/100', 'MOCK GRADED'],
     link: 'https://kanvise.com/mocks/1/results',
   },
+  {
+    event: 'starting_check_sent',
+    input: { firstName: 'Chidi', tutorName: 'Michael', courseName: 'Physics', checkUrl: 'https://kanvise.com/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fcheck-1&flow=student' },
+    expected: ['Michael', 'short check', 'Start the check'],
+    link: 'https://kanvise.com/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fcheck-1&flow=student',
+  },
+  {
+    event: 'starting_check_reminder',
+    input: { firstName: 'Chidi', tutorName: 'Michael', checkUrl: 'https://kanvise.com/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fcheck-1&flow=student' },
+    expected: ['Michael', 'waiting', 'Carry on with the check'],
+    link: 'https://kanvise.com/auth/login?redirect=%2Fdashboard%2Fstudent%2Fstarting-check%2Fcheck-1&flow=student',
+  },
+  {
+    event: 'starting_check_finished',
+    input: { studentName: 'Chidi', courseName: 'Physics', resultsUrl: 'https://kanvise.com/dashboard/courses/course-1' },
+    expected: ['Chidi', 'Physics', 'See the results'],
+    link: 'https://kanvise.com/dashboard/courses/course-1',
+  },
 ]
 
 describe('initial email templates', () => {
   it.each(cases)('renders HTML and plain text for $event', async ({ event, input, expected, link }) => {
-    const result = await renderEmail(event, input as never, logoUrl)
+    const result = await renderEmail(event, input as never, logoUrl, { unsubscribe })
 
     expect(result.subject).not.toBe('')
     expect(result.html).toContain(logoUrl)
@@ -84,6 +112,17 @@ describe('initial email templates', () => {
     for (const value of expected) {
       expect(`${result.html}\n${result.text}`).toContain(value)
     }
+    if (event === 'lesson_not_started') {
+      expect(result.html).toContain('hasn&#x27;t started on time')
+      expect(result.text).toContain("YOUR LESSON HASN'T STARTED ON TIME.")
+    }
+  })
+
+  it('renders the dashboard action in the Tutor/Admin welcome (DEV-EML-007)', async () => {
+    const result = await renderEmail('welcome', {
+      firstName: 'Ada', role: 'tutor', dashboardUrl: 'https://kanvise.com/dashboard',
+    } as any, logoUrl)
+    expect(result.html).toContain('https://kanvise.com/dashboard')
   })
 
   it('escapes user-provided markup in HTML while preserving it as text', async () => {
@@ -110,8 +149,81 @@ describe('initial email templates', () => {
     }, logoUrl)).rejects.toThrow('dashboardUrl must be an absolute HTTP(S) URL')
   })
 
+  it('subjects the student invitation with the person who invited them (09 SA-01)', () => {
+    const input = cases.find((item) => item.event === 'student_invitation')!.input
+    expect(emailSubjects.student_invitation(input as never)).toBe('Ada Okafor has invited you to Kanvise')
+  })
+
+  it('uses the NTF-212 local-time subject and classroom action', async () => {
+    const input = cases.find((item) => item.event === 'lesson_not_started')!.input
+    expect(emailSubjects.lesson_not_started(input as never)).toBe("Your 4:00 PM WAT lesson hasn't started")
+    const result = await renderEmail('lesson_not_started', input as never, logoUrl, { unsubscribe })
+    expect(result.text).toContain('Open classroom')
+    expect(result.text).toContain('https://kanvise.com/class/class-1')
+  })
+
+  it('calls a cancelled lesson a lesson in the subject and the email, never a class (I7)', async () => {
+    const input = cases.find((item) => item.event === 'class_cancellation')!.input
+    expect(emailSubjects.class_cancellation(input as never)).toBe('Lesson cancelled: Organic Chemistry')
+    const result = await renderEmail('class_cancellation', input as never, logoUrl)
+    expect(result.text.toLowerCase()).toContain('this lesson has been cancelled.')
+    expect(result.text).not.toMatch(/\bclass\b/i)
+  })
+
   it('removes control characters from centrally generated subjects', () => {
     expect(emailSubjects.welcome({ firstName: 'Ada\r\nBcc: attacker@example.com', dashboardUrl: 'https://kanvise.com' }))
       .toBe('Welcome to Kanvise, Ada Bcc: attacker@example.com')
+  })
+
+  it.each(['tutor_invitation', 'student_invitation', 'welcome', 'payment_confirmed', 'class_cancellation', 'starting_check_sent', 'starting_check_reminder'] as const)(
+    'essential %s says why it was sent and has no unsubscribe link or header',
+    async (event) => {
+      const input = cases.find((item) => item.event === event)!.input
+      const result = await renderEmail(event, input as never, logoUrl, { unsubscribe })
+      expect(result.text).toMatch(/You're getting this because|You’re getting this because/)
+      expect(result.html).not.toContain('unsubscribe?token')
+      expect(result.text).not.toContain('Unsubscribe')
+      expect(result.headers).toBeUndefined()
+    },
+  )
+
+  it('writes the reason for a cancelled lesson with the tutor or agency name (NTF-04)', async () => {
+    const input = cases.find((item) => item.event === 'class_cancellation')!.input
+    const result = await renderEmail('class_cancellation', input as never, logoUrl)
+    expect(result.text).toContain('because Bright Minds teaches you on Kanvise.')
+  })
+
+  it.each(['live_class_reminder', 'lesson_not_started', 'assignment_deadline', 'submission_graded', 'mock_published', 'mock_fully_graded', 'starting_check_finished'] as const)(
+    'switchable %s has an Unsubscribe link and one-click headers',
+    async (event) => {
+      const input = cases.find((item) => item.event === event)!.input
+      const result = await renderEmail(event, input as never, logoUrl, { unsubscribe })
+      expect(result.html).toContain('https://kanvise.com/unsubscribe?token=tok')
+      expect(result.text).toContain('Unsubscribe')
+      expect(result.text).not.toContain("You're getting this because")
+      expect(result.headers).toEqual({
+        'List-Unsubscribe': '<https://api.kanvise.com/unsubscribe/one-click?token=tok>',
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      })
+    },
+  )
+
+  it('refuses to render a switchable email without an unsubscribe link', async () => {
+    const input = cases.find((item) => item.event === 'live_class_reminder')!.input
+    await expect(renderEmail('live_class_reminder', input as never, logoUrl)).rejects.toThrow('needs an unsubscribe link')
+  })
+
+  it('falls back to the page link in List-Unsubscribe when the API URL is unknown', async () => {
+    const input = cases.find((item) => item.event === 'live_class_reminder')!.input
+    const result = await renderEmail('live_class_reminder', input as never, logoUrl, { unsubscribe: { ...unsubscribe, oneClickUrl: null } })
+    expect(result.headers).toEqual({ 'List-Unsubscribe': '<https://kanvise.com/unsubscribe?token=tok>' })
+  })
+
+  it('writes times in the account timezone with the zone named (NTF-04)', async () => {
+    const input = cases.find((item) => item.event === 'live_class_reminder')!.input
+    const lagos = await renderEmail('live_class_reminder', input as never, logoUrl, { unsubscribe })
+    expect(lagos.text).toContain('Mon 20 Jul, 4:00 PM WAT')
+    const nairobi = await renderEmail('live_class_reminder', input as never, logoUrl, { unsubscribe, timeZone: 'Africa/Nairobi' })
+    expect(nairobi.text).toContain('Mon 20 Jul, 6:00 PM EAT')
   })
 })

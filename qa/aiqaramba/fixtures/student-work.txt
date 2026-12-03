@@ -1,0 +1,10 @@
+Kanvise staging test submission: Fractions in daily life
+
+Student: Aiqaramba test learner
+Task: Explain how to split three pizzas equally among four friends.
+
+Each friend receives 3/4 of a pizza. One pizza can be divided into four equal quarters. Three pizzas give twelve quarters, and twelve quarters shared among four friends gives three quarters per friend.
+
+Check question: 3/4 + 1/8 = 7/8.
+
+This document is synthetic test data. It contains no real learner information.

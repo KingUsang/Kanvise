@@ -1,0 +1,78 @@
+independent-cr-03 1280: overflow 0px; small 3: INPUT 20x20
+independent-cr-03-running 1280: overflow 0px; small 3: INPUT 20x20
+independent-cr-03-welcome 1280: overflow 0px; small 3: INPUT 20x20
+independent-cr-03-end-confirm 1280: overflow 0px; small 3: INPUT 20x20
+independent-cr-03-offline 1280: overflow 0px; small 3: INPUT 20x20
+independent-cr-03-elsewhere 1280: overflow 0px; small 3: INPUT 20x20
+independent-cr-03-alerts 1280: overflow 0px; small 3: INPUT 20x20
+independent-cr-03-consent 1280: overflow 0px; small 3: INPUT 20x20
+independent-cr-03-open 360: overflow 0px; small 3: INPUT 20x20
+independent-cr-03-open 768: overflow 0px; small 3: INPUT 20x20
+independent-cr-03-open 1280: overflow 0px; small 3: INPUT 20x20
+admin-cr-09 360: overflow 0px; small 2: INPUT 20x20
+admin-cr-09 768: overflow 0px; small 2: INPUT 20x20
+admin-cr-09 1280: overflow 0px; small 2: INPUT 20x20
+admin-cr-09-no-watch 360: overflow 0px; small 1: INPUT 20x20
+admin-cr-09-no-watch 768: overflow 0px; small 1: INPUT 20x20
+admin-cr-09-no-watch 1280: overflow 0px; small 1: INPUT 20x20
+admin-cr-03-admin-lead 1280: overflow 0px; small 3: INPUT 20x20
+admin-cr-03-admin-watch 1280: overflow 0px; small 3: INPUT 20x20
+admin-cr-13 360: overflow 0px; small 2: INPUT 20x20
+admin-cr-13 768: overflow 0px; small 2: INPUT 20x20
+admin-cr-13 1280: overflow 0px; small 2: INPUT 20x20
+tutor-cr-03-running 1280: overflow 0px; small 3: INPUT 20x20
+tutor-cr-03-admin-present 1280: overflow 0px; small 3: INPUT 20x20
+admin-rec 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-empty 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-loading 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-error 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-offline 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-stale 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-no-match 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-open 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-open-consent 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-open-loading 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-open-error 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-player 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-player-error 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-rec-delete 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+independent-rec 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+independent-rec-open 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+tutor-rec 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+tutor-rec-open 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+independent-rec-empty 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-live 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-live-empty 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-live-loading 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-live-error 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-live-offline 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-live-stale 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-lp-05 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-lp-02-live 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-lp-02-session 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+independent-lp-05 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+independent-lp-02-live 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+independent-lp-02-session 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+tutor-lp-05 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+tutor-lp-02-live 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+tutor-lp-02-session 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-lp-05-loading 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-lp-05-error 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-lp-05-offline 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-lp-05-other-device 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-lp-02-session-loading 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-lp-02-session-error 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-lp-02-session-not-recorded 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-db-classroom 360: overflow 0px; small 4: Quadratics revision 162x24 | Cell structure 112x24 | Essay planning 122x24 | Forces and motion 155x24
+admin-db-classroom 768: overflow 0px; small 4: Quadratics revision 162x24 | Cell structure 112x24 | Essay planning 122x24 | Forces and motion 155x24
+admin-db-classroom 1280: overflow 0px; small 5: Search…Ctrl K 239x40 | Quadratics revision 162x24 | Cell structure 112x24 | Essay planning 122x24 | Forces and motion 155x24
+independent-db-classroom 360: overflow 0px; small 4: Quadratics revision 162x24 | Cell structure 112x24 | Essay planning 122x24 | Forces and motion 155x24
+independent-db-classroom 768: overflow 0px; small 4: Quadratics revision 162x24 | Cell structure 112x24 | Essay planning 122x24 | Forces and motion 155x24
+independent-db-classroom 1280: overflow 0px; small 5: Search…Ctrl K 239x40 | Quadratics revision 162x24 | Cell structure 112x24 | Essay planning 122x24 | Forces and motion 155x24
+tutor-db-classroom 360: overflow 0px; small 2: Quadratics revision 162x24 | Essay planning 122x24
+tutor-db-classroom 768: overflow 0px; small 2: Quadratics revision 162x24 | Essay planning 122x24
+tutor-db-classroom 1280: overflow 0px; small 3: Search…Ctrl K 239x40 | Quadratics revision 162x24 | Essay planning 122x24
+admin-cal-week 360: overflow 0px; small 7: Quadratic equations, 4:00 to 5:00 PM, Pl 34x46 | Indices and surds, 10:00 to 11:00 AM, St 34x46 | Forces and motion, 3:00 to 4:00 PM, Plan 15x46 | Waves, 3:30 to 4:30 PM, Planned, Physics 15x46 | Cell structure, 5:00 to 6:00 PM, Planned 34x46 | Late revision, Wed 11:00 PM to Thu 1:00  34x46 | Early start, 2:00 to 2:45 AM, Planned, A 34x44
+admin-cal-week 768: overflow 0px; small 2: Forces and motion, 3:00 to 4:00 PM, Plan 39x46 | Waves, 3:30 to 4:30 PM, Planned, Physics 39x46
+admin-cal-week 1280: overflow 0px; small 1: Search…Ctrl K 239x40
+admin-cal-agenda 1280: overflow 0px; small 1: Search…Ctrl K 239x40

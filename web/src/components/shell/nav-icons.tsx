@@ -1,0 +1,42 @@
+import {
+  BadgeQuestionMark,
+  BookMarked,
+  BookOpen,
+  CalendarDays,
+  CalendarRange,
+  ClipboardCheck,
+  Ellipsis,
+  Folder,
+  GraduationCap,
+  House,
+  Library,
+  Rocket,
+  Video,
+  Settings,
+  UserCog,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
+import type { DashboardNavIcon } from '@/config/dashboard-navigation'
+
+/** Lucide outline icons for the nav (standard 07, SH-02, SH-05 entity icons). */
+export const navIcons: Record<DashboardNavIcon | 'more', LucideIcon> = {
+  dashboard: House,
+  calendar: CalendarDays,
+  lessons: BookOpen,
+  timetable: CalendarRange,
+  courses: BookMarked,
+  students: GraduationCap,
+  tutors: Users,
+  team: UserCog,
+  homework: ClipboardCheck,
+  quizzes: BadgeQuestionMark,
+  questionBanks: Library,
+  recordings: Video,
+  resources: Folder,
+  settings: Settings,
+  payments: Wallet,
+  setup: Rocket,
+  more: Ellipsis,
+}

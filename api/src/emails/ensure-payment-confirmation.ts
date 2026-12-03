@@ -32,13 +32,13 @@ const store: PaymentDeliveryStore = {
   },
   async markSent(key, id) {
     const { error } = await supabase.from('email_deliveries').update({
-      status: 'sent', provider_message_id: id, sent_at: new Date().toISOString(), last_error: null, updated_at: new Date().toISOString(),
+      status: 'sent', delivery_state: 'accepted', delivery_state_at: new Date().toISOString(), provider_message_id: id, sent_at: new Date().toISOString(), last_error: null, updated_at: new Date().toISOString(),
     }).eq('idempotency_key', key)
     if (error) throw error
   },
   async markFailed(key, message) {
     const { error } = await supabase.from('email_deliveries').update({
-      status: 'failed', last_error: message.slice(0, 500), updated_at: new Date().toISOString(),
+      status: 'failed', delivery_state: 'failed', delivery_state_at: new Date().toISOString(), last_error: message.slice(0, 500), delivery_error: message.slice(0, 500), updated_at: new Date().toISOString(),
     }).eq('idempotency_key', key)
     if (error) throw error
   },

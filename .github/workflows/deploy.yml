@@ -1,24 +1,31 @@
-name: Verify and deploy API to Azure
+name: Verify and deploy API
 
 on:
   push:
     branches: [main, staging]
     paths:
       - 'api/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'supabase/migrations/**'
+      - 'scripts/operations/deploy-api-on-oracle.sh'
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: azure-api-${{ github.ref_name }}
+  group: api-deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   verify:
     name: Test and build API
+    # Manual dispatch on any other ref must not build, migrate or deploy
+    # (DEV-OPS-016). Every later job depends on this one.
+    if: github.ref_name == 'main' || github.ref_name == 'staging'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +60,7 @@ jobs:
 
   migrations:
     name: Apply database migrations
-    needs: [verify, changes]
+    needs: [verify, changes, certification]
     # Production must reconcile its full ordered migration history on every
     # deploy. A prior code-only deploy can otherwise leave production running
     # code that references a migration applied only in staging. Staging still
@@ -72,6 +79,89 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
+        with:
+          version: 2.20.3
+      - name: Report remote schema (read-only)
+        # Diagnostic for staging schema drift. Prints catalog metadata only,
+        # never row data, inside a read-only transaction that is rolled back.
+        if: github.ref_name != 'main'
+        continue-on-error: true
+        run: |
+          test -n "$SUPABASE_DB_URL"
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql "$SUPABASE_DB_URL" --no-psqlrc --quiet --pset=pager=off <<'SQL'
+          \set ON_ERROR_STOP off
+          \set ON_ERROR_ROLLBACK on
+          BEGIN READ ONLY;
+
+          \echo '== Migration history from 20260706 =='
+          SELECT version, name
+          FROM supabase_migrations.schema_migrations
+          WHERE version >= '20260706'
+          ORDER BY version;
+
+          \echo '== Functions in schema public =='
+          SELECT p.proname AS name,
+                 pg_get_function_identity_arguments(p.oid) AS args,
+                 p.prosecdef AS security_definer,
+                 p.proconfig AS config
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE n.nspname = 'public'
+            AND NOT EXISTS (
+              SELECT 1 FROM pg_depend d
+              WHERE d.classid = 'pg_proc'::regclass
+                AND d.objid = p.oid
+                AND d.deptype = 'e'
+            )
+          ORDER BY p.proname, args;
+
+          \echo '== RLS policies in schema public =='
+          SELECT tablename, policyname, cmd, roles, qual, with_check
+          FROM pg_policies
+          WHERE schemaname = 'public'
+          ORDER BY tablename, policyname;
+
+          \echo '== Constraints on key tables =='
+          SELECT c.relname AS tablename,
+                 con.conname,
+                 con.contype,
+                 pg_get_constraintdef(con.oid) AS definition
+          FROM pg_constraint con
+          JOIN pg_class c ON c.oid = con.conrelid
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public'
+            AND c.relname IN (
+              'avatar_configs', 'user_profiles', 'schools', 'enrolments',
+              'payments', 'submissions', 'live_classes', 'courses',
+              'programmes', 'assignments', 'notes'
+            )
+          ORDER BY c.relname, con.conname;
+
+          \echo '== RLS enabled per public table =='
+          SELECT c.relname AS tablename,
+                 c.relrowsecurity AS rls_enabled,
+                 c.relforcerowsecurity AS rls_forced
+          FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public'
+            AND c.relkind IN ('r', 'p')
+          ORDER BY c.relname;
+
+          \echo '== Table grants to anon and authenticated =='
+          SELECT table_name, grantee,
+                 string_agg(privilege_type, ', ' ORDER BY privilege_type) AS privileges
+          FROM information_schema.role_table_grants
+          WHERE table_schema = 'public'
+            AND grantee IN ('anon', 'authenticated')
+          GROUP BY table_name, grantee
+          ORDER BY table_name, grantee;
+
+          ROLLBACK;
+          SQL
       - name: Check pending migration plan
         run: |
           test -n "$SUPABASE_DB_URL"
@@ -85,15 +175,52 @@ jobs:
       - name: Record remote migration history
         run: supabase migration list --db-url "$SUPABASE_DB_URL"
 
+  certification:
+    name: Require certified staging commit
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Find a successful real-journey gate for this exact commit
+        if: github.ref_name == 'main'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const workflow = 'staging-e2e.yml'
+            const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: workflow,
+              head_sha: context.sha,
+              status: 'completed',
+              per_page: 100,
+            })
+            for (const run of runs) {
+              if (run.conclusion !== 'success') continue
+              const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: run.id,
+                per_page: 100,
+              })
+              const gate = jobs.find(job => job.name === 'journeys' && job.conclusion === 'success')
+              if (gate) {
+                core.info(`Commit ${context.sha} was certified by ${run.html_url}`)
+                return
+              }
+            }
+            core.setFailed(`Commit ${context.sha} has no successful Staging real journey gate. Promote staging to main without rewriting the certified SHA.`)
+
   deploy:
     name: Deploy ${{ github.ref_name }}
-    needs: [verify, migrations]
+    needs: [verify, migrations, certification]
     # A skipped migration job means this commit has no database change; it must
     # not prevent a normal API-only deployment.
     if: >-
       always() && needs.verify.result == 'success' &&
+      (needs.certification.result == 'success' || needs.certification.result == 'skipped') &&
       (needs.migrations.result == 'success' || needs.migrations.result == 'skipped')
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, ARM64, oracle, kanvise-api]
     timeout-minutes: 15
     environment: ${{ github.ref_name == 'main' && 'Production' || 'Preview' }}
     steps:
@@ -102,106 +229,27 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: api-dist
-          path: api/dist
-      - name: Upload compiled API to server
-        uses: appleboy/scp-action@v1.0.0
-        with:
-          host: ${{ secrets.AZURE_API_HOST }}
-          username: ${{ secrets.AZURE_API_USER }}
-          key: ${{ secrets.AZURE_API_SSH_KEY }}
-          port: ${{ secrets.AZURE_API_PORT || 22 }}
-          timeout: 30s
-          command_timeout: 10m
-          source: api/dist/*
-          target: /tmp/kanvise-api-${{ github.sha }}/dist
-          strip_components: 2
-      - name: Deploy over SSH
-        uses: appleboy/ssh-action@v1.2.5
+          path: ${{ runner.temp }}/kanvise-api-${{ github.sha }}
+      - name: Deploy verified API artifact locally on Oracle
         env:
-          DEPLOY_BRANCH: ${{ github.ref_name }}
-          DEPLOY_DIRECTORY: ${{ vars.DEPLOY_DIRECTORY }}
-          PM2_APP_NAME: ${{ vars.PM2_APP_NAME }}
-          APP_PORT: ${{ vars.APP_PORT }}
-          SYSTEMD_SERVICE: ${{ github.ref_name == 'main' && 'kanvise-production-api' || 'kanvise-staging-api' }}
+          DEPLOY_ENVIRONMENT: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+          DEPLOY_ARTIFACT_DIR: ${{ runner.temp }}/kanvise-api-${{ github.sha }}
           RELEASE_SHA: ${{ github.sha }}
-          NODE_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
-          SCHEDULED_JOBS_ENABLED: ${{ vars.SCHEDULED_JOBS_ENABLED }}
-          TELEGRAM_ENABLED: ${{ vars.TELEGRAM_ENABLED }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME }}
-          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
-          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
-          CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
-        with:
-          host: ${{ secrets.AZURE_API_HOST }}
-          username: ${{ secrets.AZURE_API_USER }}
-          key: ${{ secrets.AZURE_API_SSH_KEY }}
-          port: ${{ secrets.AZURE_API_PORT || 22 }}
-          timeout: 30s
-          command_timeout: 10m
-          envs: DEPLOY_BRANCH,DEPLOY_DIRECTORY,APP_PORT,SYSTEMD_SERVICE,RELEASE_SHA,NODE_ENV,SCHEDULED_JOBS_ENABLED,TELEGRAM_ENABLED,TELEGRAM_BOT_TOKEN,TELEGRAM_BOT_USERNAME,TELEGRAM_WEBHOOK_SECRET,FRONTEND_URL,CORS_ALLOWED_ORIGINS
-          script: |
-            set -eu
-            test -n "$DEPLOY_DIRECTORY"
-            test -n "$APP_PORT"
-            test -n "$SYSTEMD_SERVICE"
-            test -n "$RELEASE_SHA"
-            test -n "$SCHEDULED_JOBS_ENABLED"
-            test -n "$TELEGRAM_ENABLED"
-            if test "$TELEGRAM_ENABLED" = "true"; then
-              test -n "$TELEGRAM_BOT_TOKEN"
-              test -n "$TELEGRAM_BOT_USERNAME"
-              test -n "$TELEGRAM_WEBHOOK_SECRET"
-            fi
-            test -n "$FRONTEND_URL"
-            test -n "$CORS_ALLOWED_ORIGINS"
-            case "$APP_PORT" in
-              *[!0-9]*|'') echo "APP_PORT must be numeric" >&2; exit 1 ;;
-            esac
-            case "$DEPLOY_DIRECTORY" in
-              /root/Kanvise-*) ;;
-              *) echo "DEPLOY_DIRECTORY must be an isolated /root/Kanvise-* directory" >&2; exit 1 ;;
-            esac
-            case "$SYSTEMD_SERVICE" in
-              kanvise-production-api|kanvise-staging-api) ;;
-              *) echo "Unexpected systemd service" >&2; exit 1 ;;
-            esac
-            case "$RELEASE_SHA" in
-              *[!0-9a-f]*|'') echo "Invalid release SHA" >&2; exit 1 ;;
-            esac
-            RELEASE_DIRECTORY="/tmp/kanvise-api-${RELEASE_SHA}"
-            test -f "$RELEASE_DIRECTORY/dist/index.js"
-            sudo -n true
-            if test -n "$(sudo git -C "$DEPLOY_DIRECTORY" status --porcelain)"; then
-              echo "Refusing to deploy over a dirty checkout: $DEPLOY_DIRECTORY" >&2
-              exit 1
-            fi
-            sudo git -C "$DEPLOY_DIRECTORY" fetch origin "$DEPLOY_BRANCH"
-            sudo git -C "$DEPLOY_DIRECTORY" checkout "$DEPLOY_BRANCH"
-            sudo git -C "$DEPLOY_DIRECTORY" pull --ff-only origin "$DEPLOY_BRANCH"
-            sudo npm ci --prefix "$DEPLOY_DIRECTORY" --workspace=api --omit=dev --ignore-scripts --no-audit --no-fund
-            sudo rm -rf "$DEPLOY_DIRECTORY/api/dist.previous"
-            if test -d "$DEPLOY_DIRECTORY/api/dist"; then
-              sudo mv "$DEPLOY_DIRECTORY/api/dist" "$DEPLOY_DIRECTORY/api/dist.previous"
-            fi
-            # An older broken deployment could leave api/dist/dist behind.
-            # Ensure the target itself is absent so mv performs a rename rather
-            # than nesting the new artifact inside an existing directory.
-            sudo rm -rf "$DEPLOY_DIRECTORY/api/dist"
-            sudo mv "$RELEASE_DIRECTORY/dist" "$DEPLOY_DIRECTORY/api/dist"
-            if ! sudo systemctl restart "$SYSTEMD_SERVICE" || ! curl --fail --show-error --silent --retry 8 --retry-connrefused --retry-delay 2 "http://127.0.0.1:${APP_PORT}/health"; then
-              sudo rm -rf "$DEPLOY_DIRECTORY/api/dist"
-              if test -d "$DEPLOY_DIRECTORY/api/dist.previous"; then
-                sudo mv "$DEPLOY_DIRECTORY/api/dist.previous" "$DEPLOY_DIRECTORY/api/dist"
-                sudo systemctl restart "$SYSTEMD_SERVICE"
-              fi
-              exit 1
-            fi
-            sudo rm -rf "$DEPLOY_DIRECTORY/api/dist.previous" "$RELEASE_DIRECTORY"
+        run: bash scripts/operations/deploy-api-on-oracle.sh
 
       - name: Verify deployed API health
         env:
           API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+          EXPECTED_RELEASE_SHA: ${{ github.sha }}
+          EXPECTED_ENVIRONMENT: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
         run: |
           test -n "$API_HEALTH_URL"
-          curl --fail --show-error --silent --retry 5 --retry-delay 5 "$API_HEALTH_URL/health"
+          curl --fail --show-error --silent --retry 5 --retry-delay 5 "$API_HEALTH_URL/health" \
+            | node -e '
+                let body = "";
+                process.stdin.on("data", chunk => { body += chunk });
+                process.stdin.on("end", () => {
+                  const health = JSON.parse(body);
+                  if (health.status !== "ok" || health.release_sha !== process.env.EXPECTED_RELEASE_SHA || health.environment !== process.env.EXPECTED_ENVIRONMENT) process.exit(1);
+                });
+              '

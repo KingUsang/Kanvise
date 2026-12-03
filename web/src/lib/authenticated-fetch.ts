@@ -1,8 +1,22 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import * as Sentry from '@sentry/nextjs'
 import { getCurrentAccessToken, refreshAccessToken } from './auth-session'
+import { ACCOUNT_CONTEXT_HEADER, getActiveAccountId } from './account-preference'
+import { ACCOUNT_PICKER_PATH, ACCOUNT_SELECTION_REQUIRED, accountPickerHref } from './account-cookie'
 import { createClient } from './supabase/client'
+import { clearStoredView, getStoredView, VIEW_HEADER, viewHeadersFor } from './view-preference'
 
 const refreshes = new WeakMap<SupabaseClient, Promise<string | null>>()
+
+function requestPath(input: RequestInfo | URL) {
+  try {
+    if (typeof input === 'string') return new URL(input, window.location.origin).pathname
+    if (input instanceof URL) return input.pathname
+    return new URL(input.url, window.location.origin).pathname
+  } catch {
+    return 'unknown'
+  }
+}
 
 function refreshOnce(supabase: SupabaseClient) {
   const existing = refreshes.get(supabase)
@@ -18,7 +32,39 @@ async function isExpiredAccessTokenResponse(response: Response) {
   return body?.code === 'TOKEN_EXPIRED'
 }
 
+/**
+ * The API answers 409 ACCOUNT_SELECTION_REQUIRED when the person has several
+ * active memberships and the request named none. Send the browser to the
+ * account picker, returning to the current page, instead of showing an error.
+ */
+async function openAccountPickerIfRequired(response: Response) {
+  if (response.status !== 409 || typeof window === 'undefined') return
+  const body = await response.clone().json().catch(() => null)
+  if (body?.code !== ACCOUNT_SELECTION_REQUIRED) return
+  if (window.location.pathname.startsWith(ACCOUNT_PICKER_PATH)) return
+  window.location.assign(accountPickerHref(`${window.location.pathname}${window.location.search}`))
+}
+
+/**
+ * fetch for callers that build their own Authorization and
+ * accountContextHeaders() instead of using authenticatedFetch. It adds only
+ * the account picker redirect on 409 ACCOUNT_SELECTION_REQUIRED.
+ */
+export async function accountScopedFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const response = await fetch(input, init)
+  await openAccountPickerIfRequired(response)
+  return response
+}
+
+/**
+ * Fired on window when an authenticated request finds the sign-in has ended,
+ * so the dashboard shell can show "You've been signed out" (SH-14b) while the
+ * page stays on screen.
+ */
+export const SESSION_ENDED_EVENT = 'kanvise:session-ended'
+
 function sessionEndedResponse() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_ENDED_EVENT))
   return new Response(
     JSON.stringify({ error: 'Your session has ended. Please sign in again.', code: 'SESSION_EXPIRED' }),
     { status: 401, headers: { 'Content-Type': 'application/json' } },
@@ -33,26 +79,67 @@ export async function authenticatedFetch(
 ) {
   const suppliedToken = typeof accessTokenOrInit === 'string' ? accessTokenOrInit : undefined
   const init = typeof accessTokenOrInit === 'string' ? maybeInit : (accessTokenOrInit ?? {})
-  const request = (token: string) => {
+  // Set when the API said the remembered view is no longer held (Stop teaching), so the retry uses the default.
+  let skipView = false
+  const request = async (token: string) => {
     // Normalise then replace the header. A few older callers supplied the
     // server-rendered token themselves; leaving that lower-cased header in
     // place alongside this one causes browsers to combine both values.
     const headers = Object.fromEntries(new Headers(init.headers).entries())
     delete headers.authorization
-    return fetch(input, {
-      ...init,
-      headers: { ...headers, Authorization: `Bearer ${token}` },
-    })
+    delete headers[ACCOUNT_CONTEXT_HEADER.toLowerCase()]
+    delete headers[VIEW_HEADER.toLowerCase()]
+    const activeAccountId = getActiveAccountId()
+    if (activeAccountId) headers[ACCOUNT_CONTEXT_HEADER] = activeAccountId
+    if (!skipView) Object.assign(headers, viewHeadersFor(activeAccountId))
+    try {
+      const response = await fetch(input, {
+        ...init,
+        headers: { ...headers, Authorization: `Bearer ${token}` },
+      })
+      if (response.status === 409 || response.status >= 500) {
+        Sentry.captureMessage('Browser API request returned a handled failure', {
+          level: response.status >= 500 ? 'error' : 'warning',
+          tags: {
+            http_status: String(response.status),
+            http_method: init.method || 'GET',
+            api_path: requestPath(input),
+          },
+        })
+      }
+      return response
+    } catch (error) {
+      Sentry.captureException(error, {
+        tags: {
+          http_method: init.method || 'GET',
+          api_path: requestPath(input),
+          failure_type: 'network',
+        },
+      })
+      throw error
+    }
   }
 
   const accessToken = suppliedToken ?? await getCurrentAccessToken(supabase)
-  if (!accessToken) return new Response(null, { status: 401, statusText: 'Unauthenticated' })
-  let response = await request(accessToken)
-  if (!await isExpiredAccessTokenResponse(response)) return response
-
-  const freshToken = await refreshOnce(supabase)
-  if (!freshToken) return sessionEndedResponse()
-  response = await request(freshToken)
+  if (!accessToken) return sessionEndedResponse()
+  let currentToken = accessToken
+  let response = await request(currentToken)
+  if (await isExpiredAccessTokenResponse(response)) {
+    const freshToken = await refreshOnce(supabase)
+    if (!freshToken) return sessionEndedResponse()
+    currentToken = freshToken
+    response = await request(currentToken)
+  }
+  // The remembered Tutor view is gone (for example the admin stopped teaching): forget it and retry once.
+  if (response.status === 403 && getActiveAccountId() && getStoredView(getActiveAccountId())) {
+    const body = await response.clone().json().catch(() => null)
+    if (body?.code === 'VIEW_NOT_AVAILABLE') {
+      clearStoredView(getActiveAccountId())
+      skipView = true
+      response = await request(currentToken)
+    }
+  }
+  await openAccountPickerIfRequired(response)
   return response
 }
 

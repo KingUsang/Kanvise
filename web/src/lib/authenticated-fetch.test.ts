@@ -1,8 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { authenticatedFetch } from './authenticated-fetch'
+import { accountScopedFetch, authenticatedFetch } from './authenticated-fetch'
+import { clearActiveAccountId, setActiveAccountId } from './account-preference'
+import { getStoredView, setStoredView } from './view-preference'
+
+function pickerSupabase() {
+  return { auth: { refreshSession: vi.fn() } } as unknown as Parameters<typeof authenticatedFetch>[0]
+}
 
 describe('authenticatedFetch', () => {
-  beforeEach(() => vi.restoreAllMocks())
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    clearActiveAccountId()
+  })
 
   it('refreshes once and retries the same request after an expired access token', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
@@ -84,6 +93,19 @@ describe('authenticatedFetch', () => {
     }))
   })
 
+  it('returns a parseable session-ended response when no current token exists', async () => {
+    const getSession = vi.fn().mockResolvedValue({ data: { session: null } })
+    const supabase = { auth: { getSession, onAuthStateChange: vi.fn(), refreshSession: vi.fn() } } as any
+
+    const response = await authenticatedFetch(supabase, '/dashboard/student')
+
+    expect(response.status).toBe(401)
+    expect(await response.json()).toEqual({
+      error: 'Your session has ended. Please sign in again.',
+      code: 'SESSION_EXPIRED',
+    })
+  })
+
   it('replaces a caller-supplied Authorization header instead of sending two bearer tokens', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }))
 
@@ -96,6 +118,20 @@ describe('authenticatedFetch', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/mocks/mock-1', expect.objectContaining({
       headers: { Authorization: 'Bearer current-token', 'x-request-id': 'request-1' },
+    }))
+  })
+
+  it('attaches the active account preference to every authenticated request', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }))
+    const accountId = '22222222-2222-4222-8222-222222222222'
+    setActiveAccountId(accountId)
+
+    await authenticatedFetch({ auth: { refreshSession: vi.fn() } } as any, '/dashboard', 'current-token', {
+      headers: { 'X-Kanvise-Account-Id': 'stale-account' },
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith('/dashboard', expect.objectContaining({
+      headers: { Authorization: 'Bearer current-token', 'X-Kanvise-Account-Id': accountId },
     }))
   })
 
@@ -114,6 +150,80 @@ describe('authenticatedFetch', () => {
 
     expect(responses.every(response => response.status === 200)).toBe(true)
     expect(refreshSession).toHaveBeenCalledOnce()
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
+  it('opens the account picker, returning to the current page, on ACCOUNT_SELECTION_REQUIRED', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ code: 'ACCOUNT_SELECTION_REQUIRED' }), { status: 409 }))
+    const assign = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, pathname: '/dashboard/payments', search: '?tab=1', assign } as unknown as Location)
+
+    const response = await authenticatedFetch(pickerSupabase(), '/payments', 'current-token')
+
+    expect(response.status).toBe(409)
+    expect(assign).toHaveBeenCalledWith('/account/select?redirect=%2Fdashboard%2Fpayments%3Ftab%3D1')
+  })
+
+  it('does not redirect for other 409 conflicts or when already on the picker', async () => {
+    const assign = vi.fn()
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'PAYMENT_INITIALIZING' }), { status: 409 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'ACCOUNT_SELECTION_REQUIRED' }), { status: 409 }))
+    const location = vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, pathname: '/dashboard', search: '', assign } as unknown as Location)
+    await authenticatedFetch(pickerSupabase(), '/one', 'current-token')
+    location.mockReturnValue({ ...window.location, pathname: '/account/select', search: '', assign } as unknown as Location)
+    await authenticatedFetch(pickerSupabase(), '/two', 'current-token')
+
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('opens the account picker from raw-fetch callers that use accountScopedFetch', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ code: 'ACCOUNT_SELECTION_REQUIRED' }), { status: 409 }))
+    const assign = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, pathname: '/class/class-1', search: '', assign } as unknown as Location)
+    const init = { method: 'POST', headers: { Authorization: 'Bearer caller-token' } }
+
+    const response = await accountScopedFetch('/live-classes/class-1/enter', init)
+
+    expect(response.status).toBe(409)
+    expect(fetchMock).toHaveBeenCalledWith('/live-classes/class-1/enter', init)
+    expect(assign).toHaveBeenCalledWith('/account/select?redirect=%2Fclass%2Fclass-1')
+  })
+
+})
+
+
+describe('authenticatedFetch working view (SH-06)', () => {
+  const account = '11111111-1111-4111-8111-111111111111'
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    clearActiveAccountId()
+    setActiveAccountId(account)
+    setStoredView(account, 'admin')
+  })
+
+  it('sends no view header by default', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }))
+    await authenticatedFetch(pickerSupabase(), '/dashboard/capabilities', 'token')
+    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).not.toHaveProperty('X-Kanvise-View')
+  })
+
+  it('sends the remembered Tutor view with the account header', async () => {
+    setStoredView(account, 'tutor')
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }))
+    await authenticatedFetch(pickerSupabase(), '/dashboard/capabilities', 'token')
+    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toMatchObject({ 'X-Kanvise-View': 'tutor', 'X-Kanvise-Account-Id': account })
+  })
+
+  it('forgets a remembered view the API no longer allows and retries without it', async () => {
+    setStoredView(account, 'tutor')
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'VIEW_NOT_AVAILABLE' }), { status: 403 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    const response = await authenticatedFetch(pickerSupabase(), '/dashboard/capabilities', 'token')
+    expect(response.status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect((fetchMock.mock.calls[1][1] as RequestInit).headers).not.toHaveProperty('X-Kanvise-View')
+    expect(getStoredView(account)).toBeNull()
+  })
 })

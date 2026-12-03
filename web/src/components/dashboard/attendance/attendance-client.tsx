@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { DashboardPageHeader } from '@/components/dashboard/page-header'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
+import { fetchAllPages } from "@/lib/fetch-all-pages";
 
 type AttendanceFilters = {
   programmes: { id: string; name: string }[]
@@ -31,14 +32,17 @@ export function AttendanceClient() {
   const filtersQuery = useQuery<AttendanceFilters>({
     queryKey: ['attendance-filters'],
     queryFn: async () => {
-      const [progRes, classRes, courseRes] = await Promise.all([
+      const [progRes, classes, courseRes] = await Promise.all([
         authenticatedApiFetch(`${apiUrl}/programmes`),
-        authenticatedApiFetch(`${apiUrl}/live-classes`),
+        fetchAllPages<any>(
+          (page) => authenticatedApiFetch(`${apiUrl}/live-classes?page=${page}&page_size=100`),
+          'Could not load attendance filters',
+        ),
         authenticatedApiFetch(`${apiUrl}/courses`),
       ])
-      if (!progRes.ok || !classRes.ok || !courseRes.ok) throw new Error('Could not load attendance filters')
-      const [{ data: programmes }, { data: classes }, { data: courseData }] = await Promise.all([
-        progRes.json(), classRes.json(), courseRes.json(),
+      if (!progRes.ok || !courseRes.ok) throw new Error('Could not load attendance filters')
+      const [{ data: programmes }, { data: courseData }] = await Promise.all([
+        progRes.json(), courseRes.json(),
       ])
       return { programmes: programmes || [], classes: classes || [], courses: courseData || [] }
     },
@@ -113,9 +117,9 @@ export function AttendanceClient() {
         <h3 className="text-[12px] font-semibold text-[#474551] mb-4 uppercase tracking-wider">Filter attendance</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           <div className="flex flex-col">
-            <label className="text-[10px] font-bold text-[#787582] uppercase tracking-wider mb-1">Programme</label>
+            <label className="text-[10px] font-bold text-[#787582] uppercase tracking-wider mb-1">Class</label>
             <select value={programmeId} onChange={handleProgrammeChange} className="w-full border border-[#c2b59b] rounded text-[14px] p-2.5 focus:border-[#2e2877] focus:ring-1 focus:ring-[#2e2877] bg-[#fbf9f8] outline-none">
-              <option value="">All Programmes</option>
+              <option value="">All classes</option>
               {availableProgrammes?.map(p => (
                  <option key={p.id} value={p.id}>{p.name}</option>
               ))}
@@ -174,7 +178,7 @@ export function AttendanceClient() {
 
         <div className="bg-white border border-[#c2b59b] p-6 rounded-lg shadow-sm relative overflow-hidden">
           <div className="absolute right-0 top-0 w-24 h-24 bg-[#ba1a1a]/10 rounded-bl-full -mr-4 -mt-4"></div>
-          <p className="text-[12px] font-semibold text-[#474551] uppercase tracking-wider mb-2">At-Risk Students</p>
+          <p className="text-[12px] font-semibold text-[#474551] uppercase tracking-wider mb-2">At-Risk Learners</p>
           <div className="flex items-baseline gap-2">
             <span className="text-[40px] leading-[48px] font-bold text-[#ba1a1a]">{metrics?.at_risk_students || 0}</span>
           </div>
@@ -190,7 +194,7 @@ export function AttendanceClient() {
         <div className="p-6 border-b border-[#c2b59b] flex justify-between items-center bg-[#fbf9f8]">
           <div>
             <h3 className="text-[20px] font-semibold text-[#1b1c1c]">Class attendance</h3>
-            <p className="text-[14px] text-[#474551]">Student arrival times and time spent in completed classes.</p>
+            <p className="text-[14px] text-[#474551]">Learner arrival times and time spent in completed classes.</p>
           </div>
         </div>
         
@@ -203,7 +207,7 @@ export function AttendanceClient() {
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead>
               <tr className="bg-[#f5f3f2] border-b border-[#c2b59b]">
-                <th className="p-4 text-[12px] font-semibold text-[#474551] uppercase tracking-wider whitespace-nowrap">Student Name</th>
+                <th className="p-4 text-[12px] font-semibold text-[#474551] uppercase tracking-wider whitespace-nowrap">Learner Name</th>
                 <th className="p-4 text-[12px] font-semibold text-[#474551] uppercase tracking-wider whitespace-nowrap">Class / Cohort</th>
                 <th className="p-4 text-[12px] font-semibold text-[#474551] uppercase tracking-wider whitespace-nowrap">Join Time</th>
                 <th className="p-4 text-[12px] font-semibold text-[#474551] uppercase tracking-wider whitespace-nowrap">Duration</th>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { authenticatedApiFetch } from "@/lib/authenticated-fetch";
@@ -28,7 +29,9 @@ import {
 } from "./mock-import-progress";
 import { mockCourseLabel, unusedMockCourses } from "./mock-builder-options";
 import { MockBuilderStepProgress } from "./mock-builder-step-progress";
+import { toLocalDateInput, toLocalDateTimeInput, toLocalTimeInput } from "./mock-builder-schedule";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
+import { Dialog } from "@/components/ui/dialog";
 
 type Course = {
   id: string;
@@ -112,39 +115,7 @@ function subjectKey(value: string) {
   return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
 }
 
-function importErrorMessage(body: any, fileLabel: "PDF" | "Word document") {
-  // The API owns expected problem text. If an unexpected proxy/server response
-  // gets here, never surface its diagnostic body to a tutor.
-  if (
-    typeof body?.error === "string" &&
-    /^Kanvise |^This PDF is password-protected\./.test(body.error)
-  )
-    return body.error;
-  if (body?.code === "PDF_TOO_LARGE" || body?.code === "IMPORT_TOO_LARGE")
-    return `${fileLabel} is too large to import. Use a smaller file or split it into separate documents.`;
-  if (body?.code === "PASSWORD_PROTECTED_PDF")
-    return "This PDF is password-protected. Remove the password, then upload it again.";
-  if (
-    body?.code === "NO_QUESTIONS_FOUND" ||
-    body?.code === "IMPORT_CONTENT_NOT_RECOGNISED"
-  )
-    return `Kanvise could not find usable questions in this ${fileLabel.toLowerCase()}. Check the file contains the question paper, then try again.`;
-  if (body?.code === "IMPORT_RATE_LIMITED")
-    return "Kanvise is processing too many document imports right now. Your mock has not changed—try this file again in a few minutes.";
-  if (body?.code === "IMPORT_TEMPORARILY_UNAVAILABLE")
-    return "The document reader is temporarily unavailable. Your mock has not changed—try again shortly.";
-  return `Kanvise could not import this ${fileLabel.toLowerCase()}. Your mock has not changed. Try another file or add questions manually.`;
-}
-
-export function MockBuilderClient({
-  token,
-  embedded = false,
-}: {
-  token: string;
-  embedded?: boolean;
-}) {
-  // Keep legacy call sites on the current Supabase session while this large
-  // editor is incrementally disentangled from its historical token prop.
+export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) {
   const fetch = authenticatedApiFetch;
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -182,12 +153,6 @@ export function MockBuilderClient({
   );
   const [newSubjectName, setNewSubjectName] = useState("");
   const [singleSubjectName, setSingleSubjectName] = useState("");
-  const [linkAccessMode, setLinkAccessMode] = useState<"free_claim" | "paid">(
-    "free_claim",
-  );
-  const [linkPrice, setLinkPrice] = useState("");
-  const [linkSlug, setLinkSlug] = useState("");
-  const [linkSlugEdited, setLinkSlugEdited] = useState(false);
 
   const [publishMode, setPublishMode] = useState<"immediate" | "scheduled">(
     "immediate",
@@ -257,18 +222,6 @@ export function MockBuilderClient({
   const importedQuestionsRef = useRef<HTMLDivElement>(null);
   const referenceImportInputRef = useRef<HTMLInputElement>(null);
   const importGenerationRef = useRef(0);
-
-  const slugify = (value: string) =>
-    value
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 48);
-
-  useEffect(() => {
-    if (!linkSlugEdited) setLinkSlug(slugify(title) || "mock");
-  }, [title, linkSlugEdited]);
 
   const applyBulkMarks = () => {
     const value = Number(bulkMarks);
@@ -344,18 +297,11 @@ export function MockBuilderClient({
   useEffect(() => {
     const fetchCourses = async () => {
       try {
-        const headers = { Authorization: `Bearer ${token}` };
         const [res, banksRes, classRes] = await Promise.all([
-          fetch(`${process.env.NEXT_PUBLIC_API_URL}/courses`, { headers }),
-          fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/question-banks?page_size=100`,
-            { headers },
-          ),
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/courses`),
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/question-banks?page_size=100`),
           classContextId
-            ? fetch(
-                `${process.env.NEXT_PUBLIC_API_URL}/classes/${classContextId}`,
-                { headers },
-              )
+            ? fetch(`${process.env.NEXT_PUBLIC_API_URL}/classes/${classContextId}`)
             : Promise.resolve(null),
         ]);
         if (!res.ok) {
@@ -408,7 +354,7 @@ export function MockBuilderClient({
         } else if (classRes) {
           toast.error("Could not load class context", {
             description:
-              "You can still create this mock from the assessment library.",
+              "You can still create this quiz from the assessment library.",
           });
         }
         if (banksRes.ok) {
@@ -422,7 +368,7 @@ export function MockBuilderClient({
         }
       } catch (err) {
         console.error("Failed to fetch courses", err);
-        toast.error("Could not prepare the mock builder", {
+        toast.error("Could not prepare the quiz builder", {
           description:
             err instanceof Error
               ? err.message
@@ -437,15 +383,8 @@ export function MockBuilderClient({
       if (!editMockId) return;
       try {
         const [mockRes, assemblyRes] = await Promise.all([
-          fetch(`${process.env.NEXT_PUBLIC_API_URL}/mocks/${editMockId}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-          fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/mocks/${editMockId}/assembly`,
-            {
-              headers: { Authorization: `Bearer ${token}` },
-            },
-          ),
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/mocks/${editMockId}`),
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/mocks/${editMockId}/assembly`),
         ]);
 
         if (mockRes.ok && assemblyRes.ok) {
@@ -459,14 +398,6 @@ export function MockBuilderClient({
           setTitle(mockData.title || "");
           setDescription(mockData.description || "");
           setSingleSubjectName(mockData.subject_name || "");
-          setLinkAccessMode(mockData.direct_link_access_mode || "free_claim");
-          setLinkPrice(
-            mockData.direct_link_price_kobo
-              ? String(mockData.direct_link_price_kobo / 100)
-              : "",
-          );
-          setLinkSlug(mockData.direct_link_slug || "");
-          setLinkSlugEdited(Boolean(mockData.direct_link_slug));
           setCourseId(mockData.course_id || "");
           setAudienceScope(mockData.audience_scope || "course");
           setDeliveryMode(mockData.delivery_mode || "fixed");
@@ -488,12 +419,12 @@ export function MockBuilderClient({
           setResultReleaseMode(mockData.result_release_mode || "score_only");
           setAvailableFrom(
             mockData.available_from
-              ? new Date(mockData.available_from).toISOString().slice(0, 16)
+              ? toLocalDateTimeInput(mockData.available_from)
               : "",
           );
           setClosesAt(
             mockData.closes_at
-              ? new Date(mockData.closes_at).toISOString().slice(0, 16)
+              ? toLocalDateTimeInput(mockData.closes_at)
               : "",
           );
 
@@ -506,9 +437,8 @@ export function MockBuilderClient({
 
           if (mockData.publish_at) {
             setPublishMode("scheduled");
-            const d = new Date(mockData.publish_at);
-            setPublishDate(d.toISOString().split("T")[0]);
-            setPublishTime(d.toTimeString().substring(0, 5));
+            setPublishDate(toLocalDateInput(mockData.publish_at));
+            setPublishTime(toLocalTimeInput(mockData.publish_at));
           }
 
           const assembledQuestions = (assemblyData.sections || []).flatMap(
@@ -588,15 +518,15 @@ export function MockBuilderClient({
             })),
           );
         } else {
-          toast.error("Could not open this mock", {
+          toast.error("Could not open this quiz", {
             description: "It may no longer exist or you may not have access.",
           });
           startNavigationProgress();
           router.push("/dashboard/mocks");
         }
       } catch (err) {
-        console.error("Failed to fetch mock data", err);
-        toast.error("Could not open this mock", {
+        console.error("Failed to fetch Quiz data", err);
+        toast.error("Could not open this quiz", {
           description: "Check your connection and try again.",
         });
       } finally {
@@ -608,7 +538,6 @@ export function MockBuilderClient({
       if (isEditMode) fetchMockData();
     });
   }, [
-    token,
     editMockId,
     isEditMode,
     router,
@@ -621,12 +550,7 @@ export function MockBuilderClient({
     const load = async () => {
       setIsLoadingBankQuestions(true);
       try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/question-banks/${selectedBankId}/questions?page_size=100`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          },
-        );
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/question-banks/${selectedBankId}/questions?page_size=100`);
         const body = await response.json();
         if (!response.ok)
           throw new Error(body.error || "Could not load questions");
@@ -641,7 +565,7 @@ export function MockBuilderClient({
       }
     };
     void load();
-  }, [selectedBankId, showBankPicker, token]);
+  }, [selectedBankId, showBankPicker]);
 
   const doChangeAccessMode = (value: AccessMode) => {
     setAccessMode(value);
@@ -784,8 +708,10 @@ export function MockBuilderClient({
   useUnsavedChanges(hasChanges && !isReadOnly && !isSaving);
 
   const centreAccessEnabled = accessMode === "centre" || accessMode === "both";
-  const shareLinkEnabled = accessMode === "direct" || accessMode === "both";
   const selectedSubjectSections = subjectSections;
+  const scopedClassCourses = contextualCourseId
+    ? (classContext?.courses || []).filter((subject) => subject.id === contextualCourseId)
+    : classContext?.courses || [];
   const programmeOptions = Array.from(
     new Map(
       courses
@@ -806,13 +732,13 @@ export function MockBuilderClient({
   }>;
   const coursesForSelectedProgramme = classContext
     ? courses.filter((course) =>
-        classContext.courses.some((subject) => subject.id === course.id),
+        scopedClassCourses.some((subject) => subject.id === course.id),
       )
     : centreAccessEnabled && programmeFilterId
       ? courses.filter((course) => course.programme_id === programmeFilterId)
       : courses;
   const audienceSummary = classContext
-    ? `Students in ${classContext.name}`
+    ? `Learners in ${classContext.name}`
     : "Anyone with the link";
   const selectedSubjectCourses = selectedSubjectSections.map((section) => {
     const linkedCourse = section.courseId
@@ -1038,7 +964,7 @@ export function MockBuilderClient({
     setActiveSubjectCourseId(section.id);
     setNewSubjectName("");
     setBuilderActionMessage(
-      `${name} added. ${subjectSections.length + 1} subjects in this mock.`,
+      `${name} added. ${subjectSections.length + 1} subjects in this quiz.`,
     );
   };
 
@@ -1066,7 +992,7 @@ export function MockBuilderClient({
             item.sectionId !== targetSectionId,
         ),
       );
-      setBuilderActionMessage("Question removed from this mock.");
+      setBuilderActionMessage("Question removed from this quiz.");
       return;
     }
     setSelectedBankQuestions((current) => [
@@ -1259,211 +1185,13 @@ export function MockBuilderClient({
     });
   };
 
-  const processDocx = async (file: File) => {
-    const importGeneration = importGenerationRef.current;
-    const importSubjectKey = IMPORT_SUMMARY_KEY;
-    const job = newMockImportProgress(file.name);
-    setImportProgressBySubject((current) => ({
-      ...current,
-      [importSubjectKey]: job,
-    }));
-    setIsUploading(true);
-    setDocumentImportSummaries((current) => {
-      const next = { ...current };
-      delete next[importSubjectKey];
-      return next;
-    });
-    try {
-      const mammoth = await import("mammoth");
-      const result = await mammoth.extractRawText({
-        arrayBuffer: await file.arrayBuffer(),
-      });
-      setImportProgressBySubject((current) => ({
-        ...current,
-        [importSubjectKey]: { ...job, phase: "parsing", percent: null },
-      }));
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/mocks/import/document-text`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            "X-Import-Job-ID": job.id,
-          },
-          body: JSON.stringify({
-            document_text: result.value,
-            file_name: file.name,
-          }),
-        },
-      );
-      const body = await response.json().catch(() => null);
-      if (!response.ok)
-        throw new Error(importErrorMessage(body, "Word document"));
-      if (importGeneration !== importGenerationRef.current) return;
-      setImportProgressBySubject((current) => ({
-        ...current,
-        [importSubjectKey]: { ...job, phase: "validating", percent: null },
-      }));
-      const imported = body?.data;
-      const parsedQuestions = applyDocumentImport(imported?.questions || []);
-      const warnings = imported?.warnings || [];
-      setDocumentImportSummaries((current) => ({
-        ...current,
-        [importSubjectKey]: {
-          pageCount: imported?.page_count ?? null,
-          warnings,
-          questionCount: parsedQuestions.length,
-        },
-      }));
-      setImportProgressBySubject((current) => ({
-        ...current,
-        [importSubjectKey]: { ...job, phase: "complete", percent: 100 },
-      }));
-      if (parsedQuestions.length) {
-        toast.success(
-          `Imported ${parsedQuestions.length} question${parsedQuestions.length === 1 ? "" : "s"}`,
-          {
-            description: warnings.length
-              ? "Some items need your review before publishing."
-              : "Review the imported questions before publishing.",
-          },
-        );
-      } else {
-        toast.warning("No questions were found in that Word document", {
-          description: warnings[0] || "Try another document.",
-        });
-      }
-    } catch (error) {
-      if (importGeneration !== importGenerationRef.current) return;
-      console.error("Could not read DOCX", error);
-      setImportProgressBySubject((current) => ({
-        ...current,
-        [importSubjectKey]: {
-          ...job,
-          phase: "error",
-          percent: null,
-          message:
-            error instanceof Error
-              ? error.message
-              : "The Word document could not be parsed.",
-        },
-      }));
-      toast.error("Could not import that Word document", {
-        description:
-          error instanceof Error ? error.message : "Please try again.",
-      });
-    } finally {
-      if (importGeneration === importGenerationRef.current)
-        setIsUploading(false);
-    }
-  };
-
-  const processPDF = async (file: File) => {
-    const importGeneration = importGenerationRef.current;
-    const importSubjectKey = IMPORT_SUMMARY_KEY;
-    const job = newMockImportProgress(file.name);
-    setImportProgressBySubject((current) => ({
-      ...current,
-      [importSubjectKey]: {
-        ...job,
-        phase: "extracting",
-        percent: null,
-        message:
-          "Uploading the PDF, then extracting and parsing it on the server.",
-      },
-    }));
-    setIsUploading(true);
-    setDocumentImportSummaries((current) => {
-      const next = { ...current };
-      delete next[importSubjectKey];
-      return next;
-    });
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/mocks/import/pdf`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "X-Import-Job-ID": job.id,
-          },
-          body: formData,
-        },
-      );
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(importErrorMessage(body, "PDF"));
-      if (importGeneration !== importGenerationRef.current) return;
-      setImportProgressBySubject((current) => ({
-        ...current,
-        [importSubjectKey]: { ...job, phase: "validating", percent: null },
-      }));
-      const imported = body?.data;
-      const parsedQuestions = applyDocumentImport(imported?.questions || []);
-      const warnings = imported?.warnings || [];
-      setDocumentImportSummaries((current) => ({
-        ...current,
-        [importSubjectKey]: {
-          pageCount: imported?.page_count ?? null,
-          warnings,
-          questionCount: parsedQuestions.length,
-        },
-      }));
-      setImportProgressBySubject((current) => ({
-        ...current,
-        [importSubjectKey]: { ...job, phase: "complete", percent: 100 },
-      }));
-      if (parsedQuestions.length) {
-        toast.success(
-          `Imported ${parsedQuestions.length} question${parsedQuestions.length === 1 ? "" : "s"}`,
-          {
-            description: warnings.length
-              ? "Some items need your review before publishing."
-              : "Review the imported questions before publishing.",
-          },
-        );
-      } else {
-        toast.warning("No questions were found in that PDF", {
-          description: warnings[0] || "Try another document.",
-        });
-      }
-    } catch (error) {
-      if (importGeneration !== importGenerationRef.current) return;
-      console.error("Could not import PDF", error);
-      setImportProgressBySubject((current) => ({
-        ...current,
-        [importSubjectKey]: {
-          ...job,
-          phase: "error",
-          percent: null,
-          message:
-            error instanceof Error
-              ? error.message
-              : "The PDF could not be parsed.",
-        },
-      }));
-      toast.error("Could not import that PDF", {
-        description:
-          error instanceof Error ? error.message : "Please try again.",
-      });
-    } finally {
-      if (importGeneration === importGenerationRef.current)
-        setIsUploading(false);
-    }
-  };
-
   const processImportFile = (file: File) => {
     const lowerName = file.name.toLowerCase();
     if (file.type === "text/csv" || lowerName.endsWith(".csv")) {
       processCSV(file);
-    } else if (lowerName.endsWith(".docx")) {
-      void processDocx(file);
-    } else if (file.type === "application/pdf" || lowerName.endsWith(".pdf")) {
-      void processPDF(file);
     } else {
-      toast.error("Choose a PDF, CSV or DOCX file");
+      // PDF and Word imports are hidden for now; only CSV imports are offered.
+      toast.error("Choose a CSV file");
     }
   };
 
@@ -1533,7 +1261,7 @@ export function MockBuilderClient({
       toast.error(
         classContext
           ? "Add a quiz title before continuing"
-          : "Add a mock title and choose a valid centre target",
+          : "Add a quiz title and choose a valid class target",
       );
       return;
     }
@@ -1584,11 +1312,6 @@ export function MockBuilderClient({
             : null,
         audience_scope: effectiveAudienceScope,
         delivery_mode: deliveryMode,
-        direct_link_enabled: accessMode === "direct" || accessMode === "both",
-        direct_link_access_mode: linkAccessMode,
-        direct_link_price_kobo:
-          linkAccessMode === "paid" ? Math.round(Number(linkPrice) * 100) : 0,
-        direct_link_slug: linkSlug || null,
         publish_at: finalPublishAt,
         time_limit_minutes: isUntimed ? 0 : timeLimit,
         calculator_mode: calculatorMode,
@@ -1611,7 +1334,6 @@ export function MockBuilderClient({
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
             body: JSON.stringify(payload),
           },
@@ -1621,7 +1343,7 @@ export function MockBuilderClient({
           throw new Error(
             mockBody?.details?.[0] ||
               mockBody?.error ||
-              "Failed to update mock",
+              "Failed to update quiz",
           );
       } else {
         // 1. Create Parent Mock
@@ -1631,7 +1353,6 @@ export function MockBuilderClient({
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
             body: JSON.stringify(payload),
           },
@@ -1641,7 +1362,7 @@ export function MockBuilderClient({
           throw new Error(
             mockBody?.details?.[0] ||
               mockBody?.error ||
-              "Failed to create mock",
+              "Failed to create quiz",
           );
         mockId = mockBody.data.id;
       }
@@ -1653,7 +1374,6 @@ export function MockBuilderClient({
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({ questions }),
         },
@@ -1669,12 +1389,7 @@ export function MockBuilderClient({
         selectedBankQuestions.length > 0 ||
         deliveryMode === "subject_combination"
       ) {
-        const assemblyResponse = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/mocks/${mockId}/assembly`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          },
-        );
+        const assemblyResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/mocks/${mockId}/assembly`);
         const assemblyBody = await assemblyResponse.json().catch(() => null);
         if (!assemblyResponse.ok)
           throw new Error(
@@ -1739,7 +1454,6 @@ export function MockBuilderClient({
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
             body: JSON.stringify({
               sections,
@@ -1766,13 +1480,12 @@ export function MockBuilderClient({
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
           },
         );
         if (!publishResponse.ok) {
           const body = await publishResponse.json().catch(() => null);
-          throw new Error(body?.error || "Failed to publish mock");
+          throw new Error(body?.error || "Failed to publish quiz");
         }
         const body = await publishResponse.json().catch(() => null);
         publishMessage =
@@ -1782,7 +1495,7 @@ export function MockBuilderClient({
       // 4. Navigate away
       const publicationMessage = shouldPublish
         ? publishMessage ||
-          (publishMode === "scheduled" ? "Mock scheduled" : "Mock published")
+          (publishMode === "scheduled" ? "Quiz scheduled" : "Quiz published")
         : "Draft saved";
       if (navigateOnSuccess) {
         toast.success(publicationMessage);
@@ -1805,7 +1518,7 @@ export function MockBuilderClient({
         startNavigationProgress();
         router.push(
           classContext
-            ? `/dashboard/classes/${classContext.id}?tab=assessments`
+            ? `/dashboard/classes/${classContext.id}?tab=assessments${contextualCourseId ? `&subject=${encodeURIComponent(contextualCourseId)}` : ""}`
             : "/dashboard/mocks",
         );
       } else {
@@ -1820,7 +1533,7 @@ export function MockBuilderClient({
       }
     } catch (err) {
       console.error(err);
-      toast.error("Could not save the mock", {
+      toast.error("Could not save the quiz", {
         description: err instanceof Error ? err.message : "Please try again.",
       });
     } finally {
@@ -1865,7 +1578,7 @@ export function MockBuilderClient({
     if (!target) return;
     if (direction === 1 && builderStep === "setup" && !classContext) {
       if (!title.trim()) {
-        toast.error("Give this mock a title before continuing");
+        toast.error("Give this quiz a title before continuing");
         return;
       }
     }
@@ -1924,24 +1637,45 @@ export function MockBuilderClient({
     );
   }
 
+  // Standalone, shareable Quizzes were retired. A Quiz is created from inside a Class.
+  if (!classContext && audienceScope === "direct_link") {
+    return (
+      <div className="mx-auto max-w-xl p-8 text-center">
+        <h1 className="text-xl font-semibold text-[#1b1c1c]">
+          Quizzes are created inside a Class
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-[#474551]">
+          Standalone and shareable Quizzes have been retired. Open a Class and
+          add the Quiz there.
+        </p>
+        <Link
+          href="/dashboard/classes"
+          className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-[#2e2877] px-5 text-sm font-semibold text-white"
+        >
+          Go to my Classes
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full pb-20">
       {isReadOnly && (
         <div className="bg-[#fff4f2] border-l-4 border-[#ba1a1a] text-[#ba1a1a] p-4 mb-6 rounded shadow-sm">
           <p className="font-semibold text-[15px] flex items-center gap-2">
             <span className="material-symbols-outlined text-[20px]">lock</span>
-            Published mock
+            Published quiz
           </p>
           <p className="text-[13px] mt-1">
-            This version has already been given to students, so its questions
+            This version has already been given to learners, so its questions
             and settings are locked to keep their results fair.
           </p>
         </div>
       )}
 
       {subjectToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm">
-          <div className="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1]">
+        <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1] outline-none" label="Confirm deleting Subject" onClose={() => setSubjectToDelete(null)}>
+          <div>
             <h3 className="text-[18px] font-semibold text-[#1b1c1c] mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#ba1a1a]">
                 warning
@@ -1949,7 +1683,7 @@ export function MockBuilderClient({
               Delete Subject?
             </h3>
             <p className="text-[14px] text-[#474551] mb-6">
-              This removes the subject and its questions from this unsaved mock.
+              This removes the subject and its questions from this unsaved quiz.
               This cannot be undone.
             </p>
             <div className="flex justify-end gap-3">
@@ -1967,11 +1701,11 @@ export function MockBuilderClient({
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
       {setupChangeToConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm">
-          <div className="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1]">
+        <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1] outline-none" label="Confirm changing setup" onClose={() => setSetupChangeToConfirm(null)}>
+          <div>
             <h3 className="text-[18px] font-semibold text-[#1b1c1c] mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#ba1a1a]">
                 warning
@@ -1998,12 +1732,12 @@ export function MockBuilderClient({
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
       {/* Delete Confirmation Modal */}
       {questionToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm">
-          <div className="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1]">
+        <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1] outline-none" label="Confirm deleting question" onClose={() => setQuestionToDelete(null)}>
+          <div>
             <h3 className="text-[18px] font-semibold text-[#1b1c1c] mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#ba1a1a]">
                 warning
@@ -2029,19 +1763,19 @@ export function MockBuilderClient({
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {isReviewOpen && publishReview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#e4e2e1] bg-white p-6 shadow-2xl">
+        <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" panelClassName="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#e4e2e1] bg-white p-6 shadow-2xl outline-none" label="Before you publish" onClose={() => setIsReviewOpen(false)}>
+          <div>
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C26627]">
                   Before you publish
                 </p>
                 <h3 className="mt-1 text-2xl font-bold text-[#1b1c1c]">
-                  Review this mock
+                  Review this quiz
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-[#474551]">
                   Check the questions and settings below. Imported content is
@@ -2106,7 +1840,7 @@ export function MockBuilderClient({
             {publishReview.errors.length === 0 &&
               publishReview.warnings.length === 0 && (
                 <div className="mt-5 rounded-lg border border-[#b7dec6] bg-[#f2fbf5] p-4 text-sm text-[#166534]">
-                  The mock passed the pre-publish checks. You can still edit it
+                  The quiz passed the pre-publish checks. You can still edit it
                   after closing this review.
                 </div>
               )}
@@ -2132,15 +1866,15 @@ export function MockBuilderClient({
                 )}
                 {isSaving
                   ? publishMode === "scheduled"
-                    ? "Scheduling mock…"
-                    : "Publishing mock…"
+                    ? "Scheduling quiz…"
+                    : "Publishing quiz…"
                   : publishMode === "scheduled"
                     ? "Confirm schedule"
                     : "Confirm and publish"}
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
       {isPreviewOpen && (
         <MockDraftPreview
@@ -2157,15 +1891,15 @@ export function MockBuilderClient({
           className="mb-8 border-b border-[#e4e2e1] pb-4"
           title={
             isEditMode
-              ? "Edit Mock"
+              ? "Edit Quiz"
               : classContext
                 ? `Create assessment · ${classContext.name}`
-                : "Build a Mock"
+                : "Build a Quiz"
           }
           description={
             classContext
-              ? "It is only for students in this class."
-              : "Build a standalone mock, then share it with its link."
+              ? "It is only for learners in this class."
+              : "Build a standalone quiz, then share it with its link."
           }
           actions={
             <>
@@ -2178,7 +1912,7 @@ export function MockBuilderClient({
                 <span className="material-symbols-outlined text-[18px]">
                   preview
                 </span>
-                Preview as student
+                Preview as learner
               </button>
               <button
                 onClick={() => handleSave(false)}
@@ -2404,7 +2138,7 @@ export function MockBuilderClient({
                     Write questions for this subject, reuse questions you
                     already trust, or import a complete paper.
                   </p>
-                  <div className="mx-auto mt-6 grid max-w-4xl gap-3 text-left sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="mx-auto mt-6 grid max-w-4xl gap-3 text-left sm:grid-cols-2 lg:grid-cols-3">
                     <button
                       type="button"
                       onClick={handleAddMCQ}
@@ -2420,19 +2154,6 @@ export function MockBuilderClient({
                     </button>
                     <button
                       type="button"
-                      onClick={handleAddTheory}
-                      className="rounded-xl border border-[#d9d3ef] bg-[#faf9ff] p-4 hover:border-[#2e2877]"
-                    >
-                      <span className="material-symbols-outlined text-[#2e2877]">
-                        edit_note
-                      </span>
-                      <strong className="mt-2 block text-sm">Add theory</strong>
-                      <span className="mt-1 block text-xs text-[#716c76]">
-                        Written answer question.
-                      </span>
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setShowImportPanel(true)}
                       className="rounded-xl border border-[#e4e2e1] p-4 hover:border-[#2e2877]"
                     >
@@ -2443,7 +2164,7 @@ export function MockBuilderClient({
                         Import a paper
                       </strong>
                       <span className="mt-1 block text-xs text-[#716c76]">
-                        One PDF or Word file, including multiple subjects.
+                        Upload a CSV file of questions.
                       </span>
                     </button>
                     <button
@@ -2471,7 +2192,7 @@ export function MockBuilderClient({
                   <span className="mr-1 text-sm font-semibold text-[#474551]">
                     {isMultiSubject
                       ? `Add to ${activeSubjectSection?.name || "this subject"}`
-                      : "Add to this mock"}
+                      : "Add to this quiz"}
                   </span>
                   <button
                     type="button"
@@ -2479,13 +2200,6 @@ export function MockBuilderClient({
                     className="rounded-lg bg-[#2e2877] px-3 py-2 text-sm font-semibold text-white"
                   >
                     + MCQ
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAddTheory}
-                    className="rounded-lg border border-[#2e2877] px-3 py-2 text-sm font-semibold text-[#2e2877]"
-                  >
-                    + Theory
                   </button>
                   <button
                     type="button"
@@ -2922,7 +2636,7 @@ export function MockBuilderClient({
                     >
                       <input
                         type="file"
-                        accept=".pdf,.csv,.docx,application/pdf"
+                        accept=".csv,text/csv"
                         className="hidden"
                         onChange={handleFileInput}
                       />
@@ -2947,13 +2661,10 @@ export function MockBuilderClient({
                             Click to upload or drag and drop
                           </span>
                           <span className="text-[13px] font-normal text-[#474551]">
-                            PDF, CSV or Word (.docx) file
+                            CSV file
                           </span>
                           <span className="mt-2 max-w-lg text-center text-[12px] leading-5 text-[#787582]">
-                            PDFs and Word files are read with AI and returned as
-                            an editable draft. Review every imported question
-                            before publishing. CSV remains available for
-                            spreadsheet imports.
+                            Review every imported question before publishing.
                           </span>
                         </>
                       )}
@@ -3105,7 +2816,7 @@ export function MockBuilderClient({
                   Subject sections
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-[#716c76]">
-                  Choose the exact subjects for this mock, then add or import
+                  Choose the exact subjects for this quiz, then add or import
                   each subject’s questions separately.
                 </p>
               </div>
@@ -3134,12 +2845,12 @@ export function MockBuilderClient({
                       setSubjectSections((current) => [...current, section]);
                       setActiveSubjectCourseId(section.id);
                       setBuilderActionMessage(
-                        `${course.name} added. ${subjectSections.length + 1} subjects in this mock.`,
+                        `${course.name} added. ${subjectSections.length + 1} subjects in this quiz.`,
                       );
                     }}
                     className="w-full rounded-lg border border-[#c8c5d2] bg-white px-3 py-2.5 text-sm"
                   >
-                    <option value="">Choose a programme subject</option>
+                    <option value="">Choose a class subject</option>
                     {availableSubjectCourses.map((course) => (
                       <option key={course.id} value={course.id}>
                         {mockCourseLabel(course)}
@@ -3178,13 +2889,13 @@ export function MockBuilderClient({
               )}
               <p className="mt-2 text-xs leading-5 text-[#716c76]">
                 {centreAccessEnabled
-                  ? "Only students enrolled in every selected programme subject will receive this mock."
-                  : "Add the subjects in this exam yourself. They are not connected to your centre."}
+                  ? "Only learners enrolled in every selected programme subject will receive this quiz."
+                  : "Add the subjects in this exam yourself. They are not connected to your classes."}
               </p>
             </div>
             {selectedSubjectCourses.length === 0 ? (
               <div className="mt-4 rounded-xl border border-dashed border-[#c8c5d2] p-8 text-center text-sm text-[#716c76]">
-                Add the subjects for this mock—for example, English, Physics,
+                Add the subjects for this quiz—for example, English, Physics,
                 Chemistry and Biology.
               </div>
             ) : (
@@ -3336,7 +3047,7 @@ export function MockBuilderClient({
             <div className="mt-6 flex flex-col gap-3 rounded-xl border border-[#d9d3ef] bg-[#faf9ff] p-4 text-sm text-[#474551] sm:flex-row sm:items-center sm:justify-between">
               <span>
                 <strong className="block text-[#2e2877]">
-                  Check the student experience
+                  Check the learner experience
                 </strong>
                 Preview subject switching, question navigation, and mobile
                 layout without creating an attempt or result.
@@ -3347,7 +3058,7 @@ export function MockBuilderClient({
                 disabled={draftPreviewQuestions.length === 0}
                 className="shrink-0 rounded-lg border border-[#2e2877] bg-white px-4 py-2.5 font-semibold text-[#2e2877] disabled:opacity-45"
               >
-                Preview as student
+                Preview as learner
               </button>
             </div>
             <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[#eeeae6] pt-5 sm:flex-row sm:justify-end">
@@ -3370,7 +3081,7 @@ export function MockBuilderClient({
                   </span>
                 )}
                 {isSaving
-                  ? "Publishing mock…"
+                  ? "Publishing quiz…"
                   : publishMode === "scheduled"
                     ? "Review schedule"
                     : "Review and publish"}
@@ -3389,15 +3100,14 @@ export function MockBuilderClient({
                   <p className="text-xs font-bold uppercase tracking-[.14em] text-[#994704]">
                     {classContext
                       ? `Quiz for ${classContext.name}`
-                      : "Create mock exam"}
+                      : "Create quiz"}
                   </p>
                   <h2 className="mt-1 text-2xl font-bold text-[#180d62]">
-                    {classContext ? "Create quiz" : "Upload your mock paper"}
+                    {classContext ? "Create quiz" : "Add your quiz questions"}
                   </h2>
-                  <p className="mt-2 max-w-xl text-sm leading-6 text-[#716c76]">
-                    Upload one PDF or DOCX and Kanvise will extract the
-                    questions, detect subjects and prepare an editable draft.
-                    No file? You can continue and build it manually.
+                  <p className="mt-2 text-sm leading-6 text-[#716c76]">
+                    Upload a CSV file to prepare an editable draft, or
+                    continue and build it manually.
                   </p>
                 </div>
                 <span className="material-symbols-outlined hidden text-4xl text-[#5146c7] sm:block">
@@ -3407,7 +3117,7 @@ export function MockBuilderClient({
               <input
                 ref={referenceImportInputRef}
                 type="file"
-                accept=".pdf,.docx,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/csv"
+                accept=".csv,text/csv"
                 className="hidden"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -3428,7 +3138,7 @@ export function MockBuilderClient({
                   Choose file
                 </span>
                 <span className="mt-1 text-sm text-[#716c76]">
-                  or drag and drop · PDF or DOCX up to 20 MB
+                  or drag and drop · CSV file
                 </span>
               </button>
               {importProgress && (
@@ -3458,7 +3168,7 @@ export function MockBuilderClient({
                     )}
                 </div>
               )}
-              {(subjectSections.length > 0 || classContext?.courses.length) && (
+              {(subjectSections.length > 0 || scopedClassCourses.length > 0) && (
                 <div className="mt-5 rounded-xl border border-[#e4e2e1] bg-white">
                   <div className="flex items-center justify-between border-b border-[#e4e2e1] px-4 py-3">
                     <h3 className="text-sm font-bold text-[#27242d]">
@@ -3473,7 +3183,7 @@ export function MockBuilderClient({
                   <div className="divide-y divide-[#eeeae6]">
                     {(subjectSections.length
                       ? subjectSections
-                      : (classContext?.courses || []).map((subject) => ({
+                      : scopedClassCourses.map((subject) => ({
                           id: subject.id,
                           name: subject.name,
                           courseId: subject.id,
@@ -3529,65 +3239,16 @@ export function MockBuilderClient({
                 {builderStep === "setup"
                   ? classContext
                     ? "Quiz details"
-                    : "Mock setup"
-                  : "Share & publish"}
+                    : "Quiz setup"
+                  : "Publish"}
               </h3>
 
               <div className="space-y-6">
                 {builderStep === "setup" && (
                   <>
-                    {!classContext && (
-                      <section>
-                        <p className="text-sm font-semibold text-[#1b1c1c]">
-                          What are you building?
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-[#787582]">
-                          Choose the structure first. It determines how
-                          questions are organised for you and for students.
-                        </p>
-                        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                          <button
-                            type="button"
-                            disabled={isReadOnly}
-                            onClick={() => changeDeliveryMode("fixed")}
-                            className={`rounded-xl border p-4 text-left transition ${deliveryMode === "fixed" ? "border-[#2e2877] bg-[#f4f1ff] ring-1 ring-[#2e2877]" : "border-[#d8d2cd] hover:border-[#9d96a3]"}`}
-                          >
-                            <span className="material-symbols-outlined text-2xl text-[#2e2877]">
-                              description
-                            </span>
-                            <strong className="mt-2 block text-sm text-[#1b1c1c]">
-                              Single-subject mock
-                            </strong>
-                            <span className="mt-1 block text-xs leading-5 text-[#716c76]">
-                              One continuous question set for a class or
-                              subject.
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isReadOnly}
-                            onClick={() =>
-                              changeDeliveryMode("subject_combination")
-                            }
-                            className={`rounded-xl border p-4 text-left transition ${deliveryMode === "subject_combination" ? "border-[#994704] bg-[#fff7ef] ring-1 ring-[#994704]" : "border-[#d8d2cd] hover:border-[#9d96a3]"}`}
-                          >
-                            <span className="material-symbols-outlined text-2xl text-[#994704]">
-                              view_column
-                            </span>
-                            <strong className="mt-2 block text-sm text-[#1b1c1c]">
-                              Multi-subject / JAMB mock
-                            </strong>
-                            <span className="mt-1 block text-xs leading-5 text-[#716c76]">
-                              Separate subject sections with their own questions
-                              and progress.
-                            </span>
-                          </button>
-                        </div>
-                      </section>
-                    )}
                     <div>
                       <label className="block text-[13px] text-[#474551] mb-1.5 font-medium">
-                        {classContext ? "Quiz title" : "Mock Title"}
+                        {classContext ? "Quiz title" : "Quiz title"}
                       </label>
                       <input
                         type="text"
@@ -3607,14 +3268,14 @@ export function MockBuilderClient({
                       </summary>
                       <div className="border-t border-[#e4e2e1] p-4">
                         <label className="sr-only" htmlFor="mock-instructions">
-                          Instructions for students
+                          Instructions for learners
                         </label>
                         <textarea
                           id="mock-instructions"
                           value={description}
                           disabled={isReadOnly}
                           onChange={(e) => setDescription(e.target.value)}
-                          placeholder="What should students know before they begin?"
+                          placeholder="What should learners know before they begin?"
                           className="min-h-[100px] w-full resize-y rounded border border-[#c8c5d2] bg-white px-3.5 py-2.5 text-[14px] text-[#474551] outline-none focus:border-[#2e2877] focus:ring-1 focus:ring-[#2e2877] disabled:bg-[#f5f3f2]"
                         />
                       </div>
@@ -3626,83 +3287,12 @@ export function MockBuilderClient({
                           Assigned to {classContext.name}
                         </p>
                         <p className="mt-1 text-xs leading-5 text-[#716c76]">
-                          This quiz is only for students in this class. Its
+                          This quiz is only for learners in this class. Its
                           subject rows are fixed to this class; review imported
                           questions under the appropriate subject.
                         </p>
                       </section>
-                    ) : (
-                      <section className="rounded-xl border border-[#d9d3ef] bg-[#faf9ff] p-4 sm:p-5">
-                        <p className="text-sm font-bold text-[#1b1c1c]">
-                          Standalone mock
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-[#716c76]">
-                          This builder creates a shareable mock. To assess a
-                          specific class or programme, create the assessment from
-                          that class instead.
-                        </p>
-                        <div className="mt-4 rounded-xl border border-[#ded8d3] bg-white p-4">
-                            <p className="text-sm font-semibold text-[#1b1c1c]">
-                              Share link
-                            </p>
-                            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-                              <label className="flex items-center gap-2 text-sm">
-                                <input
-                                  type="radio"
-                                  checked={linkAccessMode === "free_claim"}
-                                  disabled={isReadOnly}
-                                  onChange={() =>
-                                    setLinkAccessMode("free_claim")
-                                  }
-                                />
-                                Free
-                              </label>
-                              <label className="flex items-center gap-2 text-sm">
-                                <input
-                                  type="radio"
-                                  checked={linkAccessMode === "paid"}
-                                  disabled={isReadOnly}
-                                  onChange={() => setLinkAccessMode("paid")}
-                                />
-                                Paid
-                              </label>
-                            </div>
-                            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                              {linkAccessMode === "paid" && (
-                                <label className="text-xs font-semibold text-[#474551]">
-                                  Price (₦)
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    value={linkPrice}
-                                    disabled={isReadOnly}
-                                    onChange={(event) =>
-                                      setLinkPrice(event.target.value)
-                                    }
-                                    className="mt-1 block w-full rounded-lg border border-[#c8c5d2] px-3 py-2.5 text-sm"
-                                    placeholder="e.g. 1500"
-                                  />
-                                </label>
-                              )}
-                              <label className="min-w-0 text-xs font-semibold text-[#474551]">
-                                Link address
-                                <input
-                                  value={linkSlug}
-                                  disabled={isReadOnly}
-                                  onChange={(event) => {
-                                    setLinkSlugEdited(true);
-                                    setLinkSlug(slugify(event.target.value));
-                                  }}
-                                  className="mt-1 block w-full rounded-lg border border-[#c8c5d2] px-3 py-2.5 text-sm"
-                                />
-                                <span className="mt-1 block font-normal leading-5 text-[#787582]">
-                                  Generated from the title. Edit only if needed.
-                                </span>
-                              </label>
-                            </div>
-                        </div>
-                      </section>
-                    )}
+                    ) : null}
 
                     {deliveryMode === "fixed" && !classContext && (
                       <div>
@@ -3874,7 +3464,7 @@ export function MockBuilderClient({
                       <div className="space-y-5 border-t border-[#e4e2e1] p-4">
                         <div>
                           <label className="mb-1.5 block text-[13px] font-medium text-[#474551]">
-                            Calculator students can use
+                            Calculator learners can use
                           </label>
                           <select
                             value={calculatorMode}
@@ -3893,7 +3483,7 @@ export function MockBuilderClient({
                             </option>
                           </select>
                           <p className="mt-1.5 text-xs leading-5 text-[#787582]">
-                            The calculator opens inside the exam, so students do
+                            The calculator opens inside the exam, so learners do
                             not need to leave the page.
                           </p>
                         </div>
@@ -3945,7 +3535,7 @@ export function MockBuilderClient({
 
                         <div>
                           <label className="mb-1.5 block text-[13px] font-medium text-[#474551]">
-                            What students see after submitting
+                            What learners see after submitting
                           </label>
                           <select
                             value={resultReleaseMode}
@@ -3962,7 +3552,7 @@ export function MockBuilderClient({
                               Score and corrections immediately
                             </option>
                             <option value="after_close">
-                              Corrections after the mock closes
+                              Corrections after the quiz closes
                             </option>
                             <option value="after_theory_grading">
                               Corrections after theory is graded
@@ -3975,14 +3565,14 @@ export function MockBuilderClient({
                             Optional attempt window
                           </p>
                           <p className="mt-1 text-xs leading-5 text-[#787582]">
-                            Use this only when a published mock should open
+                            Use this only when a published quiz should open
                             later or close automatically.
                           </p>
                         </div>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
                             <label className="mb-1.5 block text-[13px] font-medium text-[#474551]">
-                              Students can start from
+                              Learners can start from
                             </label>
                             <input
                               type="datetime-local"
@@ -3994,14 +3584,14 @@ export function MockBuilderClient({
                               className="w-full rounded border border-[#c8c5d2] bg-white px-3 py-2.5 text-sm disabled:bg-[#f5f3f2]"
                             />
                             <p className="mt-1 text-xs leading-5 text-[#787582]">
-                              Publishing makes the mock visible on the student
+                              Publishing makes the quiz visible on the learner
                               dashboard, but they cannot start answering
                               questions until this time.
                             </p>
                           </div>
                           <div>
                             <label className="mb-1.5 block text-[13px] font-medium text-[#474551]">
-                              {classContext ? "Quiz closes" : "Mock closes"}
+                              Quiz closes
                             </label>
                             <input
                               type="datetime-local"
@@ -4030,7 +3620,7 @@ export function MockBuilderClient({
                               <strong className="block text-[#1b1c1c]">
                                 Mix question order
                               </strong>
-                              Each student sees the questions in a stable but
+                              Each learner sees the questions in a stable but
                               different order.
                             </span>
                           </label>

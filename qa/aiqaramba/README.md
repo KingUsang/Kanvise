@@ -1,0 +1,42 @@
+# Kanvise real-user Aiqaramba testing
+
+This suite is installed in the new account's **Kanvise Staging Real User Testing** project (`01a23c30-7ed3-7382-a1e1-83591a31e544`). It is separate from the older T-, BH-, SPEC- and EC- suites in the first account. `setup.py` creates or updates the four persona roles, twenty-four independent RW tests, and a chained cross-role plan. It reads `AIQA_TOKEN`, `AIQA_PROJECT_ID`, `AIQA_MAILBOX_TAG` and optionally `AIQA_PLAN_NAME` from the environment; never put the token in this repository.
+
+## Intended actors and artifacts
+
+- The admin registers a fresh agency through an actual email verification sent to a new Aiqaramba mailbox.
+- The tutor accepts a delivered invitation before the admin creates a course. The student accepts a delivered invitation after course setup.
+- Admin, tutor, student and UX investigator use separate browser profiles in the plan. Tutor and student classroom steps are parallel after preparation so both can be in the live room.
+- `fixtures/lesson-resource.txt`, `fixtures/student-work.txt` and `fixtures/journey-document.pdf` are synthetic files attached to relevant tests. The text fixtures include a correct fractions example and a common misconception so Kavi content can be checked for accuracy.
+
+The tests explicitly ask agents to report hard-to-find actions, confusing language, broken layout, detours, recovery attempts, and exact evidence. Classroom tests include refresh, leaving and rejoining, duplicate tabs, network interruption if the agent tool permits, consented and nonconsented recording, playback, and Kavi summary paths. Email, in-app and push delivery are separate observations; an unavailable channel is a blocked validation, not a pass.
+
+This is a deep teaching-loop suite, not a claim of full product coverage. Tests RW-14 through RW-20 cover the remaining DM-30 Kavi interactions: regenerating untouched course modules, starting check question generation and suggested topic order, student question answers with source links, dashboard suggestions, and settings. RW-18 checks mail, in-app and push delivery plus preferences. The notification matrix still needs trigger-by-trigger coverage beyond those journeys. Keep unrun tests as open coverage until their own traces and outcomes exist.
+
+`followups.md` maps the auth, invitation, scheduling, classroom, assessment, team, security, notification and device branches that still need separate real-user runs or API/device evidence. Those follow-ups are work to execute, not coverage already earned.
+
+## First real run and correction
+
+The first chained run, `01a23bf3-b35a-7ddb-987f-4a670238a3cd`, failed at admin setup. Its agent registered a fresh agency and verified a delivered OTP email. It then found that course creation required an active tutor while the newly invited tutor was still pending. It also reported that the public landing CTA led to a waitlist, making signup hard to find. The run did not prove invitations, course persistence, classroom, Kavi, or notifications.
+
+The corrected plan orders the work as admin registration and tutor invitation → tutor acceptance → admin course creation and student invitation → student acceptance → tutor preparation → parallel tutor/student classroom → recording/Kavi summary → student outcome → assessment → usability investigation → further Kavi and notification cases. It uses new mailboxes so the corrected run begins with fresh identities. Its first run ID is `01a23c11-f724-789d-bef6-1e78617b432a`; that run captured the original 13 steps before the later Kavi and notification steps were added. The admin agent completed registration, email verification, persistent agency identity, and actual tutor invitation delivery. The plan then remained `running` with no next agent or node results; its detail endpoint returned HTTP 500. It was stopped after the admin had finished. Keep both runs as evidence; do not reclassify either full plan as passed.
+
+An independent run of `RW-02 Tutor accepts a fresh invitation` was attempted after stopping the stalled plan. Aiqaramba rejected `POST /api/v1/tests/{id}/run` with HTTP 402 `agent-limit-reached` (`monthly agent limit reached`). No tutor, classroom, recording, Kavi, push, or later step was executed in that attempt. Further live testing requires the tenant's agent allowance to be restored.
+
+The owner supplied a key for a second account with available runs. A separate project, three new deliverable mailboxes, all twenty tests and the twenty-step plan were created there. The new plan ID is `01a23c31-cdc4-799b-9daf-c49c6895b88a`; its first run is `01a23c32-3a4e-7ffd-ac28-42765c187b1b`. This account starts with fresh signup and invitation identities; outcomes from the first account do not carry over as passes.
+
+That new account's first admin agent followed only the public site and reached the early-access waitlist (`POST /api/early-access` succeeded). The owner confirmed this is the intended current public experience. No signup path or account-verification email is expected from that waitlist. The plan failed because it incorrectly expected public signup; this is a test-design error, not a product defect. The owner asked us to leave the waitlist alone, so it is excluded from this suite.
+
+The next plan models a different real entry: an agency owner receives a direct signup link from the Kanvise team. The agent still chooses its own navigation after opening that link. This 24-step plan includes the no-email student, admin Lead/Watch classroom visit, consented recording and separate nonconsented lesson. Plan ID: `01a23c3f-468c-7ee4-9c34-896ff6861b2e`; first run: `01a23c3f-b847-7b73-af2e-5cef02bfdc95`.
+
+That 24-step run completed five actor steps successfully: fresh admin signup and tutor invitation, tutor acceptance, course and student invitation, no-email student setup, and student acceptance. Tutor preparation then failed audit. Kavi generated a course-plan draft, but **Save as draft** issued `POST /course-hub/{courseId}/plan/from-kavi` and received HTTP 404. The agent manually built a plan, uploaded PDF resources, and found lesson/join links, but this workaround does not make the Kavi feature pass. Staging API health at 2026-12-03 19:20 UTC reported release `bb6c9c56`; the missing route first appears in later commit `37bc62ff`. The plan ended failed at 15:27 UTC and its classroom descendants did not run. See `run-evidence.md`.
+
+The follow-up plan uses `AIQA_VARIANT=v4` and a fresh mailbox tag. Its 29-step graph separates the manual teaching path from Kavi checks, so an AI failure is still reported but does not prevent the classroom, manual summary, homework, quiz, learner, or usability steps from starting. It uses existing actor browser profiles for both tutor and student usability exploration. Plan ID: `01a23d5f-28fe-744e-bf3d-97dc33b00ae1`; first run: `01a23d61-0c2e-7a1c-a939-9cc7c875a018`, submitted at 2026-12-03 19:28 UTC. This run uses new `e-20261203` mailboxes; no old account session is treated as a pass.
+
+## Result standard
+
+Aiqaramba executes submitted plan runs in its cloud. This repository has no local watcher or automatic chat wake-up; polling is only for reviewing progress. The run remains available to inspect later with `collect.py`, including after the local computer is turned off and back on.
+
+For every case, record the test and run IDs, browser profile, URL, screen size, action, expected and observed result, validation status, agent trace/interaction link, finding evidence, delivered mailbox message, and any tool or environment limitation. A failed parent step means descendants were not tested. Do not infer app-wide coverage from a completed plan.
+
+Run `AIQA_TOKEN=... AIQA_PROJECT_ID=... AIQA_MAILBOX_TAG=... AIQA_VARIANT=v4 python3 qa/aiqaramba/setup.py` only after the token is available securely. For a reviewable result snapshot, also set `AIQA_PLAN_ID` and `AIQA_RUN_ID` and run `python3 qa/aiqaramba/collect.py`; `AIQA_OUTPUT=run-evidence-v4.md` keeps the new report separate from v3. It records actual agent verdicts, per-validation marks, auditor steps and findings, browser-tool activity counts, and email subject/timestamps. It removes query strings and code-like values and does not store raw inbox bodies or browser traces. The plan-run detail endpoint currently returns HTTP 500, so the report explicitly identifies its fallback correlation by step label and run start time.

@@ -1,33 +1,46 @@
 import { Hono } from "hono";
+import { z } from "zod";
+import type { TablesUpdate } from "../lib/database.types";
 import { supabase } from "../lib/supabase";
-import { jwtVerificationMiddleware, profileResolutionMiddleware } from "../middleware/auth";
+import {
+  accountContextMiddleware,
+  jwtVerificationMiddleware,
+  profileResolutionMiddleware,
+  requireMembershipRole,
+} from "../middleware/auth";
+import type { AccountContext } from "../types";
 
 type Variables = {
   user: any;
+  account: AccountContext;
 };
 
 export const subProgrammesRouter = new Hono<{ Variables: Variables }>();
 
-// Apply authentication middleware
-subProgrammesRouter.use("*", jwtVerificationMiddleware, profileResolutionMiddleware);
-
-// Middleware to enforce Admin role for modifying routes
-const enforceAdmin = async (c: any, next: any) => {
-  const profile = c.get("user");
-  if (profile.role !== "admin") {
-    return c.json({ error: "Only admins can perform this action", code: "FORBIDDEN" }, 403);
+const accountUserProjection = async (c: any, next: any) => {
+  const user = c.get("user");
+  const account = c.get("account") as AccountContext | undefined;
+  if (!account) {
+    return c.json({ error: "Tutoring account context is required", code: "ACCOUNT_CONTEXT_REQUIRED" }, 400);
   }
+  c.set("user", {
+    ...user,
+    school_id: account.id,
+    role: account.role === "learner" ? "student" : account.role,
+  });
   await next();
 };
 
-// Middleware to enforce Admin or Tutor role
-const enforceAdminOrTutor = async (c: any, next: any) => {
-  const profile = c.get("user");
-  if (profile.role !== "admin" && profile.role !== "tutor") {
-    return c.json({ error: "Students cannot access curriculum management", code: "FORBIDDEN" }, 403);
-  }
-  await next();
-};
+subProgrammesRouter.use(
+  "*",
+  jwtVerificationMiddleware,
+  profileResolutionMiddleware,
+  accountContextMiddleware,
+  accountUserProjection,
+);
+
+const enforceAdmin = requireMembershipRole("admin");
+const enforceAdminOrTutor = requireMembershipRole("admin", "tutor");
 
 // Create a new sub-programme
 subProgrammesRouter.post("/", enforceAdmin, async (c) => {
@@ -55,8 +68,10 @@ subProgrammesRouter.post("/", enforceAdmin, async (c) => {
       .eq("school_id", profile.school_id)
       .single();
       
-    if (!progCheck || progError) {
-      return c.json({ error: "Invalid programme", code: "INVALID_PARENT" }, 400);
+    // A lookup failure is a service error, not a bad parent (DEV-SUB-005).
+    if (progError && progError.code !== "PGRST116") throw progError;
+    if (!progCheck) {
+      return c.json({ error: "Invalid class", code: "INVALID_PARENT" }, 400);
     }
 
     // Check slug uniqueness within school
@@ -93,10 +108,10 @@ subProgrammesRouter.post("/", enforceAdmin, async (c) => {
 
     if (error) throw error;
 
-    return c.json({ data, message: "Sub-programme created successfully" }, 201);
+    return c.json({ data, message: "Class section created successfully" }, 201);
   } catch (error: any) {
-    console.error("POST /sub-programmes error:", error);
-    return c.json({ error: error.message || "Internal server error" }, 500);
+    console.error("POST /sub-programmes error:", error?.code || error?.name || "unknown");
+    return c.json({ error: "Could not create this class section", code: "SUB_PROGRAMME_CREATE_FAILED" }, 500);
   }
 });
 
@@ -111,7 +126,7 @@ subProgrammesRouter.get("/", enforceAdminOrTutor, async (c) => {
     const programme_id = c.req.query("programme_id");
     let query = supabase
       .from("sub_programmes")
-      .select("*, courses(id, name)")
+      .select("*, courses!courses_sub_programme_id_fkey(id, name)")
       .eq("school_id", profile.school_id);
       
     if (programme_id) {
@@ -120,22 +135,26 @@ subProgrammesRouter.get("/", enforceAdminOrTutor, async (c) => {
 
     // If tutor, filter by assigned courses
     if (profile.role === "tutor") {
-      const { data: assignments } = await supabase
+      // Lookup failures propagate instead of becoming an empty list (DEV-SUB-002).
+      const { data: assignments, error: assignmentError } = await supabase
         .from("tutor_course_assignments")
         .select("course_id")
         .eq("tutor_id", profile.id)
         .eq("school_id", profile.school_id);
-      
+      if (assignmentError) throw assignmentError;
+
       const courseIds = assignments?.map(a => a.course_id) || [];
       if (courseIds.length === 0) {
         return c.json({ data: [] });
       }
       
-      const { data: courses } = await supabase
+      const { data: courses, error: coursesError } = await supabase
         .from("courses")
         .select("sub_programme_id")
+        .eq("school_id", profile.school_id)
         .in("id", courseIds)
         .not("sub_programme_id", "is", null);
+      if (coursesError) throw coursesError;
         
       const subProgIds = [...new Set(courses?.map(c => c.sub_programme_id).filter(Boolean))];
       
@@ -152,21 +171,33 @@ subProgrammesRouter.get("/", enforceAdminOrTutor, async (c) => {
 
     return c.json({ data });
   } catch (error: any) {
-    console.error("GET /sub-programmes error:", error);
-    return c.json({ error: error.message || "Internal server error" }, 500);
+    console.error("GET /sub-programmes error:", error?.code || error?.name || "unknown");
+    return c.json({ error: "Could not load class sections", code: "SUB_PROGRAMME_LIST_FAILED" }, 500);
   }
 });
+
+// Columns a sub-programme PATCH may change. school_id, id, created_by, is_published,
+// programme_id and timestamps are not client-writable here.
+const subProgrammeUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  slug: z.string().trim().min(1).max(200),
+  description: z.string().max(5000).nullable(),
+  price: z.union([z.number().finite(), z.string().max(32)]),
+  currency: z.string().trim().min(1).max(8),
+  is_available_separately: z.boolean(),
+}).partial().strict();
 
 // Update sub-programme
 subProgrammesRouter.patch("/:id", enforceAdmin, async (c) => {
   try {
     const profile = c.get("user");
     const id = c.req.param("id");
-    const updates = await c.req.json();
-    
-    // Ensure school_id cannot be spoofed
-    delete updates.school_id;
-    delete updates.id;
+    if (!id) return c.json({ error: "Sub-programme not found", code: "NOT_FOUND" }, 404);
+    const parsedUpdates = subProgrammeUpdateSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsedUpdates.success) {
+      return c.json({ error: "Invalid class section update", code: "INVALID_SUB_PROGRAMME_UPDATE" }, 400);
+    }
+    const updates: Record<string, any> = { ...parsedUpdates.data };
     if (updates.is_available_separately === false) updates.price = 0;
     if (updates.is_available_separately === true && !(parseFloat(updates.price) > 0)) {
       return c.json({ error: "Enter a price before allowing separate purchase", code: "PRICE_REQUIRED" }, 400);
@@ -174,18 +205,18 @@ subProgrammesRouter.patch("/:id", enforceAdmin, async (c) => {
 
     const { data, error } = await supabase
       .from("sub_programmes")
-      .update(updates)
+      .update(updates as TablesUpdate<"sub_programmes">)
       .eq("id", id)
       .eq("school_id", profile.school_id) // Tenant isolation
       .select()
       .single();
 
     if (error) throw error;
-    if (!data) return c.json({ error: "Sub-programme not found", code: "NOT_FOUND" }, 404);
+    if (!data) return c.json({ error: "Class section not found", code: "NOT_FOUND" }, 404);
 
-    return c.json({ data, message: "Sub-programme updated" });
+    return c.json({ data, message: "Class section updated" });
   } catch (error: any) {
-    return c.json({ error: error.message || "Internal server error" }, 500);
+    return c.json({ error: "Could not update this class section", code: "SUB_PROGRAMME_UPDATE_FAILED" }, 500);
   }
 });
 
@@ -194,6 +225,7 @@ subProgrammesRouter.post("/:id/publish", enforceAdmin, async (c) => {
   try {
     const profile = c.get("user");
     const id = c.req.param("id");
+    if (!id) return c.json({ error: "Sub-programme not found", code: "NOT_FOUND" }, 404);
 
     const { data, error } = await supabase
       .from("sub_programmes")
@@ -206,9 +238,9 @@ subProgrammesRouter.post("/:id/publish", enforceAdmin, async (c) => {
     if (error) throw error;
     if (!data) return c.json({ error: "Sub-programme not found", code: "NOT_FOUND" }, 404);
 
-    return c.json({ message: "Sub-programme published" });
+    return c.json({ message: "Class section published" });
   } catch (error: any) {
-    return c.json({ error: error.message || "Internal server error" }, 500);
+    return c.json({ error: "Could not publish this class section", code: "SUB_PROGRAMME_PUBLISH_FAILED" }, 500);
   }
 });
 
@@ -217,6 +249,7 @@ subProgrammesRouter.delete("/:id", enforceAdmin, async (c) => {
   try {
     const profile = c.get("user");
     const id = c.req.param("id");
+    if (!id) return c.json({ error: "Sub-programme not found", code: "NOT_FOUND" }, 404);
 
     const { data: subProgramme, error: subProgrammeError } = await supabase
       .from("sub_programmes")
@@ -256,7 +289,7 @@ subProgrammesRouter.delete("/:id", enforceAdmin, async (c) => {
     if (enrolmentError) throw enrolmentError;
     if (activeEnrolment) {
       return c.json({
-        error: "Sub-programme cannot be deleted while students are enrolled",
+        error: "Class section cannot be deleted while students are enrolled",
         code: "ACTIVE_ENROLMENTS",
       }, 409);
     }
@@ -274,8 +307,8 @@ subProgrammesRouter.delete("/:id", enforceAdmin, async (c) => {
       return c.json({ error: "Sub-programme not found", code: "NOT_FOUND" }, 404);
     }
     
-    return c.json({ message: "Sub-programme deleted" });
+    return c.json({ message: "Class section deleted" });
   } catch (error: any) {
-    return c.json({ error: error.message || "Internal server error" }, 500);
+    return c.json({ error: "Could not delete this class section", code: "SUB_PROGRAMME_DELETE_FAILED" }, 500);
   }
 });

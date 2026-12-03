@@ -1,81 +1,102 @@
 import { Hono } from "hono";
 import { supabase } from "../lib/supabase";
 import {
+  accountContextMiddleware,
   jwtVerificationMiddleware,
   profileResolutionMiddleware,
-  tenantMiddleware,
   Variables,
 } from "../middleware/auth";
-import { resolveStudentCourses } from "../lib/student-course-access";
+import { standaloneAwareAccountContext } from "../middleware/account-projection";
+import type { AccountContext } from "../types";
+import { listCourseLearnerIds, resolveStudentCourses } from "../lib/student-course-access";
 import {
   loadStudentMockAudience,
   studentCanAccessCentreMock,
   type StudentMockAudience,
 } from "../lib/student-mock-audience";
 import { buildStudentProgress } from "../domain/student-progress";
+import { reportingPeriods, resolveReportingTimezone, weekPeriods } from "../lib/reporting-period";
+import { loadClassroomOpensMinutes } from "../lib/account-settings";
+import { lessonDisplayStatus, summariseUnjoinedStudents, summariseUnjoinedTutors } from "../lib/dashboard-overview";
+import { countLiveLessons, loadLessonAttention, loadRecapStates, loadLessonSuggestions, loadLinksToSend, loadSummariesOverdue, loadSummariesToWrite, type DashboardSuggestion } from "../lib/dashboard-lessons";
+import { countHomeworkToMark, countHomeworkWaitingOver3Days } from "./homework";
+import { isHeldInvitation } from "../lib/account-invitations";
+import { loadWaitingInvitations } from "../lib/waiting-students";
+import { loadAttachedNotes } from "../lib/resources";
 
 export const dashboardRouter = new Hono<{ Variables: Variables }>();
 
 dashboardRouter.use("*", jwtVerificationMiddleware);
 dashboardRouter.use("*", profileResolutionMiddleware);
+const accountUserProjection = async (c: any, next: any) => {
+  const account = c.get("account") as AccountContext | undefined;
+  if (!account) return next();
+  const user = c.get("user");
+  c.set("user", {
+    ...user,
+    school_id: account.id,
+    role: account.role === "learner" ? "student" : account.role,
+  });
+  await next();
+};
+
 dashboardRouter.use("*", async (c, next) => {
-  // Standalone-mock students have no school. Keep every staff/centre route
-  // tenant-protected, but let their capability-aware home load.
-  if (
-    c.req.path === "/dashboard/student" ||
-    c.req.path === "/dashboard/student/progress"
-  )
-    return next();
-  return tenantMiddleware(c, next);
+  const user = c.get("user");
+  const studentHomeRoute =
+    (c.req.path === "/dashboard/student" ||
+      c.req.path === "/dashboard/student/progress") &&
+    user.role === "student";
+
+  // Standalone-mock students have no tutoring account. This is the explicit
+  // compatibility exception: with no header, a student's single active
+  // membership is still resolved and only a student with none (and no
+  // profile account) continues without a tenant. Every other request
+  // resolves the selected active membership instead of profile school_id.
+  if (studentHomeRoute) return standaloneAwareAccountContext(c, next);
+  return accountContextMiddleware(c, next);
 });
+dashboardRouter.use("*", accountUserProjection);
 
-async function loadNeedsGrading(schoolId: string, tutorId?: string) {
-  let assignmentsQuery = supabase
-    .from("assignments")
-    .select("id, title, courses(name)")
-    .eq("school_id", schoolId)
-    .limit(20);
-
-  if (tutorId) assignmentsQuery = assignmentsQuery.eq("tutor_id", tutorId);
-
-  const { data: recentAssignments } = await assignmentsQuery;
-  if (!recentAssignments) return [];
-
-  const items = await Promise.all(
-    recentAssignments.map(async (assignment) => {
-      const [{ count: total }, { count: graded }] = await Promise.all([
-        supabase
-          .from("submissions")
-          .select("*", { count: "exact", head: true })
-          .eq("assignment_id", assignment.id)
-          .eq("school_id", schoolId),
-        supabase
-          .from("submissions")
-          .select("*", { count: "exact", head: true })
-          .eq("assignment_id", assignment.id)
-          .eq("school_id", schoolId)
-          .not("score", "is", null),
-      ]);
-
-      return {
-        id: assignment.id,
-        kind: "assignment",
-        href: `/dashboard/assignments/${assignment.id}/submissions`,
-        title: assignment.title,
-        context: `${(assignment.courses as any)?.name || "General"} • ${(total || 0) - (graded || 0)} waiting`,
-        pending_count: (total || 0) - (graded || 0),
-        progress: total ? Math.round(((graded || 0) / total) * 100) : 0,
-      };
-    }),
-  );
-
-  return items
-    .filter((item) => item.pending_count > 0)
-    .sort((a, b) => b.pending_count - a.pending_count)
-    .slice(0, 3);
+// DEV-DSH-002: records which dashboard sources failed so the response can say
+// "partial" instead of presenting a database error as zero metrics.
+class DashboardHealth {
+  readonly failed = new Set<string>();
+  check(source: string, error: { code?: string; message?: string } | null | undefined) {
+    if (!error) return;
+    this.failed.add(source);
+    console.error("dashboard.source_failed", { source, code: error.code });
+  }
+  status() {
+    return { partial: this.failed.size > 0, failed_sources: [...this.failed].sort() };
+  }
 }
 
-async function loadMockOverview(schoolId: string, tutorId?: string) {
+// DEV-DSH-003: one grouped query ranks every eligible assignment (no per-assignment counts).
+async function loadNeedsGrading(schoolId: string, tutorId?: string, health?: DashboardHealth) {
+  const { data, error } = await (supabase as any).rpc("dashboard_needs_grading", {
+    p_school_id: schoolId,
+    p_tutor_id: tutorId ?? null,
+    p_limit: 3,
+  });
+  health?.check("needs_grading", error);
+  if (error || !Array.isArray(data)) return [];
+
+  return data.map((row: any) => {
+    const pending = Number(row.out_pending_count) || 0;
+    const total = Number(row.out_total_count) || 0;
+    return {
+      id: row.out_assignment_id,
+      kind: "assignment",
+      href: `/dashboard/assignments/${row.out_assignment_id}/submissions`,
+      title: row.out_title,
+      context: `${row.out_course_name || "General"} • ${pending} waiting`,
+      pending_count: pending,
+      progress: total ? Math.round(((total - pending) / total) * 100) : 0,
+    };
+  });
+}
+
+async function loadMockOverview(schoolId: string, tutorId?: string, health?: DashboardHealth) {
   let mocksQuery = supabase
     .from("mock_exams")
     .select("id, title, course_id, courses(name)")
@@ -83,38 +104,43 @@ async function loadMockOverview(schoolId: string, tutorId?: string) {
     .eq("status", "published");
 
   if (tutorId) {
-    const { data: assignments } = await supabase
+    const { data: assignments, error: mockAssignmentsError } = await supabase
       .from("tutor_course_assignments")
       .select("course_id")
       .eq("school_id", schoolId)
       .eq("tutor_id", tutorId);
+    health?.check("mock_overview", mockAssignmentsError);
     const courseIds = (assignments || []).map(
       (assignment) => assignment.course_id,
     );
     if (courseIds.length === 0)
       return { pending_count: 0, active_count: 0, items: [] };
-    mocksQuery = mocksQuery.in("course_id", courseIds);
+    // Only Quizzes the Tutor owns count as their grading work (DEV-QUIZ-033).
+    mocksQuery = mocksQuery.in("course_id", courseIds).eq("tutor_id", tutorId);
   }
 
-  const { data: mocks } = await mocksQuery;
+  const { data: mocks, error: mocksQueryError } = await mocksQuery;
+  health?.check("mock_overview", mocksQueryError);
   if (!mocks?.length) return { pending_count: 0, active_count: 0, items: [] };
 
   const mockIds = mocks.map((mock) => mock.id);
-  const { data: attempts } = await supabase
+  const { data: attempts, error: pendingAttemptsError } = await supabase
     .from("mock_attempts")
     .select("id, mock_exam_id, status")
     .eq("school_id", schoolId)
     .in("mock_exam_id", mockIds)
     .in("status", ["submitted", "timed_out"]);
+  health?.check("mock_overview", pendingAttemptsError);
   const attemptIds = (attempts || []).map((attempt) => attempt.id);
-  const { data: ungradedAnswers } = attemptIds.length
+  const { data: ungradedAnswers, error: ungradedAnswersError } = attemptIds.length
     ? await supabase
         .from("mock_answers")
         .select("attempt_id, question:mock_questions(question_type)")
         .eq("school_id", schoolId)
         .in("attempt_id", attemptIds)
         .is("tutor_score", null)
-    : { data: [] };
+    : { data: [], error: null };
+  health?.check("mock_overview", ungradedAnswersError);
   const pendingAttemptIds = new Set(
     (ungradedAnswers || [])
       .filter((answer) => (answer.question as any)?.question_type === "theory")
@@ -177,7 +203,7 @@ dashboardRouter.get("/student", async (c) => {
     ] = await Promise.all([
       supabase
         .from("user_profiles")
-        .select("first_name, last_name")
+        .select("first_name, last_name, timezone")
         .eq("id", user.id)
         .maybeSingle(),
       (supabase as any)
@@ -233,6 +259,7 @@ dashboardRouter.get("/student", async (c) => {
           first_name: profile?.first_name || "",
           last_name: profile?.last_name || "",
         },
+        timezone: profile?.timezone || null,
         school: null,
         course_count: 0,
         next_class: null,
@@ -268,9 +295,8 @@ dashboardRouter.get("/student", async (c) => {
   ] = await Promise.all([
     supabase
       .from("user_profiles")
-      .select("first_name, last_name")
+      .select("first_name, last_name, timezone")
       .eq("id", user.id)
-      .eq("school_id", schoolId)
       .maybeSingle(),
     supabase.from("schools").select("name").eq("id", schoolId).maybeSingle(),
     supabase
@@ -371,13 +397,17 @@ dashboardRouter.get("/student", async (c) => {
       .eq("school_id", schoolId)
       .eq("student_id", user.id),
     courseIds.length
-      ? supabase
-          .from("notes")
-          .select("id, course_id, title, file_type, created_at")
-          .eq("school_id", schoolId)
-          .in("course_id", courseIds)
-          .order("created_at", { ascending: false })
-          .limit(6)
+      ? loadAttachedNotes(schoolId, courseIds).then((attached) => attached.size
+          ? supabase
+              .from("notes")
+              .select("id, course_id, title, file_type, created_at")
+              .eq("school_id", schoolId)
+              .in("id", [...attached.keys()])
+              .is("deleted_at", null)
+              .order("created_at", { ascending: false })
+              .limit(6)
+              .then((result: any) => ({ ...result, data: (result.data || []).map((row: any) => ({ ...row, course_id: attached.get(row.id) ?? row.course_id })) }))
+          : { data: [], error: null })
       : empty,
     supabase
       .from("mock_exams")
@@ -387,7 +417,9 @@ dashboardRouter.get("/student", async (c) => {
       .eq("school_id", schoolId)
       .eq("status", "published")
       .order("created_at", { ascending: false })
-      .limit(6),
+      // DEV-DSH-001: audience filtering happens after this fetch, so read a
+      // wider window and apply the stable limit only to authorized rows.
+      .limit(100),
     supabase
       .from("mock_attempts")
       .select("mock_exam_id, status, submitted_at, mcq_score")
@@ -426,19 +458,20 @@ dashboardRouter.get("/student", async (c) => {
   const attemptedMockIds = new Set(
     (attempts || []).map((item) => item.mock_exam_id),
   );
-  const visibleMocks = (mocks || []).filter((item) =>
-    studentCanAccessCentreMock(item, mockAudience),
-  );
-  const endOfPeriod = new Date();
-  endOfPeriod.setDate(endOfPeriod.getDate() + 7);
-  endOfPeriod.setHours(23, 59, 59, 999);
-  
+  const visibleMocks = (mocks || [])
+    .filter((item) => studentCanAccessCentreMock(item, mockAudience))
+    .slice(0, 6);
+  const endOfPeriod = reportingPeriods(
+    new Date(),
+    resolveReportingTimezone(c.req.query("tz")),
+  ).sevenDayEnd;
+
   const upcomingClasses = (classes || [])
     .filter((item) => item.status === "live" || (item.scheduled_at >= now && new Date(item.scheduled_at) <= endOfPeriod))
     .slice(0, 6)
     .map((item) => ({
       ...item,
-      course_name: courseNames.get(item.course_id) || "Course",
+      course_name: (item.course_id && courseNames.get(item.course_id)) || "Course",
     }));
   const assignmentsDue = (assignments || [])
     .filter((item) => !submittedAssignmentIds.has(item.id))
@@ -456,7 +489,7 @@ dashboardRouter.get("/student", async (c) => {
       occurred_at: item.created_at,
       href: `/dashboard/student/assignments`,
     })),
-    ...(notes || []).map((item) => ({
+    ...(notes || []).map((item: any) => ({
       id: item.id,
       type: "material",
       title: item.title,
@@ -472,7 +505,7 @@ dashboardRouter.get("/student", async (c) => {
         title: item.title,
         course_name:
           item.audience_scope === "programme"
-            ? (item.programme as any)?.name || "Programme"
+            ? (item.programme as any)?.name || "Class"
             : item.audience_scope === "school"
               ? "Entire centre"
               : (item.course as any)?.name ||
@@ -494,7 +527,10 @@ dashboardRouter.get("/student", async (c) => {
         first_name: profile?.first_name || "",
         last_name: profile?.last_name || "",
       },
-      school: { name: school?.name || "Your school" },
+      // I23: the saved time zone (null until the student sets one) is what lesson times use.
+      timezone: profile?.timezone || null,
+      // I22: the id lets the app show only the selected account's tutor on Home.
+      school: { id: schoolId, name: school?.name || "Your school" },
       course_count: courseIds.length,
       next_class: upcomingClasses[0] || null,
       upcoming_classes: upcomingClasses,
@@ -645,6 +681,7 @@ dashboardRouter.get("/student/progress", async (c) => {
               .select("live_class_id")
               .eq("school_id", user.school_id)
               .eq("student_id", user.id)
+              .is("student_anonymised_at", null)
               .in("live_class_id", classIds)
           : Promise.resolve({ data: [], error: null }),
         loadStandaloneMockProgress(),
@@ -653,7 +690,7 @@ dashboardRouter.get("/student/progress", async (c) => {
     return c.json({
       data: buildStudentProgress({
         courses: courses || [],
-        classes: classes || [],
+        classes: (classes || []).flatMap((item) => item.course_id ? [{ id: item.id, course_id: item.course_id }] : []),
         attendance: attendance || [],
         assignments: assignments || [],
         submissions: submissions || [],
@@ -687,8 +724,14 @@ dashboardRouter.get("/capabilities", async (c) => {
   if (!schoolId)
     return c.json({ error: "User does not belong to a school" }, 400);
 
-  const isAdmin = user.role === "admin";
-  let isTutor = user.role === "tutor";
+  // user.role is the verified active view (X-Kanvise-View narrows the
+  // membership role, never widens it), so the tutor view reports no admin
+  // capability. can_teach comes from the membership, not the client.
+  const account = c.get("account") as AccountContext | undefined;
+  const activeRole = account?.role ?? user.role;
+  const canTeach = account?.canTeach === true;
+  const isAdmin = activeRole === "admin";
+  let isTutor = activeRole === "tutor";
   if (isAdmin) {
     const { data: assignment, error } = await supabase
       .from("tutor_course_assignments")
@@ -702,21 +745,46 @@ dashboardRouter.get("/capabilities", async (c) => {
     isTutor = Boolean(assignment);
   }
 
-  const { data: school, error: schoolError } = await supabase
-    .from("schools")
-    .select("account_type")
-    .eq("id", schoolId)
-    .maybeSingle();
+  const [
+    { data: school, error: schoolError },
+    { data: profile, error: profileError },
+  ] = await Promise.all([
+    supabase
+      .from("schools")
+      .select("account_type, name, logo_url")
+      .eq("id", schoolId)
+      .maybeSingle(),
+    supabase
+      .from("user_profiles")
+      .select("profile_photo_url")
+      .eq("id", user.id)
+      .maybeSingle(),
+  ]);
   if (schoolError)
     return c.json({ error: "Could not resolve organisation type" }, 500);
+  // The photo is presentation only: the shell shows initials without it.
+  if (profileError)
+    console.error("dashboard_capabilities.profile_photo_failed", { profileError });
 
   return c.json({
     data: {
       profile_id: user.id,
       is_admin: isAdmin,
       is_tutor: isTutor,
+      // Switch role (19 TM-10, 20 DM-01): the view this request acts in and
+      // the views the person may ask for.
+      can_teach: canTeach,
+      active_view: user.role === "admin" || user.role === "tutor" ? user.role : "student",
+      available_views:
+        account?.membershipRole === "admin"
+          ? canTeach ? ["admin", "tutor"] : ["admin"]
+          : account?.membershipRole === "tutor" ? ["tutor"] : [],
       organisation_type:
         school?.account_type === "independent" ? "independent" : "centre",
+      // The app shell's account card and user card (01-app-shell SH-02).
+      account_name: school?.name ?? null,
+      account_logo_url: school?.logo_url ?? null,
+      profile_photo_url: profile?.profile_photo_url ?? null,
     },
   });
 });
@@ -730,65 +798,76 @@ dashboardRouter.get("/stats", async (c) => {
   }
 
   const role = user.role;
+  const periods = reportingPeriods(new Date(), resolveReportingTimezone(c.req.query("tz")));
 
   // Determine capabilities
   let isAdmin = role === "admin";
   let isTutor = role === "tutor";
+  const responseData: any = {};
+  const health = new DashboardHealth();
 
   // If admin, check if they are also assigned as a tutor
   if (isAdmin) {
-    const { count } = await supabase
+    const { count, error: capabilityError } = await supabase
       .from("tutor_course_assignments")
       .select("*", { count: "exact", head: true })
       .eq("tutor_id", user.id)
       .eq("school_id", schoolId);
+    health.check("tutor_capability", capabilityError);
 
     if (count && count > 0) {
       isTutor = true;
     }
   }
 
-  const responseData: any = {};
   const { data: school, error: schoolError } = await supabase
     .from("schools")
     .select("account_type")
     .eq("id", schoolId)
     .maybeSingle();
   if (schoolError)
+  {
+    console.error("[dashboard] organisation type lookup failed", { code: schoolError.code, message: schoolError.message });
     return c.json(
-      { error: schoolError.message || "Could not resolve organisation type" },
+      { error: "Could not resolve organisation type", code: "DATABASE_ERROR" },
       500,
     );
+  }
   responseData.organisation_type =
     school?.account_type === "independent" ? "independent" : "centre";
+  responseData.reporting = {
+    timezone: periods.timezone,
+    today_start: periods.todayStart.toISOString(),
+    today_end: periods.todayEnd.toISOString(),
+    month_start: periods.monthStart.toISOString(),
+  };
 
   // Fetch admin stats if they have admin capability
   if (isAdmin) {
-    const startOfMonth = new Date();
-    startOfMonth.setDate(1);
-    startOfMonth.setHours(0, 0, 0, 0);
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    const endOfToday = new Date();
-    endOfToday.setHours(23, 59, 59, 999);
+    const startOfMonth = periods.monthStart;
+    const startOfToday = periods.todayStart;
+    const endOfToday = periods.todayEnd;
 
     const [
-      { count: totalStudents },
-      { data: tutorProfiles },
-      { data: teachingAssignments },
-      { count: upcomingClasses },
-      { data: payments },
-      { count: successfulPayments },
+      { count: totalStudents, error: totalStudentsError },
+      { data: tutorMembers, error: tutorProfilesError },
+      { data: teachingAssignments, error: teachingAssignmentsError },
+      { count: upcomingClasses, error: upcomingClassesError },
+      { data: payments, error: paymentsError },
+      { count: successfulPayments, error: successfulPaymentsError },
     ] = await Promise.all([
+      // DEV-DSH-005: canonical active memberships, not mutable profile hints.
       supabase
-        .from("user_profiles")
+        .from("account_memberships")
         .select("*", { count: "exact", head: true })
-        .eq("role", "student")
+        .eq("role", "learner")
+        .eq("status", "active")
         .eq("school_id", schoolId),
       supabase
-        .from("user_profiles")
-        .select("id")
-        .eq("role", "tutor")
+        .from("account_memberships")
+        .select("person_id, role")
+        .in("role", ["tutor", "admin"])
+        .eq("status", "active")
         .eq("school_id", schoolId),
       supabase
         .from("tutor_course_assignments")
@@ -815,17 +894,27 @@ dashboardRouter.get("/stats", async (c) => {
         .gte("paid_at", startOfMonth.toISOString()),
     ]);
 
+    health.check("total_students", totalStudentsError);
+    health.check("tutors_count", tutorProfilesError ?? teachingAssignmentsError);
+    health.check("upcoming_classes", upcomingClassesError);
+    health.check("mtd_revenue", paymentsError);
+    health.check("successful_payments", successfulPaymentsError);
     const mtdRevenue = payments
       ? payments.reduce((sum, p) => sum + Number(p.centre_amount), 0)
       : 0;
-    const tutorIds = new Set([
-      ...(tutorProfiles || []).map((profile) => profile.id),
-      ...(teachingAssignments || []).map((assignment) => assignment.tutor_id),
+    // Tutors are active Tutor members plus active members (an Admin who also
+    // teaches) holding a course assignment; revoked members never count.
+    const activeStaff = new Map((tutorMembers || []).map((member: any) => [member.person_id, member.role]));
+    const tutorIds = new Set<string>([
+      ...(tutorMembers || []).filter((member: any) => member.role === "tutor").map((member: any) => member.person_id),
+      ...(teachingAssignments || [])
+        .map((assignment) => assignment.tutor_id)
+        .filter((tutorId) => activeStaff.has(tutorId)),
     ]);
 
     const [needsGrading, mockOverview] = await Promise.all([
-      loadNeedsGrading(schoolId),
-      loadMockOverview(schoolId),
+      loadNeedsGrading(schoolId, undefined, health),
+      loadMockOverview(schoolId, undefined, health),
     ]);
 
     responseData.admin_stats = {
@@ -841,22 +930,21 @@ dashboardRouter.get("/stats", async (c) => {
 
   // Fetch tutor stats if they have tutor capability
   if (isTutor) {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-
-    const endOfDay = new Date();
-    endOfDay.setHours(23, 59, 59, 999);
+    const startOfDay = periods.todayStart;
+    const endOfDay = periods.todayEnd;
 
     const [
-      { count: classesToday },
-      { count: myCourses },
-      { data: assignments },
+      { count: classesToday, error: classesTodayError },
+      { count: myCourses, error: myCoursesError },
+      { data: pendingSubmissionCount, error: tutorAssignmentsError },
     ] = await Promise.all([
       supabase
         .from("live_classes")
         .select("*", { count: "exact", head: true })
         .eq("tutor_id", user.id)
         .eq("school_id", schoolId)
+        // DEV-DSH-007: same eligible statuses as the today_schedule projection.
+        .in("status", ["scheduled", "live"])
         .gte("scheduled_at", startOfDay.toISOString())
         .lte("scheduled_at", endOfDay.toISOString()),
 
@@ -866,46 +954,33 @@ dashboardRouter.get("/stats", async (c) => {
         .eq("tutor_id", user.id)
         .eq("school_id", schoolId),
 
-      supabase
-        .from("assignments")
-        .select("id")
-        .eq("tutor_id", user.id)
-        .eq("school_id", schoolId),
+      // DEV-DSH-003: one aggregate instead of loading every assignment id.
+      (supabase as any).rpc("dashboard_pending_submissions", { p_school_id: schoolId, p_tutor_id: user.id }),
     ]);
 
-    let pendingSubmissions = 0;
-    if (assignments && assignments.length > 0) {
-      const assignmentIds = assignments.map((a) => a.id);
-      const { count } = await supabase
-        .from("submissions")
-        .select("*", { count: "exact", head: true })
-        .in("assignment_id", assignmentIds)
-        .eq("school_id", schoolId)
-        .is("score", null);
+    health.check("classes_today", classesTodayError);
+    health.check("my_courses", myCoursesError);
+    health.check("pending_submissions", tutorAssignmentsError);
+    const pendingSubmissions = Number(pendingSubmissionCount) || 0;
 
-      pendingSubmissions = count || 0;
-    }
-
-    const mockOverview = await loadMockOverview(schoolId, user.id);
+    const mockOverview = await loadMockOverview(schoolId, user.id, health);
     responseData.tutor_stats = {
       classes_today: classesToday || 0,
       pending_submissions: pendingSubmissions,
       my_courses: myCourses || 0,
       needs_grading: [
         ...mockOverview.items,
-        ...(await loadNeedsGrading(schoolId, user.id)),
+        ...(await loadNeedsGrading(schoolId, user.id, health)),
       ].slice(0, 4),
       mocks: mockOverview,
     };
   }
 
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  const endOfToday = new Date();
-  endOfToday.setHours(23, 59, 59, 999);
+  const startOfToday = periods.todayStart;
+  const endOfToday = periods.todayEnd;
   let scheduleQuery = supabase
     .from("live_classes")
-    .select("id, title, scheduled_at, duration_minutes, status, courses(name)")
+    .select("id, title, scheduled_at, duration_minutes, status, courses!live_classes_course_id_fkey(name)")
     .eq("school_id", schoolId)
     .gte("scheduled_at", startOfToday.toISOString())
     .lte("scheduled_at", endOfToday.toISOString())
@@ -922,7 +997,7 @@ dashboardRouter.get("/stats", async (c) => {
     const { data: myTodaySchedule, error: myScheduleError } = await supabase
       .from("live_classes")
       .select(
-        "id, title, scheduled_at, duration_minutes, status, courses(name)",
+        "id, title, scheduled_at, duration_minutes, status, courses!live_classes_course_id_fkey(name)",
       )
       .eq("school_id", schoolId)
       .eq("tutor_id", user.id)
@@ -936,5 +1011,355 @@ dashboardRouter.get("/stats", async (c) => {
     responseData.my_today_schedule = myTodaySchedule || [];
   }
 
+  responseData.data_status = health.status();
   return c.json({ data: responseData });
+});
+
+// 03-dashboard DB-01, DB-03, DB-04, DB-07, DB-08: one read for the dashboard
+// frame. Independent tutors and agency tutors see their own lessons; agency
+// admins see every tutor's lessons unless `mine=1`.
+const LESSON_COLUMNS =
+  "id, title, scheduled_at, duration_minutes, status, course_id, tutor_id, courses!live_classes_course_id_fkey(name)";
+
+dashboardRouter.get("/overview", async (c) => {
+  const user = c.get("user");
+  const schoolId = user.school_id;
+  if (!schoolId) return c.json({ error: "User does not belong to a school" }, 400);
+  if (user.role !== "admin" && user.role !== "tutor")
+    return c.json({ error: "Staff access only", code: "INSUFFICIENT_ROLE" }, 403);
+
+  const now = new Date();
+  const timezone = resolveReportingTimezone(c.req.query("tz"));
+  const offsetParam = Number.parseInt(c.req.query("week") ?? "0", 10);
+  const weekOffset = Number.isFinite(offsetParam) ? Math.max(-52, Math.min(52, offsetParam)) : 0;
+  const week = weekPeriods(now, timezone, weekOffset);
+  const today = reportingPeriods(now, timezone);
+
+  const [
+    { data: school, error: schoolError },
+    { data: assignment, error: assignmentError },
+  ] = await Promise.all([
+    supabase.from("schools").select("account_type").eq("id", schoolId).maybeSingle(),
+    user.role === "admin"
+      ? supabase
+          .from("tutor_course_assignments")
+          .select("id")
+          .eq("school_id", schoolId)
+          .eq("tutor_id", user.id)
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (schoolError || assignmentError)
+    return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+
+  const independent = school?.account_type === "independent";
+  const isAdmin = user.role === "admin";
+  const teaches = user.role === "tutor" || Boolean(assignment);
+  const view = independent ? "independent" : isAdmin ? "agency_admin" : "agency_tutor";
+  const mineOnly = view === "agency_admin" && c.req.query("mine") === "1";
+  const scopeAll = view === "agency_admin" && !mineOnly;
+
+  const lessonQuery = (from: Date, to: Date) => {
+    let query = supabase
+      .from("live_classes")
+      .select(LESSON_COLUMNS)
+      .eq("school_id", schoolId)
+      .gte("scheduled_at", from.toISOString())
+      .lte("scheduled_at", to.toISOString())
+      .order("scheduled_at", { ascending: true });
+    if (!scopeAll) query = query.eq("tutor_id", user.id);
+    return query;
+  };
+
+  let nextQuery = supabase
+    .from("live_classes")
+    .select(LESSON_COLUMNS)
+    .eq("school_id", schoolId)
+    .eq("status", "scheduled")
+    .gt("scheduled_at", today.todayEnd.toISOString())
+    .order("scheduled_at", { ascending: true })
+    .limit(1);
+  if (!scopeAll) nextQuery = nextQuery.eq("tutor_id", user.id);
+
+  const [
+    { data: todayRows, error: todayError },
+    { data: weekRows, error: weekError },
+    { data: nextRows, error: nextError },
+  ] = await Promise.all([
+    lessonQuery(today.todayStart, today.todayEnd),
+    lessonQuery(week.weekStart, week.weekEnd),
+    nextQuery,
+  ]);
+  if (todayError || weekError || nextError) {
+    console.error("dashboard.overview_failed", { code: (todayError ?? weekError ?? nextError)?.code });
+    return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+  }
+
+  const todayLessons: any[] = todayRows || [];
+  const weekLessons: any[] = weekRows || [];
+  const nextLesson: any = (nextRows || [])[0] ?? null;
+  const all = [...todayLessons, ...weekLessons, ...(nextLesson ? [nextLesson] : [])];
+
+  let hasAnyLesson = all.length > 0;
+  if (!hasAnyLesson) {
+    let anyQuery = supabase
+      .from("live_classes")
+      .select("id")
+      .eq("school_id", schoolId)
+      .limit(1);
+    if (!scopeAll) anyQuery = anyQuery.eq("tutor_id", user.id);
+    const { data: anyRows, error: anyError } = await anyQuery;
+    if (anyError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+    hasAnyLesson = (anyRows || []).length > 0;
+  }
+
+  const classroomOpensMinutes = await loadClassroomOpensMinutes(schoolId);
+  const tutorIds = [...new Set(all.map((lesson) => lesson.tutor_id as string))];
+  const courseIds = [...new Set(all.map((lesson) => lesson.course_id as string).filter(Boolean))];
+  const [tutorResult, studentCounts] = await Promise.all([
+    scopeAll && tutorIds.length
+      ? supabase.from("user_profiles").select("id, first_name, last_name").in("id", tutorIds)
+      : Promise.resolve({ data: [], error: null }),
+    Promise.all(
+      courseIds.map(async (courseId) => {
+        try {
+          return [courseId, (await listCourseLearnerIds(schoolId, courseId)).length] as const;
+        } catch (error) {
+          console.error("dashboard.student_count_failed", { courseId });
+          return [courseId, null] as const;
+        }
+      }),
+    ),
+  ]);
+  if (tutorResult.error)
+    console.error("dashboard.tutor_names_failed", { code: tutorResult.error.code });
+  const tutorNames = new Map(
+    ((tutorResult.data || []) as any[]).map((row) => [
+      row.id as string,
+      [row.first_name, row.last_name].filter(Boolean).join(" ") || null,
+    ]),
+  );
+  const counts = new Map(studentCounts);
+  // Ended lessons say Awaiting summary, Missed or Complete from their recap row (03 DB-03). If the read fails they read Complete, as before.
+  let recapStates = new Map<string, "complete" | "missed" | "none">();
+  try {
+    recapStates = await loadRecapStates(schoolId, all);
+  } catch (error) {
+    console.error("dashboard.recap_states_failed", { code: (error as { code?: string } | null)?.code });
+  }
+
+  const shape = (lesson: any) => ({
+    id: lesson.id,
+    title: lesson.title,
+    scheduled_at: lesson.scheduled_at,
+    duration_minutes: lesson.duration_minutes,
+    status: lessonDisplayStatus(lesson, now, classroomOpensMinutes, recapStates.get(lesson.id)),
+    course_id: lesson.course_id,
+    course_name: lesson.courses?.name ?? null,
+    student_count: counts.get(lesson.course_id) ?? null,
+    tutor_id: lesson.tutor_id,
+    tutor_name: scopeAll ? (tutorNames.get(lesson.tutor_id) ?? null) : null,
+  });
+
+  // DB-05 rows. Only "Students not joined yet" exists so far; the other rows
+  // belong to later steps. Independent tutors and agency admins see it.
+  let needsAttention: {
+    students_not_joined: ReturnType<typeof summariseUnjoinedStudents>;
+    tutors_not_joined?: ReturnType<typeof summariseUnjoinedTutors>;
+    lessons_not_started?: Awaited<ReturnType<typeof loadLessonAttention>>["lessons_not_started"];
+    lessons_without_tutor?: Awaited<ReturnType<typeof loadLessonAttention>>["lessons_without_tutor"];
+  } | null = null;
+  if (view === "independent" || view === "agency_admin") {
+    const { data: unjoined, error: unjoinedError } = await supabase
+      .from("user_profiles")
+      .select("id, email, onboarding_status")
+      .eq("school_id", schoolId)
+      .eq("role", "student")
+      .eq("is_active", true)
+      .neq("onboarding_status", "active")
+      .limit(1000);
+    if (unjoinedError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+    const waitingIds = (unjoined || []).filter((student: any) => student.email).map((student: any) => student.id as string);
+    let invitations: Array<{ student_profile_id: string | null; created_at: string }> = [];
+    if (waitingIds.length) {
+      const { data: invited, error: invitedError } = await supabase
+        .from("account_invitations")
+        .select("student_profile_id, created_at")
+        .eq("school_id", schoolId)
+        .eq("role", "student")
+        .in("student_profile_id", waitingIds.slice(0, 500));
+      if (invitedError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+      invitations = invited || [];
+    }
+    // People who must accept this account's invitation first are listed as Invited in
+    // Students, so they count here too (the same as a student added here).
+    let waiting: Array<{ student_profile_id: string; invited_at: string | null }> = [];
+    try {
+      waiting = (await loadWaitingInvitations(schoolId, null, new Set(waitingIds))).map((row) => ({
+        student_profile_id: row.student_profile_id,
+        invited_at: isHeldInvitation(row) ? null : row.created_at,
+      }));
+    } catch (error) {
+      console.error("dashboard.waiting_students_failed", { code: (error as { code?: string } | null)?.code });
+      return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+    }
+    needsAttention = { students_not_joined: summariseUnjoinedStudents((unjoined || []) as any[], invitations, waiting) };
+
+    // Tutors not joined yet is an agency admin row (DB-05, 19 TM-01).
+    if (view === "agency_admin") {
+      const { data: tutorInvites, error: tutorInvitesError } = await supabase
+        .from("account_invitations")
+        .select("email, status, expires_at, created_at")
+        .eq("school_id", schoolId)
+        .eq("role", "tutor")
+        .in("status", ["pending", "expired", "declined", "accepted", "revoked"])
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (tutorInvitesError) return c.json({ error: "Failed to load dashboard", code: "DATABASE_ERROR" }, 500);
+      needsAttention.tutors_not_joined = summariseUnjoinedTutors(
+        ((tutorInvites || []) as any[]).map((invite) => ({
+          ...invite,
+          // A pending invitation past its expiry is reported as expired, like the Tutors list.
+          status: invite.status === "pending" && invite.expires_at && new Date(invite.expires_at).getTime() <= Date.now() ? "expired" : invite.status,
+        })),
+      );
+    }
+  }
+
+  // Lessons that didn't start, and Lessons without a tutor (DB-05, agency admins). The second shows only when there is something.
+  if (needsAttention && view === "agency_admin") {
+    try {
+      const attention = await loadLessonAttention(schoolId, now);
+      needsAttention.lessons_not_started = attention.lessons_not_started;
+      if (attention.lessons_without_tutor.count > 0) needsAttention.lessons_without_tutor = attention.lessons_without_tutor;
+    } catch (error) {
+      // These rows are extras: a failure leaves them out and the page still loads.
+      console.error("dashboard.lesson_attention_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+
+  // DB-05 Links to send (every tutor) and DB-08 Live now (agency admins). Extras: a failure leaves them out.
+  let linksToSend: Awaited<ReturnType<typeof loadLinksToSend>> = null;
+  if (teaches) {
+    try {
+      linksToSend = await loadLinksToSend(schoolId, user.id, now);
+    } catch (error) {
+      console.error("dashboard.links_to_send_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+  // DB-05 Lesson summaries to write (every tutor) and Summaries overdue, by tutor (agency admins). A failure leaves them out.
+  let summariesToWrite: Awaited<ReturnType<typeof loadSummariesToWrite>> | null = null;
+  if (teaches) {
+    try {
+      summariesToWrite = await loadSummariesToWrite(schoolId, user.id);
+    } catch (error) {
+      console.error("dashboard.summaries_to_write_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+  let summariesOverdue: Awaited<ReturnType<typeof loadSummariesOverdue>> | null = null;
+  if (view === "agency_admin") {
+    try {
+      summariesOverdue = await loadSummariesOverdue(schoolId, now);
+    } catch (error) {
+      console.error("dashboard.summaries_overdue_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+  let liveCount: number | null = null;
+  if (view === "agency_admin") {
+    try {
+      liveCount = await countLiveLessons(schoolId);
+    } catch (error) {
+      console.error("dashboard.live_count_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+
+  // DB-06 suggestions for the courses this person teaches. A failure leaves them out; the page still loads.
+  let suggestions: DashboardSuggestion[] = [];
+  // DB-05 Homework to mark (every tutor) and Homework waiting over 3 days (agency admins). A failure leaves them out.
+  let homeworkToMark: { count: number; oldest_days: number | null } | null = null;
+  if (teaches) {
+    try {
+      homeworkToMark = await countHomeworkToMark(schoolId, user.id);
+    } catch (error) {
+      console.error("dashboard.homework_to_mark_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+  let homeworkWaitingOver3Days: { count: number; oldest_student: string | null; oldest_days: number | null } | null = null;
+  if (view === "agency_admin") {
+    try {
+      homeworkWaitingOver3Days = await countHomeworkWaitingOver3Days(schoolId);
+    } catch (error) {
+      console.error("dashboard.homework_waiting_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+  if (teaches) {
+    try {
+      const next = weekPeriods(now, timezone, 1);
+      suggestions = await loadLessonSuggestions(schoolId, user.id, { start: next.weekStart, end: next.weekEnd }, now);
+    } catch (error) {
+      console.error("dashboard.suggestions_failed", { code: (error as { code?: string } | null)?.code });
+    }
+  }
+
+  // DB-02 Welcome banner (03): an invited tutor's first visit, an admin in the
+  // Tutor view, and an invited admin (D-03). The owner who created the account
+  // gets none. Dismissal is kept on the device.
+  let welcome: "tutor" | "admin" | null = null;
+  if (view === "agency_tutor") welcome = "tutor";
+  else if (view === "agency_admin") {
+    const { data: owner, error: ownerError } = await supabase
+      .from("account_memberships")
+      .select("person_id")
+      .eq("school_id", schoolId)
+      .eq("role", "admin")
+      .eq("status", "active")
+      .order("joined_at", { ascending: true })
+      .order("person_id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (ownerError) console.error("dashboard.owner_lookup_failed", { code: ownerError.code });
+    else if (owner && owner.person_id !== user.id) welcome = "admin";
+  }
+
+  const weekShaped = weekLessons.map(shape);
+  return c.json({
+    data: {
+      view,
+      welcome,
+      needs_attention: needsAttention,
+      links_to_send: linksToSend,
+      summaries_to_write: summariesToWrite,
+      summaries_overdue: summariesOverdue,
+      homework_to_mark: homeworkToMark,
+      homework_waiting_over_3_days: homeworkWaitingOver3Days,
+      live_count: liveCount,
+      suggestions,
+      teaches,
+      scope: scopeAll ? "all" : "own",
+      timezone,
+      classroom_opens_minutes: classroomOpensMinutes,
+      has_any_lesson: hasAnyLesson,
+      today: todayLessons.map(shape),
+      next_lesson: nextLesson ? shape(nextLesson) : null,
+      week: {
+        offset: weekOffset,
+        today_index: week.todayIndex,
+        days: week.days.map((day) => ({
+          date: day.date,
+          lesson_count: weekShaped.filter((lesson) => {
+            const at = new Date(lesson.scheduled_at).getTime();
+            return at >= day.start.getTime() && at <= day.end.getTime();
+          }).length,
+        })),
+        lessons: weekShaped.map((lesson) => ({
+          ...lesson,
+          day_index: week.days.findIndex((day) => {
+            const at = new Date(lesson.scheduled_at).getTime();
+            return at >= day.start.getTime() && at <= day.end.getTime();
+          }),
+        })),
+      },
+    },
+  });
 });

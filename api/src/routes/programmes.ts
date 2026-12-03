@@ -1,14 +1,29 @@
 import { Hono } from 'hono'
-import { randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { supabase } from '../lib/supabase'
-import { jwtVerificationMiddleware, profileResolutionMiddleware } from '../middleware/auth'
+import { filterActiveLearnerIds } from '../lib/student-course-access'
+import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware } from '../middleware/auth'
+import { strictBooleanQuerySchema, uuidSchema } from '../lib/api-contract'
+import type { AccountContext } from '../types'
 
 type Variables = { user: any }
 type SubjectInput = { name?: unknown; description?: unknown; tutor_ids?: unknown }
 
 export const programmesRouter = new Hono<{ Variables: Variables }>()
 
-programmesRouter.use('*', jwtVerificationMiddleware, profileResolutionMiddleware)
+const accountUserProjection = async (c: any, next: any) => {
+  const user = c.get('user')
+  const account = c.get('account') as AccountContext | undefined
+  if (!account) return c.json({ error: 'Tutoring account context is required', code: 'ACCOUNT_CONTEXT_REQUIRED' }, 400)
+  c.set('user', {
+    ...user,
+    school_id: account.id,
+    role: account.role === 'learner' ? 'student' : account.role,
+  })
+  await next()
+}
+
+programmesRouter.use('*', jwtVerificationMiddleware, profileResolutionMiddleware, accountContextMiddleware, accountUserProjection)
 
 const enforceAdmin = async (c: any, next: any) => {
   const profile = c.get('user')
@@ -31,16 +46,28 @@ function slugify(value: string) {
     .replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 }
 
-function normaliseSubjects(subjects: SubjectInput[]) {
-  return subjects.map((subject, index) => ({
-    name: typeof subject.name === 'string' ? subject.name.trim() : '',
-    slug: slugify(typeof subject.name === 'string' ? subject.name.trim() : ''),
-    description: typeof subject.description === 'string' ? subject.description.trim() : '',
-    tutor_ids: Array.isArray(subject.tutor_ids)
-      ? [...new Set(subject.tutor_ids.filter((id): id is string => typeof id === 'string' && id.length > 0))]
-      : [],
-    sort_order: index,
-  }))
+function parseTutorIds(value: unknown) {
+  if (value === undefined) return [] as string[]
+  if (!Array.isArray(value) || value.some(id => !uuidSchema.safeParse(id).success)) return null
+  return [...new Set(value)] as string[]
+}
+
+function normaliseSubjects(subjects: unknown[]) {
+  const normalized: Array<{ name: string; slug: string; description: string; tutor_ids: string[]; sort_order: number }> = []
+  for (const [index, value] of subjects.entries()) {
+    const subject = value && typeof value === 'object' ? value as SubjectInput : {}
+    const tutorIds = parseTutorIds(subject.tutor_ids)
+    if (!tutorIds) return null
+    const name = typeof subject.name === 'string' ? subject.name.trim() : ''
+    normalized.push({
+      name,
+      slug: slugify(name),
+      description: typeof subject.description === 'string' ? subject.description.trim() : '',
+      tutor_ids: tutorIds,
+      sort_order: index,
+    })
+  }
+  return normalized
 }
 
 async function hasPayoutAccount(schoolId: string) {
@@ -61,12 +88,22 @@ async function requirePayoutAccount(c: any, schoolId: string) {
 async function loadProgrammeSubjects(schoolId: string, programmeId: string) {
   const [{ data: subProgrammes, error: subError }, { data: allCourses, error: courseError }] = await Promise.all([
     supabase.from('sub_programmes').select('id').eq('school_id', schoolId).eq('programme_id', programmeId),
-    supabase.from('courses').select('*').eq('school_id', schoolId),
+    // Only this Class's Subjects, not every Subject in the account (DEV-CLS-005).
+    supabase.from('courses').select('*').eq('school_id', schoolId).eq('programme_id', programmeId),
   ])
   if (subError) throw subError
   if (courseError) throw courseError
   const subIds = new Set((subProgrammes || []).map(item => item.id))
-  return (allCourses || [])
+  let nested: any[] = []
+  if (subIds.size) {
+    const { data: nestedCourses, error: nestedError } = await supabase.from('courses').select('*')
+      .eq('school_id', schoolId).in('sub_programme_id', [...subIds])
+    if (nestedError) throw nestedError
+    nested = nestedCourses || []
+  }
+  const merged = new Map<string, any>()
+  for (const course of [...(allCourses || []), ...nested]) merged.set(course.id, course)
+  return [...merged.values()]
     .filter(course => course.programme_id === programmeId || (course.sub_programme_id && subIds.has(course.sub_programme_id)))
     .sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0) || a.name.localeCompare(b.name))
 }
@@ -102,7 +139,8 @@ programmesRouter.post('/', enforceAdmin, async (c) => {
     return c.json({ data, message: 'Programme created successfully' }, 201)
   } catch (error: any) {
     const status = error.code === '23505' ? 409 : 500
-    return c.json({ error: status === 409 ? 'A programme with this name already exists' : error.message || 'Internal server error', code: status === 409 ? 'SLUG_TAKEN' : undefined }, status)
+    if (status === 500) console.error('[programmes] create failed', { code: error.code })
+    return c.json({ error: status === 409 ? 'A programme with this name already exists' : 'Internal server error', code: status === 409 ? 'SLUG_TAKEN' : undefined }, status)
   }
 })
 
@@ -117,18 +155,26 @@ programmesRouter.post('/setup', enforceAdmin, async (c) => {
     if (suppliedCreationKey && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedCreationKey)) {
       return c.json({ error: 'Invalid class creation key', code: 'INVALID_IDEMPOTENCY_KEY' }, 400)
     }
-    const creationKey = suppliedCreationKey || randomUUID()
+    // Retry-sensitive creation needs a caller-owned key; a server-minted one cannot replay (DEV-CLS-019).
+    if (!suppliedCreationKey) {
+      return c.json({ error: 'An Idempotency-Key header is required to create a class', code: 'IDEMPOTENCY_KEY_REQUIRED' }, 400)
+    }
+    const creationKey = suppliedCreationKey
     const name = typeof body.name === 'string' ? body.name.trim() : ''
     const programmeSlug = slugify(name)
     requestedSlug = programmeSlug
     const subjects = (Array.isArray(body.subjects) ? normaliseSubjects(body.subjects) : [])
+    if (subjects === null) {
+      return c.json({ error: 'tutor_ids must be an array of valid UUIDs', code: 'INVALID_TUTOR_IDS' }, 400)
+    }
+    const normalizedSubjects = subjects
       .map(subject => ({ ...subject, slug: slugify(`${programmeSlug}-${subject.name}`) }))
     if (!name) return c.json({ error: 'Programme name is required', code: 'PROGRAMME_NAME_REQUIRED' }, 400)
-    if (subjects.length === 0) return c.json({ error: 'Add at least one subject', code: 'SUBJECT_REQUIRED' }, 400)
-    if (subjects.some(subject => !subject.name || !subject.slug)) {
+    if (normalizedSubjects.length === 0) return c.json({ error: 'Add at least one subject', code: 'SUBJECT_REQUIRED' }, 400)
+    if (normalizedSubjects.some(subject => !subject.name || !subject.slug)) {
       return c.json({ error: 'Every subject needs a name', code: 'SUBJECT_NAME_REQUIRED' }, 400)
     }
-    const names = subjects.map(subject => subject.name.toLocaleLowerCase())
+    const names = normalizedSubjects.map(subject => subject.name.toLocaleLowerCase())
     if (new Set(names).size !== names.length) {
       return c.json({ error: 'Subject names must be unique within a programme', code: 'DUPLICATE_SUBJECTS' }, 400)
     }
@@ -142,6 +188,18 @@ programmesRouter.post('/setup', enforceAdmin, async (c) => {
       if (payoutError) return payoutError
     }
 
+    // Bind the key to the request so a retry with edited input is rejected, not silently replayed (DEV-CLS-012).
+    const fingerprint = createHash('sha256').update(JSON.stringify({
+      name, description: typeof body.description === 'string' ? body.description.trim() : '', price,
+      currency: body.currency || 'NGN', teaching_mode: typeof body.teaching_mode === 'string' ? body.teaching_mode : null,
+      subjects: normalizedSubjects,
+    })).digest('hex')
+    const { data: prior, error: priorError } = await (supabase as any).from('programmes')
+      .select('id, creation_fingerprint').eq('school_id', profile.school_id).eq('creation_key', creationKey).maybeSingle()
+    if (priorError) throw priorError
+    if (prior?.creation_fingerprint && prior.creation_fingerprint !== fingerprint) {
+      return c.json({ error: 'This creation key was already used with different details', code: 'IDEMPOTENCY_KEY_REUSED' }, 409)
+    }
     const { data, error } = await (supabase as any).rpc('setup_programme', {
       p_school_id: profile.school_id,
       p_created_by: profile.id,
@@ -150,18 +208,17 @@ programmesRouter.post('/setup', enforceAdmin, async (c) => {
       p_description: typeof body.description === 'string' ? body.description.trim() : '',
       p_price: price,
       p_currency: body.currency || 'NGN',
-      p_subjects: subjects,
+      p_subjects: normalizedSubjects,
       p_creation_key: creationKey,
+      p_creation_fingerprint: fingerprint,
+      p_teaching_mode: typeof body.teaching_mode === 'string' ? body.teaching_mode : null,
     })
     if (error) throw error
-    if (data?.programme?.id && typeof body.teaching_mode === 'string' && !data.replayed) {
-      await supabase.from('programmes').update({ teaching_mode: body.teaching_mode })
-        .eq('id', data.programme.id).eq('school_id', profile.school_id)
-    }
     return c.json({ data, message: data?.replayed ? 'Existing class creation recovered' : 'Programme setup saved as a draft' }, data?.replayed ? 200 : 201)
   } catch (error: any) {
     const code = error.message === 'TUTOR_SCHOOL_MISMATCH' ? 'INVALID_TUTOR'
       : error.message === 'DUPLICATE_SUBJECTS' ? 'DUPLICATE_SUBJECTS'
+      : error.message === 'IDEMPOTENCY_KEY_REUSED' ? 'IDEMPOTENCY_KEY_REUSED'
       : error.code === '23505' ? 'SLUG_TAKEN' : 'SETUP_FAILED'
     const status = ['INVALID_TUTOR', 'DUPLICATE_SUBJECTS'].includes(code) ? 400 : code === 'SLUG_TAKEN' ? 409 : 500
     if (code === 'SLUG_TAKEN') {
@@ -174,7 +231,9 @@ programmesRouter.post('/setup', enforceAdmin, async (c) => {
         existing_class_id: existing?.id || null,
       }, 409)
     }
-    return c.json({ error: code === 'INVALID_TUTOR' ? 'A selected tutor does not belong to this centre' : error.message || 'Programme setup failed', code }, status)
+    if (code === 'IDEMPOTENCY_KEY_REUSED') return c.json({ error: 'This creation key was already used with different details', code }, 409)
+    if (status === 500) console.error('[programmes] setup failed', { code: error.code })
+    return c.json({ error: code === 'INVALID_TUTOR' ? 'A selected tutor does not belong to this centre' : code === 'DUPLICATE_SUBJECTS' ? 'Subjects must be unique' : 'Programme setup failed', code }, status)
   }
 })
 
@@ -183,8 +242,12 @@ programmesRouter.get('/', enforceAdminOrTutor, async (c) => {
     const profile = c.get('user')
     if (!profile.school_id) return c.json({ data: [] })
     const isPublished = c.req.query('is_published')
-    let query = supabase.from('programmes').select('*, enrolments(count)').eq('school_id', profile.school_id)
-    if (isPublished !== undefined) query = query.eq('is_published', isPublished === 'true')
+    const parsedIsPublished = strictBooleanQuerySchema.safeParse(isPublished)
+    if (isPublished !== undefined && !parsedIsPublished.success) {
+      return c.json({ error: 'is_published must be true or false', code: 'VALIDATION_ERROR' }, 400)
+    }
+    let query = supabase.from('programmes').select('*, enrolments!enrolments_programme_id_fkey(count)').eq('school_id', profile.school_id)
+    if (parsedIsPublished.success) query = query.eq('is_published', parsedIsPublished.data === 'true')
     const [{ data: programmes, error }, { data: subProgrammes, error: subError }, { data: courses, error: courseError }, { data: assignments, error: assignmentError }] = await Promise.all([
       query.order('created_at', { ascending: false }),
       supabase.from('sub_programmes').select('id, programme_id').eq('school_id', profile.school_id),
@@ -225,7 +288,8 @@ programmesRouter.get('/', enforceAdminOrTutor, async (c) => {
       ? enhanced.filter(programme => programme.courses.some(subject => subject.tutor_ids.includes(profile.id)))
       : enhanced })
   } catch (error: any) {
-    return c.json({ error: error.message || 'Internal server error' }, 500)
+    console.error('[programmes] request failed', { code: error?.code, message: error?.message })
+    return c.json({ error: 'Internal server error', code: 'INTERNAL_ERROR' }, 500)
   }
 })
 
@@ -233,9 +297,13 @@ programmesRouter.get('/:id', enforceAdminOrTutor, async (c) => {
   try {
     const profile = c.get('user')
     const id = c.req.param('id')
-    const { data: programme, error } = await supabase.from('programmes').select('*, enrolments(count)')
+    const { data: programme, error } = await supabase.from('programmes').select('*, enrolments!enrolments_programme_id_fkey(count)')
       .eq('id', id).eq('school_id', profile.school_id).single()
-    if (error || !programme) return c.json({ error: 'Programme not found', code: 'NOT_FOUND' }, 404)
+    if (error) {
+      if (error.code === 'PGRST116') return c.json({ error: 'Programme not found', code: 'NOT_FOUND' }, 404)
+      return c.json({ error: 'Could not load this class', code: 'CLASS_READ_FAILED' }, 500)
+    }
+    if (!programme) return c.json({ error: 'Programme not found', code: 'NOT_FOUND' }, 404)
     const subjects = await loadProgrammeSubjects(profile.school_id, id)
     const subjectIds = subjects.map(subject => subject.id)
     let assignments: any[] = []
@@ -261,7 +329,8 @@ programmesRouter.get('/:id', enforceAdminOrTutor, async (c) => {
       enrolled_count: programme.enrolments?.[0]?.count || 0,
     } })
   } catch (error: any) {
-    return c.json({ error: error.message || 'Internal server error' }, 500)
+    console.error('GET /programmes/:id error:', error?.name || 'unknown')
+    return c.json({ error: 'Could not load this class', code: 'CLASS_READ_FAILED' }, 500)
   }
 })
 
@@ -290,16 +359,24 @@ programmesRouter.get('/:id/insights', enforceAdminOrTutor, async (c) => {
     const courseIds = visibleSubjects.map(subject => subject.id)
     if (!courseIds.length) return c.json({ error: 'Class not found', code: 'NOT_FOUND' }, 404)
 
-    const [{ data: programmeEnrolments, error: programmeEnrolmentError }, { data: subjectEnrolments, error: subjectEnrolmentError }, { data: courseMocks, error: courseMockError }, { data: programmeMocks, error: programmeMockError }, { data: sessions, error: sessionError }] = await Promise.all([
-      supabase.from('enrolments').select('student_id').eq('school_id', profile.school_id).eq('programme_id', programmeId),
-      supabase.from('enrolments').select('student_id').eq('school_id', profile.school_id).in('course_id', courseIds),
+    // Learners reach a Subject by a direct, Sub-programme or (Admin view) Class enrolment (DEV-CLS-017).
+    const subProgrammeIds = [...new Set(visibleSubjects.flatMap(subject => subject.sub_programme_id ? [subject.sub_programme_id] : []))]
+    const enrolmentFilters = [`course_id.in.(${courseIds.join(',')})`]
+    if (subProgrammeIds.length) enrolmentFilters.push(`sub_programme_id.in.(${subProgrammeIds.join(',')})`)
+    if (profile.role !== 'tutor') enrolmentFilters.push(`programme_id.eq.${programmeId}`)
+    const [{ data: subjectEnrolments, error: subjectEnrolmentError }, { data: courseMocks, error: courseMockError }, { data: programmeMocks, error: programmeMockError }, { data: sessions, error: sessionError }] = await Promise.all([
+      supabase.from('enrolments').select('student_id').eq('school_id', profile.school_id).or(enrolmentFilters.join(',')),
       supabase.from('mock_exams').select('id, title, course_id').eq('school_id', profile.school_id).in('course_id', courseIds),
-      supabase.from('mock_exams').select('id, title, course_id').eq('school_id', profile.school_id).eq('programme_id', programmeId),
-      supabase.from('live_classes').select('id, course_id').eq('school_id', profile.school_id).in('course_id', courseIds),
+      profile.role === 'tutor'
+        ? Promise.resolve({ data: [], error: null })
+        : supabase.from('mock_exams').select('id, title, course_id').eq('school_id', profile.school_id).eq('programme_id', programmeId),
+      // Only completed Sessions can have been attended, so they alone form the denominator (DEV-CLS-006).
+      supabase.from('live_classes').select('id, course_id').eq('school_id', profile.school_id).in('course_id', courseIds).eq('status', 'completed'),
     ])
-    if (programmeEnrolmentError || subjectEnrolmentError || courseMockError || programmeMockError || sessionError) throw programmeEnrolmentError || subjectEnrolmentError || courseMockError || programmeMockError || sessionError
+    if (subjectEnrolmentError || courseMockError || programmeMockError || sessionError) throw subjectEnrolmentError || courseMockError || programmeMockError || sessionError
 
-    const studentIds = [...new Set([...(programmeEnrolments || []), ...(subjectEnrolments || [])].map(item => item.student_id))]
+    // Revoked or inactive Learners are excluded (DEV-ATD-006).
+    const studentIds = await filterActiveLearnerIds(profile.school_id, (subjectEnrolments || []).map(item => item.student_id))
     const requestedLearnerId = c.req.query('learner_id')
     const scopedStudentIds = requestedLearnerId ? studentIds.filter(id => id === requestedLearnerId) : studentIds
     if (requestedLearnerId && !scopedStudentIds.length) return c.json({ error: 'Learner not found in this class', code: 'NOT_FOUND' }, 404)
@@ -308,21 +385,22 @@ programmesRouter.get('/:id/insights', enforceAdminOrTutor, async (c) => {
     const [profilesResult, attemptsResult, attendanceResult] = await Promise.all([
       scopedStudentIds.length ? supabase.from('user_profiles').select('id, first_name, last_name').eq('school_id', profile.school_id).in('id', scopedStudentIds) : Promise.resolve({ data: [], error: null }),
       mockIds.length && scopedStudentIds.length ? supabase.from('mock_attempts').select('id, student_id, mock_exam_id, status, submitted_at, total_score, total_marks').eq('school_id', profile.school_id).in('mock_exam_id', mockIds).in('student_id', scopedStudentIds).not('student_id', 'is', null) : Promise.resolve({ data: [], error: null }),
-      sessionIds.length && scopedStudentIds.length ? supabase.from('attendance_records').select('student_id, live_class_id, joined_at').eq('school_id', profile.school_id).in('live_class_id', sessionIds).in('student_id', scopedStudentIds) : Promise.resolve({ data: [], error: null }),
+      sessionIds.length && scopedStudentIds.length ? supabase.from('attendance_records').select('student_id, live_class_id, joined_at, student_anonymised_at').eq('school_id', profile.school_id).in('live_class_id', sessionIds).in('student_id', scopedStudentIds) : Promise.resolve({ data: [], error: null }),
     ])
     if (profilesResult.error || attemptsResult.error || attendanceResult.error) throw profilesResult.error || attemptsResult.error || attendanceResult.error
 
     const attemptsByStudent = new Map<string, any[]>()
-    for (const attempt of attemptsResult.data || []) attemptsByStudent.set(attempt.student_id, [...(attemptsByStudent.get(attempt.student_id) || []), attempt])
+    for (const attempt of attemptsResult.data || []) if (attempt.student_id) attemptsByStudent.set(attempt.student_id, [...(attemptsByStudent.get(attempt.student_id) || []), attempt])
     const attendanceByStudent = new Map<string, any[]>()
-    for (const record of attendanceResult.data || []) attendanceByStudent.set(record.student_id, [...(attendanceByStudent.get(record.student_id) || []), record])
+    // Rows of a deleted student never count for a person who is enrolled again.
+    for (const record of (attendanceResult.data || []).filter((row: any) => !row.student_anonymised_at)) attendanceByStudent.set(record.student_id, [...(attendanceByStudent.get(record.student_id) || []), record])
     const learners = (profilesResult.data || []).map((learner: any) => {
       const attempts = (attemptsByStudent.get(learner.id) || []).filter(item => item.status === 'fully_graded' || item.status === 'submitted' || item.status === 'timed_out')
         .sort((a, b) => +new Date(b.submitted_at || 0) - +new Date(a.submitted_at || 0))
       const latest = attempts[0]
       const latestResult = latest?.total_marks ? Math.round((Number(latest.total_score || 0) / Number(latest.total_marks)) * 100) : null
-      const attended = (attendanceByStudent.get(learner.id) || []).length
-      const attendanceRate = sessionIds.length ? Math.round((attended / sessionIds.length) * 100) : null
+      const attended = new Set((attendanceByStudent.get(learner.id) || []).map(record => record.live_class_id)).size
+      const attendanceRate = sessionIds.length ? Math.min(100, Math.round((attended / sessionIds.length) * 100)) : null
       const lastActivity = [latest?.submitted_at, ...(attendanceByStudent.get(learner.id) || []).map(record => record.joined_at)].filter(Boolean).sort().at(-1) || null
       const attention = latestResult !== null && latestResult < 50 ? 'Needs attention'
         : attendanceRate !== null && attendanceRate < 60 ? 'Needs attention'
@@ -416,7 +494,8 @@ programmesRouter.get('/:id/insights', enforceAdminOrTutor, async (c) => {
     } : null
     return c.json({ data: { learners, topics, learner_detail: learnerDetail, class_health: { average_assessment_score: average, attendance: attendanceAverage, needs_attention: learners.filter(item => item.attention === 'Needs attention').length } } })
   } catch (error: any) {
-    return c.json({ error: error.message || 'Could not load class insights' }, 500)
+    console.error('GET /programmes/:id/insights error:', error?.name || 'unknown')
+    return c.json({ error: 'Could not load class insights', code: 'CLASS_INSIGHTS_FAILED' }, 500)
   }
 })
 
@@ -444,7 +523,8 @@ programmesRouter.patch('/:id', enforceAdmin, async (c) => {
     if (!data) return c.json({ error: 'Programme not found', code: 'NOT_FOUND' }, 404)
     return c.json({ data, message: 'Programme updated successfully' })
   } catch (error: any) {
-    return c.json({ error: error.message || 'Internal server error' }, 500)
+    console.error('[programmes] request failed', { code: error?.code, message: error?.message })
+    return c.json({ error: 'Internal server error', code: 'INTERNAL_ERROR' }, 500)
   }
 })
 
@@ -452,7 +532,8 @@ programmesRouter.post('/:id/publish', enforceAdmin, async (c) => {
   try {
     const profile = c.get('user')
     const id = c.req.param('id')
-    const { data: programme } = await supabase.from('programmes').select('id, price').eq('id', id).eq('school_id', profile.school_id).maybeSingle()
+    const { data: programme, error: programmeError } = await supabase.from('programmes').select('id, price').eq('id', id).eq('school_id', profile.school_id).maybeSingle()
+    if (programmeError) return c.json({ error: 'Could not load this class', code: 'CLASS_PUBLISH_LOOKUP_FAILED' }, 500)
     if (!programme) return c.json({ error: 'Programme not found', code: 'NOT_FOUND' }, 404)
     if (Number(programme.price) > 0) {
       const payoutError = await requirePayoutAccount(c, profile.school_id)
@@ -479,7 +560,8 @@ programmesRouter.post('/:id/publish', enforceAdmin, async (c) => {
     if (error) throw error
     return c.json({ message: 'Programme published', data })
   } catch (error: any) {
-    return c.json({ error: error.message || 'Internal server error' }, 500)
+    console.error('POST /programmes/:id/publish error:', error?.name || 'unknown')
+    return c.json({ error: 'Could not publish this class', code: 'CLASS_PUBLISH_FAILED' }, 500)
   }
 })
 
@@ -491,22 +573,24 @@ programmesRouter.post('/:id/unpublish', enforceAdmin, async (c) => {
     if (error) throw error
     return c.json({ message: 'Programme unpublished', data })
   } catch (error: any) {
-    return c.json({ error: error.message || 'Internal server error' }, 500)
+    console.error('[programmes] request failed', { code: error?.code, message: error?.message })
+    return c.json({ error: 'Internal server error', code: 'INTERNAL_ERROR' }, 500)
   }
 })
 
 programmesRouter.delete('/:id', enforceAdmin, async (c) => {
-  try {
-    const profile = c.get('user')
-    const id = c.req.param('id')
-    const { count, error: countError } = await supabase.from('enrolments').select('*', { count: 'exact', head: true })
-      .eq('programme_id', id).eq('school_id', profile.school_id)
-    if (countError && countError.code !== '42P01') throw countError
-    if (count && count > 0) return c.json({ error: 'Cannot delete programme with active enrolments', code: 'ACTIVE_ENROLMENTS_EXIST' }, 409)
-    const { error } = await supabase.from('programmes').delete().eq('id', id).eq('school_id', profile.school_id)
-    if (error) throw error
-    return c.json({ message: 'Programme deleted' })
-  } catch (error: any) {
-    return c.json({ error: error.message || 'Internal server error' }, 500)
+  const profile = c.get('user')
+  const id = c.req.param('id')
+  if (!uuidSchema.safeParse(id).success) return c.json({ error: 'Class not found', code: 'NOT_FOUND' }, 404)
+  // One transaction locks the Class tree and checks enrolments at Class,
+  // Sub-programme and Subject level before deleting (DEV-CLS-009, DEV-CLS-018).
+  const { data, error } = await supabase.rpc('delete_programme_checked', { p_school_id: profile.school_id, p_programme_id: id })
+  if (error) {
+    console.error('[programmes] delete failed:', error.code || 'unknown')
+    return c.json({ error: 'Could not delete this class', code: 'CLASS_DELETE_FAILED' }, 500)
   }
+  if (data === 'not_found') return c.json({ error: 'Class not found', code: 'NOT_FOUND' }, 404)
+  if (data === 'has_enrolments') return c.json({ error: 'Cannot delete programme with active enrolments', code: 'ACTIVE_ENROLMENTS_EXIST' }, 409)
+  if (data !== 'deleted') return c.json({ error: 'Could not delete this class', code: 'CLASS_DELETE_FAILED' }, 500)
+  return c.json({ message: 'Programme deleted' })
 })

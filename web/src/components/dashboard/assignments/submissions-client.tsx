@@ -1,68 +1,95 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Download, Edit, Search, FileText, CheckCircle, AlertTriangle, Clock } from "lucide-react";
+import { ErrorState } from "@/components/dashboard/async-states";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Download, Edit, Search, FileText, CheckCircle, AlertTriangle, Clock } from "lucide-react";
 import { toast } from "sonner";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
 import { authenticatedApiFetch } from "@/lib/authenticated-fetch";
+import { useActiveAccountId } from "@/lib/account-preference";
+import { assignmentQueryKeys } from "@/lib/assignment-query-keys";
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
+  return error instanceof Error && error.message === "Your session has ended. Please sign in again." ? error.message : fallback;
 }
 
-export function SubmissionsClient({ assignmentId, session, embedded = false }: { assignmentId: string; session: any; embedded?: boolean }) {
-  const fetch = authenticatedApiFetch;
-  const [submissions, setSubmissions] = useState<any[]>([]);
-  const [assignment, setAssignment] = useState<any>(null);
-  const [summary, setSummary] = useState({ total_submitted: 0, total_reviewed: 0 });
-  const [isLoading, setIsLoading] = useState(true);
+async function responseErrorMessage(response: Response, fallback: string): Promise<string> {
+  const body = await response.clone().json().catch(() => null) as { error?: unknown } | null;
+  if (typeof body?.error === "string" && body.error) return body.error;
+  if (response.status === 401) return "Your session has ended. Please sign in again.";
+  return fallback;
+}
+
+type SubmissionRow = {
+  id: string;
+  score: number | null;
+  feedback?: string | null;
+  reviewed_at?: string | null;
+  submitted_at: string;
+  download_url: string;
+  file_name?: string | null;
+  is_late?: boolean;
+  student?: { first_name?: string | null; last_name?: string | null } | null;
+};
+
+type SubmissionQueryData = {
+  submissions: SubmissionRow[];
+  summary: { total_submitted: number; total_reviewed: number };
+};
+
+export function SubmissionsClient({ assignmentId, embedded = false }: { assignmentId: string; embedded?: boolean }) {
+  const queryClient = useQueryClient();
+  const activeAccountId = useActiveAccountId();
   const [search, setSearch] = useState("");
-  
   // Grading state
-  const [selectedSubmission, setSelectedSubmission] = useState<any>(null);
+  const [selectedSubmission, setSelectedSubmission] = useState<SubmissionRow | null>(null);
   const [score, setScore] = useState<string>("");
   const [feedback, setFeedback] = useState<string>("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const token = session?.access_token;
+  const submissionsQuery = useQuery<SubmissionQueryData>({
+    queryKey: assignmentQueryKeys.submissions(activeAccountId, assignmentId),
+    queryFn: async () => {
+      const response = await authenticatedApiFetch(`${process.env.NEXT_PUBLIC_API_URL}/assignments/${assignmentId}/submissions`);
+      if (!response.ok) throw new Error(await responseErrorMessage(response, "Failed to load submissions"));
+      const json = await response.json();
+      return {
+        submissions: json.data || [],
+        summary: json.summary || { total_submitted: 0, total_reviewed: 0 },
+      };
+    },
+  });
 
-  const fetchSubmissions = async () => {
-    try {
-      setIsLoading(true);
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/assignments/${assignmentId}/submissions`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Failed to load submissions");
-      }
-      const json = await res.json();
-      setSubmissions(json.data || []);
-      setSummary(json.summary || { total_submitted: 0, total_reviewed: 0 });
-      
-      // Select first submission automatically if none selected
-      if (json.data && json.data.length > 0 && !selectedSubmission) {
-        setSelectedSubmission(json.data[0]);
-        setScore(json.data[0].score !== null ? String(json.data[0].score) : "");
-        setFeedback(json.data[0].feedback || "");
-      }
-    } catch (error: any) {
-      console.error(error);
-      toast.error(errorMessage(error, "Failed to load submissions"));
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const submissions = submissionsQuery.data?.submissions || [];
+  const summary = submissionsQuery.data?.summary || { total_submitted: 0, total_reviewed: 0 };
 
   useEffect(() => {
-    if (token) {
-      fetchSubmissions();
-    }
-  }, [assignmentId, token]);
+    if (selectedSubmission || submissions.length === 0) return;
+    const first = submissions[0];
+    setSelectedSubmission(first);
+    setScore(first.score !== null ? String(first.score) : "");
+    setFeedback(first.feedback || "");
+  }, [selectedSubmission, submissions]);
 
-  const handleSelectSubmission = (sub: any) => {
+  const reviewMutation = useMutation({
+    mutationFn: async ({ submissionId, nextScore, nextFeedback }: { submissionId: string; nextScore: number; nextFeedback: string }) => {
+      const response = await authenticatedApiFetch(`${process.env.NEXT_PUBLIC_API_URL}/submissions/${submissionId}/review`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ score: nextScore, feedback: nextFeedback }),
+      });
+      if (!response.ok) throw new Error(await responseErrorMessage(response, "Failed to submit grade"));
+      return response.json();
+    },
+    onSuccess: async () => {
+      toast.success("Grade and feedback saved");
+      await queryClient.invalidateQueries({ queryKey: assignmentQueryKeys.submissions(activeAccountId, assignmentId) });
+    },
+    onError: (error) => toast.error(errorMessage(error, "Failed to submit grade")),
+  });
+
+  const handleSelectSubmission = (sub: SubmissionRow) => {
     setSelectedSubmission(sub);
     setScore(sub.score !== null ? String(sub.score) : "");
     setFeedback(sub.feedback || "");
@@ -76,31 +103,9 @@ export function SubmissionsClient({ assignmentId, session, embedded = false }: {
     }
 
     try {
-      setIsSubmitting(true);
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/submissions/${selectedSubmission.id}/review`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          score: Number(score),
-          feedback
-        })
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Failed to submit grade");
-      }
-
-      toast.success("Grade and feedback saved");
-      await fetchSubmissions(); // Refresh list to update UI
-    } catch (error: any) {
-      console.error(error);
-      toast.error(errorMessage(error, "Failed to submit grade"));
-    } finally {
-      setIsSubmitting(false);
+      await reviewMutation.mutateAsync({ submissionId: selectedSubmission.id, nextScore: Number(score), nextFeedback: feedback });
+    } catch {
+      // The mutation owns the single failure notification.
     }
   };
 
@@ -122,17 +127,31 @@ export function SubmissionsClient({ assignmentId, session, embedded = false }: {
     return studentName.includes(search.toLowerCase());
   });
 
+  if (submissionsQuery.isPending) {
+    return <div className="rounded-lg border border-dashboard-outline bg-white p-10 text-center text-sm text-dashboard-muted">Loading submissions…</div>;
+  }
+
+  if (submissionsQuery.isError && !submissionsQuery.data) {
+    return <ErrorState message={errorMessage(submissionsQuery.error, "Could not load submissions. Please try again.")} onRetry={() => void submissionsQuery.refetch()} />;
+  }
+
   return (
     <div className="flex flex-col animate-in fade-in duration-500">
       {/* Context Header */}
       {!embedded && <DashboardPageHeader
         className="mb-8 border-b border-dashboard-outline pb-6"
         title="Submission review"
+        breadcrumb={<Link href="/dashboard/assignments" className="inline-flex items-center gap-2 font-semibold text-dashboard-primary hover:underline"><ArrowLeft size={16} /> Back to assignments</Link>}
         description={<span className="flex items-center gap-2">
             <FileText className="w-5 h-5" />
             {summary.total_reviewed} of {summary.total_submitted} submissions reviewed
           </span>}
       />}
+
+      {submissionsQuery.isError && <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+        <span>{errorMessage(submissionsQuery.error, "Refresh failed; showing the last successful submission list.")}</span>
+        <button type="button" onClick={() => void submissionsQuery.refetch()} className="ml-3 font-semibold underline">Retry</button>
+      </div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Student List */}
@@ -147,7 +166,7 @@ export function SubmissionsClient({ assignmentId, session, embedded = false }: {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input 
                 className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-md text-sm focus:border-[#2e2877] focus:outline-none" 
-                placeholder="Search students..." 
+                placeholder="Search learners..." 
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -155,13 +174,11 @@ export function SubmissionsClient({ assignmentId, session, embedded = false }: {
             </div>
 
             <div className="overflow-y-auto flex-1 -mx-6 px-6">
-              {isLoading ? (
-                <div className="text-center py-10 text-gray-400">Loading submissions...</div>
-              ) : filteredSubmissions.length === 0 ? (
+              {filteredSubmissions.length === 0 ? (
                 <div className="py-10 text-center text-gray-500">
                   <FileText className="mx-auto mb-3 h-8 w-8 text-gray-300" />
-                  <p className="font-semibold text-gray-700">{search ? "No matching students" : "No submissions yet"}</p>
-                  <p className="mt-1 text-xs">{search ? "Try another name." : "Student work will appear here after it is submitted."}</p>
+                  <p className="font-semibold text-gray-700">{search ? "No matching learners" : "No submissions yet"}</p>
+                  <p className="mt-1 text-xs">{search ? "Try another name." : "Learner work will appear here after it is submitted."}</p>
                 </div>
               ) : (
                 filteredSubmissions.map((sub) => {
@@ -232,7 +249,7 @@ export function SubmissionsClient({ assignmentId, session, embedded = false }: {
                   <div className="absolute inset-0 bg-opacity-5" style={{ backgroundImage: 'url("data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHBhdGggZD0iTTEgMWgxOHYxOEgxem0xIDF2MTZoMTZWNHoiIGZpbGw9IiNlNGEyZTEiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg==")'}}></div>
                   <FileText className="w-16 h-16 text-gray-400 mb-4" />
                   <p className="text-gray-600 font-medium">Submission Document</p>
-                  <p className="text-gray-400 text-sm mt-1">{selectedSubmission.file_name || "Student submission"}</p>
+                  <p className="text-gray-400 text-sm mt-1">{selectedSubmission.file_name || "Learner submission"}</p>
                   <button 
                     onClick={() => handleDownload(selectedSubmission.download_url, selectedSubmission.file_name || "submission")}
                     className="mt-6 px-4 py-2 bg-white text-[#180d62] border border-[#180d62] rounded font-semibold text-sm shadow-sm hover:bg-gray-50 transition-colors opacity-0 group-hover:opacity-100"
@@ -269,20 +286,20 @@ export function SubmissionsClient({ assignmentId, session, embedded = false }: {
 
                   {/* Written Feedback */}
                   <div className="md:col-span-8 flex flex-col">
-                    <label className="block text-sm font-semibold text-[#180d62] mb-2">Feedback for the student</label>
+                    <label className="block text-sm font-semibold text-[#180d62] mb-2">Feedback for the learner</label>
                     <textarea 
                       className="w-full flex-1 min-h-[120px] p-4 border border-gray-200 rounded-md resize-none text-sm focus:border-[#2e2877] focus:ring-1 focus:ring-[#2e2877] focus:outline-none" 
-                      placeholder="Explain what the student did well and what they should improve."
+                      placeholder="Explain what the learner did well and what they should improve."
                       value={feedback}
                       onChange={(e) => setFeedback(e.target.value)}
                     />
                     <div className="flex justify-end mt-4 gap-3">
                       <button 
                         onClick={handleSubmitGrade}
-                        disabled={isSubmitting}
+                        disabled={reviewMutation.isPending}
                         className="px-6 py-2 bg-[#994704] text-white font-semibold text-sm rounded-md hover:bg-[#994704]/90 transition-colors shadow-sm disabled:opacity-50"
                       >
-                        {isSubmitting ? "Saving..." : "Save grade"}
+                        {reviewMutation.isPending ? "Saving..." : "Save grade"}
                       </button>
                     </div>
                   </div>
@@ -291,7 +308,7 @@ export function SubmissionsClient({ assignmentId, session, embedded = false }: {
             </>
           ) : (
             <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm flex items-center justify-center h-full text-gray-500">
-              Choose a student submission to begin reviewing.
+              Choose a learner submission to begin reviewing.
             </div>
           )}
         </div>

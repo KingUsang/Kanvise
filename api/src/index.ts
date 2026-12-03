@@ -2,6 +2,8 @@ import "dotenv/config";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { mapApiError, notFoundHandler, requestIdMiddleware } from "./lib/api-contract";
+import * as Sentry from "@sentry/node";
 // TypeScript's legacy Node resolution cannot resolve the SDK's runtime-specific
 // export, while Node resolves it correctly at runtime.
 const { sentry } = require("@sentry/hono/node") as {
@@ -11,7 +13,7 @@ import { supabase } from "./lib/supabase";
 import { validateProductionPaymentSecrets } from "./config/payment-secrets";
 import { resolveCorsOrigin } from "./config/cors";
 import { startScheduledJobs } from "./jobs/scheduler";
-import { isTelegramEnabled, validateProductionEnvironment } from "./config/runtime-env";
+import { validateProductionEnvironment } from "./config/runtime-env";
 
 validateProductionPaymentSecrets();
 validateProductionEnvironment();
@@ -20,11 +22,31 @@ const app = new Hono();
 
 // Middleware
 // Sentry starts before route middleware so it captures unhandled 5xx responses.
+app.use("/*", requestIdMiddleware);
 app.use("/*", sentry(app));
+// Handled 5xx responses (including intentional 503s) do not throw, so the
+// error middleware cannot report them by itself. Capture them after routes
+// have produced the response while keeping the response body out of Sentry.
+app.use("/*", async (c, next) => {
+  await next();
+  if (c.res.status === 409 || c.res.status >= 500) {
+    Sentry.captureMessage("API request returned a handled failure", {
+      level: c.res.status >= 500 ? "error" : "warning",
+      tags: {
+        http_status: String(c.res.status),
+        http_method: c.req.method,
+        api_path: c.req.path,
+      },
+    });
+  }
+});
 app.use("/*", cors({
   origin: (origin) => resolveCorsOrigin(origin),
   credentials: true,
+  exposeHeaders: ["X-Request-Id", "X-Kavi-Request-Id"],
 }));
+app.onError(mapApiError);
+app.notFound(notFoundHandler);
 
 import { authRouter } from "./routes/auth";
 import { publicRegistrationRouter } from './routes/public-registration';
@@ -35,11 +57,23 @@ import { publicLiveClassesRouter } from './routes/public-live-classes';
 import { webhooksRouter } from "./routes/webhooks";
 import { slidesRouter } from "./routes/slides";
 import { dashboardRouter } from "./routes/dashboard";
+import { onboardingRouter } from "./routes/onboarding";
 import { programmesRouter } from "./routes/programmes";
 import { classesRouter } from './routes/classes';
 import { subProgrammesRouter } from "./routes/sub-programmes";
 import { coursesRouter } from "./routes/courses";
+import { courseHubRouter } from './routes/course-hub';
+import { coursePlansRouter } from './routes/course-plans';
+import { resourcesRouter } from './routes/resources';
+import { studentCoursesRouter } from './routes/student-courses';
+import { lessonHubRouter } from './routes/lesson-hub';
+import { lessonClassroomRouter, publicLessonLinksRouter } from './routes/lesson-classroom';
+import { recordingsRouter } from './routes/recordings';
+import { studentLessonsRouter } from './routes/student-lessons';
 import { usersRouter } from "./routes/users";
+import { studentRosterRouter } from './routes/student-roster';
+import { teamRosterRouter } from './routes/team-roster';
+import { settingsRouter } from './routes/settings';
 import { mocksRouter } from "./routes/mocks";
 import { enrolmentsRouter } from "./routes/enrolments";
 import { paymentsRouter } from "./routes/payments";
@@ -57,13 +91,21 @@ import { promosRouter } from "./routes/promos";
 import { questionBanksRouter } from "./routes/question-banks";
 import { studentMocksRouter } from "./routes/student-mocks";
 import { studentSettingsRouter } from "./routes/student-settings";
-import { mockAccessRouter, mockOfferAdminRouter } from "./routes/mock-access";
+import { retiredQuizRouter } from "./routes/retired-quiz";
 import { studentMembershipsRouter } from "./routes/student-memberships";
-import { guestMocksRouter } from './routes/guest-mocks';
-import { telegramRouter, telegramWebhookRouter } from './routes/telegram';
 import { pushRouter } from './routes/push';
-import { demoAnalysisRouter } from './routes/demo-analysis';
 import { feedbackResolutionRouter, feedbackRouter } from './routes/feedback';
+import { waitlistRouter } from './routes/waitlist';
+import { clientAddress } from './lib/ip-rate-limit';
+import { suggestionsRouter } from './routes/suggestions';
+import { homeworkRouter, courseHomeworkRouter } from './routes/homework';
+import { quizzesRouter, courseQuizzesRouter } from './routes/quizzes';
+import { jobOpsRouter } from './routes/job-ops';
+import { searchRouter } from './routes/search';
+import { heldMessagesRouter } from './routes/held-messages';
+import { unsubscribeRouter } from './routes/unsubscribe';
+import { kaviRouter } from './routes/kavi';
+import { startingChecksRouter, publicStartingChecksRouter } from './routes/starting-checks';
 
 app.route('/auth', publicRegistrationRouter);
 app.route("/auth", authRouter);
@@ -74,17 +116,34 @@ app.route('/public/live-classes', publicLiveClassesRouter);
 app.route("/live-classes", slidesRouter);
 app.route("/webhooks", webhooksRouter);
 app.route("/dashboard", dashboardRouter);
+app.route("/onboarding", onboardingRouter);
 app.route("/programmes", programmesRouter);
 app.route('/classes', classesRouter);
 app.route("/sub-programmes", subProgrammesRouter);
 app.route("/courses", coursesRouter);
+app.route('/course-hub', courseHubRouter);
+app.route('/course-hub', coursePlansRouter);
+app.route('/lesson-hub', lessonHubRouter);
+app.route('/lesson-classroom', lessonClassroomRouter);
+app.route('/public/lesson-links', publicLessonLinksRouter);
+app.route('/recordings', recordingsRouter);
+app.route('/resources', resourcesRouter);
 app.route("/courses", courseAssignmentsRouter);
 app.route("/assignments", assignmentsRouter);
 app.route('/direct-assignments', directAssignmentsRouter);
 app.route('/public/direct-assignments', publicDirectAssignmentsRouter);
 app.route("/users", usersRouter);
+app.route('/student-roster', studentRosterRouter);
+app.route('/team-roster', teamRosterRouter);
+app.route('/settings', settingsRouter);
+// Retired public Quiz URLs answer 410 before any auth middleware can challenge them.
+app.route("/", retiredQuizRouter);
+// mocksRouter has router-wide strict account context on /mocks/*. The student
+// preflight and attempt routes carry their own standalone-aware context, so
+// they must be registered first or the strict middleware rejects header-less
+// students before they are reached.
+app.route("/", studentMocksRouter);
 app.route("/mocks", mocksRouter);
-app.route("/mocks", mockOfferAdminRouter);
 app.route("/question-banks", questionBanksRouter);
 app.route("/enrolments", enrolmentsRouter);
 app.route("/payments", paymentsRouter);
@@ -97,20 +156,28 @@ app.route("/submissions", submissionsRouter);
 app.route("/mock-answers", mockAnswersRouter);
 app.route("/health", healthRouter);
 app.route('/feedback', feedbackRouter);
+app.route('/search', searchRouter);
+app.route('/held-messages', heldMessagesRouter);
+app.route('/unsubscribe', unsubscribeRouter);
 app.route('/support/feedback', feedbackResolutionRouter);
 app.route("/users/me/push", pushRouter);
-app.route("/demo/analyze", demoAnalysisRouter);
-if (isTelegramEnabled()) {
-  app.route('/telegram', telegramRouter);
-  app.route('/telegram', telegramWebhookRouter);
-}
+app.route('/', waitlistRouter);
+app.route('/', suggestionsRouter);
+app.route('/homework', homeworkRouter);
+app.route('/courses', courseHomeworkRouter);
+app.route('/quizzes', quizzesRouter);
+app.route('/courses', courseQuizzesRouter);
 // Promo routes are intentionally confined to this prefix. Mounting this router at
 // `/` caused its router-wide admin middleware to run for unrelated routes such as
 // `/students/me/settings`.
 app.route("/schools/me/promos", promosRouter);
-app.route("/", mockAccessRouter);
+app.route("/students/me/courses", studentCoursesRouter);
+app.route("/students/me/lessons", studentLessonsRouter);
 app.route("/students/me", studentMembershipsRouter);
-app.route('/', guestMocksRouter);
+app.route("/admin/jobs", jobOpsRouter);
+app.route("/kavi", kaviRouter);
+app.route('/starting-checks', startingChecksRouter);
+app.route('/public/starting-checks', publicStartingChecksRouter);
 
 const landingEventNames = new Set([
   'landing_view',
@@ -126,14 +193,6 @@ const landingEventNames = new Set([
 ]);
 
 const landingEventRateLimits = new Map<string, { count: number; resetAt: number }>();
-
-function clientAddress(c: { req: { header(name: string): string | undefined } }) {
-  const forwarded = c.req.header('x-forwarded-for')?.split(',').map((value) => value.trim()).filter(Boolean);
-  return c.req.header('cf-connecting-ip')
-    || c.req.header('x-real-ip')
-    || forwarded?.at(-1)
-    || 'unknown';
-}
 
 function pruneExpiredRateLimits(now: number) {
   if (landingEventRateLimits.size < 2_000) return;
@@ -221,140 +280,10 @@ app.get("/waitlist/count", async (c) => {
   }
 });
 
-app.post("/waitlist", async (c) => {
-  try {
-    const body = await c.req.json();
-    const { contact_name, contact_email, centre_name, contact_phone, estimated_student_count, wants_beta_testing } = body;
-
-    const normalizedName = typeof contact_name === 'string' ? contact_name.trim() : '';
-    const normalizedEmail = typeof contact_email === 'string' ? contact_email.trim().toLowerCase() : '';
-    const normalizedCentre = typeof centre_name === 'string' ? centre_name.trim() : '';
-    const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail);
-    const parsedStudentCount = estimated_student_count === undefined || estimated_student_count === null || estimated_student_count === ''
-      ? null
-      : Number.parseInt(String(estimated_student_count), 10);
-
-    if (!normalizedEmail || !normalizedName || !normalizedCentre) {
-      return c.json({ error: "Missing required fields" }, 400);
-    }
-    if (!emailLooksValid || normalizedEmail.length > 320 || normalizedName.length > 120 || normalizedCentre.length > 160) {
-      return c.json({ error: "Invalid waitlist details" }, 400);
-    }
-    if (parsedStudentCount !== null && (!Number.isFinite(parsedStudentCount) || parsedStudentCount < 0 || parsedStudentCount > 1_000_000)) {
-      return c.json({ error: "Invalid estimated student count" }, 400);
-    }
-
-    // Check for duplicate email
-    const { data: existingUser, error: checkError } = await supabase
-      .from("waitlist_signups")
-      .select("id, created_at")
-      .ilike("contact_email", normalizedEmail)
-      .maybeSingle();
-
-    if (existingUser) {
-      const { count } = await supabase
-        .from('waitlist_signups')
-        .select('*', { count: 'exact', head: true })
-        .lte('created_at', existingUser.created_at);
-      return c.json({
-        message: "You're already on the list!",
-        position: count || 1,
-        already_joined: true,
-      }, 409);
-    }
-
-    if (checkError) {
-      console.error("Error checking duplicate:", checkError);
-      return c.json({ error: "Failed to verify email." }, 500);
-    }
-
-    // Insert new signup
-    const { data: signup, error: insertError } = await supabase.from("waitlist_signups").insert([
-      {
-        contact_name: normalizedName,
-        contact_email: normalizedEmail,
-        centre_name: normalizedCentre,
-        contact_phone: typeof contact_phone === 'string' ? contact_phone.trim().slice(0, 40) || null : null,
-        estimated_student_count: parsedStudentCount,
-        wants_beta_testing: wants_beta_testing ? true : false,
-        status: "pending",
-      },
-    ]).select('id, created_at').single();
-
-    if (insertError) {
-      if (insertError.code === '23505') {
-        const { data: duplicate } = await supabase
-          .from('waitlist_signups')
-          .select('id, created_at')
-          .ilike('contact_email', normalizedEmail)
-          .maybeSingle();
-        if (duplicate) {
-          const { count } = await supabase
-            .from('waitlist_signups')
-            .select('*', { count: 'exact', head: true })
-            .lte('created_at', duplicate.created_at);
-          return c.json({ message: "You're already on the list!", position: count || 1, already_joined: true }, 409);
-        }
-      }
-      console.error("Error inserting waitlist signup:", insertError);
-      return c.json({ error: "Failed to join waitlist. Please try again." }, 500);
-    }
-
-    const { count, error: countError } = await supabase
-      .from('waitlist_signups')
-      .select('*', { count: 'exact', head: true })
-      .lte('created_at', signup.created_at);
-    if (countError) console.error('Error calculating waitlist position:', countError);
-
-    return c.json({
-      message: "Successfully joined the waitlist!",
-      position: count || 1,
-      already_joined: false,
-    }, 201);
-  } catch (error) {
-    console.error("Waitlist endpoint error:", error);
-    return c.json({ error: "Internal server error" }, 500);
-  }
-});
-
-app.post("/suggestions", async (c) => {
-  try {
-    const body = await c.req.json();
-    const suggestion = typeof body.suggestion === "string" ? body.suggestion.trim() : "";
-    const email = typeof body.email === "string" ? body.email.trim() : null;
-
-    if (!suggestion) {
-      return c.json({ error: "Suggestion text is required" }, 400);
-    }
-
-    if (suggestion.length > 2000) {
-      return c.json({ error: "Suggestion is too long (max 2000 characters)" }, 400);
-    }
-
-    const { error: insertError } = await supabase.from("feature_suggestions").insert([
-      {
-        suggestion,
-        email: email || null,
-        status: "pending",
-      },
-    ]);
-
-    if (insertError) {
-      console.error("Error inserting suggestion:", insertError);
-      return c.json({ error: "Failed to submit suggestion. Please try again." }, 500);
-    }
-
-    return c.json({ message: "Thank you! We've added this to our roadmap." }, 201);
-  } catch (error) {
-    console.error("Suggestion endpoint error:", error);
-    return c.json({ error: "Internal server error" }, 500);
-  }
-});
-
-// These student routers contain several top-level paths (/students, /mocks and
-// /attempts). Register them last so their router-wide student middleware cannot
-// intercept unrelated endpoints such as /payments/summary or /waitlist.
-app.route("/", studentMocksRouter);
+// studentSettingsRouter mounts at "/" with router-wide student middleware, so it
+// stays after the other routers and cannot intercept unrelated endpoints such as
+// /payments/summary or /waitlist. studentMocksRouter is the exception: it mounts
+// before /mocks (see above) and uses only per-route middleware.
 app.route("/", studentSettingsRouter);
 
 const port = Number(process.env.PORT!);

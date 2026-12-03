@@ -9,6 +9,7 @@ import { startNavigationProgress } from "@/components/navigation/NavigationProgr
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
 import { dashboardQueryKeys } from "@/lib/dashboard-session";
 import { authenticatedApiFetch } from "@/lib/authenticated-fetch";
+import { Dialog } from "@/components/ui/dialog";
 
 interface MockExam {
   id: string;
@@ -20,8 +21,6 @@ interface MockExam {
   publish_at: string | null;
   updated_at: string;
   created_at: string;
-  direct_link_enabled?: boolean;
-  direct_link_slug?: string | null;
   audience_scope?:
     "course" | "programme" | "school" | "combination" | "direct_link";
   metrics: {
@@ -104,7 +103,7 @@ export function MocksManagementClient({
       );
       const body = await response.json().catch(() => null);
       if (!response.ok)
-        throw new Error(body?.error || "Failed to archive mock");
+        throw new Error(body?.error || "Failed to archive quiz");
       toast.success("Submission closed", {
         description: "Its attempts and results are still available.",
       });
@@ -114,7 +113,7 @@ export function MocksManagementClient({
         queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.summary }),
       ]);
     } catch (error) {
-      toast.error("Could not archive the mock", {
+      toast.error("Could not archive the quiz", {
         description:
           error instanceof Error ? error.message : "Please try again.",
       });
@@ -123,26 +122,15 @@ export function MocksManagementClient({
     }
   };
 
-  const copyStudentLink = async (slug: string) => {
-    try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/mock/${slug}`,
-      );
-      toast.success("Student link copied");
-    } catch {
-      toast.error("Could not copy the student link");
-    }
-  };
-
   const uniqueCourses = Array.from(
     new Set(mocks.map((m) => m.course?.name).filter(Boolean)),
   ) as string[];
   const audienceLabel = (mock: MockExam) => {
     if (mock.course?.name) return mock.course.name;
-    if (mock.audience_scope === "direct_link") return "Standalone mock";
+    if (mock.audience_scope === "direct_link") return "Retired standalone quiz";
     if (mock.audience_scope === "combination") return "Subject combination";
     if (mock.audience_scope === "programme") return "Class assessment";
-    if (mock.audience_scope === "school") return "Centre-wide";
+    if (mock.audience_scope === "school") return "All classes";
     return "Unassigned draft";
   };
 
@@ -156,18 +144,18 @@ export function MocksManagementClient({
   return (
     <div className="w-full animate-in fade-in duration-500">
       {mockToArchive && (
-        <div
+        <Dialog
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="archive-mock-title"
+          panelClassName="w-full max-w-md rounded-xl border border-[#e4e2e1] bg-white p-6 shadow-xl outline-none"
+          labelledBy="archive-mock-title"
+          onClose={isArchiving ? undefined : () => setMockToArchive(null)}
         >
-          <div className="w-full max-w-md rounded-xl border border-[#e4e2e1] bg-white p-6 shadow-xl">
+          <div>
             <h2
               id="archive-mock-title"
               className="text-lg font-semibold text-[#1b1c1c]"
             >
-              Close submission for this mock?
+              Close submission for this quiz?
             </h2>
             <p className="mt-2 text-sm text-[#474551]">
               {mockToArchive.title} will leave the active list, but its attempts
@@ -192,22 +180,13 @@ export function MocksManagementClient({
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
       {/* Header Section */}
       <DashboardPageHeader
         className="mb-8 border-b border-dashboard-outline pb-6"
         title="Assessments"
-        description="Create, share and review standalone mocks. Create class assessments from Classes."
-        actions={
-          <Link
-            href="/dashboard/mocks/builder"
-            className="flex items-center gap-2 rounded-dashboard-control bg-dashboard-accent px-6 py-3 text-sm font-semibold text-white shadow-dashboard-card transition-colors hover:bg-dashboard-accent/90"
-          >
-            <span className="material-symbols-outlined text-[20px]">add</span>
-            Create assessment
-          </Link>
-        }
+        description="Review your Quizzes. Create a Quiz from inside a Class."
       />
 
       {/* Filters & Controls */}
@@ -215,7 +194,7 @@ export function MocksManagementClient({
         {/* Status Tabs */}
         <div className="flex bg-[#f5f3f2] p-1 rounded-md border border-[#c8c5d2] overflow-x-auto w-full lg:w-auto">
           {[
-            { id: "all", label: "All Mocks" },
+            { id: "all", label: "All Quizzes" },
             { id: "draft", label: "Drafts" },
             { id: "published", label: "Published" },
             { id: "archived", label: "Closed" },
@@ -245,7 +224,7 @@ export function MocksManagementClient({
               onChange={(e) => setFilterCourse(e.target.value)}
               className="appearance-none bg-white border border-[#c8c5d2] text-[#1b1c1c] text-[14px] py-2 pl-4 pr-10 focus:border-[#2e2877] focus:ring-1 focus:ring-[#2e2877] rounded-md shadow-sm min-w-[220px]"
             >
-              <option value="all">All subjects and standalone mocks</option>
+              <option value="all">All subjects and standalone quizzes</option>
               {uniqueCourses.map((courseName) => (
                 <option key={courseName} value={courseName}>
                   {courseName}
@@ -275,7 +254,7 @@ export function MocksManagementClient({
             </div>
           ) : mocksQuery.isLoading ? (
             <div className="p-8 text-center text-sm text-[#474551]">
-              Loading mocks…
+              Loading quizzes…
             </div>
           ) : filteredMocks.length === 0 ? (
             filterStatus === "all" ? (
@@ -286,17 +265,17 @@ export function MocksManagementClient({
                   </span>
                 </div>
                 <h2 className="text-lg font-semibold text-[#1b1c1c]">
-                  No mocks yet
+                  No quizzes yet
                 </h2>
                 <p className="mt-2 max-w-[280px] text-sm leading-6 text-[#474551]">
-                  Create your first mock exam to start assessing your
-                  students&apos; progress.
+                  Open a Class and add a Quiz to start assessing your
+                  learners&apos; progress.
                 </p>
                 <Link
-                  href="/dashboard/mocks/builder"
+                  href="/dashboard/classes"
                   className="mt-5 rounded-lg bg-[#994704] px-4 py-2.5 text-sm font-semibold text-white"
                 >
-                  Create first mock
+                  Go to my Classes
                 </Link>
               </div>
             ) : (
@@ -342,18 +321,6 @@ export function MocksManagementClient({
                       )}
                   </div>
                   <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold">
-                    {mock.status === "published" &&
-                      mock.direct_link_enabled &&
-                      mock.direct_link_slug && (
-                        <button
-                          onClick={() =>
-                            void copyStudentLink(mock.direct_link_slug!)
-                          }
-                          className="text-[#2e2877]"
-                        >
-                          Copy link
-                        </button>
-                      )}
                     {mock.status === "draft" ? (
                       <button
                         onClick={() => {
@@ -362,7 +329,7 @@ export function MocksManagementClient({
                         }}
                         className="text-[#994704]"
                       >
-                        Edit mock
+                        Edit quiz
                       </button>
                     ) : (
                       <button
@@ -394,7 +361,7 @@ export function MocksManagementClient({
             <thead>
               <tr className="bg-[#f5f3ed] border-b border-[#c2b59b]">
                 <th className="py-4 px-6 text-[12px] font-semibold text-[#474551] uppercase tracking-widest">
-                  Mock Details
+                  Quiz Details
                 </th>
                 <th className="py-4 px-6 text-[12px] font-semibold text-[#474551] uppercase tracking-widest">
                   Status
@@ -416,7 +383,7 @@ export function MocksManagementClient({
                         error
                       </span>
                       <p className="font-semibold">
-                        We could not load your mocks
+                        We could not load your quizzes
                       </p>
                       <p className="text-[14px] mt-1">{apiError}</p>
                       <button
@@ -448,15 +415,15 @@ export function MocksManagementClient({
                           </span>
                         </div>
                         <h4 className="text-[20px] font-semibold text-[#1b1c1c] mb-2">
-                          No mocks yet
+                          No quizzes yet
                         </h4>
                         <p className="text-[14px] text-[#474551] max-w-[280px] mb-8">
-                          Create your first mock exam to start assessing your
-                          students' progress.
+                          Open a Class and add a Quiz to start assessing your
+                          learners' progress.
                         </p>
-                        <Link href="/dashboard/mocks/builder">
+                        <Link href="/dashboard/classes">
                           <button className="bg-[#994704] text-white text-[14px] font-semibold px-6 py-3 rounded-lg hover:bg-[#7a3903] transition-colors">
-                            Create First Mock
+                            Go to my Classes
                           </button>
                         </Link>
                       </div>
@@ -570,17 +537,6 @@ export function MocksManagementClient({
                       <td className="py-5 px-6 text-right align-top pt-6">
                         {mock.status === "published" && (
                           <div className="flex items-center justify-end gap-3">
-                            {mock.direct_link_enabled &&
-                              mock.direct_link_slug && (
-                                <button
-                                  onClick={() =>
-                                    void copyStudentLink(mock.direct_link_slug!)
-                                  }
-                                  className="text-[#2e2877] text-[12px] font-semibold hover:underline"
-                                >
-                                  Copy student link
-                                </button>
-                              )}
                             <button
                               onClick={() => setMockToArchive(mock)}
                               className="text-[#787582] text-[12px] font-semibold hover:text-[#994704]"
@@ -610,7 +566,7 @@ export function MocksManagementClient({
                             }}
                             className="text-[#994704] text-[12px] font-semibold hover:underline"
                           >
-                            Edit Mock
+                            Edit Quiz
                           </button>
                         )}
                         {mock.status === "archived" && (

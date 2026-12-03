@@ -1,28 +1,49 @@
 import cron, { type ScheduledTask } from 'node-cron'
-import { isTelegramEnabled } from '../config/runtime-env'
-import { createGuardedJob, runAssignmentDeadlineJob, runLiveClassReminderJob, runMockPublicationJob, runTelegramAttendanceCloseJob, runTimetableMaterializationJob } from './runners'
+import { runAssignmentDeadlineJob, runMockPublicationJob, runSummaryToWriteJob, runTimetableMaterializationJob, runTutorLessonStartReminderJob } from './runners'
+import { runLessonAlertsJob } from './lesson-alerts'
+import { runLessonAutoEnd, runRecordingRetention } from './lesson-auto-end'
 import { runLiveClassRecordingJob } from './live-class-recording'
+import { runKaviDailyUsageRollup, runKaviExpiredDraftSweep } from '../kavi/jobs/maintenance'
+import { runKaviRecordingDurableJobs } from '../kavi/jobs/recording-summary'
 import { reconcileRecorderFleet } from '../recording/recorder-fleet'
 import { reconcileInactivePlugNmeetClasses } from '../plugnmeet/room-lifecycle'
-import { deallocateIdlePlugNmeet, warmPlugNmeetForUpcomingClasses } from '../plugnmeet/classroom-lifecycle'
+import { runGeneralDurableJobs } from './general-jobs'
+import { runUploadOrphanSweep } from './storage-cleanup'
 import { runOnboardingDripJob } from './onboarding-drip'
+import { createLeasedJob, databaseSchedulerLease } from './scheduler-lease'
+import { workerId } from './durable-jobs'
+import { purgeUnsubscribeTokens } from '../notifications/unsubscribe'
+import { runPresentationRecoveryJob } from '../slides/presentation-processor'
 
-export function startScheduledJobs(env: NodeJS.ProcessEnv = process.env) {
+// Each scheduled job runs only while this process holds its database lease, so
+// a second API process skips the tick instead of duplicating the work (DEV-ARC-007).
+const createGuardedJob = (name: string, job: () => Promise<unknown>) =>
+  createLeasedJob(name, job, { lease: databaseSchedulerLease, holder: workerId })
+
+export function startScheduledJobs() {
   const jobs = [
     { expression: '0 * * * *', guarded: createGuardedJob('onboarding_drip', () => runOnboardingDripJob()) },
     { expression: '* * * * *', guarded: createGuardedJob('mock_publication', () => runMockPublicationJob()) },
-    { expression: '*/5 * * * *', guarded: createGuardedJob('live_class_reminder', () => runLiveClassReminderJob()) },
+    // Student reminder at the CFG-L time and the tutor's "not started" alert (07 CR-11). Replaces the older 15 minute
+    // live_class_reminder tick, which would otherwise send a second reminder for the same lesson.
+    { expression: '* * * * *', guarded: createGuardedJob('lesson_alerts', () => runLessonAlertsJob()) },
+    { expression: '* * * * *', guarded: createGuardedJob('tutor_lesson_start_reminder', () => runTutorLessonStartReminderJob()) },
+    { expression: '* * * * *', guarded: createGuardedJob('lesson_auto_end', () => runLessonAutoEnd()) },
+    { expression: '41 * * * *', guarded: createGuardedJob('recording_retention', () => runRecordingRetention()) },
+    { expression: '* * * * *', guarded: createGuardedJob('durable_jobs', () => runGeneralDurableJobs()) },
+    { expression: '23 3 * * *', guarded: createGuardedJob('unsubscribe_token_purge', () => purgeUnsubscribeTokens()) },
+    { expression: '*/15 * * * *', guarded: createGuardedJob('upload_orphan_sweep', () => runUploadOrphanSweep()) },
     { expression: '*/30 * * * *', guarded: createGuardedJob('assignment_deadline', () => runAssignmentDeadlineJob()) },
+    { expression: '*/15 * * * *', guarded: createGuardedJob('summary_to_write', () => runSummaryToWriteJob()) },
     { expression: '17 */6 * * *', guarded: createGuardedJob('timetable_materialization', () => runTimetableMaterializationJob()) },
-    { expression: '* * * * *', guarded: createGuardedJob('plugnmeet_classroom_warmup', () => warmPlugNmeetForUpcomingClasses()) },
-    { expression: '*/5 * * * *', guarded: createGuardedJob('plugnmeet_classroom_idle_shutdown', () => deallocateIdlePlugNmeet()) },
     { expression: '*/5 * * * *', guarded: createGuardedJob('plugnmeet_room_lifecycle', () => reconcileInactivePlugNmeetClasses()) },
     { expression: '* * * * *', guarded: createGuardedJob('live_class_recording', () => runLiveClassRecordingJob()) },
+    { expression: '* * * * *', guarded: createGuardedJob('kavi_recording_jobs', () => runKaviRecordingDurableJobs()) },
+    { expression: '15 * * * *', guarded: createGuardedJob('kavi_usage_rollup', () => runKaviDailyUsageRollup()) },
+    { expression: '35 3 * * *', guarded: createGuardedJob('kavi_draft_expiry_sweep', () => runKaviExpiredDraftSweep()) },
+    { expression: '* * * * *', guarded: createGuardedJob('presentation_processing', () => runPresentationRecoveryJob()) },
     { expression: '* * * * *', guarded: createGuardedJob('recorder_fleet', () => reconcileRecorderFleet()) },
   ]
-  if (isTelegramEnabled(env)) {
-    jobs.push({ expression: '* * * * *', guarded: createGuardedJob('telegram_attendance_close', () => runTelegramAttendanceCloseJob()) })
-  }
   const tasks: ScheduledTask[] = jobs.map(({ expression, guarded }) => cron.schedule(expression, () => {
     void guarded.run().catch((error) => console.error('job.execution_failed', { expression, error }))
   }))

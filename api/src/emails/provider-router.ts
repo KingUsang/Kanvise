@@ -85,6 +85,7 @@ export function createResendSender(
         html: payload.html,
         text: payload.text,
         ...(payload.replyTo ? { reply_to: payload.replyTo } : {}),
+        ...(payload.headers && Object.keys(payload.headers).length ? { headers: payload.headers } : {}),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     })
@@ -123,8 +124,11 @@ export function createBrevoSender(
         htmlContent: payload.html,
         textContent: payload.text,
         ...(payload.replyTo ? { replyTo: parseMailbox(payload.replyTo) } : {}),
-        ...(options.idempotencyKey ? {
-          headers: { idempotencyKey: stableUuid(options.idempotencyKey) },
+        ...(options.idempotencyKey || payload.headers ? {
+          headers: {
+            ...(payload.headers || {}),
+            ...(options.idempotencyKey ? { idempotencyKey: stableUuid(options.idempotencyKey) } : {}),
+          },
         } : {}),
       }),
       signal: AbortSignal.timeout(timeoutMs),
@@ -166,6 +170,7 @@ export function createMailjetSender(
           TextPart: payload.text,
           ...(payload.replyTo ? { ReplyTo: capitalizeMailbox(parseMailbox(payload.replyTo)) } : {}),
           ...(options.idempotencyKey ? { CustomID: stableUuid(options.idempotencyKey) } : {}),
+          ...(payload.headers && Object.keys(payload.headers).length ? { Headers: payload.headers } : {}),
         }],
       }),
       signal: AbortSignal.timeout(timeoutMs),
@@ -260,11 +265,12 @@ export async function sendUsingProviderChain(input: {
           continue
         }
       } catch (error) {
-        console.error('email.provider_capacity_check_failed', {
-          provider,
-          event: input.event,
-          error: asProviderError(error).message.slice(0, 300),
-        })
+        // Fail closed: without the shared counter the daily limits cannot be
+        // enforced, so this provider is skipped rather than risking an overrun.
+        const message = asProviderError(error).message.slice(0, 300)
+        failures.push(`${provider}: capacity_check_failed`)
+        console.error('email.provider_capacity_check_failed', { provider, event: input.event, error: message })
+        continue
       }
     }
 

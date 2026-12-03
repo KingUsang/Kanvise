@@ -1,14 +1,19 @@
 import { Hono } from 'hono'
+import { z } from 'zod'
 import { supabase } from '../lib/supabase'
+import { filterActiveLearnerIds } from '../lib/student-course-access'
 import {
   jwtVerificationMiddleware,
   profileResolutionMiddleware,
-  tenantMiddleware,
+  accountContextMiddleware,
   requireRole,
 } from '../middleware/auth'
+import { accountUserProjection } from '../middleware/account-projection'
 import type { AppVariables } from '../types'
 import {
+  DELETED_STUDENT_NAME,
   attendancePairKey,
+  isAnonymisedAttendance,
   summariseStudentEvents,
   uniqueAttendancePairCount,
 } from '../domain/attendance'
@@ -17,8 +22,72 @@ export const attendanceRouter = new Hono<{ Variables: AppVariables }>()
 
 attendanceRouter.use('*', jwtVerificationMiddleware)
 attendanceRouter.use('*', profileResolutionMiddleware)
-attendanceRouter.use('*', tenantMiddleware)
+attendanceRouter.use('*', accountContextMiddleware, accountUserProjection)
 attendanceRouter.use('*', requireRole('admin', 'tutor'))
+
+// Strict runtime contract for both report endpoints (DEV-ATD-004).
+const dateFilterSchema = z.string().max(40)
+  .regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})?)?$/)
+  .refine((value) => Number.isFinite(Date.parse(value)))
+const attendanceQuerySchema = z.object({
+  programme_id: z.string().uuid().optional(),
+  class_id: z.string().uuid().optional(),
+  start_date: dateFilterSchema.optional(),
+  end_date: dateFilterSchema.optional(),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+}).refine((q) => !q.start_date || !q.end_date || Date.parse(q.start_date) <= Date.parse(q.end_date))
+const INVALID_QUERY = { error: 'Invalid attendance filters', code: 'VALIDATION_ERROR' } as const
+const ATTENDANCE_UNAVAILABLE = { error: 'Attendance data is temporarily unavailable', code: 'ATTENDANCE_UNAVAILABLE' } as const
+
+function parseAttendanceQuery(c: { req: { query: () => Record<string, string> } }) {
+  const raw: Record<string, string> = {}
+  for (const [key, value] of Object.entries(c.req.query())) if (value !== '') raw[key] = value
+  return attendanceQuerySchema.safeParse(raw)
+}
+
+// A Programme filter covers Subjects attached directly and through its
+// Sub-programmes (DEV-ATD-009). Returns null when a lookup fails.
+// The IDs go into a query-string IN filter, so the list is capped well below
+// proxy URL limits; a larger Programme is rejected rather than truncated.
+const MAX_PROGRAMME_FILTER_COURSES = 150
+
+async function courseIdsForProgramme(schoolId: string, programmeId: string): Promise<string[] | null> {
+  const { data: subs, error: subsError } = await supabase
+    .from('sub_programmes').select('id').eq('school_id', schoolId).eq('programme_id', programmeId).limit(1000)
+  if (subsError) return null
+  const subIds = (subs || []).map((row) => row.id)
+  let query = supabase.from('courses').select('id').eq('school_id', schoolId)
+  query = subIds.length > 0
+    ? query.or(`programme_id.eq.${programmeId},sub_programme_id.in.(${subIds.join(',')})`)
+    : query.eq('programme_id', programmeId)
+  const { data, error } = await query.limit(MAX_PROGRAMME_FILTER_COURSES + 1)
+  if (error) return null
+  if ((data || []).length > MAX_PROGRAMME_FILTER_COURSES) return null
+  return (data || []).map((row) => row.id)
+}
+
+// Subject hierarchy with each Subject's effective Programme, so enrolments at
+// Programme level also reach Subjects nested under a Sub-programme (DEV-ATD-010).
+async function loadCourseHierarchy(courseIds: string[]) {
+  const { data: courses, error } = await supabase
+    .from('courses').select('id, sub_programme_id, programme_id').in('id', courseIds)
+  if (error) return null
+  const subIds = [...new Set((courses || []).map((row) => row.sub_programme_id).filter(Boolean))] as string[]
+  const parentBySub = new Map<string, string | null>()
+  if (subIds.length > 0) {
+    const { data: subs, error: subsError } = await supabase
+      .from('sub_programmes').select('id, programme_id').in('id', subIds)
+    if (subsError) return null
+    for (const sub of subs || []) parentBySub.set(sub.id, sub.programme_id)
+  }
+  return (courses || []).map((row) => ({
+    id: row.id,
+    sub_programme_id: row.sub_programme_id,
+    programme_id: row.programme_id,
+    effective_programme_id: row.programme_id || (row.sub_programme_id ? parentBySub.get(row.sub_programme_id) ?? null : null),
+  }))
+}
 
 const configuredRiskThreshold = Number(process.env.ATTENDANCE_RISK_THRESHOLD_PERCENT || 70)
 const riskThreshold = Number.isFinite(configuredRiskThreshold)
@@ -31,10 +100,9 @@ attendanceRouter.get('/metrics', async (c) => {
   const schoolId = user.school_id
   const role = user.role
   
-  const programmeId = c.req.query('programme_id')
-  const classId = c.req.query('class_id')
-  const startDate = c.req.query('start_date')
-  const endDate = c.req.query('end_date')
+  const parsedQuery = parseAttendanceQuery(c)
+  if (!parsedQuery.success) return c.json(INVALID_QUERY, 400)
+  const { programme_id: programmeId, class_id: classId, start_date: startDate, end_date: endDate } = parsedQuery.data
 
   if (!schoolId) {
     return c.json({ error: 'User does not belong to a school' }, 400)
@@ -43,7 +111,7 @@ attendanceRouter.get('/metrics', async (c) => {
   // 1. Fetch relevant live_classes
   let classesQuery = supabase
     .from('live_classes')
-    .select('id, course_id, status, scheduled_at, courses(id, name)')
+    .select('id, course_id, status, scheduled_at, courses!live_classes_course_id_fkey(id, name)')
     .eq('school_id', schoolId)
     .eq('status', 'completed')
 
@@ -52,16 +120,10 @@ attendanceRouter.get('/metrics', async (c) => {
   }
   
   if (programmeId) {
-     const { data: pCourses } = await supabase
-       .from('courses')
-       .select('id')
-       .eq('school_id', schoolId)
-       .eq('programme_id', programmeId)
-     if (pCourses && pCourses.length > 0) {
-        classesQuery = classesQuery.in('course_id', pCourses.map(c => c.id))
-     } else {
-        classesQuery = classesQuery.in('course_id', ['none'])
-     }
+     const pCourseIds = await courseIdsForProgramme(schoolId, programmeId)
+     if (!pCourseIds) return c.json(ATTENDANCE_UNAVAILABLE, 500)
+     if (pCourseIds.length === 0) return c.json({ data: { average_attendance: 0, total_sessions: 0, at_risk_students: 0, risk_threshold: riskThreshold } })
+     classesQuery = classesQuery.in('course_id', pCourseIds)
   }
   
   if (classId) classesQuery = classesQuery.eq('id', classId)
@@ -70,7 +132,7 @@ attendanceRouter.get('/metrics', async (c) => {
 
   const { data: liveClasses, error: classesError } = await classesQuery
   
-  if (classesError) return c.json({ error: 'Failed to fetch classes' }, 500)
+  if (classesError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
   
   const totalSessions = liveClasses ? liveClasses.length : 0
 
@@ -79,16 +141,14 @@ attendanceRouter.get('/metrics', async (c) => {
   }
 
   const classIds = liveClasses!.map(c => c.id)
-  const courseIds = [...new Set(liveClasses!.map(c => c.course_id))]
+  const courseIds = [...new Set(liveClasses!.flatMap(c => c.course_id ? [c.course_id] : []))]
 
   // 2. Fetch expected students (enrolments) considering hierarchy
-  const { data: coursesData } = await supabase
-    .from('courses')
-    .select('id, sub_programme_id, programme_id')
-    .in('id', courseIds)
+  const coursesData = await loadCourseHierarchy(courseIds)
+  if (!coursesData) return c.json(ATTENDANCE_UNAVAILABLE, 500)
 
-  const subProgrammeIds = [...new Set(coursesData?.map(c => c.sub_programme_id).filter(Boolean) || [])]
-  const programmeIds = [...new Set(coursesData?.map(c => c.programme_id).filter(Boolean) || [])]
+  const subProgrammeIds = [...new Set(coursesData.map(c => c.sub_programme_id).filter(Boolean))]
+  const programmeIds = [...new Set(coursesData.map(c => c.effective_programme_id).filter(Boolean))]
 
   // Fetch enrolments optimally using the database (PostgREST OR syntax without quotes)
   let enrolmentsQuery = supabase
@@ -107,21 +167,33 @@ attendanceRouter.get('/metrics', async (c) => {
      enrolmentsQuery = enrolmentsQuery.eq('id', '00000000-0000-0000-0000-000000000000') // prevent fetching all
   }
 
-  const { data: enrolments, error: enrolmentsError } = await enrolmentsQuery
+  const { data: allEnrolments, error: enrolmentsError } = await enrolmentsQuery
     
-  if (enrolmentsError) console.error("Metrics enrolments fetch error:", enrolmentsError)
+  if (enrolmentsError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
+  // Revoked or inactive Learners are not part of the expected roster (DEV-ATD-006).
+  let enrolments = allEnrolments
+  try {
+    const activeIds = new Set(await filterActiveLearnerIds(schoolId, (allEnrolments || []).map(e => e.student_id)))
+    enrolments = (allEnrolments || []).filter(e => activeIds.has(e.student_id))
+  } catch (membershipError) {
+    console.error('attendance.membership_lookup_failed', membershipError instanceof Error ? membershipError.name : 'unknown')
+    return c.json(ATTENDANCE_UNAVAILABLE, 500)
+  }
 
   // 3. Fetch actual attendance records
-  const { data: records } = await supabase
+  const { data: records, error: recordsError } = await supabase
     .from('attendance_records')
-    .select('student_id, live_class_id')
+    .select('student_id, live_class_id, student_anonymised_at')
     .eq('school_id', schoolId)
     .in('live_class_id', classIds)
+  if (recordsError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
 
   // Calculate Metrics
   let totalExpectedAttendees = 0
+  // Rows of a deleted student stay in the totals but never count for a person
+  // who is enrolled again later.
   const attendedClassPairs = new Set(
-    (records || []).map(attendancePairKey),
+    (records || []).filter(record => !isAnonymisedAttendance(record)).map(attendancePairKey),
   )
   const totalActualAttendees = uniqueAttendancePairCount(records || [])
 
@@ -130,7 +202,7 @@ attendanceRouter.get('/metrics', async (c) => {
      const courseEnrolments = enrolments?.filter(e => 
          e.course_id === lc.course_id || 
          (courseInfo?.sub_programme_id && e.sub_programme_id === courseInfo.sub_programme_id) || 
-         (courseInfo?.programme_id && e.programme_id === courseInfo.programme_id)
+         (courseInfo?.effective_programme_id && e.programme_id === courseInfo.effective_programme_id)
      ) || []
      
      // Deduplicate students (in case they enrolled multiple ways)
@@ -153,7 +225,7 @@ attendanceRouter.get('/metrics', async (c) => {
                   e.student_id === sId && (
                   e.course_id === lc.course_id || 
                   (courseInfo?.sub_programme_id && e.sub_programme_id === courseInfo.sub_programme_id) || 
-                  (courseInfo?.programme_id && e.programme_id === courseInfo.programme_id))
+                  (courseInfo?.effective_programme_id && e.programme_id === courseInfo.effective_programme_id))
               )
           }).length
           
@@ -183,13 +255,9 @@ attendanceRouter.get('/records', async (c) => {
   const schoolId = user.school_id
   const role = user.role
   
-  const programmeId = c.req.query('programme_id')
-  const classId = c.req.query('class_id')
-  const startDate = c.req.query('start_date')
-  const endDate = c.req.query('end_date')
-  
-  const page = parseInt(c.req.query('page') || '1', 10)
-  const limit = parseInt(c.req.query('limit') || '20', 10)
+  const parsedQuery = parseAttendanceQuery(c)
+  if (!parsedQuery.success) return c.json(INVALID_QUERY, 400)
+  const { programme_id: programmeId, class_id: classId, start_date: startDate, end_date: endDate, page, limit } = parsedQuery.data
 
   if (!schoolId) {
     return c.json({ error: 'User does not belong to a school' }, 400)
@@ -198,7 +266,7 @@ attendanceRouter.get('/records', async (c) => {
   // 1. Fetch relevant live_classes (limited to 50 most recent to avoid massive memory processing)
   let classesQuery = supabase
     .from('live_classes')
-    .select('id, course_id, status, scheduled_at, title, courses(id, name, programmes(name))')
+    .select('id, course_id, status, scheduled_at, title, courses!live_classes_course_id_fkey(id, name, programmes!courses_programme_id_fkey(name))')
     .eq('school_id', schoolId)
     .eq('status', 'completed')
     .order('scheduled_at', { ascending: false })
@@ -209,16 +277,10 @@ attendanceRouter.get('/records', async (c) => {
   }
   
   if (programmeId) {
-     const { data: pCourses } = await supabase
-       .from('courses')
-       .select('id')
-       .eq('school_id', schoolId)
-       .eq('programme_id', programmeId)
-     if (pCourses && pCourses.length > 0) {
-        classesQuery = classesQuery.in('course_id', pCourses.map(c => c.id))
-     } else {
-        classesQuery = classesQuery.in('course_id', ['none'])
-     }
+     const pCourseIds = await courseIdsForProgramme(schoolId, programmeId)
+     if (!pCourseIds) return c.json(ATTENDANCE_UNAVAILABLE, 500)
+     if (pCourseIds.length === 0) return c.json({ data: [], meta: { total: 0, page, limit, total_pages: 0 } })
+     classesQuery = classesQuery.in('course_id', pCourseIds)
   }
 
   if (classId) classesQuery = classesQuery.eq('id', classId)
@@ -227,20 +289,18 @@ attendanceRouter.get('/records', async (c) => {
 
   const { data: liveClasses, error: classesError } = await classesQuery
   
-  if (classesError) return c.json({ error: 'Failed to fetch classes' }, 500)
+  if (classesError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
   if (!liveClasses || liveClasses.length === 0) return c.json({ data: [], meta: { total: 0, page, limit } })
 
   const classIds = liveClasses.map(c => c.id)
-  const courseIds = [...new Set(liveClasses.map(c => c.course_id))]
+  const courseIds = [...new Set(liveClasses.flatMap(c => c.course_id ? [c.course_id] : []))]
 
   // 2. Fetch expected students (enrolments) considering hierarchy
-  const { data: coursesData } = await supabase
-    .from('courses')
-    .select('id, sub_programme_id, programme_id')
-    .in('id', courseIds)
+  const coursesData = await loadCourseHierarchy(courseIds)
+  if (!coursesData) return c.json(ATTENDANCE_UNAVAILABLE, 500)
 
-  const subProgrammeIds = [...new Set(coursesData?.map(c => c.sub_programme_id).filter(Boolean) || [])]
-  const programmeIds = [...new Set(coursesData?.map(c => c.programme_id).filter(Boolean) || [])]
+  const subProgrammeIds = [...new Set(coursesData.map(c => c.sub_programme_id).filter(Boolean))]
+  const programmeIds = [...new Set(coursesData.map(c => c.effective_programme_id).filter(Boolean))]
 
   // Fetch enrolments optimally using the database (PostgREST OR syntax without quotes)
   let enrolmentsQuery = supabase
@@ -259,16 +319,26 @@ attendanceRouter.get('/records', async (c) => {
      enrolmentsQuery = enrolmentsQuery.eq('id', '00000000-0000-0000-0000-000000000000') // prevent fetching all
   }
 
-  const { data: enrolments, error: enrolmentsError } = await enrolmentsQuery
+  const { data: allEnrolments, error: enrolmentsError } = await enrolmentsQuery
     
-  if (enrolmentsError) console.error("Records enrolments fetch error:", enrolmentsError)
+  if (enrolmentsError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
+  // Revoked or inactive Learners are not part of the expected roster (DEV-ATD-006).
+  let enrolments = allEnrolments
+  try {
+    const activeIds = new Set(await filterActiveLearnerIds(schoolId, (allEnrolments || []).map(e => e.student_id)))
+    enrolments = (allEnrolments || []).filter(e => activeIds.has(e.student_id))
+  } catch (membershipError) {
+    console.error('attendance.membership_lookup_failed', membershipError instanceof Error ? membershipError.name : 'unknown')
+    return c.json(ATTENDANCE_UNAVAILABLE, 500)
+  }
     
   // 3. Fetch actual attendance
-  const { data: records } = await supabase
+  const { data: records, error: recordsError } = await supabase
     .from('attendance_records')
     .select('*')
     .eq('school_id', schoolId)
     .in('live_class_id', classIds)
+  if (recordsError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
 
   // 4. Build complete roster (Attendees + Absentees)
   let roster = []
@@ -278,9 +348,12 @@ attendanceRouter.get('/records', async (c) => {
       const classEnrolments = enrolments?.filter(e => 
           e.course_id === lc.course_id || 
           (courseInfo?.sub_programme_id && e.sub_programme_id === courseInfo.sub_programme_id) || 
-          (courseInfo?.programme_id && e.programme_id === courseInfo.programme_id)
+          (courseInfo?.effective_programme_id && e.programme_id === courseInfo.effective_programme_id)
       ) || []
       const classRecords = records?.filter(r => r.live_class_id === lc.id) || []
+      // Rows of a deleted student are shown as "Deleted student" below and are
+      // never matched to a person who is enrolled now.
+      const personRecords = classRecords.filter(r => !isAnonymisedAttendance(r))
       
       // Deduplicate enrolments to prevent rendering a student twice if they enrolled in both course and programme
       const uniqueStudentIds = new Set()
@@ -294,7 +367,7 @@ attendanceRouter.get('/records', async (c) => {
           uniqueStudentIds.add(enr.student_id);
 
           const studentProfile = enr.user_profiles as any
-          const studentRecords = classRecords.filter(r => r.student_id === enr.student_id)
+          const studentRecords = personRecords.filter(r => r.student_id === enr.student_id)
           const attendanceSummary = summariseStudentEvents(studentRecords)
           const record = attendanceSummary?.earliest
           
@@ -337,6 +410,36 @@ attendanceRouter.get('/records', async (c) => {
               join_time: joinedStr,
               duration: durationStr,
               status: status
+          })
+      }
+
+      // Students whose data was deleted from this account: same row, no name,
+      // and no person id. The record id stands in so the list can key its rows.
+      const deletedByStudent = new Map<string, typeof classRecords>()
+      for (const record of classRecords) {
+          if (!isAnonymisedAttendance(record)) continue
+          deletedByStudent.set(record.student_id, [...(deletedByStudent.get(record.student_id) || []), record])
+      }
+      for (const deletedRecords of deletedByStudent.values()) {
+          const deletedSummary = summariseStudentEvents(deletedRecords)
+          if (!deletedSummary) continue
+          const deletedJoinedAt = new Date(deletedSummary.earliest.joined_at)
+          const deletedMins = (deletedJoinedAt.getTime() - new Date(lc.scheduled_at).getTime()) / (1000 * 60)
+          const deletedSeconds = deletedSummary.totalDurationSeconds
+          roster.push({
+              id: deletedSummary.earliest.id,
+              student_id: deletedSummary.earliest.id,
+              student_name: DELETED_STUDENT_NAME,
+              avatar_url: null,
+              course_name: courseName,
+              programme_name: programmeName,
+              class_title: lc.title,
+              scheduled_at: lc.scheduled_at,
+              join_time: new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' }).format(deletedJoinedAt),
+              duration: deletedSeconds
+                  ? (deletedSeconds >= 3600 ? `${Math.floor(deletedSeconds / 3600)}h ${Math.floor((deletedSeconds % 3600) / 60)}m` : `${Math.floor(deletedSeconds / 60)}m`)
+                  : '--',
+              status: deletedMins > 15 ? 'Late' : 'Present'
           })
       }
   }

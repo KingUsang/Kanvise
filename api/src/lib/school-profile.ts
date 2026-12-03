@@ -7,8 +7,9 @@ export class SchoolProfileValidationError extends Error {
 
 const MAX_SCHOOL_SLUG_LENGTH = 64
 const RESERVED_SCHOOL_SLUGS = new Set([
-  'account', 'api', 'attempt', 'auth', 'class', 'dashboard', 'join', 'mock',
-  'mocks', 'my-mocks', 'payment', 'result',
+  'account', 'api', 'attempt', 'auth', 'class', 'dashboard', 'direct-assignment',
+  'guest', 'invite', 'join', 'live', 'mock', 'mocks',
+  'my-mocks', 'payment', 'privacy', 'recording', 'result', 'terms',
 ])
 
 export function isReservedSchoolSlug(value: unknown) {
@@ -89,7 +90,7 @@ function normalizeEmail(value: unknown) {
   return email
 }
 
-function normalizeInternationalPhone(value: unknown, field: string) {
+export function normalizeInternationalPhone(value: unknown, field: string) {
   const text = optionalText(value)
   if (!text) return null
   const normalized = text.replace(/[\s().-]/g, '').replace(/^00/, '+')

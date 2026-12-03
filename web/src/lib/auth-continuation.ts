@@ -19,9 +19,13 @@ export function postAuthDestination({ role, schoolId, redirect }: AuthDestinatio
   if (!continuation) return fallback
 
   // A student may return to any safe in-app destination; the page and API
-  // remain responsible for resource-level authorisation. Staff accounts only
-  // retain invite acceptance, never a student purchase/attempt continuation.
-  if (role === 'student' || continuation.startsWith('/join')) return continuation
+  // remain responsible for resource-level authorisation. Staff accounts retain
+  // invite acceptance and staff dashboard deep links, never student routes or
+  // purchase/attempt continuations.
+  if (role === 'student' || continuation.startsWith('/invite')) return continuation
+  if (continuation.startsWith('/dashboard') && !continuation.startsWith('/dashboard/student')) {
+    return role === 'admin' && !schoolId ? fallback : continuation
+  }
   return fallback
 }
 

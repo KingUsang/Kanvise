@@ -1,12 +1,20 @@
 "use client"
 
 import { Suspense, useEffect, useMemo, useState } from "react"
-import Link from "next/link"
-import { CheckCircle2, Loader2, Mail } from "lucide-react"
+import { ArrowRight, Loader2 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
+import { AuthAlert, AuthHeading, authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { InviteFrame, Recovery, acceptFailureMessage, invitationStatusMessage, roleLabel } from '@/components/auth/invite-frame'
+import { SignInInvitation, signInInvitationTitle, type InvitationViewer } from '@/components/auth/sign-in-invitation'
+import { inviterFirstName, studentExpiredMessage, studentInvitationLine, type StudentInviteMetadata } from '@/lib/student-invitation'
+import { loginHref } from '@/lib/auth-continuation'
+import { clearActiveAccountId, setActiveAccountId } from '@/lib/account-preference'
+import { appForMembershipRole, appHome } from '@/lib/account-cookie'
+import { rememberAccountSwitch } from '@/lib/shell-preferences'
 
-type Invitation = { role: 'tutor' | 'student'; email: string; school_name: string; status: string; expires_at: string; metadata?: { programme_name?: string } }
+type Invitation = { role: 'tutor' | 'student' | 'admin'; email: string; school_name: string; status: string; expires_at: string; metadata?: StudentInviteMetadata; sign_in_required?: boolean }
 const INVITATION_TRACE_KEY = 'kanvise.invitation.trace'
 
 function traceInvitation(event: string, details: Record<string, unknown> = {}) {
@@ -29,6 +37,16 @@ function InviteContent() {
   const [loading, setLoading] = useState(true)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
+  const [canRetry, setCanRetry] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
+  const [declining, setDeclining] = useState(false)
+  const [declined, setDeclined] = useState(false)
+  // Only used when the invitation needs a sign-in (sign_in_required).
+  const [viewer, setViewer] = useState<InvitationViewer>({ kind: 'signed-out' })
+  const [accepting, setAccepting] = useState(false)
+  const [conflict, setConflict] = useState(false)
+  // A permanent accept failure (suspended, agency off, profile not ready, link gone): no retry.
+  const [failure, setFailure] = useState('')
 
   useEffect(() => {
     try {
@@ -49,7 +67,14 @@ function InviteContent() {
         status: response.status,
         cache: response.headers.get('x-vercel-cache') || response.headers.get('cf-cache-status') || null,
       })
-      if (!response.ok || !body?.data) throw new Error(body?.error || 'This invitation link is invalid.')
+      if (!response.ok || !body?.data) {
+        if (response.status >= 500 || response.status === 429) {
+          throw new Error('We could not check this invitation right now. Try again.')
+        }
+        const invalidInvitation = new Error("This invitation link isn't valid. Check that you copied the full link, or ask the person who invited you to send another.")
+        invalidInvitation.name = 'InvalidInvitationError'
+        throw invalidInvitation
+      }
       if (body.data.status === 'accepted') {
         const { data } = await supabase.auth.getUser()
         if (data.user) {
@@ -57,11 +82,19 @@ function InviteContent() {
           return
         }
       }
-      if (live) setInvitation(body.data)
-    }).catch(reason => { if (live) setError(reason instanceof Error ? reason.message : 'This invitation could not be opened.') })
+      // A person who must sign in accepts while signed in as the invited email;
+      // who is looking at the page decides which screen they get.
+      let nextViewer: InvitationViewer = { kind: 'signed-out' }
+      if (body.data.sign_in_required === true && body.data.status === 'pending') {
+        const { data } = await supabase.auth.getUser()
+        const signedInEmail = data.user?.email
+        if (signedInEmail) nextViewer = signedInEmail.toLowerCase() === String(body.data.email).toLowerCase() ? { kind: 'match' } : { kind: 'other', email: signedInEmail }
+      }
+      if (live) { setViewer(nextViewer); setInvitation(body.data) }
+    }).catch(reason => { if (live) { setError(reason instanceof Error ? reason.message : 'We could not check this invitation right now. Try again.'); setCanRetry(!(reason instanceof Error && reason.name === 'InvalidInvitationError')) } })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
-  }, [router, supabase, token])
+  }, [retryCount, router, supabase, token])
 
   async function continueInvitation() {
     if (!token || starting) return
@@ -72,7 +105,18 @@ function InviteContent() {
       })
       const body = await response.json().catch(() => null)
       traceInvitation('start response', { status: response.status })
-      if (!response.ok || !body?.data?.action_url) throw new Error(body?.error || 'This invitation could not be started.')
+      if (!response.ok || !body?.data?.action_url) {
+        if (body?.code === 'INVITATION_SIGN_IN_REQUIRED') {
+          // This link needs a sign-in after all: switch to the sign-in screen instead of the new-person form.
+          setInvitation(current => current ? { ...current, sign_in_required: true } : current)
+          setViewer({ kind: 'signed-out' })
+          setStarting(false)
+          return
+        }
+        if (body?.code === 'INVITATION_RATE_LIMITED') throw new Error('Too many attempts were made. Wait a few minutes and try again.')
+        if (body?.code === 'INVITATION_EXPIRED') throw new Error(invitation?.role === 'student' ? studentExpiredMessage(inviterFirstName(invitation.metadata)) : 'This invitation has expired. Ask the person who invited you to send another.')
+        throw new Error('We could not start this invitation right now. Try again.')
+      }
       const actionUrl = new URL(body.data.action_url)
       traceInvitation('redirecting to auth action', {
         host: actionUrl.host,
@@ -82,30 +126,98 @@ function InviteContent() {
       window.location.assign(actionUrl.toString())
     } catch (reason) {
       traceInvitation('start failed', { message: reason instanceof Error ? reason.message : String(reason) })
-      setError(reason instanceof Error ? reason.message : 'This invitation could not be started.')
+      setError(reason instanceof Error ? reason.message : 'We could not start this invitation right now. Try again.')
+      setCanRetry(true)
       setStarting(false)
     }
   }
 
-  const unavailable = invitation && invitation.status !== 'pending'
-  return <main className="min-h-screen bg-[#f7f5f3] px-4 py-10 text-[#1b1c1c] sm:flex sm:items-center sm:justify-center">
-    <section className="mx-auto w-full max-w-[520px] rounded-2xl border border-[#e4e2e1] bg-white p-6 shadow-sm sm:p-10">
-      <Link href="/" className="mb-10 block text-center text-2xl font-bold tracking-tight text-[#2e2877]">Kanvise</Link>
-      {loading ? <div className="flex min-h-64 items-center justify-center gap-3"><Loader2 className="animate-spin" />Opening your invitation…</div>
-        : error && !invitation ? <Recovery message={error} />
-        : unavailable ? <Recovery message={invitation.status === 'accepted' ? 'This invitation has already been accepted. Sign in to continue.' : `This invitation has ${invitation.status}. Ask your tutorial centre to send a new one.`} />
-        : invitation ? <>
-          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#f5f3ff] text-[#2e2877]"><Mail /></div>
-          <header className="text-center"><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#994704]">{invitation.role} invitation</p><h1 className="mt-2 text-3xl font-bold text-[#2e2877]">Join {invitation.school_name}</h1><p className="mt-3 text-sm leading-6 text-[#6a6874]">Continue as <strong>{invitation.email}</strong>{invitation.metadata?.programme_name ? ` to access ${invitation.metadata.programme_name}` : ''}.</p></header>
-          {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-          <button onClick={() => void continueInvitation()} disabled={starting} className="mt-8 flex w-full items-center justify-center gap-2 rounded-lg bg-[#994704] px-6 py-4 font-bold text-white disabled:opacity-60">{starting ? <><Loader2 className="animate-spin" size={18}/>Preparing account…</> : <><CheckCircle2 size={18}/>Continue to account setup</>}</button>
-        </> : null}
-    </section>
-  </main>
-}
+  // Decline is final for this link (19 TM-11, 21 AU-07). Students do not get it here.
+  async function declineInvitation() {
+    if (!token || declining) return
+    setDeclining(true); setError('')
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/invitation/decline`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+      })
+      const body = await response.json().catch(() => null)
+      if (!response.ok) throw new Error('We could not decline this invitation right now. Try again.')
+      if (body?.data?.status === 'declined') setDeclined(true)
+      else setInvitation(current => current ? { ...current, status: body?.data?.status || 'revoked' } : current)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'We could not decline this invitation right now. Try again.')
+    } finally {
+      setDeclining(false)
+    }
+  }
 
-function Recovery({ message }: { message: string }) {
-  return <div className="py-6 text-center"><h1 className="text-3xl font-bold text-[#2e2877]">Invitation unavailable</h1><p className="mt-3 text-sm leading-6 text-[#6a6874]">{message}</p><Link href="/auth/login" className="mt-7 inline-flex rounded-lg bg-[#994704] px-6 py-3 font-bold text-white">Sign in to Kanvise</Link></div>
+  // Accept for a person with a sign-in. The person is the verified user, so the body carries only the link token.
+  async function acceptInvitation() {
+    if (!token || accepting || !invitation) return
+    setAccepting(true); setError(''); setConflict(false)
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const accessToken = sessionData.session?.access_token
+      if (!accessToken) { setViewer({ kind: 'signed-out' }); return }
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/invitation/accept`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ token }),
+      })
+      const body = await response.json().catch(() => null)
+      traceInvitation('accept response', { status: response.status })
+      if (!response.ok || !body?.data) {
+        const code = body?.code
+        if (code === 'INVITATION_EMAIL_MISMATCH') {
+          const { data } = await supabase.auth.getUser()
+          setViewer({ kind: 'other', email: data.user?.email || 'another email address' })
+        } else if (code === 'INVITATION_ROLE_CONFLICT') setConflict(true)
+        else if (code === 'INVITATION_EXPIRED') setInvitation(current => current ? { ...current, status: 'expired' } : current)
+        else if (acceptFailureMessage(code)) setFailure(acceptFailureMessage(code) as string)
+        else setError('We could not accept this invitation right now. Try again.')
+        return
+      }
+      // The new account becomes the selected one, with its app (student or staff). A full
+      // page load then opens that app with nothing from the previous account in memory.
+      const role = String(body.data.role || invitation.role)
+      if (typeof body.data.school_id === 'string') setActiveAccountId(body.data.school_id, role === 'student' ? 'learner' : role)
+      rememberAccountSwitch(String(body.data.school_name || invitation.school_name))
+      window.location.assign(appHome(appForMembershipRole(role === 'student' ? 'learner' : role)))
+    } catch (reason) {
+      traceInvitation('accept failed', { message: reason instanceof Error ? reason.message : String(reason) })
+      setError('We could not accept this invitation right now. Try again.')
+    } finally {
+      setAccepting(false)
+    }
+  }
+
+  async function signOutAndContinue() {
+    try {
+      await supabase.auth.signOut()
+    } finally {
+      clearActiveAccountId()
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`/invite?token=${encodeURIComponent(token)}`)
+    }
+  }
+
+  const returnHref = loginHref({ redirect: `/invite?token=${encodeURIComponent(token)}` })
+  const signInRequired = Boolean(invitation?.sign_in_required)
+  const staff = invitation ? invitation.role !== 'student' : false
+  const unavailable = declined || Boolean(failure) || (invitation && invitation.status !== 'pending')
+  return <InviteFrame invitation={invitation} unavailable={Boolean(unavailable)}>
+      {loading ? <div className="flex min-h-64 items-center justify-center gap-3"><Loader2 className="animate-spin" />Opening your invitation…</div>
+        : error && !invitation ? <Recovery message={error} canRetry={canRetry} onRetry={() => { setError(''); setCanRetry(false); setLoading(true); setRetryCount(value => value + 1) }} />
+        : declined ? <Recovery message="You've declined this invitation." noAction />
+        : failure ? <Recovery message={failure} signedIn={viewer.kind !== 'signed-out'} />
+        : unavailable && invitation ? <Recovery message={invitationStatusMessage(invitation.status, invitation)} />
+        : invitation && signInRequired ? <SignInInvitation invitation={invitation} viewer={viewer} signInHref={returnHref} accepting={accepting} declining={declining} error={error} conflict={conflict} onAccept={() => void acceptInvitation()} onDecline={() => void declineInvitation()} onSignOut={() => void signOutAndContinue()} />
+        : invitation ? <>
+          <div className="text-center [&_p]:mx-auto"><AuthHeading title={signInInvitationTitle(invitation)} description={<>{invitation.role === 'student' ? <>{studentInvitationLine(inviterFirstName(invitation.metadata))}{' '}</> : null}Continue with <span className="font-medium text-[#302c39]">{invitation.email}</span>.</>}/></div>
+          <div className="mb-6 rounded-xl border border-[#dedbea] bg-[#faf9ff] p-4 lg:hidden"><p className="font-medium text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</p>{invitation.metadata?.programme_name ? <p className="mt-1 text-sm text-[#625e6e]">{invitation.school_name}</p> : null}<p className="mt-3 text-sm text-[#625e6e]">Joining as {roleLabel(invitation.role)}</p></div>
+          {error && <AuthAlert>{error}</AuthAlert>}
+          <GoogleAuthButton href={`/api/auth/google?intent=invitation&invitation_token=${encodeURIComponent(token)}`} label="Continue with Google"/><AuthMethodDivider/><button onClick={() => void continueInvitation()} disabled={starting} className={authPrimaryButtonClass}>{starting ? <><Loader2 className="animate-spin" size={18}/>Preparing…</> : <>Continue with email<ArrowRight size={16}/></>}</button>
+          {staff ? <p className="mt-3 text-center"><button type="button" onClick={() => void declineInvitation()} disabled={declining} className="text-sm font-medium text-[#625e6e] underline underline-offset-2 hover:text-[#302c39] disabled:opacity-60">{declining ? 'Declining…' : 'Decline'}</button></p> : null}
+        </> : null}
+  </InviteFrame>
 }
 
 export default function InvitePage() { return <Suspense fallback={<main className="min-h-screen bg-[#f7f5f3]" />}><InviteContent /></Suspense> }

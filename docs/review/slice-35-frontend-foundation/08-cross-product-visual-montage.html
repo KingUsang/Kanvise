@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kanvise cross-product visual reference montage</title>
+  <style>
+    :root { color-scheme: light; --ink:#29262f; --muted:#696570; --line:#ddd8d2; --paper:#fbfaf8; --panel:#fff; --accent:#312783; --warm:#994704; --good:#216e4e; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { max-width:1500px; margin:0 auto; padding:48px 28px 72px; }
+    h1,h2,h3,p { margin:0; }
+    h1 { font-size:clamp(2rem,4vw,4rem); line-height:1.02; letter-spacing:-.05em; max-width:900px; }
+    h2 { margin-top:52px; font-size:1.55rem; letter-spacing:-.025em; }
+    h3 { font-size:1rem; line-height:1.2; }
+    .eyebrow { color:var(--warm); font-weight:750; text-transform:uppercase; letter-spacing:.12em; font-size:.72rem; margin-bottom:14px; }
+    .intro { max-width:780px; color:var(--muted); font-size:1.05rem; margin-top:20px; }
+    .notice { margin-top:28px; padding:16px 18px; border:1px solid #c9c4ee; background:#f3f1ff; border-radius:12px; max-width:1000px; }
+    .notice strong { color:var(--accent); }
+    .montage { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin-top:20px; }
+    figure { margin:0; background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 5px 18px #3b30240b; }
+    figure img { display:block; width:100%; height:190px; object-fit:cover; background:#eeeae5; }
+    figcaption { padding:16px; }
+    .source { color:var(--muted); font-size:.8rem; margin-top:6px; }
+    .source a { color:var(--accent); }
+    .tag { display:inline-block; margin-top:10px; padding:3px 8px; border-radius:999px; background:#eeeaff; color:var(--accent); font-size:.72rem; font-weight:700; }
+    .tag.low { background:#fff0dd; color:#7c4300; }
+    .split { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+    .split div { padding:10px 12px; border-radius:9px; font-size:.82rem; }
+    .borrow { background:#edf8f1; border-left:3px solid var(--good); }
+    .avoid { background:#fff4ed; border-left:3px solid var(--warm); }
+    .family { margin-top:26px; padding:18px; border:1px solid var(--line); border-radius:14px; background:#fff; }
+    .family p { color:var(--muted); margin-top:6px; }
+    .family ul { margin:12px 0 0; padding-left:20px; }
+    .family li { margin:5px 0; }
+    footer { margin-top:52px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem; }
+    @media (max-width:700px) { main { padding:30px 16px 48px; } .split { grid-template-columns:1fr; } figure img { height:160px; } }
+  </style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Kanvise · Slice 35 · visual planning evidence</p>
+  <h1>Cross-product visual reference montage</h1>
+  <p class="intro">A small visual comparison set for retained Kanvise screen families. The images are linked public references, not production assets or templates. Use the annotations to extract structure and interaction patterns while preserving Kanvise terminology, capability authority, and state contracts.</p>
+  <div class="notice"><strong>Evidence rule:</strong> Google Classroom, Moodle, FullCalendar, and Class Manager are shown as product/documentation references where their source page provides the image. Dribbble and Behance tiles are clearly low-trust concept inspiration. No tile authorizes a route, capability, dependency, payment rule, or visual copy.</div>
+
+  <h2>Reference tiles</h2>
+  <section class="montage" aria-label="Cross-product reference images">
+    <figure>
+      <img src="https://storage.googleapis.com/gweb-uniblog-publish-prod/original_images/Classroom-Homepage-Redesign-TeacherView-Crop1.png" alt="Google Classroom teacher dashboard with recently due work and class insights" loading="lazy">
+      <figcaption><h3>Google Classroom · role-aware dashboard</h3><p class="source"><a href="https://blog.google/products-and-platforms/products/education/bett-2026-gemini-classroom-updates/">Official Google product post</a> · accessed 2026-11-11</p><span class="tag">production reference</span><div class="split"><div class="borrow"><b>Borrow:</b> attention-first modules and role-specific work.</div><div class="avoid"><b>Do not copy:</b> Classroom analytics or labels as Kanvise capability.</div></div></figcaption>
+    </figure>
+    <figure>
+      <img src="https://docs.moodle.org/502/en/images_en/thumb/e/ef/MDL87542dashboardcalendarblockmove.png/1200px-MDL87542dashboardcalendarblockmove.png" alt="Moodle dashboard with course overview and calendar block" loading="lazy">
+      <figcaption><h3>Moodle · dashboard plus calendar</h3><p class="source"><a href="https://docs.moodle.org/en/New_features">Official Moodle documentation</a> · accessed 2026-11-11</p><span class="tag">production reference</span><div class="split"><div class="borrow"><b>Borrow:</b> timeline/calendar adjacency and clear setup state.</div><div class="avoid"><b>Do not copy:</b> Moodle course model, admin controls, or density.</div></div></figcaption>
+    </figure>
+    <figure>
+      <img src="https://framerusercontent.com/assets/u6gz67zlM546Ho1Qw1QQAYAZ54.png" alt="Class Manager dashboard with lessons, members, billing and settings" loading="lazy">
+      <figcaption><h3>Class Manager · operations dashboard</h3><p class="source"><a href="https://classmanager.com/features">Product feature page</a> · accessed 2026-11-11</p><span class="tag">production reference</span><div class="split"><div class="borrow"><b>Borrow:</b> next lessons and operational context near the top.</div><div class="avoid"><b>Do not copy:</b> student/family/billing metrics or academy semantics.</div></div></figcaption>
+    </figure>
+    <figure>
+      <img src="https://shots.codepen.io/username/pen/XWEmWxz-800.jpg?version=1656920502" alt="FullCalendar three-day time grid with event blocks" loading="lazy">
+      <figcaption><h3>FullCalendar · time-grid composition</h3><p class="source"><a href="https://codepen.io/adivity/pen/XWEmWxz">CodePen demonstration using FullCalendar</a> · low-trust visual example · accessed 2026-11-11</p><span class="tag low">concept/demo only</span><div class="split"><div class="borrow"><b>Borrow:</b> bounded day columns, time labels, event duration.</div><div class="avoid"><b>Do not copy:</b> drag/resize or dependency choice.</div></div></figcaption>
+    </figure>
+    <figure>
+      <img src="https://cdn.dribbble.com/users/4844523/screenshots/18778970/media/f5ed78f858256d649b189f9d049f2425.jpg" alt="Dribbble teacher dashboard concept with class performance panels" loading="lazy">
+      <figcaption><h3>Dribbble · teacher dashboard concept</h3><p class="source"><a href="https://dribbble.com/shots/18778970-Teacher-Dashboard">Artist portfolio shot</a> · low-trust concept · accessed 2026-11-11</p><span class="tag low">aesthetic only</span><div class="split"><div class="borrow"><b>Borrow:</b> visual grouping of class attention signals.</div><div class="avoid"><b>Do not copy:</b> invented charts, counts, statuses, or role controls.</div></div></figcaption>
+    </figure>
+    <figure>
+      <img src="https://mir-s3-cdn-cf.behance.net/project_modules/fs/626b7c114556975.603db7ba5ce93.png" alt="Behance e-learning dashboard with lessons, schedule and progress chart" loading="lazy">
+      <figcaption><h3>Behance · e-learning dashboard concept</h3><p class="source"><a href="https://www.behance.net/gallery/114556975/E-learning-dashboard/modules/654102067">Portfolio showcase</a> · low-trust concept · accessed 2026-11-11</p><span class="tag low">aesthetic only</span><div class="split"><div class="borrow"><b>Borrow:</b> possible schedule/progress composition.</div><div class="avoid"><b>Do not copy:</b> recommendation, chart, and course semantics.</div></div></figcaption>
+    </figure>
+  </section>
+
+  <h2>Corrected family evidence</h2>
+  <p class="intro">Each tile below is bounded to the named task or state. These tiles are evidence for composition and interaction review only; they do not establish that Kanvise has the referenced capability or state.</p>
+  <section class="montage" aria-label="Major retained family evidence">
+    <figure><img src="https://storage.googleapis.com/gweb-uniblog-publish-prod/original_images/Classroom-Homepage-Redesign-TeacherView-Crop1.png" alt="Google Classroom teacher dashboard" loading="lazy"><figcaption><h3>Shell/dashboard</h3><p class="source"><a href="https://blog.google/products-and-platforms/products/education/bett-2026-gemini-classroom-updates/">Google product post</a> · production reference · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> role-aware attention hierarchy.</div><div class="avoid"><b>Do not copy:</b> Classroom analytics or role semantics.</div></div></figcaption></figure>
+    <figure><img src="https://d33v4339jhl8k0.cloudfront.net/docs/assets/5e9dd4782c7d3a7e9aeb44b4/images/69131b545cbae913351788ca/file-HOUKxyumZw.png" alt="Funclass class list dashboard with classes and add class action" loading="lazy"><figcaption><h3>Classes/list</h3><p class="source"><a href="https://helpdesk.thelessonspace.com/article/337-funclass">Lessonspace help article</a> · product screenshot, provenance limited · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> class search, status filter, and primary Add Class action.</div><div class="avoid"><b>Do not copy:</b> Start/Leaderboard capabilities or course model; this tile is not evidence for Class workspace or live classroom.</div></div></figcaption></figure>
+    <figure><img src="https://framerusercontent.com/assets/u6gz67zlM546Ho1Qw1QQAYAZ54.png" alt="Class Manager operations dashboard with members and lessons" loading="lazy"><figcaption><h3>Tutors/Learners/people management</h3><p class="source"><a href="https://classmanager.com/features">Class Manager feature page</a> · production product screenshot · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> people/lesson context and operational grouping.</div><div class="avoid"><b>Do not copy:</b> family, enrollment, or billing metrics.</div></div></figcaption></figure>
+    <figure><img src="https://images.squarespace-cdn.com/content/v1/6298232813a81828b782828b/d7b4f691-3823-4520-b6b7-519dfb9d04a0/laptop.png" alt="Google Classroom classwork assignment list" loading="lazy"><figcaption><h3>Assignments</h3><p class="source"><a href="https://timkatsaros.com/portfolio/designsystem">Google Classroom design-system case study</a> · portfolio evidence, not product authority · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> topic grouping, due dates, and list-to-detail rhythm for Assignments only.</div><div class="avoid"><b>Do not copy:</b> Classroom gradebook or quiz capabilities; this tile is not evidence for Question Bank/Quiz authoring.</div></div></figcaption></figure>
+    <figure><img src="https://images.prismic.io/tutor-cruncher/Z1mB2ZbqstJ98UeI_payments-page_client.png?auto=format%2Ccompress" alt="TutorCruncher invoice payment options" loading="lazy"><figcaption><h3>Payments/payouts</h3><p class="source"><a href="https://tutorcruncher.com/blog/april-newsletter">TutorCruncher product blog</a> · production screenshot, provider semantics not Kanvise authority · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> separate payment methods with explanatory status.</div><div class="avoid"><b>Do not copy:</b> invoice, card, or provider rules; money semantics remain Kanvise-owned.</div></div></figcaption></figure>
+    <figure><img src="https://help.figma.com/hc/article_attachments/17869083964951" alt="Figma Education organization workspaces overview" loading="lazy"><figcaption><h3>Settings</h3><p class="source"><a href="https://help.figma.com/hc/en-us/articles/17867860467863-Configure-your-Figma-Education-organization">Figma Education organization guidance</a> · production admin screenshot · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> separate workspace, members, and settings tasks.</div><div class="avoid"><b>Do not copy:</b> Figma workspace/seat permissions or choose Kanvise Settings audience.</div></div></figcaption></figure>
+    <figure><img src="https://developer.android.com/static/training/sign-in/images/credman-bottomsheet-animated.gif?hl=ja" alt="Android user-facing credential sign-in sheet with sign-in and account actions" loading="lazy"><figcaption><h3>Auth/invitation/join</h3><p class="source"><a href="https://developer.android.com/identity/sign-in/credential-manager-siwg?hl=ja">Android Developers credential sign-in guidance</a> · user-facing auth reference · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> clear credential continuation and user-facing sign-in hierarchy.</div><div class="avoid"><b>Do not copy:</b> Android credential/provider behavior or imply Learner code join exists; invitation/join remain separate Kanvise contracts.</div></div></figcaption></figure>
+    <figure><img src="https://docs.moodle.org/502/en/images_en/thumb/e/ef/MDL87542dashboardcalendarblockmove.png/1200px-MDL87542dashboardcalendarblockmove.png" alt="Moodle dashboard calendar block" loading="lazy"><figcaption><h3>Scheduling/timetable</h3><p class="source"><a href="https://docs.moodle.org/en/New_features">Moodle documentation</a> · production documentation screenshot · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> calendar as a related dashboard module with clear date navigation.</div><div class="avoid"><b>Do not copy:</b> Moodle calendar/course model or recurrence assumptions.</div></div></figcaption></figure>
+    <figure><img src="https://framerusercontent.com/images/zU0RgRqOnBsBcfDDXPc6lWs34w.png?height=846&amp;width=1632" alt="Basis Design System comparison of loading and failed-to-load states with retry guidance" loading="lazy"><figcaption><h3>Async loading/error</h3><p class="source"><a href="https://design.basis.com/patterns/error-handling">Basis Design System error-handling guidance</a> · production design-system reference · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> distinguish active loading from failed-to-load and keep retry copy explicit.</div><div class="avoid"><b>Do not copy:</b> Basis styling or treat this tile as evidence for empty or cached-refresh behavior.</div></div></figcaption></figure>
+    <figure><img src="https://s2-11680.kwimgs.com/kos/nlav11680/mp_auto_upload/designPrinciples-efficient7.5890d9e887de3398.png" alt="Kuaishou design guidance showing empty, error, and refresh states" loading="lazy"><figcaption><h3>Async empty/retry</h3><p class="source"><a href="https://open.kuaishou.com/docs/design/efficient/emptyStatus">Kuaishou empty-state guidance</a> · production design guidance, translation/provenance limited · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> name empty versus failed states and provide a direct retry or recovery action.</div><div class="avoid"><b>Do not copy:</b> illustration style or assume external guidance proves Kanvise cached-refresh behavior; that contract remains source-owned.</div></div></figcaption></figure>
+    <figure><img src="https://design.alberta.ca/images/examples/require-user-action-before-continuing.webp" alt="Government of Alberta confirmation modal" loading="lazy"><figcaption><h3>Dialog/Sheet/confirmation overlays</h3><p class="source"><a href="https://design.alberta.ca/examples/">Government of Alberta Design System</a> · production design-system example · 2026-11-11</p><div class="split"><div class="borrow"><b>Borrow:</b> concise consequence, clear Back/Continue choice, dimmed background.</div><div class="avoid"><b>Do not copy:</b> modal for every message; preserve focus/Escape/restore and page-visible outcomes.</div></div></figcaption></figure>
+  </section>
+
+  <h2>Retained-family montage map</h2>
+  <section class="family"><h3>Shell and dashboard</h3><p>Use the official Google Classroom and Class Manager tiles for attention hierarchy and role-aware modules.</p><ul><li>Kanvise target: dashboard shell, account switcher, mobile navigation.</li><li>States: setup required, loading, no attention, cached refresh failure, service error.</li></ul></section>
+  <section class="family"><h3>Classes, workspace, and live teaching</h3><p>Use the Funclass tile for Classes/list only; use Moodle’s dashboard/calendar adjacency and the FullCalendar time-grid tile for schedule density only. Class workspace and the bounded F15 authenticated live classroom need their own source-backed evidence before visual generation.</p><ul><li>Kanvise target: Class list, Class workspace, Session detail, authenticated live classroom, and explicit public live-share exception.</li><li>States: scheduled/live/ended, assigned versus unassigned, reconnect, forbidden/session ended.</li></ul></section>
+  <section class="family"><h3>Tutors and Learners</h3><p>Use role separation and roster grouping from the production references; treat concept shots as composition prompts only.</p><ul><li>Kanvise target: Tutor list/invitations/assignments, Learner roster/enrolment/progress.</li><li>Capability: active account plus resource relationship; never role-only authorization.</li></ul></section>
+  <section class="family"><h3>Assignments, Question Banks, and payments</h3><p>Use the assignment-list tile for Assignment list/detail rhythm only; Question Bank/Quiz authoring needs a separately sourced reference before visual generation. Keep money and assessment semantics Kanvise-owned.</p><ul><li>Kanvise target: Assignment list/submissions, Question Banks, Payments/payout detail.</li><li>States: draft/published, submitted/graded/overdue, pending/paid/failed/refunded, permission denied.</li></ul></section>
+  <section class="family"><h3>Settings, auth, join, async states, and overlays</h3><p>Use the user-facing credential tile for auth composition only and the two async tiles for bounded loading/error and empty/retry comparisons. Kanvise’s current join route is Tutor invitation-token based; Learner code join remains planning-only, and cached refresh is a Kanvise-owned state contract rather than external-image evidence.</p><ul><li>Kanvise target: Settings/account setup, auth/recovery/invitation, shared state and Dialog/Sheet primitives.</li><li>Required behavior: persistent labels, safe errors, focus entry/trap/restore, Escape, labelled close, and page-visible outcomes.</li></ul></section>
+
+  <footer>
+    <p><b>Provenance and rights:</b> URLs, source classifications, and access date are recorded in each tile. Images remain remote links to their source hosts and are shown for internal comparative planning; no image is presented as Kanvise-owned or production-ready. The montage contains no downloaded dependency or asset larger than 100 MB, and no Stitch or product-code mutation was made.</p>
+    <p style="margin-top:10px">Companion pattern board: <a href="07-visual-reference-pattern-board.md">07-visual-reference-pattern-board.md</a></p>
+  </footer>
+</main>
+</body>
+</html>

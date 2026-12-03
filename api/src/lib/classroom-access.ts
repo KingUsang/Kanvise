@@ -22,10 +22,10 @@ export type ClassroomRecord = {
 
 export type ClassroomAccessFailure =
   | 'missing'
-  | 'wrong_school'
   | 'not_enrolled'
   | 'not_assigned_tutor'
   | 'lookup_failed'
+  | 'unsupported_role'
 
 export type ClassroomAccess =
   | { liveClass: ClassroomRecord; isHost: boolean }
@@ -38,18 +38,23 @@ export async function resolveClassroomAccess(
   user: ClassroomUser,
   level: ClassroomAccessLevel = 'view',
 ): Promise<ClassroomAccess> {
-  // Deliberately look up by ID first. Querying with school_id would turn a
-  // tenant mismatch and a database failure into an indistinguishable 404.
+  // Only the supported audiences may reach a Session. Other roles (including
+  // legacy super_admin) get no implicit access through an account match
+  // (DEV-LVC-033).
+  if (!['admin', 'tutor', 'student'].includes(user.role)) return { reason: 'unsupported_role' }
+  // Scope the lookup to the selected active account. A class in another
+  // account is indistinguishable from a missing one, so its existence is not
+  // revealed (DEV-ACC-003). A database failure still surfaces as lookup_failed.
   const { data, error } = await supabase.from('live_classes')
-    .select('*, courses(name), school:schools(name)')
+    .select('*, courses!live_classes_course_id_fkey(name), school:schools(name)')
     .eq('id', classId)
+    .eq('school_id', user.school_id)
     .maybeSingle()
 
   if (error) return { reason: 'lookup_failed' }
   if (!data) return { reason: 'missing' }
 
   const liveClass = data as ClassroomRecord
-  if (liveClass.school_id !== user.school_id) return { reason: 'wrong_school' }
 
   if (user.role === 'student' && liveClass.access_mode !== 'anyone_with_link') {
     const courseIds = await loadStudentCourseIds(user.id, user.school_id)
@@ -71,12 +76,12 @@ export function classroomAccessError(reason: ClassroomAccessFailure) {
   switch (reason) {
     case 'missing':
       return { status: 404 as const, error: 'Class not found', code: 'NOT_FOUND' }
-    case 'wrong_school':
-      return { status: 403 as const, error: 'This class belongs to a different centre', code: 'WRONG_SCHOOL' }
     case 'not_enrolled':
       return { status: 403 as const, error: 'You are not enrolled in this class', code: 'NOT_ENROLLED' }
     case 'not_assigned_tutor':
       return { status: 403 as const, error: 'You are not the tutor assigned to this class', code: 'NOT_CLASS_TUTOR' }
+    case 'unsupported_role':
+      return { status: 403 as const, error: 'Your role cannot access live classes', code: 'INSUFFICIENT_ROLE' }
     case 'lookup_failed':
       return { status: 500 as const, error: 'Could not verify class access', code: 'CLASS_ACCESS_FAILED' }
   }

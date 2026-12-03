@@ -1,6 +1,6 @@
 import { createHash, createHmac } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
-import { createEnrolledRoomRequest, createGuestRoomRequest, enrolledRoomFeatures, verifyPlugNmeetWebhook } from './client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createEnrolledRoomRequest, createGuestRoomRequest, enrolledRoomFeatures, plugNmeet, verifyPlugNmeetWebhook } from './client'
 
 describe('PlugNmeet provider contract', () => {
   it('creates an uncapped enrolled room with data-saving features', () => {
@@ -9,10 +9,16 @@ describe('PlugNmeet provider contract', () => {
     expect(request.empty_timeout).toBe(900)
     expect(request.metadata.room_features.enable_analytics).toBe(true)
     expect(request.metadata.room_features.recording_features.enable_auto_cloud_recording).toBe(false)
+    expect(request.metadata.room_features.recording_features.is_allow_local).toBe(true)
     expect(request.metadata.room_features.allow_screen_share).toBe(true)
+    expect(request.metadata.room_features.allow_view_other_webcams).toBe(false)
+    expect(request.metadata.room_features.shared_note_pad_features.is_allow).toBe(true)
+    expect(request.metadata.room_features.external_media_player_features.is_allow).toBe(true)
     expect(request.metadata.room_features.chat_features.is_allow_file_upload).toBe(false)
+    expect(request.metadata.room_features.insights_features.is_allow).toBe(false)
     expect(request.metadata.room_features.insights_features.transcription_features?.is_allow).toBe(false)
-    expect(request.metadata.room_features.insights_features.ai_features?.ai_text_chat_features?.is_allow).toBe(true)
+    expect(request.metadata.room_features.insights_features.ai_features?.is_allow).toBe(false)
+    expect(request.metadata.room_features.insights_features.ai_features?.ai_text_chat_features?.is_allow).toBe(false)
     expect(request.metadata.room_features.insights_features.ai_features?.meeting_summarization_features?.is_allow).toBe(false)
   })
 
@@ -31,11 +37,27 @@ describe('PlugNmeet provider contract', () => {
     expect(enrolledRoomFeatures().end_to_end_encryption_features.is_enabled).toBe(false)
   })
 
-  it('creates a restricted guest room on the same PlugNmeet server', () => {
+  it('creates a guest room with manual cloud recording on the same PlugNmeet server', () => {
     const request = createGuestRoomRequest({ roomId: 'guest-1', title: 'Try class', schoolId: 'school-1', courseId: null })
-    expect(request.metadata.room_features.recording_features.is_allow).toBe(false)
+    expect(request.metadata.room_features.recording_features.is_allow).toBe(true)
+    expect(request.metadata.room_features.recording_features.is_allow_cloud).toBe(true)
+    expect(request.metadata.room_features.recording_features.enable_auto_cloud_recording).toBe(false)
     expect(request.metadata.room_features.enable_analytics).toBe(false)
     expect(request.metadata.room_features.insights_features.is_allow).toBe(false)
     expect(request.metadata.extra_data.course_id).toBe('')
+  })
+})
+
+describe('PlugNmeet request deadline (DEV-INT-005)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+
+  it('sends every control-plane call with an abort signal', async () => {
+    vi.stubEnv('PLUGNMEET_SERVER_URL', 'https://pnm.example')
+    vi.stubEnv('PLUGNMEET_API_KEY', 'key')
+    vi.stubEnv('PLUGNMEET_API_SECRET', 'secret')
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: true, token: 't' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await plugNmeet.getJoinToken({ room_id: 'r', user_info: { name: 'n', user_id: 'u', is_admin: false } } as any)
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
   })
 })

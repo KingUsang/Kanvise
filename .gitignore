@@ -3,14 +3,18 @@ node_modules/
 
 # environment variables
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 
 # next.js build output
 web/.next/
 web/out/
+
+# generated test output
+test-results/
+web/test-results/
+playwright-report/
+web/playwright-report/
 
 # api build output
 api/dist/
@@ -28,3 +32,18 @@ yarn-error.log*
 .release-worktree
 .student-journey-worktree
 .qoder
+
+# local or generated artifacts that must not be tracked
+web/*-state.json
+out.js
+my_changes.patch
+scratch/
+web/login-error.png
+scripts/seed-demo.js
+scripts/seed-demo-env.js
+
+# local tool state (not project code)
+.codex/
+.venv-ux-journey/
+supabase/.branches/
+__pycache__/

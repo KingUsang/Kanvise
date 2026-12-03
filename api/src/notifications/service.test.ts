@@ -1,15 +1,25 @@
-import { describe, expect, it, vi } from 'vitest'
-import type { NotificationRepository } from './repository'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { NotificationRepository, PreferenceRecord } from './repository'
 import { deliverNotification } from './service'
+
+// No database in unit tests: the token issuer is a double.
+vi.mock('./unsubscribe', () => ({ issueUnsubscribeToken: vi.fn(async () => 'T'.repeat(43)) }))
+
+beforeEach(() => {
+  process.env.FRONTEND_URL = 'https://kanvise.com'
+  delete process.env.API_PUBLIC_URL
+})
 import type { NotificationRecipient } from './types'
 
 function fakeRepository(recipients: NotificationRecipient[]): NotificationRepository & {
   notifications: string[]
   deliveries: Map<string, { status: 'pending' | 'sent' | 'failed'; provider_message_id: string | null; attempt_count: number }>
+  claimed: Set<string>
 } {
   return {
     notifications: [],
     deliveries: new Map(),
+    claimed: new Set(),
     async resolveRecipients() { return recipients },
     async createInApp(input) {
       const key = `${input.event}:${input.relatedEntityId}:${input.recipientId}`
@@ -21,13 +31,19 @@ function fakeRepository(recipients: NotificationRecipient[]): NotificationReposi
       if (!this.deliveries.has(key)) this.deliveries.set(key, { status: 'pending', provider_message_id: null, attempt_count: 0 })
     },
     async getDelivery(key) { return this.deliveries.get(key)! },
-    async markDeliveryAttempt(key, attemptCount) {
-      this.deliveries.set(key, { ...this.deliveries.get(key)!, status: 'pending', attempt_count: attemptCount })
+    async claimDelivery(key) {
+      const current = this.deliveries.get(key)!
+      if (current.status === 'sent' || this.claimed.has(key)) return false
+      this.claimed.add(key)
+      this.deliveries.set(key, { ...current, status: 'pending', attempt_count: current.attempt_count + 1 })
+      return true
     },
     async markDeliverySent(key, providerMessageId) {
+      this.claimed.delete(key)
       this.deliveries.set(key, { ...this.deliveries.get(key)!, status: 'sent', provider_message_id: providerMessageId })
     },
     async markDeliveryFailed(key) {
+      this.claimed.delete(key)
       const current = this.deliveries.get(key)
       if (current) this.deliveries.set(key, { ...current, status: 'failed' })
     },
@@ -133,6 +149,31 @@ describe('deliverNotification', () => {
     }))
   })
 
+  it('uses an event-specific push title when the Bell title differs', async () => {
+    const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: null, firstName: 'Ada' }])
+    const sendPush = vi.fn(async () => ({ sent: 1, alreadySent: 0, skipped: 0, failures: [] }))
+
+    await deliverNotification({ ...request, title: 'Michael added a summary of Monday\'s lesson.', push: { ...request.push, title: 'Lesson summary ready' } }, {
+      repository, sendEmail: vi.fn(), sendPush, logger: quietLogger,
+    })
+
+    expect(sendPush).toHaveBeenCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({ title: 'Lesson summary ready' }),
+    }))
+  })
+
+  it('honours explicit channel omissions for Bell/email-only notifications', async () => {
+    const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada' }])
+    const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+    const sendPush = vi.fn(async () => ({ sent: 1, alreadySent: 0, skipped: 0, failures: [] }))
+    const result = await deliverNotification({
+      ...request,
+      channels: { inApp: true, push: false, email: true },
+    }, { repository, sendEmail, sendPush, logger: quietLogger })
+    expect(result).toMatchObject({ inAppCreated: 1, emailsSent: 1, pushSent: 0 })
+    expect(sendPush).not.toHaveBeenCalled()
+  })
+
   it('continues email and in-app delivery when push fails', async () => {
     const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'ada@example.com', firstName: 'Ada' }])
     const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
@@ -140,5 +181,154 @@ describe('deliverNotification', () => {
     const result = await deliverNotification(request, { repository, sendEmail, sendPush, logger: quietLogger })
     expect(result).toMatchObject({ inAppCreated: 1, emailsSent: 1, pushSent: 0 })
     expect(result.failures).toContainEqual(expect.objectContaining({ channel: 'push', error: 'push unavailable' }))
+  })
+
+  it('records and retries each channel independently (DEV-NTF-004)', async () => {
+    const state = new Map<string, string>()
+    const repository = {
+      ...fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada' }]),
+      async channelAlreadySent(key: any) { return state.get(key.channel) === 'sent' },
+      async recordChannel(key: any, status: string) { state.set(key.channel, status) },
+    }
+    const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+    const sendPush = vi.fn()
+      .mockResolvedValueOnce({ sent: 0, alreadySent: 0, skipped: 0, failures: [{ error: 'push service down' }] })
+      .mockResolvedValue({ sent: 1, alreadySent: 0, skipped: 0, failures: [] })
+
+    const first = await deliverNotification(request, { repository, sendEmail, sendPush, logger: quietLogger })
+    expect(first.failures).toEqual([expect.objectContaining({ channel: 'push' })])
+    expect(Object.fromEntries(state)).toEqual({ in_app: 'sent', push: 'failed', email: 'sent' })
+
+    const retry = await deliverNotification(request, { repository, sendEmail, sendPush, logger: quietLogger })
+    expect(retry.failures).toEqual([])
+    expect(Object.fromEntries(state)).toEqual({ in_app: 'sent', push: 'sent', email: 'sent' })
+    expect(sendPush).toHaveBeenCalledTimes(2)
+    expect(sendEmail).toHaveBeenCalledOnce()
+    expect(repository.notifications).toHaveLength(1)
+  })
+
+  it('does not let a failing state write break delivery', async () => {
+    const repository = {
+      ...fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: null, firstName: 'Ada' }]),
+      async recordChannel() { throw new Error('ledger down') },
+    }
+    const sendPush = vi.fn(async () => ({ sent: 1, alreadySent: 0, skipped: 0, failures: [] }))
+    const result = await deliverNotification(request, { repository, sendEmail: vi.fn(), sendPush, logger: quietLogger })
+    expect(result.failures).toEqual([])
+    expect(result.inAppCreated).toBe(1)
+  })
+
+  it('delivers a recap in-app and by push without any email template (DEV-NTF-003)', async () => {
+    const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada' }])
+    const sendEmail = vi.fn()
+    const sendPush = vi.fn(async () => ({ sent: 1, alreadySent: 0, skipped: 0, failures: [] }))
+    const { emailInput: _unused, ...base } = request
+    const result = await deliverNotification({ ...base, event: 'class_recap_ready' as const }, { repository, sendEmail, sendPush, logger: quietLogger })
+    expect(result).toMatchObject({ inAppCreated: 1, pushSent: 1, emailsSent: 0, skippedNoEmail: 0 })
+    expect(sendEmail).not.toHaveBeenCalled()
+  })
+
+  describe('switches (12 CFG-N, 09 SA-10)', () => {
+    const student = { id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada' }
+    const withPreferences = (rows: PreferenceRecord[] | Error) => {
+      const state = new Map<string, { status: string; error?: string }>()
+      return {
+        state,
+        repository: {
+          ...fakeRepository([student]),
+          async getPreferences() { if (rows instanceof Error) throw rows; return rows },
+          async getAccountName() { return 'Science Students Academy' },
+          async recordChannel(key: any, status: string, error?: string) { state.set(key.channel, { status, error }) },
+        },
+      }
+    }
+    const push = () => vi.fn(async () => ({ sent: 1, alreadySent: 0, skipped: 0, failures: [] }))
+
+    it('skips a switched-off email and records why', async () => {
+      const { repository, state } = withPreferences([{ personId: 'student-1', rowKey: 'lesson_reminders', pushOn: null, emailOn: false }])
+      const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+      const sendPush = push()
+      const result = await deliverNotification(request, { repository, sendEmail, sendPush, logger: quietLogger })
+      expect(sendEmail).not.toHaveBeenCalled()
+      expect(sendPush).toHaveBeenCalledOnce()
+      expect(result.switchedOff).toBe(1)
+      expect(state.get('email')).toEqual({ status: 'skipped', error: 'Switched off' })
+    })
+
+    it('uses an explicit CFG-N override when a reminder event is addressed to a tutor', async () => {
+      const { repository } = withPreferences([
+        { personId: 'student-1', rowKey: 'my_lesson_reminders', pushOn: false, emailOn: false },
+      ])
+      const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+      const sendPush = push()
+      await deliverNotification({
+        ...request,
+        event: 'lesson_reminder' as const,
+        recipients: { staffIds: ['student-1'] },
+        channelRules: { push: 'my_lesson_reminders', email: 'my_lesson_reminders' },
+      }, { repository, sendEmail, sendPush, logger: quietLogger })
+      expect(sendEmail).not.toHaveBeenCalled()
+      expect(sendPush).not.toHaveBeenCalled()
+    })
+
+    it('skips a switched-off push and still emails', async () => {
+      const { repository, state } = withPreferences([{ personId: 'student-1', rowKey: 'student_push', pushOn: false, emailOn: null }])
+      const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+      const sendPush = push()
+      await deliverNotification(request, { repository, sendEmail, sendPush, logger: quietLogger })
+      expect(sendPush).not.toHaveBeenCalled()
+      expect(sendEmail).toHaveBeenCalledOnce()
+      expect(state.get('push')).toEqual({ status: 'skipped', error: 'Switched off' })
+    })
+
+    it('never skips an essential event', async () => {
+      const { repository } = withPreferences([
+        { personId: 'student-1', rowKey: 'student_push', pushOn: false, emailOn: false },
+        { personId: 'student-1', rowKey: 'lesson_reminders', pushOn: false, emailOn: false },
+      ])
+      const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+      const sendPush = push()
+      const cancelled = {
+        ...request,
+        event: 'class_cancelled' as const,
+        emailInput: () => ({
+          firstName: 'Ada', classTitle: 'Physics', scheduledAt: '2026-07-20T15:00:00Z',
+          schoolName: 'Bright Minds', dashboardUrl: 'https://kanvise.com/dashboard',
+        }),
+      }
+      const result = await deliverNotification(cancelled, { repository, sendEmail, sendPush, logger: quietLogger })
+      expect(sendPush).toHaveBeenCalledOnce()
+      expect(sendEmail).toHaveBeenCalledWith('class_cancellation', expect.not.objectContaining({ unsubscribe: expect.anything() }))
+      expect(result.switchedOff).toBe(0)
+    })
+
+    it('sends with the defaults and logs when the switches cannot be read', async () => {
+      const { repository } = withPreferences(new Error('database unavailable'))
+      const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+      const sendPush = push()
+      const logger = { info: vi.fn(), error: vi.fn() }
+      await deliverNotification(request, { repository, sendEmail, sendPush, logger })
+      expect(sendEmail).toHaveBeenCalledOnce()
+      expect(sendPush).toHaveBeenCalledOnce()
+      expect(logger.error).toHaveBeenCalledWith('notification.preferences_read_failed', expect.objectContaining({ error: 'database unavailable' }))
+    })
+
+    it('gives a switchable email its unsubscribe link, the account as sender and the account timezone', async () => {
+      const { repository } = withPreferences([])
+      const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+      await deliverNotification(request, { repository, sendEmail, sendPush: push(), logger: quietLogger, resolveTimeZone: async () => 'Africa/Nairobi' })
+      expect(sendEmail).toHaveBeenCalledWith('live_class_reminder', expect.objectContaining({
+        senderName: 'Science Students Academy',
+        timeZone: 'Africa/Nairobi',
+        unsubscribe: { pageUrl: `https://kanvise.com/unsubscribe?token=${'T'.repeat(43)}`, oneClickUrl: null },
+      }))
+    })
+
+    it("uses the request's sender name before the account name", async () => {
+      const { repository } = withPreferences([])
+      const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+      await deliverNotification({ ...request, senderName: 'Michael Chen' }, { repository, sendEmail, sendPush: push(), logger: quietLogger })
+      expect(sendEmail).toHaveBeenCalledWith('live_class_reminder', expect.objectContaining({ senderName: 'Michael Chen' }))
+    })
   })
 })

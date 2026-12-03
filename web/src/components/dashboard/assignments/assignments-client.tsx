@@ -1,27 +1,56 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { ErrorState } from "@/components/dashboard/async-states";
+import { formatDeadline } from '@/lib/format-deadline';
+import React, { useEffect, useState } from "react";
 import { ChevronDown, CloudUpload, FileText } from "lucide-react";
-import { createBrowserClient } from '@supabase/ssr';
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { startNavigationProgress } from "@/components/navigation/NavigationProgress";
 import { UploadTaskStatus } from "@/components/uploads/upload-task-status";
 import { uploadFileWithProgress } from "@/lib/upload-with-progress";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
 import { authenticatedApiFetch } from "@/lib/authenticated-fetch";
+import { useActiveAccountId } from "@/lib/account-preference";
+import { assignmentQueryKeys } from "@/lib/assignment-query-keys";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
+
+function responseErrorMessage(response: Response, body: any, fallback: string) {
+  if (typeof body?.error === "string" && body.error) return body.error;
+  if (response.status === 401) return "Your session has ended. Please sign in again.";
+  return fallback;
+}
+
+const SESSION_ENDED_MESSAGE = "Your session has ended. Please sign in again.";
+
+function safeQueryErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error && error.message === SESSION_ENDED_MESSAGE ? SESSION_ENDED_MESSAGE : fallback;
+}
+
+type AssignmentListItem = {
+  id: string;
+  title: string;
+  deadline_at: string;
+  is_published: boolean;
+  submission_count?: number;
+  course?: { title?: string; name?: string } | null;
+};
+
+type AssignmentQueryData = {
+  courses: Array<{ id: string; title?: string; name?: string }>;
+  classContextName: string | null;
+  assignments: AssignmentListItem[];
+};
 
 export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) {
   const fetch = authenticatedApiFetch;
   const router = useRouter();
   const queryClient = useQueryClient();
+  const activeAccountId = useActiveAccountId();
   const searchParams = useSearchParams();
   const contextualCourseId = searchParams.get("course_id");
   const classContextId = searchParams.get("class_id");
-  const [courses, setCourses] = useState<any[]>([]);
-  const [classContextName, setClassContextName] = useState<string | null>(null);
-  const [assignments, setAssignments] = useState<any[]>([]);
 
   // Form State
   const [courseId, setCourseId] = useState("");
@@ -31,64 +60,53 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
   const [file, setFile] = useState<File | null>(null);
   // Status state
   const [isLoading, setIsLoading] = useState(false);
-  const [isFetching, setIsFetching] = useState(true);
   const [saveStage, setSaveStage] = useState<"idle" | "uploading" | "saving">("idle");
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
-
-  const fetchData = async () => {
-    const { data: session } = await supabase.auth.getSession();
-    const token = session.session?.access_token;
-    if (!token) return;
-
-    try {
-      // Fetch courses for the dropdown
-      const resCourses = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/courses`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+  const assignmentQuery = useQuery<AssignmentQueryData>({
+    queryKey: assignmentQueryKeys.list(activeAccountId, contextualCourseId ?? null, classContextId ?? null),
+    queryFn: async () => {
+      const resCourses = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/courses`);
       const courseBody = await resCourses.json().catch(() => null);
-      if (!resCourses.ok) throw new Error(courseBody?.error || "Could not load Subjects");
-      const loadedCourses = courseBody.data || [];
+      if (!resCourses.ok) throw new Error(responseErrorMessage(resCourses, courseBody, "Could not load Subjects"));
+      const loadedCourses = courseBody?.data || [];
       let visibleCourses = loadedCourses;
+      let nextClassContextName: string | null = null;
       if (classContextId) {
-        const classRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/classes/${classContextId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const classRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/classes/${classContextId}`);
         const classBody = await classRes.json().catch(() => null);
-        if (!classRes.ok) throw new Error(classBody?.error || "Could not load this class");
+        if (!classRes.ok) throw new Error(responseErrorMessage(classRes, classBody, "Could not load this class"));
         const classSubjectIds = new Set((classBody?.data?.courses || []).map((course: any) => course.id));
         visibleCourses = loadedCourses.filter((course: any) => classSubjectIds.has(course.id));
-        setClassContextName(classBody?.data?.name || "This class");
-      }
-      setCourses(visibleCourses);
-      if (contextualCourseId && visibleCourses.some((course: any) => course.id === contextualCourseId)) {
-        setCourseId(contextualCourseId);
+        if (contextualCourseId) visibleCourses = visibleCourses.filter((course: any) => course.id === contextualCourseId);
+        nextClassContextName = classBody?.data?.name || "This class";
       }
 
-      // Fetch assignments using the new aggregated backend endpoint
-      const resAssignments = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/assignments?page=1&page_size=20`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const assignmentBody = await resAssignments.json().catch(() => null);
-      if (!resAssignments.ok) throw new Error(assignmentBody?.error || "Could not load assignments");
-      setAssignments(assignmentBody.data || []);
-    } catch (err) {
-      console.error("Failed to fetch initial data", err);
-      toast.error("Could not load assignments", {
-        description: err instanceof Error ? err.message : "Refresh the page and try again.",
-      });
-    } finally {
-      setIsFetching(false);
-    }
-  };
+      const allAssignments = await fetchAllPages<any>(
+        (page) => fetch(`${process.env.NEXT_PUBLIC_API_URL}/assignments?page=${page}&page_size=100`),
+        "Could not load assignments",
+        (response, body) => responseErrorMessage(response, body, "Could not load assignments"),
+      );
+      return {
+        courses: visibleCourses,
+        classContextName: nextClassContextName,
+        assignments: allAssignments,
+      };
+    },
+  });
 
+  const courses = assignmentQuery.data?.courses || [];
+  const classContextName = assignmentQuery.data?.classContextName || null;
+  const assignments = assignmentQuery.data?.assignments || [];
+  const isFetching = assignmentQuery.isPending;
+
+  // A subject deep link preselects its subject once the class subjects load.
   useEffect(() => {
-    fetchData();
-  }, [contextualCourseId, classContextId]);
+    const loaded = assignmentQuery.data?.courses || [];
+    if (contextualCourseId && loaded.some((course: any) => course.id === contextualCourseId)) {
+      setCourseId(contextualCourseId);
+    }
+  }, [contextualCourseId, assignmentQuery.data?.courses]);
 
   const handleSubmit = async (publish: boolean) => {
     if (!courseId || !title || !description || !deadline) {
@@ -100,9 +118,6 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
     setSaveStage(file ? "uploading" : "saving");
     setUploadProgress(file ? 0 : null);
     try {
-      const { data: session } = await supabase.auth.getSession();
-      const token = session.session?.access_token;
-      
       let fileKey = null;
 
       if (file) {
@@ -110,8 +125,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
         const presignRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/storage/presigned-url`, {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
+            "Content-Type": "application/json"
           },
           body: JSON.stringify({
             file_name: file.name,
@@ -121,13 +135,8 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
             course_id: courseId
           })
         });
-
-        if (!presignRes.ok) {
-          const errData = await presignRes.json();
-          throw new Error(errData.error || "Failed to get upload URL");
-        }
-        
-        const presignData = await presignRes.json();
+        const presignData = await presignRes.json().catch(() => null);
+        if (!presignRes.ok) throw new Error(responseErrorMessage(presignRes, presignData, "Failed to get upload URL"));
         
         // 2. Upload directly to Cloudflare R2
         await uploadFileWithProgress(presignData.data.presigned_url, file, setUploadProgress);
@@ -140,8 +149,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
       const assignRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/courses/${courseId}/assignments`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
           title,
@@ -155,10 +163,8 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
         })
       });
 
-      if (!assignRes.ok) {
-        const errorData = await assignRes.json();
-        throw new Error(errorData.error || "Failed to create assignment");
-      }
+      const assignmentBody = await assignRes.json().catch(() => null);
+      if (!assignRes.ok) throw new Error(responseErrorMessage(assignRes, assignmentBody, "Failed to create assignment"));
 
       toast.success(publish ? "Assignment published" : "Assignment saved as a draft");
       if (classContextId) {
@@ -167,7 +173,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
           queryClient.invalidateQueries({ queryKey: ["class-insights", classContextId] }),
         ]);
         startNavigationProgress();
-        router.push(`/dashboard/classes/${classContextId}?tab=assessments`);
+        router.push(`/dashboard/classes/${classContextId}?tab=assessments${contextualCourseId ? `&subject=${encodeURIComponent(contextualCourseId)}` : ''}`);
         return;
       }
       setTitle("");
@@ -175,9 +181,11 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
       setDeadline("");
       setFile(null);
       setCourseId("");
-      fetchData(); // Refresh the ledger immediately
+      await queryClient.invalidateQueries({
+        queryKey: assignmentQueryKeys.list(activeAccountId, contextualCourseId ?? null, classContextId ?? null),
+      });
     } catch (err: any) {
-      toast.error("Could not save the assignment", { description: err.message });
+      toast.error("Could not save the assignment", { description: safeQueryErrorMessage(err, "Please try again.") });
     } finally {
       setIsLoading(false);
       setSaveStage("idle");
@@ -214,7 +222,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
           <div className="rounded-xl border border-dashboard-outline bg-[#faf9ff] px-5 py-4">
             <p className="text-xs font-bold uppercase tracking-[.14em] text-dashboard-accent">Class assessment</p>
             <h2 className="mt-1 text-xl font-bold text-[#180d62]">Create assignment</h2>
-            <p className="mt-1 text-sm text-dashboard-muted">{classContextName ? `This assignment is only for students in ${classContextName}.` : "Choose a subject, add the work and set a deadline."}</p>
+            <p className="mt-1 text-sm text-dashboard-muted">{classContextName ? `This assignment is only for learners in ${classContextName}.` : "Choose a subject, add the work and set a deadline."}</p>
           </div>
         ) : (
           <DashboardPageHeader
@@ -237,6 +245,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
                     id="course-select"
                     value={courseId}
                     onChange={(e) => setCourseId(e.target.value)}
+                    disabled={Boolean(contextualCourseId)}
                     className="w-full cursor-pointer appearance-none rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface px-3 py-2.5 text-base text-dashboard-foreground outline-none focus:border-dashboard-primary focus:ring-1 focus:ring-dashboard-primary"
                   >
                     <option disabled value="">Select a Subject...</option>
@@ -247,7 +256,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
                   <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-dashboard-muted" />
                 </div>
                 {courses.length === 0 && !isFetching && (
-                  <p className="text-xs leading-5 text-dashboard-muted">No subjects are available. Ask the centre admin to create a subject or assign one to you.</p>
+                  <p className="text-xs leading-5 text-dashboard-muted">No subjects are available. Ask the account administrator to create a subject or assign one to you.</p>
                 )}
               </div>
 
@@ -292,7 +301,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
                 id="description" 
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Paste or write the question(s) students must answer. For example: A ₦140,000 is shared between Abu, Kayode and Uche..."
+                placeholder="Paste or write the question(s) Learners must answer. For example: A ₦140,000 is shared between Abu, Kayode and Uche..."
                 className="h-full w-full resize-none rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface px-3 py-2.5 text-base text-dashboard-foreground outline-none placeholder:text-dashboard-muted focus:border-dashboard-primary focus:ring-1 focus:ring-dashboard-primary"
               />
             </div>
@@ -342,7 +351,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
 
           {/* Card Footer Actions */}
           <div className="flex flex-col gap-4 rounded-b bg-dashboard-surface p-4 md:flex-row md:items-center md:justify-between">
-            <div className="min-w-0 flex-1">{isLoading ? <UploadTaskStatus label={saveStage === "uploading" ? "Uploading assignment file" : "Saving assignment"} progress={saveStage === "uploading" ? uploadProgress : null} /> : <p className="text-xs leading-5 text-dashboard-muted">Save a draft to finish later, or publish when students should receive it.</p>}</div>
+            <div className="min-w-0 flex-1">{isLoading ? <UploadTaskStatus label={saveStage === "uploading" ? "Uploading assignment file" : "Saving assignment"} progress={saveStage === "uploading" ? uploadProgress : null} /> : <p className="text-xs leading-5 text-dashboard-muted">Save a draft to finish later, or publish when learners should receive it.</p>}</div>
 
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center justify-end gap-3">
@@ -382,7 +391,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
         <div className="flex flex-col gap-1 flex-shrink-0">
           <h2 className="text-lg font-semibold text-dashboard-foreground">Recent assignments</h2>
           <p className="text-sm font-light text-dashboard-muted">
-            Track upcoming deadlines and student submissions.
+            Track upcoming deadlines and learner submissions.
           </p>
         </div>
 
@@ -398,6 +407,8 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
           <div className="overflow-y-auto flex-1">
             {isFetching ? (
               <div className="p-8 text-center text-sm text-dashboard-muted">Loading assignments…</div>
+            ) : assignmentQuery.isError && !assignmentQuery.data ? (
+              <ErrorState message={safeQueryErrorMessage(assignmentQuery.error, "Could not load assignments. Please try again.")} onRetry={() => void assignmentQuery.refetch()} />
             ) : assignments.length === 0 ? (
               <div className="p-8 text-center text-sm text-dashboard-muted">
                 <FileText className="mx-auto mb-3 h-8 w-8 text-dashboard-outline" />
@@ -407,7 +418,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
             ) : (
               assignments.map((assignment, index) => {
                 const isDraft = !assignment.is_published;
-                const dateString = new Date(assignment.deadline_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                const dateString = formatDeadline(assignment.deadline_at);
                 
                 return (
                   <div 

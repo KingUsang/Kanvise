@@ -1,8 +1,8 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { getDashboardAccess } from '@/config/dashboard-navigation'
 import { safeRedirectPath } from '@/lib/safe-redirect'
 import { postAuthDestination, type KanviseRole } from '@/lib/auth-continuation'
+import { ACCOUNT_APP_COOKIE_NAME, appRole, parseAccountApp } from '@/lib/account-cookie'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -32,9 +32,10 @@ export async function updateSession(request: NextRequest) {
 
   const isAuthRoute = request.nextUrl.pathname.startsWith('/auth')
   const isDashboardRoute = request.nextUrl.pathname.startsWith('/dashboard')
-  const isJoinRoute = request.nextUrl.pathname.startsWith('/join')
   const isAccountSetupRoute = request.nextUrl.pathname.startsWith('/account/setup')
-  const isProtectedRoute = isDashboardRoute || isAccountSetupRoute
+  const isAccountPickerRoute = request.nextUrl.pathname.startsWith('/account/select')
+  const isOnboardingRoute = request.nextUrl.pathname.startsWith('/onboarding')
+  const isProtectedRoute = isDashboardRoute || isAccountSetupRoute || isAccountPickerRoute || isOnboardingRoute
 
   let claims: Record<string, any> | null = null
   try {
@@ -74,17 +75,20 @@ export async function updateSession(request: NextRequest) {
 
   if (claims) {
     // Route redirects improve UX only; API/RLS still enforce permissions.
-    // Prefer server-controlled app_metadata and retain a legacy fallback until
-    // existing sessions have refreshed.
+    // app_metadata is the only claim source accepted for role hints.
     const appMetadata = claims.app_metadata || {}
-    const userMetadata = claims.user_metadata || {}
-    const kanvise_role = appMetadata.kanvise_role || appMetadata.role || userMetadata.kanvise_role || 'student'
+    const claimRole = appMetadata.kanvise_role || appMetadata.role || 'student'
     const schoolId = appMetadata.school_id
-    const needsAdminSetup = kanvise_role === 'admin' && !schoolId
+    // A person can be a student in one account and a tutor in another, so the
+    // selected account's app hint (kanvise_account_app) decides which app the
+    // redirects below use. Without it the claim decides, as before.
+    const kanvise_role = appRole(claimRole, parseAccountApp(request.cookies.get(ACCOUNT_APP_COOKIE_NAME)?.value))
+    const needsAdminSetup = claimRole === 'admin' && !schoolId
     // Redirect logged in users away from auth routes (unless they are doing a password reset or similar)
     const isPasswordSetupRoute = request.nextUrl.pathname.includes('reset-password')
       || request.nextUrl.pathname.includes('accept-invitation')
       || request.nextUrl.pathname.includes('complete-invitation')
+      || request.nextUrl.pathname.includes('complete-profile')
       || request.nextUrl.pathname.includes('/auth/invitation')
     if (isAuthRoute && !isPasswordSetupRoute) {
       const url = request.nextUrl.clone()
@@ -125,14 +129,10 @@ export async function updateSession(request: NextRequest) {
         const url = request.nextUrl.clone()
         url.pathname = '/dashboard/student'
         return NextResponse.redirect(url)
-      } else if (kanvise_role === 'tutor' && getDashboardAccess(request.nextUrl.pathname) === 'admin') {
-        // Do not rely on hidden navigation: stop a tutor who types or follows an
-        // admin-only URL before any page code or API request runs.
-        const url = request.nextUrl.clone()
-        url.pathname = '/dashboard'
-        url.searchParams.set('notice', 'not-authorised')
-        return NextResponse.redirect(url)
       }
+      // A tutor who opens an admin-only URL is not redirected: the dashboard
+      // shell renders the Not available page in place (01-app-shell SH-14a)
+      // before any page code runs, and the API checks every request.
     }
   }
 
