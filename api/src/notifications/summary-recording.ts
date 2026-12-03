@@ -1,8 +1,9 @@
 import { supabase } from '../lib/supabase'
 import { listCourseLearnerIds } from '../lib/student-course-access'
+import { heldMessageBuilders, type HeldMessageBuilder, type HeldMessageRow } from './held-messages'
 import { deliverNotification } from './service'
 import { notificationPath } from './routes'
-import type { NotificationRecipient, NotificationResult } from './types'
+import type { NotificationRecipient, NotificationRequest, NotificationResult } from './types'
 
 type Deliver = typeof deliverNotification
 const db = supabase as any
@@ -21,16 +22,22 @@ function personName(row: { first_name?: string | null; last_name?: string | null
   return [row?.first_name, row?.last_name].filter(Boolean).join(' ') || fallback
 }
 
-export function notifyLessonSummaryCompleted(input: {
+function lessonSummaryCompletedRequest(input: {
   id: string; schoolId: string; studentIds: string[]; tutorName: string; lessonDay: string
-}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+}): NotificationRequest<'lesson_summary_completed'> {
   const body = `${input.tutorName} added a summary of ${input.lessonDay}'s lesson.`
-  return deliver({
+  return {
     schoolId: input.schoolId, event: 'lesson_summary_completed',
     recipients: { recipientIds: input.studentIds }, title: `${input.tutorName} added a summary of ${input.lessonDay}'s lesson.`, body,
     relatedEntityType: 'lesson_summary', relatedEntityId: input.id,
     push: { title: 'Lesson summary ready', body, url: notificationPath('learnerLesson', input.id) },
-  })
+  }
+}
+
+export function notifyLessonSummaryCompleted(input: {
+  id: string; schoolId: string; studentIds: string[]; tutorName: string; lessonDay: string
+}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+  return deliver(lessonSummaryCompletedRequest(input))
 }
 
 export function notifyLessonSummaryEdited(input: {
@@ -142,6 +149,27 @@ export async function loadLessonSummaryNotification(payload: LessonPayload) {
   const tutor = personName(lesson.tutor, 'Your tutor')
   if (payload.kind === 'missed') return { id: payload.lessonId, schoolId: payload.schoolId, studentIds, tutorName: tutor, kind: payload.kind }
   return { id: payload.lessonId, schoolId: payload.schoolId, studentIds, tutorName: tutor, lessonDay: lessonDay(lesson.scheduled_at, lesson.timezone), kind: payload.kind }
+}
+
+/**
+ * NTF-301 is released through the shared held-message worker so reopening a
+ * summary (Undo) cancels delivery and a later summary state wins for the lesson.
+ * The builder re-reads the current summary and audience at release time.
+ */
+export async function buildLessonSummaryCompletedRequest(
+  row: HeldMessageRow,
+  load: typeof loadLessonSummaryNotification = loadLessonSummaryNotification,
+): Promise<NotificationRequest<'lesson_summary_completed'> | null> {
+  if (row.event !== 'lesson_summary_completed') return null
+  const lessonId = typeof row.params.lessonId === 'string' ? row.params.lessonId : null
+  if (!lessonId) return null
+  const input = await load({ schoolId: row.school_id, lessonId, kind: 'completed' })
+  if (!input || input.kind !== 'completed') return null
+  return lessonSummaryCompletedRequest(input)
+}
+
+export function registerSummaryHeldBuilders() {
+  heldMessageBuilders.lesson_summary_completed = buildLessonSummaryCompletedRequest as HeldMessageBuilder
 }
 
 export async function loadSummaryToWrite(payload: SummaryToWritePayload) {

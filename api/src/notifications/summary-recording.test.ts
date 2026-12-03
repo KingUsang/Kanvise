@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  buildLessonSummaryCompletedRequest,
   notifyLessonMissed,
   notifyLessonSummaryCompleted,
   notifyLessonSummaryEdited,
@@ -8,6 +9,7 @@ import {
   notifyRecordingReadyTutor,
   notifySummaryToWrite,
 } from './summary-recording'
+import type { HeldMessageRow } from './held-messages'
 
 beforeEach(() => { process.env.FRONTEND_URL = 'https://kanvise.test/' })
 
@@ -27,6 +29,22 @@ describe('Step 9 summary and recording triggers', () => {
       title: "Michael added a summary of Monday's lesson.",
       push: { title: 'Lesson summary ready', url: '/dashboard/student/lessons/lesson-1' },
     }))
+  })
+
+  it('builds completed summaries from current state for the held-message releaser', async () => {
+    const row: HeldMessageRow = {
+      id: 'held-1', school_id: 'school-1', actor_id: 'tutor-1', subject_key: 'lesson:1',
+      event: 'lesson_summary_completed', params: { lessonId: 'lesson-1' }, status: 'released',
+      release_at: '2026-12-01T10:05:00.000Z', attempts: 1,
+    }
+    const load = vi.fn(async () => ({
+      id: 'lesson-1', schoolId: 'school-1', studentIds: ['student-1'], tutorName: 'Michael',
+      lessonDay: 'Monday', kind: 'completed' as const,
+    }))
+    await expect(buildLessonSummaryCompletedRequest(row, load as any)).resolves.toMatchObject({
+      event: 'lesson_summary_completed', recipients: { recipientIds: ['student-1'] },
+    })
+    expect(load).toHaveBeenCalledWith({ schoolId: 'school-1', lessonId: 'lesson-1', kind: 'completed' })
   })
 
   it('keeps edited summaries Bell-only and misses optional notices unless requested', async () => {
