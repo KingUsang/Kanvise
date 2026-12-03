@@ -137,6 +137,7 @@ export async function deliverNotification<K extends NotificationEvent>(
       const channelKey = (channel: 'in_app' | 'push' | 'email') => ({
         schoolId: request.schoolId, event: request.event, relatedEntityId: request.relatedEntityId, recipientId: recipient.id, channel,
       })
+      let pushDelivered = false
       // Channel state is bookkeeping only: a failure to read or write it must
       // never block delivery or turn into a delivery failure.
       const alreadySent = async (channel: 'in_app' | 'push' | 'email') => {
@@ -168,6 +169,7 @@ export async function deliverNotification<K extends NotificationEvent>(
       }
 
       const pushSentBefore = request.channels?.push === false ? false : await alreadySent('push')
+      pushDelivered = pushSentBefore
       if (request.channels?.push === false) {
         await record('push', 'skipped', 'Not requested for this notification')
       } else if (!pushSentBefore && !channelOn(recipient.id, 'push')) {
@@ -189,6 +191,7 @@ export async function deliverNotification<K extends NotificationEvent>(
         result.pushSent += push.sent
         result.pushAlreadySent += push.alreadySent
         result.pushSkipped += push.skipped
+        pushDelivered = push.sent > 0 || push.alreadySent > 0
         for (const failure of push.failures) {
           result.failures.push({ recipientId: recipient.id, channel: 'push', error: failure.error })
         }
@@ -207,6 +210,10 @@ export async function deliverNotification<K extends NotificationEvent>(
       if (!recipient.email) {
         result.skippedNoEmail += 1
         await record('email', 'skipped', 'Recipient has no email address')
+        return
+      }
+      if (request.emailOnlyWithoutPush && pushDelivered) {
+        await record('email', 'skipped', 'Push was delivered')
         return
       }
       if (await alreadySent('email')) {

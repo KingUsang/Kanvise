@@ -4,6 +4,7 @@ import { notifyAssignmentDeadline, notifyClassCancelled, notifyLiveClassReminder
 import { deliverHomeworkQuizNotification, type HomeworkQuizNotificationPayload } from '../notifications/homework-quizzes'
 import { deliverAccountLifecycleJob, type AccountLifecycleJob } from '../notifications/account-lifecycle'
 import { deliverLessonLifecycleJob, type LessonLifecycleJob } from '../notifications/lesson-lifecycle'
+import { deliverLessonExceptionJob, LESSON_EXCEPTION_NOTIFY_JOB, type LessonExceptionJob } from '../notifications/lesson-exceptions'
 import {
   loadLessonSummaryNotification,
   loadRecordingNotification,
@@ -308,6 +309,10 @@ export function createNotificationJobHandlers(dependencies = defaults): DurableJ
     [LESSON_LIFECYCLE_NOTIFY_JOB]: async (job) => {
       const delivery = await deliverLessonLifecycleJob(job.payload as unknown as LessonLifecycleJob)
       await finishNotification(job, delivery?.failures.length || 0, async () => {}, dependencies, 'lesson_lifecycle')
+    },
+    [LESSON_EXCEPTION_NOTIFY_JOB]: async (job) => {
+      const delivery = await deliverLessonExceptionJob(job.payload as unknown as LessonExceptionJob)
+      await finishNotification(job, delivery?.failures.length || 0, async () => {}, dependencies, 'lesson_exception')
     },
     [STARTING_CHECK_FINISHED_NOTIFY_JOB]: async (job) => {
       const input = await dependencies.loadStartingCheckFinished(job.payload as StartingCheckFinishedPayload)

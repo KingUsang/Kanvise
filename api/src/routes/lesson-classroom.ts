@@ -24,6 +24,7 @@ import {
 } from '../lib/lesson-classroom'
 import { concernAdmins, sendConcern } from '../lib/lesson-concern'
 import { notifyLessonRemind, notifyLessonStarted, notifyStudentWaiting } from '../notifications/triggers'
+import { enqueueLessonException, type LessonMessageKind } from '../notifications/lesson-exceptions'
 import { ensurePlugNmeetReady } from '../plugnmeet/classroom-lifecycle'
 import { createTestRoom, getPlugNmeetClientConfig } from '../plugnmeet/provider'
 import {
@@ -72,6 +73,8 @@ async function reach(c: any): Promise<{ lesson: ClassroomLesson } | { error: Res
 const adminMode = adminModeFor
 
 const watching = (c: any) => c.json({ error: 'You are watching this lesson. Choose Lead to start or end it.', code: 'WATCH_ONLY' }, 403)
+const tutorMessageSchema = z.object({ kind: z.enum(['running_late', 'starting_now', 'cant_make_it']) }).strict()
+const studentMessageSchema = z.object({ kind: z.enum(['running_late', 'cant_make_it', 'need_another_time']) }).strict()
 
 /**
  * The recording decision for a lesson whose room may already exist. The room's recording switch is fixed when it is
@@ -446,6 +449,24 @@ lessonClassroomRouter.post('/:id/remind/:studentId', staff, async (c) => {
   }
 })
 
+// POST /lesson-classroom/:id/message/:studentId: the Tutor's NTF-215 chip.
+lessonClassroomRouter.post('/:id/message/:studentId', staff, async (c) => {
+  const studentId = c.req.param('studentId') as string
+  const parsed = tutorMessageSchema.safeParse(await c.req.json().catch(() => null))
+  if (!UUID_PATTERN.test(studentId) || !parsed.success) return notFound(c)
+  try {
+    const found = await reach(c)
+    if ('error' in found) return found.error
+    const { lesson } = found
+    if (accountOf(c).role !== 'tutor' || lesson.tutor_id !== userOf(c).id) return notFound(c)
+    if (lesson.status === 'cancelled' || !(await loadLessonStudentIds(lesson)).includes(studentId)) return notFound(c)
+    await enqueueLessonException({ kind: 'tutor_message', schoolId: lesson.school_id, lessonId: lesson.id, studentId, messageKind: parsed.data.kind as LessonMessageKind })
+    return c.json({ data: { queued: true } }, 202)
+  } catch (error) {
+    return failed(c, error, 'send the lesson message')
+  }
+})
+
 // POST /lesson-classroom/:id/end: End lesson. The room closing completes it (webhook or reconciler).
 lessonClassroomRouter.post('/:id/end', staff, async (c) => {
   try {
@@ -623,6 +644,23 @@ publicLessonLinksRouter.post('/:token/concern', async (c) => {
   }
 })
 
+// POST /public/lesson-links/:token/message: the Student's NTF-216 chip.
+publicLessonLinksRouter.post('/:token/message', async (c) => {
+  const parsed = studentMessageSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Choose a lesson message.', code: 'VALIDATION_ERROR' }, 400)
+  try {
+    const opened = await openLink(c)
+    if ('response' in opened) return opened.response
+    const { state, lesson } = opened
+    if (state.role !== 'student') return c.json({ error: 'Sign in to send a lesson message.', code: 'SIGN_IN_REQUIRED' }, 403)
+    if (!(await loadLessonStudentIds(lesson)).includes(state.person_id as string)) return c.json({ error: 'Lesson not found', code: 'LESSON_NOT_FOUND' }, 404)
+    await enqueueLessonException({ kind: 'student_message', schoolId: lesson.school_id, lessonId: lesson.id, studentId: state.person_id as string, messageKind: parsed.data.kind as LessonMessageKind })
+    return c.json({ data: { queued: true } }, 202)
+  } catch (error) {
+    return failed(c, error, 'send the lesson message')
+  }
+})
+
 const connectSchema = z.object({ connection_id: z.string().uuid(), replace: z.boolean().optional() }).strict()
 
 // POST /public/lesson-links/:token/connect: one device at a time (CR-05), then the room token once the lesson has started.
@@ -637,7 +675,15 @@ publicLessonLinksRouter.post('/:token/connect', async (c) => {
     const current = await studentState(lesson)
     if (current.state !== 'go_in') return c.json({ data: current }, 409)
     const claim = await claimConnection(state.link_id as string, parsed.data.connection_id, Boolean(parsed.data.replace))
-    if (!claim.claimed) return c.json({ data: { state: 'open_elsewhere' } }, 409)
+    if (!claim.claimed) {
+      const { data: tutorPresence, error: presenceError } = await db.from('lesson_presence').select('id').eq('lesson_id', lesson.id).eq('person_id', lesson.tutor_id).eq('role', 'tutor').is('left_at', null).limit(1)
+      if (presenceError) throw presenceError
+      if (tutorPresence?.length) {
+        await enqueueLessonException({ kind: 'link_opened_elsewhere', schoolId: lesson.school_id, lessonId: lesson.id, studentId: state.person_id as string })
+        // The queue payload re-reads the current Tutor presence before delivery.
+      }
+      return c.json({ data: { state: 'open_elsewhere' } }, 409)
+    }
     const worker = await ensurePlugNmeetReady()
     if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
     const { data: room } = await db.from('live_classes').select('provider_room_id, access_mode').eq('id', lesson.id).maybeSingle()

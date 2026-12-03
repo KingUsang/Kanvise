@@ -8,7 +8,7 @@ const NOW = new Date('2026-12-01T15:00:00.000Z')
 const minutes = (value: number) => new Date(NOW.getTime() + value * 60_000).toISOString()
 
 const lesson = (over: Partial<AlertLesson> = {}): AlertLesson => ({
-  id: 'l1', school_id: 'a1', course_id: 'c1', tutor_id: 't1', title: 'Quadratics', scheduled_at: minutes(30), timezone: 'Africa/Lagos',
+  id: 'l1', school_id: 'a1', course_id: 'c1', tutor_id: 't1', title: 'Quadratics', scheduled_at: minutes(30), duration_minutes: 60, timezone: 'Africa/Lagos',
   students_managed: true, status: 'scheduled', lesson_started_at: null, ...over,
 })
 
@@ -123,5 +123,29 @@ describe('a student is waiting (CR-11, NTF-211)', () => {
     const result = await runLessonAlertsJob(NOW, value)
     expect(result.notStarted.sent).toBe(2)
     expect(result.waiting.sent).toBe(1)
+  })
+})
+
+describe('lesson not held (NTF-214)', () => {
+  it('queues only after the scheduled lesson duration has elapsed', async () => {
+    const { value } = deps({ lessons: [lesson({ scheduled_at: minutes(-61), duration_minutes: 60 })] })
+    const enqueueException = vi.fn(async () => 'job-1')
+    value.repository.notHeld = async () => [lesson({ scheduled_at: minutes(-61), duration_minutes: 60 })]
+    value.enqueueException = enqueueException
+
+    await runLessonAlertsJob(NOW, value)
+
+    expect(enqueueException).toHaveBeenCalledWith({ kind: 'lesson_not_held', schoolId: 'a1', lessonId: 'l1' })
+  })
+
+  it('does not queue a lesson still inside its scheduled duration', async () => {
+    const { value } = deps()
+    const enqueueException = vi.fn(async () => 'job-1')
+    value.repository.notHeld = async () => [lesson({ scheduled_at: minutes(-30), duration_minutes: 60 })]
+    value.enqueueException = enqueueException
+
+    await runLessonAlertsJob(NOW, value)
+
+    expect(enqueueException).not.toHaveBeenCalled()
   })
 })

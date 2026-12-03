@@ -3,6 +3,7 @@ import { lessonWords } from '../lib/join-links'
 import { ensureLessonLink } from '../lib/lesson-links'
 import { NOT_STARTED_ALERT_MINUTES, WAITING_FRESH_MS } from '../lib/classroom-state'
 import { notifyLessonNotStarted, notifyLessonReminder, notifyStudentWaiting, notifyTutorLessonReminder } from '../notifications/triggers'
+import { enqueueLessonException } from '../notifications/lesson-exceptions'
 
 /*
  * The scheduled lesson alerts (07 CR-11, 18 NTF-207, NTF-208, NTF-212). Runs every minute. "Student is waiting" (NTF-211) and
@@ -24,6 +25,7 @@ export type AlertLesson = {
   tutor_id: string
   title: string
   scheduled_at: string
+  duration_minutes: number
   timezone: string | null
   students_managed: boolean
   status: string
@@ -43,12 +45,14 @@ export type AlertsRepository = {
   courseName(courseId: string | null): Promise<string>
   tutorInRoom(lessonId: string, tutorId: string): Promise<boolean>
   waitingFirstNames(lessonId: string, since: Date): Promise<string[]>
+  /** Scheduled lessons whose end has passed without a start; the worker rechecks current state. */
+  notHeld?(now: Date): Promise<AlertLesson[]>
 }
 
 export const UPCOMING_PAGE = 200
 const MAX_UPCOMING_PAGES = 25
 
-const LESSON_COLUMNS = 'id, school_id, course_id, tutor_id, title, scheduled_at, timezone, students_managed, status, lesson_started_at'
+const LESSON_COLUMNS = 'id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, timezone, students_managed, status, lesson_started_at'
 
 function rethrow<T>(result: { data: T; error: unknown }): T {
   if (result.error) throw result.error
@@ -68,6 +72,11 @@ export const alertsRepository: AlertsRepository = {
       .in('status', ['scheduled', 'starting', 'ready', 'live']).is('lesson_started_at', null).not('course_id', 'is', null)
       .gte('scheduled_at', from.toISOString()).lte('scheduled_at', to.toISOString())
       .order('scheduled_at', { ascending: true }).limit(200)) as AlertLesson[] | null) || []
+  },
+  async notHeld(now) {
+    return (rethrow(await db.from('live_classes').select(LESSON_COLUMNS)
+      .eq('status', 'scheduled').is('lesson_started_at', null).not('course_id', 'is', null)
+      .lte('scheduled_at', now.toISOString()).order('scheduled_at', { ascending: true }).limit(200)) as AlertLesson[] | null) || []
   },
   async studentIds(lesson) {
     if (lesson.students_managed) {
@@ -118,6 +127,7 @@ export type AlertsDependencies = {
   /** The student's personal link (made when they have none). */
   linkFor: (lesson: AlertLesson, studentId: string) => Promise<string>
   logger: Pick<Console, 'info' | 'error'>
+  enqueueException?: typeof enqueueLessonException
 }
 
 const defaults: AlertsDependencies = {
@@ -128,6 +138,7 @@ const defaults: AlertsDependencies = {
   waiting: notifyStudentWaiting,
   linkFor: async (lesson, studentId) => (await ensureLessonLink({ schoolId: lesson.school_id, actorId: lesson.tutor_id, lessonId: lesson.id, personId: studentId, role: 'student' })).url,
   logger: console,
+  enqueueException: enqueueLessonException,
 }
 
 /**
@@ -240,10 +251,27 @@ export async function runStudentWaiting(now = new Date(), dependencies: AlertsDe
   return { sent, failures }
 }
 
+/** NTF-214: once a scheduled lesson ends without a start, queue the Tutor Page/push notice. */
+export async function runLessonNotHeld(now = new Date(), dependencies: AlertsDependencies = defaults) {
+  const lessons = dependencies.repository.notHeld ? await dependencies.repository.notHeld(now) : []
+  let queued = 0
+  for (const lesson of lessons) {
+    if (Date.parse(lesson.scheduled_at) + 60_000 * lesson.duration_minutes > now.getTime()) continue
+    try {
+      await (dependencies.enqueueException || enqueueLessonException)({ kind: 'lesson_not_held', schoolId: lesson.school_id, lessonId: lesson.id })
+      queued += 1
+    } catch (error) {
+      dependencies.logger.error('job.lesson_not_held.enqueue_failed', { lessonId: lesson.id, error })
+    }
+  }
+  return { queued }
+}
+
 export async function runLessonAlertsJob(now = new Date(), dependencies: AlertsDependencies = defaults) {
   const waiting = await runStudentWaiting(now, dependencies)
+  const notHeld = await runLessonNotHeld(now, dependencies)
   const reminders = await runLessonReminders(now, dependencies)
   const notStarted = await runLessonNotStarted(now, dependencies)
-  dependencies.logger.info('job.lesson_alerts.complete', { reminders, notStarted, waiting })
-  return { reminders, notStarted, waiting }
+  dependencies.logger.info('job.lesson_alerts.complete', { reminders, notStarted, waiting, notHeld })
+  return { reminders, notStarted, waiting, notHeld }
 }

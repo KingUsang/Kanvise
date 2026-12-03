@@ -29,6 +29,10 @@ export const notificationEmailEvents = {
   lesson_remind: null,
   student_waiting: null,
   lesson_not_started: null,
+  lesson_not_held: null,
+  tutor_lesson_message: 'lesson_lifecycle',
+  student_lesson_message: 'lesson_lifecycle',
+  lesson_link_opened_elsewhere: null,
   starting_check_sent: 'starting_check_sent',
   starting_check_reminder: 'starting_check_reminder',
   starting_check_finished: 'starting_check_finished',
@@ -98,6 +102,8 @@ export type NotificationRequest<K extends NotificationEvent> = EmailInputFor<K> 
   channelRules?: Partial<{ push: NotificationRowKey | 'always'; email: NotificationRowKey | 'always' }>
   /** Explicitly omit a channel when the product contract calls for a Bell/email-only message. */
   channels?: Partial<{ inApp: boolean; push: boolean; email: boolean }>
+  /** For person-sent lesson chips, email is the fallback only when push was not delivered. */
+  emailOnlyWithoutPush?: boolean
 }
 
 export type NotificationFailure = {

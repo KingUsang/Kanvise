@@ -798,6 +798,7 @@ lessonHubRouter.post('/:id/reschedule', staff, async (c) => {
 const cancelBodySchema = z.object({
   scope: z.enum(['this', 'following']).default('this'),
   reason: z.string().trim().max(500).nullish().transform((value) => (value ? value : null)),
+  let_students_know: z.boolean().default(false),
 }).strict()
 
 // POST /lesson-hub/:id/cancel (LP-04). Students get the cancellation notice five minutes later, so Undo can stop it.
@@ -809,8 +810,9 @@ lessonHubRouter.post('/:id/cancel', staff, async (c) => {
     const found = await reachLesson(c, c.req.param('id') as string)
     if ('error' in found) return found.error
     const account = accountOf(c)
-    const { data, error } = await db.rpc('cancel_lessons', {
+    const { data, error } = await db.rpc(parsed.data.let_students_know ? 'cancel_lessons_with_exception_outbox' : 'cancel_lessons', {
       p_school_id: account.id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id, p_scope: parsed.data.scope, p_reason: parsed.data.reason,
+      ...(parsed.data.let_students_know ? { p_let_students_know: true } : {}),
     })
     if (error) return answer(c, error, 'cancel the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]

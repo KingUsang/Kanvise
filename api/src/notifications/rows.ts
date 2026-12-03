@@ -259,6 +259,14 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   // NTF-211 and NTF-212 go to the tutor and follow their CFG-N rows.
   student_waiting: { push: 'student_waiting', email: 'always' },
   lesson_not_started: { push: 'lesson_not_started', email: 'lesson_not_started' },
+  lesson_not_held: { push: 'lesson_not_held', email: 'always' },
+  // NTF-215 is a person-sent message: the service applies email as a fallback
+  // only when push was not delivered, without a preference switch.
+  tutor_lesson_message: { push: 'always', email: 'always' },
+  // NTF-216 follows the Tutor's CFG-N message switch and uses email only when
+  // push is not delivered.
+  student_lesson_message: { push: 'student_lesson_messages', email: 'student_lesson_messages' },
+  lesson_link_opened_elsewhere: { push: 'always', email: 'always' },
   starting_check_sent: { push: 'always', email: 'always' },
   starting_check_reminder: { push: 'always', email: 'always' },
   starting_check_finished: { push: 'starting_check_finished', email: 'starting_check_finished' },
