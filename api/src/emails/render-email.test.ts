@@ -114,7 +114,7 @@ describe('initial email templates', () => {
     }
     if (event === 'lesson_not_started') {
       expect(result.html).toContain('hasn&#x27;t started on time')
-      expect(result.text).toContain("hasn't started on time")
+      expect(result.text).toContain("YOUR LESSON HASN'T STARTED ON TIME.")
     }
   })
 
