@@ -41,18 +41,20 @@ function useInstall() {
   return null
 }
 
-function useDevicePush() {
+function useDevicePush(accountId: string | null) {
   const [state, setState] = useState<BrowserPushState>('loading')
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let live = true
+    setState('loading')
+    setError(null)
     void getCurrentAccessToken(createClient())
       .then((token) => token ? getBrowserPushState(token) : 'unavailable' as const)
       .then((next) => { if (live) setState(next) })
       .catch(() => { if (live) setState('unavailable') })
     return () => { live = false }
-  }, [])
+  }, [accountId])
   async function toggle() {
     setWorking(true)
     setError(null)
@@ -60,8 +62,8 @@ function useDevicePush() {
       const token = await getCurrentAccessToken(createClient())
       if (!token) throw new Error("Couldn't change notifications. Try again.")
       if (state === 'enabled') { await disableBrowserPush(token); setState('disabled') } else { await enableBrowserPush(token); setState('enabled') }
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Couldn't change notifications. Try again.")
+    } catch {
+      setError("Couldn't change notifications. Try again.")
     } finally {
       setWorking(false)
     }
@@ -83,7 +85,7 @@ export function StudentMe() {
   const switches = useQuery({ queryKey: switchesKey, queryFn: fetchNotificationSwitches })
   const tutors = useQuery({ queryKey: tutorsKey, queryFn: fetchStudentTutors })
   const install = useInstall()
-  const device = useDevicePush()
+  const device = useDevicePush(accountId)
 
   useEffect(() => { if (params?.get('email') === 'confirmed') toast.success('Your email has changed.') }, [params])
 

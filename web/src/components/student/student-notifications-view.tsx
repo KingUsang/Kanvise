@@ -36,11 +36,13 @@ export function studentNotificationHref(item: Pick<StudentNotification, 'type' |
   }
 }
 
-export function StudentNotificationsView({ items, loading, error, onRetry, now }: {
+export function StudentNotificationsView({ items, loading, error, onRetry, readError, onRetryRead, now }: {
   items: StudentNotification[]
   loading?: boolean
   error?: boolean
   onRetry?: () => void
+  readError?: boolean
+  onRetryRead?: () => void
   now?: Date
 }) {
   return (
@@ -68,6 +70,7 @@ export function StudentNotificationsView({ items, loading, error, onRetry, now }
             ))}
           </ul>
         )}
+      {readError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-dashboard-panel border border-dashboard-danger/30 bg-dashboard-danger/5 px-4 py-3 text-dashboard-small text-dashboard-danger"><span>Couldn&apos;t mark your notifications as read. Try again.</span><button type="button" onClick={onRetryRead} className="inline-flex min-h-11 items-center rounded-dashboard-control px-3 font-semibold underline underline-offset-2">Try again</button></div> : null}
     </div>
   )
 }

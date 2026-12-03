@@ -72,4 +72,15 @@ describe('StudentNotifications', () => {
     expect(await screen.findByText("You're all caught up.")).toBeInTheDocument()
     expect(api.read).not.toHaveBeenCalled()
   })
+
+  it('keeps the list visible and offers a retry when marking it read fails', async () => {
+    api.fetch.mockResolvedValue({ items, unread_count: 1 })
+    api.read.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined)
+    mount()
+    expect(await screen.findByText('Your lesson on Mon was cancelled.')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't mark your notifications as read. Try again.")
+    fireEvent.click(screen.getByRole('alert').querySelector('button') as HTMLButtonElement)
+    await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })
