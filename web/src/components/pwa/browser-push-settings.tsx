@@ -17,12 +17,17 @@ const descriptions: Record<BrowserPushState, string> = {
   unavailable: 'Browser notifications are temporarily unavailable.',
 }
 
-export function BrowserPushSettings({ token: initialToken }: { token?: string }) {
+export function BrowserPushSettings({ token: initialToken, previewState, previewError }: {
+  token?: string
+  /** Design-preview only: keeps the fixture offline and auth-free. */
+  previewState?: BrowserPushState
+  previewError?: 'load' | 'save' | null
+}) {
   const accountId = useActiveAccountId()
   const [token, setToken] = useState(initialToken || '')
-  const [state, setState] = useState<BrowserPushState>('loading')
+  const [state, setState] = useState<BrowserPushState>(previewState ?? 'loading')
   const [working, setWorking] = useState(false)
-  const [error, setError] = useState<'load' | 'save' | null>(null)
+  const [error, setError] = useState<'load' | 'save' | null>(previewError ?? null)
 
   async function refresh() {
     setState('loading')
@@ -43,6 +48,7 @@ export function BrowserPushSettings({ token: initialToken }: { token?: string })
   }
 
   useEffect(() => {
+    if (previewState) return
     let active = true
     setState('loading')
     setError(null)
@@ -51,9 +57,14 @@ export function BrowserPushSettings({ token: initialToken }: { token?: string })
   // Re-read the subscription/config when the selected tutoring account changes;
   // push subscriptions are account-scoped even though the browser device is shared.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialToken, accountId])
+  }, [initialToken, accountId, previewState])
 
   async function toggle() {
+    if (previewState) {
+      setState((current) => current === 'enabled' ? 'disabled' : 'enabled')
+      setError(null)
+      return
+    }
     setWorking(true)
     setError(null)
     try {

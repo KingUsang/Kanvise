@@ -12,6 +12,9 @@ afterEach(cleanup)
 const states: Array<[string, RegExp]> = [
   ['cfg-p', /Your details/],
   ['cfg-s', /Sign out everywhere else/],
+  ['cfg-n', /My lesson hasn't started on time/],
+  ['cfg-n-blocked', /Notifications are blocked/],
+  ['cfg-n-save-error', /My lesson hasn't started on time/],
   ['cfg-s-email', /Change your email/],
   ['cfg-s-email-sent', /We sent a link to chidi@newschool\.example\.com/],
   ['cfg-t', /They never delete anything\./],

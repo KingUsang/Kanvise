@@ -4,12 +4,14 @@ import { useState, type ReactNode } from 'react'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { DataSection, DeleteStudentDataDialog, type DataApi } from '@/components/dashboard/settings/data-section'
 import { GeneralSection } from '@/components/dashboard/settings/general-section'
+import { NotificationsSection } from '@/components/dashboard/settings/notifications-section'
 import { ProfileSection } from '@/components/dashboard/settings/profile-section'
 import { ChangeEmailDialog, SecuritySection } from '@/components/dashboard/settings/security-section'
 import { SettingsSkeleton } from '@/components/dashboard/settings/settings-skeleton'
 import { SettingsView } from '@/components/dashboard/settings/settings-view'
 import { LessonsSection, TeachSection } from '@/components/dashboard/settings/teach-and-lessons-sections'
-import type { AccountSettings, MyProfile, StudentChoice, TeachingAnswers } from '@/lib/settings-api'
+import type { AccountSettings, MyProfile, NotificationSettingRow, StudentChoice, TeachingAnswers } from '@/lib/settings-api'
+import type { BrowserPushState } from '@/lib/push-notifications'
 import type { SettingsRow, SettingsSectionId } from '@/lib/settings-catalogue'
 import { ShellPreview } from '../shell/shell-preview'
 
@@ -30,6 +32,11 @@ const SETTINGS: AccountSettings = {
 const INDEPENDENT_NAME = 'Alex Thompson Tutoring'
 const TEACHING: TeachingAnswers = { audience: 'children_teens', class_format: 'both', subjects: ['Maths', 'Physics'] }
 const CASEY: StudentChoice = { id: 'casey', name: 'Casey Davis', email: 'casey.davis@example.com' }
+const NOTIFICATION_ROWS: NotificationSettingRow[] = [
+  { key: 'lesson_not_started', title: "My lesson hasn't started on time", email_label: 'late lesson', channels: ['push', 'email'], note: 'Your Tutor late-warning alerts.', push: true, email: true },
+  { key: 'lesson_reminders', title: 'Lesson reminder before my lesson', email_label: 'lesson reminder', channels: ['push', 'email'], note: 'Your 30-minute lesson reminders.', push: true, email: true },
+  { key: 'student_waiting', title: 'A student is waiting for my lesson', email_label: null, channels: ['push'], note: 'Push alerts when a Student is waiting.', push: true, email: null },
+]
 
 const api = (over: Partial<DataApi> = {}): DataApi => ({
   search: async () => [CASEY],
@@ -40,7 +47,12 @@ const api = (over: Partial<DataApi> = {}): DataApi => ({
 })
 
 const SECTION_OF: Record<string, SettingsSectionId> = {
-  'cfg-p': 'profile', 'cfg-s': 'security', 'cfg-t': 'teach', 'cfg-l': 'lessons', 'cfg-a': 'general', 'cfg-d': 'data',
+  'cfg-p': 'profile', 'cfg-s': 'security', 'cfg-n': 'notifications', 'cfg-t': 'teach', 'cfg-l': 'lessons', 'cfg-a': 'general', 'cfg-d': 'data',
+}
+
+function pushStateFor(state: string): BrowserPushState {
+  const value = state.replace('cfg-n-', '')
+  return value === 'blocked' || value === 'unsupported' || value === 'enabled' || value === 'loading' || value === 'unavailable' ? value : 'disabled'
 }
 
 function sectionFor(state: string): SettingsSectionId | null {
@@ -91,7 +103,8 @@ export function SettingsPreview({ role, state }: { role: Role; state: string }) 
           ) : null}
         </>
       )
-    } else if (active === 'teach') content = <TeachSection teaching={TEACHING} save={resolved} />
+    } else if (active === 'notifications') content = <NotificationsSection rows={NOTIFICATION_ROWS} save={state === 'cfg-n-save-error' ? async () => { throw new Error('preview') } : resolved} browserPushState={pushStateFor(state)} browserPushError={state === 'cfg-n-error' ? 'load' : null} />
+    else if (active === 'teach') content = <TeachSection teaching={TEACHING} save={resolved} />
     else if (active === 'lessons') content = <LessonsSection settings={settings} save={resolved} highlight={state === 'cfg-highlight' ? 'record-lessons' : null} />
     else if (active === 'general') content = <GeneralSection settings={settings} onSave={resolved} onLogo={resolved} showTeamLink={role === 'admin'} />
     else {

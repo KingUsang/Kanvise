@@ -2,6 +2,7 @@
 
 import { BrowserPushSettings } from '@/components/pwa/browser-push-settings'
 import type { NotificationSettingRow } from '@/lib/settings-api'
+import type { BrowserPushState } from '@/lib/push-notifications'
 import { AutoToggleRow, SettingsCard } from './setting-controls'
 
 function lineFor(row: NotificationSettingRow) {
@@ -11,9 +12,11 @@ function lineFor(row: NotificationSettingRow) {
   return row.email_label ? `Email: ${row.email_label}.` : 'Email alerts for this update.'
 }
 
-export function NotificationsSection({ rows, save }: {
+export function NotificationsSection({ rows, save, browserPushState, browserPushError }: {
   rows: NotificationSettingRow[]
   save: (rowKey: string, channel: 'push' | 'email', value: boolean) => Promise<unknown>
+  browserPushState?: BrowserPushState
+  browserPushError?: 'load' | 'save' | null
 }) {
   return (
     <div className="space-y-6">
@@ -26,7 +29,7 @@ export function NotificationsSection({ rows, save }: {
         ))}
         {!rows.length ? <p className="px-5 py-4 text-dashboard-small text-dashboard-muted sm:px-6">No optional notifications are available for this account.</p> : null}
       </SettingsCard>
-      <BrowserPushSettings />
+      <BrowserPushSettings previewState={browserPushState} previewError={browserPushError} />
     </div>
   )
 }
