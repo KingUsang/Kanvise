@@ -211,6 +211,27 @@ export async function buildLessonCancelledNotHeldRequest(row: HeldMessageRow): P
   }
 }
 
+export async function buildLessonCancelledRequest(row: HeldMessageRow): Promise<NotificationRequest<'class_cancelled'> | null> {
+  if (row.event !== 'lesson_cancelled') return null
+  const lesson = await loadClassroomLesson(row.school_id, String(row.params.lessonId || ''))
+  if (!lesson || lesson.status !== 'cancelled' || !lesson.course_id) return null
+  const { data: activity, error } = await db.from('lesson_activity').select('details').eq('school_id', row.school_id).eq('lesson_id', lesson.id).eq('event', 'cancelled').order('created_at', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  const { data: school, error: schoolError } = await db.from('schools').select('name').eq('id', lesson.school_id).maybeSingle()
+  if (schoolError) throw schoolError
+  const studentIds = lesson.students_managed ? await loadLessonStudentIds(lesson) : []
+  if (lesson.students_managed && !studentIds.length) return null
+  const body = `${lesson.title} on ${lesson.scheduled_at} has been cancelled.`
+  return {
+    schoolId: lesson.school_id, event: 'class_cancelled',
+    recipients: lesson.students_managed ? { recipientIds: studentIds } : { enrolment: { type: 'course', id: lesson.course_id } },
+    title: 'Lesson cancelled', body, relatedEntityType: 'live_class', relatedEntityId: lesson.id,
+    emailInput: (recipient) => ({ firstName: recipient.firstName, classTitle: lesson.title, scheduledAt: lesson.scheduled_at, schoolName: school?.name || 'Your school', dashboardUrl: `${frontendUrl()}${notificationPath('learnerClasses')}`, reason: activity?.details?.reason || undefined }),
+    push: { body, url: lessonAction(lesson.id) },
+  }
+}
+
 export function registerLessonExceptionHeldBuilders() {
+  heldMessageBuilders.lesson_cancelled = buildLessonCancelledRequest as HeldMessageBuilder
   heldMessageBuilders.lesson_cancelled_not_held = buildLessonCancelledNotHeldRequest as HeldMessageBuilder
 }
