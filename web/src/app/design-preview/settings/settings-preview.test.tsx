@@ -23,7 +23,7 @@ const states: Array<[string, RegExp]> = [
   ['cfg-a', /Used for times in emails and as the starting timezone for new students\./],
   ['cfg-d', /Export a student's data/],
   ['cfg-d-delete', /Type Casey Davis to confirm/],
-  ['cfg-d-delete-typed', /Export Casey's data first/],
+  ['cfg-d-delete-typed', /Request Casey's export first/],
   ['cfg-d-delete-error', /Nothing was deleted\. Try again\./],
   ['cfg-search', /settings matching "record"/],
   ['cfg-search-empty', /No settings match "zoom"\./],

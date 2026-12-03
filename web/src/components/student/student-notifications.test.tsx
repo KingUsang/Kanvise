@@ -14,8 +14,8 @@ import { StudentNotifications } from './student-notifications'
 
 const now = new Date('2026-12-02T12:00:00Z')
 const items = [
-  { id: 'a', type: 'class_cancelled', title: 'Your lesson on Mon was cancelled.', body: 'Physics', is_read: false, created_at: '2026-12-02T09:02:00Z' },
-  { id: 'b', type: 'mock_published', title: 'New quiz: Simultaneous equations check.', body: '', is_read: true, created_at: '2026-12-01T09:00:00Z' },
+  { id: 'a', type: 'class_cancelled', related_entity_id: 'class/1', title: 'Your lesson on Mon was cancelled.', body: 'Physics', is_read: false, created_at: '2026-12-02T09:02:00Z' },
+  { id: 'b', type: 'mock_published', related_entity_id: 'b', title: 'New quiz: Simultaneous equations check.', body: '', is_read: true, created_at: '2026-12-01T09:00:00Z' },
 ]
 
 describe('StudentNotificationsView (SA-09)', () => {

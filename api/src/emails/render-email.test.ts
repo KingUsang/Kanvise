@@ -48,7 +48,7 @@ const cases: Array<{
   {
     event: 'lesson_not_started',
     input: { firstName: 'Chidi', classTitle: 'Newton’s Laws', courseName: 'Physics', startsAt: '2026-07-20T15:00:00Z', time: '4:00 PM WAT', classroomUrl: 'https://kanvise.com/class/class-1' },
-    expected: ['Newton’s Laws', 'Physics', 'LESSON ALERT', 'hasn’t started on time', 'Open classroom'],
+    expected: ['Newton’s Laws', 'Physics', 'LESSON ALERT', 'Open classroom'],
     link: 'https://kanvise.com/class/class-1',
   },
   {
@@ -111,6 +111,10 @@ describe('initial email templates', () => {
     expect(result.text).toContain(link)
     for (const value of expected) {
       expect(`${result.html}\n${result.text}`).toContain(value)
+    }
+    if (event === 'lesson_not_started') {
+      expect(result.html).toContain('hasn&#x27;t started on time')
+      expect(result.text).toContain("hasn't started on time")
     }
   })
 
