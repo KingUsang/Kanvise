@@ -46,6 +46,12 @@ const cases: Array<{
     link: 'https://kanvise.com/class/class-1',
   },
   {
+    event: 'lesson_not_started',
+    input: { firstName: 'Chidi', classTitle: 'Newton’s Laws', courseName: 'Physics', startsAt: '2026-07-20T15:00:00Z', time: '4:00 PM WAT', classroomUrl: 'https://kanvise.com/class/class-1' },
+    expected: ['Newton’s Laws', 'Physics', 'LESSON ALERT', "hasn't started on time", 'Open classroom'],
+    link: 'https://kanvise.com/class/class-1',
+  },
+  {
     event: 'class_cancellation',
     input: { firstName: 'Chidi', classTitle: 'Organic Chemistry', scheduledAt: '2026-07-20T15:00:00Z', schoolName: 'Bright Minds', reason: 'Tutor unavailable', dashboardUrl: 'https://kanvise.com/dashboard' },
     expected: ['Organic Chemistry', 'Tutor unavailable', 'cancelled'],
@@ -144,6 +150,14 @@ describe('initial email templates', () => {
     expect(emailSubjects.student_invitation(input as never)).toBe('Ada Okafor has invited you to Kanvise')
   })
 
+  it('uses the NTF-212 local-time subject and classroom action', async () => {
+    const input = cases.find((item) => item.event === 'lesson_not_started')!.input
+    expect(emailSubjects.lesson_not_started(input as never)).toBe("Your 4:00 PM WAT lesson hasn't started")
+    const result = await renderEmail('lesson_not_started', input as never, logoUrl, { unsubscribe })
+    expect(result.text).toContain('Open classroom')
+    expect(result.text).toContain('https://kanvise.com/class/class-1')
+  })
+
   it('calls a cancelled lesson a lesson in the subject and the email, never a class (I7)', async () => {
     const input = cases.find((item) => item.event === 'class_cancellation')!.input
     expect(emailSubjects.class_cancellation(input as never)).toBe('Lesson cancelled: Organic Chemistry')
@@ -175,7 +189,7 @@ describe('initial email templates', () => {
     expect(result.text).toContain('because Bright Minds teaches you on Kanvise.')
   })
 
-  it.each(['live_class_reminder', 'assignment_deadline', 'submission_graded', 'mock_published', 'mock_fully_graded', 'starting_check_finished'] as const)(
+  it.each(['live_class_reminder', 'lesson_not_started', 'assignment_deadline', 'submission_graded', 'mock_published', 'mock_fully_graded', 'starting_check_finished'] as const)(
     'switchable %s has an Unsubscribe link and one-click headers',
     async (event) => {
       const input = cases.find((item) => item.event === event)!.input

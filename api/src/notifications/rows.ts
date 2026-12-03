@@ -172,6 +172,8 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
   },
   // NTF-207: students switch it in SA-10 Email reminders.
   live_class_reminder: { kind: 'switchable', ntf: 'NTF-207', row: 'lesson_reminders' },
+  // NTF-212: Tutors switch the late-warning email in CFG-N.
+  lesson_not_started: { kind: 'switchable', ntf: 'NTF-212', row: 'lesson_not_started' },
   lesson_lifecycle: { kind: 'always', ntf: null, reason: () => "You're getting this because you are enrolled in this lesson." },
   // NTF-204: always.
   class_cancellation: {

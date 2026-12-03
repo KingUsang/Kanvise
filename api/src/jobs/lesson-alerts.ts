@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase'
 import { lessonWords } from '../lib/join-links'
 import { ensureLessonLink } from '../lib/lesson-links'
+import { formatEmailTime } from '../emails/format-email-time'
 import { NOT_STARTED_ALERT_MINUTES, WAITING_FRESH_MS } from '../lib/classroom-state'
 import { notifyLessonNotStarted, notifyLessonReminder, notifyStudentWaiting, notifyTutorLessonReminder } from '../notifications/triggers'
 import { enqueueLessonException } from '../notifications/lesson-exceptions'
@@ -215,7 +216,17 @@ export async function runLessonNotStarted(now = new Date(), dependencies: Alerts
       const settings = await repository.accountSettings(lesson.school_id)
       const { time } = lessonWords(lesson.scheduled_at, lesson.timezone || settings.timeZone || 'UTC')
       const waitingFirstNames = await repository.waitingFirstNames(lesson.id, new Date(now.getTime() - WAITING_FRESH_MS))
-      const result = await dependencies.notStarted({ id: lesson.id, schoolId: lesson.school_id, tutorId: lesson.tutor_id, time, waitingFirstNames })
+      const result = await dependencies.notStarted({
+        id: lesson.id,
+        schoolId: lesson.school_id,
+        tutorId: lesson.tutor_id,
+        title: lesson.title,
+        courseName: await repository.courseName(lesson.course_id),
+        startsAt: lesson.scheduled_at,
+        time,
+        emailTime: formatEmailTime(lesson.scheduled_at, lesson.timezone || settings.timeZone || 'UTC'),
+        waitingFirstNames,
+      })
       sent += result.pushSent + result.inAppCreated
       failures += result.failures.length
     } catch (error) {

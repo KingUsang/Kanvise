@@ -23,7 +23,7 @@ describe('notification type contract', () => {
       student_removed_from_lesson: 'lesson_lifecycle',
       lesson_remind: null,
       student_waiting: null,
-      lesson_not_started: null,
+      lesson_not_started: 'lesson_not_started',
       lesson_not_held: null,
       tutor_lesson_message: 'lesson_lifecycle',
       student_lesson_message: 'lesson_lifecycle',

@@ -168,10 +168,15 @@ describe('lesson alerts (07 CR-11, 18 NTF-207 to NTF-212)', () => {
   })
 
   it('not started on time: names who is waiting, or says students can join once the tutor starts', async () => {
-    await notifyLessonNotStarted({ id: 'l1', schoolId: 's1', tutorId: 't1', time: '4:00 PM', waitingFirstNames: ['Casey'] }, deliver as any)
-    await notifyLessonNotStarted({ id: 'l1', schoolId: 's1', tutorId: 't1', time: '4:00 PM', waitingFirstNames: [] }, deliver as any)
+    const input = { id: 'l1', schoolId: 's1', tutorId: 't1', title: 'Quadratics', courseName: 'Algebra', startsAt: '2026-12-01T15:00:00Z', time: '4:00 PM', emailTime: '4:00 PM WAT' }
+    await notifyLessonNotStarted({ ...input, waitingFirstNames: ['Casey'] }, deliver as any)
+    await notifyLessonNotStarted({ ...input, waitingFirstNames: [] }, deliver as any)
     const [first, second] = deliver.mock.calls.map((call: any[]) => call[0])
     expect(first).toMatchObject({ event: 'lesson_not_started', title: "Your 4:00 PM lesson hasn't started", recipients: { staffIds: ['t1'] } })
+    expect(first).toMatchObject({ channelRules: { push: 'lesson_not_started', email: 'lesson_not_started' } })
+    expect(first.emailInput({ id: 't1', firstName: 'Tutor' })).toMatchObject({
+      classTitle: 'Quadratics', courseName: 'Algebra', time: '4:00 PM WAT', classroomUrl: 'https://kanvise.test/class/l1',
+    })
     expect(first.push.body).toBe('Casey is waiting.')
     expect(second.push.body).toBe('Students can join once you start.')
   })

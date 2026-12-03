@@ -98,7 +98,10 @@ describe('not started on time (CR-11, NTF-212)', () => {
   it('tells the tutor, naming who is waiting', async () => {
     const { value, calls } = deps({ lessons: [lesson({ scheduled_at: minutes(-11) })], waiting: ['Casey'] })
     await runLessonNotStarted(NOW, value)
-    expect(calls.notStarted).toHaveBeenCalledWith({ id: 'l1', schoolId: 'a1', tutorId: 't1', time: '3:49 PM', waitingFirstNames: ['Casey'] })
+    expect(calls.notStarted).toHaveBeenCalledWith({
+      id: 'l1', schoolId: 'a1', tutorId: 't1', title: 'Quadratics', courseName: 'Algebra 1', startsAt: minutes(-11),
+      time: '3:49 PM', emailTime: '3:49 PM WAT', waitingFirstNames: ['Casey'],
+    })
   })
   it('does nothing when the tutor is already in the classroom', async () => {
     const { value, calls } = deps({ lessons: [lesson({ scheduled_at: minutes(-11) })], tutorInRoom: true })

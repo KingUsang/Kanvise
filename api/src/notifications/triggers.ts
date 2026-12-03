@@ -302,9 +302,10 @@ export function notifyStudentWaiting(input: {
   })
 }
 
-/** NTF-212: 10 minutes after the start time, not started. Push only until the email is built. */
+/** NTF-212: 10 minutes after the start time, not started. */
 export function notifyLessonNotStarted(input: {
-  id: string; schoolId: string; tutorId: string; time: string; waitingFirstNames: string[]
+  id: string; schoolId: string; tutorId: string; title: string; courseName: string; startsAt: string
+  time: string; emailTime: string; waitingFirstNames: string[]
 }, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
   const names = input.waitingFirstNames
   const pushBody = names.length === 0 ? 'Students can join once you start.'
@@ -318,6 +319,15 @@ export function notifyLessonNotStarted(input: {
     body: names.length === 0 ? `Your ${input.time} lesson hasn't started.` : `Your ${input.time} lesson hasn't started. ${pushBody}`,
     relatedEntityType: 'live_class',
     relatedEntityId: input.id,
+    channelRules: { push: 'lesson_not_started', email: 'lesson_not_started' },
+    emailInput: (recipient: NotificationRecipient) => ({
+      firstName: recipient.firstName,
+      classTitle: input.title,
+      courseName: input.courseName,
+      startsAt: input.startsAt,
+      time: input.emailTime,
+      classroomUrl: `${frontendUrl()}${notificationPath('classroom', input.id)}`,
+    }),
     push: { body: pushBody, url: notificationPath('classroom', input.id) },
   })
 }

@@ -12,8 +12,8 @@ export const notificationEmailEvents = {
   class_recap_ready: null,
   // NTF-305 Kavi's draft is ready (08 and 04): in-app and push only (email default off, no email template).
   kavi_draft_ready: null,
-  // 18 NTF-207 to NTF-212. The two reminders reuse the live class reminder email. The other three never send email
-  // from this part: NTF-209 is never emailed, NTF-211 has no email, and the NTF-212 email is not built yet (push only).
+  // 18 NTF-207 to NTF-212. NTF-208 reuses the live class reminder email; NTF-212
+  // has its own late-warning copy and classroom destination.
   lesson_reminder: 'live_class_reminder',
   lesson_reminder_day: 'live_class_reminder',
   lesson_start_reminder: null,
@@ -28,7 +28,7 @@ export const notificationEmailEvents = {
   // NTF-210: the tutor pressed Remind beside a student who is not here yet. Bell and push; the email is not built yet.
   lesson_remind: null,
   student_waiting: null,
-  lesson_not_started: null,
+  lesson_not_started: 'lesson_not_started',
   lesson_not_held: null,
   tutor_lesson_message: 'lesson_lifecycle',
   student_lesson_message: 'lesson_lifecycle',
