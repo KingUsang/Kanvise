@@ -157,7 +157,7 @@ async function activeStaff(schoolId: string, ids: string[]): Promise<string[]> {
   const { data, error } = await db.from('account_memberships').select('person_id')
     .eq('school_id', schoolId).eq('status', 'active').in('role', ['admin', 'tutor']).in('person_id', ids)
   if (error) throw error
-  return [...new Set((data || [])
+  return [...new Set<string>((data || [])
     .map((row: any) => row.person_id)
     .filter((id: unknown): id is string => typeof id === 'string'))]
 }
@@ -223,7 +223,7 @@ async function loadCourseAssignments(payload: AccountLifecycleJob): Promise<Cour
   if (assignmentError) throw assignmentError
   const eligibleAssignments = (assignments || []).filter((assignment: any) => assignment.tutor_id !== assignment.assigned_by)
   if (!eligibleAssignments.length) return null
-  const tutorIds = [...new Set(eligibleAssignments
+  const tutorIds = [...new Set<string>(eligibleAssignments
     .map((assignment: any) => assignment.tutor_id)
     .filter((id: unknown): id is string => typeof id === 'string'))]
   const activeTutorIds = await activeStaff(payload.schoolId, tutorIds)
