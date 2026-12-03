@@ -159,8 +159,25 @@ async function activeStaff(schoolId: string, ids: string[]) {
   return [...new Set((data || []).map((row: any) => row.person_id).filter(Boolean))]
 }
 
+async function hasActiveLearnerMembership(schoolId: string, personId: string) {
+  const { data, error } = await db.from('account_memberships').select('person_id')
+    .eq('school_id', schoolId).eq('person_id', personId).eq('role', 'learner').eq('status', 'active').maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}
+
+async function hasAcceptedStaffInvitation(schoolId: string, profile: any) {
+  if (!profile?.supabase_auth_id) return false
+  const { data, error } = await db.from('account_invitations').select('id')
+    .eq('school_id', schoolId).eq('supabase_auth_id', profile.supabase_auth_id)
+    .eq('status', 'accepted').in('role', ['admin', 'tutor']).limit(1)
+  if (error) throw error
+  return Boolean(data?.length)
+}
+
 async function loadAcceptedStudent(payload: AccountLifecycleJob, invitation: any) {
   if (!invitation || invitation.role !== 'student' || invitation.status !== 'accepted' || !invitation.student_profile_id) return null
+  if (!await hasActiveLearnerMembership(payload.schoolId, invitation.student_profile_id)) return null
   const [{ data: profile, error: profileError }, { data: enrolments, error: enrolmentError }] = await Promise.all([
     db.from('user_profiles').select('first_name, last_name').eq('id', invitation.student_profile_id).maybeSingle(),
     db.from('enrolments').select('course_id').eq('school_id', payload.schoolId).eq('student_id', invitation.student_profile_id),
@@ -259,21 +276,23 @@ export async function deliverAccountLifecycleJob(payload: AccountLifecycleJob) {
     let profile: any = null
     let error: any = null
     if (payload.personId) {
-      const result = await db.from('user_profiles').select('first_name, last_name').eq('id', payload.personId).maybeSingle()
+      const result = await db.from('user_profiles').select('id, first_name, last_name, supabase_auth_id').eq('id', payload.personId).maybeSingle()
       profile = result.data
       error = result.error
     }
     if (!profile && payload.authUserId) {
-      const result = await db.from('user_profiles').select('first_name, last_name').eq('supabase_auth_id', payload.authUserId).maybeSingle()
+      const result = await db.from('user_profiles').select('id, first_name, last_name, supabase_auth_id').eq('supabase_auth_id', payload.authUserId).maybeSingle()
       profile = result.data
       error = result.error
     }
     if (!profile && invitation.email) {
-      const result = await db.from('user_profiles').select('first_name, last_name').eq('email', invitation.email).maybeSingle()
+      const result = await db.from('user_profiles').select('id, first_name, last_name, supabase_auth_id').eq('email', invitation.email).maybeSingle()
       profile = result.data
       error = result.error
     }
     if (error) throw error
+    if (!profile || !await hasAcceptedStaffInvitation(payload.schoolId, profile)) return null
+    if (!(await activeStaff(payload.schoolId, [profile.id])).length) return null
     return notifyStaffInvitationAccepted({ schoolId: payload.schoolId, invitationId: invitation.id, inviterId: recipients[0], personName: name(profile, 'A team member') })
   }
   if (payload.kind === 'course_assigned') {
@@ -294,8 +313,9 @@ export async function deliverAccountLifecycleJob(payload: AccountLifecycleJob) {
     if (!payload.personId) return null
     const { data: school, error: schoolError } = await db.from('schools').select('name').eq('id', payload.schoolId).maybeSingle()
     if (schoolError) throw schoolError
-    const { data: profile, error: profileError } = await db.from('user_profiles').select('first_name').eq('id', payload.personId).maybeSingle()
+    const { data: profile, error: profileError } = await db.from('user_profiles').select('first_name, supabase_auth_id').eq('id', payload.personId).maybeSingle()
     if (profileError) throw profileError
+    if (!await hasAcceptedStaffInvitation(payload.schoolId, profile)) return null
     return notifyAccountAccessRemoved({ schoolId: payload.schoolId, personId: payload.personId, schoolName: school?.name || 'your agency', firstName: profile?.first_name || 'there' })
   }
   // NTF-102 is intentionally kept as a durable marker until the invitation's

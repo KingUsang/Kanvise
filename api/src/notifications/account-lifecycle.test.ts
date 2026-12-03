@@ -104,6 +104,26 @@ describe('NTF-101–111 account lifecycle contracts', () => {
     }))
   })
 
+  it('does not deliver acceptance or removal events without canonical membership/invitation proof', async () => {
+    const rows: Record<string, unknown> = {
+      account_invitations: { id: 'inv-1', school_id: 'school-1', invited_by: 'admin-1', role: 'student', status: 'accepted', student_profile_id: 'student-1' },
+      user_profiles: { id: 'person-1', first_name: 'Tunde', last_name: 'Tutor', supabase_auth_id: 'auth-1' },
+      schools: { name: 'K School' },
+    }
+    from.mockImplementation((table: string) => {
+      const query: any = {
+        select: () => query, eq: () => query, in: () => query, limit: () => query,
+        maybeSingle: () => Promise.resolve({ data: table === 'account_memberships' ? null : rows[table] || null, error: null }),
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve(resolve({ data: [], error: null })),
+      }
+      return query
+    })
+
+    await expect(deliverAccountLifecycleJob({ kind: 'student_invitation_accepted', schoolId: 'school-1', invitationId: 'inv-1' })).resolves.toBeNull()
+    await expect(deliverAccountLifecycleJob({ kind: 'account_access_removed', schoolId: 'school-1', personId: 'person-1' })).resolves.toBeNull()
+    expect(deliverNotification).not.toHaveBeenCalled()
+  })
+
   it('keeps invitation reminders email-only and accepts a one-time reissue URL', async () => {
     const deliver = vi.fn(async () => ({ ...result, event: 'student_invitation_reminder' as const }))
     await notifyStudentInvitationReminder({
