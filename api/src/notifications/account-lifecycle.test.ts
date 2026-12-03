@@ -127,12 +127,12 @@ describe('NTF-101–111 account lifecycle contracts', () => {
   it('keeps invitation reminders email-only and accepts a one-time reissue URL', async () => {
     const deliver = vi.fn(async () => ({ ...result, event: 'student_invitation_reminder' as const }))
     await notifyStudentInvitationReminder({
-      schoolId: 'school-1', invitationId: 'inv-3', recipientIds: ['student-1'], invitedByName: 'Ada Admin',
+      schoolId: 'school-1', invitationId: 'inv-3', studentId: 'student-1', invitedByName: 'Ada Admin',
       schoolName: 'K School', programmeName: 'Physics', inviteUrl: 'https://kanvise.test/invite?token=one-time', expiresAt: '2026-12-08T00:00:00Z',
     }, deliver as any)
     const request = deliver.mock.calls[0][0] as any
     expect(request).toMatchObject({
-      event: 'student_invitation_reminder', recipients: { recipientIds: ['student-1'] },
+      event: 'student_invitation_reminder', recipients: { pendingStudentInvitation: { invitationId: 'inv-3', studentId: 'student-1' } },
       channels: { inApp: false, push: false, email: true },
     })
     expect(request.emailInput({ id: 'student-1', schoolId: 'school-1', email: 'student@example.com', firstName: 'Sam' })).toMatchObject({
@@ -180,7 +180,7 @@ describe('NTF-101–111 account lifecycle contracts', () => {
       p_invitation_id: 'inv-4', p_token_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
     }))
     const request = deliverNotification.mock.calls[0][0] as any
-    expect(request).toMatchObject({ event: 'student_invitation_reminder', recipients: { recipientIds: ['student-1'] } })
+    expect(request).toMatchObject({ event: 'student_invitation_reminder', recipients: { pendingStudentInvitation: { invitationId: 'inv-4', studentId: 'student-1' } } })
     expect(request.emailInput({ id: 'student-1', schoolId: 'school-1', email: invitation.email, firstName: 'Ada' }).inviteUrl)
       .toMatch(/^https:\/\/kanvise\.test\/invite\?token=[A-Za-z0-9_-]{43}$/)
     expect(calls.some((call) => call.includes('reminder_sent_at'))).toBe(true)

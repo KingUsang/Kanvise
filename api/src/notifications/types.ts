@@ -79,6 +79,8 @@ export type NotificationRecipient = {
 
 export type RecipientSelector =
   | { recipientIds: string[] }
+  /** A pending Student invitation is the only pre-membership exception in NTF-09. */
+  | { pendingStudentInvitation: { invitationId: string; studentId: string } }
   /** Tutors and admins (active Tutor or Admin membership), for the alerts a tutor gets (18 NTF-208, NTF-211, NTF-212). */
   | { staffIds: string[] }
   /** Former staff can receive the one removal email after membership revocation. */

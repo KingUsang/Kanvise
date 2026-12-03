@@ -10,6 +10,7 @@ function query(result: unknown, spies: { or?: ReturnType<typeof vi.fn> } = {}) {
     select: () => value,
     eq: () => value,
     in: () => value,
+    gt: () => value,
     maybeSingle: () => Promise.resolve(result),
     or: (filter: string) => {
       spies.or?.(filter)
@@ -54,6 +55,35 @@ describe('notification recipient resolution', () => {
     })
     await expect(notificationRepository.resolveRecipients('school-1', {
       enrolment: { type: 'course', id: 'course-1' },
+    })).resolves.toEqual([])
+  })
+
+  it('allows only the matching unexpired pending Student invitation to bypass membership (NTF-09)', async () => {
+    mocks.from.mockImplementation((table: string) => {
+      if (table === 'account_invitations') return query({
+        data: { student_profile_id: 'student-pending' }, error: null,
+      })
+      if (table === 'user_profiles') return query({
+        data: [{ id: 'student-pending', school_id: 'school-1', email: 'pending@example.com', first_name: 'Ada' }], error: null,
+      })
+      throw new Error(`Unexpected table ${table}`)
+    })
+
+    await expect(notificationRepository.resolveRecipients('school-1', {
+      pendingStudentInvitation: { invitationId: 'invite-1', studentId: 'student-pending' },
+    })).resolves.toEqual([{
+      id: 'student-pending', schoolId: 'school-1', email: 'pending@example.com', firstName: 'Ada',
+    }])
+  })
+
+  it('does not bypass the invitation boundary for another account or an expired invitation', async () => {
+    mocks.from.mockImplementation((table: string) => {
+      if (table === 'account_invitations') return query({ data: null, error: null })
+      throw new Error(`Unexpected table ${table}`)
+    })
+
+    await expect(notificationRepository.resolveRecipients('school-2', {
+      pendingStudentInvitation: { invitationId: 'invite-1', studentId: 'student-pending' },
     })).resolves.toEqual([])
   })
 })

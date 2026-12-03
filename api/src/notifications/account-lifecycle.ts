@@ -66,12 +66,13 @@ export function notifyAccountAccessRemoved(input: {
 }
 
 export function notifyStudentInvitationReminder(input: {
-  schoolId: string; invitationId: string; recipientIds: string[]; invitedByName: string; schoolName: string
+  schoolId: string; invitationId: string; studentId: string; invitedByName: string; schoolName: string
   programmeName: string; inviteUrl: string; expiresAt: string
 }, deliver = deliverNotification): Promise<NotificationResult> {
   const body = `${input.invitedByName} is still waiting for you to join ${input.schoolName} on Kanvise.`
   return deliver({
-    schoolId: input.schoolId, event: 'student_invitation_reminder', recipients: { recipientIds: input.recipientIds },
+    schoolId: input.schoolId, event: 'student_invitation_reminder',
+    recipients: { pendingStudentInvitation: { invitationId: input.invitationId, studentId: input.studentId } },
     title: 'Your Kanvise invitation is still waiting', body,
     relatedEntityType: 'account_invitation', relatedEntityId: input.invitationId,
     emailInput: (recipient: NotificationRecipient) => ({
@@ -249,7 +250,7 @@ export async function deliverAccountLifecycleJob(payload: AccountLifecycleJob) {
     const delivery = await notifyStudentInvitationReminder({
       schoolId: payload.schoolId,
       invitationId: invitation.id,
-      recipientIds,
+      studentId: recipientIds[0],
       invitedByName: name(inviter, 'Your Tutor'),
       schoolName: school?.name || 'your tutoring agency',
       programmeName: typeof invitation.metadata?.programme_name === 'string' ? invitation.metadata.programme_name : 'your class',

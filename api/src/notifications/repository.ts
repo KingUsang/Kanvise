@@ -56,7 +56,21 @@ export const notificationRepository: NotificationRepository = {
   async resolveRecipients(schoolId, selector) {
     let recipientIds: string[]
 
-    if ('recipientIds' in selector) {
+    if ('pendingStudentInvitation' in selector) {
+      const { invitationId, studentId } = selector.pendingStudentInvitation
+      const { data: invitation, error: invitationError } = await supabase.from('account_invitations')
+        .select('student_profile_id')
+        .eq('id', invitationId)
+        .eq('school_id', schoolId)
+        .eq('student_profile_id', studentId)
+        .eq('role', 'student')
+        .eq('status', 'pending')
+        .gt('expires_at', new Date().toISOString())
+        .maybeSingle()
+      if (invitationError) throw invitationError
+      if (!invitation) return []
+      recipientIds = [invitation.student_profile_id as string]
+    } else if ('recipientIds' in selector) {
       recipientIds = [...new Set(selector.recipientIds)]
     } else if ('staffIds' in selector) {
       const ids = [...new Set(selector.staffIds)]
@@ -136,8 +150,12 @@ export const notificationRepository: NotificationRepository = {
       recipientIds = [...new Set((data || []).map((row) => row.student_id as string))]
     }
 
-    // Only people with an active Learner membership receive account content (DEV-NTF-001).
-    recipientIds = await filterActiveLearnerIds(schoolId, recipientIds)
+    // Only the pending Student invitation exception may bypass an active
+    // Learner membership (NTF-09/NTF-101..102). All ordinary Student content
+    // remains fail-closed on canonical account membership.
+    if (!('pendingStudentInvitation' in selector)) {
+      recipientIds = await filterActiveLearnerIds(schoolId, recipientIds)
+    }
     if (recipientIds.length === 0) return []
     const recipients: NotificationRecipient[] = []
     for (let offset = 0; offset < recipientIds.length; offset += 100) {
