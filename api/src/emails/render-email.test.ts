@@ -48,7 +48,7 @@ const cases: Array<{
   {
     event: 'lesson_not_started',
     input: { firstName: 'Chidi', classTitle: 'Newton’s Laws', courseName: 'Physics', startsAt: '2026-07-20T15:00:00Z', time: '4:00 PM WAT', classroomUrl: 'https://kanvise.com/class/class-1' },
-    expected: ['Newton’s Laws', 'Physics', 'LESSON ALERT', "hasn't started on time", 'Open classroom'],
+    expected: ['Newton’s Laws', 'Physics', 'LESSON ALERT', 'hasn’t started on time', 'Open classroom'],
     link: 'https://kanvise.com/class/class-1',
   },
   {
