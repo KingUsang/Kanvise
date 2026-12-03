@@ -41,3 +41,9 @@ scratch/
 web/login-error.png
 scripts/seed-demo.js
 scripts/seed-demo-env.js
+
+# local tool state (not project code)
+.codex/
+.venv-ux-journey/
+supabase/.branches/
+__pycache__/
