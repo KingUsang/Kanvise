@@ -54,6 +54,7 @@ import {
 } from '../kavi/features/lessons'
 import { notifyKaviDraftReady } from '../kavi/notifier'
 import type { FakeScenario } from '../kavi/providers/types'
+import { createSupabaseRelatedResourceAuthorizer } from '../kavi/resource-auth'
 import {
   type KaviActor,
   KaviAccessError,
@@ -148,6 +149,12 @@ export function createKaviRouter(
 
       lazyService = new KaviService({
         store,
+        authorizeRelatedResource: createSupabaseRelatedResourceAuthorizer({
+          db: supabase as any,
+          assessmentsDataSource,
+          lessonsDataSource,
+          insightsDataSource,
+        }),
         authorizeStudentSuggestions: (actor, studentId) =>
           insightsDataSource.authorizeStudentInsightsAccess(actor, studentId),
         filterStudentSuggestionCards: (cards, visibleCourseIds) =>
