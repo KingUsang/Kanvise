@@ -33,9 +33,9 @@ const INDEPENDENT_NAME = 'Alex Thompson Tutoring'
 const TEACHING: TeachingAnswers = { audience: 'children_teens', class_format: 'both', subjects: ['Maths', 'Physics'] }
 const CASEY: StudentChoice = { id: 'casey', name: 'Casey Davis', email: 'casey.davis@example.com' }
 const NOTIFICATION_ROWS: NotificationSettingRow[] = [
-  { key: 'lesson_not_started', title: "My lesson hasn't started on time", email_label: 'late lesson', channels: ['push', 'email'], note: 'Your Tutor late-warning alerts.', push: true, email: true },
-  { key: 'lesson_reminders', title: 'Lesson reminder before my lesson', email_label: 'lesson reminder', channels: ['push', 'email'], note: 'Your 30-minute lesson reminders.', push: true, email: true },
-  { key: 'student_waiting', title: 'A student is waiting for my lesson', email_label: null, channels: ['push'], note: 'Push alerts when a Student is waiting.', push: true, email: null },
+  { key: 'lesson_not_started', title: "My lesson hasn't started on time", email_label: 'late lesson', channels: ['push', 'email'], note: 'When a lesson you teach is 5 minutes late and nobody has joined.', push: true, email: true },
+  { key: 'lesson_reminders', title: 'Lesson reminder before my lesson', email_label: 'lesson reminder', channels: ['push', 'email'], note: '30 minutes before each lesson you teach.', push: true, email: true },
+  { key: 'student_waiting', title: 'A student is waiting for my lesson', email_label: null, channels: ['push'], note: 'When a student is in the classroom before you.', push: true, email: null },
 ]
 
 const api = (over: Partial<DataApi> = {}): DataApi => ({

@@ -61,11 +61,14 @@ export function StudentNotificationsView({ items, loading, error, onRetry, readE
               <li key={item.id} data-unread={item.is_read ? undefined : 'true'} className="flex items-start gap-3 px-5 py-4">
                 <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${item.is_read ? 'bg-transparent' : 'bg-dashboard-primary'}`} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-dashboard-foreground">{item.title}</p>
+                  <p className={`text-sm text-dashboard-foreground ${item.is_read ? '' : 'font-medium'}`}>{item.title}</p>
                   {item.body ? <p className="mt-0.5 text-dashboard-small text-dashboard-muted">{item.body}</p> : null}
                 </div>
-                <time dateTime={item.created_at} className="shrink-0 text-dashboard-small text-dashboard-muted">{notificationTime(item.created_at, now)}</time>
-                {studentNotificationHref(item) ? <a className="shrink-0 self-center rounded-lg px-3 py-2 text-sm font-medium text-dashboard-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={studentNotificationHref(item)!}>Open</a> : null}
+                {/* Time and Open share one right-hand column so every row's time lines up. */}
+                <div className="flex shrink-0 flex-col items-end">
+                  <time dateTime={item.created_at} className="text-dashboard-small text-dashboard-muted">{notificationTime(item.created_at, now)}</time>
+                  {studentNotificationHref(item) ? <a className="-mr-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-dashboard-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={studentNotificationHref(item)!}>Open</a> : null}
+                </div>
               </li>
             ))}
           </ul>
