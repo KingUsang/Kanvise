@@ -117,12 +117,12 @@ function PersonRow({ name, line, href, demo, onRemove, removeLabel }: {
   removeLabel?: string
 }) {
   return (
-    <li className="flex items-center gap-3 py-1.5">
+    <li className="flex min-h-14 items-center gap-3 py-1.5">
       <Avatar name={name} size="sm" />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
           {href
-            ? <Link href={href} className="flex min-h-11 min-w-0 items-center font-medium text-dashboard-foreground hover:underline"><span className="truncate">{name}</span></Link>
+            ? <Link href={href} className={`flex min-w-0 items-center font-medium text-dashboard-foreground hover:underline ${line ? 'min-h-6' : 'min-h-11'}`}><span className="truncate">{name}</span></Link>
             : <span className="truncate font-medium text-dashboard-foreground">{name}</span>}
           {demo ? <Badge>Demo</Badge> : null}
         </span>
@@ -239,6 +239,21 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="space-y-4">
             {plan ? plan.build : <BuildPlanCardSlot course={course} />}
+            <Card aria-labelledby="course-lessons">
+              <SectionTitle id="course-lessons">Lessons</SectionTitle>
+              {course.next_lesson ? (
+                <p className="text-dashboard-foreground">
+                  <span className="block text-dashboard-small text-dashboard-muted">Next lesson</span>
+                  <Link href={`/dashboard/lessons/${course.next_lesson.id}`} className="inline-flex min-h-11 items-center font-medium hover:underline">{course.next_lesson.title}</Link>
+                  <span className="block text-dashboard-small text-dashboard-muted">{formatMoment(course.next_lesson.scheduled_at, course.next_lesson.timezone || viewerZone())}</span>
+                </p>
+              ) : <p className="text-dashboard-muted">No lesson scheduled.</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {course.status === 'active' && !course.is_sample ? <LinkButton href={`/dashboard/lessons?new=1&course=${course.id}`} variant="primary">New lesson</LinkButton> : null}
+                {!course.is_sample ? <LinkButton href={`/dashboard/lessons?course_id=${course.id}`} variant="outline">All lessons</LinkButton> : null}
+              </div>
+            </Card>
+
             <Card aria-labelledby="course-about">
               <SectionTitle id="course-about" action={permissions.can_edit ? (
                 <button type="button" onClick={actions.onEdit} aria-label="Edit about" className={iconButton}><Pencil aria-hidden="true" className="size-4" /></button>
@@ -257,21 +272,6 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
                 <div><dt className="text-dashboard-muted">Students</dt><dd className="text-dashboard-section-title font-medium text-dashboard-foreground">{course.counts.students}</dd></div>
                 <div><dt className="text-dashboard-muted">Tutors</dt><dd className="text-dashboard-section-title font-medium text-dashboard-foreground">{course.counts.tutors}</dd></div>
               </dl>
-            </Card>
-
-            <Card aria-labelledby="course-lessons">
-              <SectionTitle id="course-lessons">Lessons</SectionTitle>
-              {course.next_lesson ? (
-                <p className="text-dashboard-foreground">
-                  <span className="block text-dashboard-small text-dashboard-muted">Next lesson</span>
-                  <Link href={`/dashboard/lessons/${course.next_lesson.id}`} className="inline-flex min-h-11 items-center font-medium hover:underline">{course.next_lesson.title}</Link>
-                  <span className="block text-dashboard-small text-dashboard-muted">{formatMoment(course.next_lesson.scheduled_at, course.next_lesson.timezone || viewerZone())}</span>
-                </p>
-              ) : <p className="text-dashboard-muted">No lesson scheduled.</p>}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {course.status === 'active' && !course.is_sample ? <LinkButton href={`/dashboard/lessons?new=1&course=${course.id}`} variant="primary">New lesson</LinkButton> : null}
-                {!course.is_sample ? <LinkButton href={`/dashboard/lessons?course_id=${course.id}`} variant="outline">All lessons</LinkButton> : null}
-              </div>
             </Card>
 
             <Card aria-labelledby="course-tutors">

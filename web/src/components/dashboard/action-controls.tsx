@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { forwardRef, useId, type ButtonHTMLAttributes, type ComponentPropsWithoutRef, type ReactNode } from 'react'
-import { Loader2 } from 'lucide-react'
+import {
+  ArrowUpRight, CalendarClock, CalendarPlus, Copy, CreditCard, Download, Loader2, Pencil, Plus, Printer,
+  RotateCcw, Send, Share2, Trash2, Upload, UserPlus, type LucideIcon,
+} from 'lucide-react'
 
 /** `outline` is the redesign name for `secondary`; both render the same. */
 export type ActionControlVariant = 'primary' | 'secondary' | 'outline' | 'quiet' | 'danger'
@@ -41,6 +44,35 @@ export function actionControlClassName({
   ].filter(Boolean).join(' ')
 }
 
+/**
+ * A small, fixed set of action words gets a matching icon before the label, so
+ * the same action looks the same everywhere. Matched on the label's first word
+ * (or first two for "Try again"). Pass `icon={false}` to leave it out, or your
+ * own `icon` element to replace it.
+ */
+const ACTION_ICONS: Record<string, LucideIcon> = {
+  add: Plus, create: Plus, new: Plus,
+  schedule: CalendarPlus, reschedule: CalendarClock,
+  invite: UserPlus, send: Send, resend: Send,
+  upload: Upload, download: Download, export: Download,
+  pay: CreditCard, open: ArrowUpRight, edit: Pencil,
+  share: Share2, copy: Copy, duplicate: Copy, print: Printer,
+  'try again': RotateCcw, delete: Trash2,
+}
+
+export function actionIconFor(label: ReactNode): LucideIcon | null {
+  if (typeof label !== 'string') return null
+  const words = label.trim().toLowerCase().split(/\s+/)
+  return ACTION_ICONS[words.slice(0, 2).join(' ')] ?? ACTION_ICONS[words[0]] ?? null
+}
+
+function leadingIcon(children: ReactNode, icon: ReactNode | false | undefined, size: ActionControlSize | undefined) {
+  if (icon === false || size === 'icon') return null
+  if (icon) return icon
+  const Icon = actionIconFor(children)
+  return Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null
+}
+
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & ActionControlStyleOptions & {
   pending?: boolean
   pendingLabel?: ReactNode
@@ -49,6 +81,8 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & ActionContro
    * with aria-describedby (SH-12, SH-13). Setting it disables the button.
    */
   disabledReason?: ReactNode
+  /** Icon before the label. Defaults to the action icon for common labels; false for none. */
+  icon?: ReactNode | false
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -58,6 +92,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     disabled,
     disabledReason,
     fullWidthMobile,
+    icon,
     pending = false,
     pendingLabel,
     size,
@@ -80,7 +115,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       aria-describedby={[describedBy, hasReason ? reasonId : undefined].filter(Boolean).join(' ') || undefined}
       className={actionControlClassName({ variant, size, fullWidthMobile, className })}
     >
-      {pending ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : null}
+      {pending ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : leadingIcon(children, icon, size)}
       {pending ? (pendingLabel ?? children) : children}
     </button>
   )
@@ -95,10 +130,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 type LinkProps = Omit<ComponentPropsWithoutRef<typeof Link>, 'className' | 'children'> & {
   children: ReactNode
-} & ActionControlStyleOptions
+} & ActionControlStyleOptions & { icon?: ReactNode | false }
 
 export const LinkButton = forwardRef<HTMLAnchorElement, LinkProps>(function LinkButton(
-  { children, className, fullWidthMobile, size, variant, ...props },
+  { children, className, fullWidthMobile, icon, size, variant, ...props },
   ref,
 ) {
   return (
@@ -107,6 +142,7 @@ export const LinkButton = forwardRef<HTMLAnchorElement, LinkProps>(function Link
       ref={ref}
       className={actionControlClassName({ variant, size, fullWidthMobile, className })}
     >
+      {leadingIcon(children, icon, size)}
       {children}
     </Link>
   )
