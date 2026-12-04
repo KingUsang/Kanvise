@@ -54,7 +54,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({ config, onChange }
   
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-      <h3 className="text-xl font-bold text-kv-dark mb-6">Customize Avatar</h3>
+      <h3 className="text-xl font-medium text-kv-dark mb-6">Customize Avatar</h3>
       
       <div className="flex flex-col md:flex-row gap-8">
         <AvatarPreview config={config} skin={config.skin_tone || skinTones[0]} />
@@ -63,7 +63,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({ config, onChange }
         <div className="flex-1 space-y-6">
           {/* Skin Tone */}
           <div>
-            <p id="avatar-skintone" className="block text-sm font-semibold text-kv-dark mb-2">Skin Tone</p>
+            <p id="avatar-skintone" className="block text-sm font-medium text-kv-dark mb-2">Skin Tone</p>
             <div role="group" aria-labelledby="avatar-skintone" className="flex gap-3">
               {skinTones.map((tone) => (
                 <button
@@ -83,7 +83,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({ config, onChange }
 
           {/* Hair Style */}
           <div>
-            <p id="avatar-hairstyle" className="block text-sm font-semibold text-kv-dark mb-2">Hair Style</p>
+            <p id="avatar-hairstyle" className="block text-sm font-medium text-kv-dark mb-2">Hair Style</p>
             <div role="group" aria-labelledby="avatar-hairstyle" className="flex flex-wrap gap-2">
               {hairStyles.map((style) => (
                 <button
@@ -105,7 +105,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({ config, onChange }
 
           {/* Hair Colour */}
           <div>
-            <p id="avatar-haircolour" className="block text-sm font-semibold text-kv-dark mb-2">Hair Colour</p>
+            <p id="avatar-haircolour" className="block text-sm font-medium text-kv-dark mb-2">Hair Colour</p>
             <div role="group" aria-labelledby="avatar-haircolour" className="flex gap-3">
               {hairColours.map((color) => (
                 <button
@@ -125,7 +125,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({ config, onChange }
 
           {/* Face Shape */}
           <div>
-            <label htmlFor="avatar-face-shape" className="block text-sm font-semibold text-kv-dark mb-2">Face Shape</label>
+            <label htmlFor="avatar-face-shape" className="block text-sm font-medium text-kv-dark mb-2">Face Shape</label>
             <select 
               id="avatar-face-shape"
               className="w-full md:w-1/2 px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-kv-blue/20 focus:border-kv-blue"

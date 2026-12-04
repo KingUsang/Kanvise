@@ -11,6 +11,7 @@ import { Button, LinkButton } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Menu } from '@/components/ui/menu'
 import { PageHeader } from '@/components/ui/page-header'
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { TabPanel, UnderlineTabs } from '@/components/ui/tabs'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { formatShortDate, localTimeIn, studentName } from '@/lib/student-format'
@@ -57,6 +58,39 @@ const linkButton = 'inline-flex min-h-11 min-w-11 items-center justify-end text-
  * quizzes, Summaries and Attendance tabs are left out until their pages
  * exist. They are hidden, not disabled.
  */
+function SkeletonCard({ lines }: { lines: number }) {
+  return (
+    <Card>
+      <Skeleton className="mb-4 h-4 w-28" />
+      <div className="space-y-2.5">
+        {Array.from({ length: lines }, (_, i) => <Skeleton key={i} className={`h-4 ${i === lines - 1 ? 'w-2/3' : 'w-full'}`} />)}
+      </div>
+    </Card>
+  )
+}
+
+/** Same shape as the loaded page: header, tab, then the two columns (SH-09). */
+function StudentPageSkeleton() {
+  return (
+    <SkeletonGroup label="Loading summary…" className="space-y-5">
+      <div className="flex items-center gap-4 border-b border-dashboard-outline pb-5">
+        <Skeleton className="size-14 rounded-full" />
+        <div className="flex-1 space-y-2.5">
+          <Skeleton className="h-7 w-56 max-w-full" />
+          <Skeleton className="h-4 w-72 max-w-full" />
+        </div>
+        <Skeleton className="hidden h-11 w-20 sm:block" />
+      </div>
+      <div className="flex gap-6 border-b border-dashboard-outline pb-3"><Skeleton className="h-5 w-20" /></div>
+      <p className="sr-only">Loading summary…</p>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="space-y-4"><SkeletonCard lines={2} /><SkeletonCard lines={3} /><SkeletonCard lines={3} /><SkeletonCard lines={2} /></div>
+        <div className="space-y-4"><SkeletonCard lines={2} /><SkeletonCard lines={3} /><SkeletonCard lines={4} /></div>
+      </div>
+    </SkeletonGroup>
+  )
+}
+
 export function StudentPageView({ state, actions, resendBlockedUntil, insightsSlot }: {
   state: StudentPageState
   actions: StudentPageActions
@@ -66,12 +100,7 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
 }) {
   const [tab, setTab] = useState('summary')
   if (state.kind === 'loading') {
-    return (
-      <div role="status" aria-busy="true" className="space-y-4">
-        <div className="h-10 w-64 max-w-full animate-pulse rounded bg-dashboard-surface-subtle motion-reduce:animate-none" />
-        <p className="text-dashboard-muted">Loading summary…</p>
-      </div>
-    )
+    return <StudentPageSkeleton />
   }
   if (state.kind === 'error') return <ErrorState message="We couldn't load this student." onRetry={actions.onRetry} />
   if (state.kind === 'notFound') {
@@ -154,6 +183,21 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
               )}
               {manage ? <button type="button" className={`${linkButton} mt-2 gap-1 no-underline`} onClick={actions.onAddCourse}><Plus aria-hidden="true" className="size-4" />Add to a course</button> : null}
             </Card>
+
+            {insightsSlot}
+
+            <Card>
+              <SectionTitle action={<button type="button" className={linkButton} onClick={actions.onOpenNotes}>All notes</button>}>Student notes</SectionTitle>
+              {recent ? (
+                <div>
+                  <p className="whitespace-pre-wrap text-dashboard-foreground">{recent.body}</p>
+                  <p className="mt-1 text-dashboard-secondary text-dashboard-muted">{recent.author_name} · {formatShortDate(recent.created_at)}{recent.edited ? ' · Edited' : ''}</p>
+                </div>
+              ) : (
+                <p className="text-dashboard-muted">No notes yet.</p>
+              )}
+              <button type="button" className={`${linkButton} mt-2 gap-1 no-underline`} onClick={actions.onOpenNotes}><Plus aria-hidden="true" className="size-4" />Add a note</button>
+            </Card>
           </div>
 
           <div className="space-y-4">
@@ -222,21 +266,6 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
                   {manage ? <Button className="mt-2" variant="outline" onClick={actions.onToggleWatch}>{student.recording.can_watch ? 'Turn off' : 'Turn on'}</Button> : null}
                 </div>
               </div>
-            </Card>
-
-            {insightsSlot}
-
-            <Card>
-              <SectionTitle action={<button type="button" className={linkButton} onClick={actions.onOpenNotes}>All notes</button>}>Student notes</SectionTitle>
-              {recent ? (
-                <div>
-                  <p className="whitespace-pre-wrap text-dashboard-foreground">{recent.body}</p>
-                  <p className="mt-1 text-dashboard-secondary text-dashboard-muted">{recent.author_name} · {formatShortDate(recent.created_at)}{recent.edited ? ' · Edited' : ''}</p>
-                </div>
-              ) : (
-                <p className="text-dashboard-muted">No notes yet.</p>
-              )}
-              <button type="button" className={`${linkButton} mt-2 gap-1 no-underline`} onClick={actions.onOpenNotes}><Plus aria-hidden="true" className="size-4" />Add a note</button>
             </Card>
           </div>
         </div>

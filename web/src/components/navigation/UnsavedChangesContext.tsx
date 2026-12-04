@@ -168,10 +168,10 @@ export function UnsavedChangesProvider({ children }: { children: React.ReactNode
             You have unsaved changes. Are you sure you want to leave this page? Your changes will be lost.
           </p>
           <div className="mt-6 flex justify-end gap-3">
-            <button type="button" data-autofocus onClick={cancelLeave} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#474551] hover:bg-[#f5f3f2]">
+            <button type="button" data-autofocus onClick={cancelLeave} className="rounded-lg px-4 py-2.5 text-sm font-medium text-[#474551] hover:bg-[#f5f3f2]">
               Stay here
             </button>
-            <button type="button" onClick={confirmLeave} className="rounded-lg bg-[#ba1a1a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#931515]">
+            <button type="button" onClick={confirmLeave} className="rounded-lg bg-[#ba1a1a] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#931515]">
               Discard changes and leave
             </button>
           </div>

@@ -39,12 +39,12 @@ export function KaviBasedOnLinks({
   if (citations.length === 0) return null
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-dashboard-secondary text-dashboard-muted">
-      <span className="font-semibold text-dashboard-foreground">Based on:</span>
+      <span className="font-medium text-dashboard-foreground">Based on:</span>
       {citations.map((citation, index) => (
         <Link
           key={`${citation.source_type}:${citation.source_id}:${index}`}
           href={citationHref(citation, fallbackCourseId)}
-          className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+          className="inline-flex min-h-11 items-center font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
         >
           {citation.label}
         </Link>
@@ -66,7 +66,7 @@ export function KaviNotNowPrompt({
       aria-label="Why not?"
       className="space-y-2 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface-subtle p-3"
     >
-      <p className="text-dashboard-small font-semibold text-dashboard-foreground">Why not?</p>
+      <p className="text-dashboard-small font-medium text-dashboard-foreground">Why not?</p>
       <div className="flex flex-wrap items-center gap-2">
         {DISMISS_REASONS.map((reason) => (
           <button
@@ -81,7 +81,7 @@ export function KaviNotNowPrompt({
         <button
           type="button"
           onClick={onSkip}
-          className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-semibold text-dashboard-muted hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+          className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-medium text-dashboard-muted hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
         >
           Skip
         </button>
@@ -118,7 +118,7 @@ export function KaviSuggestionCard({
         <p className="mt-1">
           <Link
             href={evidenceHref}
-            className="inline-flex min-h-11 items-center text-dashboard-secondary font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+            className="inline-flex min-h-11 items-center text-dashboard-secondary font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
           >
             {card.evidence_label}
           </Link>
@@ -147,7 +147,7 @@ export function KaviSuggestionCard({
         {card.action.kind === 'set_lesson_topic' ? (
           <Link
             href={`/dashboard/lessons/${card.action.lesson_id}`}
-            className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+            className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
           >
             Open lesson
           </Link>
@@ -155,7 +155,7 @@ export function KaviSuggestionCard({
         <button
           type="button"
           onClick={onNotNow}
-          className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-semibold text-dashboard-muted hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+          className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-medium text-dashboard-muted hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
         >
           Not now
         </button>

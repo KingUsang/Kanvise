@@ -183,7 +183,7 @@ export function KaviDraftFooter({
               type="button"
               disabled={submitting}
               onClick={() => void sendFeedback('down', selectedReason, comment)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-dashboard-control bg-dashboard-primary px-4 text-sm font-semibold text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-dashboard-control bg-dashboard-primary px-4 text-sm font-medium text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-dashboard-focus"
             >
               {submitting ? 'Sending…' : 'Send feedback'}
             </button>

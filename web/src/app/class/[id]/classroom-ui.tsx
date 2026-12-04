@@ -43,7 +43,7 @@ export function PulseDot() {
   return <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[#7be0a6] motion-reduce:animate-none" />
 }
 
-export const buttonBase = 'dashboard-press inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0] disabled:cursor-not-allowed disabled:opacity-60'
+export const buttonBase = 'dashboard-press inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0] disabled:cursor-not-allowed disabled:opacity-60'
 export const darkPrimary = `${buttonBase} bg-[#5b4fd6] text-white hover:bg-[#6b60e0]`
 export const darkSecondary = `${buttonBase} border border-[#4a4590] bg-transparent text-white hover:bg-white/10`
 export const lightPrimary = `${buttonBase} bg-[#312783] text-white hover:bg-[#3a2f95] dark:bg-[#5b4fd6] dark:hover:bg-[#6b60e0]`
@@ -73,15 +73,15 @@ export function DarkCard({ children, ariaLive = true }: { children: ReactNode; a
 }
 
 export function DarkLink({ href, children }: { href: string; children: ReactNode }) {
-  return <Link href={href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-[#cfcaf8] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#a9a2f0]">{children}</Link>
+  return <Link href={href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-[#cfcaf8] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#a9a2f0]">{children}</Link>
 }
 
 /** The lesson card inside a pre-entry or waiting card. */
 export function LessonCard({ when, title, children }: { when: string; title: string; children?: ReactNode }) {
   return (
     <div className="rounded-xl border border-[#3a3580] bg-[#14112e] p-4 text-left">
-      <p className="text-xs font-semibold uppercase tracking-[.08em] text-[#b9b3f0]">{when}</p>
-      <p className="mt-1 break-words text-base font-semibold text-white">{title}</p>
+      <p className="text-xs font-medium uppercase tracking-[.08em] text-[#b9b3f0]">{when}</p>
+      <p className="mt-1 break-words text-base font-medium text-white">{title}</p>
       {children ? <div className="mt-4">{children}</div> : null}
     </div>
   )

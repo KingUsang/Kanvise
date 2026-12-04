@@ -123,7 +123,7 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
               aria-label="Lesson tools"
               aria-haspopup="dialog"
               aria-expanded={toolsOpen}
-              className="dashboard-press inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#3a3580] bg-[#312783] px-3.5 text-sm font-semibold text-white shadow-lg hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0] dark:bg-[#5b4fd6] dark:hover:bg-[#6b60e0]"
+              className="dashboard-press inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#3a3580] bg-[#312783] px-3.5 text-sm font-medium text-white shadow-lg hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0] dark:bg-[#5b4fd6] dark:hover:bg-[#6b60e0]"
             >
               <span className="material-symbols-outlined text-lg" aria-hidden="true">tune</span>
               <span>Tools</span>
@@ -138,7 +138,7 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
             className="dashboard-press animate-dashboard-step-back flex h-full min-h-11 w-11 shrink-0 flex-col items-center gap-2 border-r border-[#e5e1dd] bg-[#fbf9f8] pt-3 text-[#180d62] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:border-[#3a3580] dark:bg-[#1b1840] dark:text-white dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]"
           >
             <span className="material-symbols-outlined text-xl" aria-hidden="true">chevron_right</span>
-            <span className="rotate-180 text-[11px] font-semibold tracking-wide [writing-mode:vertical-rl]">Tools</span>
+            <span className="rotate-180 text-[11px] font-medium tracking-wide [writing-mode:vertical-rl]">Tools</span>
           </button>
         </Tooltip>
       ) : null}

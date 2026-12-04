@@ -49,7 +49,7 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
         <div className="flex items-center gap-3">
           <Link href={`/${resolvedParams.school}`} className="flex items-center gap-2 hover:opacity-80 transition">
             <span className="material-symbols-outlined text-on-surface-variant">arrow_back</span>
-            <span className="font-headline-md text-headline-md font-bold text-primary">Kanvise</span>
+            <span className="font-headline-md text-headline-md font-medium text-primary">Kanvise</span>
           </Link>
           <div className="h-6 w-px bg-outline-variant hidden md:block"></div>
           <span className="font-label-md text-label-md text-on-surface-variant tracking-widest uppercase hidden md:block">LMS | Elite Portal</span>
@@ -60,7 +60,7 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
             {tutor && <a className="text-on-surface-variant font-medium hover:text-primary transition-colors" href="#tutor">The Tutor</a>}
             <a className="text-on-surface-variant font-medium hover:text-primary transition-colors" href="#enroll">Pricing</a>
           </nav>
-          <a className="bg-secondary text-on-primary px-6 py-2.5 rounded-lg font-bold hover:opacity-90 transition-all transform active:scale-95 shadow-lg" href="#enroll">
+          <a className="bg-secondary text-on-primary px-6 py-2.5 rounded-lg font-medium hover:opacity-90 transition-all transform active:scale-95 shadow-lg" href="#enroll">
             Enroll Now
           </a>
         </div>
@@ -77,7 +77,7 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
             <div className="lg:col-span-7 flex flex-col justify-center space-y-8">
               <div className="inline-flex items-center gap-2 bg-secondary/20 border border-secondary/30 px-4 py-2 rounded-full w-fit">
                 <span className="material-symbols-outlined text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>stars</span>
-                <span className="text-secondary font-bold text-label-md tracking-wider uppercase">STANDALONE COURSE</span>
+                <span className="text-secondary font-medium text-label-md tracking-wider uppercase">STANDALONE COURSE</span>
               </div>
               <h1 className="font-display-lg text-display-lg text-white leading-tight">
                 {course.name}
@@ -120,7 +120,7 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
                       <span className="text-on-surface">Access to recorded classes</span>
                     </li>
                   </ul>
-                  <a className="w-full bg-primary-container text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:opacity-95 transition-all" href="#enroll">
+                  <a className="w-full bg-primary-container text-white py-4 rounded-xl font-medium flex items-center justify-center gap-2 hover:opacity-95 transition-all" href="#enroll">
                     Get Started Now
                   </a>
                 </div>
@@ -169,7 +169,7 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
                 <div className="relative">
                   <div className="aspect-square rounded-3xl overflow-hidden industrial-shadow bg-primary flex items-center justify-center">
-                    <span className="text-9xl text-white font-bold uppercase">{tutor.first_name[0]}{tutor.last_name[0]}</span>
+                    <span className="text-9xl text-white font-medium uppercase">{tutor.first_name[0]}{tutor.last_name[0]}</span>
                   </div>
                   <div className="absolute -bottom-8 -right-8 bg-white p-6 rounded-2xl shadow-xl border border-outline-variant hidden md:block">
                     <div className="flex items-center gap-4">
@@ -177,14 +177,14 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
                         <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>history_edu</span>
                       </div>
                       <div>
-                        <p className="font-bold text-primary">Instructor</p>
+                        <p className="font-medium text-primary">Instructor</p>
                         <p className="text-xs text-on-surface-variant">Subject tutor</p>
                       </div>
                     </div>
                   </div>
                 </div>
                 <div className="space-y-6">
-                  <span className="text-secondary font-bold tracking-widest uppercase">MEET YOUR INSTRUCTOR</span>
+                  <span className="text-secondary font-medium tracking-widest uppercase">MEET YOUR INSTRUCTOR</span>
                   <h2 className="font-headline-lg text-headline-lg text-primary">{tutor.first_name} {tutor.last_name}</h2>
                   <p className="text-body-lg text-on-surface-variant leading-relaxed">
                     {tutor.bio || "An expert instructor committed to helping you excel in your studies."}
@@ -225,7 +225,7 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
                         <span className="material-symbols-outlined text-secondary-fixed-dim">mail_outline</span>
                       </div>
                       <div>
-                        <p className="font-bold">Instant Access</p>
+                        <p className="font-medium">Instant Access</p>
                         <p className="text-sm text-primary-fixed/60">You will be granted immediate access to the subject after payment.</p>
                       </div>
                     </div>
@@ -234,7 +234,7 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
                         <span className="material-symbols-outlined text-secondary-fixed-dim">lock</span>
                       </div>
                       <div>
-                        <p className="font-bold">Secure Payment</p>
+                        <p className="font-medium">Secure Payment</p>
                         <p className="text-sm text-primary-fixed/60">Encrypted transaction processing via trusted payment gateways.</p>
                       </div>
                     </div>
@@ -251,10 +251,10 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
                   <div className="p-4 bg-surface-container-low rounded-xl border border-outline-variant">
                     <div className="flex justify-between items-center mb-2">
                       <span className="text-on-surface-variant font-medium">Subject fee:</span>
-                      <span className="text-on-surface font-bold text-sm">Base Price</span>
+                      <span className="text-on-surface font-medium text-sm">Base Price</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-primary font-bold">Total to Pay:</span>
+                      <span className="text-primary font-medium">Total to Pay:</span>
                       <span className="text-secondary font-extrabold text-2xl">₦{course.price.toLocaleString()}</span>
                     </div>
                   </div>
@@ -282,14 +282,14 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
         <div className="container mx-auto px-6 md:px-margin-desktop">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-12">
             <div className="col-span-1 md:col-span-2 space-y-6">
-              <span className="font-headline-md text-headline-md font-bold">Kanvise</span>
+              <span className="font-headline-md text-headline-md font-medium">Kanvise</span>
               <p className="text-primary-fixed/80 max-w-sm text-body-md">
                 Elite tutoring platform designed for the modern learner. Authority, precision, and high-energy productivity.
               </p>
             </div>
             
             <div className="space-y-4">
-              <h4 className="font-bold text-white tracking-widest uppercase text-sm">Quick Links</h4>
+              <h4 className="font-medium text-white tracking-widest uppercase text-sm">Quick Links</h4>
               <ul className="space-y-3 text-primary-fixed/80">
                 <li><a className="hover:text-secondary transition-colors" href={`/${resolvedParams.school}`}>All classes</a></li>
                 <li><Link className="hover:text-secondary transition-colors" href="/auth/login">Learner Login</Link></li>

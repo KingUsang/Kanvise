@@ -27,7 +27,7 @@ export function QueryErrorState({
   return (
     <div role="alert" className={className}>
       <p>{safeApiErrorMessage(error, fallback)}</p>
-      <button type="button" onClick={onRetry} disabled={retrying} className="mt-3 font-semibold underline disabled:opacity-60">
+      <button type="button" onClick={onRetry} disabled={retrying} className="mt-3 font-medium underline disabled:opacity-60">
         {retrying ? 'Retrying…' : 'Try again'}
       </button>
     </div>
@@ -47,7 +47,7 @@ export function RefreshWarning({
   return (
     <div role="status" aria-live="polite" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
       <span>{message}</span>
-      <button type="button" onClick={onRetry} disabled={retrying} className="font-semibold underline disabled:opacity-60">
+      <button type="button" onClick={onRetry} disabled={retrying} className="font-medium underline disabled:opacity-60">
         {retrying ? 'Retrying…' : 'Retry'}
       </button>
     </div>

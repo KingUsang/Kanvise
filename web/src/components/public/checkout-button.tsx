@@ -131,7 +131,7 @@ export function CheckoutButton({ schoolSlug, programmeSlug, programmeId, courseI
     <button
       onClick={handleCheckout}
       disabled={loading}
-      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-5 text-sm font-semibold text-white transition hover:bg-[#7d3903] focus:outline-none focus:ring-4 focus:ring-[#994704]/20 disabled:cursor-not-allowed disabled:opacity-60"
+      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-5 text-sm font-medium text-white transition hover:bg-[#7d3903] focus:outline-none focus:ring-4 focus:ring-[#994704]/20 disabled:cursor-not-allowed disabled:opacity-60"
     >
       {loading ? <><Loader2 size={17} className="animate-spin"/>{isProgramme && isFree ? 'Joining…' : isFree ? 'Enrolling…' : 'Opening checkout…'}</> : <>{alreadyEnrolled ? 'Open class' : actionLabel}<ArrowRight size={16}/></>}
     </button>

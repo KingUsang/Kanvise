@@ -38,7 +38,7 @@ export default async function SchoolStorefrontPage({ params }: { params: Promise
       {/* TopNavBar */}
       <header className="fixed top-0 left-0 w-full z-50 bg-surface/95 backdrop-blur-sm flex justify-between items-center px-6 md:px-margin-desktop py-4 border-b border-outline-variant transition-all duration-200 ease-in-out font-body-md text-body-md text-primary h-[72px]">
         <div className="flex items-center gap-8">
-          <div className="font-headline-md text-headline-md font-bold text-primary">{school.name}</div>
+          <div className="font-headline-md text-headline-md font-medium text-primary">{school.name}</div>
         </div>
         <div className="hidden md:flex items-center gap-4">
           <Link href="/auth/login" className="font-label-md text-label-md text-on-surface-variant hover:text-secondary transition-colors px-4 py-2">
@@ -48,7 +48,7 @@ export default async function SchoolStorefrontPage({ params }: { params: Promise
             Explore programmes
           </Link>
         </div>
-        <a href="#programmes" className="md:hidden text-sm font-semibold text-[#994704]">Classes</a>
+        <a href="#programmes" className="md:hidden text-sm font-medium text-[#994704]">Classes</a>
       </header>
 
       {/* Main Content */}
@@ -64,7 +64,7 @@ export default async function SchoolStorefrontPage({ params }: { params: Promise
           <div className="relative z-10 max-w-[1440px] mx-auto w-full px-6 md:px-margin-desktop flex items-end gap-gutter">
             {/* Institution Logo */}
             <div className="w-32 h-32 md:w-40 md:h-40 bg-white p-2 rounded shadow-industrial-md border border-outline-variant flex-shrink-0 flex items-center justify-center overflow-hidden">
-                {school.logo_url ? <img src={school.logo_url} alt={`${school.name} logo`} className="h-full w-full object-contain" /> : <span className="text-4xl text-primary font-bold uppercase">{school.name.substring(0, 2)}</span>}
+                {school.logo_url ? <img src={school.logo_url} alt={`${school.name} logo`} className="h-full w-full object-contain" /> : <span className="text-4xl text-primary font-medium uppercase">{school.name.substring(0, 2)}</span>}
             </div>
             
             <div className="text-white pb-2 flex-grow">
@@ -102,8 +102,8 @@ export default async function SchoolStorefrontPage({ params }: { params: Promise
               </ul>
               <div className="mt-6 pt-4 border-t border-[#C2B59B] flex gap-4">
                 {school.instagram_url && <a aria-label="Instagram" className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-primary hover:bg-secondary hover:text-white transition-colors" href={school.instagram_url} target="_blank" rel="noreferrer"><span className="material-symbols-outlined">photo_camera</span></a>}
-                {school.twitter_url && <a aria-label="X" className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-primary hover:bg-secondary hover:text-white transition-colors" href={school.twitter_url} target="_blank" rel="noreferrer"><span className="text-xs font-bold">X</span></a>}
-                {school.facebook_url && <a aria-label="Facebook" className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-primary hover:bg-secondary hover:text-white transition-colors" href={school.facebook_url} target="_blank" rel="noreferrer"><span className="text-sm font-bold">f</span></a>}
+                {school.twitter_url && <a aria-label="X" className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-primary hover:bg-secondary hover:text-white transition-colors" href={school.twitter_url} target="_blank" rel="noreferrer"><span className="text-xs font-medium">X</span></a>}
+                {school.facebook_url && <a aria-label="Facebook" className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-primary hover:bg-secondary hover:text-white transition-colors" href={school.facebook_url} target="_blank" rel="noreferrer"><span className="text-sm font-medium">f</span></a>}
                 {whatsappHref && (
                     <a aria-label="WhatsApp" className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-primary hover:bg-secondary hover:text-white transition-colors" href={whatsappHref} target="_blank" rel="noreferrer">
                     <span className="material-symbols-outlined">chat</span>
@@ -134,13 +134,13 @@ export default async function SchoolStorefrontPage({ params }: { params: Promise
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter">
                 {programmes.map((prog: any) => (
                     <Link key={prog.id} href={`/${school.slug}/${prog.slug}`} className="bg-white border border-[#C2B59B] rounded shadow-industrial-sm flex flex-col group hover:shadow-industrial-md transition-shadow">
-                        {prog.thumbnail_url ? <img src={prog.thumbnail_url} alt="" className="h-40 w-full border-b border-[#C2B59B] object-cover" /> : <div className="flex h-40 w-full items-end border-b border-[#C2B59B] bg-gradient-to-br from-[#2e2877] to-[#5d569d] p-4 text-white"><span className="font-headline-sm text-xl font-bold">{prog.name}</span></div>}
+                        {prog.thumbnail_url ? <img src={prog.thumbnail_url} alt="" className="h-40 w-full border-b border-[#C2B59B] object-cover" /> : <div className="flex h-40 w-full items-end border-b border-[#C2B59B] bg-gradient-to-br from-[#2e2877] to-[#5d569d] p-4 text-white"><span className="font-headline-sm text-xl font-medium">{prog.name}</span></div>}
                         <div className="p-4 flex flex-col flex-grow">
-                            <div className="text-[10px] text-white bg-secondary px-2 py-1 rounded w-fit mb-2 font-bold tracking-wider">PROGRAMME</div>
+                            <div className="text-[10px] text-white bg-secondary px-2 py-1 rounded w-fit mb-2 font-medium tracking-wider">PROGRAMME</div>
                             <h4 className="font-headline-sm text-headline-sm text-primary mb-1 line-clamp-1">{prog.name}</h4>
                             <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mb-4">{prog.description}</p>
                             <div className="mt-auto flex items-center justify-between border-t border-[#C2B59B] pt-4">
-                                <div className="font-headline-sm text-headline-sm text-secondary font-bold">{Number(prog.price) === 0 ? 'Free' : new Intl.NumberFormat('en-NG', { style: 'currency', currency: prog.currency || 'NGN', maximumFractionDigits: 0 }).format(Number(prog.price))}</div>
+                                <div className="font-headline-sm text-headline-sm text-secondary font-medium">{Number(prog.price) === 0 ? 'Free' : new Intl.NumberFormat('en-NG', { style: 'currency', currency: prog.currency || 'NGN', maximumFractionDigits: 0 }).format(Number(prog.price))}</div>
                                 <span className="font-label-md text-label-md text-primary">View class →</span>
                             </div>
                         </div>
@@ -160,7 +160,7 @@ export default async function SchoolStorefrontPage({ params }: { params: Promise
                         <div key={tutor.id} className="flex flex-col items-center text-center">
                             <div className="w-24 h-24 rounded-full border-2 border-primary mb-3 bg-white p-1 overflow-hidden">
                                 <div className="w-full h-full rounded-full bg-surface-variant flex items-center justify-center">
-                                    <span className="text-3xl font-bold text-primary">{tutor.first_name[0]}{tutor.last_name[0]}</span>
+                                    <span className="text-3xl font-medium text-primary">{tutor.first_name[0]}{tutor.last_name[0]}</span>
                                 </div>
                             </div>
                             <h4 className="font-headline-sm text-headline-sm text-primary text-base">{tutor.first_name} {tutor.last_name}</h4>

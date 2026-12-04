@@ -55,16 +55,16 @@ export function GuestClassEntry({ classId, classInfo, shareToken }: { classId: s
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#f2f0f4] text-[#474551] mb-6">
             <span className="material-symbols-outlined text-3xl">waving_hand</span>
           </div>
-          <h1 className="text-2xl font-bold text-[#180d62] mb-3">You've left the class</h1>
+          <h1 className="text-2xl font-medium text-[#180d62] mb-3">You've left the class</h1>
           <p className="text-[#66616c] mb-8 leading-relaxed">
             Thank you for attending <strong>{classInfo.title}</strong> with {classInfo.centre_name}.
           </p>
           <div className="rounded-xl bg-[#fff8f3] p-5 text-left border border-[#f5e6dc]">
-            <h2 className="font-bold text-[#994704] mb-2">Want full access?</h2>
+            <h2 className="font-medium text-[#994704] mb-2">Want full access?</h2>
             <p className="text-sm text-[#7a6b63] mb-4">
               Sign up for a free Kanvise account to access past recordings, download materials, and easily join future classes.
             </p>
-            <Link href="/auth/register" className="inline-block w-full text-center rounded-lg bg-[#994704] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#803a03]">
+            <Link href="/auth/register" className="inline-block w-full text-center rounded-lg bg-[#994704] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#803a03]">
               Create free account
             </Link>
           </div>
@@ -90,8 +90,8 @@ export function GuestClassEntry({ classId, classInfo, shareToken }: { classId: s
             : <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eeeaff] text-[#2e2877]"><span className="material-symbols-outlined">school</span></div>
           }
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[.12em] text-[#994704]">{classInfo.centre_name}</p>
-            <h1 className="text-xl font-bold text-[#180d62]">{classInfo.title}</h1>
+            <p className="text-xs font-medium uppercase tracking-[.12em] text-[#994704]">{classInfo.centre_name}</p>
+            <h1 className="text-xl font-medium text-[#180d62]">{classInfo.title}</h1>
           </div>
         </div>
 
@@ -102,7 +102,7 @@ export function GuestClassEntry({ classId, classInfo, shareToken }: { classId: s
         ) : (
           <>
             <p className="mt-6 text-sm leading-6 text-[#66616c]">Enter your name to join. You do not need an account.</p>
-            <label className="mt-5 block text-sm font-semibold text-[#1b1c1c]">
+            <label className="mt-5 block text-sm font-medium text-[#1b1c1c]">
               Your name
               <input
                 value={name}
@@ -119,7 +119,7 @@ export function GuestClassEntry({ classId, classInfo, shareToken }: { classId: s
               type="button"
               onClick={() => void join()}
               disabled={joining || name.trim().length < 2}
-              className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#994704] px-5 text-sm font-semibold text-white disabled:opacity-50"
+              className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#994704] px-5 text-sm font-medium text-white disabled:opacity-50"
             >
               {joining ? 'Joining classroom…' : 'Join class'}
             </button>

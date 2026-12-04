@@ -49,7 +49,7 @@ export default function ReportConcern({ toAdmins, send, onClose }: {
       <div className="max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl dark:border dark:border-[#3a3580] dark:!bg-[#1b1840] dark:text-[#ece9fb]">
         <h1 id={titleId} className="text-lg font-medium text-[#180d62] dark:text-white">Report a concern</h1>
         <p className="mt-1 text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">Tell us what happened. Only the people below will see it.</p>
-        <label className="mt-4 block text-sm font-semibold">
+        <label className="mt-4 block text-sm font-medium">
           What happened
           <textarea
             value={text} onChange={(event) => setText(event.target.value.slice(0, CONCERN_LIMIT))} rows={5} required aria-required="true" maxLength={CONCERN_LIMIT}
@@ -58,7 +58,7 @@ export default function ReportConcern({ toAdmins, send, onClose }: {
           <span className="mt-1 block text-xs font-normal text-[#66616c] dark:text-[#b9b3f0]">{text.length} of {CONCERN_LIMIT.toLocaleString('en-US')}</span>
         </label>
         <fieldset className="mt-4">
-          <legend className="text-sm font-semibold">Send to</legend>
+          <legend className="text-sm font-medium">Send to</legend>
           <div className="mt-2 space-y-2">
             {toAdmins ? choice('admins', "Your agency's admins") : null}
             {choice('support', 'Kanvise support')}
