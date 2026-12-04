@@ -143,7 +143,7 @@ export type StudentMeViewProps = {
 export function StudentMeView(props: StudentMeViewProps) {
   const { device, install, tutors } = props
   return (
-    <div className="w-full max-w-6xl space-y-6 px-dashboard-gutter py-6 sm:py-8">
+    <div className="w-full max-w-3xl space-y-6 px-dashboard-gutter py-6 sm:py-8">
       <h1 className="text-dashboard-page-title font-medium text-dashboard-foreground md:text-dashboard-page-title-desktop">Me</h1>
 
       <ProfileCard key={`${props.profile.first_name}|${props.profile.last_name}|${props.profile.phone ?? ''}|${props.profile.timezone}`} profile={props.profile} onSave={props.onSaveProfile} onPhoto={props.onPhoto} />
