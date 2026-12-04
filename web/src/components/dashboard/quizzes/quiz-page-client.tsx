@@ -9,6 +9,9 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { AlertDialog } from '@/components/ui/dialog'
+import { Avatar } from '@/components/ui/avatar'
+import { Meter } from '@/components/ui/meter'
+import { CalendarDays } from 'lucide-react'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { setTopicStatus } from '@/lib/course-plan-api'
 import { submitKaviFeedback } from '@/lib/kavi/api'
@@ -24,15 +27,31 @@ import { QuizSettings } from './quiz-settings'
 
 function StudentAttemptRow({ student, questions }: { student: QuizDetail['students'][number]; questions: QuizDetail['questions'] }) {
   const name = `${student.first_name} ${student.last_name}`.trim() || 'A student'
+  const statusText = student.status === 'done' ? 'Done' : student.status === 'in_progress' ? 'In progress' : 'Not started'
   return (
     <tr className="border-t border-dashboard-outline first:border-t-0">
-      <td className="py-3 pr-4 font-medium text-dashboard-foreground">{name}</td>
-      <td className="py-3 pr-4 text-dashboard-small text-dashboard-muted">
-        {student.status === 'done' ? 'Done' : student.status === 'in_progress' ? 'In progress' : 'Not started'}
-        {student.is_late ? <span className="ml-2 font-medium text-dashboard-warning">Late</span> : null}
+      <td className="py-3 pr-4 text-dashboard-foreground">
+        <span className="flex items-center gap-3">
+          <Avatar name={name} size="sm" />
+          <span className="min-w-0">
+            <span className="block truncate">{name}</span>
+            <span className="block text-dashboard-small text-dashboard-muted sm:hidden">
+              {statusText}{student.is_late ? <span className="ml-2 text-dashboard-warning">Late</span> : null}
+            </span>
+          </span>
+        </span>
+      </td>
+      <td className="hidden py-3 pr-4 text-dashboard-small text-dashboard-muted sm:table-cell">
+        {statusText}
+        {student.is_late ? <span className="ml-2 text-dashboard-warning">Late</span> : null}
       </td>
       <td className="py-3 text-right text-dashboard-small text-dashboard-foreground">
-        {student.status === 'done' ? `${student.score ?? 0}/${questions.length}` : '–'}
+        {student.status === 'done' ? (
+          <span className="inline-flex items-center justify-end gap-3">
+            <span className="hidden w-24 sm:block"><Meter value={student.score ?? 0} max={questions.length} tone={questions.length > 0 && (student.score ?? 0) / questions.length < 0.5 ? 'warning' : 'success'} /></span>
+            <span className="w-10 tabular-nums">{student.score ?? 0}/{questions.length}</span>
+          </span>
+        ) : <span className="text-dashboard-muted">–</span>}
       </td>
     </tr>
   )
@@ -155,7 +174,9 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
             <dl className="mt-3 flex flex-wrap gap-6 text-dashboard-small">
               <div><dt className="text-dashboard-muted">Done</dt><dd className="text-dashboard-foreground">{doneStudents} of {totalStudents}</dd></div>
               {quiz.summary.avg_score !== null ? <div><dt className="text-dashboard-muted">Average score</dt><dd className="text-dashboard-foreground">{quiz.summary.avg_score}/{quiz.questions.length}</dd></div> : null}
+              {quiz.due_at ? <div><dt className="text-dashboard-muted">Due</dt><dd className="inline-flex items-center gap-1.5 text-dashboard-foreground"><CalendarDays aria-hidden="true" className="size-4 text-dashboard-muted" />{new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(quiz.due_at))}</dd></div> : null}
             </dl>
+            {totalStudents > 0 ? <Meter value={doneStudents} max={totalStudents} className="mt-4" /> : null}
           </Card>
 
           <Card aria-labelledby="quiz-students">
@@ -165,7 +186,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
                 <thead>
                   <tr className="border-b border-dashboard-outline">
                     <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted">Student</th>
-                    <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted">Status</th>
+                    <th className="hidden pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted sm:table-cell">Status</th>
                     <th className="pb-2 text-right text-dashboard-small font-medium text-dashboard-muted">Score</th>
                   </tr>
                 </thead>
@@ -179,14 +200,17 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
           {quiz.by_topic.length > 0 ? (
             <Card aria-labelledby="quiz-topics">
               <h2 id="quiz-topics" className="text-dashboard-section-title font-medium text-dashboard-foreground">By topic</h2>
-              <ul className="mt-3 space-y-2">
+              <ul className="mt-3 space-y-4">
                 {quiz.by_topic.map((topic) => {
                   const pct = topic.total > 0 ? Math.round((topic.correct / topic.total) * 100) : 0
                   const weak = pct < 50 && topic.total > 0
                   return (
-                    <li key={topic.topic_id} className="flex items-center justify-between gap-3">
-                      <span className="text-dashboard-foreground">{topic.title}</span>
-                      <span className={`text-dashboard-small ${weak ? 'font-medium text-dashboard-warning' : 'text-dashboard-muted'}`}>{topic.correct} of {topic.total} correct</span>
+                    <li key={topic.topic_id}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-dashboard-foreground">{topic.title}</span>
+                        <span className={`text-dashboard-small tabular-nums ${weak ? 'text-dashboard-warning' : 'text-dashboard-muted'}`}>{topic.correct} of {topic.total} correct</span>
+                      </div>
+                      <Meter value={topic.correct} max={topic.total} tone={weak ? 'warning' : 'success'} className="mt-2" />
                     </li>
                   )
                 })}
@@ -234,7 +258,6 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
           <Card aria-labelledby="quiz-questions-count">
             <h2 id="quiz-questions-count" className="text-dashboard-section-title font-medium text-dashboard-foreground">Questions</h2>
             <p className="mt-1 text-dashboard-foreground">{quiz.questions.length} question{quiz.questions.length !== 1 ? 's' : ''}</p>
-            {quiz.due_at ? <p className="mt-1 text-dashboard-small text-dashboard-muted">Due {new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(quiz.due_at))}</p> : null}
           </Card>
         </div>
       </div>

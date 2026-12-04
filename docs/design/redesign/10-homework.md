@@ -114,6 +114,21 @@ allowed (HW-04).
   waiting for your Simultaneous equations worksheet.**), once a day at most;
 - tapping a student opens their hand-in (HW-05).
 
+**One student (one-to-one, the common case, 00 decision 1):** when the
+homework is for one student, the page is about that student, not a class.
+Owner decision, 2026-12-04.
+- Under the title: **For Casey Davis**.
+- Primary: **Mark** when work is waiting (not **Mark next**), **Remind Casey**
+  when nothing is handed in yet, nothing once it is marked.
+- Facts strip drops **Handed in 1 of 1**, **To mark** and **Average mark**.
+- The right column is Casey's card instead of the Students list: name and
+  status, when it was handed in, the mark with a bar, the feedback given, and
+  **Open hand-in** or **View marked work**.
+
+**Two or more students:** the Students list above, headed **4 of 7 handed
+in** with a progress bar; marked rows show the mark (**17/20**); the facts
+strip adds **To mark** and **Average mark**.
+
 **Changes to review:** when marking has made topic proposals that are not yet
 accepted, a card shows **3 changes to review** with **Review changes** (04
 CRS-08).

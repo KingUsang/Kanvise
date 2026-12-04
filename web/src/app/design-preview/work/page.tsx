@@ -15,7 +15,7 @@ function one(value: string | string[] | undefined) {
  * Dev-only preview of the Homework and Quizzes screens with sample data, for
  * screenshots without a login. A 404 unless NEXT_PUBLIC_ENABLE_DESIGN_PREVIEW=1.
  *
- * Query: view=homework-list|homework-list-all|homework|quizzes|quizzes-drafts|quiz-sent|quiz-draft.
+ * Query: view=homework-list|homework-list-all|homework|homework-solo|homework-solo-waiting|quizzes|quizzes-drafts|quiz-sent|quiz-draft.
  */
 export default async function WorkPreviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (process.env.NEXT_PUBLIC_ENABLE_DESIGN_PREVIEW !== '1') notFound()
