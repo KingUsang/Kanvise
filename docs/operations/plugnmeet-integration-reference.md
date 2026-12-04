@@ -150,8 +150,8 @@ Notes tying this to decisions already made:
 - `allow_screen_share: true` — tutors can share a screen during class. Join-token locks keep screen sharing disabled for students.
 - `insights_features.is_allow: true` enables PlugNmeet's native Generate-with-AI
   poll composer. Its transcription and meeting-summarization subfeatures stay
-  disabled; Kanvise runs Deepgram post-recording and Gemini summary generation
-  in its own API job.
+  disabled; Kanvise runs Deepgram post-recording and summary generation through
+  Kavi's configured writing provider in its own API job.
 - `waiting_room_features.is_active: false` — Kanvise gates enrolled users and
   guest-demo links before issuing a join token.
 - `chat_features.is_allow_file_upload: false` — files shared there bypass R2 and aren't tracked in Kanvise's system (flagged earlier as your call; defaulting off per "start minimal").

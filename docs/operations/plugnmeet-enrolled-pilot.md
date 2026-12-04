@@ -85,8 +85,11 @@ and device-specific webcam limits.
 The recorder's `post_transcoding` hook uploads the finished MP4 directly to
 private R2, deletes its local temporary file, and sends an HMAC-signed callback
 to `/webhooks/plugnmeet-recording-upload`. Kanvise verifies the R2 object
-before marking it playable. Deepgram then reads the R2 object and Gemini makes
-a tutor-editable summary draft. A stopped/restarted recording is stored as
+before marking it playable. Deepgram then reads the R2 object and Kavi's
+configured writing provider (Anthropic, Groq, OpenAI or OpenRouter, selected by
+`KAVI_WRITING_PROVIDER` and its API key) makes a tutor-editable summary draft.
+Both steps run only when `DEEPGRAM_API_KEY` is set and
+`KAVI_RECORDING_SUMMARY_ENABLED=true`. A stopped/restarted recording is stored as
 segments; PlugNmeet merges them asynchronously before the student-facing R2
 recording is published. Guest/link recordings use the same verified R2
 delivery, but skip transcription and recap generation. Tutors can create and
