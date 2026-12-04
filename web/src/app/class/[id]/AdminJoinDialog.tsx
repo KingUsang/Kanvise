@@ -22,7 +22,7 @@ export default function AdminJoinDialog({ busy = false, error = null, onJoin, on
   return (
     <Dialog labelledBy={titleId} onClose={onCancel} className="animate-dashboard-scrim-in fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" panelClassName="animate-dashboard-dialog-in w-full max-w-md outline-none">
       <div className="max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl dark:border dark:border-[#3a3580] dark:!bg-[#1b1840] dark:text-[#ece9fb]">
-        <h1 id={titleId} className="text-lg font-medium text-[#180d62] dark:text-white">Join as an admin?</h1>
+        <h1 id={titleId} className="text-lg font-medium text-[#27242d] dark:text-white">Join as an admin?</h1>
         <p className="mt-2 text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">You&apos;re joining as an admin, not as this lesson&apos;s tutor, so your attendance won&apos;t count toward the tutor&apos;s.</p>
         {/* Watch option hidden for now (CR-09). Lead only.
         <fieldset className="mt-4 space-y-2">

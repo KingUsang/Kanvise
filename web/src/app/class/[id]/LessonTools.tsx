@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { LessonToolsModel } from './useLessonTools'
 import { useToolsLayout } from './ClassroomLayout'
 import ReportConcern from './ReportConcern'
-import { clock, dayWord, lightDanger, lightPrimary, lightSecondary } from './classroom-ui'
+import { buttonBase, clock, dayWord, lightPrimary, lightSecondary } from './classroom-ui'
 
 const WELCOME_KEY = 'kanvise.classroom.welcomed'
 const ALERTS_KEY = 'kanvise.classroom.alerts'
@@ -44,7 +44,7 @@ const smallAction = 'dashboard-press inline-flex min-h-11 items-center justify-c
 function Card({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
     <section id={id} aria-label={title} className="rounded-xl border border-[#e5e1dd] bg-white p-4 dark:border-[#3a3580] dark:!bg-[#1b1840]">
-      <h3 className="text-sm font-medium text-[#180d62] dark:text-white">{title}</h3>
+      <h3 className="text-xs font-medium uppercase tracking-wider text-[#66616c] dark:text-[#b9b3f0]">{title}</h3>
       <div className="mt-3">{children}</div>
     </section>
   )
@@ -55,7 +55,7 @@ function Panel({ title, onBack, children }: { title: string; onBack: () => void;
     <section aria-label={title} className="animate-dashboard-step-forward pb-8">
       <div className="flex items-center gap-1">
         <button type="button" onClick={onBack} aria-label="Back to Lesson tools" className={iconButton}><span className="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
-        <h2 className="text-base font-medium text-[#180d62] dark:text-white">{title}</h2>
+        <h2 className="text-base font-medium text-[#27242d] dark:text-white">{title}</h2>
       </div>
       <div className="mt-3">{children}</div>
     </section>
@@ -64,18 +64,21 @@ function Panel({ title, onBack, children }: { title: string; onBack: () => void;
 
 function Welcome({ onClose }: { onClose: () => void }) {
   const titleId = useId()
-  const rows: Array<[string, string]> = [
-    ['mic', 'Allow your microphone'],
-    ['link', 'Each student has their own link'],
-    ['assignment', 'Everything comes back to the lesson page'],
+  const rows: Array<[string, string, string]> = [
+    ['mic', 'Allow your microphone', 'Your browser asks the first time the room opens. Choose Allow so students can hear you.'],
+    ['link', 'Each student has their own link', 'Find them under Students in Lesson tools, so attendance stays accurate.'],
+    ['assignment', 'Everything comes back to the lesson page', 'Attendance, your notes and the recording are there when the lesson ends.'],
   ]
   return (
-    <Dialog labelledBy={titleId} onClose={onClose} className="animate-dashboard-scrim-in fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" panelClassName="animate-dashboard-dialog-in w-full max-w-sm outline-none">
+    <Dialog labelledBy={titleId} onClose={onClose} className="animate-dashboard-scrim-in fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" panelClassName="animate-dashboard-dialog-in w-full max-w-md outline-none">
       <div className="rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl dark:border dark:border-[#3a3580] dark:!bg-[#1b1840] dark:text-[#ece9fb]">
-        <h1 id={titleId} className="text-lg font-medium text-[#180d62] dark:text-white">Welcome to your classroom</h1>
-        <ul className="mt-4 space-y-3">
-          {rows.map(([icon, text]) => (
-            <li key={text} className="flex items-center gap-3 text-sm"><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">{icon}</span>{text}</li>
+        <h1 id={titleId} className="text-lg font-medium text-[#27242d] dark:text-white">Welcome to your classroom</h1>
+        <ul className="mt-4 space-y-4">
+          {rows.map(([icon, text, line]) => (
+            <li key={text} className="flex items-start gap-3 text-sm">
+              <span className="material-symbols-outlined flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#f2f0f4] text-lg text-[#474551] dark:bg-[#26225a] dark:text-[#cfcaf8]" aria-hidden="true">{icon}</span>
+              <span className="min-w-0"><span className="block font-medium">{text}</span><span className="mt-0.5 block leading-5 text-[#66616c] dark:text-[#b9b3f0]">{line}</span></span>
+            </li>
           ))}
         </ul>
         <button type="button" onClick={onClose} data-autofocus className={`${lightPrimary} mt-6 w-full`}>Got it</button>
@@ -172,7 +175,7 @@ function LastPanel({ model, onBack }: { model: LessonToolsModel; onBack: () => v
           <p className="text-sm font-medium text-[#27242d] dark:text-white">{data.lesson.title}</p>
           <p className="text-sm text-[#66616c] dark:text-[#b9b3f0]">{dayWord(data.lesson.scheduled_at, data.lesson.timezone, new Date(0))}, {clock(data.lesson.scheduled_at, data.lesson.timezone)}</p>
           {data.summary ? (
-            <div className="mt-3"><h3 className="text-sm font-medium text-[#180d62] dark:text-white">Summary</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">{data.summary.text}</p></div>
+            <div className="mt-3"><h3 className="text-sm font-medium text-[#27242d] dark:text-white">Summary</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">{data.summary.text}</p></div>
           ) : <p className="mt-3 text-sm leading-6 text-[#66616c] dark:text-[#b9b3f0]">There is no summary for that lesson yet.</p>}
         </div>
       ) : null}
@@ -242,7 +245,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
       {concernOpen ? <ReportConcern toAdmins={Boolean(state?.concern_to_admins)} send={model.concern} onClose={() => setConcernOpen(false)} /> : null}
 
       <header className="flex items-center gap-1">
-        <h2 className="min-w-0 flex-1 text-base font-medium text-[#180d62] dark:text-white">Lesson tools</h2>
+        <h2 className="min-w-0 flex-1 text-base font-medium text-[#27242d] dark:text-white">Lesson tools</h2>
         {collapse ? (
           <Tooltip content="Hide Lesson tools" side="bottom" describes={false}>
             <button type="button" onClick={collapse} aria-label="Hide Lesson tools" aria-expanded={true} className={iconButton}>
@@ -293,9 +296,9 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         {action.error ? <p role="alert" className="mt-2 text-sm text-[#ba1a1a] dark:text-[#ff8a8a]">{action.error}</p> : null}
 
         <div className="mt-3 space-y-1">
-          <button type="button" className={row} onClick={() => open('plan')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">menu_book</span><span className="flex-1">Lesson plan</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
-          <button type="button" className={row} onClick={() => open('last')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">history</span><span className="flex-1">Last lesson</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
-          <button type="button" className={row} onClick={() => open('notes')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">edit_note</span><span className="flex-1">Notes</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('plan')}><span className="material-symbols-outlined text-[#66616c] dark:text-[#b9b3f0]" aria-hidden="true">menu_book</span><span className="flex-1">Lesson plan</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('last')}><span className="material-symbols-outlined text-[#66616c] dark:text-[#b9b3f0]" aria-hidden="true">history</span><span className="flex-1">Last lesson</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('notes')}><span className="material-symbols-outlined text-[#66616c] dark:text-[#b9b3f0]" aria-hidden="true">edit_note</span><span className="flex-1">Notes</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
         </div>
 
         {!readOnly && running ? (
@@ -307,7 +310,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
                 <button type="button" onClick={() => setConfirmEnd(false)} className={lightSecondary}>Cancel</button>
               </div>
             </div>
-          ) : <button type="button" onClick={() => setConfirmEnd(true)} className={`${lightDanger} mt-3 w-full !bg-[#fff3f3] hover:!bg-[#ffe5e5] dark:border-[#7a2e2e] dark:!bg-[#3a1d25] dark:text-[#ff9c9c] dark:hover:!bg-[#4c242e]`}>End lesson</button>
+          ) : <button type="button" onClick={() => setConfirmEnd(true)} className={`${buttonBase} mt-3 w-full border border-[#e5b4b4] bg-transparent text-[#ba1a1a] hover:bg-[#fff3f3] dark:border-[#7a2e2e] dark:text-[#ff9c9c] dark:hover:bg-[#3a1d25]`}>End lesson</button>
         ) : null}
       </Card>
 

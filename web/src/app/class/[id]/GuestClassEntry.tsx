@@ -55,7 +55,7 @@ export function GuestClassEntry({ classId, classInfo, shareToken }: { classId: s
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#f2f0f4] text-[#474551] mb-6">
             <span className="material-symbols-outlined text-3xl">waving_hand</span>
           </div>
-          <h1 className="text-2xl font-medium text-[#180d62] mb-3">You've left the class</h1>
+          <h1 className="text-2xl font-medium text-[#27242d] mb-3">You've left the class</h1>
           <p className="text-[#66616c] mb-8 leading-relaxed">
             Thank you for attending <strong>{classInfo.title}</strong> with {classInfo.centre_name}.
           </p>
@@ -91,7 +91,7 @@ export function GuestClassEntry({ classId, classInfo, shareToken }: { classId: s
           }
           <div>
             <p className="text-xs font-medium uppercase tracking-[.12em] text-[#994704]">{classInfo.centre_name}</p>
-            <h1 className="text-xl font-medium text-[#180d62]">{classInfo.title}</h1>
+            <h1 className="text-xl font-medium text-[#27242d]">{classInfo.title}</h1>
           </div>
         </div>
 

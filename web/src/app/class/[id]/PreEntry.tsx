@@ -84,7 +84,7 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
         {lesson ? (
           <div className="mt-5">
             <LessonCard when={range} title={lesson.title}>
-              {view.canStart ? <ActionButton className={`${darkPrimary} w-full`} onClick={onStart} disabled={busy !== null}>{busy === 'start' ? 'Starting…' : 'Start lesson'}</ActionButton> : null}
+              {view.canStart ? <ActionButton className={darkPrimary} onClick={onStart} disabled={busy !== null}>{busy === 'start' ? 'Starting…' : 'Start lesson'}</ActionButton> : null}
             </LessonCard>
           </div>
         ) : null}
@@ -94,13 +94,15 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
         </p>
         {recording?.message ? (
           <div className="mt-3 text-sm leading-6 text-[#e4e1fb]">
-            <p>
-              <span className={`mr-2 inline-block h-2 w-2 rounded-full ${recording.decision === 'recorded' ? 'bg-[#ff6b6b]' : 'bg-[#8d88b8]'}`} aria-hidden="true" />
-              {recording.message}
-              {recording.decision === 'consent_missing' ? (
-                <button type="button" onClick={() => setWhy((value) => !value)} aria-expanded={why} className="ml-2 inline-flex min-h-11 items-center px-1 font-medium text-[#cfcaf8] underline">Why?</button>
-              ) : null}
-            </p>
+            <div className="flex items-start gap-2">
+              <span className={`mt-2 inline-block h-2 w-2 shrink-0 rounded-full ${recording.decision === 'recorded' ? 'bg-[#ff6b6b]' : 'bg-[#8d88b8]'}`} aria-hidden="true" />
+              <p className="min-w-0">
+                {recording.message}
+                {recording.decision === 'consent_missing' ? (
+                  <>{' '}<button type="button" onClick={() => setWhy((value) => !value)} aria-expanded={why} className="-my-3 inline-flex min-h-11 items-center px-1 align-middle font-medium text-[#cfcaf8] underline underline-offset-2 hover:text-white">Why?</button></>
+                ) : null}
+              </p>
+            </div>
             {why ? <p className="mt-1 text-[#b9b3f0]">Lessons are recorded only when every student has recording consent. You can record consent on the student&apos;s page.</p> : null}
           </div>
         ) : null}

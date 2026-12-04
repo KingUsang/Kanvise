@@ -44,14 +44,16 @@ export function PulseDot() {
 }
 
 export const buttonBase = 'dashboard-press inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0] disabled:cursor-not-allowed disabled:opacity-60'
-export const darkPrimary = `${buttonBase} bg-[#5b4fd6] text-white hover:bg-[#6b60e0]`
+export const darkPrimary = `${buttonBase} bg-white text-[#14112e] hover:bg-[#ece9fb]`
 export const darkSecondary = `${buttonBase} border border-[#4a4590] bg-transparent text-white hover:bg-white/10`
 export const lightPrimary = `${buttonBase} bg-[#312783] text-white hover:bg-[#3a2f95] dark:bg-[#5b4fd6] dark:hover:bg-[#6b60e0]`
 export const lightSecondary = `${buttonBase} border border-[#d8d3d0] bg-white text-[#312783] hover:bg-[#f2f0f4] dark:border-[#3a3580] dark:!bg-[#26225a] dark:text-[#ece9fb] dark:hover:!bg-[#312783]`
 export const lightDanger = `${buttonBase} border border-[#e5b4b4] bg-[#fff3f3] text-[#ba1a1a] hover:bg-[#ffe5e5] dark:border-[#7a2e2e] dark:!bg-[#3a1d25] dark:text-[#ff9c9c] dark:hover:!bg-[#4c242e]`
 
 export function ActionButton({ className, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { className: string }) {
-  return <button type="button" {...props} className={`${className} w-full sm:w-auto`}>{children}</button>
+  // Full width on phones; from sm it keeps its own width unless the caller asked for full width.
+  const width = /(^|\s)w-full(\s|$)/.test(className) ? '' : ' w-full sm:w-auto'
+  return <button type="button" {...props} className={`${className}${width}`}>{children}</button>
 }
 
 /** The full-page dark screen: optional top link on the right, a centred card. */
@@ -80,7 +82,7 @@ export function DarkLink({ href, children }: { href: string; children: ReactNode
 export function LessonCard({ when, title, children }: { when: string; title: string; children?: ReactNode }) {
   return (
     <div className="rounded-xl border border-[#3a3580] bg-[#14112e] p-4 text-left">
-      <p className="text-xs font-medium uppercase tracking-[.08em] text-[#b9b3f0]">{when}</p>
+      <p className="text-sm text-[#cfcaf8]">{when}</p>
       <p className="mt-1 break-words text-base font-medium text-white">{title}</p>
       {children ? <div className="mt-4">{children}</div> : null}
     </div>

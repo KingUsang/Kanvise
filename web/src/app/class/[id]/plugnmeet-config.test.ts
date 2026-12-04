@@ -38,7 +38,9 @@ describe('PlugNMeet configuration', () => {
     const css = readFileSync(join(__dirname, '../../../../public', ROOM_CSS_PATH), 'utf8')
     expect(css).not.toMatch(ORANGE)
     expect(css).not.toMatch(/\b(display|position|width|height|margin|padding|top|left|right|bottom|visibility)\s*:/i)
-    expect(css).toMatch(/html\.dark/)
+    // PlugNMeet puts its dark class on <body>; an html.dark selector never matches in the room.
+    expect(css).toMatch(/body\.dark/)
+    expect(css).not.toMatch(/html\.dark/)
     expect(css).not.toMatch(/url\(\s*['"]?http:/i)
   })
 })
