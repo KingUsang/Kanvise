@@ -319,6 +319,27 @@ describe('Kavi EdTech output schema quality checks', () => {
     })
     expect(planDraftSample.modules).toHaveLength(1)
   })
+
+  it('caps course plan module titles at 120 characters to match plan_modules.title and save route', () => {
+    const validModule = {
+      title: 'A'.repeat(120),
+      description: 'Core chemical bonding and stoichiometry.',
+      why_this_order: 'Establishes atomic structure before reactions.',
+      topics: [
+        {
+          title: 'Ionic and covalent bonding',
+          objectives: ['Compare electron transfer and electron sharing'],
+        },
+      ],
+    }
+
+    expect(coursePlanDraftSchema.safeParse({ modules: [validModule] }).success).toBe(true)
+    expect(
+      coursePlanDraftSchema.safeParse({
+        modules: [{ ...validModule, title: 'A'.repeat(121) }],
+      }).success,
+    ).toBe(false)
+  })
 })
 
 describe('Kavi pre-flight not_enough evaluators (DM-22, $0 cost)', () => {

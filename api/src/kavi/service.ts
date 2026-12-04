@@ -56,6 +56,7 @@ import {
   type KaviStore,
   type LessonTranscriptRecord,
 } from './store'
+import type { KaviRelatedResourceAuthorizer } from './resource-auth'
 import { getProviderJsonSchemaForTemplate, getTemplateForFeature } from './templates'
 
 export interface KaviActor {
@@ -136,6 +137,7 @@ export interface KaviServiceDependencies {
   readonly writingProvider?: WritingProvider | null
   readonly transcriptionProvider?: TranscriptionProvider | null
   readonly contextBuilders?: KaviContextBuilderRegistry
+  readonly authorizeRelatedResource?: KaviRelatedResourceAuthorizer
   readonly authorizeStudentSuggestions?: (
     actor: KaviActor,
     studentId: string,
@@ -278,6 +280,7 @@ export class KaviService {
   readonly writingProvider: WritingProvider | null
   readonly transcriptionProvider: TranscriptionProvider | null
   private readonly contextBuilders = new Map<KaviStreamFeature, KaviContextBuilder<any>>()
+  private readonly authorizeRelatedResource?: KaviRelatedResourceAuthorizer
   private readonly authorizeStudentSuggestions?: KaviServiceDependencies['authorizeStudentSuggestions']
   private readonly filterStudentSuggestionCards?: KaviServiceDependencies['filterStudentSuggestionCards']
   private readonly onBackgroundDraftReady?: KaviServiceDependencies['onBackgroundDraftReady']
@@ -346,6 +349,7 @@ export class KaviService {
         if (fn) this.contextBuilders.set(key as KaviStreamFeature, fn)
       }
     }
+    this.authorizeRelatedResource = deps.authorizeRelatedResource
     this.authorizeStudentSuggestions = deps.authorizeStudentSuggestions
     this.filterStudentSuggestionCards = deps.filterStudentSuggestionCards
     this.onBackgroundDraftReady = deps.onBackgroundDraftReady
@@ -521,6 +525,9 @@ export class KaviService {
     const existing = await this.store.getRequest(actor.schoolId, requestId)
     if (!existing) {
       throw new KaviAccessError(404, 'NOT_FOUND', 'Request not found.')
+    }
+    if (actor.role !== 'admin' && existing.requested_by !== actor.personId) {
+      throw new KaviAccessError(403, 'FORBIDDEN', 'You cannot cancel another user’s request.')
     }
     if (existing.status === 'running') {
       await this.store.completeRequest({
@@ -1478,6 +1485,13 @@ export class KaviService {
     relatedId: string
   }) {
     this.assertTutorOrAdmin(params.actor)
+    if (this.authorizeRelatedResource) {
+      await this.authorizeRelatedResource({
+        actor: params.actor,
+        relatedType: params.relatedType,
+        relatedId: params.relatedId,
+      })
+    }
     const draft = await this.store.getLatestDraft({
       schoolId: params.actor.schoolId,
       feature: params.feature,
@@ -1529,6 +1543,17 @@ export class KaviService {
     status: Extract<KaviDraftStatus, 'used' | 'partly_used' | 'discarded'>
   }): Promise<KaviDraftRecord> {
     this.assertTutorOrAdmin(params.actor)
+    const existing = await this.store.getDraft(params.actor.schoolId, params.draftId)
+    if (!existing) {
+      throw new KaviAccessError(404, 'NOT_FOUND', 'Draft not found.')
+    }
+    if (this.authorizeRelatedResource) {
+      await this.authorizeRelatedResource({
+        actor: params.actor,
+        relatedType: existing.related_type,
+        relatedId: existing.related_id,
+      })
+    }
     const updated = await this.store.updateDraftStatus({
       schoolId: params.actor.schoolId,
       draftId: params.draftId,
@@ -1596,6 +1621,13 @@ export class KaviService {
       const draft = await this.store.getDraft(params.actor.schoolId, params.body.draft_id)
       if (!draft) {
         throw new KaviAccessError(404, 'NOT_FOUND', 'Draft not found.')
+      }
+      if (this.authorizeRelatedResource) {
+        await this.authorizeRelatedResource({
+          actor: params.actor,
+          relatedType: draft.related_type,
+          relatedId: draft.related_id,
+        })
       }
       const req = await this.store.getRequest(params.actor.schoolId, draft.request_id)
       if (req) {

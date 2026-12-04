@@ -101,9 +101,16 @@ function resolveMode(env: NodeJS.ProcessEnv, hasSelectedWritingKey: boolean): Ka
   if (hasSelectedWritingKey) {
     return 'live'
   }
-  // DM-21: in production, unconfigured Kavi cleanly reports "not available"
-  // so every screen shows its Without Kavi manual route instead of crashing.
-  if (env.NODE_ENV === 'production') {
+  // DM-21: in deployed environments (production or staging), unconfigured Kavi
+  // cleanly reports "not available" so every screen shows its Without Kavi
+  // manual route instead of crashing or serving hardcoded fixtures.
+  const deployEnv = cleanEnvString(env.DEPLOY_ENVIRONMENT)?.toLowerCase()
+  if (
+    env.NODE_ENV === 'production' ||
+    env.NODE_ENV === 'staging' ||
+    deployEnv === 'production' ||
+    deployEnv === 'staging'
+  ) {
     return 'off'
   }
   return 'fake'

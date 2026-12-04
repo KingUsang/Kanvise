@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mapApiError, requestIdMiddleware } from '../lib/api-contract'
 import { loadKaviConfig } from '../kavi/config'
 import { FakeWritingProvider } from '../kavi/providers/fake'
-import { KaviService } from '../kavi/service'
+import { KaviAccessError, KaviService } from '../kavi/service'
 import { InMemoryKaviStore } from '../kavi/store'
 
 const authState = vi.hoisted(() => ({
@@ -319,5 +319,130 @@ describe('/kavi Hono routes', () => {
     await reader.cancel().catch(() => {})
     const savedReq = await store.getRequest(authState.account.id, requestId)
     expect(savedReq?.status).toBe('cancelled')
+  })
+
+  it('blocks unassigned tutors on drafts/latest, drafts/:id/status, feedback, and another user’s stored request cancel with 403 FORBIDDEN', async () => {
+    const ASSIGNED_TUTOR_ID = '55555555-5555-4555-8555-555555555555'
+    const UNASSIGNED_TUTOR_ID = '66666666-6666-4666-8666-666666666666'
+    const OTHER_COURSE_ID = '77777777-7777-4777-8777-777777777777'
+
+    const authStore = new InMemoryKaviStore()
+    const authService = new KaviService({
+      config: loadKaviConfig({ NODE_ENV: 'test', KAVI_FAKE_TICK_MS: '2' }),
+      store: authStore,
+      writingProvider: new FakeWritingProvider({ tickMs: 2 }),
+      authorizeRelatedResource: async ({ actor, relatedType, relatedId }) => {
+        if (
+          actor.role === 'tutor' &&
+          actor.personId !== ASSIGNED_TUTOR_ID &&
+          relatedType === 'course' &&
+          relatedId === OTHER_COURSE_ID
+        ) {
+          throw new KaviAccessError(403, 'FORBIDDEN', 'You can only access courses you teach.')
+        }
+      },
+    })
+
+    const authApp = new Hono()
+    authApp.use('/*', requestIdMiddleware)
+    authApp.onError(mapApiError)
+    authApp.route('/kavi', createKaviRouter(authService))
+
+    const req = await authStore.createRequest({
+      school_id: authState.account.id,
+      requested_by: ASSIGNED_TUTOR_ID,
+      feature: 'course_plan',
+      route_kind: 'stream',
+      read_lesson_notes: false,
+      template_id: 'course_plan',
+      template_version: 1,
+      provider: 'fake',
+      model: 'claude-haiku-5-5',
+      related_type: 'course',
+      related_id: OTHER_COURSE_ID,
+      status: 'running',
+      price_table_date: '2026-11-29',
+    })
+
+    const draft = await authStore.createDraft({
+      school_id: authState.account.id,
+      request_id: req.id,
+      feature: 'course_plan',
+      related_type: 'course',
+      related_id: OTHER_COURSE_ID,
+      output: { modules: [] },
+      status: 'ready',
+    })
+
+    // Unassigned tutor is blocked on all three draft/feedback endpoints + stored cancel
+    authState.user = { id: UNASSIGNED_TUTOR_ID, role: 'tutor' }
+    authState.account = { ...authState.account, role: 'tutor' }
+
+    const latestDenied = await authApp.request(
+      `/kavi/drafts/latest?feature=course_plan&related_type=course&related_id=${OTHER_COURSE_ID}`,
+    )
+    expect(latestDenied.status).toBe(403)
+    expect(await latestDenied.json()).toMatchObject({ code: 'FORBIDDEN' })
+
+    const patchDenied = await authApp.request(`/kavi/drafts/${draft.id}/status`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'discarded' }),
+    })
+    expect(patchDenied.status).toBe(403)
+    expect((await authStore.getDraft(authState.account.id, draft.id))?.status).toBe('ready')
+
+    const feedbackDenied = await authApp.request('/kavi/feedback', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        draft_id: draft.id,
+        feature: 'course_plan',
+        rating: 'down',
+        reason_chip: 'wrong_level',
+      }),
+    })
+    expect(feedbackDenied.status).toBe(403)
+    expect(await authStore.listFeedback(authState.account.id)).toHaveLength(0)
+
+    const cancelDenied = await authApp.request(`/kavi/requests/${req.id}/cancel`, {
+      method: 'POST',
+    })
+    expect(cancelDenied.status).toBe(403)
+    expect((await authStore.getRequest(authState.account.id, req.id))?.status).toBe('running')
+
+    // Assigned tutor (and owner of the stored request) succeeds
+    authState.user = { id: ASSIGNED_TUTOR_ID, role: 'tutor' }
+
+    const latestAllowed = await authApp.request(
+      `/kavi/drafts/latest?feature=course_plan&related_type=course&related_id=${OTHER_COURSE_ID}`,
+    )
+    expect(latestAllowed.status).toBe(200)
+    expect((await latestAllowed.json()).data.draft.id).toBe(draft.id)
+
+    const feedbackAllowed = await authApp.request('/kavi/feedback', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        draft_id: draft.id,
+        feature: 'course_plan',
+        rating: 'up',
+      }),
+    })
+    expect(feedbackAllowed.status).toBe(201)
+
+    const patchAllowed = await authApp.request(`/kavi/drafts/${draft.id}/status`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'used' }),
+    })
+    expect(patchAllowed.status).toBe(200)
+    expect((await authStore.getDraft(authState.account.id, draft.id))?.status).toBe('used')
+
+    const cancelAllowed = await authApp.request(`/kavi/requests/${req.id}/cancel`, {
+      method: 'POST',
+    })
+    expect(cancelAllowed.status).toBe(200)
+    expect((await authStore.getRequest(authState.account.id, req.id))?.status).toBe('cancelled')
   })
 })

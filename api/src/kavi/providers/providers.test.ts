@@ -40,6 +40,27 @@ describe('Kavi config, secret redaction, and pricing', () => {
     const prodNoKey = loadKaviConfig({ NODE_ENV: 'production' })
     expect(prodNoKey.mode).toBe('off')
 
+    const stagingNoKey = loadKaviConfig({ NODE_ENV: 'staging' })
+    expect(stagingNoKey.mode).toBe('off')
+
+    const deployStagingNoKey = loadKaviConfig({
+      NODE_ENV: 'development',
+      DEPLOY_ENVIRONMENT: 'staging',
+    })
+    expect(deployStagingNoKey.mode).toBe('off')
+
+    const stagingWithKey = loadKaviConfig({
+      NODE_ENV: 'staging',
+      ANTHROPIC_API_KEY: 'sk-ant-test',
+    })
+    expect(stagingWithKey.mode).toBe('live')
+
+    const stagingExplicitFake = loadKaviConfig({
+      NODE_ENV: 'staging',
+      KAVI_PROVIDER_MODE: 'fake',
+    })
+    expect(stagingExplicitFake.mode).toBe('fake')
+
     expect(() =>
       loadKaviConfig({ NODE_ENV: 'production', KAVI_PROVIDER_MODE: 'live' }),
     ).toThrow(/ANTHROPIC_API_KEY/)
