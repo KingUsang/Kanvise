@@ -43,7 +43,7 @@ function StudentRow({ student, deadlineAt, onMark, onRemind, homeworkClosed }: {
       </span>
       <div className="flex shrink-0 gap-2">
         {student.status === 'handed_in' || student.status === 'redo_asked' ? (
-          <Button variant="primary" onClick={onMark}>Mark</Button>
+          <Button variant="outline" onClick={onMark}>Mark</Button>
         ) : null}
         {student.status === 'not_handed_in' && !homeworkClosed ? (
           <Button variant="outline" onClick={onRemind}>Remind</Button>
@@ -95,7 +95,7 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
         <div className="space-y-4">
           <Card aria-labelledby="hw-details">
             <dl className="flex flex-wrap gap-x-6 gap-y-2 text-dashboard-small">
-              <div><dt className="text-dashboard-muted">Due</dt><dd className={overdue ? 'font-medium text-dashboard-danger' : 'text-dashboard-foreground'}>{dueText}</dd></div>
+              <div><dt className="text-dashboard-muted">Due</dt><dd className={overdue ? 'font-medium text-dashboard-danger' : 'text-dashboard-foreground'}>{dueText.replace(/^Due /, '')}</dd></div>
               <div><dt className="text-dashboard-muted">Marking</dt><dd className="text-dashboard-foreground">{homework.marking_mode === 'mark' ? `Out of ${homework.max_mark}` : 'Feedback only'}</dd></div>
               <div><dt className="text-dashboard-muted">Handed in</dt><dd className="text-dashboard-foreground">{handed} of {homework.students.length}</dd></div>
               {toMark > 0 ? <div><dt className="text-dashboard-muted">To mark</dt><dd className="font-medium text-dashboard-primary">{toMark}</dd></div> : null}

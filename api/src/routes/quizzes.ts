@@ -369,7 +369,8 @@ quizzesRouter.get('/:id', async (c) => {
     const doneCount = studentList.filter((s: { status: string }) => s.status === 'done').length
     const totalScore = (attempts as any[] || []).filter((a) => a.finished_at && a.score != null).reduce((sum: number, a: any) => sum + (a.score ?? 0), 0)
     const doneWithScore = (attempts as any[] || []).filter((a) => a.finished_at && a.score != null).length
-    const avgScore = doneWithScore > 0 ? Math.round(totalScore / doneWithScore) : null
+    // One decimal, so 3 and 2 correct read 2.5, not a rounded-up 3 (11 QZ-06 Summary).
+    const avgScore = doneWithScore > 0 ? Math.round((totalScore / doneWithScore) * 10) / 10 : null
 
     return c.json({
       data: {

@@ -15,6 +15,7 @@ import { useKaviAvailability } from '@/lib/kavi/hooks'
 import { getQuiz, closeQuiz, type QuizDetail } from '@/lib/quizzes-api'
 import { toast } from '@/lib/toast'
 import { useActiveAccountId } from '@/lib/account-preference'
+import { QuizSettings } from './quiz-settings'
 
 /*
  * QZ-06 · Quiz results page (11 QZ-06).
@@ -41,6 +42,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
   const kaviEnabled = Boolean(kavi.data?.configured)
   const [dismissedTopics, setDismissedTopics] = useState<Set<string>>(() => new Set())
   const [makingNext, setMakingNext] = useState(false)
+  const [sending, setSending] = useState(false)
 
   const isClosed = quiz.status === 'closed'
   const totalStudents = quiz.students.length
@@ -86,6 +88,41 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
     } catch {
       toast.error('We couldn\'t close the quiz. Try again.')
     }
+  }
+
+  // A draft has no results yet: show its questions and the way to send it (11 QZ-04), not empty results.
+  if (quiz.status === 'draft') {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          title={quiz.title || 'Untitled quiz'}
+          status={<Badge tone="neutral">Draft</Badge>}
+          primaryAction={sending ? undefined : <Button onClick={() => setSending(true)} disabled={quiz.questions.length === 0}>Send to students</Button>}
+        />
+        {sending ? (
+          <Card>
+            <QuizSettings quizId={quiz.id} courseId={quiz.course_id} onBack={() => setSending(false)} onSent={() => { setSending(false); onRefetch() }} />
+          </Card>
+        ) : (
+          <Card aria-labelledby="quiz-draft-questions">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="quiz-draft-questions" className="text-dashboard-section-title font-medium text-dashboard-foreground">Questions</h2>
+              <p className="text-dashboard-small text-dashboard-muted">Not sent yet. Students can&apos;t see it.</p>
+            </div>
+            {quiz.questions.length === 0 ? <p className="mt-3 text-dashboard-muted">This draft has no questions yet.</p> : (
+              <ol className="mt-3 divide-y divide-dashboard-outline">
+                {quiz.questions.map((question, index) => (
+                  <li key={question.id} className="flex gap-3 py-3">
+                    <span className="w-6 shrink-0 text-dashboard-small text-dashboard-muted tabular-nums">{index + 1}.</span>
+                    <span className="min-w-0 text-dashboard-foreground">{question.body || 'Untitled question'}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        )}
+      </div>
+    )
   }
 
   return (

@@ -56,7 +56,7 @@ const QUIZ_DETAIL: QuizDetail = {
     { id: 's-2', first_name: 'Casey', last_name: 'Davis', status: 'done', score: 2, total: 3, is_late: false, started_at: day(2, 10), finished_at: day(2, 10) },
     { id: 's-3', first_name: 'Dana', last_name: 'Lee', status: 'not_started', score: null, total: null, is_late: false, started_at: null, finished_at: null },
   ],
-  summary: { total: 3, done: 2, avg_score: 83 },
+  summary: { total: 3, done: 2, avg_score: 2.5 },
   by_topic: [{ topic_id: 'p-1', title: 'Quadratics', correct: 4, total: 6 }],
 }
 const QUIZ_DRAFT_DETAIL: QuizDetail = {
