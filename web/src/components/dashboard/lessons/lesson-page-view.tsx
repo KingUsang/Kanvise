@@ -1,5 +1,6 @@
 'use client'
 
+import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Pencil, Video } from 'lucide-react'
@@ -355,8 +356,8 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
     <span key="date">{formatDay(lesson.scheduled_at, own)}</span>,
     <span key="time">{lessonTimeFact(lesson, zone)}</span>,
     ...(lesson.course ? [(
-      <Link key="course" href={`/dashboard/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-dashboard-foreground hover:underline">
-        
+      <Link key="course" href={`/dashboard/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-foreground hover:underline">
+        <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} />
         {lesson.course.name}
       </Link>
     )] : []),
