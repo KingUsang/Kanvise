@@ -57,7 +57,7 @@ export function StudentCoursesView({ state, selectedTutor, onSelectTutor, onRetr
   onRetry: () => void
   online?: boolean
 }) {
-  const shell = (children: React.ReactNode) => <div className="mx-auto w-full max-w-3xl space-y-5 px-dashboard-gutter py-6 sm:py-8">{children}</div>
+  const shell = (children: React.ReactNode) => <div className="w-full max-w-6xl space-y-5 px-dashboard-gutter py-6 sm:py-8">{children}</div>
   if (state.kind === 'loading') return shell(<StudentCoursesSkeleton />)
   if (state.kind === 'error') {
     return shell(<><PageTitle>Courses</PageTitle><ErrorState message={online ? "We couldn't load your courses." : OFFLINE_COURSES} onRetry={onRetry} /></>)

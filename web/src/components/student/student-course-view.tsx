@@ -206,7 +206,7 @@ export function StudentCourseView({ state, tab: tabProp, onTab, onOpenFile, onRe
       <ChevronLeft aria-hidden="true" className="size-4" />Courses
     </Link>
   )
-  const frame = (children: React.ReactNode) => <div className="mx-auto w-full max-w-3xl space-y-4 px-dashboard-gutter py-4 sm:py-6">{back}{children}</div>
+  const frame = (children: React.ReactNode) => <div className="w-full max-w-6xl space-y-4 px-dashboard-gutter py-4 sm:py-6">{back}{children}</div>
   if (state.kind === 'loading') return frame(<StudentCourseSkeleton />)
   if (state.kind === 'notFound') return frame(<EmptyState entity="course" title="We couldn't find that course." body="It may have been removed, or it isn't one of yours." />)
   if (state.kind === 'error') return frame(<ErrorState message={online ? "We couldn't load this course." : OFFLINE_COURSE} onRetry={onRetry} />)

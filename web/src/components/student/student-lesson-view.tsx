@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { CalendarDays, ChevronLeft } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
@@ -43,8 +44,8 @@ function notice(lesson: StudentLessonDetail) {
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:gap-4">
-      <dt className="w-28 shrink-0 text-dashboard-small text-dashboard-muted">{label}</dt>
+    <div className="flex min-h-12 flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:gap-4 lg:flex-col lg:gap-0.5">
+      <dt className="w-20 shrink-0 text-dashboard-small text-dashboard-muted">{label}</dt>
       <dd className="min-w-0 break-words text-dashboard-foreground">{children}</dd>
     </div>
   )
@@ -64,7 +65,7 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
       <ChevronLeft aria-hidden="true" className="size-4" />Lessons
     </Link>
   )
-  const frame = (children: React.ReactNode) => <div className="mx-auto w-full max-w-3xl space-y-4 px-dashboard-gutter py-4 sm:py-6">{back}{children}</div>
+  const frame = (children: React.ReactNode) => <div className="w-full max-w-6xl space-y-4 px-dashboard-gutter py-4 sm:py-6">{back}{children}</div>
   if (state.kind === 'loading') return frame(<StudentLessonSkeleton />)
   if (state.kind === 'notFound') return frame(<EmptyState entity="lesson" title="We couldn't find that lesson." body="It may have been removed, or it isn't one of yours." />)
   if (state.kind === 'error') return frame(<ErrorState message={online ? "We couldn't load this lesson." : OFFLINE_LESSON} onRetry={onRetry} />)
@@ -87,24 +88,30 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
           {note.body ? <p className="text-dashboard-small text-dashboard-muted">{note.body}</p> : null}
         </Card>
       ) : null}
-      <Card padding="none" className="px-4">
-        <dl className="divide-y divide-dashboard-outline">
-          <Fact label="Date"><span className="inline-flex items-center gap-2"><CalendarDays aria-hidden="true" className="size-4 text-dashboard-muted" />{longDay(lesson.scheduled_at, zone)}</span></Fact>
-          <Fact label="Time">{studentTimeRange(lesson, zone)}{theirTime ? ' your time' : ''}{theirTime ? <span className="block text-dashboard-small text-dashboard-muted">{theirTime}</span> : null}</Fact>
-          {lesson.course ? <Fact label="Course"><Link href={`/dashboard/student/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{lesson.course.name}</Link></Fact> : null}
-          {tutor ? <Fact label="Tutor"><span className="inline-flex items-center gap-2"><Avatar name={tutor} size="sm" />{tutor}</span></Fact> : null}
-        </dl>
-      </Card>
-      {lesson.status === 'complete' && lesson.summary && typeof lesson.summary === 'object' ? (
-        <Card role="region" aria-labelledby="student-summary" className="space-y-4">
-          <div>
-            <h2 id="student-summary" className="text-dashboard-section-title font-medium text-dashboard-foreground">Summary</h2>
-            {lesson.summary.edited_at ? <p className="text-dashboard-small text-dashboard-muted">{editedText(lesson.summary.edited_at, zone)}</p> : null}
-          </div>
-          <StudentSummaryBody view={viewFromStudent(lesson.summary, lesson.topic?.title ?? lesson.title, longDay(lesson.scheduled_at, zone))} />
-        </Card>
-      ) : null}
-      {lesson.status === 'awaiting_summary' || lesson.status === 'complete' ? recording : null}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:has-[>div:empty]:grid-cols-[minmax(0,40rem)]">
+        <aside aria-label="Lesson details" className="lg:order-2">
+          <Card padding="none" className="px-4">
+            <dl className="divide-y divide-dashboard-outline">
+              <Fact label="Date"><span className="inline-flex items-center gap-2"><CalendarDays aria-hidden="true" className="size-4 text-dashboard-muted" />{longDay(lesson.scheduled_at, zone)}</span></Fact>
+              <Fact label="Time">{studentTimeRange(lesson, zone)}{theirTime ? ' your time' : ''}{theirTime ? <span className="block text-dashboard-small text-dashboard-muted">{theirTime}</span> : null}</Fact>
+              {lesson.course ? <Fact label="Course"><Link href={`/dashboard/student/courses/${lesson.course.id}`} className="inline-flex items-center gap-2 font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"><CourseSwatch color={courseColorOf(lesson.course)} />{lesson.course.name}</Link></Fact> : null}
+              {tutor ? <Fact label="Tutor"><span className="inline-flex items-center gap-2"><Avatar name={tutor} size="sm" />{tutor}</span></Fact> : null}
+            </dl>
+          </Card>
+        </aside>
+        <div className="min-w-0 space-y-4 empty:hidden lg:order-1">
+          {lesson.status === 'complete' && lesson.summary && typeof lesson.summary === 'object' ? (
+            <Card role="region" aria-labelledby="student-summary" className="space-y-4">
+              <div>
+                <h2 id="student-summary" className="text-dashboard-section-title font-medium text-dashboard-foreground">Summary</h2>
+                {lesson.summary.edited_at ? <p className="text-dashboard-small text-dashboard-muted">{editedText(lesson.summary.edited_at, zone)}</p> : null}
+              </div>
+              <StudentSummaryBody view={viewFromStudent(lesson.summary, lesson.topic?.title ?? lesson.title, longDay(lesson.scheduled_at, zone))} />
+            </Card>
+          ) : null}
+          {lesson.status === 'awaiting_summary' || lesson.status === 'complete' ? recording : null}
+        </div>
+      </div>
     </>,
   )
 }

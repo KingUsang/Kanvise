@@ -46,7 +46,7 @@ export function StudentNotificationsView({ items, loading, error, onRetry, readE
   now?: Date
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 px-dashboard-gutter py-6 sm:py-8">
+    <div className="w-full max-w-6xl space-y-4 px-dashboard-gutter py-6 sm:py-8">
       <h1 className="text-dashboard-page-title font-medium text-dashboard-foreground md:text-dashboard-page-title-desktop">Notifications</h1>
       {loading ? (
         <SkeletonGroup label="Loading notifications" className="space-y-3">

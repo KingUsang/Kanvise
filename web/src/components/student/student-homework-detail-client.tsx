@@ -99,7 +99,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
     </Link>
   )
   const frame = (children: React.ReactNode) => (
-    <div className="mx-auto w-full max-w-3xl space-y-5 px-dashboard-gutter py-4 sm:py-6">
+    <div className="w-full max-w-6xl space-y-5 px-dashboard-gutter py-4 sm:py-6">
       {back}
       {children}
     </div>

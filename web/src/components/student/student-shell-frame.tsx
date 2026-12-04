@@ -60,25 +60,55 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
   children: ReactNode
 }) {
   const top = STUDENT_TABS.filter((tab) => !tab.bottom)
-  const bottom = STUDENT_TABS.filter((tab) => tab.bottom)
   const onMe = isStudentTabActive('/dashboard/student/me', pathname)
+  const onNotifications = pathname.startsWith('/dashboard/student/notifications')
   return (
     <div className="min-h-dvh bg-dashboard-page font-sans text-dashboard-foreground">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-dashboard-outline bg-dashboard-surface md:flex">
-        <div className="border-b border-dashboard-outline px-5 py-5">
-          <p className="text-lg font-medium tracking-tight text-dashboard-foreground">Kanvise</p>
+      {/* Desktop: one sidebar carries the brand, the tutor's name, the tabs, notifications and Me. No second header. */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-dashboard-outline bg-dashboard-page md:flex">
+        <div className="flex h-14 shrink-0 items-center px-4">
+          <Link href="/dashboard/student" className={`flex min-h-11 items-center gap-2 rounded-dashboard-control ${focusRing}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
+            <img src="/kanvise_logo.jpeg" alt="" className="size-7 rounded-md object-cover" />
+            <span className="text-lg font-medium tracking-tight text-dashboard-primary">Kanvise</span>
+          </Link>
+        </div>
+        <div className="space-y-2 px-3">
+          <div className="flex min-h-14 items-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-3 py-2">
+            <Avatar name={accountName} size="md" shape="square" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px] font-medium uppercase tracking-[0.08em] text-dashboard-muted">Learning with</span>
+              <span className="line-clamp-2 break-words text-dashboard-small font-medium leading-5 text-dashboard-foreground" title={accountName}>{accountName}</span>
+            </span>
+          </div>
+          {accountSwitcher ? <div className="flex justify-end">{accountSwitcher}</div> : null}
         </div>
         <nav aria-label="Student navigation" className="flex flex-1 flex-col justify-between px-3 py-4">
           <div className="space-y-1">{top.map((tab) => <SideLink key={tab.href} tab={tab} active={isStudentTabActive(tab.href, pathname)} />)}</div>
-          <div className="space-y-1">{bottom.map((tab) => <SideLink key={tab.href} tab={tab} active={isStudentTabActive(tab.href, pathname)} />)}</div>
+          <div className="space-y-1 border-t border-dashboard-outline pt-3">
+            <Link href="/dashboard/student/notifications" aria-current={onNotifications ? 'page' : undefined} className={`relative flex min-h-11 items-center gap-3 rounded-dashboard-control px-3 text-sm font-medium ${onNotifications ? 'bg-dashboard-surface-hover text-dashboard-foreground' : 'text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground'} ${focusRing}`}>
+              {onNotifications ? <span data-location-bar="" aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-dashboard-location" /> : null}
+              <Bell aria-hidden="true" className="size-5" />
+              <span className="flex-1">Notifications</span>
+              {unread > 0 ? <span className="min-w-5 rounded-full bg-dashboard-primary px-1.5 text-center text-[11px] font-medium leading-5 text-white">{unread > 9 ? '9+' : unread}<span className="sr-only"> new</span></span> : null}
+            </Link>
+            <Link href="/dashboard/student/me" aria-current={onMe ? 'page' : undefined} className={`relative flex min-h-12 items-center gap-3 rounded-dashboard-control px-2 text-sm ${onMe ? 'bg-dashboard-surface-hover' : 'hover:bg-dashboard-surface-hover'} ${focusRing}`}>
+              {onMe ? <span data-location-bar="" aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-dashboard-location" /> : null}
+              <Avatar name={personName} size="sm" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-dashboard-foreground">{personName}</span>
+                <span className="block text-dashboard-secondary text-dashboard-muted">Me</span>
+              </span>
+            </Link>
+          </div>
         </nav>
       </aside>
       <div className="min-w-0 md:pl-64">
-        <header className="sticky top-0 z-30 flex h-dashboard-topbar items-center gap-2 border-b border-dashboard-outline bg-dashboard-page px-dashboard-gutter">
-          <PhoneBrand href="/dashboard/student" className="md:hidden" />
-          <p className="hidden min-w-0 flex-1 truncate text-dashboard-section-title font-medium text-dashboard-foreground md:block" title={accountName}>{accountName}</p>
+        <header className="sticky top-0 z-30 flex h-dashboard-topbar items-center gap-2 border-b border-dashboard-outline bg-dashboard-page px-dashboard-gutter md:hidden">
+          <PhoneBrand href="/dashboard/student" />
+          <span className="flex-1" />
           {accountSwitcher}
-          <StudentBell unread={unread} active={pathname.startsWith('/dashboard/student/notifications')} />
+          <StudentBell unread={unread} active={onNotifications} />
           <Link href="/dashboard/student/me" aria-label="Open Me" aria-current={onMe ? 'page' : undefined} className={`inline-flex size-11 items-center justify-center rounded-full ${focusRing}`}>
             <Avatar name={personName} size="sm" />
           </Link>

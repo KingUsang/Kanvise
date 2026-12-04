@@ -106,7 +106,7 @@ export function StudentHomeworkListClient() {
   const empty = emptyCopy(tab)
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-5 px-dashboard-gutter py-6 sm:py-8">
+    <div className="w-full max-w-6xl space-y-5 px-dashboard-gutter py-6 sm:py-8">
       <PageTitle>Homework</PageTitle>
       <UnderlineTabs label="Homework" idPrefix="student-homework" items={STUDENT_HOMEWORK_TABS} value={tab} onChange={(id) => setTab(id as StudentHomeworkTab)} />
 

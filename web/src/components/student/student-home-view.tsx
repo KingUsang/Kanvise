@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { BellRing, CalendarDays, ChevronRight, ClipboardCheck } from 'lucide-react'
+import { ArrowUpRight, BellRing, CalendarDays, ChevronRight, ClipboardCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, Panel } from '@/components/ui/card'
@@ -37,14 +37,28 @@ function NextLesson({ lessons, tutor, today, timeZone }: { lessons: StudentHomeL
     )
   }
   const word = upcomingLabel(next)
+  const zone = timeZone ?? next.timezone
+  const day = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: zone }).format(new Date(next.scheduled_at))
+  const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: zone }).format(new Date(next.scheduled_at))
+  const month = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: zone }).format(new Date(next.scheduled_at))
   return (
-    <Link href={`/dashboard/student/lessons/${next.id}`} className="flex min-h-11 items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus">
-      <span className="min-w-0 flex-1">
-        <span className="block break-words font-medium text-dashboard-foreground">{next.topic?.title ?? next.title}</span>
-        <span className="block text-dashboard-small text-dashboard-foreground">{nextLessonWhen(next, today, timeZone ?? undefined)}</span>
-        <span className="block truncate text-dashboard-secondary text-dashboard-muted">{[next.course?.name, tutorFullName(next.tutor)].filter(Boolean).join(' · ')}</span>
-        {word ? <span className="mt-1 inline-block rounded-full border border-dashboard-outline px-2.5 py-0.5 text-dashboard-secondary font-medium text-dashboard-foreground">{word}</span> : null}
+    <Link
+      href={`/dashboard/student/lessons/${next.id}`}
+      className="group flex items-center gap-4 rounded-dashboard-panel bg-gradient-to-br from-[#2e2877] via-[#2a2470] to-[#1f1a55] p-5 text-white shadow-dashboard-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus sm:gap-6 sm:p-6"
+    >
+      <span aria-hidden="true" className="flex w-16 shrink-0 flex-col items-center rounded-dashboard-control bg-white/10 py-2 text-center sm:w-20">
+        <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/70">{day}</span>
+        <span className="text-3xl font-medium leading-tight">{date}</span>
+        <span className="text-[11px] text-white/70">{month}</span>
       </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11px] font-medium uppercase tracking-[0.08em] text-white/70">Next lesson</span>
+        <span className="mt-1 block break-words text-lg font-medium sm:text-xl">{next.topic?.title ?? next.title}</span>
+        <span className="mt-1 block text-dashboard-small text-white/90">{nextLessonWhen(next, today, timeZone ?? undefined)}</span>
+        <span className="block truncate text-dashboard-secondary text-white/70">{[next.course?.name, tutorFullName(next.tutor)].filter(Boolean).join(' · ')}</span>
+        {word ? <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-dashboard-secondary font-medium"><span aria-hidden="true" className="size-1.5 rounded-full bg-[#f6b26b]" />{word}</span> : null}
+      </span>
+      <span aria-hidden="true" className="hidden size-11 shrink-0 items-center justify-center rounded-full bg-white/10 transition group-hover:bg-white/20 sm:flex"><ArrowUpRight className="size-5" /></span>
     </Link>
   )
 }
@@ -79,7 +93,7 @@ export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, l
   reminder?: { onTurnOn: () => void; onNotNow: () => void; pending?: boolean; error?: string | null } | null
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-dashboard-gutter py-6 sm:py-8">
+    <div className="w-full max-w-6xl space-y-6 px-dashboard-gutter py-6 sm:py-8">
       <header>
         <h1 className="text-dashboard-page-title font-medium text-dashboard-foreground md:text-dashboard-page-title-desktop">{studentGreeting(firstName)}</h1>
         <p className="mt-1 text-dashboard-small text-dashboard-muted">{formatHomeDate(today, timeZone)}</p>
@@ -99,52 +113,61 @@ export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, l
         </Card>
       ) : null}
 
-      <Panel title="Next lesson" aria-label="Next lesson">
-        <NextLesson lessons={lessons} tutor={tutor} today={today} timeZone={timeZone} />
-      </Panel>
-
-      {lessons.kind === 'ready' && lessons.more.length > 0 ? (
-        <section aria-label="Coming up" className="space-y-3">
-          <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Coming up</h2>
-          <ul className="space-y-3">{lessons.more.map((lesson) => <StudentLessonCard key={lesson.id} lesson={lesson} past={false} zone={timeZone ?? undefined} />)}</ul>
-        </section>
-      ) : null}
       {lessons.kind === 'ready' && lessons.next ? (
-        <Link href="/dashboard/student/lessons" className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">All lessons</Link>
-      ) : null}
+        <section aria-label="Next lesson"><NextLesson lessons={lessons} tutor={tutor} today={today} timeZone={timeZone} /></section>
+      ) : (
+        <Panel title="Next lesson" aria-label="Next lesson">
+          <NextLesson lessons={lessons} tutor={tutor} today={today} timeZone={timeZone} />
+        </Panel>
+      )}
 
-      <Panel title="To do" aria-label="To do">
-        {todos.kind === 'loading' ? (
-          <SkeletonGroup label="Loading your to do list"><Skeleton className="h-14 w-full" /></SkeletonGroup>
-        ) : todos.kind === 'error' ? (
-          <ErrorState size="card" message="We couldn't load your to do list." onRetry={todos.onRetry} />
-        ) : todos.items.length === 0 ? (
-          <div className="flex items-center gap-3 text-dashboard-muted">
-            <ClipboardCheck aria-hidden="true" className="size-5 shrink-0" />
-            <p className="text-sm">{NOTHING_DUE}</p>
+      <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 ${lessons.kind === 'ready' && lessons.next ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
+        {lessons.kind === 'ready' && lessons.next ? <section aria-label="Coming up" className="min-w-0 space-y-3">
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Coming up</h2>
+            <Link href="/dashboard/student/lessons" className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">All lessons</Link>
           </div>
-        ) : (
-          <ul className="divide-y divide-dashboard-outline">
-            {todos.items.map((item) => (
-              <li key={`${item.kind}-${item.id}`} className="py-2 first:pt-0 last:pb-0">
-                <Link
-                  href={item.href}
-                  className="flex min-h-11 items-center gap-3 rounded-dashboard-control px-1 py-1 hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-dashboard-foreground">{item.title}</span>
-                    <span className="block truncate text-dashboard-secondary text-dashboard-muted">
-                      {[item.courseName, item.meta].filter(Boolean).join(' · ')}
-                    </span>
-                  </span>
-                  {item.urgent ? <Badge tone="danger">Overdue</Badge> : null}
-                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
+          {lessons.kind === 'ready' && lessons.more.length > 0 ? (
+            <ul className="space-y-3">{lessons.more.map((lesson) => <StudentLessonCard key={lesson.id} lesson={lesson} past={false} zone={timeZone ?? undefined} dateTile />)}</ul>
+          ) : (
+            <p className="rounded-dashboard-panel border border-dashed border-dashboard-outline px-4 py-6 text-center text-dashboard-small text-dashboard-muted">Nothing else booked yet.</p>
+          )}
+        </section> : null}
+        <div className="min-w-0">
+          <Panel title="To do" aria-label="To do">
+            {todos.kind === 'loading' ? (
+              <SkeletonGroup label="Loading your to do list"><Skeleton className="h-14 w-full" /></SkeletonGroup>
+            ) : todos.kind === 'error' ? (
+              <ErrorState size="card" message="We couldn't load your to do list." onRetry={todos.onRetry} />
+            ) : todos.items.length === 0 ? (
+              <div className="flex items-center gap-3 text-dashboard-muted">
+                <ClipboardCheck aria-hidden="true" className="size-5 shrink-0" />
+                <p className="text-sm">{NOTHING_DUE}</p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-dashboard-outline">
+                {todos.items.map((item) => (
+                  <li key={`${item.kind}-${item.id}`} className="py-2 first:pt-0 last:pb-0">
+                    <Link
+                      href={item.href}
+                      className="flex min-h-11 items-center gap-3 rounded-dashboard-control px-1 py-1 hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium text-dashboard-foreground">{item.title}</span>
+                        <span className="block truncate text-dashboard-secondary text-dashboard-muted">
+                          {[item.courseName, item.meta].filter(Boolean).join(' · ')}
+                        </span>
+                      </span>
+                      {item.urgent ? <Badge tone="danger">Overdue</Badge> : null}
+                      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      </div>
 
       {lessons.kind === 'ready' && !lessons.next ? <Card className="flex items-start gap-3 bg-dashboard-surface-subtle">
         <CalendarDays aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dashboard-primary" />

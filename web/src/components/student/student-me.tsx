@@ -89,9 +89,9 @@ export function StudentMe() {
 
   useEffect(() => { if (params?.get('email') === 'confirmed') toast.success('Your email has changed.') }, [params])
 
-  if (settings.isPending || switches.isPending) return <div className="mx-auto w-full max-w-3xl px-dashboard-gutter py-6"><SettingsSkeleton /></div>
+  if (settings.isPending || switches.isPending) return <div className="w-full max-w-6xl px-dashboard-gutter py-6"><SettingsSkeleton /></div>
   if (settings.isError || !settings.data || switches.isError || !switches.data) {
-    return <div className="mx-auto w-full max-w-3xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Me." onRetry={() => { void settings.refetch(); void switches.refetch() }} /></div>
+    return <div className="w-full max-w-6xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Me." onRetry={() => { void settings.refetch(); void switches.refetch() }} /></div>
   }
   const profile = settings.data.profile
 
