@@ -187,7 +187,6 @@ export function DataSection({ api, onDeleted, highlight }: { api: DataApi; onDel
         <SettingRow id="export-student" title="Export a student's data" line="We'll email you a link when the export is ready." highlight={highlight === 'export-student'}>
           <StudentPicker api={api} chosen={exportStudent} onChoose={setExportStudent} />
           <Button variant="outline" pending={exporting} disabled={!exportStudent} onClick={() => void requestExport()}>Request export</Button>
-          {exporting ? null : <p className="basis-full text-dashboard-small text-dashboard-muted">We&apos;ll email you a download link when it&apos;s ready.</p>}
           {exportError ? <p role="alert" className="basis-full text-dashboard-small text-dashboard-danger">{exportError}</p> : null}
         </SettingRow>
       </SettingsCard>

@@ -129,7 +129,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
     <div className="space-y-5">
       <PageHeader
         title={quiz.title || 'Untitled quiz'}
-        status={<Badge tone={quiz.status === 'closed' ? 'neutral' : quiz.status === 'draft' ? 'neutral' : 'info'}>{quiz.status === 'closed' ? 'Closed' : quiz.status === 'draft' ? 'Draft' : 'Sent'}</Badge>}
+        status={<Badge tone={quiz.status === 'closed' ? 'neutral' : 'info'}>{quiz.status === 'closed' ? 'Closed' : 'Sent'}</Badge>}
         menuItems={!isClosed && quiz.status === 'sent' ? [{ label: 'Close', onSelect: () => void handleClose() }] : []}
       />
 

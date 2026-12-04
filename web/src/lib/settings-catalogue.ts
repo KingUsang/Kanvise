@@ -93,7 +93,6 @@ export const SETTINGS_ROWS: SettingsRow[] = [
   { id: 'kavi-summaries', title: 'Kavi drafts lesson summaries', line: 'From the recording, or from your lesson notes when you press Draft with Kavi.', section: 'kavi', card: 'What Kavi does' },
   { id: 'kavi-suggestions', title: 'Kavi suggestions on the dashboard', line: 'Suggested next steps on your dashboard based on recent lessons.', section: 'kavi', card: 'What Kavi does' },
   { id: 'kavi-homework-feedback', title: 'Kavi can read handed-in work when you ask for feedback', line: 'Only when you press Draft feedback with Kavi.', section: 'kavi', card: 'What Kavi does' },
-  { id: 'kavi-data', title: 'Where your data goes', line: 'Kavi runs on Deepgram and Anthropic Claude. Nothing is used to train models.', section: 'kavi', card: 'Where your data goes' },
   { id: 'account-name', title: 'Name', line: 'The agency name, or the name of your tutoring.', section: 'general', card: null },
   { id: 'logo', title: 'Logo', line: 'Optional. Shown in the student app.', section: 'general', card: null },
   { id: 'country', title: 'Country and currency', line: 'Used later for billing.', section: 'general', card: null },

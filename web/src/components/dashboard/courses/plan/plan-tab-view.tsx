@@ -103,7 +103,7 @@ export function PlanTabView({ state, viewing, announcement, offlineReason, start
       <LiveRegion message={announcement} />
       {status === 'draft' ? (
         <Alert tone="info">
-          <span className="flex flex-wrap items-center gap-3">
+          <span className="flex w-full flex-wrap items-center justify-between gap-3">
             <span>This plan is a draft. Read it, then press Use this plan.</span>
             <Button variant="primary" onClick={actions.onUseDraft} disabled={Boolean(offlineReason)} disabledReason={offlineReason}>Use this plan</Button>
           </span>

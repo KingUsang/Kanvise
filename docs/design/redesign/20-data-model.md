@@ -663,7 +663,8 @@ These apply to every Kavi feature and are tested, not just written down:
 
 ## DM-26 · What Deepgram and Gemini keep
 
-This is what 12 CFG-K **Where your data goes** and 06 STU-11 point to. Read
+This is what the privacy policy and 06 STU-11 point to (12 CFG-K no longer
+lists the services; owner decision 2026-12-04). Read
 from the providers' public terms; lines marked **confirm before launch** must
 be checked against the signed agreements first.
 

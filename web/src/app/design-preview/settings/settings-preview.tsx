@@ -4,6 +4,8 @@ import { useState, type ReactNode } from 'react'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { DataSection, DeleteStudentDataDialog, type DataApi } from '@/components/dashboard/settings/data-section'
 import { GeneralSection } from '@/components/dashboard/settings/general-section'
+import { KaviSection } from '@/components/dashboard/settings/kavi-section'
+import type { KaviAccountSettings } from '@/lib/kavi/types'
 import { NotificationsSection } from '@/components/dashboard/settings/notifications-section'
 import { ProfileSection } from '@/components/dashboard/settings/profile-section'
 import { ChangeEmailDialog, SecuritySection } from '@/components/dashboard/settings/security-section'
@@ -47,7 +49,7 @@ const api = (over: Partial<DataApi> = {}): DataApi => ({
 })
 
 const SECTION_OF: Record<string, SettingsSectionId> = {
-  'cfg-p': 'profile', 'cfg-s': 'security', 'cfg-n': 'notifications', 'cfg-t': 'teach', 'cfg-l': 'lessons', 'cfg-a': 'general', 'cfg-d': 'data',
+  'cfg-p': 'profile', 'cfg-s': 'security', 'cfg-n': 'notifications', 'cfg-t': 'teach', 'cfg-l': 'lessons', 'cfg-a': 'general', 'cfg-d': 'data', 'cfg-k': 'kavi',
 }
 
 function pushStateFor(state: string): BrowserPushState {
@@ -56,6 +58,8 @@ function pushStateFor(state: string): BrowserPushState {
   if (value === 'blocked' || value === 'unsupported' || value === 'enabled' || value === 'loading' || value === 'unavailable') return value
   return 'disabled'
 }
+
+const KAVI_SETTINGS: KaviAccountSettings = { writing_style: 'structured', language: 'en-GB', level_scheme: 'jss_ss', audience: 'children_teens', draft_lesson_summaries: true, dashboard_suggestions: true, read_handed_in_work: false }
 
 function sectionFor(state: string): SettingsSectionId | null {
   if (state === 'cfg-list') return null
@@ -108,6 +112,7 @@ export function SettingsPreview({ role, state }: { role: Role; state: string }) 
     } else if (active === 'notifications') content = <NotificationsSection rows={NOTIFICATION_ROWS} save={resolved} browserPushState={pushStateFor(state)} browserPushError={state === 'cfg-n-error' ? 'load' : state === 'cfg-n-save-error' ? 'save' : null} />
     else if (active === 'teach') content = <TeachSection teaching={TEACHING} save={resolved} />
     else if (active === 'lessons') content = <LessonsSection settings={settings} save={resolved} highlight={state === 'cfg-highlight' ? 'record-lessons' : null} />
+    else if (active === 'kavi') content = <KaviSection settings={KAVI_SETTINGS} canManageSettings={isAdmin} save={resolved} />
     else if (active === 'general') content = <GeneralSection settings={settings} onSave={resolved} onLogo={resolved} showTeamLink={role === 'admin'} />
     else {
       content = (

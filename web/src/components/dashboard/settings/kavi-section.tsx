@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Columns2 } from 'lucide-react'
 import { ModalDialog } from '@/components/ui/dialog'
 import {
@@ -235,64 +234,6 @@ export function KaviSection({
         <p className="px-5 py-3 text-dashboard-small text-dashboard-muted sm:px-6">
           Kavi only drafts. Nothing reaches your students until you complete, set or send it.
         </p>
-      </SettingsCard>
-
-      <SettingsCard id="kavi-data" title="Where your data goes">
-        <div
-          id="row-kavi-data"
-          data-highlight={highlight === 'kavi-data' ? 'true' : undefined}
-          className={`space-y-3 px-5 py-4 sm:px-6 ${highlight === 'kavi-data' ? 'bg-dashboard-highlight' : ''}`}
-        >
-          <p className="text-dashboard-small text-dashboard-muted">
-            Kavi runs on two outside services. Named here so tutors and admins know what leaves
-            Kanvise.
-          </p>
-          <div className="overflow-x-auto rounded-dashboard-panel border border-dashboard-outline">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-dashboard-outline bg-dashboard-surface-hover text-dashboard-small font-medium text-dashboard-muted">
-                <tr>
-                  <th className="px-4 py-2.5">Service</th>
-                  <th className="px-4 py-2.5">What it does</th>
-                  <th className="px-4 py-2.5">What is sent</th>
-                  <th className="px-4 py-2.5">When</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-dashboard-outline">
-                <tr>
-                  <td className="px-4 py-3 font-medium text-dashboard-foreground">Deepgram</td>
-                  <td className="px-4 py-3 text-dashboard-muted">
-                    Turns lesson audio into a transcript
-                  </td>
-                  <td className="px-4 py-3 text-dashboard-muted">The audio of recorded lessons</td>
-                  <td className="px-4 py-3 text-dashboard-muted">
-                    Only for lessons recorded with every student&apos;s consent
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-3 font-medium text-dashboard-foreground">
-                    Anthropic Claude
-                  </td>
-                  <td className="px-4 py-3 text-dashboard-muted">Writes Kavi&apos;s drafts</td>
-                  <td className="px-4 py-3 text-dashboard-muted">
-                    Transcript text, a lesson&apos;s lesson notes (only when you press Draft with
-                    Kavi on that lesson&apos;s summary), course plan topics, summaries, topic
-                    statuses, and handed-in work (only when you ask for feedback)
-                  </td>
-                  <td className="px-4 py-3 text-dashboard-muted">Each time Kavi drafts</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="text-dashboard-small text-dashboard-muted">
-            <strong className="text-dashboard-foreground">Never sent:</strong> student notes, lesson
-            notes for anything other than drafting that lesson&apos;s summary, students&apos; email
-            addresses and phone numbers, passwords. Neither service trains on your data.{' '}
-            <Link href="/privacy" className="font-medium text-dashboard-primary underline">
-              Read our privacy policy
-            </Link>
-            .
-          </p>
-        </div>
       </SettingsCard>
 
       <ModalDialog
