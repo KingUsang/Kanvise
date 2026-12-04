@@ -176,6 +176,12 @@ describe('SetHomeworkDialog (10 HW-01)', () => {
     expect(onSuccess).toHaveBeenCalledWith('hw-created')
   })
 
+  it('sends the lesson summary draft so the suggestion reads the summary being written', () => {
+    renderWithQuery(<SetHomeworkDialog open courseId="c-1" courseName="GCSE Maths" lessonId="l-1" summaryDraftId="sum-draft-1" onClose={vi.fn()} onSuccess={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Draft with Kavi' }))
+    expect(mocks.stream.start).toHaveBeenCalledWith({ lesson_id: 'l-1', summary_draft_id: 'sum-draft-1' }, expect.any(Object))
+  })
+
   it('drafts from the course when opened outside a lesson, with the tutor\'s line, and keeps Kavi\'s topics', async () => {
     mocks.stream.start.mockImplementation(async (_body: unknown, opts?: any) => {
       opts?.onDone?.({ title: 'Factorising practice', instructions: 'Questions 1 to 8.', topic_ids: ['t-1'] }, 'draft-hw-2')

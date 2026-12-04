@@ -317,6 +317,7 @@ export function SummaryEditorClient({ lessonId, delayMs = SAVE_DELAY_MS }: { les
           courseName={lesson.course?.name}
           lessonId={lesson.id}
           lessonTitle={lesson.title}
+          summaryDraftId={kaviState?.draftId}
           initialTitle={homeworkPrefill?.title}
           initialDescription={homeworkPrefill?.description}
           fromKaviSuggestion={Boolean(homeworkPrefill)}

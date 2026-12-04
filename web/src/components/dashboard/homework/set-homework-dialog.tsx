@@ -51,6 +51,8 @@ type Props = {
   /** Pre-fills the linked lesson when opened from a lesson context. */
   lessonId?: string
   lessonTitle?: string
+  /** Kavi's summary draft for that lesson, so the suggestion reads the summary being written (08 SM-02). */
+  summaryDraftId?: string
   initialTitle?: string
   initialDescription?: string
   fromKaviSuggestion?: boolean
@@ -66,6 +68,7 @@ export function SetHomeworkDialog({
   courseName,
   lessonId,
   lessonTitle,
+  summaryDraftId,
   initialTitle,
   initialDescription,
   fromKaviSuggestion = false,
@@ -92,7 +95,7 @@ export function SetHomeworkDialog({
   const kaviCourseId = lessonId ? null : (selectedCourse || courseId || null)
   const canSuggestHomework = Boolean(kaviAvailability.data?.features.homework_suggestion && (lessonId || kaviCourseId))
   const kaviInput = () => (lessonId
-    ? { lesson_id: lessonId }
+    ? { lesson_id: lessonId, ...(summaryDraftId ? { summary_draft_id: summaryDraftId } : {}) }
     : { course_id: kaviCourseId, ...(kaviBrief.trim() ? { brief: kaviBrief.trim() } : {}) })
   const [uploadingFiles, setUploadingFiles] = useState(false)
 
