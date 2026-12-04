@@ -20,10 +20,10 @@ const colorClasses: Record<CourseColor, string> = {
   lime: 'bg-dashboard-course-lime',
 }
 
-const sizeClasses = { sm: 'size-2.5 rounded-[3px]', md: 'size-3 rounded-[3px]', lg: 'size-8 rounded-dashboard-control' } as const
+const sizeClasses = { sm: 'size-2 rounded-[2px] opacity-80', md: 'size-2.5 rounded-[3px] opacity-80', lg: 'size-8 rounded-dashboard-control' } as const
 
 // The large size is a calm pale tile with a small solid mark, never a saturated block.
-const LARGE_MARK = 'size-3 rounded-[3px]'
+const LARGE_MARK = 'size-2.5 rounded-[3px] opacity-80'
 
 // The first eight only, so a fallback colour for a record with no stored colour never changes.
 const fallbackColors = courseColors.slice(0, 8)

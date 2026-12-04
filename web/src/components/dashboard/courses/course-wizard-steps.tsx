@@ -123,7 +123,7 @@ export function ColourPicker({ value, onChange, label = 'Colour' }: { value: Cou
             <label key={colour} className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-dashboard-focus">
               <input type="radio" name="course-colour" value={colour} checked={selected} onChange={() => onChange(colour)} className="peer sr-only" aria-label={colour[0].toUpperCase() + colour.slice(1)} />
               <span className={`inline-flex size-8 items-center justify-center rounded-full ring-2 ring-offset-2 ${selected ? 'ring-dashboard-foreground' : 'ring-transparent'}`}>
-                <CourseSwatch color={colour} size="md" className="!size-7 !rounded-full" />
+                <CourseSwatch color={colour} size="md" className="!size-7 !rounded-full !opacity-100" />
                 {selected ? <Check aria-hidden="true" className="absolute size-4 text-white" strokeWidth={3} /> : null}
               </span>
             </label>
