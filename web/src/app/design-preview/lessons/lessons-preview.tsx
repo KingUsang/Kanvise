@@ -401,11 +401,7 @@ function PlanPreview({ empty }: { empty: boolean }) {
   const [client] = useState(() => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     queryClient.setQueryData(kaviQueryKeys.availability(getActiveAccountId()), { configured: true, features: { lesson_plan: true } })
-    try {
-      const key = `kanvise:lesson-plan:${getActiveAccountId() ?? 'default'}:l-1`
-      if (empty) window.localStorage.removeItem(key)
-      else window.localStorage.setItem(key, JSON.stringify({ plan: PREVIEW_PLAN, source: 'kavi_kept', draftId: 'd-1', edited: false }))
-    } catch {}
+    queryClient.setQueryData(['lesson-plan', getActiveAccountId() ?? null, 'l-1'], empty ? null : { plan: PREVIEW_PLAN, source: 'kavi', kavi_draft_id: 'd-1', edited: false, updated_at: '2037-03-01T10:00:00Z' })
     return queryClient
   })
   return <QueryClientProvider client={client}><KaviLessonPlanPanel lessonId="l-1" canEdit hasLinkedTopic /></QueryClientProvider>

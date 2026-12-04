@@ -260,6 +260,13 @@ Kavi.
   tab (05 LP-02) and the summary's **Lesson notes** section (08 SM-01); none
   of them keeps its own copy. It is per lesson, not per student. There is no
   separate "notes for Kavi" storage.
+- **Lesson plan:** `lesson_plans` (New, 4 Dec 2026), one row per lesson:
+  account, lesson, plan (objectives, timed structure, activities, check for
+  understanding), source (Kavi or written by the tutor), Kavi draft id,
+  edited, updated by, updated at. Behind the lesson page's **Lesson plan** tab
+  (05 LP-01). Same access as lesson notes: the account's admins and the
+  lesson's tutor; students never read it. It replaces the browser-only copy the
+  web app kept before; that copy is moved up once and then removed.
 - **Private notes rule:** lesson notes are readable only by the course's
   tutors and the account's admins and are never returned by any
   student-facing API, notification or email. They are sent to Kavi only by

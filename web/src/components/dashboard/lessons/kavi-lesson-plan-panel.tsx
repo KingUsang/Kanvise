@@ -15,6 +15,9 @@ import { submitKaviFeedback, updateKaviDraftStatus } from '@/lib/kavi/api'
 import { useKaviAvailability, useKaviStream, useLatestKaviDraft } from '@/lib/kavi/hooks'
 import type { LessonPlanDraft } from '@/lib/kavi/types'
 import { toast } from '@/lib/toast'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { clearLessonPlan, getLessonPlan, saveLessonPlan, type SavedLessonPlan } from '@/lib/lessons-api'
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 
 type StoredLessonPlan = {
   plan: LessonPlanDraft
@@ -34,6 +37,7 @@ function storageKey(accountId: string | null | undefined, lessonId: string) {
   return `kanvise:lesson-plan:${accountId ?? 'default'}:${lessonId}`
 }
 
+/** Plans used to live only in this browser. Read once to move them to the server, then removed. */
 function readStoredPlan(key: string): StoredLessonPlan | null {
   try {
     if (typeof window === 'undefined') return null
@@ -53,6 +57,11 @@ function writeStoredPlan(key: string, value: StoredLessonPlan | null) {
   } catch {
     // ignore storage quota / privacy mode errors
   }
+}
+
+function fromServer(saved: SavedLessonPlan | null): StoredLessonPlan | null {
+  if (!saved) return null
+  return { plan: saved.plan, source: saved.source === 'kavi' ? 'kavi_kept' : 'manual', draftId: saved.kavi_draft_id, edited: saved.edited }
 }
 
 function linesToText(lines: readonly string[]) {
@@ -181,18 +190,50 @@ export function KaviLessonPlanPanel({
   const stream = useKaviStream<LessonPlanDraft>('lesson_plan')
 
   const [extraContext, setExtraContext] = useState('')
-  const [stored, setStored] = useState<StoredLessonPlan | null>(() => readStoredPlan(key))
+  const queryClient = useQueryClient()
+  const planQueryKey = ['lesson-plan', accountId ?? null, lessonId] as const
+  const planQuery = useQuery({ queryKey: planQueryKey, queryFn: () => getLessonPlan(lessonId), staleTime: 30_000 })
+  const [stored, setStored] = useState<StoredLessonPlan | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [workingDraft, setWorkingDraft] = useState<{
     plan: LessonPlanDraft
     draftId: string | null
     edited: boolean
   } | null>(null)
   const [regenFailed, setRegenFailed] = useState(false)
-  const [editing, setEditing] = useState(false)
 
+  // The server's plan is the truth. A plan left in this browser from before is moved up once.
   useEffect(() => {
-    setStored(readStoredPlan(key))
-  }, [key])
+    if (planQuery.status !== 'success' || editing) return
+    const fromApi = fromServer(planQuery.data ?? null)
+    if (fromApi) { setStored(fromApi); writeStoredPlan(key, null); return }
+    const legacy = readStoredPlan(key)
+    if (!legacy) { setStored(null); return }
+    setStored(legacy)
+    void saveLessonPlan(lessonId, { plan: legacy.plan, source: legacy.source === 'kavi_kept' ? 'kavi' : 'manual', kavi_draft_id: legacy.draftId, edited: legacy.edited })
+      .then(() => writeStoredPlan(key, null))
+      .catch(() => undefined)
+  }, [planQuery.status, planQuery.data, key, lessonId, editing])
+
+  const persist = async (next: StoredLessonPlan | null, success?: string) => {
+    const before = stored
+    setStored(next)
+    setSaving(true)
+    try {
+      if (next) await saveLessonPlan(lessonId, { plan: next.plan, source: next.source === 'kavi_kept' ? 'kavi' : 'manual', kavi_draft_id: next.draftId, edited: next.edited })
+      else await clearLessonPlan(lessonId)
+      void queryClient.invalidateQueries({ queryKey: planQueryKey })
+      if (success) toast.success(success)
+      return true
+    } catch {
+      setStored(before)
+      toast.info(next ? "We couldn't save the lesson plan. Try again." : "We couldn't clear the lesson plan. Try again.")
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
 
   // Hydrate recovered unconfirmed Kavi draft if tutor didn't already keep a local plan
   useEffect(() => {
@@ -257,8 +298,13 @@ export function KaviLessonPlanPanel({
         edited: true,
       }
       setStored(next)
-      writeStoredPlan(key, next)
     }
+  }
+
+  /** Leaves the editor. A kept or written plan is saved now; a Kavi draft waits for Keep this plan. */
+  const finishEditing = async () => {
+    if (workingDraft || !stored) { setEditing(false); return }
+    if (await persist(stored, 'Lesson plan saved.')) setEditing(false)
   }
 
   const keepPlan = () => {
@@ -275,11 +321,11 @@ export function KaviLessonPlanPanel({
         workingDraft.edited ? 'partly_used' : 'used',
       ).catch(() => undefined)
     }
-    setStored(next)
-    writeStoredPlan(key, next)
-    setWorkingDraft(null)
-    setEditing(false)
-    toast.success('Lesson plan kept.')
+    void persist(next, 'Lesson plan kept.').then((ok) => {
+      if (!ok) return
+      setWorkingDraft(null)
+      setEditing(false)
+    })
   }
 
   const startManual = () => {
@@ -293,7 +339,6 @@ export function KaviLessonPlanPanel({
     }
     setWorkingDraft(null)
     setStored(next)
-    writeStoredPlan(key, next)
     setEditing(true)
   }
 
@@ -301,14 +346,18 @@ export function KaviLessonPlanPanel({
     if (activeDraftId) {
       void updateKaviDraftStatus(activeDraftId, 'discarded').catch(() => undefined)
     }
+    const hadSaved = Boolean(stored) && !workingDraft
     setWorkingDraft(null)
-    setStored(null)
-    writeStoredPlan(key, null)
+    if (hadSaved) void persist(null)
+    else setStored(null)
     setRegenFailed(false)
     setEditing(false)
     stream.reset()
   }
 
+  if (planQuery.isLoading) {
+    return <SkeletonGroup label="Loading the lesson plan" className="space-y-3"><Skeleton className="h-5 w-32" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-2/3" /></SkeletonGroup>
+  }
   if (!canEdit && !activePlan) return null
 
   return (
@@ -579,7 +628,7 @@ export function KaviLessonPlanPanel({
           </div>
 
               <div className="flex justify-end border-t border-dashboard-outline pt-3">
-                <Button type="button" variant="primary" onClick={() => setEditing(false)}>Done</Button>
+                <Button type="button" variant="primary" pending={saving} onClick={() => void finishEditing()}>Done</Button>
               </div>
             </div>
           ) : (
@@ -591,7 +640,7 @@ export function KaviLessonPlanPanel({
               <p className="text-dashboard-small text-dashboard-muted">Only tutors and admins see this draft. Students never see lesson plans.</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" onClick={() => setEditing(true)}>Edit</Button>
-                <Button type="button" variant="primary" onClick={keepPlan}>Keep this plan</Button>
+                <Button type="button" variant="primary" pending={saving} onClick={keepPlan}>Keep this plan</Button>
               </div>
             </div>
           ) : null}
