@@ -3,6 +3,7 @@
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
+import { PageHeaderDivider } from '@/components/dashboard/page-header'
 import { fieldControlClassName } from '@/components/ui/field'
 import {
   findSettingRows,
@@ -38,14 +39,16 @@ export function SettingsView({ isAdmin, showKavi = true, section, onSelect, quer
 
   return (
     <div className="mx-auto w-full max-w-[1100px]">
-      <PageHeader title="Settings" description="Set up Kanvise the way you teach." />
-      <div className="mt-4 flex flex-wrap items-center gap-2 md:justify-end">
-        <div className="relative min-w-0 flex-1 md:max-w-64 md:flex-none">
+      {/* Find a setting sits on the title row (it is the header's one control); on phones it drops under the title. */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
+        <PageHeader className="flex-1" divider={false} title="Settings" description="Set up Kanvise the way you teach." />
+        <div className="relative min-w-0 md:w-64 md:shrink-0">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
           <input type="search" aria-label="Find a setting" placeholder="Find a setting" value={query} onChange={(event) => onQuery(event.target.value)} className={`${fieldControlClassName} min-h-11 pl-9`} autoComplete="off" />
         </div>
       </div>
-      <div className="mt-4 grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+      <PageHeaderDivider />
+      <div className="mt-6 grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
         <nav aria-label="Settings sections" className={section !== null || searching ? 'max-md:hidden' : ''}>
           {groups.map((group) => (
             <div key={group.id} className="mb-4">

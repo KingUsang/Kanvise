@@ -33,6 +33,8 @@ export type RedesignPageHeaderProps = {
   tabs?: ReactNode
   /** Heading level of the title. Keep 1 on real pages; 2 only for previews. */
   titleLevel?: 1 | 2
+  /** The thin line under the header. Off when the page draws it under a wider row (Settings). */
+  divider?: boolean
   className?: string
 }
 
@@ -56,6 +58,7 @@ export function PageHeader({
   status,
   facts,
   tabs,
+  divider = true,
   titleLevel = 1,
   className = '',
 }: RedesignPageHeaderProps) {
@@ -95,7 +98,7 @@ export function PageHeader({
           ))}
         </ul>
       ) : null}
-      {tabs ? <div className="mt-4">{tabs}</div> : <PageHeaderDivider />}
+      {tabs ? <div className="mt-4">{tabs}</div> : divider ? <PageHeaderDivider /> : null}
     </header>
   )
 }

@@ -21,13 +21,16 @@ export function SetupProgress({ completed, total, label }: { completed: number; 
   )
 }
 
-function Row({ row, busy, onToggleSkip }: { row: SetupRow; busy: boolean; onToggleSkip: (id: SetupStepId, skipped: boolean) => void }) {
+function Row({ row, step, busy, onToggleSkip }: { row: SetupRow; step: number; busy: boolean; onToggleSkip: (id: SetupStepId, skipped: boolean) => void }) {
   const finished = row.state !== 'todo'
+  const circle = row.state === 'done'
+    ? 'animate-dashboard-pop bg-dashboard-success-surface text-dashboard-success'
+    : row.next ? 'border border-dashboard-primary text-dashboard-primary' : 'border border-dashboard-outline text-dashboard-muted'
   return (
     // The status circle stays beside the title on phones; the button moves under the text.
     <li data-state={row.state} className="flex items-start gap-3 py-4 sm:gap-4">
-      <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full ${row.state === 'done' ? 'animate-dashboard-pop bg-dashboard-success-surface text-dashboard-success' : 'bg-dashboard-surface-subtle text-dashboard-muted'}`}>
-        {row.state === 'done' ? <Check className="size-5" /> : <span className="text-sm font-medium">{row.state === 'skipped' ? '–' : ''}</span>}
+      <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full ${circle}`}>
+        {row.state === 'done' ? <Check className="size-5" /> : <span className="text-sm font-medium">{row.state === 'skipped' ? '–' : step}</span>}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
         <div className="min-w-0 flex-1 space-y-1">
@@ -117,7 +120,7 @@ export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showD
               </div>
               <SetupProgress completed={checklist.completed} total={checklist.total} label={checklist.label} />
               <ul className="divide-y divide-dashboard-outline">
-                {checklist.rows.map((row) => <Row key={row.id} row={row} busy={busyStep === row.id} onToggleSkip={onToggleSkip} />)}
+                {checklist.rows.map((row, index) => <Row key={row.id} row={row} step={index + 1} busy={busyStep === row.id} onToggleSkip={onToggleSkip} />)}
               </ul>
             </>
           )}
@@ -127,7 +130,8 @@ export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showD
             {helpUrl ? (
               <Card className="h-fit space-y-3">
                 <h2 className="text-base font-medium text-dashboard-foreground">Get started with confidence</h2>
-                <a href={helpUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-dashboard-primary underline underline-offset-2">
+                <p className="text-sm text-dashboard-muted">Short guides for each step, from adding a tutor to running your first lesson.</p>
+                <a href={helpUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-dashboard-primary hover:underline">
                   <CircleHelp aria-hidden="true" className="size-4" />Visit the help guide<ExternalLink aria-hidden="true" className="size-4" /><span className="sr-only">(opens in a new tab)</span>
                 </a>
               </Card>

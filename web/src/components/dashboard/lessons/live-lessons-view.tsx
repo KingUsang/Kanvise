@@ -110,7 +110,7 @@ export function LiveLessonsView({ state, zone, online = true, onRetry }: { state
       <PageHeader
         title="Live lessons"
         description={updated}
-        primaryAction={<LinkButton href="/dashboard" variant="outline">Dashboard ›</LinkButton>}
+        primaryAction={<LinkButton href="/dashboard" variant="quiet" icon={false}>Dashboard ›</LinkButton>}
         phonePrimary="full-width"
       />
       <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
