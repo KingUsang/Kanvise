@@ -246,11 +246,6 @@ export function LibraryView({ state, filters, courses, agency, onFilters, onUplo
           <h2 id="library-folders" className="text-xs font-medium uppercase tracking-[0.12em] text-dashboard-muted">Folders</h2>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {ready.folders.map((folder) => <FolderCard key={folder.id} folder={folder} onOpen={() => onFilters({ folder: folder.id, page: 1 })} onAction={onFolderAction} />)}
-            <li>
-              <button type="button" onClick={onNewFolder} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-dashboard-panel border-2 border-dashed border-dashboard-outline px-3 py-2 font-medium text-dashboard-primary hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus">
-                <Plus aria-hidden="true" className="size-4" />New folder
-              </button>
-            </li>
           </ul>
         </section>
       ) : null}

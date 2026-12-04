@@ -24,19 +24,19 @@ const TABS: Array<{ id: Tab; label: string }> = [
 
 function QuizRow({ item }: { item: QuizListItem }) {
   return (
-    <tr className="border-t border-dashboard-outline first:border-t-0">
-      <td className="py-3 pr-4">
+    <tr className="border-t border-dashboard-outline first:border-t-0 hover:bg-dashboard-surface-subtle">
+      <td className="px-4 py-3">
         <Link href={`/dashboard/quizzes/${item.id}`} className="inline-flex min-h-11 items-center font-medium text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
           {item.title || 'Untitled quiz'}
         </Link>
       </td>
-      <td className="hidden py-3 pr-4 text-dashboard-small text-dashboard-muted md:table-cell">
+      <td className="hidden px-4 py-3 text-dashboard-small text-dashboard-muted md:table-cell">
         {item.due_at ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(item.due_at)) : ''}
       </td>
-      <td className="hidden py-3 pr-4 text-dashboard-small text-dashboard-foreground md:table-cell">
+      <td className="hidden px-4 py-3 text-dashboard-small text-dashboard-foreground md:table-cell">
         {item.attempts.done} of {item.attempts.total} done
       </td>
-      <td className="py-3 text-right">
+      <td className="px-4 py-3 text-right">
         <Badge tone={item.status === 'closed' ? 'neutral' : item.status === 'draft' ? 'neutral' : 'info'}>
           {item.status === 'closed' ? 'Closed' : item.status === 'draft' ? 'Draft' : 'Sent'}
         </Badge>
@@ -78,16 +78,16 @@ export function QuizzesListClient() {
         }
       />
 
-      <Card>
+      <Card padding="none" className="overflow-hidden">
         {isLoading ? (
-          <SkeletonGroup label="Loading quizzes">
+          <SkeletonGroup label="Loading quizzes" className="p-4">
             <Skeleton className="h-12 w-full" />
             <Skeleton className="mt-3 h-12 w-full" />
           </SkeletonGroup>
         ) : isError ? (
-          <ErrorState message="We couldn't load quizzes." onRetry={() => void refetch()} />
+          <div className="p-4"><ErrorState message="We couldn't load quizzes." onRetry={() => void refetch()} /></div>
         ) : (data ?? []).length === 0 ? (
-          <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
             <HelpCircle className="size-10 text-dashboard-muted" aria-hidden="true" />
             <div>
               <p className="font-medium text-dashboard-foreground">No quizzes yet.</p>
@@ -99,11 +99,11 @@ export function QuizzesListClient() {
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead className="hidden md:table-header-group">
-                <tr className="border-b border-dashboard-outline">
-                  <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted">Title</th>
-                  <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted hidden md:table-cell">Due</th>
-                  <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted hidden md:table-cell">Progress</th>
-                  <th className="pb-2 text-right text-dashboard-small font-medium text-dashboard-muted">Status</th>
+                <tr className="border-b border-dashboard-outline bg-dashboard-surface-subtle">
+                  <th className="h-11 px-4 text-dashboard-small font-medium text-dashboard-muted">Title</th>
+                  <th className="h-11 px-4 text-dashboard-small font-medium text-dashboard-muted hidden md:table-cell">Due</th>
+                  <th className="h-11 px-4 text-dashboard-small font-medium text-dashboard-muted hidden md:table-cell">Progress</th>
+                  <th className="h-11 px-4 text-right text-dashboard-small font-medium text-dashboard-muted">Status</th>
                 </tr>
               </thead>
               <tbody>
