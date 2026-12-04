@@ -504,8 +504,10 @@ or the page is for admins only.
   decision, 4 Dec 2026; Bobbin wins over the earlier "rounded square, never a
   dot" rule). It appears on calendar events, in the lesson's Course field, in
   the course page header, in a file's Shared with list and in the course colour
-  picker. It is not shown in list tables (Courses, Lessons, Students, Tutors,
-  Recordings) or in the student app.
+  picker, on a student's or tutor's course list, and on lesson and course cards
+  in the student app (owner direction, 4 Dec 2026: colour-coded courses, as
+  Bobbin does). It is not shown in list tables (Courses, Lessons, Students,
+  Tutors, Recordings).
 
 ## SH-16 · Phones
 
