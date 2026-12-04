@@ -281,7 +281,7 @@ export function MonthGrid({ month, selected, onSelect, onOpenDay, loading, ...sh
             data-drop-day={date}
             data-drop-kind="day"
             onClick={(event) => { if (event.target === event.currentTarget) onSelect(date) }}
-            className={`flex min-h-28 min-w-0 flex-col items-stretch gap-1 border-b border-r border-dashboard-outline p-1 sm:p-2 ${target?.date === date ? 'bg-dashboard-surface-hover outline-2 -outline-offset-2 outline-dashboard-primary' : isSelected ? 'bg-dashboard-surface-hover' : 'bg-dashboard-surface'}`}
+            className={`flex min-h-28 min-w-0 flex-col items-stretch gap-1 border-b border-r border-dashboard-outline p-1 sm:p-2 ${target?.date === date ? 'bg-dashboard-surface-hover outline-2 -outline-offset-2 outline-dashboard-primary' : isSelected ? 'bg-dashboard-surface-hover' : outside ? 'bg-dashboard-surface-subtle' : 'bg-dashboard-surface'}`}
           >
             <button
               type="button"
@@ -291,7 +291,7 @@ export function MonthGrid({ month, selected, onSelect, onOpenDay, loading, ...sh
               onClick={() => onSelect(date)}
               className="inline-flex min-h-11 min-w-11 items-center justify-start self-start rounded-dashboard-control focus-visible:outline-2 focus-visible:outline-dashboard-focus"
             >
-              <span aria-hidden="true" className={`inline-flex size-7 items-center justify-center rounded-full text-dashboard-small font-medium ${isToday ? 'border-2 border-dashboard-location text-dashboard-foreground' : outside ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{dayNumber(date)}</span>
+              <span aria-hidden="true" className={`inline-flex size-7 items-center justify-center rounded-full text-dashboard-small font-medium ${isToday ? 'border-2 border-dashboard-location text-dashboard-foreground' : outside ? 'font-normal text-dashboard-muted' : 'text-dashboard-foreground'}`}>{dayNumber(date)}</span>
             </button>
             {list.slice(0, MONTH_LINES).map((lesson) => (
               <button

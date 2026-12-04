@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { Mail } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -76,7 +77,7 @@ export function TutorPageView({ state, onAction, onRetry }: {
             <ul className="mt-3 divide-y divide-dashboard-outline">
               {row.courses.map((course) => (
                 <li key={course.id} className="flex items-center gap-3 py-3">
-                  
+                  <CourseSwatch color={courseColorOf(course)} />
                   <Link href={`/dashboard/courses/${course.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{course.name}</Link>
                 </li>
               ))}
