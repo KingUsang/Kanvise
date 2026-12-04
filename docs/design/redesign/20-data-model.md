@@ -313,6 +313,11 @@ Kavi.
     feedback draft is kept apart from the feedback (`kavi_drafts`, DM-28).
   - Upload counts per account and per student per day (15 Upload limits),
     from `upload_intents`.
+  - `assignment_resources` (New): homework, library file (`notes`), position
+    0 to 9, attached by. Files for students are library files (10 HW-01,
+    owner decision 2026-12-04). Cascades with the homework and with the file's
+    purge; the legacy single `attachment_file_key` stays read-only for old
+    homework.
 - **Owning spec:** 10 (HW-01 to HW-05); limits 15.
 - **Staging:** `assignments`, `submissions`, `upload_intents`,
   `direct_assignments` and `direct_assignment_submissions` (guest homework by

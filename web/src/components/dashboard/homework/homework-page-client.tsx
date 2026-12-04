@@ -15,6 +15,7 @@ import { CalendarDays } from 'lucide-react'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { useActiveAccountId } from '@/lib/account-preference'
 import { MarkingSheet } from './marking-sheet'
+import { HomeworkFileList } from './homework-file-list'
 import { getHomework, closeHomework, remindStudent, dueDateLabel, type HomeworkDetail } from '@/lib/homework-api'
 import { toast } from '@/lib/toast'
 
@@ -179,6 +180,12 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
               <div className="mt-4 border-t border-dashboard-outline pt-4">
                 <h2 className="text-xs font-medium uppercase tracking-wider text-dashboard-muted">Instructions</h2>
                 <p className="mt-2 whitespace-pre-line text-dashboard-foreground">{homework.description}</p>
+              </div>
+            ) : null}
+            {homework.files?.length ? (
+              <div className="mt-4 border-t border-dashboard-outline pt-4">
+                <h2 className="text-xs font-medium uppercase tracking-wider text-dashboard-muted">Files for students</h2>
+                <div className="mt-2"><HomeworkFileList files={homework.files} /></div>
               </div>
             ) : null}
           </Card>

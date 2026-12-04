@@ -57,6 +57,15 @@ have to remember two different rules. Students never see each other's work.
 | Marking | **Mark out of** a number (default 10) · **Feedback only, no mark** | |
 | Linked lesson | Read-only when set from a lesson or summary: **Set after: Solving Systems of Linear Equations, 27 Nov** | |
 
+**Files for students live in the library** (owner decision, 2026-12-04):
+**Upload files** saves each file to the tutor's library (15), unfiled and not
+shared with a course, then puts it on the homework; **Choose from resources**
+picks files already in the library. The homework links to library files, so a
+worksheet is uploaded once and reused. Students on the homework can open and
+download its files even when the file isn't shared with their course. A file
+deleted from the library disappears from the homework (it can be restored for
+30 days, 15 RS-06); deleting the homework never deletes library files.
+
 **From a Kavi suggestion:** when the tutor presses **Use this** on a homework
 suggestion (08 SM-01 or the dashboard, 03 DB-06), the dialog opens with the
 title and instructions filled in from it and a small **From Kavi's

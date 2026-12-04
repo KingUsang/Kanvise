@@ -10,6 +10,7 @@ import { KaviStreamBanner } from '@/components/kavi/kavi-stream-banner'
 import { KaviMark } from '@/components/onboarding/kavi-line'
 import { setHomework, type SetHomeworkBody } from '@/lib/homework-api'
 import { updateKaviDraftStatus } from '@/lib/kavi/api'
+import { HomeworkFilesField, type HomeworkFile } from './homework-files-field'
 import { useKaviAvailability, useKaviStream } from '@/lib/kavi/hooks'
 import type { HomeworkSuggestionDraft } from '@/lib/kavi/types'
 import { useQuery } from '@tanstack/react-query'
@@ -85,6 +86,8 @@ export function SetHomeworkDialog({
   const [showKaviOrigin, setShowKaviOrigin] = useState(fromKaviSuggestion)
   const [kaviDraftId, setKaviDraftId] = useState<string | null>(null)
   const [editedAfterKavi, setEditedAfterKavi] = useState(false)
+  const [files, setFiles] = useState<HomeworkFile[]>([])
+  const [uploadingFiles, setUploadingFiles] = useState(false)
 
   useEffect(() => {
     if (open) {
@@ -93,6 +96,7 @@ export function SetHomeworkDialog({
       setShowKaviOrigin(fromKaviSuggestion)
       setKaviDraftId(null)
       setEditedAfterKavi(false)
+      setFiles([])
       kaviStream.reset()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,6 +127,7 @@ export function SetHomeworkDialog({
       marking_mode: markingMode,
       max_mark: markingMode === 'mark' ? Number(maxMark) || 10 : 10,
       lesson_id: lessonId ?? null,
+      resource_ids: files.map((file) => file.id),
     }
 
     setBusy(true)
@@ -137,6 +142,7 @@ export function SetHomeworkDialog({
       setError(
         msg === 'DEADLINE_PASSED' ? 'The due date has already passed.' :
         msg === 'STUDENT_NOT_ON_COURSE' ? 'One or more students are not on this course.' :
+        msg === 'RESOURCE_NOT_ALLOWED' ? "One of those files isn't in your library any more. Remove it and choose it again." :
         'We couldn\'t set the homework. Try again.',
       )
     } finally {
@@ -156,7 +162,7 @@ export function SetHomeworkDialog({
       footer={
         <div className="flex items-center justify-end gap-2">
           <Button variant="outline" type="button" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" form="set-homework-form" disabled={busy}>
+          <Button variant="primary" type="submit" form="set-homework-form" disabled={busy || uploadingFiles}>
             {busy ? 'Setting…' : 'Set homework'}
           </Button>
         </div>
@@ -287,6 +293,8 @@ export function SetHomeworkDialog({
             }}
           />
         </div>
+
+        <HomeworkFilesField files={files} onChange={setFiles} disabled={busy} onBusyChange={setUploadingFiles} />
 
         {lessonId ? (
           <p className="text-dashboard-small text-dashboard-muted">Set after: {lessonTitle ?? 'this lesson'}</p>

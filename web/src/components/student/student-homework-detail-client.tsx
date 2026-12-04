@@ -15,6 +15,7 @@ import { EmptyState, ErrorState, StaleDataNotice } from '@/components/dashboard/
 import { useActiveAccountId } from '@/lib/account-preference'
 import { useOnline } from '@/lib/offline/use-online'
 import { uploadFileWithProgress } from '@/lib/upload-with-progress'
+import { HomeworkFileList } from '@/components/dashboard/homework/homework-file-list'
 import { toast } from '@/lib/toast'
 import {
   dueDateLabel, getStudentHomework, handInHomework, presignHomeworkDownload, presignHomeworkSubmission,
@@ -230,6 +231,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
             </Button>
           </div>
         ) : null}
+        <HomeworkFileList files={hw.files ?? []} />
       </Card>
 
       {isMarked && sub ? (

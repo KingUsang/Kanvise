@@ -10,6 +10,7 @@ import type { AccountContext, TenantVariables, TenantUser } from '../types'
 import { tutorCanManageCourse } from '../lib/course-management-access'
 import { listCourseLearnerIds, loadStudentCourseIds, studentHasCourseAccess } from '../lib/student-course-access'
 import { mapSafeRpcError } from '../lib/safe-rpc-error'
+import { canOpenNote, loadActor, NOTE_COLUMNS, type NoteRow } from '../lib/resources'
 import { enqueueKaviSuggestionRefreshSafe } from '../kavi/jobs/maintenance'
 
 /*
@@ -66,12 +67,15 @@ const setHomeworkSchema = z.object({
   max_mark: z.number().positive().max(1000).optional().default(10),
   lesson_id: z.string().uuid().optional().nullable(),
   topic_ids: z.array(z.string().uuid()).optional().default([]),
+  // Library files for students (10 HW-01): up to 10, in this order.
+  resource_ids: z.array(z.string().uuid()).max(10).optional().default([]),
 }).strict()
 
 const editHomeworkSchema = z.object({
   title: z.string().trim().min(2).max(120).optional(),
   deadline_at: z.string().datetime({ offset: true }).optional(),
   description: z.string().trim().max(10_000).optional().nullable(),
+  resource_ids: z.array(z.string().uuid()).max(10).optional(),
 }).strict()
   .refine((v) => Object.keys(v).length > 0, { message: 'At least one field is required' })
 
@@ -103,6 +107,52 @@ async function canManageHomework(user: TenantUser, courseId: string) {
   if (user.role !== 'admin' && user.role !== 'tutor') return false
   const result = await tutorCanManageCourse(user, courseId)
   return result.allowed
+}
+
+/**
+ * The library files a tutor may put on homework: in the account, not deleted,
+ * and openable by them (their own, team-shared, or shared to a course they teach).
+ * Returns null when any id fails, so nothing half-attaches.
+ */
+async function usableResourceIds(user: TenantUser, ids: string[]): Promise<string[] | null> {
+  const unique = [...new Set(ids)]
+  if (!unique.length) return []
+  const { data, error } = await db.from('notes').select(NOTE_COLUMNS).eq('school_id', user.school_id).is('deleted_at', null).in('id', unique)
+  if (error) throw error
+  const notes = (data || []) as NoteRow[]
+  if (notes.length !== unique.length) return null
+  const actor = await loadActor({ id: user.school_id, role: user.role }, user.id)
+  for (const note of notes) {
+    if (!(await canOpenNote(actor, note))) return null
+  }
+  return unique
+}
+
+async function replaceHomeworkFiles(schoolId: string, assignmentId: string, userId: string, noteIds: string[]) {
+  const removed = await db.from('assignment_resources').delete().eq('school_id', schoolId).eq('assignment_id', assignmentId)
+  if (removed.error) throw removed.error
+  if (!noteIds.length) return
+  const inserted = await db.from('assignment_resources').insert(noteIds.map((noteId, position) => ({
+    school_id: schoolId, assignment_id: assignmentId, note_id: noteId, position, attached_by: userId,
+  })))
+  if (inserted.error) throw inserted.error
+}
+
+/** Files on the homework as students see them; deleted library files are left out. */
+async function homeworkFiles(schoolId: string, assignmentId: string) {
+  const { data: links, error } = await db.from('assignment_resources').select('note_id, position')
+    .eq('school_id', schoolId).eq('assignment_id', assignmentId).order('position')
+  if (error) throw error
+  const ids = ((links || []) as Array<{ note_id: string }>).map((row) => row.note_id)
+  if (!ids.length) return []
+  const { data: notes, error: notesError } = await db.from('notes').select('id, title, file_name, file_type, file_size_bytes')
+    .eq('school_id', schoolId).is('deleted_at', null).in('id', ids)
+  if (notesError) throw notesError
+  const byId = new Map(((notes || []) as Array<{ id: string; title: string; file_name: string; file_type: string; file_size_bytes: number }>).map((note) => [note.id, note]))
+  return ids.flatMap((id) => {
+    const note = byId.get(id)
+    return note ? [{ id: note.id, title: note.title, file_name: note.file_name, file_type: note.file_type, size_bytes: note.file_size_bytes }] : []
+  })
 }
 
 async function homeworkRow(schoolId: string, id: string) {
@@ -330,6 +380,16 @@ homeworkRouter.post('/', async (c) => {
     }
   }
 
+  let resourceIds: string[] | null
+  try {
+    resourceIds = await usableResourceIds(user, data.resource_ids)
+  } catch {
+    return c.json({ error: 'Could not check the files', code: 'DB_ERROR' }, 503)
+  }
+  if (!resourceIds) {
+    return c.json({ error: "One of those files isn't in your library any more. Choose it again.", code: 'RESOURCE_NOT_ALLOWED' }, 400)
+  }
+
   const { data: hw, error } = await db.from('assignments').insert({
     school_id: user.school_id,
     course_id: data.course_id,
@@ -347,6 +407,14 @@ homeworkRouter.post('/', async (c) => {
   }).select('id').maybeSingle()
 
   if (error || !hw) return c.json({ error: 'Failed to set homework', code: 'DB_ERROR' }, 503)
+
+  try {
+    await replaceHomeworkFiles(user.school_id, hw.id, user.id, resourceIds)
+  } catch {
+    // Students are not told about homework without its files: undo it.
+    await db.from('assignments').delete().eq('school_id', user.school_id).eq('id', hw.id)
+    return c.json({ error: 'Failed to set homework', code: 'DB_ERROR' }, 503)
+  }
 
   // Count students it was set for
   let studentCount = 0
@@ -415,6 +483,7 @@ homeworkRouter.get('/:id', async (c) => {
         lesson_id: hw.lesson_id,
         topic_ids: hw.topic_ids,
         closed_at: hw.closed_at,
+        files: await homeworkFiles(user.school_id, hw.id),
         students,
       },
     })
@@ -445,6 +514,7 @@ homeworkRouter.get('/:id', async (c) => {
       max_mark: hw.max_mark,
       attachment_file_key: hw.attachment_file_key,
       attachment_file_name: hw.attachment_file_name,
+      files: await homeworkFiles(user.school_id, hw.id),
       submission_status: submissionStatus(subs ?? null),
       submission: subs ? { ...subs, files: subFiles ?? [] } : null,
     },
@@ -477,8 +547,27 @@ homeworkRouter.patch('/:id', async (c) => {
   if (data.description !== undefined) update.description = data.description
   if (data.deadline_at !== undefined) update.deadline_at = data.deadline_at
 
-  const { error } = await db.from('assignments').update(update).eq('id', id).eq('school_id', user.school_id)
-  if (error) return c.json({ error: 'Failed to update', code: 'DB_ERROR' }, 503)
+  let resourceIds: string[] | null = null
+  if (data.resource_ids !== undefined) {
+    try {
+      resourceIds = await usableResourceIds(user, data.resource_ids)
+    } catch {
+      return c.json({ error: 'Could not check the files', code: 'DB_ERROR' }, 503)
+    }
+    if (!resourceIds) return c.json({ error: "One of those files isn't in your library any more. Choose it again.", code: 'RESOURCE_NOT_ALLOWED' }, 400)
+  }
+
+  if (Object.keys(update).length) {
+    const { error } = await db.from('assignments').update(update).eq('id', id).eq('school_id', user.school_id)
+    if (error) return c.json({ error: 'Failed to update', code: 'DB_ERROR' }, 503)
+  }
+  if (resourceIds) {
+    try {
+      await replaceHomeworkFiles(user.school_id, id, user.id, resourceIds)
+    } catch {
+      return c.json({ error: "The files couldn't be saved. Try again.", code: 'DB_ERROR' }, 503)
+    }
+  }
   return c.json({ data: { id } })
 })
 

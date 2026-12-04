@@ -129,8 +129,14 @@ export function CourseResourcesView({ state, canEdit, onAddUpload, onAddLibrary,
 }
 
 /** Attach from library (files) or Attach a folder (folders): tick, then Attach. */
-export function PickFromLibraryDialog({ open, mode, courseName, attachedFileIds, attachedFolderIds, state, onRetry, onClose, onAttach }: {
+export function PickFromLibraryDialog({ open, mode, courseName, attachedFileIds, attachedFolderIds, state, onRetry, onClose, onAttach, title, subtitle, actionLabel = 'Attach', maxPicks }: {
   open: boolean
+  /** Wording for other places that pick library files (10 HW-01 homework files). */
+  title?: string
+  subtitle?: string
+  actionLabel?: string
+  /** How many more may be picked; further ticks are disabled. */
+  maxPicks?: number
   mode: 'files' | 'folders'
   courseName: string
   attachedFileIds: string[]
@@ -162,13 +168,13 @@ export function PickFromLibraryDialog({ open, mode, courseName, attachedFileIds,
       open
       onClose={() => { setPicked([]); setQuery(''); onClose() }}
       busy={busy}
-      title={files ? 'Attach from library' : 'Attach a folder'}
-      subtitle={`Add to ${courseName}. ${STUDENTS_CAN_OPEN}`}
+      title={title ?? (files ? 'Attach from library' : 'Attach a folder')}
+      subtitle={subtitle ?? `Add to ${courseName}. ${STUDENTS_CAN_OPEN}`}
       footer={(
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
           <OnlineOnlyButton variant="primary" offlineReason="You're offline. You can attach files when you're back online." disabled={picked.length === 0} pending={busy} onClick={() => void save()}>
-            {picked.length > 0 ? `Attach ${picked.length}` : 'Attach'}
+            {picked.length > 0 ? `${actionLabel} ${picked.length}` : actionLabel}
           </OnlineOnlyButton>
         </>
       )}
@@ -190,7 +196,7 @@ export function PickFromLibraryDialog({ open, mode, courseName, attachedFileIds,
                   <input
                     type="checkbox"
                     className="size-5 shrink-0"
-                    disabled={attached.has(row.id)}
+                    disabled={attached.has(row.id) || (maxPicks !== undefined && !picked.includes(row.id) && picked.length >= maxPicks)}
                     checked={attached.has(row.id) || picked.includes(row.id)}
                     onChange={(event) => setPicked((current) => (event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id)))}
                   />
