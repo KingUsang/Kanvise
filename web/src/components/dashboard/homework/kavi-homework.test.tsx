@@ -175,6 +175,23 @@ describe('SetHomeworkDialog (10 HW-01)', () => {
     expect(mocks.updateKaviDraftStatus).toHaveBeenCalledWith('draft-hw-1', 'partly_used')
     expect(onSuccess).toHaveBeenCalledWith('hw-created')
   })
+
+  it('drafts from the course when opened outside a lesson, with the tutor\'s line, and keeps Kavi\'s topics', async () => {
+    mocks.stream.start.mockImplementation(async (_body: unknown, opts?: any) => {
+      opts?.onDone?.({ title: 'Factorising practice', instructions: 'Questions 1 to 8.', topic_ids: ['t-1'] }, 'draft-hw-2')
+    })
+    renderWithQuery(<SetHomeworkDialog open courseId="c-1" courseName="GCSE Maths" onClose={vi.fn()} onSuccess={vi.fn()} />)
+
+    expect(screen.getByText(/last lesson summary and its Next and Needs work topics/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/What should it cover\?/), { target: { value: 'harder factorising' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Draft with Kavi' }))
+    expect(mocks.stream.start).toHaveBeenCalledWith({ course_id: 'c-1', brief: 'harder factorising' }, expect.any(Object))
+    expect(await screen.findByDisplayValue('Factorising practice')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Due'), { target: { value: '2036-12-20T18:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set homework' }))
+    await waitFor(() => expect(mocks.setHomework).toHaveBeenCalledWith(expect.objectContaining({ course_id: 'c-1', topic_ids: ['t-1'] })))
+  })
 })
 
 describe('MarkingSheet (10 HW-05)', () => {

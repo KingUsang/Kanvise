@@ -66,6 +66,21 @@ download its files even when the file isn't shared with their course. A file
 deleted from the library disappears from the homework (it can be restored for
 30 days, 15 RS-06); deleting the homework never deletes library files.
 
+**Draft with Kavi** (owner decision, 2026-12-04; Kavi on, 12 CFG-K): a
+button in the dialog, wherever it is opened.
+- Opened from a lesson or its summary: Kavi works from that lesson (its
+  topic, the course plan, and the summary).
+- Opened anywhere else (Homework page, course Homework tab, a student): once a
+  course is chosen, the button shows with an optional line **What should it
+  cover?** (placeholder **e.g. more factorising practice, a bit harder**) and
+  **Kavi also uses this course's last lesson summary and its Next and Needs
+  work topics.** For one-to-one courses those are that student's topics.
+- Kavi fills the title and instructions and links the topics it chose;
+  nothing is set until **Set homework**.
+- Not enough to go on (no summary, no plan topics, and fewer than three words
+  in the line): **Kavi needs a bit more to go on. Say what the homework should
+  cover, or add topics to the course plan.**
+
 **From a Kavi suggestion:** when the tutor presses **Use this** on a homework
 suggestion (08 SM-01 or the dashboard, 03 DB-06), the dialog opens with the
 title and instructions filled in from it and a small **From Kavi's
@@ -203,8 +218,11 @@ stacked.
 
 ### Kavi
 
-- Input: for homework suggestions, the lesson summary draft and the lesson's
-  topics (see 08's Kavi block). For feedback drafts, only when the tutor
+- Input: for homework suggestions from a lesson, the lesson summary draft and
+  the lesson's topics (see 08's Kavi block); from a course, the course's
+  latest completed summary, its Next and Needs work topics (one student's
+  when given), its plan topics and the tutor's optional line. Never lesson
+  notes or student notes. For feedback drafts, only when the tutor
   presses **Draft feedback with Kavi**: the homework title and instructions,
   the student's typed answer and the images they handed in, and the linked
   topics, and only while **Kavi can read handed-in work** is on (12 CFG-K).

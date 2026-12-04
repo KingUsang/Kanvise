@@ -71,8 +71,7 @@ export function SetHomeworkDialog({
   fromKaviSuggestion = false,
 }: Props) {
   const courses = useCourses()
-  const kaviAvailability = useKaviAvailability(open && Boolean(lessonId))
-  const canSuggestHomework = Boolean(lessonId && kaviAvailability.data?.features.homework_suggestion)
+  const kaviAvailability = useKaviAvailability(open)
   const kaviStream = useKaviStream<HomeworkSuggestionDraft>('homework_suggestion')
 
   const [selectedCourse, setSelectedCourse] = useState(courseId ?? '')
@@ -87,6 +86,14 @@ export function SetHomeworkDialog({
   const [kaviDraftId, setKaviDraftId] = useState<string | null>(null)
   const [editedAfterKavi, setEditedAfterKavi] = useState(false)
   const [files, setFiles] = useState<HomeworkFile[]>([])
+  const [kaviBrief, setKaviBrief] = useState('')
+  const [kaviTopicIds, setKaviTopicIds] = useState<string[]>([])
+  // From a lesson Kavi works from that lesson; anywhere else, from the chosen course (10 HW-01).
+  const kaviCourseId = lessonId ? null : (selectedCourse || courseId || null)
+  const canSuggestHomework = Boolean(kaviAvailability.data?.features.homework_suggestion && (lessonId || kaviCourseId))
+  const kaviInput = () => (lessonId
+    ? { lesson_id: lessonId }
+    : { course_id: kaviCourseId, ...(kaviBrief.trim() ? { brief: kaviBrief.trim() } : {}) })
   const [uploadingFiles, setUploadingFiles] = useState(false)
 
   useEffect(() => {
@@ -97,6 +104,8 @@ export function SetHomeworkDialog({
       setKaviDraftId(null)
       setEditedAfterKavi(false)
       setFiles([])
+      setKaviBrief('')
+      setKaviTopicIds([])
       kaviStream.reset()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -128,6 +137,7 @@ export function SetHomeworkDialog({
       max_mark: markingMode === 'mark' ? Number(maxMark) || 10 : 10,
       lesson_id: lessonId ?? null,
       resource_ids: files.map((file) => file.id),
+      ...(kaviTopicIds.length ? { topic_ids: kaviTopicIds } : {}),
     }
 
     setBusy(true)
@@ -175,48 +185,6 @@ export function SetHomeworkDialog({
           </div>
         ) : null}
 
-        {canSuggestHomework && !showKaviOrigin ? (
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={kaviStream.phase === 'preparing' || kaviStream.phase === 'retrying'}
-                onClick={() => {
-                  if (!lessonId) return
-                  void kaviStream.start(
-                    { lesson_id: lessonId },
-                    {
-                      onDone: (draft, draftId) => {
-                        setTitle(draft.title)
-                        setDescription(draft.instructions)
-                        setKaviDraftId(draftId)
-                        setEditedAfterKavi(false)
-                        setShowKaviOrigin(true)
-                      },
-                    },
-                  )
-                }}
-                className="gap-2"
-              >
-                <KaviMark />
-                Draft with Kavi
-              </Button>
-            </div>
-            <KaviStreamBanner
-              phase={kaviStream.phase}
-              preparingLabel="Kavi is suggesting homework…"
-              errorMessage={kaviStream.errorMessage}
-              retryable={kaviStream.retryable}
-              onStop={() => void kaviStream.stop()}
-              onRetry={() => {
-                if (!lessonId) return
-                void kaviStream.start({ lesson_id: lessonId })
-              }}
-            />
-          </div>
-        ) : null}
-
         {kaviDraftId ? (
           <KaviDraftFooter
             draftId={kaviDraftId}
@@ -243,6 +211,62 @@ export function SetHomeworkDialog({
               <option value="">Choose a course</option>
               {(courses.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+          </div>
+        ) : null}
+
+        {canSuggestHomework && !showKaviOrigin ? (
+          <div className="space-y-2 rounded-dashboard-panel border border-dashboard-outline p-3">
+            {!lessonId ? (
+              <div className="space-y-1">
+                <label htmlFor="hw-kavi-brief" className="block text-dashboard-small font-medium text-dashboard-foreground">
+                  What should it cover? <span className="font-normal text-dashboard-muted">(optional)</span>
+                </label>
+                <input
+                  id="hw-kavi-brief"
+                  type="text"
+                  maxLength={300}
+                  className={fieldControlClassName}
+                  placeholder="e.g. more factorising practice, a bit harder"
+                  value={kaviBrief}
+                  onChange={(e) => setKaviBrief(e.target.value)}
+                />
+                <p className="text-dashboard-secondary text-dashboard-muted">Kavi also uses this course&apos;s last lesson summary and its Next and Needs work topics.</p>
+              </div>
+            ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={kaviStream.phase === 'preparing' || kaviStream.phase === 'retrying'}
+                onClick={() => {
+                  void kaviStream.start(
+                    kaviInput(),
+                    {
+                      onDone: (draft, draftId) => {
+                        setTitle(draft.title)
+                        setDescription(draft.instructions)
+                        setKaviTopicIds(draft.topic_ids ?? [])
+                        setKaviDraftId(draftId)
+                        setEditedAfterKavi(false)
+                        setShowKaviOrigin(true)
+                      },
+                    },
+                  )
+                }}
+                className="gap-2"
+              >
+                <KaviMark />
+                Draft with Kavi
+              </Button>
+            </div>
+            <KaviStreamBanner
+              phase={kaviStream.phase}
+              preparingLabel="Kavi is suggesting homework…"
+              errorMessage={kaviStream.errorMessage}
+              retryable={kaviStream.retryable}
+              onStop={() => void kaviStream.stop()}
+              onRetry={() => { void kaviStream.start(kaviInput()) }}
+            />
           </div>
         ) : null}
 
