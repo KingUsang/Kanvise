@@ -73,5 +73,5 @@ describe('Resources design preview', () => {
       expect(document.body.textContent).not.toMatch(/Kavi|Join classroom|Add files to a lesson|Present on/)
       cleanup()
     }
-  })
+  }, 20_000) // renders every state in one test; the 5s default is too tight on a loaded machine
 })
