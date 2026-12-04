@@ -24,8 +24,7 @@ const libraryFile = (id: string, title: string) => ({
 let latest: HomeworkFile[] = []
 function Harness({ initial = [] as HomeworkFile[] }) {
   const [files, setFiles] = useState(initial)
-  latest = files
-  return <HomeworkFilesField files={files} onChange={setFiles} />
+  return <HomeworkFilesField files={files} onChange={(next) => { latest = next; setFiles(next) }} />
 }
 const renderField = (initial?: HomeworkFile[]) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Harness initial={initial} /></QueryClientProvider>,
