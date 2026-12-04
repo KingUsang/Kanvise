@@ -20,7 +20,7 @@ const colorClasses: Record<CourseColor, string> = {
   lime: 'bg-dashboard-course-lime',
 }
 
-const sizeClasses = { sm: 'size-3 rounded-[3px]', md: 'size-4 rounded', lg: 'size-8 rounded-dashboard-control' } as const
+const sizeClasses = { sm: 'size-2.5 rounded-[3px]', md: 'size-3 rounded-[3px]', lg: 'size-8 rounded-dashboard-control' } as const
 
 // The large size is a calm pale tile with a small solid mark, never a saturated block.
 const LARGE_MARK = 'size-3 rounded-[3px]'

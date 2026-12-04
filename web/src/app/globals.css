@@ -147,7 +147,7 @@
   --dashboard-surface-subtle: #f5f3f2;
   --dashboard-foreground: #1b1c1c;
   --dashboard-muted: #474551;
-  --dashboard-outline: #c8c5d2;
+  --dashboard-outline: #e3e0de;
   --dashboard-primary: #2e2877;
   --dashboard-accent: #994704;
   --dashboard-danger: #ba1a1a;
@@ -1075,4 +1075,9 @@ html {
     padding-left: 18px;
     list-style: disc;
   }
+}
+
+/* Table headers default to bold in browsers; the product uses medium. */
+@layer base {
+  th { font-weight: 500; }
 }

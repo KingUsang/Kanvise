@@ -49,14 +49,14 @@ export function ResponsiveTable<T>({ caption, rows, getKey, getHref, columns, ca
                   key={column.key}
                   scope="col"
                   aria-sort={column.sort ? (column.sort.direction === 'asc' ? 'ascending' : column.sort.direction === 'desc' ? 'descending' : 'none') : undefined}
-                  className={`px-4 py-3 ${column.align === 'end' ? 'text-right' : ''}`}
+                  className={`px-4 py-0 font-medium ${column.align === 'end' ? 'text-right' : ''}`}
                 >
                   {column.sort ? (
                     <button type="button" onClick={column.sort.onToggle} className="-mx-2 inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 font-medium hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus">
                       {column.header}
                       <span aria-hidden="true">{column.sort.direction === 'asc' ? '↑' : column.sort.direction === 'desc' ? '↓' : ''}</span>
                     </button>
-                  ) : column.header}
+                  ) : <span className="inline-flex min-h-11 items-center">{column.header}</span>}
                 </th>
               ))}
             </tr>
