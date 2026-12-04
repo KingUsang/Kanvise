@@ -1,5 +1,6 @@
 'use client'
 
+import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 import { Ellipsis, MessageCircle, Plus } from 'lucide-react'
@@ -48,7 +49,7 @@ function SectionTitle({ children, action }: { children: ReactNode; action?: Reac
   )
 }
 
-const linkButton = 'inline-flex min-h-11 min-w-11 items-center text-sm font-medium text-dashboard-primary underline underline-offset-2'
+const linkButton = 'inline-flex min-h-11 min-w-11 items-center justify-end text-sm font-medium text-dashboard-primary underline underline-offset-2'
 
 /**
  * Student page (STU-05), Summary tab. Cards for later build steps (Latest
@@ -135,7 +136,7 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
                 <ul className="divide-y divide-dashboard-outline">
                   {student.courses.map((course) => (
                     <li key={course.id} className="flex items-center gap-3 py-2">
-                      
+                      {course.legacy ? null : <CourseSwatch color={courseColorOf(course)} />}
                       {course.legacy
                         // An older programme or subject has no course page, so it is shown as text and can only be taken off.
                         ? <span className="flex min-h-11 min-w-0 flex-1 items-center font-medium text-dashboard-foreground"><span className="truncate">{course.name}</span></span>
