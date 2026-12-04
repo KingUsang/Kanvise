@@ -22,7 +22,8 @@ boundaries.
 | External providers | Their external delivery facts; Hono translates verified results into Kanvise state |
 
 Current external providers include Paystack for payments, Resend for email,
-Deepgram for transcription, and Gemini for generated summaries. Provider
+Deepgram for transcription, and Kavi's configured writing provider (Anthropic,
+Groq, OpenAI or OpenRouter) for generated summaries. Provider
 selection is an integration decision and does not transfer Kanvise business
 authority out of Hono and PostgreSQL.
 
