@@ -219,6 +219,7 @@ export interface KaviPublicDraft<K extends KaviFeature = KaviFeature> {
 
 const idSchema = z.uuid()
 const shortLabelSchema = z.string().trim().min(2).max(160)
+const moduleTitleSchema = z.string().trim().min(2).max(120)
 const nonEmptyOptionSchema = z.string().trim().min(1).max(300)
 
 function hasUniqueNormalizedStrings(values: readonly string[]): boolean {
@@ -378,7 +379,7 @@ export const coursePlanTopicDraftSchema = z.strictObject({
 export type CoursePlanTopicDraft = z.infer<typeof coursePlanTopicDraftSchema>
 
 export const coursePlanModuleDraftSchema = z.strictObject({
-  title: shortLabelSchema,
+  title: moduleTitleSchema,
   description: z.string().trim().min(5).max(300),
   why_this_order: z.string().trim().min(5).max(240),
   topics: z.array(coursePlanTopicDraftSchema).min(1).max(12),

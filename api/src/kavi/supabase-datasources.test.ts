@@ -11,7 +11,8 @@ import { SupabaseLessonsDataSource } from './features/lessons'
 import { SupabaseLegacyRecapMigrationDataSource } from './jobs/recap-migration'
 import { SupabaseRecordingSummaryDataSource } from './jobs/recording-summary'
 import { issueLessonNotesAccessGrant } from './privacy-guard'
-import type { KaviActor } from './service'
+import { createSupabaseRelatedResourceAuthorizer } from './resource-auth'
+import { KaviAccessError, type KaviActor } from './service'
 import { SupabaseKaviStore } from './store'
 
 /**
@@ -857,5 +858,84 @@ describe('Supabase*DataSource & SupabaseKaviStore schema conformance', () => {
     const recaps = await migDs.listRecapsForSchool(SCHOOL)
     expect(recaps[0].allStudentsConsented).toBe(true)
     await migDs.updateLessonStatusFromRecap(SCHOOL, LESSON_1, 'complete')
+  })
+
+  it('authorizes every KaviRelatedEntityType for assigned tutors and admins while blocking unassigned tutors and cross-school IDs', async () => {
+    const db = createPopulatedDb()
+    const authorize = createSupabaseRelatedResourceAuthorizer({
+      db,
+      assessmentsDataSource: new SupabaseAssessmentsDataSource(db),
+      lessonsDataSource: new SupabaseLessonsDataSource(db),
+      insightsDataSource: new SupabaseInsightsDataSource(db),
+    })
+
+    const OTHER_TUTOR: KaviActor = {
+      personId: '00000000-0000-4000-8000-000000000099',
+      schoolId: SCHOOL,
+      role: 'tutor',
+    }
+    const ADMIN_ACTOR: KaviActor = {
+      personId: '00000000-0000-4000-8000-000000000088',
+      schoolId: SCHOOL,
+      role: 'admin',
+    }
+    const OTHER_SCHOOL_ACTOR: KaviActor = {
+      personId: TUTOR,
+      schoolId: '00000000-0000-4000-8000-000000000999',
+      role: 'admin',
+    }
+    const MISSING_ID = '00000000-0000-4000-8000-000000009999'
+
+    const tutorOwnedTargets = [
+      { relatedType: 'course' as const, relatedId: COURSE },
+      { relatedType: 'lesson' as const, relatedId: LESSON_1 },
+      { relatedType: 'starting_check' as const, relatedId: CHECK_1 },
+      { relatedType: 'submission' as const, relatedId: SUB_1 },
+      { relatedType: 'homework' as const, relatedId: HW_1 },
+      { relatedType: 'quiz' as const, relatedId: QUIZ_1 },
+      { relatedType: 'student' as const, relatedId: STUDENT },
+    ]
+
+    for (const target of tutorOwnedTargets) {
+      await expect(authorize({ actor: TUTOR_ACTOR, ...target })).resolves.toBeUndefined()
+      await expect(authorize({ actor: ADMIN_ACTOR, ...target })).resolves.toBeUndefined()
+      await expect(authorize({ actor: OTHER_TUTOR, ...target })).rejects.toMatchObject({
+        name: 'KaviAccessError',
+        status: 403,
+        code: 'FORBIDDEN',
+      })
+      await expect(
+        authorize({ actor: ADMIN_ACTOR, relatedType: target.relatedType, relatedId: MISSING_ID }),
+      ).rejects.toMatchObject({
+        name: 'KaviAccessError',
+        status: 404,
+        code: 'NOT_FOUND',
+      })
+      await expect(authorize({ actor: OTHER_SCHOOL_ACTOR, ...target })).rejects.toMatchObject({
+        name: 'KaviAccessError',
+        status: 404,
+        code: 'NOT_FOUND',
+      })
+    }
+
+    // Account-scoped drafts belong to the actor (or school for admin)
+    await expect(
+      authorize({ actor: TUTOR_ACTOR, relatedType: 'account', relatedId: TUTOR_ACTOR.personId }),
+    ).resolves.toBeUndefined()
+    await expect(
+      authorize({ actor: TUTOR_ACTOR, relatedType: 'account', relatedId: ADMIN_ACTOR.personId }),
+    ).rejects.toBeInstanceOf(KaviAccessError)
+    await expect(
+      authorize({ actor: ADMIN_ACTOR, relatedType: 'account', relatedId: ADMIN_ACTOR.personId }),
+    ).resolves.toBeUndefined()
+    await expect(
+      authorize({ actor: ADMIN_ACTOR, relatedType: 'account', relatedId: SCHOOL }),
+    ).resolves.toBeUndefined()
+    await expect(
+      authorize({ actor: ADMIN_ACTOR, relatedType: 'account', relatedId: TUTOR_ACTOR.personId }),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    })
   })
 })
