@@ -1,10 +1,10 @@
 'use client'
 
+import { CourseSwatch, courseColors, type CourseColor } from '@/components/ui/course-swatch'
 import { useState } from 'react'
 import { Check, Plus, Search } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColors, type CourseColor } from '@/components/ui/course-swatch'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Tooltip } from '@/components/ui/tooltip'
 import { StudentFields } from '@/components/dashboard/students/student-fields'
@@ -410,7 +410,7 @@ export function ReviewStep({ values, students, tutors, askTutors, onEdit, failur
   const chosenStudents = values.studentIds.map((id) => students.find((student) => student.id === id)?.name).filter(Boolean) as string[]
   const chosenTutors = values.tutorIds.map((id) => tutors.find((tutor) => tutor.id === id)?.name).filter(Boolean) as string[]
   const rows: Array<{ key: string; label: string; value: React.ReactNode; step: 0 | 1 }> = [
-    { key: 'name', label: 'Name', step: 0, value: <span className="inline-flex min-w-0 items-center gap-2"><CourseSwatch color={values.colour} /><span className="truncate">{effectiveName(values, students)}</span></span> },
+    { key: 'name', label: 'Name', step: 0, value: <span className="inline-flex min-w-0 items-center gap-2"><span className="truncate">{effectiveName(values, students)}</span></span> },
     { key: 'subject', label: 'Subject', step: 0, value: values.subject },
     { key: 'description', label: 'Description', step: 0, value: values.description.trim() || <span className="text-dashboard-muted">None</span> },
     { key: 'students', label: 'Students', step: 1, value: chosenStudents.join(', ') },

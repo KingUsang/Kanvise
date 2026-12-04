@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { PageTitle } from '@/components/ui/page-title'
 import { Pagination } from '@/components/ui/pagination'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
@@ -42,7 +41,6 @@ export function StudentLessonCard({ lesson, past, zone }: { lesson: StudentLesso
   return (
     <li>
       <Link href={`/dashboard/student/lessons/${lesson.id}`} className={`flex min-h-11 items-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4 shadow-dashboard-card hover:bg-dashboard-surface-hover ${focusRing}`}>
-        <CourseSwatch color={courseColorOf({ id: lesson.course?.id ?? lesson.id, colour: lesson.course?.colour ?? null })} size="lg" />
         <span className="min-w-0 flex-1">
           <span className={`block break-words font-medium text-dashboard-foreground ${struck ? 'line-through' : ''}`}>{lesson.topic?.title ?? lesson.title}</span>
           <span className="block text-dashboard-small text-dashboard-foreground">{past ? pastDay(lesson, zone) : studentTimeRange(lesson, zone)}</span>

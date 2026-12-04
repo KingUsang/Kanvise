@@ -132,8 +132,6 @@ export function PlanHeader({ plan, canEdit, offlineReason, levelOptions, kaviFee
 
       <p className="mt-1 text-dashboard-small text-dashboard-muted">{countsLine(counts)}</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {course.subject ? <Badge>{course.subject}</Badge> : null}
-        {course.level ? <Badge>{course.level}</Badge> : null}
         {plan.plan?.status === 'draft' ? <Badge tone="warning">Draft</Badge> : null}
         {plan.plan?.status === 'archived' ? <Badge>Archived</Badge> : null}
       </div>

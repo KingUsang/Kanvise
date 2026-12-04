@@ -7,7 +7,6 @@ import { Alert } from '@/components/ui/alert'
 import { Avatar } from '@/components/ui/avatar'
 import { Button, LinkButton } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import type { MenuItem } from '@/components/ui/menu'
 import { PageHeader } from '@/components/ui/page-header'
 import { SaveStatus } from '@/components/ui/save-status'
@@ -357,7 +356,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
     <span key="time">{lessonTimeFact(lesson, zone)}</span>,
     ...(lesson.course ? [(
       <Link key="course" href={`/dashboard/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-dashboard-foreground hover:underline">
-        <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="sm" />
+        
         {lesson.course.name}
       </Link>
     )] : []),
@@ -386,7 +385,6 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
     <div className="space-y-5">
       <PageHeader
         title={lesson.title}
-        leading={lesson.course ? <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="lg" /> : undefined}
         status={<StatusChip status={chipStatus(lesson)} />}
         facts={facts}
         primaryAction={primary}

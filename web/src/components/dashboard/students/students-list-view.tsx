@@ -5,7 +5,6 @@ import { Check, Ellipsis, Search, Upload, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ResponsiveTable } from '@/components/ui/data-list'
 import { ActiveFilterChips, FilterSheet } from '@/components/ui/filter-sheet'
 import { Menu } from '@/components/ui/menu'
@@ -69,7 +68,6 @@ function CoursesCell({ student }: { student: StudentListRow }) {
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {shown.map((course) => (
         <span key={course.id} className="inline-flex min-w-0 items-center gap-1.5">
-          <CourseSwatch color={courseColorOf(course)} />
           <span className="truncate">{course.name}</span>
         </span>
       ))}

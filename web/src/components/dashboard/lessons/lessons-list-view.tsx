@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ResponsiveTable } from '@/components/ui/data-list'
 import { fieldControlClassName } from '@/components/ui/field'
 import { ActiveFilterChips, FilterSheet } from '@/components/ui/filter-sheet'
@@ -42,7 +41,6 @@ function LessonCell({ row }: { row: LessonRow }) {
   const struck = row.status === 'cancelled'
   return (
     <span className="flex min-w-0 items-center gap-3">
-      {row.course ? <CourseSwatch color={courseColorOf({ id: row.course.id, colour: row.course.colour })} size="md" /> : null}
       <span className="min-w-0">
         <span className={`block truncate ${struck ? 'line-through' : ''}`}>{row.title}</span>
         <span className="block truncate text-dashboard-secondary font-normal text-dashboard-muted">{row.course?.name ?? 'No course'}</span>
@@ -285,7 +283,6 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
             card={{
               title: (row) => (
                 <span className="inline-flex max-w-full items-center gap-2">
-                  {row.course ? <CourseSwatch color={courseColorOf({ id: row.course.id, colour: row.course.colour })} size="md" /> : null}
                   <span className={`truncate ${row.status === 'cancelled' ? 'line-through' : ''}`}>{row.title}</span>
                 </span>
               ),

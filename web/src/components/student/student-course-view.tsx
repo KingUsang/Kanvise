@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Download, Folder as FolderIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
@@ -220,7 +219,6 @@ export function StudentCourseView({ state, tab: tabProp, onTab, onOpenFile, onRe
       <PageHeader
         title={data.course.name}
         description={tutors || undefined}
-        leading={<CourseSwatch color={courseColorOf({ id: data.course.id, colour: data.course.colour })} size="lg" />}
         tabs={<UnderlineTabs label="Course" idPrefix="student-course" items={STUDENT_COURSE_TABS} value={tab} onChange={(id) => setTab(id as StudentCourseTab)} />}
       />
       <TabPanel idPrefix="student-course" id="plan" active={tab === 'plan'}><PlanTab data={data} /></TabPanel>

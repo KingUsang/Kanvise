@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { Link2, Search, Unlink } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { TimezonePicker } from '@/components/dashboard/settings/timezone-picker'
@@ -84,14 +83,14 @@ export function LessonCourseStep(props: {
         <div>
           <p className="text-sm font-medium text-dashboard-foreground">Course</p>
           <div className="flex min-h-11 items-center gap-3">
-            <CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="md" />
+            
             <span className="min-w-0 flex-1 truncate font-medium text-dashboard-foreground">{course.name}</span>
             <button type="button" onClick={onUnlock} className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline">Change</button>
           </div>
         </div>
       ) : (
         <div className="flex items-end gap-3">
-          {course ? <CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="md" className="mb-2.5" /> : null}
+          
           <div className="min-w-0 flex-1">
             <Field label="Course" error={errors.course}>
               <select className={fieldControlClassName} value={values.courseId} onChange={(event) => onCourse(event.target.value)} data-autofocus="">

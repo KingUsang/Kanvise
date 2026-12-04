@@ -65,7 +65,7 @@ describe('Courses list (CRS-01)', () => {
     const table = screen.getByRole('table', { name: 'Courses' })
     const link = within(table).getByRole('link', { name: /Algebra 1/ })
     expect(link).toHaveAttribute('href', '/dashboard/courses/c-1')
-    expect(link.querySelector('[data-course-color]')).toHaveAttribute('data-course-color', 'rose')
+    expect(link.querySelector('[data-course-color]')).toBeNull()
     expect(within(link).getByText('Trial')).toBeInTheDocument()
     expect(within(table).getByText('Mathematics')).toBeInTheDocument()
     expect(within(table).getByText('Priya Shah')).toBeInTheDocument()

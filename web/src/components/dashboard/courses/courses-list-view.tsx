@@ -6,7 +6,6 @@ import { Plus, Search } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ResponsiveTable } from '@/components/ui/data-list'
 import { fieldControlClassName } from '@/components/ui/field'
 import { ActiveFilterChips, FilterSheet } from '@/components/ui/filter-sheet'
@@ -43,7 +42,6 @@ export function CoursesListSkeleton() {
 function CourseCell({ row }: { row: CourseListRow }) {
   return (
     <span className="flex min-w-0 items-center gap-3">
-      <CourseSwatch color={courseColorOf({ id: row.id, colour: row.colour })} size="md" />
       <span className="truncate">{row.name}</span>
       {row.is_trial ? <Badge tone="info">Trial</Badge> : null}
       {row.status === 'archived' ? <Badge>Archived</Badge> : null}
@@ -243,7 +241,6 @@ export function CoursesListView({ state, filters, canCreate, showTutors, tutors 
             card={{
               title: (row) => (
                 <span className="inline-flex max-w-full items-center gap-2">
-                  <CourseSwatch color={courseColorOf({ id: row.id, colour: row.colour })} size="md" />
                   <span className="truncate">{row.name}</span>
                   {row.is_trial ? <Badge tone="info">Trial</Badge> : null}
                   {row.status === 'archived' ? <Badge>Archived</Badge> : null}

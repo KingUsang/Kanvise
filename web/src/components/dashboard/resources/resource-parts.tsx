@@ -1,7 +1,6 @@
 'use client'
 
 import { File as FileIcon, FileImage, FileText, Presentation } from 'lucide-react'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { formatBytes, type CourseChip, type FileKind, type LibraryUsage, type UnsharedFile } from '@/lib/resources-api'
@@ -36,7 +35,7 @@ export function CourseChips({ courses, max = 2 }: { courses: CourseChip[]; max?:
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       {shown.map((course) => (
         <span key={course.id} className="inline-flex min-w-0 items-center gap-1.5">
-          <CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="sm" />
+          
           <span className="truncate">{course.name}</span>
         </span>
       ))}

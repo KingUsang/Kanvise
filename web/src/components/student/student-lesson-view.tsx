@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { CalendarDays, ChevronLeft } from 'lucide-react'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
@@ -80,7 +79,6 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
       {state.refreshFailed && online ? <StaleDataNotice onRetry={onRetry} /> : null}
       <PageHeader
         title={<span className={cancelled ? 'line-through' : ''}>{lesson.topic?.title ?? lesson.title}</span>}
-        leading={<CourseSwatch color={courseColorOf({ id: lesson.course?.id ?? lesson.id, colour: lesson.course?.colour ?? null })} size="lg" />}
         status={<StatusChip status={chipStatus(lesson)} />}
       />
       {note ? (

@@ -3,7 +3,6 @@ import { BellRing, CalendarDays, ChevronRight, ClipboardCheck } from 'lucide-rea
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, Panel } from '@/components/ui/card'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { EntityIcon } from '@/components/ui/entity-icon'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/dashboard/async-states'
@@ -40,7 +39,6 @@ function NextLesson({ lessons, tutor, today, timeZone }: { lessons: StudentHomeL
   const word = upcomingLabel(next)
   return (
     <Link href={`/dashboard/student/lessons/${next.id}`} className="flex min-h-11 items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus">
-      <CourseSwatch color={courseColorOf({ id: next.course?.id ?? next.id, colour: next.course?.colour ?? null })} size="lg" />
       <span className="min-w-0 flex-1">
         <span className="block break-words font-medium text-dashboard-foreground">{next.topic?.title ?? next.title}</span>
         <span className="block text-dashboard-small text-dashboard-foreground">{nextLessonWhen(next, today, timeZone ?? undefined)}</span>
@@ -133,7 +131,6 @@ export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, l
                   href={item.href}
                   className="flex min-h-11 items-center gap-3 rounded-dashboard-control px-1 py-1 hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
                 >
-                  <CourseSwatch color={courseColorOf({ id: item.courseId, colour: item.courseColour })} size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium text-dashboard-foreground">{item.title}</span>
                     <span className="block truncate text-dashboard-secondary text-dashboard-muted">

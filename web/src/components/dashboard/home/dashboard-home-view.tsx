@@ -13,7 +13,6 @@ import { KaviMark } from '@/components/onboarding/kavi-line'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/card'
 import { AlertDialog } from '@/components/ui/dialog'
-import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
@@ -115,11 +114,8 @@ function TodayRow({ lesson, timezone, showTutor, online }: { lesson: OverviewLes
           {formatTime(lessonEnd(lesson), timezone)}
         </p>
       </div>
-      {/* The wrappers own display: CourseSwatch sets inline-block, which beat a plain `hidden`. */}
-      <span className="hidden sm:inline-flex"><CourseSwatch color={courseColorFor(lesson.course_id ?? lesson.id)} size="lg" /></span>
       <div className="min-w-0 flex-1">
         <p className={`flex items-center gap-2 truncate font-medium text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>
-          <span className="inline-flex sm:hidden"><CourseSwatch color={courseColorFor(lesson.course_id ?? lesson.id)} size="sm" /></span>
           <Link href={`/dashboard/lessons/${lesson.id}`} className="truncate after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-dashboard-focus">{lesson.title}</Link>
         </p>
         <LessonSecondLine lesson={lesson} showTutor={showTutor} />
@@ -252,7 +248,6 @@ function WeekPanel({ overview, timezone, showTutor, onWeekChange }: {
                   {lessons.map((lesson) => (
                     <li key={lesson.id} className="relative flex items-center gap-3 py-2.5">
                       <span className="w-[4.5rem] shrink-0 text-dashboard-small font-medium text-dashboard-foreground">{formatTime(lesson.scheduled_at, timezone)}</span>
-                      <CourseSwatch color={courseColorFor(lesson.course_id ?? lesson.id)} />
                       <span className="min-w-0 flex-1">
                         <span className={`block truncate text-dashboard-small text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>
                           <Link href={`/dashboard/lessons/${lesson.id}`} className="after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-dashboard-focus">{lesson.title}</Link>

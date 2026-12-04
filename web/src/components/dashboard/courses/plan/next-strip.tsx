@@ -35,7 +35,7 @@ export function NextStrip({ items, differsLine, canChange, offlineReason, onRemo
       {items.length === 0 ? (
         <p className="mt-1 text-dashboard-small text-dashboard-muted">Nothing is marked Next yet. Choose Next on a topic to plan it for an upcoming lesson.</p>
       ) : (
-        <ol className="mt-2 space-y-1.5">
+        <ol className="mt-1 divide-y divide-dashboard-outline/60">
           {items.map((item, index) => {
             const menu: MenuItem[] = [
               ...(index > 0 ? [{ label: 'Move up', onSelect: () => onMove(item.topic_id, index - 1, 'menu') }] : []),
@@ -46,7 +46,7 @@ export function NextStrip({ items, differsLine, canChange, offlineReason, onRemo
               <li
                 key={item.topic_id}
                 {...props}
-                className={`flex items-center gap-1 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface pl-1 pr-1 transition-transform motion-reduce:transition-none ${props['data-dragging'] !== undefined ? 'shadow-dashboard-overlay' : ''}`}
+                className={`flex items-center gap-1 pl-1 pr-1 transition-transform motion-reduce:transition-none ${props['data-dragging'] !== undefined ? 'shadow-dashboard-overlay' : ''}`}
               >
                 {canChange ? (
                   <button type="button" aria-label={`Reorder ${item.title}`} aria-describedby={REORDER_HELP_ID} disabled={Boolean(offlineReason)} className={`${iconButton} cursor-grab touch-none active:cursor-grabbing`} {...sortable.handleProps(item.topic_id)}>

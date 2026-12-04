@@ -4,7 +4,6 @@ import { useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowDownUp, ChevronDown, ChevronRight, Info, Loader2, Play } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button, LinkButton } from '@/components/ui/button'
-import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
 import { fieldControlClassName } from '@/components/ui/field'
 import { ActiveFilterChips, FilterSheet } from '@/components/ui/filter-sheet'
 import { PageHeader } from '@/components/ui/page-header'
@@ -103,7 +102,6 @@ function LessonCell({ item, zone, expanded, onToggle, panelId }: { item: Recordi
   return (
     <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={onToggle} className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-dashboard-control text-left focus-visible:outline-2 focus-visible:outline-dashboard-focus">
       {expanded ? <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-dashboard-muted" /> : <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-dashboard-muted" />}
-      <CourseSwatch color={courseColorFor(item.course_id ?? item.lesson_id)} size="md" />
       <span className="min-w-0">
         <span className="block truncate font-medium text-dashboard-foreground">{item.title}<span className="sr-only">{expanded ? ', hide who came' : ', show who came'}</span></span>
         <span className="block truncate text-dashboard-secondary font-normal text-dashboard-muted">{item.course_name ?? 'No course'}</span>

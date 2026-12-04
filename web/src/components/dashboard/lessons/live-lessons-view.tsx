@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Radio, Video } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { LinkButton } from '@/components/ui/button'
-import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
@@ -44,7 +43,7 @@ function LiveRow({ lesson, zone, online }: { lesson: LiveLesson; zone: string; o
   return (
     <li className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4">
       <div className="flex flex-wrap items-start gap-3">
-        <CourseSwatch color={courseColorFor(lesson.course_id ?? lesson.lesson_id)} size="lg" />
+        
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2">
             <Link href={`/dashboard/lessons/${lesson.lesson_id}`} className="inline-flex min-h-11 min-w-0 max-w-full items-center font-medium text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"><span className="truncate">{lesson.title}</span></Link>

@@ -221,7 +221,7 @@ function TopicRow({ topic, index, count, ctx, actions, sortable }: {
               type="button"
               aria-expanded={open}
               onClick={() => setOpen((value) => !value)}
-              className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-1 text-dashboard-secondary text-dashboard-muted hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+              className="-ml-1 inline-flex -mt-1 min-h-9 items-center gap-1 rounded-dashboard-control px-1 text-dashboard-secondary text-dashboard-muted hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus"
             >
               {open ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronRight aria-hidden="true" className="size-4" />}
               {plural(topic.objectives.length, 'objective')}

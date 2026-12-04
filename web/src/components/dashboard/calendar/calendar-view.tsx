@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Calendar as CalendarIcon, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, List, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ModalDialog } from '@/components/ui/dialog'
 import { Fab } from '@/components/ui/fab'
 import { ActiveFilterChips } from '@/components/ui/filter-sheet'
@@ -58,7 +57,7 @@ function DayLesson({ lesson, showTutor }: { lesson: CalendarLesson; showTutor: b
       >
         <span className="text-dashboard-small font-medium text-dashboard-foreground">{lessonClockText(lesson.scheduled_at, lesson.timezone)}</span>
         <span className="flex min-w-0 items-center gap-3">
-          {lesson.course ? <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="lg" /> : null}
+          
           <span className="min-w-0">
             <span className={`block truncate font-medium text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>{lesson.title}</span>
             <span className="block truncate text-dashboard-small text-dashboard-muted">

@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { Badge } from '@/components/ui/badge'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { PageTitle } from '@/components/ui/page-title'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { TabPanel, UnderlineTabs } from '@/components/ui/tabs'
@@ -63,7 +62,6 @@ export function StudentHomeworkCard({ item }: { item: StudentHomeworkListItem })
         href={`/dashboard/student/homework/${item.id}`}
         className="flex min-h-11 items-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4 shadow-dashboard-card hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus"
       >
-        <CourseSwatch color={courseColorOf({ id: item.course_id, colour: item.course_colour })} size="lg" />
         <span className="min-w-0 flex-1">
           <span className="block break-words font-medium text-dashboard-foreground">{item.title}</span>
           <span className="block truncate text-dashboard-secondary text-dashboard-muted">

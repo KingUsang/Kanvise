@@ -7,7 +7,6 @@ import { AlertDialog, ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Alert } from '@/components/ui/alert'
 import { OnlineOnlyButton } from '@/components/ui/online-only-button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { toast } from '@/lib/toast'
 import {
@@ -430,7 +429,7 @@ function AttachToCourseDialogBody({ open, title, courses, state, attachedIds, on
                       checked={picked.includes(course.id)}
                       onChange={(event) => setPicked((current) => (event.target.checked ? [...current, course.id] : current.filter((id) => id !== course.id)))}
                     />
-                    <CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="sm" />
+                    
                     <span className="min-w-0 truncate font-medium text-dashboard-foreground">{course.name}</span>
                   </label>
                 </li>

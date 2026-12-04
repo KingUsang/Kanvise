@@ -3,7 +3,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { ArrowUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { StatusChip } from '@/components/ui/status-chip'
 import type { CalendarLesson } from '@/lib/lessons-api'
 import { chipStatus, DAY_LABELS, formatClock, lessonRangeText, statusWord } from '@/lib/lessons-format'
@@ -203,7 +202,7 @@ export function TimeGrid({ days, view, selected, onOpenDay, onNewAt, loading, em
                         className={`absolute z-10 flex select-none flex-col items-stretch overflow-hidden rounded-dashboard-control border border-dashboard-outline-strong bg-dashboard-surface-subtle px-1.5 py-0.5 text-left text-dashboard-secondary text-dashboard-foreground hover:bg-dashboard-surface-hover focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-dashboard-focus ${moving ? 'opacity-50' : ''} ${shared.canMove(lesson) && !loading ? 'cursor-grab' : ''}`}
                       >
                         <span className={`flex min-w-0 items-center gap-1 font-medium ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>
-                          {lesson.course ? <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="sm" /> : null}
+                          
                           <span className="truncate">{lesson.title}</span>
                         </span>
                         {height >= 40 ? <span className="truncate text-dashboard-muted">{statusWord(lesson)}{segment.endsNextDay ? `, ends ${formatClock(lesson.ends_at, zone)} next day` : ''}</span> : null}
@@ -301,7 +300,7 @@ export function MonthGrid({ month, selected, onSelect, onOpenDay, loading, ...sh
                 {...chip(lesson)}
                 className={`flex min-h-6 min-w-0 select-none items-center gap-1 rounded text-left text-dashboard-secondary text-dashboard-foreground hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus ${lesson.status === 'cancelled' ? 'line-through' : ''} ${mover.move?.lessonId === lesson.id ? 'opacity-50' : ''}`}
               >
-                {lesson.course ? <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="sm" /> : null}
+                
                 <span className="truncate">{formatClock(lesson.scheduled_at, zone)} {lesson.title}</span>
               </button>
             ))}
@@ -372,7 +371,7 @@ export function AgendaList({ lessons, today, zone, showTutor, onOpen, from, load
                       <span className="w-16 shrink-0 text-dashboard-small font-medium text-dashboard-foreground">{formatClock(lesson.scheduled_at, zone)}</span>
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 items-center gap-2">
-                          {lesson.course ? <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="sm" /> : null}
+                          
                           <span className={`truncate font-medium text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>{lesson.title}</span>
                         </span>
                         <span className="mt-0.5 block truncate text-dashboard-small text-dashboard-muted">{[studentsText(lesson), showTutor && lesson.tutor ? `with ${lesson.tutor.first_name} ${lesson.tutor.last_name}`.trim() : null].filter(Boolean).join(' · ')}</span>

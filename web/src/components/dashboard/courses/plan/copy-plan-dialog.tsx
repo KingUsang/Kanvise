@@ -5,7 +5,6 @@ import { Search } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ModalDialog } from '@/components/ui/dialog'
 import { fieldControlClassName } from '@/components/ui/field'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
@@ -130,7 +129,7 @@ export function CopyPlanDialog({ open, state, sources, onRetry, onClose, onCopy,
                   return (
                     <label key={item.course_id} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-dashboard-control border px-3 py-2 focus-within:outline-2 focus-within:outline-dashboard-focus ${selected ? 'border-dashboard-primary bg-dashboard-surface-subtle' : 'border-dashboard-outline'}`}>
                       <input type="radio" name="copy-source" value={item.course_id} checked={selected} onChange={() => setChosen(item.course_id)} className="size-4 accent-[var(--dashboard-primary)]" />
-                      <CourseSwatch color={courseColorOf({ id: item.course_id, colour: item.colour })} />
+                      
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 items-center gap-2">
                           <span className="truncate font-medium text-dashboard-foreground">{item.name}</span>

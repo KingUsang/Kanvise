@@ -1,7 +1,6 @@
 'use client'
 
 import { Button, LinkButton } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ModalDialog } from '@/components/ui/dialog'
 import { StatusChip } from '@/components/ui/status-chip'
 import { lessonPersonName, type CalendarLesson } from '@/lib/lessons-api'
@@ -51,7 +50,7 @@ export function CalendarPopover({ lesson, zone, showTutor, canMove, canCancel, o
     >
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          {lesson.course ? <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="md" /> : null}
+          
           <StatusChip status={chipStatus(lesson)} label={statusWord(lesson)} />
         </div>
         <dl className="space-y-2 text-dashboard-small">
