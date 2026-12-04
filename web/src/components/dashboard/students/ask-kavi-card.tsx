@@ -85,7 +85,7 @@ export function AskKaviCard({
         <KaviMark />
         <h2
           id="ask-kavi-heading"
-          className="text-dashboard-section-title font-semibold text-dashboard-foreground"
+          className="text-dashboard-section-title font-medium text-dashboard-foreground"
         >
           Ask Kavi about {first}
         </h2>

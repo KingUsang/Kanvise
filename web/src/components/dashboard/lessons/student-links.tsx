@@ -24,7 +24,7 @@ export type StudentLinksState = {
   onRemove: () => void
 }
 
-const actionClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-dashboard-control border border-dashboard-outline px-3 text-dashboard-small font-semibold text-dashboard-foreground hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus'
+const actionClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-dashboard-control border border-dashboard-outline px-3 text-dashboard-small font-medium text-dashboard-foreground hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus'
 
 /**
  * One student's personal link (05 LP-05): the link, Copy, WhatsApp and Email, the honest line about who can use it,
@@ -40,7 +40,7 @@ export function StudentLinkBlock({ studentId, firstName, links }: { studentId: s
     return (
       <p role="alert" className="mt-1 text-dashboard-secondary text-dashboard-danger">
         We couldn&apos;t load {firstName}&apos;s link.{' '}
-        <button type="button" onClick={links.onRetry} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary underline">Try again</button>
+        <button type="button" onClick={links.onRetry} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary underline">Try again</button>
       </p>
     )
   }

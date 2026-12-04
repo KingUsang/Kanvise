@@ -19,7 +19,7 @@ export function Field({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-semibold text-dashboard-foreground">
+      <label htmlFor={id} className="block text-sm font-medium text-dashboard-foreground">
         {label}
         {required ? <span className="ml-1 text-dashboard-danger" aria-hidden="true">*</span> : null}
         {optional ? <span className="ml-1 font-normal text-dashboard-muted">(optional)</span> : null}

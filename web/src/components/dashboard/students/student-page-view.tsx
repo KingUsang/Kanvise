@@ -43,13 +43,13 @@ function whatsAppHref(phone: string) {
 function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-dashboard-section-title font-semibold text-dashboard-foreground">{children}</h2>
+      <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">{children}</h2>
       {action}
     </div>
   )
 }
 
-const linkButton = 'inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-dashboard-primary underline underline-offset-2'
+const linkButton = 'inline-flex min-h-11 min-w-11 items-center text-sm font-medium text-dashboard-primary underline underline-offset-2'
 
 /**
  * Student page (STU-05), Summary tab. Cards for later build steps (Latest
@@ -77,7 +77,7 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
   if (state.kind === 'notFound') {
     return (
       <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
-        <h1 className="text-dashboard-section-title font-semibold text-dashboard-foreground">We couldn&apos;t find this student.</h1>
+        <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">We couldn&apos;t find this student.</h1>
         <p className="mt-1 text-dashboard-muted">They may have been removed, or they may not be on your courses.</p>
         <LinkButton className="mt-4" href="/dashboard/students" variant="outline">Back to students</LinkButton>
       </section>
@@ -139,8 +139,8 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
                       <CourseSwatch color={courseColorOf(course)} size="md" />
                       {course.legacy
                         // An older programme or subject has no course page, so it is shown as text and can only be taken off.
-                        ? <span className="flex min-h-11 min-w-0 flex-1 items-center font-semibold text-dashboard-foreground"><span className="truncate">{course.name}</span></span>
-                        : <Link href={`/dashboard/courses/${course.id}`} className="flex min-h-11 min-w-0 flex-1 items-center font-semibold text-dashboard-foreground hover:underline"><span className="truncate">{course.name}</span></Link>}
+                        ? <span className="flex min-h-11 min-w-0 flex-1 items-center font-medium text-dashboard-foreground"><span className="truncate">{course.name}</span></span>
+                        : <Link href={`/dashboard/courses/${course.id}`} className="flex min-h-11 min-w-0 flex-1 items-center font-medium text-dashboard-foreground hover:underline"><span className="truncate">{course.name}</span></Link>}
                       {manage ? (
                         <Menu
                           label={`Actions for ${course.name}`}
@@ -162,7 +162,7 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
               {student.next_lesson ? (
                 <div className="flex items-center justify-between gap-3">
                   <p className="min-w-0 text-dashboard-foreground">
-                    <span className="block font-semibold">{new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(student.next_lesson.scheduled_at))}</span>
+                    <span className="block font-medium">{new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(student.next_lesson.scheduled_at))}</span>
                     {student.next_lesson.title ? <span className="block truncate text-dashboard-muted">{student.next_lesson.title}</span> : null}
                   </p>
                   <LinkButton href={`/dashboard/lessons/${student.next_lesson.id}`} variant="outline">Open</LinkButton>
@@ -178,13 +178,13 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
             <Card>
               <SectionTitle action={manage ? <button type="button" className={linkButton} onClick={() => actions.onEdit()}>Edit<span className="sr-only"> contact</span></button> : undefined}>Contact</SectionTitle>
               <dl className="space-y-2 text-sm">
-                <div><dt className="text-dashboard-muted">Email</dt><dd>{student.email ? <a className="font-semibold text-dashboard-primary underline underline-offset-2" href={`mailto:${student.email}`}>{student.email}</a> : <span className="text-dashboard-muted">No email</span>}</dd></div>
+                <div><dt className="text-dashboard-muted">Email</dt><dd>{student.email ? <a className="font-medium text-dashboard-primary underline underline-offset-2" href={`mailto:${student.email}`}>{student.email}</a> : <span className="text-dashboard-muted">No email</span>}</dd></div>
                 <div>
                   <dt className="text-dashboard-muted">Phone</dt>
                   <dd>
                     {student.phone ? (
                       <span className="flex flex-wrap items-center gap-3">
-                        <span className="font-semibold text-dashboard-foreground">{student.phone}</span>
+                        <span className="font-medium text-dashboard-foreground">{student.phone}</span>
                         <a className={`${linkButton} gap-1 no-underline`} href={whatsAppHref(student.phone)} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" className="size-4" />Message on WhatsApp</a>
                       </span>
                     ) : manage ? (
@@ -200,7 +200,7 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
               <div className="space-y-3 text-sm">
                 <div>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="font-semibold text-dashboard-foreground">Can be recorded</span>
+                    <span className="font-medium text-dashboard-foreground">Can be recorded</span>
                     {student.recording.consent ? <Badge tone="success">Consented</Badge> : <Badge>No consent</Badge>}
                   </div>
                   <p className="mt-1 text-dashboard-muted">
@@ -216,7 +216,7 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
                 </div>
                 <div>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="font-semibold text-dashboard-foreground">{first} can watch recordings</span>
+                    <span className="font-medium text-dashboard-foreground">{first} can watch recordings</span>
                     <Badge tone={student.recording.can_watch ? 'info' : 'neutral'}>{student.recording.can_watch ? 'On' : 'Off'}</Badge>
                   </div>
                   {manage ? <Button className="mt-2" variant="outline" onClick={actions.onToggleWatch}>{student.recording.can_watch ? 'Turn off' : 'Turn on'}</Button> : null}

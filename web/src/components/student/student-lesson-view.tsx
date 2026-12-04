@@ -61,7 +61,7 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
   recording?: React.ReactNode
 }) {
   const back = (
-    <Link href="/dashboard/student/lessons" className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+    <Link href="/dashboard/student/lessons" className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
       <ChevronLeft aria-hidden="true" className="size-4" />Lessons
     </Link>
   )
@@ -85,7 +85,7 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
       />
       {note ? (
         <Card role="status" aria-label={note.title} className="space-y-1">
-          <p className="font-semibold text-dashboard-foreground">{note.title}</p>
+          <p className="font-medium text-dashboard-foreground">{note.title}</p>
           {note.body ? <p className="text-dashboard-small text-dashboard-muted">{note.body}</p> : null}
         </Card>
       ) : null}
@@ -93,14 +93,14 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
         <dl className="divide-y divide-dashboard-outline">
           <Fact label="Date"><span className="inline-flex items-center gap-2"><CalendarDays aria-hidden="true" className="size-4 text-dashboard-muted" />{longDay(lesson.scheduled_at, zone)}</span></Fact>
           <Fact label="Time">{studentTimeRange(lesson, zone)}{theirTime ? ' your time' : ''}{theirTime ? <span className="block text-dashboard-small text-dashboard-muted">{theirTime}</span> : null}</Fact>
-          {lesson.course ? <Fact label="Course"><Link href={`/dashboard/student/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{lesson.course.name}</Link></Fact> : null}
+          {lesson.course ? <Fact label="Course"><Link href={`/dashboard/student/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{lesson.course.name}</Link></Fact> : null}
           {tutor ? <Fact label="Tutor"><span className="inline-flex items-center gap-2"><Avatar name={tutor} size="sm" />{tutor}</span></Fact> : null}
         </dl>
       </Card>
       {lesson.status === 'complete' && lesson.summary && typeof lesson.summary === 'object' ? (
         <Card role="region" aria-labelledby="student-summary" className="space-y-4">
           <div>
-            <h2 id="student-summary" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Summary</h2>
+            <h2 id="student-summary" className="text-dashboard-section-title font-medium text-dashboard-foreground">Summary</h2>
             {lesson.summary.edited_at ? <p className="text-dashboard-small text-dashboard-muted">{editedText(lesson.summary.edited_at, zone)}</p> : null}
           </div>
           <StudentSummaryBody view={viewFromStudent(lesson.summary, lesson.topic?.title ?? lesson.title, longDay(lesson.scheduled_at, zone))} />

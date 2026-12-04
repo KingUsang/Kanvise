@@ -44,7 +44,7 @@ function FileRow({ file, via, onOpen, onRemove }: { file: CourseResourceFile; vi
     <li className="flex items-center gap-3 px-3 py-2">
       <KindIcon kind={file.kind} fileType={file.file_type} />
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={() => onOpen(file)} className="block min-h-11 max-w-full truncate text-left font-semibold text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{file.title}</button>
+        <button type="button" onClick={() => onOpen(file)} className="block min-h-11 max-w-full truncate text-left font-medium text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{file.title}</button>
         <p className="-mt-2 text-dashboard-secondary text-dashboard-muted">{KIND_LABELS[file.kind]} · {formatBytes(file.size_bytes)} · {formatUploaded(file.created_at)}{via ? ` · ${via}` : ''}</p>
       </div>
       {onRemove ? <Button variant="quiet" onClick={onRemove} aria-label={`Remove ${file.title} from course`}>Remove</Button> : null}
@@ -108,7 +108,7 @@ export function CourseResourcesView({ state, canEdit, onAddUpload, onAddLibrary,
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 focus-visible:outline-2 focus-visible:outline-dashboard-focus">
                     <FolderIcon aria-hidden="true" className="size-5 shrink-0 text-dashboard-entity-resource" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-dashboard-foreground">{item.folder.name}</span>
+                      <span className="block truncate font-medium text-dashboard-foreground">{item.folder.name}</span>
                       <span className="block text-dashboard-secondary text-dashboard-muted">Folder · {item.folder.files.length === 1 ? '1 file' : `${item.folder.files.length} files`}</span>
                     </span>
                     <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" />
@@ -195,7 +195,7 @@ export function PickFromLibraryDialog({ open, mode, courseName, attachedFileIds,
                     onChange={(event) => setPicked((current) => (event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id)))}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-dashboard-foreground">{row.label}</span>
+                    <span className="block truncate font-medium text-dashboard-foreground">{row.label}</span>
                     <span className="block text-dashboard-secondary text-dashboard-muted">{attached.has(row.id) ? 'Already attached' : row.detail}</span>
                   </span>
                 </label>

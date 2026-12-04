@@ -6,7 +6,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { ArrowLeft, Check, Eye, EyeOff, KeyRound, Loader2 } from "lucide-react";
 import { meetsPasswordPolicy, passwordChecks } from '@/lib/password-policy';
-import { AuthAlert, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { AuthAlert, AuthShell, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { passwordUpdateErrorMessage } from '@/lib/auth-error-message'
 
 export default function ResetPasswordPage() {
@@ -122,23 +122,20 @@ export default function ResetPasswordPage() {
     [hasNumber, 'One number'],
   ] as const
 
-  return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
-    <section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12">
-      <div className="mx-auto w-full max-w-[404px]">
-        <Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/kanvise_logo_small_blue.png" alt="" className="h-11 w-11 object-contain" /></Link>
+  return <AuthShell>
         {checkingRecovery ? <div className="flex min-h-56 items-center justify-center gap-3 text-sm text-[#625e6e]"><Loader2 className="h-5 w-5 animate-spin"/>Checking password reset…</div>
         : success ? <div className="text-center">
-          <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Password updated</h1>
+          <h1 className="text-[1.75rem] font-medium tracking-[-.02em] text-[#1b1c1c]">Password updated</h1>
           <p className="mt-3 text-sm leading-6 text-[#625e6e]">Your password has been changed.</p>
           {activationWarning ? <p role="alert" className="mt-3 text-sm leading-6 text-[#a33a2b]">{activationWarning}</p> : null}
           <div className="mt-7 flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#dedce5] text-sm text-[#625e6e]"><Loader2 className="h-4 w-4 animate-spin"/>Opening your account…</div>
         </div> : !recoveryVerified ? <div className="py-6 text-center">
-          <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">This reset link can’t be used</h1>
+          <h1 className="text-[1.75rem] font-medium tracking-[-.02em] text-[#1b1c1c]">This reset link can’t be used</h1>
           <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">This password reset link has expired or is no longer valid. Request a new recovery code to continue.</p>
-          <div className="mt-7 space-y-3"><Link href="/auth/forgot-password" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-5 text-sm font-semibold text-white"><KeyRound aria-hidden size={16}/>Request a new code</Link><button type="button" onClick={() => router.push('/auth/login')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d7d5df] px-5 text-sm font-medium text-[#2e2877]"><ArrowLeft aria-hidden size={16}/>Back to sign in</button></div>
+          <div className="mt-7 space-y-3"><Link href="/auth/forgot-password" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2e2877] px-5 text-sm font-medium text-white"><KeyRound aria-hidden size={16}/>Request a new code</Link><button type="button" onClick={() => router.push('/auth/login')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d7d5df] px-5 text-sm font-medium text-[#2e2877]"><ArrowLeft aria-hidden size={16}/>Back to sign in</button></div>
         </div> : <>
-          <header className="mb-7 text-center">
-            <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Choose a new password</h1>
+          <header className="mb-7">
+            <h1 className="text-[1.75rem] font-medium tracking-[-.02em] text-[#1b1c1c]">Choose a new password</h1>
             <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">Choose a secure password for your account.</p>
           </header>
           {error && <AuthAlert>{error}</AuthAlert>}
@@ -151,9 +148,7 @@ export default function ResetPasswordPage() {
           </form>
           <button type="button" onClick={() => router.push('/auth/login')} className="mt-6 w-full text-center text-sm font-medium text-[#625e6e] hover:text-[#2e2877] hover:underline">Back to sign in</button>
         </>}
-      </div>
-    </section>
-  </main>
+</AuthShell>
 }
 
 function PasswordField({ id, label, value, onChange, visible, onToggle }: { id: string; label: string; value: string; onChange: (value: string) => void; visible: boolean; onToggle: () => void }) {

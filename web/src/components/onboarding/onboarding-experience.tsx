@@ -59,7 +59,7 @@ export function OnboardingExperience({ firstName, another = false }: { firstName
         <span className="flex items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
           <img src="/kanvise_logo.jpeg" alt="" className="size-7 rounded-md object-cover" />
-          <span className="text-lg font-bold tracking-tight text-dashboard-primary">Kanvise</span>
+          <span className="text-lg font-medium tracking-tight text-dashboard-primary">Kanvise</span>
         </span>
         <span className="flex items-center gap-4">
           {another ? <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-muted hover:text-dashboard-foreground">Cancel</Link> : null}

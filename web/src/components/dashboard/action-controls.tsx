@@ -33,7 +33,7 @@ export function actionControlClassName({
   className = '',
 }: ActionControlStyleOptions = {}) {
   return [
-    'dashboard-press inline-flex items-center justify-center gap-2 rounded-dashboard-control font-semibold outline-none focus-visible:outline-2 focus-visible:outline-dashboard-focus focus-visible:outline-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60',
+    'dashboard-press inline-flex items-center justify-center gap-2 rounded-dashboard-control font-medium outline-none focus-visible:outline-2 focus-visible:outline-dashboard-focus focus-visible:outline-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60',
     variantClasses[variant],
     sizeClasses[size],
     fullWidthMobile ? 'w-full sm:w-auto' : '',

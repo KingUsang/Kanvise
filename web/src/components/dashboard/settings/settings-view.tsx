@@ -49,7 +49,7 @@ export function SettingsView({ isAdmin, showKavi = true, section, onSelect, quer
         <nav aria-label="Settings sections" className={section !== null || searching ? 'max-md:hidden' : ''}>
           {groups.map((group) => (
             <div key={group.id} className="mb-4">
-              <p className="px-3 pb-1 text-xs font-semibold tracking-wider text-dashboard-muted">{group.label}</p>
+              <p className="px-3 pb-1 text-xs font-medium tracking-wider text-dashboard-muted">{group.label}</p>
               <ul>
                 {group.sections.map((item) => {
                   const active = item.id === current && !searching
@@ -59,7 +59,7 @@ export function SettingsView({ isAdmin, showKavi = true, section, onSelect, quer
                         type="button"
                         aria-current={active ? 'page' : undefined}
                         onClick={() => { onQuery(''); onSelect(item.id) }}
-                        className={`flex min-h-11 w-full items-center justify-between border-l-[3px] px-3 text-left text-sm ${active ? 'border-dashboard-location bg-dashboard-surface-hover font-semibold text-dashboard-foreground' : 'border-transparent text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground'}`}
+                        className={`flex min-h-11 w-full items-center justify-between border-l-[3px] px-3 text-left text-sm ${active ? 'border-dashboard-location bg-dashboard-surface-hover font-medium text-dashboard-foreground' : 'border-transparent text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground'}`}
                       >
                         {item.label}<ChevronRight aria-hidden="true" className="size-4 md:hidden" />
                       </button>
@@ -75,8 +75,8 @@ export function SettingsView({ isAdmin, showKavi = true, section, onSelect, quer
             <SearchResults query={query.trim()} results={results} onPick={onPickRow} />
           ) : (
             <>
-              <button type="button" onClick={() => onSelect(null)} className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-dashboard-primary md:hidden"><ArrowLeft aria-hidden="true" className="size-4" />Settings</button>
-              <h2 className="mb-3 text-dashboard-section-title font-semibold md:sr-only">{sectionLabel(current)}</h2>
+              <button type="button" onClick={() => onSelect(null)} className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-dashboard-primary md:hidden"><ArrowLeft aria-hidden="true" className="size-4" />Settings</button>
+              <h2 className="mb-3 text-dashboard-section-title font-medium md:sr-only">{sectionLabel(current)}</h2>
               {children}
             </>
           )}
@@ -89,7 +89,7 @@ export function SettingsView({ isAdmin, showKavi = true, section, onSelect, quer
 function SearchResults({ query, results, onPick }: { query: string; results: SettingsRow[]; onPick: (row: SettingsRow) => void }) {
   return (
     <section aria-label="Search results" className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface">
-      <p role="status" className="border-b border-dashboard-outline px-5 py-4 text-sm font-semibold">
+      <p role="status" className="border-b border-dashboard-outline px-5 py-4 text-sm font-medium">
         {results.length === 0 ? `No settings match "${query}".` : `${results.length} ${results.length === 1 ? 'setting' : 'settings'} matching "${query}"`}
       </p>
       <ul className="divide-y divide-dashboard-outline">
@@ -97,7 +97,7 @@ function SearchResults({ query, results, onPick }: { query: string; results: Set
           <li key={row.id}>
             <button type="button" onClick={() => onPick(row)} className="flex min-h-14 w-full flex-col gap-1 px-5 py-3 text-left hover:bg-dashboard-surface-hover sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <span className="min-w-0">
-                <span className="block text-sm font-semibold">{row.title}</span>
+                <span className="block text-sm font-medium">{row.title}</span>
                 <span className="block text-dashboard-small text-dashboard-muted">{row.line}</span>
               </span>
               <span className="shrink-0 text-dashboard-small text-dashboard-muted">{rowPlace(row)} ›</span>

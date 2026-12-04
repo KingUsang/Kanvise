@@ -39,7 +39,7 @@ function CourseCardLink({ course }: { course: StudentCourseCard }) {
       >
         <CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="lg" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold text-dashboard-foreground">{course.name}</span>
+          <span className="block truncate font-medium text-dashboard-foreground">{course.name}</span>
           {tutors ? <span className="block truncate text-dashboard-secondary text-dashboard-muted">{tutors}</span> : null}
           <span className="mt-1 block text-dashboard-small text-dashboard-foreground">{course.progress ? progressLine(course.progress) : 'No plan yet'}</span>
           {course.next_topic ? <span className="block truncate text-dashboard-small text-dashboard-muted">Next: {course.next_topic}</span> : null}
@@ -80,7 +80,7 @@ export function StudentCoursesView({ state, selectedTutor, onSelectTutor, onRetr
         <>
           {accounts.length > 1 ? (
             <label className="block">
-              <span className="mb-1 block text-dashboard-small font-semibold text-dashboard-foreground">Tutor</span>
+              <span className="mb-1 block text-dashboard-small font-medium text-dashboard-foreground">Tutor</span>
               <select
                 value={chosen ?? ''}
                 onChange={(event) => onSelectTutor(event.target.value || null)}
@@ -93,7 +93,7 @@ export function StudentCoursesView({ state, selectedTutor, onSelectTutor, onRetr
           ) : null}
           {groups.map((group) => (
             <section key={group.account.id} aria-label={groups.length > 1 || accounts.length > 1 ? group.account.name : 'Your courses'} className="space-y-3">
-              {accounts.length > 1 ? <h2 className="text-dashboard-section-title font-semibold text-dashboard-foreground">{group.account.name}</h2> : null}
+              {accounts.length > 1 ? <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">{group.account.name}</h2> : null}
               <ul className="space-y-3">{group.courses.map((course) => <CourseCardLink key={course.id} course={course} />)}</ul>
             </section>
           ))}

@@ -70,10 +70,10 @@ export function ProfileSection({ profile, onSave, onPhoto, highlight }: {
     <SettingsCard id="details" title="Your details" details="This is how you appear to the people you teach and work with. Changes apply everywhere in Kanvise.">
       <SettingRow id="photo" title="Photo" line="Shown to students in their app." highlight={highlight === 'photo'}>
         <div className="flex items-center gap-3">
-          <span className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-dashboard-highlight text-lg font-semibold text-dashboard-primary">
+          <span className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-dashboard-highlight text-lg font-medium text-dashboard-primary">
             {profile.profile_photo_url ? <img src={profile.profile_photo_url} alt="Your photo" className="size-full object-cover" /> : (profile.first_name || '?').charAt(0).toUpperCase()}
           </span>
-          <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-4 text-sm font-semibold disabled:opacity-50">
+          <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-4 text-sm font-medium disabled:opacity-50">
             {uploading ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <Camera aria-hidden="true" className="size-4" />}{profile.profile_photo_url ? 'Change photo' : 'Upload photo'}
           </button>
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Choose a photo" onChange={(event) => void pick(event.target.files?.[0])} />
@@ -97,7 +97,7 @@ export function ProfileSection({ profile, onSave, onPhoto, highlight }: {
         <p className="mt-1 text-right text-xs text-dashboard-muted">{values.bio.length}/{BIO_MAX}</p>
       </div>
       <div id="row-timezone" className={`px-5 py-4 sm:px-6 ${hl('timezone')}`} data-highlight={highlight === 'timezone' ? 'true' : undefined}>
-        <p className="mb-1.5 text-sm font-semibold">Timezone</p>
+        <p className="mb-1.5 text-sm font-medium">Timezone</p>
         <TimezonePicker value={values.timezone} onChange={(timezone) => set({ timezone })} />
         <p className="mt-1.5 text-xs text-dashboard-muted">Lesson times are shown in this timezone.</p>
       </div>

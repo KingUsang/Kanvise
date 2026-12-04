@@ -61,13 +61,13 @@ function PlanTab({ data }: { data: StudentCoursePage }) {
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <p className="font-semibold text-dashboard-foreground">{progressLine(plan)}.</p>
+        <p className="font-medium text-dashboard-foreground">{progressLine(plan)}.</p>
         <SegmentedProgress covered={plan.covered} total={plan.total} modules={plan.modules.length} valueText={progressLine(plan)} />
       </div>
       {plan.modules.map((module) => (
         <Card key={module.id} aria-label={module.title} padding="none">
           <div className="border-b border-dashboard-outline px-4 py-3">
-            <h2 className="font-semibold text-dashboard-foreground">{module.title}</h2>
+            <h2 className="font-medium text-dashboard-foreground">{module.title}</h2>
             {module.description ? <p className="text-dashboard-small text-dashboard-muted">{module.description}</p> : null}
           </div>
           {module.topics.length === 0 ? <p className="px-4 py-3 text-dashboard-muted">No topics yet.</p> : (
@@ -91,10 +91,10 @@ function FileRow({ file, onOpen }: { file: CourseResourceFile; onOpen: (file: Co
     <li className="flex items-center gap-3 px-3 py-2">
       <KindIcon kind={file.kind} fileType={file.file_type} />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-dashboard-foreground">{file.title}</p>
+        <p className="truncate font-medium text-dashboard-foreground">{file.title}</p>
         <p className="text-dashboard-secondary text-dashboard-muted">{KIND_LABELS[file.kind]} · {formatBytes(file.size_bytes)} · {formatUploaded(file.created_at)}</p>
       </div>
-      <button type="button" onClick={() => onOpen(file, false)} aria-label={`Open ${file.title}`} className="inline-flex min-h-11 items-center rounded-dashboard-control px-3 font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Open</button>
+      <button type="button" onClick={() => onOpen(file, false)} aria-label={`Open ${file.title}`} className="inline-flex min-h-11 items-center rounded-dashboard-control px-3 font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Open</button>
       <button type="button" onClick={() => onOpen(file, true)} aria-label={`Download ${file.title}`} className="inline-flex size-11 items-center justify-center rounded-dashboard-control text-dashboard-muted hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"><Download aria-hidden="true" className="size-4" /></button>
     </li>
   )
@@ -114,7 +114,7 @@ export function StudentResources({ data, onOpen }: { data: StudentCoursePage; on
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 focus-visible:outline-2 focus-visible:outline-dashboard-focus">
                 <FolderIcon aria-hidden="true" className="size-5 shrink-0 text-dashboard-entity-resource" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold text-dashboard-foreground">{item.folder.name}</span>
+                  <span className="block truncate font-medium text-dashboard-foreground">{item.folder.name}</span>
                   <span className="block text-dashboard-secondary text-dashboard-muted">Folder · {item.folder.files.length === 1 ? '1 file' : `${item.folder.files.length} files`}</span>
                 </span>
                 <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" />
@@ -151,7 +151,7 @@ function QuizzesTab({ quizzes, tutor }: { quizzes?: StudentCourseQuizzesState; t
   const renderSection = (heading: string, list: StudentQuizListItem[]) =>
     list.length === 0 ? null : (
       <section aria-label={heading} className="space-y-2">
-        <h2 className="text-dashboard-small font-semibold text-dashboard-muted">{heading}</h2>
+        <h2 className="text-dashboard-small font-medium text-dashboard-muted">{heading}</h2>
         <ul className="space-y-3">
           {list.map((q) => (
             <li key={q.id}>
@@ -160,7 +160,7 @@ function QuizzesTab({ quizzes, tutor }: { quizzes?: StudentCourseQuizzesState; t
                 className="flex min-h-11 items-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4 shadow-dashboard-card hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block break-words font-semibold text-dashboard-foreground">{q.title}</span>
+                  <span className="block break-words font-medium text-dashboard-foreground">{q.title}</span>
                   <span className="mt-1 inline-block">
                     {q.attempt?.finished_at ? (
                       <Badge tone="success">
@@ -203,7 +203,7 @@ export function StudentCourseView({ state, tab: tabProp, onTab, onOpenFile, onRe
   const tab = tabProp ?? localTab
   const setTab = (next: StudentCourseTab) => { setLocalTab(next); onTab?.(next) }
   const back = (
-    <Link href="/dashboard/student/courses" className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+    <Link href="/dashboard/student/courses" className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
       <ChevronLeft aria-hidden="true" className="size-4" />Courses
     </Link>
   )

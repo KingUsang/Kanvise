@@ -35,7 +35,7 @@ function StudentRow({ student, onMark, onRemind, homeworkClosed }: {
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 border-t border-dashboard-outline py-3 first:border-t-0">
-      <span className="font-semibold text-dashboard-foreground">{name}</span>
+      <span className="font-medium text-dashboard-foreground">{name}</span>
       <span className="text-dashboard-small text-dashboard-muted">{statusText}</span>
       <div className="flex gap-2">
         {student.status === 'handed_in' || student.status === 'redo_asked' ? (
@@ -91,10 +91,10 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
         <div className="space-y-4">
           <Card aria-labelledby="hw-details">
             <dl className="flex flex-wrap gap-x-6 gap-y-2 text-dashboard-small">
-              <div><dt className="text-dashboard-muted">Due</dt><dd className={overdue ? 'font-semibold text-dashboard-danger' : 'text-dashboard-foreground'}>{dueText}</dd></div>
+              <div><dt className="text-dashboard-muted">Due</dt><dd className={overdue ? 'font-medium text-dashboard-danger' : 'text-dashboard-foreground'}>{dueText}</dd></div>
               <div><dt className="text-dashboard-muted">Marking</dt><dd className="text-dashboard-foreground">{homework.marking_mode === 'mark' ? `Out of ${homework.max_mark}` : 'Feedback only'}</dd></div>
               <div><dt className="text-dashboard-muted">Handed in</dt><dd className="text-dashboard-foreground">{handed} of {homework.students.length}</dd></div>
-              {toMark > 0 ? <div><dt className="text-dashboard-muted">To mark</dt><dd className="font-semibold text-dashboard-primary">{toMark}</dd></div> : null}
+              {toMark > 0 ? <div><dt className="text-dashboard-muted">To mark</dt><dd className="font-medium text-dashboard-primary">{toMark}</dd></div> : null}
             </dl>
             {homework.description ? (
               <div className="mt-4 border-t border-dashboard-outline pt-4">
@@ -106,7 +106,7 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
 
         <div className="space-y-4">
           <Card aria-labelledby="hw-students">
-            <h2 id="hw-students" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Students</h2>
+            <h2 id="hw-students" className="text-dashboard-section-title font-medium text-dashboard-foreground">Students</h2>
             {homework.students.length === 0 ? (
               <p className="mt-3 text-dashboard-muted">No students on this homework.</p>
             ) : (

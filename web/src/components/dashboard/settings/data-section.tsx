@@ -137,7 +137,7 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
         {failure ? <Alert>{failure}</Alert> : null}
         {loadFailed ? <Alert>We couldn&apos;t load what would be deleted. Close this and try again.</Alert> : null}
         <section aria-labelledby="deleted-heading">
-          <h3 id="deleted-heading" className="font-semibold">Deleted straight away</h3>
+          <h3 id="deleted-heading" className="font-medium">Deleted straight away</h3>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-dashboard-muted">
             <li>{first} is removed from your students, and everything your account holds about them is deleted: notes, courses, homework and quiz answers, notifications and push subscriptions.</li>
             <li>{first}&apos;s name, contact details and sign-in are deleted as well once nothing else in Kanvise depends on them.</li>
@@ -145,7 +145,7 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
           {counts.length ? <p className="mt-2 font-medium">{counts.join(' · ')}</p> : preview ? <p className="mt-2 text-dashboard-muted">No notes, courses, homework or quizzes found.</p> : null}
         </section>
         <section aria-labelledby="kept-heading">
-          <h3 id="kept-heading" className="font-semibold">What stays</h3>
+          <h3 id="kept-heading" className="font-medium">What stays</h3>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-dashboard-muted">
             <li>Recordings of lessons stay for the other students. {first}&apos;s name is removed from them, but their voice and video stay in the recording until it expires.</li>
             <li>One-to-one lesson recordings, transcripts, summaries and uploaded files are not deleted by this yet. They stay until they expire or are removed separately.</li>

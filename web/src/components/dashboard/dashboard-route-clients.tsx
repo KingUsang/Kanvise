@@ -31,7 +31,7 @@ function RouteError({
       </p>
       <button
         type="button"
-        className="mt-3 font-semibold underline"
+        className="mt-3 font-medium underline"
         onClick={() => void query.refetch()}
       >
         Try again

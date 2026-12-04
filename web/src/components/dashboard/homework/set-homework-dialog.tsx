@@ -226,7 +226,7 @@ export function SetHomeworkDialog({
 
         {!courseId ? (
           <div className="space-y-1">
-            <label htmlFor="hw-course" className="block text-dashboard-small font-semibold text-dashboard-foreground">Course</label>
+            <label htmlFor="hw-course" className="block text-dashboard-small font-medium text-dashboard-foreground">Course</label>
             <select
               id="hw-course"
               className={fieldControlClassName}
@@ -241,7 +241,7 @@ export function SetHomeworkDialog({
         ) : null}
 
         <div className="space-y-1">
-          <label htmlFor="hw-title" className="block text-dashboard-small font-semibold text-dashboard-foreground">Title</label>
+          <label htmlFor="hw-title" className="block text-dashboard-small font-medium text-dashboard-foreground">Title</label>
           <input
             id="hw-title"
             type="text"
@@ -259,7 +259,7 @@ export function SetHomeworkDialog({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="hw-deadline" className="block text-dashboard-small font-semibold text-dashboard-foreground">Due</label>
+          <label htmlFor="hw-deadline" className="block text-dashboard-small font-medium text-dashboard-foreground">Due</label>
           <input
             id="hw-deadline"
             type="datetime-local"
@@ -272,7 +272,7 @@ export function SetHomeworkDialog({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="hw-description" className="block text-dashboard-small font-semibold text-dashboard-foreground">Instructions <span className="font-normal text-dashboard-muted">(optional)</span></label>
+          <label htmlFor="hw-description" className="block text-dashboard-small font-medium text-dashboard-foreground">Instructions <span className="font-normal text-dashboard-muted">(optional)</span></label>
           <textarea
             id="hw-description"
             className={`${fieldControlClassName} min-h-24`}
@@ -294,12 +294,12 @@ export function SetHomeworkDialog({
 
         {/* More options collapsed: marking */}
         <details className="space-y-3">
-          <summary className="cursor-pointer text-dashboard-small font-semibold text-dashboard-primary hover:underline">
+          <summary className="cursor-pointer text-dashboard-small font-medium text-dashboard-primary hover:underline">
             More options
           </summary>
           <div className="mt-3 space-y-3 rounded-dashboard-panel border border-dashboard-outline p-3">
             <div className="space-y-1">
-              <span className="block text-dashboard-small font-semibold text-dashboard-foreground">Marking</span>
+              <span className="block text-dashboard-small font-medium text-dashboard-foreground">Marking</span>
               <label className="flex items-center gap-2">
                 <input type="radio" name="marking-mode" value="mark" checked={markingMode === 'mark'} onChange={() => setMarkingMode('mark')} />
                 <span className="text-dashboard-small">Mark out of</span>

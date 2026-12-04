@@ -28,7 +28,7 @@ export function StatusChip({ status, label, className = '' }: { status: LessonSt
   return (
     <span
       data-status={status}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashboard-outline bg-dashboard-surface px-2.5 py-0.5 text-dashboard-secondary font-semibold text-dashboard-foreground ${className}`.trim()}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashboard-outline bg-dashboard-surface px-2.5 py-0.5 text-dashboard-secondary font-medium text-dashboard-foreground ${className}`.trim()}
     >
       {status === 'complete'
         ? <Check aria-hidden="true" className="size-3.5 text-dashboard-muted" strokeWidth={2.5} />

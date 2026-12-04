@@ -65,7 +65,7 @@ export function StudentHomeworkCard({ item }: { item: StudentHomeworkListItem })
       >
         <CourseSwatch color={courseColorOf({ id: item.course_id, colour: item.course_colour })} size="lg" />
         <span className="min-w-0 flex-1">
-          <span className="block break-words font-semibold text-dashboard-foreground">{item.title}</span>
+          <span className="block break-words font-medium text-dashboard-foreground">{item.title}</span>
           <span className="block truncate text-dashboard-secondary text-dashboard-muted">
             {[item.course_name, due.text].filter(Boolean).join(' · ')}
           </span>

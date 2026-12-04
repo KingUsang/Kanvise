@@ -139,7 +139,7 @@ export function StatusMenu({ topicTitle, triggerLabel, hint, trigger, triggerCla
         >
           {everyone ? (
             <label className="mb-3 block space-y-1">
-              <span className="block text-sm font-semibold text-dashboard-foreground">For whom?</span>
+              <span className="block text-sm font-medium text-dashboard-foreground">For whom?</span>
               <select value={target} onChange={(event) => setTarget(event.target.value)} className={fieldControlClassName}>
                 <option value={PLAN_VIEW_EVERYONE}>Everyone</option>
                 {students.map((student) => <option key={student.id} value={student.id}>{fullNameOf(student)}</option>)}
@@ -147,7 +147,7 @@ export function StatusMenu({ topicTitle, triggerLabel, hint, trigger, triggerCla
             </label>
           ) : null}
           <label className="mb-3 block space-y-1">
-            <span className="block text-sm font-semibold text-dashboard-foreground">Why? <span className="font-normal text-dashboard-muted">(optional)</span></span>
+            <span className="block text-sm font-medium text-dashboard-foreground">Why? <span className="font-normal text-dashboard-muted">(optional)</span></span>
             <input value={why} maxLength={WHY_LIMIT} onChange={(event) => setWhy(event.target.value)} className={fieldControlClassName} />
           </label>
           <div role="group" aria-label="Status" className="space-y-1">
@@ -162,7 +162,7 @@ export function StatusMenu({ topicTitle, triggerLabel, hint, trigger, triggerCla
                 onClick={() => void choose(status)}
                 className="flex min-h-11 w-full items-center gap-2 rounded-dashboard-control px-2 text-left text-dashboard-small font-medium text-dashboard-foreground outline-none hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-dashboard-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-pressed:bg-dashboard-surface-subtle"
               >
-                <span className={`inline-flex min-w-24 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-dashboard-secondary font-semibold ${STATUS_CHIP_CLASS[status]}`}>
+                <span className={`inline-flex min-w-24 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-dashboard-secondary font-medium ${STATUS_CHIP_CLASS[status]}`}>
                   <StatusIcon status={status} />
                   {STATUS_LABEL[status]}
                 </span>

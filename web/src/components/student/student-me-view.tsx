@@ -82,10 +82,10 @@ function ProfileCard({ profile, onSave, onPhoto }: {
     <SettingsCard id="profile" title="Your details">
       <SettingRow id="photo" title="Photo" line="Your tutor sees it next to your name.">
         <div className="flex items-center gap-3">
-          <span className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-dashboard-highlight text-lg font-semibold text-dashboard-primary">
+          <span className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-dashboard-highlight text-lg font-medium text-dashboard-primary">
             {profile.profile_photo_url ? <img src={profile.profile_photo_url} alt="Your photo" className="size-full object-cover" /> : (profile.first_name || '?').charAt(0).toUpperCase()}
           </span>
-          <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-4 text-sm font-semibold disabled:opacity-50">
+          <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-4 text-sm font-medium disabled:opacity-50">
             {uploading ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <Camera aria-hidden="true" className="size-4" />}{profile.profile_photo_url ? 'Change photo' : 'Upload photo'}
           </button>
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Choose a photo" onChange={(event) => void pick(event.target.files?.[0])} />
@@ -102,7 +102,7 @@ function ProfileCard({ profile, onSave, onPhoto }: {
         </Field>
       </div>
       <div className="space-y-1 px-5 py-4 sm:px-6">
-        <p className="text-sm font-semibold text-dashboard-foreground">Timezone</p>
+        <p className="text-sm font-medium text-dashboard-foreground">Timezone</p>
         <TimezonePicker value={values.timezone} onChange={(zone) => set({ timezone: zone })} />
         <p className="text-dashboard-small text-dashboard-muted">{LESSON_TIMES_LINE}</p>
       </div>
@@ -191,7 +191,7 @@ export function StudentMeView(props: StudentMeViewProps) {
         <SettingsCard id="install" title="Install Kanvise on your phone">
           <SettingRow id="install" title="Add Kanvise to your home screen" line={install.ios ? 'Open Share, then choose "Add to Home Screen".' : 'Open Kanvise like an app, with one tap.'}>
             {install.ios
-              ? <span className="inline-flex items-center gap-2 rounded-dashboard-control bg-dashboard-highlight px-4 py-2.5 text-sm font-semibold text-dashboard-primary"><Share2 aria-hidden="true" className="size-4" />Share</span>
+              ? <span className="inline-flex items-center gap-2 rounded-dashboard-control bg-dashboard-highlight px-4 py-2.5 text-sm font-medium text-dashboard-primary"><Share2 aria-hidden="true" className="size-4" />Share</span>
               : <Button onClick={install.onInstall}><Download aria-hidden="true" className="size-4" />Install</Button>}
           </SettingRow>
         </SettingsCard>
@@ -202,7 +202,7 @@ export function StudentMeView(props: StudentMeViewProps) {
           <FeedbackDialog compact />
         </SettingRow>
         <SettingRow id="privacy" title="Privacy policy" line="How Kanvise looks after your details.">
-          <Link href="/privacy" className="inline-flex min-h-11 items-center text-sm font-semibold text-dashboard-primary underline">Read it</Link>
+          <Link href="/privacy" className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-primary underline">Read it</Link>
         </SettingRow>
       </SettingsCard>
 

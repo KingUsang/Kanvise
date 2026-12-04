@@ -43,7 +43,7 @@ export function TutorPageView({ state, onAction, onRetry }: {
   const clock = localTimeIn(row.timezone)
   return (
     <div className="space-y-6">
-      <p><Link href="/dashboard/tutors" className="text-dashboard-small font-semibold text-dashboard-primary hover:underline">Tutors</Link></p>
+      <p><Link href="/dashboard/tutors" className="text-dashboard-small font-medium text-dashboard-primary hover:underline">Tutors</Link></p>
       <PageHeader
         title={name}
         leading={<Avatar name={name} size="lg" />}
@@ -54,7 +54,7 @@ export function TutorPageView({ state, onAction, onRetry }: {
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-labelledby="tutor-courses" className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-5">
-          <h2 id="tutor-courses" className="text-dashboard-section-title font-bold text-dashboard-foreground">Courses</h2>
+          <h2 id="tutor-courses" className="text-dashboard-section-title font-medium text-dashboard-foreground">Courses</h2>
           {row.courses.length === 0 ? (
             <p className="mt-3 text-dashboard-small text-dashboard-muted">No courses yet.</p>
           ) : (
@@ -62,14 +62,14 @@ export function TutorPageView({ state, onAction, onRetry }: {
               {row.courses.map((course) => (
                 <li key={course.id} className="flex items-center gap-3 py-3">
                   <CourseSwatch color={courseColorOf(course)} />
-                  <Link href={`/dashboard/courses/${course.id}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">{course.name}</Link>
+                  <Link href={`/dashboard/courses/${course.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{course.name}</Link>
                 </li>
               ))}
             </ul>
           )}
         </section>
         <section aria-labelledby="tutor-contact" className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-5">
-          <h2 id="tutor-contact" className="text-dashboard-section-title font-bold text-dashboard-foreground">Contact</h2>
+          <h2 id="tutor-contact" className="text-dashboard-section-title font-medium text-dashboard-foreground">Contact</h2>
           <p className="mt-3 flex items-center gap-2 text-dashboard-small">
             <Mail aria-hidden="true" className="size-4 text-dashboard-muted" />
             <a href={`mailto:${row.email}`} className="min-w-0 truncate text-dashboard-primary hover:underline">{row.email}</a>

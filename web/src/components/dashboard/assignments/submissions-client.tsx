@@ -141,7 +141,7 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
       {!embedded && <DashboardPageHeader
         className="mb-8 border-b border-dashboard-outline pb-6"
         title="Submission review"
-        breadcrumb={<Link href="/dashboard/assignments" className="inline-flex items-center gap-2 font-semibold text-dashboard-primary hover:underline"><ArrowLeft size={16} /> Back to assignments</Link>}
+        breadcrumb={<Link href="/dashboard/assignments" className="inline-flex items-center gap-2 font-medium text-dashboard-primary hover:underline"><ArrowLeft size={16} /> Back to assignments</Link>}
         description={<span className="flex items-center gap-2">
             <FileText className="w-5 h-5" />
             {summary.total_reviewed} of {summary.total_submitted} submissions reviewed
@@ -150,7 +150,7 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
 
       {submissionsQuery.isError && <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
         <span>{errorMessage(submissionsQuery.error, "Refresh failed; showing the last successful submission list.")}</span>
-        <button type="button" onClick={() => void submissionsQuery.refetch()} className="ml-3 font-semibold underline">Retry</button>
+        <button type="button" onClick={() => void submissionsQuery.refetch()} className="ml-3 font-medium underline">Retry</button>
       </div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -158,8 +158,8 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
         <div className="lg:col-span-4 flex flex-col gap-4">
           <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm flex-1 h-[calc(100vh-250px)] overflow-hidden flex flex-col">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-semibold text-[#180d62]">Submissions</h3>
-              <span className="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs font-semibold">{submissions.length} Total</span>
+              <h3 className="text-xl font-medium text-[#180d62]">Submissions</h3>
+              <span className="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs font-medium">{submissions.length} Total</span>
             </div>
             
             <div className="relative mb-4">
@@ -177,7 +177,7 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
               {filteredSubmissions.length === 0 ? (
                 <div className="py-10 text-center text-gray-500">
                   <FileText className="mx-auto mb-3 h-8 w-8 text-gray-300" />
-                  <p className="font-semibold text-gray-700">{search ? "No matching learners" : "No submissions yet"}</p>
+                  <p className="font-medium text-gray-700">{search ? "No matching learners" : "No submissions yet"}</p>
                   <p className="mt-1 text-xs">{search ? "Try another name." : "Learner work will appear here after it is submitted."}</p>
                 </div>
               ) : (
@@ -194,12 +194,12 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
                         ${isSelected ? 'bg-blue-50/50 border-[#180d62]' : 'hover:bg-gray-50 border-transparent hover:border-gray-200'}`}
                     >
                       <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-medium text-sm
                           ${isSelected ? 'bg-blue-100 text-[#180d62]' : 'bg-gray-100 text-gray-700'}`}>
                           {initials}
                         </div>
                         <div>
-                          <div className={`text-sm font-bold ${isSelected ? 'text-[#180d62]' : 'text-gray-900'}`}>
+                          <div className={`text-sm font-medium ${isSelected ? 'text-[#180d62]' : 'text-gray-900'}`}>
                             {sub.student?.first_name} {sub.student?.last_name}
                           </div>
                           <div className={`text-xs flex items-center gap-1 ${isGraded ? 'text-gray-500' : (sub.is_late ? 'text-red-500' : 'text-gray-500')}`}>
@@ -230,14 +230,14 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
               <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm flex flex-col h-[500px]">
                 <div className="flex justify-between items-start mb-4 border-b border-gray-200 pb-4">
                   <div>
-                    <h3 className="text-2xl font-semibold text-[#180d62]">
+                    <h3 className="text-2xl font-medium text-[#180d62]">
                       {selectedSubmission.student?.first_name} {selectedSubmission.student?.last_name}
                     </h3>
                     <p className="text-sm text-gray-500">Submitted: {new Date(selectedSubmission.submitted_at).toLocaleString()}</p>
                   </div>
                   <button 
                     onClick={() => handleDownload(selectedSubmission.download_url, selectedSubmission.file_name || "submission")}
-                    className="flex items-center gap-2 text-[#180d62] hover:text-[#2e2877] font-semibold text-sm py-1 px-3 border border-[#180d62] rounded transition-colors"
+                    className="flex items-center gap-2 text-[#180d62] hover:text-[#2e2877] font-medium text-sm py-1 px-3 border border-[#180d62] rounded transition-colors"
                   >
                     <Download className="w-4 h-4" />
                     Download Submission
@@ -252,7 +252,7 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
                   <p className="text-gray-400 text-sm mt-1">{selectedSubmission.file_name || "Learner submission"}</p>
                   <button 
                     onClick={() => handleDownload(selectedSubmission.download_url, selectedSubmission.file_name || "submission")}
-                    className="mt-6 px-4 py-2 bg-white text-[#180d62] border border-[#180d62] rounded font-semibold text-sm shadow-sm hover:bg-gray-50 transition-colors opacity-0 group-hover:opacity-100"
+                    className="mt-6 px-4 py-2 bg-white text-[#180d62] border border-[#180d62] rounded font-medium text-sm shadow-sm hover:bg-gray-50 transition-colors opacity-0 group-hover:opacity-100"
                   >
                     Click to Download
                   </button>
@@ -261,7 +261,7 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
 
               {/* Bottom Area: Grading Panel */}
               <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
-                <h4 className="text-xl font-semibold text-[#180d62] mb-6 flex items-center gap-2">
+                <h4 className="text-xl font-medium text-[#180d62] mb-6 flex items-center gap-2">
                   <Edit className="w-5 h-5" />
                   Grade and feedback
                 </h4>
@@ -269,10 +269,10 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
                   {/* Score Input */}
                   <div className="md:col-span-4 flex flex-col">
-                    <label className="block text-sm font-semibold text-[#180d62] mb-2">Score</label>
+                    <label className="block text-sm font-medium text-[#180d62] mb-2">Score</label>
                     <div className="flex items-center gap-2">
                       <input 
-                        className="w-24 text-2xl font-bold text-center border border-gray-200 rounded-md py-3 focus:border-[#2e2877] focus:ring-1 focus:ring-[#2e2877] focus:outline-none" 
+                        className="w-24 text-2xl font-medium text-center border border-gray-200 rounded-md py-3 focus:border-[#2e2877] focus:ring-1 focus:ring-[#2e2877] focus:outline-none" 
                         max="100" 
                         min="0" 
                         placeholder="-" 
@@ -286,7 +286,7 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
 
                   {/* Written Feedback */}
                   <div className="md:col-span-8 flex flex-col">
-                    <label className="block text-sm font-semibold text-[#180d62] mb-2">Feedback for the learner</label>
+                    <label className="block text-sm font-medium text-[#180d62] mb-2">Feedback for the learner</label>
                     <textarea 
                       className="w-full flex-1 min-h-[120px] p-4 border border-gray-200 rounded-md resize-none text-sm focus:border-[#2e2877] focus:ring-1 focus:ring-[#2e2877] focus:outline-none" 
                       placeholder="Explain what the learner did well and what they should improve."
@@ -297,7 +297,7 @@ export function SubmissionsClient({ assignmentId, embedded = false }: { assignme
                       <button 
                         onClick={handleSubmitGrade}
                         disabled={reviewMutation.isPending}
-                        className="px-6 py-2 bg-[#994704] text-white font-semibold text-sm rounded-md hover:bg-[#994704]/90 transition-colors shadow-sm disabled:opacity-50"
+                        className="px-6 py-2 bg-[#994704] text-white font-medium text-sm rounded-md hover:bg-[#994704]/90 transition-colors shadow-sm disabled:opacity-50"
                       >
                         {reviewMutation.isPending ? "Saving..." : "Save grade"}
                       </button>

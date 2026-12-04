@@ -44,10 +44,10 @@ export function StudentLessonCard({ lesson, past, zone }: { lesson: StudentLesso
       <Link href={`/dashboard/student/lessons/${lesson.id}`} className={`flex min-h-11 items-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4 shadow-dashboard-card hover:bg-dashboard-surface-hover ${focusRing}`}>
         <CourseSwatch color={courseColorOf({ id: lesson.course?.id ?? lesson.id, colour: lesson.course?.colour ?? null })} size="lg" />
         <span className="min-w-0 flex-1">
-          <span className={`block break-words font-semibold text-dashboard-foreground ${struck ? 'line-through' : ''}`}>{lesson.topic?.title ?? lesson.title}</span>
+          <span className={`block break-words font-medium text-dashboard-foreground ${struck ? 'line-through' : ''}`}>{lesson.topic?.title ?? lesson.title}</span>
           <span className="block text-dashboard-small text-dashboard-foreground">{past ? pastDay(lesson, zone) : studentTimeRange(lesson, zone)}</span>
           <span className="block truncate text-dashboard-secondary text-dashboard-muted">{[lesson.course?.name, tutor].filter(Boolean).join(' · ')}</span>
-          {word ? <span className={`mt-1 inline-block rounded-full border border-dashboard-outline px-2.5 py-0.5 text-dashboard-secondary font-semibold ${past && lesson.status !== 'complete' ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{word}</span> : null}
+          {word ? <span className={`mt-1 inline-block rounded-full border border-dashboard-outline px-2.5 py-0.5 text-dashboard-secondary font-medium ${past && lesson.status !== 'complete' ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{word}</span> : null}
         </span>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-dashboard-muted" />
       </Link>
@@ -66,7 +66,7 @@ function Rows({ rows, tab, now, zone }: { rows: StudentLesson[]; tab: StudentLes
     <div className="space-y-5">
       {groupByDay(rows, now, zone).map((group) => (
         <section key={group.key} aria-label={group.heading} className="space-y-2">
-          <h2 className="text-dashboard-small font-semibold text-dashboard-muted">{group.heading}</h2>
+          <h2 className="text-dashboard-small font-medium text-dashboard-muted">{group.heading}</h2>
           <ul className="space-y-3">{group.rows.map((row) => <StudentLessonCard key={row.id} lesson={row} past={false} zone={zone} />)}</ul>
         </section>
       ))}

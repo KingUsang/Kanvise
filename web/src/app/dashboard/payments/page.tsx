@@ -74,7 +74,7 @@ export default function PaymentsPage() {
   const getStatusBadge = (status: string) => {
     switch (status?.toLowerCase()) {
       case "successful":
-        return <span className="inline-block px-2 py-1 bg-[#166534]/10 text-[#166534] text-[10px] font-bold uppercase rounded border border-[#166534]/20">Paid</span>;
+        return <span className="inline-block px-2 py-1 bg-[#166534]/10 text-[#166534] text-[10px] font-medium uppercase rounded border border-[#166534]/20">Paid</span>;
       default:
         return null;
     }
@@ -93,7 +93,7 @@ export default function PaymentsPage() {
     return (
       <div className="flex-1 flex flex-col items-center justify-center min-h-[500px] text-[#ba1a1a] p-6">
         <AlertCircle size={48} className="mb-4" />
-        <h2 className="text-xl font-bold mb-2">We could not load your payments</h2>
+        <h2 className="text-xl font-medium mb-2">We could not load your payments</h2>
         <p className="text-center max-w-md bg-[#ba1a1a]/10 p-4 rounded-md text-sm">{error}</p>
       </div>
     );
@@ -116,9 +116,9 @@ export default function PaymentsPage() {
         <section className="relative col-span-1 flex flex-col overflow-hidden rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface shadow-dashboard-card xl:col-span-2">
           <div className="flex items-center justify-between border-b border-dashboard-outline bg-dashboard-surface-subtle p-6 pb-4">
             <div>
-              <h3 className="text-[20px] font-semibold text-[#1b1c1c]">Bank account for payouts</h3>
-              <p className="text-[12px] font-semibold tracking-wider text-[#474551] mt-1">
-                Status: <span className="font-bold text-dashboard-primary">{subaccount ? "Configured" : "Pending Setup"}</span>
+              <h3 className="text-[20px] font-medium text-[#1b1c1c]">Bank account for payouts</h3>
+              <p className="text-[12px] font-medium tracking-wider text-[#474551] mt-1">
+                Status: <span className="font-medium text-dashboard-primary">{subaccount ? "Configured" : "Pending Setup"}</span>
               </p>
             </div>
             <Landmark className="text-[#787582]" size={30} />
@@ -127,11 +127,11 @@ export default function PaymentsPage() {
             {subaccount ? (
               <>
                 <Wallet className="mb-4 text-dashboard-primary opacity-80" size={48} />
-                <h4 className="text-[18px] font-bold text-[#1b1c1c] mb-2">Bank account added</h4>
+                <h4 className="text-[18px] font-medium text-[#1b1c1c] mb-2">Bank account added</h4>
                 <p className="text-[14px] text-[#474551] max-w-md mb-6">{subaccount.business_name} - {subaccount.account_number}</p>
                 <button 
                   onClick={() => setIsEditModalOpen(true)}
-                  className="flex items-center gap-2 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface px-6 py-3 text-[12px] font-semibold tracking-wider text-dashboard-foreground shadow-sm transition-colors hover:bg-dashboard-surface-subtle"
+                  className="flex items-center gap-2 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface px-6 py-3 text-[12px] font-medium tracking-wider text-dashboard-foreground shadow-sm transition-colors hover:bg-dashboard-surface-subtle"
                 >
                   Change bank details
                 </button>
@@ -139,11 +139,11 @@ export default function PaymentsPage() {
             ) : (
               <>
                 <Wallet className="mb-4 text-dashboard-primary opacity-80" size={48} />
-                <h4 className="text-[18px] font-bold text-[#1b1c1c] mb-2">Add the account where you receive payments</h4>
+                <h4 className="text-[18px] font-medium text-[#1b1c1c] mb-2">Add the account where you receive payments</h4>
                 <p className="text-[14px] text-[#474551] max-w-md mb-6">Student payments cannot be sent to your school until you add a Nigerian bank account.</p>
                 <button 
                   onClick={() => setIsEditModalOpen(true)}
-                  className="flex items-center gap-2 rounded-dashboard-control bg-dashboard-primary px-6 py-3 text-[12px] font-semibold tracking-wider text-white shadow-sm transition-colors hover:bg-dashboard-primary/90"
+                  className="flex items-center gap-2 rounded-dashboard-control bg-dashboard-primary px-6 py-3 text-[12px] font-medium tracking-wider text-white shadow-sm transition-colors hover:bg-dashboard-primary/90"
                 >
                   <Plus size={18} />
                   Add bank details
@@ -156,24 +156,24 @@ export default function PaymentsPage() {
         {/* Subscription Status Card */}
         <section className="col-span-1 flex flex-col rounded-dashboard-panel bg-dashboard-primary text-white shadow-dashboard-card">
           <div className="p-6 pb-4 border-b border-[#180d62] flex justify-between items-center">
-            <h3 className="text-[20px] font-semibold">Kanvise Subscription</h3>
+            <h3 className="text-[20px] font-medium">Kanvise Subscription</h3>
             <BadgeCheck className="text-[#c4c0ff]" size={24} />
           </div>
           <div className="p-6 flex flex-col gap-6 flex-1">
             <div>
-              <span className="text-[12px] font-semibold tracking-wider text-[#c4c0ff] block mb-1">Amount paid</span>
-              <span className="text-[48px] leading-[56px] tracking-[-0.02em] font-bold">
+              <span className="text-[12px] font-medium tracking-wider text-[#c4c0ff] block mb-1">Amount paid</span>
+              <span className="text-[48px] leading-[56px] tracking-[-0.02em] font-medium">
                 {subscription ? `₦${Number(subscription.amount).toLocaleString()}` : "Not started"}
               </span>
             </div>
             <div className="space-y-4">
               <div className="flex justify-between items-center border-b border-[#180d62] pb-2">
                 <span className="text-[14px] text-[#c4c0ff]">Status</span>
-                <span className="text-[#4ade80] bg-[#4ade80]/10 px-2 py-1 rounded text-[12px] font-semibold capitalize">{subscription?.status || "Inactive"}</span>
+                <span className="text-[#4ade80] bg-[#4ade80]/10 px-2 py-1 rounded text-[12px] font-medium capitalize">{subscription?.status || "Inactive"}</span>
               </div>
               <div className="flex justify-between items-center border-b border-[#180d62] pb-2">
                 <span className="text-[14px] text-[#c4c0ff]">Plan ends</span>
-                <span className="text-[14px] font-semibold">{subscription?.expires_at ? new Date(subscription.expires_at).toLocaleDateString() : "Not available"}</span>
+                <span className="text-[14px] font-medium">{subscription?.expires_at ? new Date(subscription.expires_at).toLocaleDateString() : "Not available"}</span>
               </div>
             </div>
           </div>
@@ -184,24 +184,24 @@ export default function PaymentsPage() {
       <section className="mt-8 flex flex-col overflow-hidden rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface shadow-dashboard-card">
         <div className="flex items-center justify-between border-b border-dashboard-outline bg-dashboard-surface-subtle p-6">
           <div>
-            <h3 className="text-[20px] font-semibold text-[#1b1c1c]">Payments received</h3>
-            <p className="text-[12px] font-semibold tracking-wider text-[#474551] mt-1">Successful student payments to your school</p>
+            <h3 className="text-[20px] font-medium text-[#1b1c1c]">Payments received</h3>
+            <p className="text-[12px] font-medium tracking-wider text-[#474551] mt-1">Successful student payments to your school</p>
           </div>
         </div>
         <div className="divide-y divide-dashboard-outline/50 sm:hidden">
-          {payments.length === 0 ? <p className="p-6 text-center text-sm text-[#474551]">No successful student payments yet.</p> : payments.map((payment) => <article key={payment.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate font-semibold text-[#1b1c1c]">{payment.user_profiles?.first_name} {payment.user_profiles?.last_name}</h2><p className="mt-1 truncate text-xs text-[#716c76]">{resolveItemName(payment)} · {new Date(payment.paid_at || payment.created_at).toLocaleDateString()}</p></div>{getStatusBadge(payment.status)}</div><div className="mt-3 flex items-end justify-between text-sm"><span className="text-[#716c76]">Student paid ₦{payment.amount?.toLocaleString()}</span><span className="font-semibold text-[#166534]">You receive ₦{payment.centre_amount?.toLocaleString()}</span></div></article>)}
+          {payments.length === 0 ? <p className="p-6 text-center text-sm text-[#474551]">No successful student payments yet.</p> : payments.map((payment) => <article key={payment.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate font-medium text-[#1b1c1c]">{payment.user_profiles?.first_name} {payment.user_profiles?.last_name}</h2><p className="mt-1 truncate text-xs text-[#716c76]">{resolveItemName(payment)} · {new Date(payment.paid_at || payment.created_at).toLocaleDateString()}</p></div>{getStatusBadge(payment.status)}</div><div className="mt-3 flex items-end justify-between text-sm"><span className="text-[#716c76]">Student paid ₦{payment.amount?.toLocaleString()}</span><span className="font-medium text-[#166534]">You receive ₦{payment.centre_amount?.toLocaleString()}</span></div></article>)}
         </div>
         <div className="hidden overflow-x-auto sm:block">
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle">
               <tr>
-                <th className="py-3 px-6 text-[12px] font-semibold tracking-wider text-[#474551] uppercase">Date</th>
-                <th className="py-3 px-6 text-[12px] font-semibold tracking-wider text-[#474551] uppercase">Student</th>
-                <th className="py-3 px-6 text-[12px] font-semibold tracking-wider text-[#474551] uppercase">Item</th>
-                <th className="py-3 px-6 text-[12px] font-semibold tracking-wider text-[#474551] uppercase text-right">Student paid</th>
-                {/* <th className="py-3 px-6 text-[12px] font-semibold tracking-wider text-[#474551] uppercase text-right">Kanvise Fee</th> */}
-                <th className="py-3 px-6 text-[12px] font-semibold tracking-wider text-[#474551] uppercase text-right">Your school receives</th>
-                <th className="py-3 px-6 text-[12px] font-semibold tracking-wider text-[#474551] uppercase text-center">Status</th>
+                <th className="py-3 px-6 text-[12px] font-medium tracking-wider text-[#474551] uppercase">Date</th>
+                <th className="py-3 px-6 text-[12px] font-medium tracking-wider text-[#474551] uppercase">Student</th>
+                <th className="py-3 px-6 text-[12px] font-medium tracking-wider text-[#474551] uppercase">Item</th>
+                <th className="py-3 px-6 text-[12px] font-medium tracking-wider text-[#474551] uppercase text-right">Student paid</th>
+                {/* <th className="py-3 px-6 text-[12px] font-medium tracking-wider text-[#474551] uppercase text-right">Kanvise Fee</th> */}
+                <th className="py-3 px-6 text-[12px] font-medium tracking-wider text-[#474551] uppercase text-right">Your school receives</th>
+                <th className="py-3 px-6 text-[12px] font-medium tracking-wider text-[#474551] uppercase text-center">Status</th>
               </tr>
             </thead>
             <tbody className="text-[14px]">
@@ -212,13 +212,13 @@ export default function PaymentsPage() {
               ) : payments.map((payment) => (
                 <tr key={payment.id} className="border-b border-dashboard-outline/50 transition-colors hover:bg-dashboard-primary/5">
                   <td className="py-4 px-6 text-[#474551]">{new Date(payment.paid_at || payment.created_at).toLocaleDateString()}</td>
-                  <td className="py-4 px-6 font-semibold text-[#1b1c1c]">
+                  <td className="py-4 px-6 font-medium text-[#1b1c1c]">
                     {payment.user_profiles?.first_name} {payment.user_profiles?.last_name}
                   </td>
                   <td className="py-4 px-6 text-[#474551]">{resolveItemName(payment)}</td>
                   <td className="py-4 px-6 text-right font-medium">₦{payment.amount?.toLocaleString()}</td>
                   {/* <td className="py-4 px-6 text-right text-[#ba1a1a]">₦{payment.kanvise_fee?.toLocaleString()}</td> */}
-                  <td className="py-4 px-6 text-right font-semibold text-[#166534]">₦{payment.centre_amount?.toLocaleString()}</td>
+                  <td className="py-4 px-6 text-right font-medium text-[#166534]">₦{payment.centre_amount?.toLocaleString()}</td>
                   <td className="py-4 px-6 text-center">
                     {getStatusBadge(payment.status)}
                   </td>

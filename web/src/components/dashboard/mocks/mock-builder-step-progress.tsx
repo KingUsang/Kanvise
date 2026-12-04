@@ -29,7 +29,7 @@ export function MockBuilderStepProgress({
     >
       <div className="sm:hidden">
         <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-sm font-semibold text-[#1b1c1c]">{currentStep?.label}</p>
+          <p className="min-w-0 truncate text-sm font-medium text-[#1b1c1c]">{currentStep?.label}</p>
           <p className="shrink-0 text-xs font-medium text-[#716c76]">
             Step {currentIndex + 1} of {steps.length}
           </p>
@@ -59,7 +59,7 @@ export function MockBuilderStepProgress({
               aria-current={isCurrent ? "step" : undefined}
               aria-label={`${index + 1}. ${step.label}`}
               title={!canOpen ? "Continue through the earlier steps first" : undefined}
-              className={`flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${isCurrent ? "bg-[#2e2877] text-white" : "text-[#5f5964] hover:bg-[#f5f3f8]"}`}
+              className={`flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-45 ${isCurrent ? "bg-[#2e2877] text-white" : "text-[#5f5964] hover:bg-[#f5f3f8]"}`}
             >
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[11px]">{index + 1}</span>
               <span className="truncate">{step.label}</span>

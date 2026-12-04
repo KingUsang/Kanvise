@@ -93,7 +93,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
   const back = (
     <Link
       href="/dashboard/student/homework"
-      className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+      className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
     >
       <ChevronLeft aria-hidden="true" className="size-4" />Homework
     </Link>
@@ -215,7 +215,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
       ) : null}
 
       <Card aria-label="Instructions" className="space-y-3">
-        <h2 className="text-dashboard-section-title font-semibold text-dashboard-foreground">Instructions</h2>
+        <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Instructions</h2>
         <p className="whitespace-pre-wrap text-dashboard-small text-dashboard-foreground">
           {hw.description?.trim() || 'No extra instructions added.'}
         </p>
@@ -235,7 +235,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
       {isMarked && sub ? (
         <Card aria-label="Mark and feedback" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-dashboard-section-title font-semibold text-dashboard-foreground">Mark &amp; feedback</h2>
+            <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Mark &amp; feedback</h2>
             {hw.marking_mode === 'mark' && sub.score != null ? (
               <Badge tone="success">{sub.score} / {hw.max_mark}</Badge>
             ) : (
@@ -252,7 +252,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
 
       {hw.submission_status === 'redo_asked' && sub?.feedback ? (
         <Card aria-label="Tutor feedback" className="space-y-2 border-dashboard-warning/40">
-          <h2 className="text-dashboard-section-title font-semibold text-dashboard-foreground">Feedback for your redo</h2>
+          <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Feedback for your redo</h2>
           <p className="whitespace-pre-wrap text-dashboard-small text-dashboard-foreground">{sub.feedback}</p>
         </Card>
       ) : null}
@@ -261,7 +261,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
         <Card aria-label="Your submission" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-dashboard-section-title font-semibold text-dashboard-foreground">Your work</h2>
+              <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Your work</h2>
               <p className="text-dashboard-small text-dashboard-muted">
                 Handed in · {formatMoment(sub.submitted_at)}{sub.is_late ? ' · Late' : ''}
               </p>
@@ -290,13 +290,13 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
 
       {canEdit ? (
         <Card aria-label="Your answer" className="space-y-4">
-          <h2 className="text-dashboard-section-title font-semibold text-dashboard-foreground">Your answer</h2>
+          <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Your answer</h2>
           {formError ? <Alert role="alert">{formError}</Alert> : null}
           {uploadError ? <Alert role="alert">{uploadError}</Alert> : null}
 
           {hw.hand_in_mode !== 'files' ? (
             <div>
-              <label htmlFor="hw-answer-text" className="mb-1.5 block text-dashboard-small font-semibold text-dashboard-foreground">
+              <label htmlFor="hw-answer-text" className="mb-1.5 block text-dashboard-small font-medium text-dashboard-foreground">
                 Written answer
               </label>
               <textarea

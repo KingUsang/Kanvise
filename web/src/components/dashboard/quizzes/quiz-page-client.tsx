@@ -24,12 +24,12 @@ function StudentAttemptRow({ student, questions }: { student: QuizDetail['studen
   const name = `${student.first_name} ${student.last_name}`.trim() || 'A student'
   return (
     <tr className="border-t border-dashboard-outline first:border-t-0">
-      <td className="py-3 pr-4 font-semibold text-dashboard-foreground">{name}</td>
+      <td className="py-3 pr-4 font-medium text-dashboard-foreground">{name}</td>
       <td className="py-3 pr-4 text-dashboard-small text-dashboard-muted">
         {student.status === 'done' ? `${student.score ?? 0}/${questions.length}` : student.status === 'in_progress' ? 'In progress' : 'Not started'}
       </td>
       <td className="py-3 text-dashboard-small text-dashboard-muted">
-        {student.is_late ? <span className="text-amber-600 font-semibold">Late</span> : null}
+        {student.is_late ? <span className="text-amber-600 font-medium">Late</span> : null}
       </td>
     </tr>
   )
@@ -98,7 +98,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           <Card aria-labelledby="quiz-summary">
-            <h2 id="quiz-summary" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Summary</h2>
+            <h2 id="quiz-summary" className="text-dashboard-section-title font-medium text-dashboard-foreground">Summary</h2>
             <dl className="mt-3 flex flex-wrap gap-6 text-dashboard-small">
               <div><dt className="text-dashboard-muted">Done</dt><dd className="text-dashboard-foreground">{doneStudents} of {totalStudents}</dd></div>
               {quiz.summary.avg_score !== null ? <div><dt className="text-dashboard-muted">Average score</dt><dd className="text-dashboard-foreground">{quiz.summary.avg_score}/{quiz.questions.length}</dd></div> : null}
@@ -106,14 +106,14 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
           </Card>
 
           <Card aria-labelledby="quiz-students">
-            <h2 id="quiz-students" className="text-dashboard-section-title font-semibold text-dashboard-foreground">By student</h2>
+            <h2 id="quiz-students" className="text-dashboard-section-title font-medium text-dashboard-foreground">By student</h2>
             {totalStudents === 0 ? <p className="mt-3 text-dashboard-muted">No students on this quiz.</p> : (
               <table className="mt-3 w-full text-left">
                 <thead>
                   <tr className="border-b border-dashboard-outline">
-                    <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted">Student</th>
-                    <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted">Score</th>
-                    <th className="pb-2 text-dashboard-small font-semibold text-dashboard-muted">Status</th>
+                    <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted">Student</th>
+                    <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted">Score</th>
+                    <th className="pb-2 text-dashboard-small font-medium text-dashboard-muted">Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -125,7 +125,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
 
           {quiz.by_topic.length > 0 ? (
             <Card aria-labelledby="quiz-topics">
-              <h2 id="quiz-topics" className="text-dashboard-section-title font-semibold text-dashboard-foreground">By topic</h2>
+              <h2 id="quiz-topics" className="text-dashboard-section-title font-medium text-dashboard-foreground">By topic</h2>
               <ul className="mt-3 space-y-2">
                 {quiz.by_topic.map((topic) => {
                   const pct = topic.total > 0 ? Math.round((topic.correct / topic.total) * 100) : 0
@@ -133,7 +133,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
                   return (
                     <li key={topic.topic_id} className="flex items-center justify-between gap-3">
                       <span className="text-dashboard-foreground">{topic.title}</span>
-                      <span className={`text-dashboard-small ${weak ? 'font-semibold text-amber-600' : 'text-dashboard-muted'}`}>{topic.correct} of {topic.total} correct</span>
+                      <span className={`text-dashboard-small ${weak ? 'font-medium text-amber-600' : 'text-dashboard-muted'}`}>{topic.correct} of {topic.total} correct</span>
                     </li>
                   )
                 })}
@@ -148,7 +148,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   {kaviEnabled ? <KaviMark /> : null}
-                  <h2 id="quiz-weak-topic-suggestion" className="text-dashboard-small font-semibold text-dashboard-foreground">
+                  <h2 id="quiz-weak-topic-suggestion" className="text-dashboard-small font-medium text-dashboard-foreground">
                     {kaviEnabled ? 'Kavi suggests' : 'Suggestion'}
                   </h2>
                 </div>
@@ -179,7 +179,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
           ) : null}
 
           <Card aria-labelledby="quiz-questions-count">
-            <h2 id="quiz-questions-count" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Questions</h2>
+            <h2 id="quiz-questions-count" className="text-dashboard-section-title font-medium text-dashboard-foreground">Questions</h2>
             <p className="mt-1 text-dashboard-foreground">{quiz.questions.length} question{quiz.questions.length !== 1 ? 's' : ''}</p>
             {quiz.due_at ? <p className="mt-1 text-dashboard-small text-dashboard-muted">Due {new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(quiz.due_at))}</p> : null}
           </Card>

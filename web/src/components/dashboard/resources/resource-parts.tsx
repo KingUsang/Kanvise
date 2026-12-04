@@ -72,7 +72,7 @@ export function UnsharedFilesNotice({ files, busy = false, failed = false, onSha
   return (
     <Alert tone="warning" role="alert" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
       <p className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-        <span className="font-semibold">{many ? `${files.length} files were saved, but they weren't shared with ${where}.` : `"${files[0].title}" was saved, but it wasn't shared with ${where}.`}</span>
+        <span className="font-medium">{many ? `${files.length} files were saved, but they weren't shared with ${where}.` : `"${files[0].title}" was saved, but it wasn't shared with ${where}.`}</span>
         {' '}{many ? 'They are' : 'It is'} in your library.{failed ? " That didn't work again." : ''} Try again, or use Attach to a course in the file&apos;s menu.
       </p>
       <span className="flex shrink-0 gap-2">

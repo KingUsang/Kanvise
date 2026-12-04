@@ -31,7 +31,7 @@ function NextLesson({ lessons, tutor, today, timeZone }: { lessons: StudentHomeL
       <div className="flex items-start gap-3">
         <EntityIcon entity="lesson" size="lg" />
         <div className="min-w-0">
-          <p className="font-semibold text-dashboard-foreground">{NO_LESSON_TITLE}</p>
+          <p className="font-medium text-dashboard-foreground">{NO_LESSON_TITLE}</p>
           <p className="mt-0.5 text-dashboard-small text-dashboard-muted">{noLessonLine(tutor)}</p>
         </div>
       </div>
@@ -42,10 +42,10 @@ function NextLesson({ lessons, tutor, today, timeZone }: { lessons: StudentHomeL
     <Link href={`/dashboard/student/lessons/${next.id}`} className="flex min-h-11 items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus">
       <CourseSwatch color={courseColorOf({ id: next.course?.id ?? next.id, colour: next.course?.colour ?? null })} size="lg" />
       <span className="min-w-0 flex-1">
-        <span className="block break-words font-semibold text-dashboard-foreground">{next.topic?.title ?? next.title}</span>
+        <span className="block break-words font-medium text-dashboard-foreground">{next.topic?.title ?? next.title}</span>
         <span className="block text-dashboard-small text-dashboard-foreground">{nextLessonWhen(next, today, timeZone ?? undefined)}</span>
         <span className="block truncate text-dashboard-secondary text-dashboard-muted">{[next.course?.name, tutorFullName(next.tutor)].filter(Boolean).join(' · ')}</span>
-        {word ? <span className="mt-1 inline-block rounded-full border border-dashboard-outline px-2.5 py-0.5 text-dashboard-secondary font-semibold text-dashboard-foreground">{word}</span> : null}
+        {word ? <span className="mt-1 inline-block rounded-full border border-dashboard-outline px-2.5 py-0.5 text-dashboard-secondary font-medium text-dashboard-foreground">{word}</span> : null}
       </span>
     </Link>
   )
@@ -91,7 +91,7 @@ export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, l
         <Card aria-label={REMINDER_CARD_TITLE} className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-dashboard-highlight text-dashboard-primary"><BellRing className="size-5" /></span>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold text-dashboard-foreground">{REMINDER_CARD_TITLE}</p>
+            <p className="font-medium text-dashboard-foreground">{REMINDER_CARD_TITLE}</p>
             {reminder.error ? <p role="alert" className="mt-1 text-dashboard-small text-dashboard-danger">{reminder.error}</p> : null}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -107,12 +107,12 @@ export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, l
 
       {lessons.kind === 'ready' && lessons.more.length > 0 ? (
         <section aria-label="Coming up" className="space-y-3">
-          <h2 className="text-dashboard-section-title font-semibold text-dashboard-foreground">Coming up</h2>
+          <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Coming up</h2>
           <ul className="space-y-3">{lessons.more.map((lesson) => <StudentLessonCard key={lesson.id} lesson={lesson} past={false} zone={timeZone ?? undefined} />)}</ul>
         </section>
       ) : null}
       {lessons.kind === 'ready' && lessons.next ? (
-        <Link href="/dashboard/student/lessons" className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">All lessons</Link>
+        <Link href="/dashboard/student/lessons" className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">All lessons</Link>
       ) : null}
 
       <Panel title="To do" aria-label="To do">
@@ -135,7 +135,7 @@ export function StudentHomeView({ firstName, tutor, today, timeZone, reminder, l
                 >
                   <CourseSwatch color={courseColorOf({ id: item.courseId, colour: item.courseColour })} size="sm" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-dashboard-foreground">{item.title}</span>
+                    <span className="block truncate font-medium text-dashboard-foreground">{item.title}</span>
                     <span className="block truncate text-dashboard-secondary text-dashboard-muted">
                       {[item.courseName, item.meta].filter(Boolean).join(' · ')}
                     </span>

@@ -158,7 +158,7 @@ describe('Day view (CAL-03)', () => {
   it('shows one column with the Today marker, the course and the students', () => {
     setup([lesson('2037-03-04', 9, { title: 'Indices', minutes: 90 })], { view: 'day' })
     expect(screen.getAllByTestId(/^column-/)).toHaveLength(1)
-    expect(screen.getByText('Today', { selector: 'span.font-semibold' })).toBeInTheDocument()
+    expect(screen.getByText('Today', { selector: 'span.font-medium' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Indices/ })).toHaveTextContent('Algebra 1')
   })
 

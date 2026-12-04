@@ -220,8 +220,8 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
       <div className="w-full xl:w-7/12 flex flex-col gap-6">
         {embedded ? (
           <div className="rounded-xl border border-dashboard-outline bg-[#faf9ff] px-5 py-4">
-            <p className="text-xs font-bold uppercase tracking-[.14em] text-dashboard-accent">Class assessment</p>
-            <h2 className="mt-1 text-xl font-bold text-[#180d62]">Create assignment</h2>
+            <p className="text-xs font-medium uppercase tracking-[.14em] text-dashboard-accent">Class assessment</p>
+            <h2 className="mt-1 text-xl font-medium text-[#180d62]">Create assignment</h2>
             <p className="mt-1 text-sm text-dashboard-muted">{classContextName ? `This assignment is only for learners in ${classContextName}.` : "Choose a subject, add the work and set a deadline."}</p>
           </div>
         ) : (
@@ -237,7 +237,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Course Selector */}
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-semibold tracking-wider text-dashboard-foreground" htmlFor="course-select">
+                <label className="text-xs font-medium tracking-wider text-dashboard-foreground" htmlFor="course-select">
                   Subject
                 </label>
                 <div className="relative">
@@ -262,7 +262,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
 
               {/* Deadline */}
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-semibold tracking-wider text-dashboard-foreground" htmlFor="deadline">
+                <label className="text-xs font-medium tracking-wider text-dashboard-foreground" htmlFor="deadline">
                   Submission Deadline
                 </label>
                 <div className="relative flex items-center">
@@ -279,7 +279,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
 
             {/* Title */}
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold tracking-wider text-dashboard-foreground" htmlFor="title">
+              <label className="text-xs font-medium tracking-wider text-dashboard-foreground" htmlFor="title">
                 Assignment Title
               </label>
               <input 
@@ -294,7 +294,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
 
             {/* Description */}
             <div className="flex flex-col gap-2 flex-1 min-h-[160px]">
-              <label className="text-xs font-semibold tracking-wider text-dashboard-foreground" htmlFor="description">
+              <label className="text-xs font-medium tracking-wider text-dashboard-foreground" htmlFor="description">
                 Assignment Question(s)
               </label>
               <textarea 
@@ -308,7 +308,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
 
             {/* Attachment Dropzone */}
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold tracking-wider text-dashboard-foreground">
+              <label className="text-xs font-medium tracking-wider text-dashboard-foreground">
                 Supporting Material (Optional)
               </label>
               <div 
@@ -341,7 +341,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
                     <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-dashboard-surface transition-colors group-hover:bg-dashboard-primary/10">
                       <CloudUpload className="h-6 w-6 text-dashboard-muted transition-colors group-hover:text-dashboard-primary" />
                     </div>
-                    <p className="text-base text-dashboard-foreground">Drag & drop files here, or <span className="font-bold text-dashboard-primary">browse</span></p>
+                    <p className="text-base text-dashboard-foreground">Drag & drop files here, or <span className="font-medium text-dashboard-primary">browse</span></p>
                     <p className="mt-1 text-sm font-light text-dashboard-muted">PDF, Word, PowerPoint, JPG or PNG up to 50 MB</p>
                   </>
                 )}
@@ -360,7 +360,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
                 onClick={() => {
                   setTitle(""); setDescription(""); setDeadline(""); setCourseId(""); setFile(null);
                 }}
-                className="px-4 py-2 text-xs font-semibold tracking-wider text-dashboard-muted transition-colors hover:text-dashboard-foreground"
+                className="px-4 py-2 text-xs font-medium tracking-wider text-dashboard-muted transition-colors hover:text-dashboard-foreground"
                 disabled={isLoading}
               >
                 Clear
@@ -369,7 +369,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
                 type="button" 
                 onClick={() => handleSubmit(false)}
                 disabled={isLoading}
-                className="rounded-dashboard-control border border-dashboard-primary px-4 py-2 text-xs font-semibold tracking-wider text-dashboard-primary transition-colors hover:bg-dashboard-primary/5 disabled:opacity-50"
+                className="rounded-dashboard-control border border-dashboard-primary px-4 py-2 text-xs font-medium tracking-wider text-dashboard-primary transition-colors hover:bg-dashboard-primary/5 disabled:opacity-50"
               >
                 {isLoading ? "Saving..." : "Save as Draft"}
               </button>
@@ -377,7 +377,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
                 type="button" 
                 onClick={() => handleSubmit(true)}
                 disabled={isLoading}
-                className="rounded-dashboard-control bg-dashboard-primary px-6 py-2 text-xs font-semibold tracking-wider text-white shadow-sm transition-colors hover:bg-dashboard-primary/90 disabled:opacity-50"
+                className="rounded-dashboard-control bg-dashboard-primary px-6 py-2 text-xs font-medium tracking-wider text-white shadow-sm transition-colors hover:bg-dashboard-primary/90 disabled:opacity-50"
               >
                 {isLoading ? "Publishing..." : "Publish Assignment"}
               </button>
@@ -389,7 +389,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
       {/* Right Column: Recent Assignments List */}
       <div className="w-full xl:w-5/12 flex flex-col gap-6">
         <div className="flex flex-col gap-1 flex-shrink-0">
-          <h2 className="text-lg font-semibold text-dashboard-foreground">Recent assignments</h2>
+          <h2 className="text-lg font-medium text-dashboard-foreground">Recent assignments</h2>
           <p className="text-sm font-light text-dashboard-muted">
             Track upcoming deadlines and learner submissions.
           </p>
@@ -397,7 +397,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
 
         <div className="flex flex-1 flex-col overflow-hidden rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface shadow-dashboard-card">
           {/* Table Header */}
-          <div className="grid grid-cols-12 gap-4 border-b border-dashboard-outline bg-dashboard-surface-subtle px-5 py-3 text-xs font-semibold uppercase tracking-wider text-dashboard-muted">
+          <div className="grid grid-cols-12 gap-4 border-b border-dashboard-outline bg-dashboard-surface-subtle px-5 py-3 text-xs font-medium uppercase tracking-wider text-dashboard-muted">
             <div className="col-span-6">Assignment Title</div>
             <div className="col-span-3 text-right">Deadline</div>
             <div className="col-span-3 text-right">Status</div>
@@ -412,7 +412,7 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
             ) : assignments.length === 0 ? (
               <div className="p-8 text-center text-sm text-dashboard-muted">
                 <FileText className="mx-auto mb-3 h-8 w-8 text-dashboard-outline" />
-                <p className="font-semibold text-dashboard-foreground">No assignments yet</p>
+                <p className="font-medium text-dashboard-foreground">No assignments yet</p>
                 <p className="mt-1">Create one using the form beside this list.</p>
               </div>
             ) : (
@@ -438,10 +438,10 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
                     className={`group grid cursor-pointer grid-cols-12 items-center gap-4 border-b border-dashboard-outline px-5 py-4 transition-colors hover:bg-dashboard-primary/5 ${isDraft ? 'bg-dashboard-surface-subtle' : ''}`}
                   >
                     <div className="col-span-6 flex flex-col gap-1">
-                      <span className={`truncate text-base font-bold transition-colors ${isDraft ? 'text-dashboard-muted group-hover:text-dashboard-primary' : 'text-dashboard-foreground group-hover:text-dashboard-primary'}`}>
+                      <span className={`truncate text-base font-medium transition-colors ${isDraft ? 'text-dashboard-muted group-hover:text-dashboard-primary' : 'text-dashboard-foreground group-hover:text-dashboard-primary'}`}>
                         {assignment.title}
                       </span>
-                      <span className={`truncate text-xs font-semibold tracking-wider ${isDraft ? 'text-dashboard-outline' : 'text-dashboard-muted'}`}>
+                      <span className={`truncate text-xs font-medium tracking-wider ${isDraft ? 'text-dashboard-outline' : 'text-dashboard-muted'}`}>
                         {assignment.course?.title || assignment.course?.name || "Subject unavailable"}
                       </span>
                     </div>
@@ -452,11 +452,11 @@ export function AssignmentsClient({ embedded = false }: { embedded?: boolean }) 
                     </div>
                     <div className="col-span-3 flex justify-end">
                       {isDraft ? (
-                        <div className="inline-flex items-center gap-1 rounded-dashboard-control border border-dashboard-outline px-2 py-1 text-xs font-semibold tracking-wider text-dashboard-muted">
+                        <div className="inline-flex items-center gap-1 rounded-dashboard-control border border-dashboard-outline px-2 py-1 text-xs font-medium tracking-wider text-dashboard-muted">
                           Draft
                         </div>
                       ) : (
-                        <div className="inline-flex items-center gap-1 rounded-dashboard-control bg-dashboard-primary/10 px-2 py-1 text-xs font-semibold tracking-wider text-dashboard-primary">
+                        <div className="inline-flex items-center gap-1 rounded-dashboard-control bg-dashboard-primary/10 px-2 py-1 text-xs font-medium tracking-wider text-dashboard-primary">
                           <span className="h-1.5 w-1.5 rounded-full bg-dashboard-primary"></span>
                           {assignment.submission_count || 0} submissions
                         </div>

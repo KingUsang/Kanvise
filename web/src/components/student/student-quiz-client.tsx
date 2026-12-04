@@ -114,7 +114,7 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
   const backLink = (courseId?: string) => (
     <Link
       href={courseId ? `/dashboard/student/courses/${courseId}?tab=quizzes` : '/dashboard/student'}
-      className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+      className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
     >
       <ChevronLeft aria-hidden="true" className="size-4" />{courseId ? 'Back to course' : 'Home'}
     </Link>
@@ -163,7 +163,7 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
           <Badge tone="success">Done</Badge>
           <h1 className="text-dashboard-page-title font-medium text-dashboard-foreground">{quiz.title}</h1>
           {quiz.show_answers && score != null ? (
-            <p className="text-lg font-semibold text-dashboard-foreground">
+            <p className="text-lg font-medium text-dashboard-foreground">
               You got {score} out of {total}
             </p>
           ) : (
@@ -184,13 +184,13 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
                     ) : (
                       <XCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dashboard-danger" />
                     )}
-                    <p className="font-semibold text-dashboard-foreground">
+                    <p className="font-medium text-dashboard-foreground">
                       {idx + 1}. {q.body}
                     </p>
                   </div>
                   {!q.is_correct ? (
                     <p className="text-dashboard-small text-dashboard-foreground">
-                      Correct answer: <span className="font-semibold">{q.correct_option_body}</span>
+                      Correct answer: <span className="font-medium">{q.correct_option_body}</span>
                     </p>
                   ) : null}
                   {q.explanation ? (
@@ -224,7 +224,7 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
 
         {reviewing ? (
           <Card className="space-y-4">
-            <h1 className="text-dashboard-section-title font-semibold text-dashboard-foreground">Check your answers</h1>
+            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Check your answers</h1>
             {unanswered.length > 0 ? (
               <div className="space-y-2">
                 <p className="text-dashboard-small text-dashboard-muted">
@@ -285,7 +285,7 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
                     onClick={() => void selectOption(current.id, opt.id)}
                     className={`flex min-h-12 w-full items-center rounded-dashboard-control border px-4 py-3 text-left text-dashboard-small transition-colors focus-visible:outline-2 focus-visible:outline-dashboard-focus ${
                       selected
-                        ? 'border-dashboard-primary bg-dashboard-primary/10 font-semibold text-dashboard-foreground'
+                        ? 'border-dashboard-primary bg-dashboard-primary/10 font-medium text-dashboard-foreground'
                         : 'border-dashboard-outline bg-dashboard-surface text-dashboard-foreground hover:bg-dashboard-surface-hover'
                     }`}
                   >

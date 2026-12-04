@@ -30,7 +30,7 @@ export function StudentBell({ unread, active }: { unread: number; active: boolea
   return (
     <Link href="/dashboard/student/notifications" aria-label={label} aria-current={active ? 'page' : undefined} className={`relative inline-flex size-11 items-center justify-center rounded-full text-dashboard-foreground hover:bg-dashboard-surface-hover ${focusRing}`}>
       <Bell aria-hidden="true" className="size-5" />
-      {unread > 0 ? <span aria-hidden="true" className="absolute right-1 top-1 flex min-w-5 items-center justify-center rounded-full bg-dashboard-primary px-1 text-[11px] font-semibold leading-5 text-white">{unread > 9 ? '9+' : unread}</span> : null}
+      {unread > 0 ? <span aria-hidden="true" className="absolute right-1 top-1 flex min-w-5 items-center justify-center rounded-full bg-dashboard-primary px-1 text-[11px] font-medium leading-5 text-white">{unread > 9 ? '9+' : unread}</span> : null}
     </Link>
   )
 }
@@ -38,7 +38,7 @@ export function StudentBell({ unread, active }: { unread: number; active: boolea
 function SideLink({ tab, active }: { tab: StudentTab; active: boolean }) {
   const Icon = tab.icon
   return (
-    <Link href={tab.href} aria-current={active ? 'page' : undefined} className={`relative flex min-h-11 items-center gap-3 rounded-dashboard-control px-3 text-sm ${active ? 'bg-dashboard-surface-hover font-semibold text-dashboard-foreground' : 'font-medium text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground'} ${focusRing}`}>
+    <Link href={tab.href} aria-current={active ? 'page' : undefined} className={`relative flex min-h-11 items-center gap-3 rounded-dashboard-control px-3 text-sm ${active ? 'bg-dashboard-surface-hover font-medium text-dashboard-foreground' : 'font-medium text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground'} ${focusRing}`}>
       {active ? <span data-location-bar="" aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-dashboard-location" /> : null}
       <Icon aria-hidden="true" className="size-5" />{tab.label}
     </Link>
@@ -66,7 +66,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
     <div className="min-h-dvh bg-dashboard-page font-sans text-dashboard-foreground">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-dashboard-outline bg-dashboard-surface md:flex">
         <div className="border-b border-dashboard-outline px-5 py-5">
-          <p className="text-lg font-bold tracking-tight text-dashboard-foreground">Kanvise</p>
+          <p className="text-lg font-medium tracking-tight text-dashboard-foreground">Kanvise</p>
         </div>
         <nav aria-label="Student navigation" className="flex flex-1 flex-col justify-between px-3 py-4">
           <div className="space-y-1">{top.map((tab) => <SideLink key={tab.href} tab={tab} active={isStudentTabActive(tab.href, pathname)} />)}</div>
@@ -76,7 +76,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
       <div className="min-w-0 md:pl-64">
         <header className="sticky top-0 z-30 flex h-dashboard-topbar items-center gap-2 border-b border-dashboard-outline bg-dashboard-page px-dashboard-gutter">
           <PhoneBrand href="/dashboard/student" className="md:hidden" />
-          <p className="hidden min-w-0 flex-1 truncate text-dashboard-section-title font-semibold text-dashboard-foreground md:block" title={accountName}>{accountName}</p>
+          <p className="hidden min-w-0 flex-1 truncate text-dashboard-section-title font-medium text-dashboard-foreground md:block" title={accountName}>{accountName}</p>
           {accountSwitcher}
           <StudentBell unread={unread} active={pathname.startsWith('/dashboard/student/notifications')} />
           <Link href="/dashboard/student/me" aria-label="Open Me" aria-current={onMe ? 'page' : undefined} className={`inline-flex size-11 items-center justify-center rounded-full ${focusRing}`}>
@@ -92,7 +92,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
             const Icon = tab.icon
             return (
               <li key={tab.href} className="flex-1">
-                <Link href={tab.href} aria-current={active ? 'page' : undefined} className={`relative flex h-full w-full flex-col items-center justify-center gap-1 text-xs ${active ? 'font-bold text-dashboard-foreground' : 'font-medium text-dashboard-muted'} ${focusRing}`}>
+                <Link href={tab.href} aria-current={active ? 'page' : undefined} className={`relative flex h-full w-full flex-col items-center justify-center gap-1 text-xs ${active ? 'font-medium text-dashboard-foreground' : 'font-medium text-dashboard-muted'} ${focusRing}`}>
                   {active ? <span data-location-bar="" aria-hidden="true" className="absolute inset-x-6 bottom-0 h-[3px] rounded-t-full bg-dashboard-location" /> : null}
                   <Icon aria-hidden="true" className="size-5" />{tab.label}
                 </Link>

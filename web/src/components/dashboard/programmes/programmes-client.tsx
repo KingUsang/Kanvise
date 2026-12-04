@@ -172,9 +172,9 @@ export function ProgrammesClient() {
         <div className="flex flex-col gap-3 rounded-lg border border-[#2e2877]/25 bg-[#f0efff] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="material-symbols-outlined text-[#2e2877]">draft</span>
-            <div><p className="font-semibold text-[#1b1c1c]">Continue setup</p><p className="text-sm text-[#474551]">A class draft is saved on this device.</p></div>
+            <div><p className="font-medium text-[#1b1c1c]">Continue setup</p><p className="text-sm text-[#474551]">A class draft is saved on this device.</p></div>
           </div>
-          <Link href="/dashboard/classes/new" className="text-sm font-semibold text-[#2e2877] hover:underline">Open draft</Link>
+          <Link href="/dashboard/classes/new" className="text-sm font-medium text-[#2e2877] hover:underline">Open draft</Link>
         </div>
       )}
 
@@ -227,15 +227,15 @@ export function ProgrammesClient() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="truncate text-lg font-bold text-[#1b1c1c]">{programme.name}</h2>
-                    <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${programme.is_published ? 'border-[#994704]/20 bg-[#994704]/10 text-[#994704]' : 'border-[#c8c5d2] bg-[#f5f3f2] text-[#474551]'}`}>{programme.is_published ? 'Published' : 'Draft'}</span>
+                    <h2 className="truncate text-lg font-medium text-[#1b1c1c]">{programme.name}</h2>
+                    <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${programme.is_published ? 'border-[#994704]/20 bg-[#994704]/10 text-[#994704]' : 'border-[#c8c5d2] bg-[#f5f3f2] text-[#474551]'}`}>{programme.is_published ? 'Published' : 'Draft'}</span>
                   </div>
-                  <p className="mt-2 text-xl font-bold text-[#1b1c1c]">{Number(programme.price) === 0 ? 'Free' : `₦${Number(programme.price).toLocaleString()}`}</p>
+                  <p className="mt-2 text-xl font-medium text-[#1b1c1c]">{Number(programme.price) === 0 ? 'Free' : `₦${Number(programme.price).toLocaleString()}`}</p>
                   <p className="mt-1 text-xs text-[#474551]">{programme.courses_count} {programme.courses_count === 1 ? 'subject' : 'subjects'} · {programme.tutors_complete ? 'Tutors assigned' : `${programme.assigned_subjects_count}/${programme.courses_count} with tutors`}</p>
                 </div>
               </div>
               <div className="border-y border-[#e4e2e1] bg-[#fbf9f8] px-5 py-3">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#474551]">Subjects</p>
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-[#474551]">Subjects</p>
                 {programme.courses.length ? <div className="flex flex-wrap gap-2">{programme.courses.map(subject => <span key={subject.id} className="rounded border border-[#c8c5d2] bg-white px-2.5 py-1 text-xs font-medium text-[#1b1c1c]">{subject.name}</span>)}</div> : <p className="text-sm text-[#474551]">No subjects added yet.</p>}
               </div>
               <div className="flex flex-wrap gap-2 p-4">

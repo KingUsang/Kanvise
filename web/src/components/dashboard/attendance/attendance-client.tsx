@@ -114,10 +114,10 @@ export function AttendanceClient() {
 
       {/* Filters Grid */}
       <div className="bg-white border border-[#c2b59b] p-6 rounded-lg mb-8 shadow-sm">
-        <h3 className="text-[12px] font-semibold text-[#474551] mb-4 uppercase tracking-wider">Filter attendance</h3>
+        <h3 className="text-[12px] font-medium text-[#474551] mb-4 uppercase tracking-wider">Filter attendance</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           <div className="flex flex-col">
-            <label className="text-[10px] font-bold text-[#787582] uppercase tracking-wider mb-1">Class</label>
+            <label className="text-[10px] font-medium text-[#787582] uppercase tracking-wider mb-1">Class</label>
             <select value={programmeId} onChange={handleProgrammeChange} className="w-full border border-[#c2b59b] rounded text-[14px] p-2.5 focus:border-[#2e2877] focus:ring-1 focus:ring-[#2e2877] bg-[#fbf9f8] outline-none">
               <option value="">All classes</option>
               {availableProgrammes?.map(p => (
@@ -126,7 +126,7 @@ export function AttendanceClient() {
             </select>
           </div>
           <div className="flex flex-col">
-            <label className="text-[10px] font-bold text-[#787582] uppercase tracking-wider mb-1">Specific Live Class</label>
+            <label className="text-[10px] font-medium text-[#787582] uppercase tracking-wider mb-1">Specific Live Class</label>
             <select value={classId} onChange={(e) => { setClassId(e.target.value); setPage(1) }} className="w-full border border-[#c2b59b] rounded text-[14px] p-2.5 focus:border-[#2e2877] focus:ring-1 focus:ring-[#2e2877] bg-[#fbf9f8] outline-none">
               <option value="">All Live Classes</option>
               {filteredClasses?.map(c => (
@@ -135,11 +135,11 @@ export function AttendanceClient() {
             </select>
           </div>
           <div className="flex flex-col">
-            <label className="text-[10px] font-bold text-[#787582] uppercase tracking-wider mb-1">From date</label>
+            <label className="text-[10px] font-medium text-[#787582] uppercase tracking-wider mb-1">From date</label>
             <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1) }} className="w-full border border-[#c2b59b] rounded text-[14px] p-2.5 focus:border-[#2e2877] focus:ring-1 focus:ring-[#2e2877] bg-[#fbf9f8] outline-none" />
           </div>
           <div className="flex flex-col">
-            <label className="text-[10px] font-bold text-[#787582] uppercase tracking-wider mb-1">Until date</label>
+            <label className="text-[10px] font-medium text-[#787582] uppercase tracking-wider mb-1">Until date</label>
             <input
               type="date"
               value={endDate}
@@ -155,11 +155,11 @@ export function AttendanceClient() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className="bg-white border border-[#c2b59b] p-6 rounded-lg shadow-sm relative overflow-hidden">
           <div className="absolute right-0 top-0 w-24 h-24 bg-[#2e2877]/5 rounded-bl-full -mr-4 -mt-4"></div>
-          <p className="text-[12px] font-semibold text-[#474551] uppercase tracking-wider mb-2">Average Attendance</p>
+          <p className="text-[12px] font-medium text-[#474551] uppercase tracking-wider mb-2">Average Attendance</p>
           <div className="flex items-baseline gap-2">
-            <span className="text-[40px] leading-[48px] font-bold text-[#2e2877]">{metrics?.average_attendance || 0}<span className="text-[24px]">%</span></span>
+            <span className="text-[40px] leading-[48px] font-medium text-[#2e2877]">{metrics?.average_attendance || 0}<span className="text-[24px]">%</span></span>
           </div>
-          <div className="mt-4 flex items-center gap-1 text-[12px] text-green-700 font-semibold">
+          <div className="mt-4 flex items-center gap-1 text-[12px] text-green-700 font-medium">
             <span className="material-symbols-outlined text-[14px]">trending_up</span>
             For the selected live classes
           </div>
@@ -167,22 +167,22 @@ export function AttendanceClient() {
         
         <div className="bg-white border border-[#c2b59b] p-6 rounded-lg shadow-sm relative overflow-hidden">
           <div className="absolute right-0 top-0 w-24 h-24 bg-[#c26627]/10 rounded-bl-full -mr-4 -mt-4"></div>
-          <p className="text-[12px] font-semibold text-[#474551] uppercase tracking-wider mb-2">Completed Live Classes</p>
+          <p className="text-[12px] font-medium text-[#474551] uppercase tracking-wider mb-2">Completed Live Classes</p>
           <div className="flex items-baseline gap-2">
-            <span className="text-[40px] leading-[48px] font-bold text-[#2e2877]">{metrics?.total_sessions || 0}</span>
+            <span className="text-[40px] leading-[48px] font-medium text-[#2e2877]">{metrics?.total_sessions || 0}</span>
           </div>
-          <div className="mt-4 flex items-center gap-1 text-[12px] text-[#474551] font-semibold">
+          <div className="mt-4 flex items-center gap-1 text-[12px] text-[#474551] font-medium">
             Included in this report
           </div>
         </div>
 
         <div className="bg-white border border-[#c2b59b] p-6 rounded-lg shadow-sm relative overflow-hidden">
           <div className="absolute right-0 top-0 w-24 h-24 bg-[#ba1a1a]/10 rounded-bl-full -mr-4 -mt-4"></div>
-          <p className="text-[12px] font-semibold text-[#474551] uppercase tracking-wider mb-2">At-Risk Learners</p>
+          <p className="text-[12px] font-medium text-[#474551] uppercase tracking-wider mb-2">At-Risk Learners</p>
           <div className="flex items-baseline gap-2">
-            <span className="text-[40px] leading-[48px] font-bold text-[#ba1a1a]">{metrics?.at_risk_students || 0}</span>
+            <span className="text-[40px] leading-[48px] font-medium text-[#ba1a1a]">{metrics?.at_risk_students || 0}</span>
           </div>
-          <div className="mt-4 flex items-center gap-1 text-[12px] text-[#ba1a1a] font-semibold">
+          <div className="mt-4 flex items-center gap-1 text-[12px] text-[#ba1a1a] font-medium">
             <span className="material-symbols-outlined text-[14px]">warning</span>
             Below {metrics?.risk_threshold ?? 70}% attendance
           </div>
@@ -193,7 +193,7 @@ export function AttendanceClient() {
       <div className="bg-white border border-[#c2b59b] rounded-lg shadow-sm overflow-hidden flex flex-col">
         <div className="p-6 border-b border-[#c2b59b] flex justify-between items-center bg-[#fbf9f8]">
           <div>
-            <h3 className="text-[20px] font-semibold text-[#1b1c1c]">Class attendance</h3>
+            <h3 className="text-[20px] font-medium text-[#1b1c1c]">Class attendance</h3>
             <p className="text-[14px] text-[#474551]">Learner arrival times and time spent in completed classes.</p>
           </div>
         </div>
@@ -201,17 +201,17 @@ export function AttendanceClient() {
         <div className="divide-y divide-[#c2b59b] sm:hidden">
           {isLoading ? <p className="p-6 text-center text-sm text-[#474551]">Loading records…</p>
             : records?.length === 0 ? <p className="p-6 text-center text-sm text-[#474551]">No attendance records found for the selected criteria.</p>
-            : records?.map((r: any) => <article key={r.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate font-semibold text-[#1b1c1c]">{r.student_name}</h2><p className="mt-1 truncate text-xs text-[#716c76]">{r.course_name} · {r.class_title}</p></div><span className={`shrink-0 rounded px-2 py-1 text-[10px] font-bold uppercase ${r.status === 'Present' ? 'bg-[#b5f299]/30 text-[#386a1f]' : r.status === 'Late' ? 'bg-[#ffeb99]/40 text-[#7a5c00]' : 'bg-[#ffdad6] text-[#ba1a1a]'}`}>{r.status}</span></div><div className="mt-3 flex gap-5 text-xs text-[#474551]"><span><b>Joined</b> {r.join_time}</span><span><b>Stayed</b> {r.duration}</span></div></article>)}
+            : records?.map((r: any) => <article key={r.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate font-medium text-[#1b1c1c]">{r.student_name}</h2><p className="mt-1 truncate text-xs text-[#716c76]">{r.course_name} · {r.class_title}</p></div><span className={`shrink-0 rounded px-2 py-1 text-[10px] font-medium uppercase ${r.status === 'Present' ? 'bg-[#b5f299]/30 text-[#386a1f]' : r.status === 'Late' ? 'bg-[#ffeb99]/40 text-[#7a5c00]' : 'bg-[#ffdad6] text-[#ba1a1a]'}`}>{r.status}</span></div><div className="mt-3 flex gap-5 text-xs text-[#474551]"><span><b>Joined</b> {r.join_time}</span><span><b>Stayed</b> {r.duration}</span></div></article>)}
         </div>
         <div className="hidden overflow-x-auto sm:block">
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead>
               <tr className="bg-[#f5f3f2] border-b border-[#c2b59b]">
-                <th className="p-4 text-[12px] font-semibold text-[#474551] uppercase tracking-wider whitespace-nowrap">Learner Name</th>
-                <th className="p-4 text-[12px] font-semibold text-[#474551] uppercase tracking-wider whitespace-nowrap">Class / Cohort</th>
-                <th className="p-4 text-[12px] font-semibold text-[#474551] uppercase tracking-wider whitespace-nowrap">Join Time</th>
-                <th className="p-4 text-[12px] font-semibold text-[#474551] uppercase tracking-wider whitespace-nowrap">Duration</th>
-                <th className="p-4 text-[12px] font-semibold text-[#474551] uppercase tracking-wider whitespace-nowrap">Status</th>
+                <th className="p-4 text-[12px] font-medium text-[#474551] uppercase tracking-wider whitespace-nowrap">Learner Name</th>
+                <th className="p-4 text-[12px] font-medium text-[#474551] uppercase tracking-wider whitespace-nowrap">Class / Cohort</th>
+                <th className="p-4 text-[12px] font-medium text-[#474551] uppercase tracking-wider whitespace-nowrap">Join Time</th>
+                <th className="p-4 text-[12px] font-medium text-[#474551] uppercase tracking-wider whitespace-nowrap">Duration</th>
+                <th className="p-4 text-[12px] font-medium text-[#474551] uppercase tracking-wider whitespace-nowrap">Status</th>
               </tr>
             </thead>
             <tbody className="text-[14px] text-[#1b1c1c]">
@@ -238,11 +238,11 @@ export function AttendanceClient() {
                         <img src={r.avatar_url} alt={r.student_name} className="w-full h-full object-cover" />
                       </div>
                     ) : (
-                      <div className="w-8 h-8 rounded-full bg-[#2e2877] text-white flex items-center justify-center text-xs font-bold">
+                      <div className="w-8 h-8 rounded-full bg-[#2e2877] text-white flex items-center justify-center text-xs font-medium">
                         {r.student_name.substring(0, 2).toUpperCase()}
                       </div>
                     )}
-                    <span className="font-semibold">{r.student_name}</span>
+                    <span className="font-medium">{r.student_name}</span>
                   </td>
                   <td className="p-4 text-[#474551]">
                     {r.course_name}
@@ -253,13 +253,13 @@ export function AttendanceClient() {
                   <td className={`p-4 ${r.duration === '--' ? 'text-[#787582]' : ''}`}>{r.duration}</td>
                   <td className="p-4">
                     {r.status === 'Present' && (
-                      <span className="inline-flex items-center px-2 py-1 rounded-sm text-[10px] font-bold bg-[#b5f299]/30 text-[#386a1f] uppercase tracking-wide border border-[#b5f299]">Present</span>
+                      <span className="inline-flex items-center px-2 py-1 rounded-sm text-[10px] font-medium bg-[#b5f299]/30 text-[#386a1f] uppercase tracking-wide border border-[#b5f299]">Present</span>
                     )}
                     {r.status === 'Late' && (
-                      <span className="inline-flex items-center px-2 py-1 rounded-sm text-[10px] font-bold bg-[#ffeb99]/40 text-[#7a5c00] uppercase tracking-wide border border-[#ffeb99]">Late</span>
+                      <span className="inline-flex items-center px-2 py-1 rounded-sm text-[10px] font-medium bg-[#ffeb99]/40 text-[#7a5c00] uppercase tracking-wide border border-[#ffeb99]">Late</span>
                     )}
                     {r.status === 'Absent' && (
-                      <span className="inline-flex items-center px-2 py-1 rounded-sm text-[10px] font-bold bg-[#ffdad6] text-[#ba1a1a] uppercase tracking-wide border border-[#ba1a1a]/30">Absent</span>
+                      <span className="inline-flex items-center px-2 py-1 rounded-sm text-[10px] font-medium bg-[#ffdad6] text-[#ba1a1a] uppercase tracking-wide border border-[#ba1a1a]/30">Absent</span>
                     )}
                   </td>
                 </tr>

@@ -250,7 +250,7 @@ export function KaviLessonPlanPanel({
                 <div>
                   <h3
                     id="kavi-lesson-plan-heading"
-                    className="text-dashboard-body font-semibold text-dashboard-foreground"
+                    className="text-dashboard-body font-medium text-dashboard-foreground"
                   >
                     Plan this lesson with Kavi.
                   </h3>
@@ -263,7 +263,7 @@ export function KaviLessonPlanPanel({
                 <div className="space-y-1">
                   <label
                     htmlFor={`lesson-plan-context-${lessonId}`}
-                    className="block text-dashboard-small font-semibold text-dashboard-foreground"
+                    className="block text-dashboard-small font-medium text-dashboard-foreground"
                   >
                     Extra context for this lesson (optional)
                   </label>
@@ -309,7 +309,7 @@ export function KaviLessonPlanPanel({
               <div>
                 <h3
                   id="kavi-lesson-plan-heading"
-                  className="text-dashboard-body font-semibold text-dashboard-foreground"
+                  className="text-dashboard-body font-medium text-dashboard-foreground"
                 >
                   Lesson plan outline
                 </h3>
@@ -335,7 +335,7 @@ export function KaviLessonPlanPanel({
             <div className="flex flex-wrap items-center gap-2">
               <h3
                 id="kavi-lesson-plan-heading"
-                className="text-dashboard-body font-semibold text-dashboard-foreground"
+                className="text-dashboard-body font-medium text-dashboard-foreground"
               >
                 Lesson plan
               </h3>
@@ -374,7 +374,7 @@ export function KaviLessonPlanPanel({
           ) : null}
 
           <div className="space-y-1.5">
-            <label htmlFor={`lp-objectives-${lessonId}`} className="block text-sm font-semibold text-dashboard-foreground">
+            <label htmlFor={`lp-objectives-${lessonId}`} className="block text-sm font-medium text-dashboard-foreground">
               Objectives
             </label>
             <textarea
@@ -390,7 +390,7 @@ export function KaviLessonPlanPanel({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-dashboard-foreground">Timed structure</span>
+              <span className="text-sm font-medium text-dashboard-foreground">Timed structure</span>
               {canEdit ? (
                 <Button
                   type="button"
@@ -484,7 +484,7 @@ export function KaviLessonPlanPanel({
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor={`lp-activities-${lessonId}`} className="block text-sm font-semibold text-dashboard-foreground">
+            <label htmlFor={`lp-activities-${lessonId}`} className="block text-sm font-medium text-dashboard-foreground">
               Activities
             </label>
             <textarea
@@ -499,7 +499,7 @@ export function KaviLessonPlanPanel({
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor={`lp-checks-${lessonId}`} className="block text-sm font-semibold text-dashboard-foreground">
+            <label htmlFor={`lp-checks-${lessonId}`} className="block text-sm font-medium text-dashboard-foreground">
               Check for understanding
             </label>
             <textarea

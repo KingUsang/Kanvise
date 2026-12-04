@@ -98,13 +98,13 @@ export function CoursePageLoading({ delayMs = 300 }: { delayMs?: number }) {
 function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 id={id} className="text-dashboard-section-title font-semibold text-dashboard-foreground">{children}</h2>
+      <h2 id={id} className="text-dashboard-section-title font-medium text-dashboard-foreground">{children}</h2>
       {action}
     </div>
   )
 }
 
-const addButton = 'inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus'
+const addButton = 'inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus'
 const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-dashboard-control text-dashboard-muted hover:bg-dashboard-surface-subtle hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus'
 
 function PersonRow({ name, line, href, demo, onRemove, removeLabel }: {
@@ -122,8 +122,8 @@ function PersonRow({ name, line, href, demo, onRemove, removeLabel }: {
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
           {href
-            ? <Link href={href} className="flex min-h-11 min-w-0 items-center font-semibold text-dashboard-foreground hover:underline"><span className="truncate">{name}</span></Link>
-            : <span className="truncate font-semibold text-dashboard-foreground">{name}</span>}
+            ? <Link href={href} className="flex min-h-11 min-w-0 items-center font-medium text-dashboard-foreground hover:underline"><span className="truncate">{name}</span></Link>
+            : <span className="truncate font-medium text-dashboard-foreground">{name}</span>}
           {demo ? <Badge>Demo</Badge> : null}
         </span>
         {line ? <span className="block text-dashboard-secondary text-dashboard-muted">{line}</span> : null}
@@ -186,7 +186,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
   if (state.kind === 'notFound') {
     return (
       <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
-        <h1 className="text-dashboard-section-title font-semibold text-dashboard-foreground">We couldn&apos;t find this course.</h1>
+        <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">We couldn&apos;t find this course.</h1>
         <p className="mt-1 text-dashboard-muted">It may have been deleted, or it may not be one of your courses.</p>
         <LinkButton className="mt-4" href="/dashboard/courses" variant="outline">Back to courses</LinkButton>
       </section>
@@ -254,8 +254,8 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
             <Card aria-labelledby="course-glance">
               <SectionTitle id="course-glance">At a glance</SectionTitle>
               <dl className="grid grid-cols-2 gap-3 text-dashboard-small">
-                <div><dt className="text-dashboard-muted">Students</dt><dd className="text-dashboard-section-title font-semibold text-dashboard-foreground">{course.counts.students}</dd></div>
-                <div><dt className="text-dashboard-muted">Tutors</dt><dd className="text-dashboard-section-title font-semibold text-dashboard-foreground">{course.counts.tutors}</dd></div>
+                <div><dt className="text-dashboard-muted">Students</dt><dd className="text-dashboard-section-title font-medium text-dashboard-foreground">{course.counts.students}</dd></div>
+                <div><dt className="text-dashboard-muted">Tutors</dt><dd className="text-dashboard-section-title font-medium text-dashboard-foreground">{course.counts.tutors}</dd></div>
               </dl>
             </Card>
 
@@ -264,7 +264,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
               {course.next_lesson ? (
                 <p className="text-dashboard-foreground">
                   <span className="block text-dashboard-small text-dashboard-muted">Next lesson</span>
-                  <Link href={`/dashboard/lessons/${course.next_lesson.id}`} className="inline-flex min-h-11 items-center font-semibold hover:underline">{course.next_lesson.title}</Link>
+                  <Link href={`/dashboard/lessons/${course.next_lesson.id}`} className="inline-flex min-h-11 items-center font-medium hover:underline">{course.next_lesson.title}</Link>
                   <span className="block text-dashboard-small text-dashboard-muted">{formatMoment(course.next_lesson.scheduled_at, course.next_lesson.timezone || viewerZone())}</span>
                 </p>
               ) : <p className="text-dashboard-muted">No lesson scheduled.</p>}

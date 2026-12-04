@@ -31,7 +31,7 @@ export function NextStrip({ items, differsLine, canChange, offlineReason, onRemo
   })
   return (
     <Card aria-labelledby="plan-next-title" data-slot="next-strip">
-      <h3 id="plan-next-title" className="text-dashboard-small font-semibold text-dashboard-foreground">Next</h3>
+      <h3 id="plan-next-title" className="text-dashboard-small font-medium text-dashboard-foreground">Next</h3>
       {items.length === 0 ? (
         <p className="mt-1 text-dashboard-small text-dashboard-muted">Nothing is marked Next yet. Choose Next on a topic to plan it for an upcoming lesson.</p>
       ) : (
@@ -53,7 +53,7 @@ export function NextStrip({ items, differsLine, canChange, offlineReason, onRemo
                     <GripVertical aria-hidden="true" className="size-4" />
                   </button>
                 ) : null}
-                <span aria-hidden="true" className="w-5 text-center text-dashboard-secondary font-semibold text-dashboard-muted">{index + 1}</span>
+                <span aria-hidden="true" className="w-5 text-center text-dashboard-secondary font-medium text-dashboard-muted">{index + 1}</span>
                 <span className="min-w-0 flex-1 py-2">
                   <span className="block truncate text-dashboard-small font-medium text-dashboard-foreground">{item.title}</span>
                   <span className="block truncate text-dashboard-secondary text-dashboard-muted">{item.module_title}</span>

@@ -5,7 +5,7 @@ import type { MenuItem } from '@/components/ui/menu'
 export function PersonHeader({ name, email }: { name: string; email: string }) {
   return (
     <div className="min-w-0">
-      <p className="truncate text-dashboard-small font-semibold text-dashboard-foreground">{name}</p>
+      <p className="truncate text-dashboard-small font-medium text-dashboard-foreground">{name}</p>
       {email ? <p className="truncate text-dashboard-secondary text-dashboard-muted">{email}</p> : null}
     </div>
   )
@@ -35,7 +35,7 @@ export function accountMenuItems({ onSignOut, signingOut, roles }: { onSignOut: 
 }
 
 export function NewBadge() {
-  return <span className="rounded-full bg-dashboard-info-surface px-2 py-0.5 text-dashboard-secondary font-semibold text-dashboard-info">New</span>
+  return <span className="rounded-full bg-dashboard-info-surface px-2 py-0.5 text-dashboard-secondary font-medium text-dashboard-info">New</span>
 }
 
 /** Help menu (SH-04). Help guide is hidden until the help site exists. */

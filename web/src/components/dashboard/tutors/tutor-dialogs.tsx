@@ -158,7 +158,7 @@ function AddTutorForm({ open, courses, defaultTimezone, agencyName, onClose, onA
         {failure ? (
           <Alert>
             {failure}
-            {existing ? <> <button type="button" className="font-semibold underline" onClick={() => onOpenPerson(existing)}>Open their page</button></> : null}
+            {existing ? <> <button type="button" className="font-medium underline" onClick={() => onOpenPerson(existing)}>Open their page</button></> : null}
           </Alert>
         ) : null}
         <NameAndEmailFields values={values} errors={errors} onChange={(patch) => setValues((current) => ({ ...current, ...patch }))} autoFocus agencyName={agencyName} />
@@ -166,7 +166,7 @@ function AddTutorForm({ open, courses, defaultTimezone, agencyName, onClose, onA
           <TimezoneInput value={values.timezone} onChange={(timezone) => setValues((current) => ({ ...current, timezone }))} />
         </Field>
         <fieldset className="space-y-2">
-          <legend className="text-sm font-semibold text-dashboard-foreground">Courses (optional)</legend>
+          <legend className="text-sm font-medium text-dashboard-foreground">Courses (optional)</legend>
           <p className="text-xs text-dashboard-muted">They&apos;ll see only the courses you give them.</p>
           {courses.length === 0 ? <p className="text-sm text-dashboard-muted">No courses yet.</p> : (
             <ul className="max-h-48 space-y-1 overflow-y-auto rounded-dashboard-control border border-dashboard-outline p-2">

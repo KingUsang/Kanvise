@@ -214,20 +214,20 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
           onApply={() => onFiltersChange({ ...draft, page: 1 })}
         >
           <div className="space-y-4">
-            <label className="block text-sm font-semibold text-dashboard-foreground">Student
+            <label className="block text-sm font-medium text-dashboard-foreground">Student
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.student_id} onChange={(event) => setDraft((current) => ({ ...current, student_id: event.target.value }))}>
                 <option value="">All students</option>
                 {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
               </select>
             </label>
-            <label className="block text-sm font-semibold text-dashboard-foreground">Course
+            <label className="block text-sm font-medium text-dashboard-foreground">Course
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.course_id} onChange={(event) => setDraft((current) => ({ ...current, course_id: event.target.value }))}>
                 <option value="">All courses</option>
                 {courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
               </select>
             </label>
             {showTutors && tutors.length > 0 ? (
-              <label className="block text-sm font-semibold text-dashboard-foreground">Tutor
+              <label className="block text-sm font-medium text-dashboard-foreground">Tutor
                 <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.tutor_id} onChange={(event) => setDraft((current) => ({ ...current, tutor_id: event.target.value }))}>
                   <option value="">All tutors</option>
                   {tutors.map((tutor) => <option key={tutor.id} value={tutor.id}>{tutor.name}</option>)}
@@ -235,7 +235,7 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
               </label>
             ) : null}
             <fieldset className="grid grid-cols-2 gap-3">
-              <legend className="mb-1.5 text-sm font-semibold text-dashboard-foreground">Date range</legend>
+              <legend className="mb-1.5 text-sm font-medium text-dashboard-foreground">Date range</legend>
               <label className="block text-dashboard-small text-dashboard-muted">From
                 <input type="date" className={`${fieldControlClassName} mt-1`} value={draft.from} max={draft.to || undefined} onChange={(event) => setDraft((current) => ({ ...current, from: event.target.value }))} />
               </label>
@@ -267,11 +267,11 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
         <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
           {filtering ? (
             <>
-              <p className="font-semibold text-dashboard-foreground">No lessons match these filters.</p>
+              <p className="font-medium text-dashboard-foreground">No lessons match these filters.</p>
               <Button className="mt-4" variant="outline" onClick={clearAll}>Clear filters</Button>
             </>
           ) : (
-            <p className="font-semibold text-dashboard-foreground">{emptyTabText(filters.tab)}</p>
+            <p className="font-medium text-dashboard-foreground">{emptyTabText(filters.tab)}</p>
           )}
         </section>
       ) : (

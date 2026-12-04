@@ -42,7 +42,7 @@ export function ResponsiveTable<T>({ caption, rows, getKey, getHref, columns, ca
       <div className="hidden overflow-hidden rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface md:block">
         <table className="w-full border-collapse text-left text-dashboard-small">
           <caption className="sr-only">{caption}</caption>
-          <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle text-dashboard-secondary font-semibold text-dashboard-muted">
+          <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle text-dashboard-secondary font-medium text-dashboard-muted">
             <tr>
               {columns.map((column) => (
                 <th
@@ -52,7 +52,7 @@ export function ResponsiveTable<T>({ caption, rows, getKey, getHref, columns, ca
                   className={`px-4 py-3 ${column.align === 'end' ? 'text-right' : ''}`}
                 >
                   {column.sort ? (
-                    <button type="button" onClick={column.sort.onToggle} className="-mx-2 inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 font-semibold hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+                    <button type="button" onClick={column.sort.onToggle} className="-mx-2 inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 font-medium hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus">
                       {column.header}
                       <span aria-hidden="true">{column.sort.direction === 'asc' ? '↑' : column.sort.direction === 'desc' ? '↓' : ''}</span>
                     </button>
@@ -67,7 +67,7 @@ export function ResponsiveTable<T>({ caption, rows, getKey, getHref, columns, ca
                 {columns.map((column, index) => (
                   <td key={column.key} className={`px-4 py-3 text-dashboard-foreground ${column.align === 'end' ? 'text-right' : ''}`}>
                     {index === 0
-                      ? <Link href={getHref(row)} className="font-semibold text-dashboard-foreground underline-offset-2 hover:underline">{column.cell(row)}</Link>
+                      ? <Link href={getHref(row)} className="font-medium text-dashboard-foreground underline-offset-2 hover:underline">{column.cell(row)}</Link>
                       : column.cell(row)}
                   </td>
                 ))}
@@ -83,7 +83,7 @@ export function ResponsiveTable<T>({ caption, rows, getKey, getHref, columns, ca
             <li key={getKey(row)}>
               <Link href={getHref(row)} className="dashboard-card-lift flex min-h-11 items-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-dashboard-body font-semibold text-dashboard-foreground">{card.title(row)}</span>
+                  <span className="block truncate text-dashboard-body font-medium text-dashboard-foreground">{card.title(row)}</span>
                   <span className="mt-0.5 block truncate text-dashboard-secondary text-dashboard-muted">
                     {first}
                     {second ? <> · {second}</> : null}

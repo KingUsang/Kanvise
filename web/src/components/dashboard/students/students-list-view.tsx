@@ -168,14 +168,14 @@ export function StudentsListView({
           onApply={() => onFiltersChange({ course_id: draft.course_id, tutor_id: draft.tutor_id, page: 1 })}
         >
           <div className="space-y-4">
-            <label className="block text-sm font-semibold text-dashboard-foreground">Course
+            <label className="block text-sm font-medium text-dashboard-foreground">Course
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.course_id} onChange={(event) => setDraft((current) => ({ ...current, course_id: event.target.value }))}>
                 <option value="">All courses</option>
                 {courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
               </select>
             </label>
             {tutors.length > 0 ? (
-              <label className="block text-sm font-semibold text-dashboard-foreground">Tutor
+              <label className="block text-sm font-medium text-dashboard-foreground">Tutor
                 <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.tutor_id} onChange={(event) => setDraft((current) => ({ ...current, tutor_id: event.target.value }))}>
                   <option value="">All tutors</option>
                   {tutors.map((tutor) => <option key={tutor.id} value={tutor.id}>{tutor.name}</option>)}
@@ -206,7 +206,7 @@ export function StudentsListView({
           <ErrorState message="We couldn't load your students." onRetry={onRetry} />
         ) : state.list.rows.length === 0 ? (
           <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
-            <p className="font-semibold text-dashboard-foreground">{filters.q ? `No students match "${filters.q}".` : filtering ? 'No students match these filters.' : 'No students here.'}</p>
+            <p className="font-medium text-dashboard-foreground">{filters.q ? `No students match "${filters.q}".` : filtering ? 'No students match these filters.' : 'No students here.'}</p>
             <Button className="mt-4" variant="outline" onClick={() => { setDraft({ course_id: '', tutor_id: '' }); onFiltersChange({ q: '', status: 'all', course_id: '', tutor_id: '', page: 1 }) }}>
               {filters.q ? 'Clear search' : 'Clear filters'}
             </Button>

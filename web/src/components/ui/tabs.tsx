@@ -7,7 +7,7 @@ export type TabItem = { id: string; label: string; badge?: ReactNode }
 export type TabLinkItem = { href: string; label: string; badge?: ReactNode }
 
 const stripClassName = 'dashboard-scroll-fade no-scrollbar -mb-px flex min-w-0 max-w-full gap-1 overflow-x-auto'
-const tabClassName = 'relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 text-dashboard-small font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-dashboard-focus'
+const tabClassName = 'relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 text-dashboard-small font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-dashboard-focus'
 
 function tabStateClass(active: boolean) {
   return active ? 'text-dashboard-foreground' : 'text-dashboard-muted hover:text-dashboard-foreground'
