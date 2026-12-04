@@ -291,9 +291,28 @@ export const summaryFromNotesInputSchema = z.strictObject({
 export type SummaryFromNotesInput = z.infer<typeof summaryFromNotesInputSchema>
 
 /** 8. Homework suggestion (10 HW-01) */
+/**
+ * From a lesson (08 SM-02, Set homework opened from a lesson), or from a course
+ * when Set homework is opened anywhere else (10 HW-01, owner decision 2026-12-04):
+ * Kavi then uses the course's latest completed summary, its Next and Needs work
+ * topics (one student's, for one-to-one), and an optional line from the tutor.
+ */
 export const homeworkSuggestionInputSchema = z.strictObject({
-  lesson_id: idSchema,
+  lesson_id: idSchema.optional(),
   summary_draft_id: idSchema.optional(),
+  course_id: idSchema.optional(),
+  student_id: idSchema.optional(),
+  brief: z.string().trim().max(300).optional(),
+}).superRefine((value, ctx) => {
+  if (Boolean(value.lesson_id) === Boolean(value.course_id)) {
+    ctx.addIssue({ code: 'custom', message: 'Send a lesson_id or a course_id, not both.' })
+  }
+  if (value.course_id && value.summary_draft_id) {
+    ctx.addIssue({ code: 'custom', message: 'summary_draft_id goes with a lesson_id.' })
+  }
+  if (value.lesson_id && (value.student_id || value.brief)) {
+    ctx.addIssue({ code: 'custom', message: 'student_id and brief go with a course_id.' })
+  }
 })
 export type HomeworkSuggestionInput = z.infer<typeof homeworkSuggestionInputSchema>
 

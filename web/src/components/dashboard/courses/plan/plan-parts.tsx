@@ -31,7 +31,7 @@ export const STATUS_CHIP_CLASS: Record<TopicStatus, string> = {
   knows_it: 'border border-dashboard-success bg-transparent text-dashboard-success',
 }
 
-const chipBase = 'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-dashboard-secondary font-semibold'
+const chipBase = 'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-dashboard-secondary font-medium'
 
 /** The chip itself: icon and word. */
 export function TopicChip({ status, className = '' }: { status: TopicStatus; className?: string }) {
@@ -52,7 +52,7 @@ export function StudentChip({ student, status }: { student: PlanStudent; status:
         role="img"
         aria-label={word}
         data-status={status}
-        className={`inline-flex h-7 min-w-7 items-center justify-center gap-0.5 rounded-full px-1.5 text-xs font-semibold ${STATUS_CHIP_CLASS[status]}`}
+        className={`inline-flex h-7 min-w-7 items-center justify-center gap-0.5 rounded-full px-1.5 text-xs font-medium ${STATUS_CHIP_CLASS[status]}`}
       >
         {initialsOf(student)}
         <StatusIcon status={status} className="size-3" />

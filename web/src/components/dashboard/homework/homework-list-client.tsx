@@ -25,22 +25,22 @@ const TABS: Array<{ id: Tab; label: string }> = [
 function HomeworkRow({ item }: { item: HomeworkListItem }) {
   const { text: dueText, overdue } = dueDateLabel(item.deadline_at)
   return (
-    <tr className="border-t border-dashboard-outline first:border-t-0">
-      <td className="py-3 pr-4">
-        <Link href={`/dashboard/homework/${item.id}`} className="inline-flex min-h-11 items-center font-semibold text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+    <tr className="border-t border-dashboard-outline first:border-t-0 hover:bg-dashboard-surface-subtle">
+      <td className="px-4 py-3">
+        <Link href={`/dashboard/homework/${item.id}`} className="inline-flex min-h-11 items-center font-medium text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
           {item.title}
         </Link>
       </td>
-      <td className="hidden py-3 pr-4 text-dashboard-small text-dashboard-muted md:table-cell">
-        <span className={overdue ? 'text-dashboard-danger font-semibold' : ''}>{dueText}</span>
+      <td className="hidden px-4 py-3 text-dashboard-small text-dashboard-muted md:table-cell">
+        <span className={overdue ? 'text-dashboard-danger font-medium' : ''}>{dueText}</span>
       </td>
-      <td className="hidden py-3 pr-4 text-dashboard-small text-dashboard-foreground md:table-cell">
+      <td className="hidden px-4 py-3 text-dashboard-small text-dashboard-foreground md:table-cell">
         {item.handed_in}
       </td>
-      <td className="hidden py-3 pr-4 text-dashboard-small text-dashboard-foreground lg:table-cell">
-        {item.to_mark > 0 ? <span className="font-semibold text-dashboard-primary">{item.to_mark}</span> : <span className="text-dashboard-muted">0</span>}
+      <td className="hidden px-4 py-3 text-dashboard-small text-dashboard-foreground lg:table-cell">
+        {item.to_mark > 0 ? <span className="font-medium text-dashboard-primary">{item.to_mark}</span> : <span className="text-dashboard-muted">0</span>}
       </td>
-      <td className="py-3 text-right">
+      <td className="px-4 py-3 text-right">
         <Badge tone={item.status === 'closed' ? 'neutral' : item.status === 'past_due' ? 'warning' : 'info'}>
           {item.status === 'closed' ? 'Closed' : item.status === 'past_due' ? 'Past due' : 'Open'}
         </Badge>
@@ -52,10 +52,10 @@ function HomeworkRow({ item }: { item: HomeworkListItem }) {
 function HomeworkTable({ items }: { items: HomeworkListItem[] }) {
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 py-16 text-center">
+      <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
         <ClipboardList className="size-10 text-dashboard-muted" aria-hidden="true" />
         <div>
-          <p className="font-semibold text-dashboard-foreground">No homework set yet.</p>
+          <p className="font-medium text-dashboard-foreground">No homework set yet.</p>
           <p className="mt-1 text-dashboard-small text-dashboard-muted">Set homework and your students hand in their work here, instead of by email or WhatsApp.</p>
         </div>
       </div>
@@ -65,12 +65,12 @@ function HomeworkTable({ items }: { items: HomeworkListItem[] }) {
     <div className="overflow-x-auto">
       <table className="w-full text-left">
         <thead className="hidden md:table-header-group">
-          <tr className="border-b border-dashboard-outline">
-            <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted">Title</th>
-            <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted hidden md:table-cell">Due</th>
-            <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted hidden md:table-cell">Handed in</th>
-            <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted hidden lg:table-cell">To mark</th>
-            <th className="pb-2 text-right text-dashboard-small font-semibold text-dashboard-muted">Status</th>
+          <tr className="border-b border-dashboard-outline bg-dashboard-surface-subtle">
+            <th className="h-11 px-4 text-dashboard-small font-medium text-dashboard-muted">Title</th>
+            <th className="h-11 px-4 text-dashboard-small font-medium text-dashboard-muted hidden md:table-cell">Due</th>
+            <th className="h-11 px-4 text-dashboard-small font-medium text-dashboard-muted hidden md:table-cell">Handed in</th>
+            <th className="h-11 px-4 text-dashboard-small font-medium text-dashboard-muted hidden lg:table-cell">To mark</th>
+            <th className="h-11 px-4 text-right text-dashboard-small font-medium text-dashboard-muted">Status</th>
           </tr>
         </thead>
         <tbody>
@@ -114,14 +114,14 @@ export function HomeworkListClient() {
         }
       />
 
-      <Card>
+      <Card padding="none" className="overflow-hidden">
         {isLoading ? (
-          <SkeletonGroup label="Loading homework">
+          <SkeletonGroup label="Loading homework" className="p-4">
             <Skeleton className="h-12 w-full" />
             <Skeleton className="mt-3 h-12 w-full" />
           </SkeletonGroup>
         ) : isError ? (
-          <ErrorState message="We couldn't load homework." onRetry={() => void refetch()} />
+          <div className="p-4"><ErrorState message="We couldn't load homework." onRetry={() => void refetch()} /></div>
         ) : (
           <HomeworkTable items={data ?? []} />
         )}

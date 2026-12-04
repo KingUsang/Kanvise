@@ -890,6 +890,65 @@ lessonHubRouter.put('/:id/notes', staff, async (c) => {
   }
 })
 
+const planLine = z.string().max(500)
+const planSchema = z.object({
+  objectives: z.array(planLine).max(30),
+  timed_structure: z.array(z.object({ title: z.string().max(200), minutes: z.number().int().min(1).max(600), details: z.string().max(2000) }).strict()).max(30),
+  activities: z.array(planLine).max(30),
+  check_for_understanding: z.array(planLine).max(30),
+}).strict()
+const planBodySchema = z.object({
+  plan: planSchema,
+  source: z.enum(['kavi', 'manual']),
+  kavi_draft_id: uuid.nullable().optional(),
+  edited: z.boolean().default(false),
+}).strict()
+
+type StoredPlan = { plan: z.infer<typeof planSchema>; source: 'kavi' | 'manual'; kavi_draft_id: string | null; edited: boolean; updated_at: string }
+
+// GET /lesson-hub/:id/plan: the lesson plan (05 LP-01), or null. Staff only; students never read it.
+lessonHubRouter.get('/:id/plan', staff, async (c) => {
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const row = rethrow(await db.from('lesson_plans').select('plan, source, kavi_draft_id, edited, updated_at').eq('school_id', accountOf(c).id).eq('lesson_id', found.lesson.id).maybeSingle()) as StoredPlan | null
+    return c.json({ data: row ?? null })
+  } catch (error) {
+    return failed(c, error, 'load the lesson plan')
+  }
+})
+
+// PUT /lesson-hub/:id/plan: keep or save the lesson plan.
+lessonHubRouter.put('/:id/plan', staff, async (c) => {
+  const parsed = planBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return invalid(c, 'plan', 'This lesson plan has something we can\'t save. Check it and try again.')
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { data, error } = await db.rpc('save_lesson_plan', {
+      p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id,
+      p_plan: parsed.data.plan, p_source: parsed.data.source, p_kavi_draft_id: parsed.data.kavi_draft_id ?? null, p_edited: parsed.data.edited,
+    })
+    if (error) return answer(c, error, 'save the lesson plan')
+    return c.json({ data: { updated_at: data } })
+  } catch (error) {
+    return failed(c, error, 'save the lesson plan')
+  }
+})
+
+// DELETE /lesson-hub/:id/plan: clear the lesson plan.
+lessonHubRouter.delete('/:id/plan', staff, async (c) => {
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { error } = await db.rpc('clear_lesson_plan', { p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id })
+    if (error) return answer(c, error, 'clear the lesson plan')
+    return c.json({ data: { cleared: true } })
+  } catch (error) {
+    return failed(c, error, 'clear the lesson plan')
+  }
+})
+
 // ---------------------------------------------------------------------------
 // Lesson summary (08 SM-01 to SM-06)
 // ---------------------------------------------------------------------------

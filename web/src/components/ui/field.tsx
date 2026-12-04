@@ -13,7 +13,7 @@ export function Field({ label, hint, error, children }: {
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-semibold text-dashboard-foreground">{label}</label>
+      <label htmlFor={id} className="block text-sm font-normal text-dashboard-foreground">{label}</label>
       {cloneElement(children, { id, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })}
       {error ? <p id={`${id}-error`} role="alert" className="text-xs text-dashboard-danger">{error}</p>
         : hint ? <p id={`${id}-hint`} className="text-xs text-dashboard-muted">{hint}</p> : null}

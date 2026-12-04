@@ -52,7 +52,7 @@ export function StudentNotesPanel({ open, onClose, notes, onAdd, onEdit, onPin, 
             void run(async () => { await onAdd(draft.trim()); setDraft('') })
           }}
         >
-          <label htmlFor="student-note-new" className="block text-sm font-semibold text-dashboard-foreground">Add a note</label>
+          <label htmlFor="student-note-new" className="block text-sm font-medium text-dashboard-foreground">Add a note</label>
           <textarea id="student-note-new" rows={3} maxLength={NOTE_LIMIT} className={fieldControlClassName} value={draft} onChange={(event) => setDraft(event.target.value)} />
           <div className="flex items-center justify-between gap-3">
             <span className="text-dashboard-secondary text-dashboard-muted">{draft.length}/{NOTE_LIMIT}</span>
@@ -77,17 +77,17 @@ export function StudentNotesPanel({ open, onClose, notes, onAdd, onEdit, onPin, 
                   <>
                     <p className="whitespace-pre-wrap text-dashboard-foreground">{note.body}</p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 text-dashboard-secondary text-dashboard-muted">
-                      {note.pinned ? <span className="inline-flex items-center gap-1 font-semibold"><Pin aria-hidden="true" className="size-3.5" />Pinned</span> : null}
+                      {note.pinned ? <span className="inline-flex items-center gap-1 font-medium"><Pin aria-hidden="true" className="size-3.5" />Pinned</span> : null}
                       <span>{note.author_name} · {formatShortDate(note.created_at)}</span>
                       {note.edited ? <span>Edited</span> : null}
                     </p>
                     {note.can_change ? (
                       <div className="mt-1 flex flex-wrap gap-x-4">
-                        <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-dashboard-primary underline underline-offset-2" onClick={() => setEditing({ id: note.id, body: note.body })}>Edit<span className="sr-only"> note</span></button>
-                        <button type="button" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-dashboard-primary underline underline-offset-2" onClick={() => void run(() => onPin(note, !note.pinned))}>
+                        <button type="button" className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-primary underline underline-offset-2" onClick={() => setEditing({ id: note.id, body: note.body })}>Edit<span className="sr-only"> note</span></button>
+                        <button type="button" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-dashboard-primary underline underline-offset-2" onClick={() => void run(() => onPin(note, !note.pinned))}>
                           {note.pinned ? <PinOff aria-hidden="true" className="size-4" /> : <Pin aria-hidden="true" className="size-4" />}{note.pinned ? 'Unpin' : 'Pin'}<span className="sr-only"> note</span>
                         </button>
-                        <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-dashboard-danger underline underline-offset-2" onClick={() => void run(() => onDelete(note))}>Delete<span className="sr-only"> note</span></button>
+                        <button type="button" className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-danger underline underline-offset-2" onClick={() => void run(() => onDelete(note))}>Delete<span className="sr-only"> note</span></button>
                       </div>
                     ) : null}
                   </>

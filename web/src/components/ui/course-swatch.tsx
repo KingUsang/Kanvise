@@ -20,7 +20,8 @@ const colorClasses: Record<CourseColor, string> = {
   lime: 'bg-dashboard-course-lime',
 }
 
-const sizeClasses = { sm: 'size-3 rounded-[3px]', md: 'size-4 rounded', lg: 'size-8 rounded-dashboard-control' } as const
+const sizeClasses = { sm: 'size-2 rounded-full', md: 'size-2.5 rounded-full', lg: 'size-3 rounded-full' } as const
+
 
 // The first eight only, so a fallback colour for a record with no stored colour never changes.
 const fallbackColors = courseColors.slice(0, 8)
@@ -42,8 +43,7 @@ export function courseColorOf(course: { id: string; colour?: string | null }): C
 }
 
 /**
- * A course's own colour as a small rounded square, never a round dot, so it
- * cannot be mistaken for a status dot (SH-15). Decorative: the course name
+ * A course's own colour as a small round dot, as Bobbin shows it (owner decision, 4 Dec 2026). Decorative: the course name
  * always appears next to it.
  */
 export function CourseSwatch({ color, size = 'md', className = '' }: { color: CourseColor; size?: keyof typeof sizeClasses; className?: string }) {

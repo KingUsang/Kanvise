@@ -147,7 +147,7 @@
   --dashboard-surface-subtle: #f5f3f2;
   --dashboard-foreground: #1b1c1c;
   --dashboard-muted: #474551;
-  --dashboard-outline: #c8c5d2;
+  --dashboard-outline: #e3e0de;
   --dashboard-primary: #2e2877;
   --dashboard-accent: #994704;
   --dashboard-danger: #ba1a1a;
@@ -429,7 +429,7 @@
 
   --text-headline-sm: 20px;
   --text-headline-sm--line-height: 28px;
-  --text-headline-sm--font-weight: 600;
+  --text-headline-sm--font-weight: 500;
 
   --text-body-md: 16px;
   --text-body-md--line-height: 24px;
@@ -452,11 +452,11 @@
   --text-label-md: 12px;
   --text-label-md--line-height: 16px;
   --text-label-md--letter-spacing: 0.05em;
-  --text-label-md--font-weight: 600;
+  --text-label-md--font-weight: 500;
 
   --text-headline-md: 24px;
   --text-headline-md--line-height: 32px;
-  --text-headline-md--font-weight: 600;
+  --text-headline-md--font-weight: 500;
 
   /* Stitch Box Shadows */
   --shadow-industrial-sm: 0px 4px 20px rgba(61, 61, 61, 0.08);
@@ -687,7 +687,7 @@
   background: var(--dashboard-primary);
   color: #ffffff;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
 }
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
   width: 28px;
@@ -1075,4 +1075,10 @@ html {
     padding-left: 18px;
     list-style: disc;
   }
+}
+
+/* Table headers default to bold in browsers; the product uses medium. */
+@layer base {
+  th { font-weight: 500; }
+  th button { font-weight: inherit; }
 }

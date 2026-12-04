@@ -22,7 +22,7 @@ import {
 import { KaviLine, KaviMark } from './kavi-line'
 import { SubjectPicker } from './subject-picker'
 
-const chipClass = 'dashboard-press inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus'
+const chipClass = 'dashboard-press inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus'
 
 function askFor(id: QuestionId) {
   return id === 'subjects' ? SUBJECTS_ASK : choiceQuestions[id].ask

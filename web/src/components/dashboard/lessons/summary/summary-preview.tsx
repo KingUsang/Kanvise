@@ -19,13 +19,13 @@ export function StudentSummaryBody({ view, topicChips, topicHref, homework }: {
   return (
     <div className="space-y-5">
       <section aria-labelledby="sv-covered">
-        <h3 id="sv-covered" className="text-dashboard-body font-semibold text-dashboard-foreground">What we covered</h3>
+        <h3 id="sv-covered" className="text-dashboard-body font-medium text-dashboard-foreground">What we covered</h3>
         {covered === 0 ? <p className="mt-1 text-dashboard-muted">Nothing was ticked.</p> : (
           <ul className="mt-2 space-y-1.5">
             {view.covered.map((item, index) => (
               <li key={`${item.title}-${index}`} className="flex flex-wrap items-center gap-2 text-dashboard-foreground">
-                {item.topicId && topicHref?.(item.topicId) ? <Link href={topicHref(item.topicId) as string} className="break-words font-semibold hover:underline">{item.title}</Link> : <span className="break-words">{item.title}</span>}
-                {item.mark ? <span className="rounded-full bg-dashboard-surface-subtle px-2 py-0.5 text-dashboard-secondary font-semibold text-dashboard-muted">{MARK_LABEL[item.mark]}</span> : null}
+                {item.topicId && topicHref?.(item.topicId) ? <Link href={topicHref(item.topicId) as string} className="break-words font-medium hover:underline">{item.title}</Link> : <span className="break-words">{item.title}</span>}
+                {item.mark ? <span className="rounded-full bg-dashboard-surface-subtle px-2 py-0.5 text-dashboard-secondary font-medium text-dashboard-muted">{MARK_LABEL[item.mark]}</span> : null}
                 {topicChips ? topicChips(item) : null}
               </li>
             ))}
@@ -35,20 +35,20 @@ export function StudentSummaryBody({ view, topicChips, topicHref, homework }: {
       </section>
       {view.wentWell ? (
         <section aria-labelledby="sv-went-well">
-          <h3 id="sv-went-well" className="text-dashboard-body font-semibold text-dashboard-foreground">What went well</h3>
+          <h3 id="sv-went-well" className="text-dashboard-body font-medium text-dashboard-foreground">What went well</h3>
           <p className="mt-1 whitespace-pre-wrap break-words text-dashboard-foreground">{view.wentWell}</p>
         </section>
       ) : null}
       {view.workOn ? (
         <section aria-labelledby="sv-work-on">
-          <h3 id="sv-work-on" className="text-dashboard-body font-semibold text-dashboard-foreground">What to work on</h3>
+          <h3 id="sv-work-on" className="text-dashboard-body font-medium text-dashboard-foreground">What to work on</h3>
           <p className="mt-1 whitespace-pre-wrap break-words text-dashboard-foreground">{view.workOn}</p>
         </section>
       ) : null}
       {SUMMARY_HOMEWORK_ENABLED && (homework || view.homework.length > 0) ? (
         <section aria-labelledby="sv-homework">
-          <h3 id="sv-homework" className="text-dashboard-body font-semibold text-dashboard-foreground">Homework</h3>
-          {homework ?? <ul className="mt-2 space-y-2">{view.homework.map((item) => <li key={item.id}><Link href={`/dashboard/homework/${item.id}`} className="font-semibold text-dashboard-primary hover:underline">{item.title}</Link><span className="ml-2 text-dashboard-small text-dashboard-muted">{item.status === 'closed' ? 'Closed' : item.status === 'past_due' ? 'Past due' : 'Open'}</span></li>)}</ul>}
+          <h3 id="sv-homework" className="text-dashboard-body font-medium text-dashboard-foreground">Homework</h3>
+          {homework ?? <ul className="mt-2 space-y-2">{view.homework.map((item) => <li key={item.id}><Link href={`/dashboard/homework/${item.id}`} className="font-medium text-dashboard-primary hover:underline">{item.title}</Link><span className="ml-2 text-dashboard-small text-dashboard-muted">{item.status === 'closed' ? 'Closed' : item.status === 'past_due' ? 'Past due' : 'Open'}</span></li>)}</ul>}
         </section>
       ) : null}
     </div>

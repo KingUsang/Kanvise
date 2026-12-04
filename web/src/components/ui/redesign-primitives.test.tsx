@@ -74,11 +74,11 @@ describe('EntityIcon, CourseSwatch and Avatar', () => {
     expect(screen.getByRole('img', { name: 'Student' })).toBeInTheDocument()
   })
 
-  it('draws the course swatch as a rounded square, never a circle', () => {
+  it('draws the course swatch as a small round dot, as Bobbin does', () => {
     const { container } = render(<CourseSwatch color="teal" />)
     const swatch = container.querySelector('[data-course-color="teal"]')
     expect(swatch).toHaveClass('bg-dashboard-course-teal')
-    expect(swatch).not.toHaveClass('rounded-full')
+    expect(swatch).toHaveClass('rounded-full')
   })
 
   it('has 11 swatches with a token each, and the three added colours draw', () => {

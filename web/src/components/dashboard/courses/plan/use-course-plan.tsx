@@ -379,7 +379,7 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
       <AlertDialog
         open={Boolean(removal)}
         title={removal ? `Remove ${removal.label}?` : ''}
-        description={removal ? <>{removal.message}{removalFailure ? <span role="alert" className="mt-3 block font-semibold text-dashboard-danger">{removalFailure}</span> : null}</> : ''}
+        description={removal ? <>{removal.message}{removalFailure ? <span role="alert" className="mt-3 block font-medium text-dashboard-danger">{removalFailure}</span> : null}</> : ''}
         confirmLabel="Remove"
         tone="danger"
         pending={removing}
@@ -392,7 +392,7 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
         description={
           <>
             This deletes the course plan, its modules and topics, and any student progress on them. Past lessons and summaries stay, and you can build a new plan afterwards.
-            {deletePlanFailure ? <span role="alert" className="mt-3 block font-semibold text-dashboard-danger">{deletePlanFailure}</span> : null}
+            {deletePlanFailure ? <span role="alert" className="mt-3 block font-medium text-dashboard-danger">{deletePlanFailure}</span> : null}
           </>
         }
         confirmLabel="Delete course plan"

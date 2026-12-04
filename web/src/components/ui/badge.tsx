@@ -11,7 +11,7 @@ const toneClasses: Record<BadgeTone, string> = {
 }
 
 export function badgeClassName(tone: BadgeTone = 'neutral', className = '') {
-  return `inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${toneClasses[tone]} ${className}`.trim()
+  return `inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${toneClasses[tone]} ${className}`.trim()
 }
 
 export function Badge({ tone = 'neutral', className, ...props }: HTMLAttributes<HTMLSpanElement> & { tone?: BadgeTone }) {
@@ -32,7 +32,7 @@ export function CountBadge({ count, label, tone = 'primary', className = '' }: {
   if (count <= 0) return null
   const toneClass = tone === 'info' ? 'bg-dashboard-info text-white' : 'bg-dashboard-primary text-white'
   return (
-    <span className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-dashboard-secondary font-bold leading-5 ${toneClass} ${className}`.trim()}>
+    <span className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-dashboard-secondary font-medium leading-5 ${toneClass} ${className}`.trim()}>
       <span aria-hidden="true">{count > 99 ? '99+' : count}</span>
       <span className="sr-only">{label}</span>
     </span>

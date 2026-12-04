@@ -63,7 +63,7 @@ describe('New course wizard: CW-1 Name and presentation', () => {
     setup()
     expect(screen.getByLabelText('Course name')).toHaveAttribute('placeholder', 'e.g. Algebra 1')
     expect(screen.getByLabelText('Description (optional)')).toHaveAttribute('placeholder', 'What does this course cover?')
-    expect(screen.getByText('Used to identify this course at a glance on the calendar and in lists.')).toBeInTheDocument()
+    expect(screen.getByText('Shown next to the course name on its page.')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'This is a trial' })).not.toBeChecked()
   })
 

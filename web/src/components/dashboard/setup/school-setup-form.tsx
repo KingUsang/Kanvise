@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { uploadFileWithProgress } from '@/lib/upload-with-progress'
 import { DashboardPageHeader } from '@/components/dashboard/page-header'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
+import { AlertDialog } from '@/components/ui/dialog'
 
 export function slugifyTutorialAgencyName(value: string) {
   return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64)
@@ -22,7 +23,7 @@ export function withCacheVersion(url: string, version = Date.now()) {
 function UploadStatus({ label, progress }: { label: string, progress: number | null }) {
   return (
     <div className="w-full" role="status" aria-live="polite">
-      <div className="flex items-center justify-between gap-3 text-xs font-semibold">
+      <div className="flex items-center justify-between gap-3 text-xs font-medium">
         <span>{label}</span>
         {progress !== null && <span>{progress}%</span>}
       </div>
@@ -62,6 +63,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
   const [uploadingMedia, setUploadingMedia] = useState<'logo' | 'banner' | 'video_intro' | null>(null)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [isEditingSlug, setIsEditingSlug] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
 
   const uploadMedia = async (entityType: 'logo' | 'banner' | 'video_intro', file?: File) => {
     if (!file) return
@@ -201,7 +203,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
   }
 
   const handleDiscard = () => {
-    if (!window.confirm('Discard your unsaved changes?')) return
+    setConfirmDiscard(false)
     setFormData(savedFormData)
     setIsEditingSlug(false)
     setSaveStatus('idle')
@@ -226,7 +228,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
             description="This is the name learners will recognise. You can add your logo, contact details and other information later."
           />
 
-          <label htmlFor="name" className="mt-7 block text-sm font-semibold text-[#1b1c1c]">Tutoring agency name</label>
+          <label htmlFor="name" className="mt-7 block text-sm font-medium text-[#1b1c1c]">Tutoring agency name</label>
           <input
             id="name"
             type="text"
@@ -241,11 +243,11 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
 
           <div className="mt-4 rounded-lg bg-[#f7f5f3] px-4 py-3">
             <p className="text-xs font-medium text-[#716c76]">Your learner page</p>
-            <p className="mt-1 break-all text-sm font-semibold text-[#2e2877]">{PUBLIC_APP_HOST}/{generatedSlug}</p>
+            <p className="mt-1 break-all text-sm font-medium text-[#2e2877]">{PUBLIC_APP_HOST}/{generatedSlug}</p>
             <p className="mt-1 text-xs leading-5 text-[#716c76]">We generate this automatically. You can customise it later.</p>
           </div>
 
-          <button type="submit" disabled={isSaving || !formData.name.trim()} className="mt-7 flex min-h-12 w-full items-center justify-center gap-2 rounded-dashboard-control bg-dashboard-primary px-5 py-3 text-sm font-semibold text-white transition hover:bg-dashboard-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="submit" disabled={isSaving || !formData.name.trim()} className="mt-7 flex min-h-12 w-full items-center justify-center gap-2 rounded-dashboard-control bg-dashboard-primary px-5 py-3 text-sm font-medium text-white transition hover:bg-dashboard-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
             {isSaving && <span className="material-symbols-outlined animate-spin text-lg">progress_activity</span>}
             {isSaving ? 'Creating your tutoring agency…' : 'Continue to dashboard'}
           </button>
@@ -256,6 +258,15 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
 
   return (
     <div className="mx-auto w-full max-w-[1440px]">
+      <AlertDialog
+        open={confirmDiscard}
+        title="Discard your unsaved changes?"
+        description="Your edits since the last save will be lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        onConfirm={handleDiscard}
+        onCancel={() => setConfirmDiscard(false)}
+      />
       {/* Page Header & Global Actions */}
       <DashboardPageHeader
         className="mb-6"
@@ -272,7 +283,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
           {/* Basic Information Card */}
           <div className="bg-white border border-[#c8c5d2] rounded-lg p-6 md:p-8 shadow-[0px_4px_20px_rgba(61,61,61,0.04)]">
             <div className="border-b border-[#c8c5d2] pb-4 mb-6">
-              <h3 className="text-xl font-semibold text-[#180d62] flex items-center gap-2">
+              <h3 className="text-xl font-medium text-[#180d62] flex items-center gap-2">
                 <span className="material-symbols-outlined text-[#994704]">info</span>
                 About your tutoring agency
               </h3>
@@ -283,7 +294,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Institution Name */}
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="name" className="font-semibold text-xs text-[#1b1c1c] uppercase tracking-wider">
+                  <label htmlFor="name" className="font-medium text-xs text-[#1b1c1c] uppercase tracking-wider">
                     Tutoring agency name <span className="text-[#ba1a1a]">*</span>
                   </label>
                   <input
@@ -299,15 +310,15 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
 
                 {/* Slug */}
                 <div className="flex flex-col gap-2">
-                  <span className="font-semibold text-xs text-[#1b1c1c] uppercase tracking-wider">Learner page</span>
+                  <span className="font-medium text-xs text-[#1b1c1c] uppercase tracking-wider">Learner page</span>
                   {!isEditingSlug ? (
                     <div className="rounded-lg border border-[#d8d2cd] bg-[#f7f5f3] px-3 py-3">
-                      <p className="break-all text-sm font-semibold text-[#2e2877]">{PUBLIC_APP_HOST}/{formData.slug}</p>
-                      <button type="button" onClick={() => setIsEditingSlug(true)} className="mt-2 text-xs font-semibold text-[#994704] hover:underline">Customise address</button>
+                      <p className="break-all text-sm font-medium text-[#2e2877]">{PUBLIC_APP_HOST}/{formData.slug}</p>
+                      <button type="button" onClick={() => setIsEditingSlug(true)} className="mt-2 text-xs font-medium text-[#994704] hover:underline">Customise address</button>
                     </div>
                   ) : (
                     <div className="rounded-lg border border-[#d8c7a8] bg-[#fff8eb] p-3">
-                      <label htmlFor="slug" className="text-xs font-semibold text-[#5f430e]">Custom address</label>
+                      <label htmlFor="slug" className="text-xs font-medium text-[#5f430e]">Custom address</label>
                       <div className="mt-2 flex min-w-0 items-center">
                         <span className="max-w-[48%] truncate rounded-l border border-r-0 border-[#787582] bg-white px-3 py-3 text-sm text-[#474551]">{PUBLIC_APP_HOST}/</span>
                         <input id="slug" type="text" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={formData.slug} onChange={handleChange} className="min-w-0 flex-1 rounded-r border border-[#787582] bg-white px-3 py-3 text-sm text-[#1b1c1c] outline-none focus:border-[#180d62]" />
@@ -320,7 +331,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
 
               {/* Description */}
               <div className="flex flex-col gap-2">
-                <label htmlFor="description" className="font-semibold text-xs text-[#1b1c1c] uppercase tracking-wider">
+                <label htmlFor="description" className="font-medium text-xs text-[#1b1c1c] uppercase tracking-wider">
                   Tell students about your tutoring agency <span className="normal-case tracking-normal text-[#787582]">(optional)</span>
                 </label>
                 <textarea
@@ -344,7 +355,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
             <summary className="flex cursor-pointer list-none items-center gap-3 p-5 marker:content-none md:p-6">
               <span className="material-symbols-outlined text-[#994704]">perm_media</span>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold text-[#180d62]">Branding and welcome video</span>
+                <span className="block font-medium text-[#180d62]">Branding and welcome video</span>
                 <span className="mt-0.5 block text-xs text-[#716c76]">{brandingCount ? `${brandingCount} of 3 added` : 'Optional'}</span>
               </span>
               <span className="material-symbols-outlined text-[#787582] transition group-open:rotate-180">expand_more</span>
@@ -361,19 +372,19 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
 
             <div className="flex flex-col gap-8">
               <div>
-                <label className="font-semibold text-xs text-[#1b1c1c] uppercase tracking-wider mb-1 block">Tutoring agency logo <span className="normal-case tracking-normal text-[#787582]">(optional)</span></label>
+                <label className="font-medium text-xs text-[#1b1c1c] uppercase tracking-wider mb-1 block">Tutoring agency logo <span className="normal-case tracking-normal text-[#787582]">(optional)</span></label>
                 <p className="mb-3 text-xs leading-5 text-[#787582]">Shown beside your tutoring agency name on the learner enrolment page.</p>
                 <label className={`relative flex min-h-36 w-full overflow-hidden rounded-lg border-2 border-dashed border-[#c8c5d2] bg-[#f5f3f2] p-5 transition-colors ${canUploadMedia ? 'cursor-pointer hover:border-[#2e2877]' : 'cursor-not-allowed opacity-60'}`}>
                   <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!canUploadMedia || uploadingMedia !== null} onChange={(event) => void uploadMedia('logo', event.target.files?.[0])} />
-                  {mediaUrls.logo ? <img src={mediaUrls.logo} alt="Tutoring agency logo preview" className="absolute inset-0 h-full w-full object-contain p-4" /> : <div className="absolute inset-0 flex items-center justify-center bg-[#180d62] text-3xl font-bold text-white">{initials}</div>}
+                  {mediaUrls.logo ? <img src={mediaUrls.logo} alt="Tutoring agency logo preview" className="absolute inset-0 h-full w-full object-contain p-4" /> : <div className="absolute inset-0 flex items-center justify-center bg-[#180d62] text-3xl font-medium text-white">{initials}</div>}
                   <div className="relative z-10 mt-auto w-full rounded-md bg-white/95 px-3 py-2 text-[#180d62] shadow-sm backdrop-blur">
-                    {uploadingMedia === 'logo' ? <UploadStatus label="Uploading logo" progress={uploadProgress} /> : <p className="flex items-center justify-center gap-2 text-xs font-semibold"><span className="material-symbols-outlined text-base">upload</span>{mediaUrls.logo ? 'Replace logo' : 'Upload logo'} · JPG, PNG or WebP</p>}
+                    {uploadingMedia === 'logo' ? <UploadStatus label="Uploading logo" progress={uploadProgress} /> : <p className="flex items-center justify-center gap-2 text-xs font-medium"><span className="material-symbols-outlined text-base">upload</span>{mediaUrls.logo ? 'Replace logo' : 'Upload logo'} · JPG, PNG or WebP</p>}
                   </div>
                 </label>
               </div>
 
               <div>
-                <label className="font-semibold text-xs text-[#1b1c1c] uppercase tracking-wider mb-1 block">Cover Image <span className="normal-case tracking-normal text-[#787582]">(optional)</span></label>
+                <label className="font-medium text-xs text-[#1b1c1c] uppercase tracking-wider mb-1 block">Cover Image <span className="normal-case tracking-normal text-[#787582]">(optional)</span></label>
                 <p className="mb-3 text-xs leading-5 text-[#787582]">A wide image at the top of your learner enrolment page. A classroom or teaching photo works well.</p>
                 <label className={`relative flex min-h-40 w-full overflow-hidden rounded-lg border-2 border-dashed border-[#c8c5d2] bg-[#f5f3f2] p-5 transition-colors ${canUploadMedia ? 'cursor-pointer hover:border-[#2e2877]' : 'cursor-not-allowed opacity-60'}`}>
                   <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!canUploadMedia || uploadingMedia !== null} onChange={(event) => void uploadMedia('banner', event.target.files?.[0])} />
@@ -381,18 +392,18 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
                     <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#180d62_1px,transparent_1px)] [background-size:16px_16px]"></div>
                   )}
                   <div className="relative z-10 mt-auto w-full rounded-md bg-white/95 px-3 py-2 text-[#180d62] shadow-sm backdrop-blur">
-                    {uploadingMedia === 'banner' ? <UploadStatus label="Uploading cover" progress={uploadProgress} /> : <p className="flex items-center justify-center gap-2 text-xs font-semibold"><span className="material-symbols-outlined text-base">upload</span>{mediaUrls.banner ? 'Replace cover' : 'Upload cover'} · JPG, PNG or WebP</p>}
+                    {uploadingMedia === 'banner' ? <UploadStatus label="Uploading cover" progress={uploadProgress} /> : <p className="flex items-center justify-center gap-2 text-xs font-medium"><span className="material-symbols-outlined text-base">upload</span>{mediaUrls.banner ? 'Replace cover' : 'Upload cover'} · JPG, PNG or WebP</p>}
                   </div>
                 </label>
               </div>
 
               <div>
-                <label className="font-semibold text-xs text-[#1b1c1c] uppercase tracking-wider mb-1 block">Welcome Video <span className="normal-case tracking-normal text-[#787582]">(optional)</span></label>
+                <label className="font-medium text-xs text-[#1b1c1c] uppercase tracking-wider mb-1 block">Welcome Video <span className="normal-case tracking-normal text-[#787582]">(optional)</span></label>
                 <p className="mb-3 text-xs leading-5 text-[#787582]">A short message introducing your tutoring agency, teaching approach, or exam-preparation class.</p>
                 {mediaUrls.video_intro && <video src={mediaUrls.video_intro} controls preload="metadata" className="mb-3 aspect-video w-full rounded-lg bg-black object-contain" aria-label="Welcome video preview" />}
                 <label className={`flex min-h-12 w-full items-center justify-between gap-4 rounded border border-[#c8c5d2] bg-[#fbf9f8] px-4 py-3 transition-colors ${canUploadMedia ? 'hover:bg-[#f5f3f2] cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
                   <input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" disabled={!canUploadMedia || uploadingMedia !== null} onChange={(event) => void uploadMedia('video_intro', event.target.files?.[0])} />
-                  {uploadingMedia === 'video_intro' ? <UploadStatus label="Uploading welcome video" progress={uploadProgress} /> : <><span className="min-w-0 truncate text-sm text-[#474551]">{mediaUrls.video_intro ? 'Replace welcome video' : 'MP4, MOV or WebM · up to 500MB'}</span><span className="inline-flex shrink-0 items-center gap-2 rounded border border-[#2e2877] bg-white px-3 py-2 text-xs font-semibold text-[#2e2877]"><span className="material-symbols-outlined text-base">upload</span>Choose file</span></>}
+                  {uploadingMedia === 'video_intro' ? <UploadStatus label="Uploading welcome video" progress={uploadProgress} /> : <><span className="min-w-0 truncate text-sm text-[#474551]">{mediaUrls.video_intro ? 'Replace welcome video' : 'MP4, MOV or WebM · up to 500MB'}</span><span className="inline-flex shrink-0 items-center gap-2 rounded border border-[#2e2877] bg-white px-3 py-2 text-xs font-medium text-[#2e2877]"><span className="material-symbols-outlined text-base">upload</span>Choose file</span></>}
                 </label>
               </div>
             </div>
@@ -407,7 +418,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
           {/* Visibility Status Card */}
           <div className="bg-white border border-[#c8c5d2] rounded-lg p-6 shadow-[0px_4px_20px_rgba(61,61,61,0.04)]">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-semibold text-[#180d62]">Learner Page</h3>
+              <h3 className="text-xl font-medium text-[#180d62]">Learner Page</h3>
               {/* Toggle Switch */}
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
@@ -429,7 +440,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
           <details className="group rounded-lg border border-[#c8c5d2] bg-white shadow-[0px_4px_20px_rgba(61,61,61,0.04)]">
             <summary className="flex cursor-pointer list-none items-center gap-3 p-5 marker:content-none">
               <span className="material-symbols-outlined text-[#994704]">contact_support</span>
-              <span className="min-w-0 flex-1"><span className="block font-semibold text-[#180d62]">Contact information</span><span className="mt-0.5 block text-xs text-[#716c76]">{contactCount ? `${contactCount} added` : 'Optional'}</span></span>
+              <span className="min-w-0 flex-1"><span className="block font-medium text-[#180d62]">Contact information</span><span className="mt-0.5 block text-xs text-[#716c76]">{contactCount ? `${contactCount} added` : 'Optional'}</span></span>
               <span className="material-symbols-outlined text-[#787582] transition group-open:rotate-180">expand_more</span>
             </summary>
             <div className="border-t border-[#e4e2e1] p-5">
@@ -438,7 +449,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
               </div>
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <label htmlFor="contact_email" className="font-semibold text-xs text-[#1b1c1c] uppercase tracking-wider">Support Email <span className="normal-case tracking-normal text-[#787582]">(optional)</span></label>
+                <label htmlFor="contact_email" className="font-medium text-xs text-[#1b1c1c] uppercase tracking-wider">Support Email <span className="normal-case tracking-normal text-[#787582]">(optional)</span></label>
                 <div className="relative">
                   <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#787582] text-sm">mail</span>
                   <input
@@ -453,7 +464,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
               </div>
 
               <div className="flex flex-col gap-1">
-                <label htmlFor="contact_phone" className="font-semibold text-xs text-[#1b1c1c] uppercase tracking-wider">Main Phone <span className="normal-case tracking-normal text-[#787582]">(optional)</span></label>
+                <label htmlFor="contact_phone" className="font-medium text-xs text-[#1b1c1c] uppercase tracking-wider">Main Phone <span className="normal-case tracking-normal text-[#787582]">(optional)</span></label>
                 <div className="relative">
                   <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#787582] text-sm">call</span>
                   <input
@@ -474,7 +485,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
           <details className="group rounded-lg border border-[#c8c5d2] bg-white shadow-[0px_4px_20px_rgba(61,61,61,0.04)]">
             <summary className="flex cursor-pointer list-none items-center gap-3 p-5 marker:content-none">
               <span className="material-symbols-outlined text-[#994704]">language</span>
-              <span className="min-w-0 flex-1"><span className="block font-semibold text-[#180d62]">Website and social links</span><span className="mt-0.5 block text-xs text-[#716c76]">{socialCount ? `${socialCount} added` : 'Optional'}</span></span>
+              <span className="min-w-0 flex-1"><span className="block font-medium text-[#180d62]">Website and social links</span><span className="mt-0.5 block text-xs text-[#716c76]">{socialCount ? `${socialCount} added` : 'Optional'}</span></span>
               <span className="material-symbols-outlined text-[#787582] transition group-open:rotate-180">expand_more</span>
             </summary>
             <div className="border-t border-[#e4e2e1] p-5">
@@ -557,9 +568,9 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
         </div>
 
         <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-20 col-span-12 flex items-center gap-3 rounded-xl border border-[#d8d2cd] bg-white/95 p-3 shadow-[0_8px_30px_rgba(24,13,98,0.16)] backdrop-blur sm:static sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
-          {saveStatus === 'success' && <span className="mr-auto inline-flex items-center gap-1 text-sm font-semibold text-green-700"><span className="material-symbols-outlined text-lg">check_circle</span>Saved</span>}
-          {isDirty && <button type="button" onClick={handleDiscard} disabled={isSaving} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-[#5f5964] hover:bg-[#f5f3f2] disabled:opacity-50">Discard</button>}
-          <button type="submit" disabled={isSaving || !isDirty} className="ml-auto flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#994704] px-5 text-sm font-semibold text-white transition hover:bg-[#753400] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none">
+          {saveStatus === 'success' && <span className="mr-auto inline-flex items-center gap-1 text-sm font-medium text-green-700"><span className="material-symbols-outlined text-lg">check_circle</span>Saved</span>}
+          {isDirty && <button type="button" onClick={() => setConfirmDiscard(true)} disabled={isSaving} className="min-h-11 rounded-lg px-3 text-sm font-medium text-[#5f5964] hover:bg-[#f5f3f2] disabled:opacity-50">Discard</button>}
+          <button type="submit" disabled={isSaving || !isDirty} className="ml-auto flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#994704] px-5 text-sm font-medium text-white transition hover:bg-[#753400] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none">
             {isSaving && <span className="material-symbols-outlined animate-spin text-lg">progress_activity</span>}
             {isSaving ? 'Saving…' : 'Save changes'}
           </button>

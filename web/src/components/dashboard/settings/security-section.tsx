@@ -69,7 +69,7 @@ export function ChangeEmailDialog({ open, email, onClose, onSend }: {
           <input type="password" autoComplete="current-password" className={fieldControlClassName} value={password} onChange={(event) => setPassword(event.target.value)} />
         </Field>
         <p className="text-dashboard-small text-dashboard-muted">
-          Forgot it? <Link href={`/auth/forgot-password?email=${encodeURIComponent(email)}`} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary underline">Reset your password.</Link>
+          Forgot it? <Link href={`/auth/forgot-password?email=${encodeURIComponent(email)}`} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary underline">Reset your password.</Link>
         </p>
       </form>
     </ModalDialog>
@@ -137,7 +137,7 @@ export function SecuritySection({ email, pendingEmail, onChangeEmail, onChangePa
           <Field label="Current password" error={errors.current}>
             <input type="password" autoComplete="current-password" className={fieldControlClassName} value={current} onChange={(event) => setCurrent(event.target.value)} />
           </Field>
-          <p className="-mt-2 text-dashboard-small text-dashboard-muted">Forgotten it? <Link href={`/auth/forgot-password?email=${encodeURIComponent(email)}`} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary underline">Reset your password.</Link></p>
+          <p className="-mt-2 text-dashboard-small text-dashboard-muted">Forgotten it? <Link href={`/auth/forgot-password?email=${encodeURIComponent(email)}`} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary underline">Reset your password.</Link></p>
           <Field label="New password" hint="Must be at least 8 characters." error={errors.next}>
             <input type="password" autoComplete="new-password" className={fieldControlClassName} value={next} onChange={(event) => setNext(event.target.value)} />
           </Field>

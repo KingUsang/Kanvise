@@ -14,7 +14,7 @@ const toneClass: Record<StatusTone, { chip: string; dot: string }> = {
 export function AttendanceChip({ row }: { row: Pick<AttendanceRow, 'status' | 'late' | 'left_early'> }) {
   const { label, tone } = attendanceChip(row)
   return (
-    <span data-tone={tone} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-dashboard-secondary font-semibold ${toneClass[tone].chip}`}>
+    <span data-tone={tone} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-dashboard-secondary font-medium ${toneClass[tone].chip}`}>
       <span aria-hidden="true" className={`size-2 rounded-full ${toneClass[tone].dot}`} />
       {label}
     </span>
@@ -27,7 +27,7 @@ function Person({ row }: { row: AttendanceRow }) {
     <span className="flex min-w-0 items-center gap-3">
       <Avatar name={row.deleted ? '?' : name} size="sm" />
       <span className="min-w-0">
-        <span className="block truncate font-semibold text-dashboard-foreground">{name}</span>
+        <span className="block truncate font-medium text-dashboard-foreground">{name}</span>
         <span className="block truncate text-dashboard-secondary font-normal text-dashboard-muted">{roleLine(row)}</span>
       </span>
     </span>
@@ -46,7 +46,7 @@ export function AttendanceList({ rows, zone }: { rows: AttendanceRow[]; zone: st
     <div className="min-w-0">
       <table className="hidden w-full border-collapse text-left text-dashboard-small md:table">
         <caption className="sr-only">Attendance</caption>
-        <thead className="text-dashboard-secondary font-semibold text-dashboard-muted">
+        <thead className="text-dashboard-secondary font-medium text-dashboard-muted">
           <tr>
             {['Participant', 'Status', 'Joined', 'Left', 'Time in session'].map((heading) => <th key={heading} scope="col" className="px-3 py-2">{heading}</th>)}
           </tr>

@@ -1,7 +1,7 @@
 'use client'
 
-import { File as FileIcon, FileImage, FileText, Presentation } from 'lucide-react'
 import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
+import { File as FileIcon, FileImage, FileText, Presentation } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { formatBytes, type CourseChip, type FileKind, type LibraryUsage, type UnsharedFile } from '@/lib/resources-api'
@@ -21,7 +21,7 @@ export const KIND_LABELS: Record<FileKind, string> = { pdf: 'PDF', document: 'Do
 export function KindIcon({ kind, fileType }: { kind: FileKind; fileType?: string }) {
   const Icon = kind === 'image' ? FileImage : kind === 'pdf' ? FileText : fileType === 'ppt' || fileType === 'pptx' ? Presentation : FileIcon
   return (
-    <span aria-hidden="true" className="inline-flex size-9 shrink-0 items-center justify-center rounded-dashboard-control bg-dashboard-entity-resource-tint text-dashboard-entity-resource">
+    <span aria-hidden="true" className="inline-flex size-9 shrink-0 items-center justify-center rounded-dashboard-control bg-dashboard-surface-subtle text-dashboard-muted">
       <Icon className="size-4" />
     </span>
   )
@@ -36,7 +36,7 @@ export function CourseChips({ courses, max = 2 }: { courses: CourseChip[]; max?:
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       {shown.map((course) => (
         <span key={course.id} className="inline-flex min-w-0 items-center gap-1.5">
-          <CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="sm" />
+          <CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} />
           <span className="truncate">{course.name}</span>
         </span>
       ))}
@@ -72,7 +72,7 @@ export function UnsharedFilesNotice({ files, busy = false, failed = false, onSha
   return (
     <Alert tone="warning" role="alert" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
       <p className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-        <span className="font-semibold">{many ? `${files.length} files were saved, but they weren't shared with ${where}.` : `"${files[0].title}" was saved, but it wasn't shared with ${where}.`}</span>
+        <span className="font-medium">{many ? `${files.length} files were saved, but they weren't shared with ${where}.` : `"${files[0].title}" was saved, but it wasn't shared with ${where}.`}</span>
         {' '}{many ? 'They are' : 'It is'} in your library.{failed ? " That didn't work again." : ''} Try again, or use Attach to a course in the file&apos;s menu.
       </p>
       <span className="flex shrink-0 gap-2">

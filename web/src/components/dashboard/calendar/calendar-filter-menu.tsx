@@ -72,7 +72,7 @@ export function CalendarFilterMenu({ filters, choices, showTutor, choicesLoading
         {facets.map((which) => (
           <li key={which}>
             <button type="button" onClick={() => { setFacet(which); setTerm('') }} className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-dashboard-focus">
-              <span className="font-semibold text-dashboard-foreground">{FACETS[which].label}</span>
+              <span className="font-medium text-dashboard-foreground">{FACETS[which].label}</span>
               <span className="flex min-w-0 items-center gap-1 text-dashboard-small text-dashboard-muted">
                 <span className="truncate">{nameOf(which)}</span>
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
@@ -133,7 +133,7 @@ export function CalendarFilterMenu({ filters, choices, showTutor, choicesLoading
         footer={facet ? undefined : <Button variant="outline" disabled={count === 0} onClick={() => onChange({ course_id: '', student_id: '', tutor_id: '', statuses: null })}>Clear all</Button>}
       >
         {facet ? (
-          <button type="button" onClick={() => { setFacet(null); setTerm('') }} className="mb-2 inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+          <button type="button" onClick={() => { setFacet(null); setTerm('') }} className="mb-2 inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary focus-visible:outline-2 focus-visible:outline-dashboard-focus">
             <ChevronLeft aria-hidden="true" className="size-4" />
             Back to filters
           </button>
@@ -147,7 +147,7 @@ export function CalendarFilterMenu({ filters, choices, showTutor, choicesLoading
 function ChoiceButton({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: string }) {
   return (
     <button type="button" aria-pressed={selected} onClick={onClick} className="flex min-h-11 w-full items-center justify-between gap-3 text-left focus-visible:outline-2 focus-visible:outline-dashboard-focus">
-      <span className={selected ? 'font-semibold text-dashboard-foreground' : 'text-dashboard-foreground'}>{children}</span>
+      <span className={selected ? 'font-medium text-dashboard-foreground' : 'text-dashboard-foreground'}>{children}</span>
       {selected ? <Check aria-hidden="true" className="size-4 text-dashboard-primary" /> : null}
     </button>
   )

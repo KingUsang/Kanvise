@@ -83,8 +83,13 @@ so there is no invitation and no account.
 **Shell (phone):** a top bar with the tutor's (or agency's) name, the bell
 (SA-09) and the student's avatar; a bottom bar with four tabs: **Home** ·
 **Lessons** · **Homework** · **Courses** (16 R-02). The avatar opens **Me**
-(SA-10). On desktop the same four items sit in a light sidebar, with the same
-orange "you are here" marker as the tutor app, and Me at the bottom.
+(SA-10). On desktop there is one sidebar and no top bar (owner direction,
+4 Dec 2026: no double header): the Kanvise logo, a **Learning with** card with
+the tutor's or agency's name, the four tabs with the same orange "you are here"
+marker as the tutor app, and **Notifications** (with its count) and **Me** at the
+bottom. Pages use the shell's gutter and full width (up to 1152px), not a
+centred narrow column; forms (Me) keep a readable column. Home on desktop shows
+the next lesson as a prominent card, then Coming up and To do side by side.
 
 **Home, top to bottom:**
 

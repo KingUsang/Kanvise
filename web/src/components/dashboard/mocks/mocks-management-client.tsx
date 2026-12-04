@@ -153,7 +153,7 @@ export function MocksManagementClient({
           <div>
             <h2
               id="archive-mock-title"
-              className="text-lg font-semibold text-[#1b1c1c]"
+              className="text-lg font-medium text-[#1b1c1c]"
             >
               Close submission for this quiz?
             </h2>
@@ -166,7 +166,7 @@ export function MocksManagementClient({
                 type="button"
                 disabled={isArchiving}
                 onClick={() => setMockToArchive(null)}
-                className="rounded-md px-4 py-2 text-sm font-semibold text-[#474551] hover:bg-[#f5f3f2] disabled:opacity-50"
+                className="rounded-md px-4 py-2 text-sm font-medium text-[#474551] hover:bg-[#f5f3f2] disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -174,7 +174,7 @@ export function MocksManagementClient({
                 type="button"
                 disabled={isArchiving}
                 onClick={archiveMock}
-                className="rounded-md bg-[#994704] px-4 py-2 text-sm font-semibold text-white hover:bg-[#7a3903] disabled:opacity-50"
+                className="rounded-md bg-[#994704] px-4 py-2 text-sm font-medium text-white hover:bg-[#7a3903] disabled:opacity-50"
               >
                 {isArchiving ? "Closing…" : "Close submission"}
               </button>
@@ -202,7 +202,7 @@ export function MocksManagementClient({
             <button
               key={tab.id}
               onClick={() => setFilterStatus(tab.id)}
-              className={`px-5 py-2 text-[12px] font-semibold tracking-wider rounded-sm whitespace-nowrap transition-colors ${
+              className={`px-5 py-2 text-[12px] font-medium tracking-wider rounded-sm whitespace-nowrap transition-colors ${
                 filterStatus === tab.id
                   ? "bg-white text-[#180d62] shadow-sm"
                   : "text-[#474551] hover:text-[#180d62]"
@@ -215,7 +215,7 @@ export function MocksManagementClient({
 
         {/* Course Dropdown */}
         <div className="flex items-center gap-3">
-          <span className="text-[12px] font-semibold text-[#474551] uppercase tracking-widest">
+          <span className="text-[12px] font-medium text-[#474551] uppercase tracking-widest">
             Filter by Subject:
           </span>
           <div className="relative">
@@ -247,7 +247,7 @@ export function MocksManagementClient({
               <button
                 type="button"
                 onClick={() => void mocksQuery.refetch()}
-                className="mt-3 block w-full rounded-lg border border-[#994704] px-3 py-2 font-semibold text-[#994704]"
+                className="mt-3 block w-full rounded-lg border border-[#994704] px-3 py-2 font-medium text-[#994704]"
               >
                 Try again
               </button>
@@ -264,7 +264,7 @@ export function MocksManagementClient({
                     quiz
                   </span>
                 </div>
-                <h2 className="text-lg font-semibold text-[#1b1c1c]">
+                <h2 className="text-lg font-medium text-[#1b1c1c]">
                   No quizzes yet
                 </h2>
                 <p className="mt-2 max-w-[280px] text-sm leading-6 text-[#474551]">
@@ -273,7 +273,7 @@ export function MocksManagementClient({
                 </p>
                 <Link
                   href="/dashboard/classes"
-                  className="mt-5 rounded-lg bg-[#994704] px-4 py-2.5 text-sm font-semibold text-white"
+                  className="mt-5 rounded-lg bg-[#994704] px-4 py-2.5 text-sm font-medium text-white"
                 >
                   Go to my Classes
                 </Link>
@@ -294,7 +294,7 @@ export function MocksManagementClient({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h2 className="truncate font-semibold text-[#1b1c1c]">
+                      <h2 className="truncate font-medium text-[#1b1c1c]">
                         {mock.title}
                       </h2>
                       <p className="mt-1 text-xs text-[#716c76]">
@@ -302,7 +302,7 @@ export function MocksManagementClient({
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${mock.status === "published" ? "bg-[#e8f5e9] text-[#2e7d32]" : mock.status === "draft" ? "bg-[#f0eded] text-[#474551]" : "bg-[#e4e2e1] text-[#787582]"}`}
+                      className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-medium ${mock.status === "published" ? "bg-[#e8f5e9] text-[#2e7d32]" : mock.status === "draft" ? "bg-[#f0eded] text-[#474551]" : "bg-[#e4e2e1] text-[#787582]"}`}
                     >
                       {mock.status}
                     </span>
@@ -315,12 +315,12 @@ export function MocksManagementClient({
                     </span>
                     {mock.metrics.pending_grading > 0 &&
                       mock.total_theory_questions > 0 && (
-                        <span className="font-semibold text-[#ba1a1a]">
+                        <span className="font-medium text-[#ba1a1a]">
                           {mock.metrics.pending_grading} to grade
                         </span>
                       )}
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold">
+                  <div className="mt-4 flex flex-wrap gap-3 text-sm font-medium">
                     {mock.status === "draft" ? (
                       <button
                         onClick={() => {
@@ -360,16 +360,16 @@ export function MocksManagementClient({
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
               <tr className="bg-[#f5f3ed] border-b border-[#c2b59b]">
-                <th className="py-4 px-6 text-[12px] font-semibold text-[#474551] uppercase tracking-widest">
+                <th className="py-4 px-6 text-[12px] font-medium text-[#474551] uppercase tracking-widest">
                   Quiz Details
                 </th>
-                <th className="py-4 px-6 text-[12px] font-semibold text-[#474551] uppercase tracking-widest">
+                <th className="py-4 px-6 text-[12px] font-medium text-[#474551] uppercase tracking-widest">
                   Status
                 </th>
-                <th className="py-4 px-6 text-[12px] font-semibold text-[#474551] uppercase tracking-widest text-right">
+                <th className="py-4 px-6 text-[12px] font-medium text-[#474551] uppercase tracking-widest text-right">
                   Metrics
                 </th>
-                <th className="py-4 px-6 text-[12px] font-semibold text-[#474551] uppercase tracking-widest text-right">
+                <th className="py-4 px-6 text-[12px] font-medium text-[#474551] uppercase tracking-widest text-right">
                   Actions
                 </th>
               </tr>
@@ -382,14 +382,14 @@ export function MocksManagementClient({
                       <span className="material-symbols-outlined text-[32px] mb-2">
                         error
                       </span>
-                      <p className="font-semibold">
+                      <p className="font-medium">
                         We could not load your quizzes
                       </p>
                       <p className="text-[14px] mt-1">{apiError}</p>
                       <button
                         type="button"
                         onClick={() => void mocksQuery.refetch()}
-                        className="mt-4 rounded-md border border-[#994704] px-4 py-2 text-sm font-semibold text-[#994704] hover:bg-[#994704]/5"
+                        className="mt-4 rounded-md border border-[#994704] px-4 py-2 text-sm font-medium text-[#994704] hover:bg-[#994704]/5"
                       >
                         Try again
                       </button>
@@ -414,7 +414,7 @@ export function MocksManagementClient({
                             quiz
                           </span>
                         </div>
-                        <h4 className="text-[20px] font-semibold text-[#1b1c1c] mb-2">
+                        <h4 className="text-[20px] font-medium text-[#1b1c1c] mb-2">
                           No quizzes yet
                         </h4>
                         <p className="text-[14px] text-[#474551] max-w-[280px] mb-8">
@@ -422,7 +422,7 @@ export function MocksManagementClient({
                           learners' progress.
                         </p>
                         <Link href="/dashboard/classes">
-                          <button className="bg-[#994704] text-white text-[14px] font-semibold px-6 py-3 rounded-lg hover:bg-[#7a3903] transition-colors">
+                          <button className="bg-[#994704] text-white text-[14px] font-medium px-6 py-3 rounded-lg hover:bg-[#7a3903] transition-colors">
                             Go to my Classes
                           </button>
                         </Link>
@@ -447,7 +447,7 @@ export function MocksManagementClient({
                       <td className="py-5 px-6">
                         <div className="flex flex-col gap-1">
                           <span
-                            className={`text-[18px] font-semibold transition-colors ${mock.status === "archived" ? "text-[#474551]" : "text-[#1b1c1c] group-hover:text-[#180d62]"}`}
+                            className={`text-[18px] font-medium transition-colors ${mock.status === "archived" ? "text-[#474551]" : "text-[#1b1c1c] group-hover:text-[#180d62]"}`}
                           >
                             {mock.title}
                           </span>
@@ -467,7 +467,7 @@ export function MocksManagementClient({
                       <td className="py-5 px-6 align-top pt-6">
                         {mock.status === "published" && (
                           <div className="flex flex-col items-start gap-2">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E8F5E9] text-[#2E7D32] text-[11px] font-semibold border border-[#A5D6A7]">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E8F5E9] text-[#2E7D32] text-[11px] font-medium border border-[#A5D6A7]">
                               <span className="w-1.5 h-1.5 rounded-full bg-[#4CAF50]"></span>{" "}
                               Published
                             </span>
@@ -475,13 +475,13 @@ export function MocksManagementClient({
                         )}
                         {mock.status === "draft" && (
                           <div className="flex flex-col gap-2 items-start">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f0eded] text-[#474551] text-[11px] font-semibold border border-[#c8c5d2]">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f0eded] text-[#474551] text-[11px] font-medium border border-[#c8c5d2]">
                               <span className="w-1.5 h-1.5 rounded-full bg-[#787582]"></span>{" "}
                               Draft
                             </span>
                             {mock.publish_at &&
                               new Date(mock.publish_at) > new Date() && (
-                                <span className="flex items-center gap-1 text-[#2e2877] text-[11px] font-semibold mt-1">
+                                <span className="flex items-center gap-1 text-[#2e2877] text-[11px] font-medium mt-1">
                                   <span className="material-symbols-outlined text-[14px]">
                                     schedule
                                   </span>{" "}
@@ -491,7 +491,7 @@ export function MocksManagementClient({
                           </div>
                         )}
                         {mock.status === "archived" && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e4e2e1] text-[#787582] text-[11px] font-semibold border border-[#c8c5d2]">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e4e2e1] text-[#787582] text-[11px] font-medium border border-[#c8c5d2]">
                             <span className="material-symbols-outlined text-[14px]">
                               inventory_2
                             </span>{" "}
@@ -513,7 +513,7 @@ export function MocksManagementClient({
                             </span>
                             <span className="text-[#c8c5d2]">|</span>
                             <span
-                              className={`text-[16px] min-w-[32px] text-right ${mock.status === "draft" ? "text-[#474551]" : "font-semibold text-[#1b1c1c]"}`}
+                              className={`text-[16px] min-w-[32px] text-right ${mock.status === "draft" ? "text-[#474551]" : "font-medium text-[#1b1c1c]"}`}
                               title="Attempts"
                             >
                               {mock.status === "draft"
@@ -524,7 +524,7 @@ export function MocksManagementClient({
                           {mock.metrics.pending_grading > 0 &&
                             mock.total_theory_questions > 0 &&
                             mock.status !== "draft" && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#ffdad6] text-[#ba1a1a] text-[11px] font-semibold rounded border border-[#ba1a1a]/20 mt-2">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#ffdad6] text-[#ba1a1a] text-[11px] font-medium rounded border border-[#ba1a1a]/20 mt-2">
                                 <span className="material-symbols-outlined text-[14px]">
                                   edit_note
                                 </span>{" "}
@@ -539,7 +539,7 @@ export function MocksManagementClient({
                           <div className="flex items-center justify-end gap-3">
                             <button
                               onClick={() => setMockToArchive(mock)}
-                              className="text-[#787582] text-[12px] font-semibold hover:text-[#994704]"
+                              className="text-[#787582] text-[12px] font-medium hover:text-[#994704]"
                             >
                               Close submission
                             </button>
@@ -550,7 +550,7 @@ export function MocksManagementClient({
                                   `/dashboard/mocks/${mock.id}/results`,
                                 );
                               }}
-                              className="text-[#994704] text-[12px] font-semibold hover:underline"
+                              className="text-[#994704] text-[12px] font-medium hover:underline"
                             >
                               View Results
                             </button>
@@ -564,7 +564,7 @@ export function MocksManagementClient({
                                 `/dashboard/mocks/builder?id=${mock.id}`,
                               );
                             }}
-                            className="text-[#994704] text-[12px] font-semibold hover:underline"
+                            className="text-[#994704] text-[12px] font-medium hover:underline"
                           >
                             Edit Quiz
                           </button>
@@ -577,7 +577,7 @@ export function MocksManagementClient({
                                 `/dashboard/mocks/${mock.id}/results`,
                               );
                             }}
-                            className="text-[#787582] text-[12px] font-semibold hover:text-[#994704] hover:underline"
+                            className="text-[#787582] text-[12px] font-medium hover:text-[#994704] hover:underline"
                           >
                             View Results
                           </button>

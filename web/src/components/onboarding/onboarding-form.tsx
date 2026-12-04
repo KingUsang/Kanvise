@@ -22,7 +22,7 @@ function RadioGroup({ id, answers, onChange }: { id: ChoiceId; answers: Onboardi
   const question = choiceQuestions[id]
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-semibold text-dashboard-foreground">{question.ask}</legend>
+      <legend className="text-sm font-medium text-dashboard-foreground">{question.ask}</legend>
       <div className="flex flex-wrap gap-x-5 gap-y-1">
         {question.options.map((option) => (
           <label key={String(option.value)} className="flex min-h-11 items-center gap-2 text-sm text-dashboard-foreground">
@@ -86,7 +86,7 @@ export function OnboardingForm({ saving, saveError, onSubmit, onUseDefaults }: {
       <RadioGroup id="audience" answers={answers} onChange={(value) => set({ audience: value as Audience })} />
       <RadioGroup id="class_format" answers={answers} onChange={(value) => set({ class_format: value as ClassFormat })} />
       <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold text-dashboard-foreground">{SUBJECTS_ASK}</legend>
+        <legend className="text-sm font-medium text-dashboard-foreground">{SUBJECTS_ASK}</legend>
         <SubjectPicker subjects={answers.subjects ?? []} onChange={(subjects) => set({ subjects })} />
       </fieldset>
       <RadioGroup id="has_students" answers={answers} onChange={(value) => set({ has_students: value as boolean })} />

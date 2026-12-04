@@ -57,14 +57,14 @@ export function SessionTabView({ state, zone, onRetry, onWatch, onDelete, online
   return (
     <div className="space-y-4">
       <Card aria-labelledby="session-attendance">
-        <h3 id="session-attendance" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Attendance</h3>
+        <h3 id="session-attendance" className="text-dashboard-section-title font-medium text-dashboard-foreground">Attendance</h3>
         <p className="mb-3 mt-0.5 text-dashboard-small text-dashboard-muted">{sessionLine(detail, zone)}</p>
         {recording.kind === 'running' && detail.rows.length === 0
           ? <p className="text-dashboard-small text-dashboard-muted">Attendance fills in as people join.</p>
           : <AttendanceList rows={detail.rows} zone={zone} />}
       </Card>
       <Card aria-labelledby="session-recording">
-        <h3 id="session-recording" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Recording</h3>
+        <h3 id="session-recording" className="text-dashboard-section-title font-medium text-dashboard-foreground">Recording</h3>
         <div className="mt-2 space-y-2">
           {recording.kind === 'ready' ? (
             <>
@@ -83,17 +83,17 @@ export function SessionTabView({ state, zone, onRetry, onWatch, onDelete, online
               Processing… Usually ready within 30 minutes of the lesson ending.
             </p>
           ) : recording.kind === 'failed' ? (
-            <p className="flex items-start gap-2 rounded-dashboard-control bg-dashboard-danger/5 px-3 py-2 text-dashboard-small font-semibold text-dashboard-danger">
+            <p className="flex items-start gap-2 rounded-dashboard-control bg-dashboard-danger/5 px-3 py-2 text-dashboard-small font-medium text-dashboard-danger">
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               Recording failed. The recording didn&apos;t save.
             </p>
           ) : recording.kind === 'deleted' ? (
-            <p className="text-dashboard-small text-dashboard-muted"><span className="font-semibold">Deleted.</span> {deletedText(recording, zone)}</p>
+            <p className="text-dashboard-small text-dashboard-muted"><span className="font-medium">Deleted.</span> {deletedText(recording, zone)}</p>
           ) : recording.kind === 'running' ? (
             <p className="text-dashboard-small text-dashboard-muted">The recording appears here after the lesson ends.</p>
           ) : (
             <>
-              <p className="font-semibold text-dashboard-foreground">Not recorded</p>
+              <p className="font-medium text-dashboard-foreground">Not recorded</p>
               <RecordingNote detail={detail} zone={zone} />
             </>
           )}

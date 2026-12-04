@@ -13,7 +13,6 @@ import { KaviMark } from '@/components/onboarding/kavi-line'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/card'
 import { AlertDialog } from '@/components/ui/dialog'
-import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
@@ -92,7 +91,7 @@ function JoinButton({ lesson, online }: { lesson: OverviewLesson; online: boolea
         aria-disabled={!online}
         tabIndex={online ? undefined : -1}
         onClick={(event) => { if (!online) event.preventDefault() }}
-        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-dashboard-control border px-4 text-dashboard-small font-semibold focus-visible:outline-2 focus-visible:outline-dashboard-focus ${quiet ? 'border-dashboard-outline-strong bg-dashboard-surface text-dashboard-foreground hover:bg-dashboard-surface-subtle' : 'border-transparent bg-dashboard-primary text-white hover:bg-dashboard-primary/90'} ${online ? '' : 'pointer-events-none opacity-50'}`}
+        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-dashboard-control border px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${quiet ? 'border-dashboard-outline-strong bg-dashboard-surface text-dashboard-foreground hover:bg-dashboard-surface-subtle' : 'border-transparent bg-dashboard-primary text-white hover:bg-dashboard-primary/90'} ${online ? '' : 'pointer-events-none opacity-50'}`}
       >
         <Video aria-hidden="true" className="size-4" />
         Join
@@ -109,17 +108,14 @@ function TodayRow({ lesson, timezone, showTutor, online }: { lesson: OverviewLes
     // title is never cut to a few letters. Wider screens: one row.
     <li className="relative grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0 sm:flex sm:items-center sm:gap-4">
       <div className="w-[4.5rem] shrink-0 text-dashboard-small">
-        <p className="font-semibold text-dashboard-foreground">{formatTime(lesson.scheduled_at, timezone)}</p>
+        <p className="font-medium text-dashboard-foreground">{formatTime(lesson.scheduled_at, timezone)}</p>
         <p className="text-dashboard-secondary text-dashboard-muted">
           <span className="sr-only">to </span>
           {formatTime(lessonEnd(lesson), timezone)}
         </p>
       </div>
-      {/* The wrappers own display: CourseSwatch sets inline-block, which beat a plain `hidden`. */}
-      <span className="hidden sm:inline-flex"><CourseSwatch color={courseColorFor(lesson.course_id ?? lesson.id)} size="lg" /></span>
       <div className="min-w-0 flex-1">
-        <p className={`flex items-center gap-2 truncate font-semibold text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>
-          <span className="inline-flex sm:hidden"><CourseSwatch color={courseColorFor(lesson.course_id ?? lesson.id)} size="sm" /></span>
+        <p className={`flex items-center gap-2 truncate font-medium text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>
           <Link href={`/dashboard/lessons/${lesson.id}`} className="truncate after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-dashboard-focus">{lesson.title}</Link>
         </p>
         <LessonSecondLine lesson={lesson} showTutor={showTutor} />
@@ -149,12 +145,12 @@ function TodayPanel({ overview, timezone, showTutor, toggle, online }: {
         <>
           {toggle}
           {overview.live_count !== null && overview.live_count !== undefined ? (
-            <Link href="/dashboard/lessons/live" className="inline-flex min-h-11 items-center gap-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+            <Link href="/dashboard/lessons/live" className="inline-flex min-h-11 items-center gap-2 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
               {overview.live_count > 0 ? <span aria-hidden="true" className="size-2 rounded-full bg-dashboard-status-live animate-dashboard-live-pulse" /> : null}
               {liveNowLabel(overview.live_count)} ›
             </Link>
           ) : null}
-          <Link href="/dashboard/schedule" className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+          <Link href="/dashboard/schedule" className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
             Open calendar ›
           </Link>
         </>
@@ -166,17 +162,17 @@ function TodayPanel({ overview, timezone, showTutor, toggle, online }: {
         </ul>
       ) : hasAny ? (
         <div>
-          <p className="font-semibold text-dashboard-foreground">No lessons today.</p>
+          <p className="font-medium text-dashboard-foreground">No lessons today.</p>
           {next ? (
             <p className="mt-1 text-dashboard-small text-dashboard-muted">
               Your next lesson is{' '}
-              <Link href={`/dashboard/lessons/${next.id}`} className="font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{formatNextLesson(next.scheduled_at, timezone)}{next.course_name ? ` · ${next.course_name}` : ''}</Link>.
+              <Link href={`/dashboard/lessons/${next.id}`} className="font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{formatNextLesson(next.scheduled_at, timezone)}{next.course_name ? ` · ${next.course_name}` : ''}</Link>.
             </p>
           ) : null}
         </div>
       ) : (
         <div>
-          <p className="font-semibold text-dashboard-foreground">Nothing scheduled yet.</p>
+          <p className="font-medium text-dashboard-foreground">Nothing scheduled yet.</p>
           <p className="mt-1 text-dashboard-small text-dashboard-muted">Lessons you schedule will show here.</p>
           <LinkButton href={NEW_LESSON_HREF} variant="secondary" className="mt-3">Schedule lesson</LinkButton>
         </div>
@@ -202,7 +198,7 @@ function WeekPanel({ overview, timezone, showTutor, onWeekChange }: {
   return (
     <Panel
       aria-labelledby="dashboard-week"
-      actions={<Link href="/dashboard/lessons" className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">All lessons ›</Link>}
+      actions={<Link href="/dashboard/lessons" className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">All lessons ›</Link>}
       title={
         <span className="flex flex-wrap items-center gap-2">
           <span id="dashboard-week">This week</span>
@@ -234,7 +230,7 @@ function WeekPanel({ overview, timezone, showTutor, onWeekChange }: {
               className={`flex min-h-14 min-w-11 flex-1 shrink-0 flex-col items-center justify-center gap-0.5 rounded-dashboard-control border px-1 py-2 focus-visible:outline-2 focus-visible:outline-dashboard-focus ${isToday ? 'border-2 border-dashboard-location' : 'border-dashboard-outline'} ${selected ? 'bg-dashboard-surface-hover' : 'bg-dashboard-surface hover:bg-dashboard-surface-subtle'}`}
             >
               <span aria-hidden="true" className="text-dashboard-secondary text-dashboard-muted">{weekdayName(day.date, 'short')}</span>
-              <span aria-hidden="true" className="text-dashboard-small font-semibold text-dashboard-foreground">{dayOfMonth(day.date)}</span>
+              <span aria-hidden="true" className="text-dashboard-small font-medium text-dashboard-foreground">{dayOfMonth(day.date)}</span>
               <span aria-hidden="true" className={`size-1.5 rounded-full ${day.lesson_count ? 'bg-dashboard-outline-strong' : ''}`} />
             </button>
           )
@@ -247,12 +243,11 @@ function WeekPanel({ overview, timezone, showTutor, onWeekChange }: {
             if (!lessons.length) return null
             return (
               <section key={day.date} aria-label={weekdayName(day.date)}>
-                <h3 className="mb-1 text-dashboard-secondary font-semibold text-dashboard-muted">{weekdayName(day.date)} {dayOfMonth(day.date)}</h3>
+                <h3 className="mb-1 text-dashboard-secondary font-medium text-dashboard-muted">{weekdayName(day.date)} {dayOfMonth(day.date)}</h3>
                 <ul className="divide-y divide-dashboard-outline">
                   {lessons.map((lesson) => (
                     <li key={lesson.id} className="relative flex items-center gap-3 py-2.5">
-                      <span className="w-[4.5rem] shrink-0 text-dashboard-small font-semibold text-dashboard-foreground">{formatTime(lesson.scheduled_at, timezone)}</span>
-                      <CourseSwatch color={courseColorFor(lesson.course_id ?? lesson.id)} />
+                      <span className="w-[4.5rem] shrink-0 text-dashboard-small font-medium text-dashboard-foreground">{formatTime(lesson.scheduled_at, timezone)}</span>
                       <span className="min-w-0 flex-1">
                         <span className={`block truncate text-dashboard-small text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>
                           <Link href={`/dashboard/lessons/${lesson.id}`} className="after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-dashboard-focus">{lesson.title}</Link>
@@ -267,7 +262,7 @@ function WeekPanel({ overview, timezone, showTutor, onWeekChange }: {
           })}
         </div>
       ) : (
-        <p className="mt-4 font-semibold text-dashboard-foreground">
+        <p className="mt-4 font-medium text-dashboard-foreground">
           {selectedDay === null ? 'Nothing scheduled this week.' : 'Nothing scheduled this day.'}
         </p>
       )}
@@ -285,12 +280,12 @@ function AttentionRow({ href, icon, entity, quiet, label, detail }: {
 }) {
   return (
     <li>
-      <Link href={href} className="flex min-h-11 items-center gap-3 rounded-dashboard-control focus-visible:outline-2 focus-visible:outline-dashboard-focus">
-        <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full ${quiet ? 'bg-dashboard-surface-subtle text-dashboard-muted' : entity === 'student' ? 'bg-dashboard-entity-student-tint text-dashboard-entity-student' : 'bg-dashboard-entity-tutor-tint text-dashboard-entity-tutor'}`}>
+      <Link href={href} className="flex min-h-11 items-center gap-3 rounded-dashboard-control py-3 focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+        <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-dashboard-surface-subtle ${quiet ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>
           {icon}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block truncate font-semibold ${quiet ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{label}</span>
+          <span className={`block truncate font-medium ${quiet ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{label}</span>
           <span className="block truncate text-dashboard-small text-dashboard-muted">{detail}</span>
         </span>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-dashboard-muted" />
@@ -322,7 +317,7 @@ function NeedsAttentionPanel({ students, tutors, notStarted, withoutTutor, links
 }) {
   return (
     <Panel aria-labelledby="dashboard-attention" title={<span id="dashboard-attention">Needs attention</span>}>
-      <ul className="space-y-1">
+      <ul className="divide-y divide-dashboard-outline">
         {toWrite ? (
           <AttentionRow
             href="/dashboard/lessons?tab=awaiting_summary"
@@ -472,14 +467,14 @@ function SuggestionsPanel({
         )
       }
     >
-      <ul className="space-y-3">
+      <ul className="divide-y divide-dashboard-outline">
         {shownRule.map((suggestion) => {
           const key = keyOf(suggestion)
           return (
-            <li key={key} className="rounded-dashboard-control border border-dashboard-outline p-3">
+            <li key={key} className="py-3 first:pt-0 last:pb-0">
               <p className="text-dashboard-small text-dashboard-foreground">{suggestionText(suggestion, timezone)}</p>
               {suggestion.kind === 'needs_work_twice' ? (
-                <p className="mt-1"><Link href={`/dashboard/lessons/${suggestion.evidence[0]?.lesson_id ?? suggestion.lesson_id}?tab=summary`} className="inline-flex min-h-11 items-center text-dashboard-secondary font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{suggestionEvidence(suggestion, timezone)}</Link></p>
+                <p className="mt-1"><Link href={`/dashboard/lessons/${suggestion.evidence[0]?.lesson_id ?? suggestion.lesson_id}?tab=summary`} className="inline-flex min-h-11 items-center text-dashboard-secondary font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{suggestionEvidence(suggestion, timezone)}</Link></p>
               ) : null}
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {suggestion.kind !== 'nothing_booked_next_week' ? (
@@ -496,12 +491,12 @@ function SuggestionsPanel({
                     >
                       Use this
                     </Button>
-                    <Link href={`/dashboard/lessons/${suggestion.lesson_id}`} className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Open lesson</Link>
+                    <Link href={`/dashboard/lessons/${suggestion.lesson_id}`} className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Open lesson</Link>
                   </>
                 ) : (
                   <LinkButton href={`${NEW_LESSON_HREF}&course=${suggestion.course_id}`} variant="secondary">Schedule a lesson</LinkButton>
                 )}
-                <button type="button" onClick={() => triggerNotNow(key, { ruleCardKey: key })} className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-semibold text-dashboard-muted hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Not now</button>
+                <button type="button" onClick={() => triggerNotNow(key, { ruleCardKey: key })} className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-medium text-dashboard-muted hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Not now</button>
               </div>
             </li>
           )
@@ -560,7 +555,7 @@ function WelcomeBanner({ kind, agencyName, dismissKey }: { kind: 'tutor' | 'admi
   return (
     <section aria-labelledby="dashboard-welcome" className="flex items-start gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface-subtle p-4">
       <div className="min-w-0 flex-1">
-        <h2 id="dashboard-welcome" className="font-semibold text-dashboard-foreground">Welcome to {agencyName || 'your agency'}.</h2>
+        <h2 id="dashboard-welcome" className="font-medium text-dashboard-foreground">Welcome to {agencyName || 'your agency'}.</h2>
         <p className="mt-1 text-dashboard-small text-dashboard-muted">
           {kind === 'tutor'
             ? 'Your admin has given you access to your courses. Test your classroom before your first lesson.'
@@ -568,7 +563,7 @@ function WelcomeBanner({ kind, agencyName, dismissKey }: { kind: 'tutor' | 'admi
         </p>
         {kind === 'tutor' ? <LinkButton href="/class/test" variant="secondary" className="mt-3">Test classroom</LinkButton> : null}
         {kind === 'admin' ? (
-          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-dashboard-small font-semibold">
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-dashboard-small font-medium">
             <Link href="/dashboard/tutors" className="text-dashboard-primary hover:underline">Open Tutors ›</Link>
             <Link href="/dashboard/team" className="text-dashboard-primary hover:underline">Open Team ›</Link>
           </p>
@@ -609,9 +604,9 @@ function SampleCourseBanner({ courseId, onDelete }: { courseId: string; onDelete
   return (
     <>
       <section aria-labelledby="dashboard-sample" className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface-subtle p-4">
-        <h2 id="dashboard-sample" className="font-semibold text-dashboard-foreground">Explore a sample course.</h2>
+        <h2 id="dashboard-sample" className="font-medium text-dashboard-foreground">Explore a sample course.</h2>
         <p className="mt-1 text-dashboard-small text-dashboard-muted">Algebra 1 Small Group is a ready-made course with a course plan, so you can see Kanvise working before your own students arrive.</p>
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-dashboard-small font-semibold">
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-dashboard-small font-medium">
           <Link href={`/dashboard/courses/${courseId}`} className="inline-flex min-h-11 items-center text-dashboard-primary hover:underline">Open the sample course</Link>
           <button type="button" onClick={() => setConfirming(true)} className="inline-flex min-h-11 items-center text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Delete sample data</button>
         </p>
@@ -672,7 +667,7 @@ export function DashboardHomeView({ overview, firstName, agencyName = '', welcom
       type="button"
       aria-pressed={mineOnly}
       onClick={() => onMineOnlyChange(!mineOnly)}
-      className={`inline-flex min-h-11 items-center rounded-dashboard-control border px-3 text-dashboard-small font-semibold focus-visible:outline-2 focus-visible:outline-dashboard-focus ${mineOnly ? 'border-dashboard-primary bg-dashboard-surface-hover text-dashboard-primary' : 'border-dashboard-outline text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}
+      className={`inline-flex min-h-11 items-center rounded-dashboard-control border px-3 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${mineOnly ? 'border-dashboard-primary bg-dashboard-surface-hover text-dashboard-primary' : 'border-dashboard-outline text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}
     >
       Mine only
     </button>

@@ -16,7 +16,7 @@ export function SkipLink({ href = '#main-content', children = 'Skip to main cont
   return (
     <a
       href={href}
-      className="sr-only z-[100000] rounded-dashboard-control bg-dashboard-surface px-4 py-3 text-dashboard-small font-semibold text-dashboard-primary shadow-dashboard-overlay focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      className="sr-only z-[100000] rounded-dashboard-control bg-dashboard-surface px-4 py-3 text-dashboard-small font-medium text-dashboard-primary shadow-dashboard-overlay focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
     >
       {children}
     </a>

@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { Link2, Search, Unlink } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { TimezonePicker } from '@/components/dashboard/settings/timezone-picker'
@@ -60,11 +59,11 @@ export function LessonCourseStep(props: {
   if (courses.length === 0) {
     return (
       <div className="space-y-3 py-4 text-center">
-        <p className="font-semibold text-dashboard-foreground">You need a course first.</p>
+        <p className="font-medium text-dashboard-foreground">You need a course first.</p>
         {canCreateCourse ? (
           <>
             <p className="text-dashboard-small text-dashboard-muted">Lessons belong to a course. Create one, then come back to schedule.</p>
-            <Link href="/dashboard/courses?new=1" className="inline-flex min-h-11 items-center justify-center rounded-dashboard-control bg-dashboard-primary px-4 font-semibold text-on-primary">Create a course</Link>
+            <Link href="/dashboard/courses?new=1" className="inline-flex min-h-11 items-center justify-center rounded-dashboard-control bg-dashboard-primary px-4 font-medium text-on-primary">Create a course</Link>
           </>
         ) : (
           <p className="text-dashboard-small text-dashboard-muted">Ask your admin to add you to a course.</p>
@@ -82,16 +81,16 @@ export function LessonCourseStep(props: {
     <div className="space-y-5">
       {locked && course ? (
         <div>
-          <p className="text-sm font-semibold text-dashboard-foreground">Course</p>
+          <p className="text-sm font-medium text-dashboard-foreground">Course</p>
           <div className="flex min-h-11 items-center gap-3">
-            <CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="md" />
-            <span className="min-w-0 flex-1 truncate font-semibold text-dashboard-foreground">{course.name}</span>
-            <button type="button" onClick={onUnlock} className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline">Change</button>
+            
+            <span className="min-w-0 flex-1 truncate font-medium text-dashboard-foreground">{course.name}</span>
+            <button type="button" onClick={onUnlock} className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline">Change</button>
           </div>
         </div>
       ) : (
         <div className="flex items-end gap-3">
-          {course ? <CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="md" className="mb-2.5" /> : null}
+          
           <div className="min-w-0 flex-1">
             <Field label="Course" error={errors.course}>
               <select className={fieldControlClassName} value={values.courseId} onChange={(event) => onCourse(event.target.value)} data-autofocus="">
@@ -105,11 +104,11 @@ export function LessonCourseStep(props: {
 
       {course ? (
         <fieldset aria-describedby={errors.students ? 'lesson-students-error' : undefined}>
-          <legend className="flex w-full items-center justify-between gap-2 text-sm font-semibold text-dashboard-foreground">
+          <legend className="flex w-full items-center justify-between gap-2 text-sm font-medium text-dashboard-foreground">
             <span>Students</span>
             <span className="flex items-center gap-1 text-dashboard-secondary font-normal text-dashboard-muted">
               <span aria-live="polite">{selectedLabel(values.studentIds.length, people.length)}</span>
-              {values.studentIds.length > 0 ? <button type="button" onClick={() => onChange({ studentIds: [] })} className="inline-flex min-h-11 items-center px-2 font-semibold text-dashboard-primary hover:underline">Clear</button> : null}
+              {values.studentIds.length > 0 ? <button type="button" onClick={() => onChange({ studentIds: [] })} className="inline-flex min-h-11 items-center px-2 font-medium text-dashboard-primary hover:underline">Clear</button> : null}
             </span>
           </legend>
           {everyone.length === 0 ? (
@@ -194,7 +193,7 @@ export function ClashWarning({ state, zone, viewerId }: { state: ClashState; zon
         {shown.map((clash, index) => <li key={`${clash.kind}-${clash.scheduled_at}-${index}`}>{clashLine(clash, zone, viewerId)}</li>)}
       </ul>
       {state.clashes.length > shown.length ? <p className="mt-1">and {state.clashes.length - shown.length} more.</p> : null}
-      <p className="mt-1">You can still schedule this lesson. <Link href="/dashboard/schedule" className="font-semibold underline underline-offset-2">See calendar</Link></p>
+      <p className="mt-1">You can still schedule this lesson. <Link href="/dashboard/schedule" className="font-medium underline underline-offset-2">See calendar</Link></p>
     </Alert>
   )
 }
@@ -243,7 +242,7 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
           <p className="flex flex-wrap items-center gap-2 text-dashboard-small text-dashboard-muted">
             <Link2 aria-hidden="true" className="size-4" />
             <span>Linked to the course plan.</span>
-            <button type="button" onClick={() => onChange({ planTopicId: null, planTopicTitle: null })} className="inline-flex min-h-11 items-center gap-1 font-semibold text-dashboard-primary hover:underline">
+            <button type="button" onClick={() => onChange({ planTopicId: null, planTopicTitle: null })} className="inline-flex min-h-11 items-center gap-1 font-medium text-dashboard-primary hover:underline">
               <Unlink aria-hidden="true" className="size-4" />Unlink
             </button>
           </p>
@@ -255,14 +254,14 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-dashboard-small text-dashboard-muted">From the course plan:</span>
                 {chips.map((item) => (
-                  <button key={item.topic_id} type="button" onClick={() => link(item.topic_id, item.title)} className="inline-flex min-h-11 items-center rounded-full border border-dashboard-outline px-3 text-dashboard-small font-semibold text-dashboard-foreground hover:bg-dashboard-surface-subtle">{item.title}</button>
+                  <button key={item.topic_id} type="button" onClick={() => link(item.topic_id, item.title)} className="inline-flex min-h-11 items-center rounded-full border border-dashboard-outline px-3 text-dashboard-small font-medium text-dashboard-foreground hover:bg-dashboard-surface-subtle">{item.title}</button>
                 ))}
               </div>
             ) : null}
             {differing ? <p className="text-dashboard-small text-dashboard-muted">{differing}</p> : null}
             {(plan?.topics.length ?? 0) > 0 ? (
               browsing ? (
-                <label className="block text-dashboard-small font-semibold text-dashboard-foreground">Browse the plan
+                <label className="block text-dashboard-small font-medium text-dashboard-foreground">Browse the plan
                   <select className={`${fieldControlClassName} mt-1.5`} value="" onChange={(event) => {
                     const topic = plan?.topics.find((item) => item.id === event.target.value)
                     if (topic) { link(topic.id, topic.title); setBrowsing(false) }
@@ -272,7 +271,7 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
                   </select>
                 </label>
               ) : (
-                <button type="button" onClick={() => setBrowsing(true)} className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline">Browse the plan</button>
+                <button type="button" onClick={() => setBrowsing(true)} className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline">Browse the plan</button>
               )
             ) : null}
           </div>
@@ -285,12 +284,12 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
         {changingZone ? (
           <div className="space-y-2">
             <TimezonePicker value={values.timezone} onChange={(zone) => { if (zone) onChange({ timezone: zone }) }} />
-            <button type="button" onClick={() => setChangingZone(false)} className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline">Done</button>
+            <button type="button" onClick={() => setChangingZone(false)} className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline">Done</button>
           </div>
         ) : (
           <p className="text-dashboard-small text-dashboard-muted">
             Times in {zoneLabel(values.timezone)}{zoneAbbreviation(values.timezone) ? ` (${zoneAbbreviation(values.timezone)})` : ''}.{' '}
-            <button type="button" onClick={() => setChangingZone(true)} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary hover:underline">Change</button>
+            <button type="button" onClick={() => setChangingZone(true)} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary hover:underline">Change</button>
           </p>
         )}
       </div>
@@ -308,14 +307,14 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
         {values.repeat !== 'none' ? (
           <div className="space-y-3 rounded-dashboard-control border border-dashboard-outline p-3">
             {values.repeat === 'custom' ? (
-              <label className="block text-dashboard-small font-semibold text-dashboard-foreground">Repeat every
+              <label className="block text-dashboard-small font-medium text-dashboard-foreground">Repeat every
                 <select className={`${fieldControlClassName} mt-1.5`} value={values.everyWeeks} onChange={(event) => onChange({ everyWeeks: Number(event.target.value) })}>
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((count) => <option key={count} value={count}>{count === 1 ? '1 week' : `${count} weeks`}</option>)}
                 </select>
               </label>
             ) : null}
             <fieldset>
-              <legend className="text-dashboard-small font-semibold text-dashboard-foreground">On</legend>
+              <legend className="text-dashboard-small font-medium text-dashboard-foreground">On</legend>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {DAY_LABELS.map((label, index) => {
                   const weekday = index + 1
@@ -329,14 +328,14 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
                         checked={on}
                         onChange={() => onChange({ weekdays: on ? values.weekdays.filter((day) => day !== weekday) : [...values.weekdays, weekday] })}
                       />
-                      <span aria-hidden="true" className="inline-flex size-11 items-center justify-center rounded-full border border-dashboard-outline text-dashboard-small font-semibold text-dashboard-foreground peer-checked:border-dashboard-primary peer-checked:bg-dashboard-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-dashboard-focus">{label}</span>
+                      <span aria-hidden="true" className="inline-flex size-11 items-center justify-center rounded-full border border-dashboard-outline text-dashboard-small font-medium text-dashboard-foreground peer-checked:border-dashboard-primary peer-checked:bg-dashboard-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-dashboard-focus">{label}</span>
                     </label>
                   )
                 })}
               </div>
             </fieldset>
             <fieldset className="space-y-2">
-              <legend className="text-dashboard-small font-semibold text-dashboard-foreground">Ends</legend>
+              <legend className="text-dashboard-small font-medium text-dashboard-foreground">Ends</legend>
               <label className="flex min-h-11 items-center gap-3">
                 <input type="radio" name="lesson-repeat-end" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={values.endsMode === 'after'} onChange={() => onChange({ endsMode: 'after' })} />
                 <span>After</span>
@@ -374,7 +373,7 @@ function ReviewRow({ label, children, onEdit, editLabel }: { label: string; chil
       <dt className="w-24 shrink-0 text-dashboard-small text-dashboard-muted">{label}</dt>
       <dd className="flex min-w-0 flex-1 items-start gap-3">
         <span className="min-w-0 flex-1 break-words text-dashboard-foreground">{children}</span>
-        {onEdit ? <button type="button" onClick={onEdit} aria-label={editLabel ?? `Edit ${label.toLowerCase()}`} className="-my-2 inline-flex min-h-11 shrink-0 items-center px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline">Edit</button> : null}
+        {onEdit ? <button type="button" onClick={onEdit} aria-label={editLabel ?? `Edit ${label.toLowerCase()}`} className="-my-2 inline-flex min-h-11 shrink-0 items-center px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline">Edit</button> : null}
       </dd>
     </div>
   )

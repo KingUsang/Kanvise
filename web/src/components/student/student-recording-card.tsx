@@ -47,7 +47,7 @@ export function StudentRecordingCardView({ state, zone, online = true, onRetry, 
   const line = attendanceLine(data, zone)
   return (
     <Card aria-labelledby="student-recording" className="space-y-3">
-      <h2 id="student-recording" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Recording</h2>
+      <h2 id="student-recording" className="text-dashboard-section-title font-medium text-dashboard-foreground">Recording</h2>
       {line ? <p className="text-dashboard-small text-dashboard-foreground">{line}</p> : null}
       {data.recording ? (
         <div className="flex flex-wrap items-center gap-3">

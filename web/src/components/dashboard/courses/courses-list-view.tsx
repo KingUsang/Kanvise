@@ -6,7 +6,6 @@ import { Plus, Search } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ResponsiveTable } from '@/components/ui/data-list'
 import { fieldControlClassName } from '@/components/ui/field'
 import { ActiveFilterChips, FilterSheet } from '@/components/ui/filter-sheet'
@@ -43,7 +42,6 @@ export function CoursesListSkeleton() {
 function CourseCell({ row }: { row: CourseListRow }) {
   return (
     <span className="flex min-w-0 items-center gap-3">
-      <CourseSwatch color={courseColorOf({ id: row.id, colour: row.colour })} size="md" />
       <span className="truncate">{row.name}</span>
       {row.is_trial ? <Badge tone="info">Trial</Badge> : null}
       {row.status === 'archived' ? <Badge>Archived</Badge> : null}
@@ -70,7 +68,7 @@ export function SampleCourseBanner({ courseId }: { courseId: string }) {
   return (
     <section aria-label="Sample course" className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface-subtle px-4 py-3">
       <p className="min-w-0 flex-1 text-dashboard-small text-dashboard-foreground">A sample course shows how Kanvise works. It&apos;s kept out of this list.</p>
-      <Link href={`/dashboard/courses/${courseId}`} className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline">Open the sample course ›</Link>
+      <Link href={`/dashboard/courses/${courseId}`} className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline">Open the sample course ›</Link>
     </section>
   )
 }
@@ -148,7 +146,7 @@ export function CoursesListView({ state, filters, canCreate, showTutors, tutors 
       {header}
       {banner}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 basis-full sm:basis-56">
+        <div className="relative min-w-0 flex-1 basis-full sm:max-w-md sm:basis-56">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
           <input
             type="search"
@@ -164,27 +162,27 @@ export function CoursesListView({ state, filters, canCreate, showTutors, tutors 
           onApply={() => onFiltersChange({ ...draft, page: 1 })}
         >
           <div className="space-y-4">
-            <label className="block text-sm font-semibold text-dashboard-foreground">Student
+            <label className="block text-sm font-medium text-dashboard-foreground">Student
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.student_id} onChange={(event) => setDraft((current) => ({ ...current, student_id: event.target.value }))}>
                 <option value="">All students</option>
                 {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
               </select>
             </label>
             {showTutors && tutors.length > 0 ? (
-              <label className="block text-sm font-semibold text-dashboard-foreground">Tutor
+              <label className="block text-sm font-medium text-dashboard-foreground">Tutor
                 <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.tutor_id} onChange={(event) => setDraft((current) => ({ ...current, tutor_id: event.target.value }))}>
                   <option value="">All tutors</option>
                   {tutors.map((tutor) => <option key={tutor.id} value={tutor.id}>{tutor.name}</option>)}
                 </select>
               </label>
             ) : null}
-            <label className="block text-sm font-semibold text-dashboard-foreground">Subject
+            <label className="block text-sm font-medium text-dashboard-foreground">Subject
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.subject} onChange={(event) => setDraft((current) => ({ ...current, subject: event.target.value }))}>
                 <option value="">All subjects</option>
                 {subjects.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
               </select>
             </label>
-            <label className="block text-sm font-semibold text-dashboard-foreground">Status
+            <label className="block text-sm font-medium text-dashboard-foreground">Status
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.status} onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value as CourseFilters['status'] }))}>
                 <option value="all">Active and trial</option>
                 <option value="active">Active</option>
@@ -214,12 +212,12 @@ export function CoursesListView({ state, filters, canCreate, showTutors, tutors 
         <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
           {filtering ? (
             <>
-              <p className="font-semibold text-dashboard-foreground">No courses match.</p>
+              <p className="font-medium text-dashboard-foreground">No courses match.</p>
               <Button className="mt-4" variant="outline" onClick={clearAll}>Clear filters</Button>
             </>
           ) : (
             <>
-              <p className="font-semibold text-dashboard-foreground">No active courses.</p>
+              <p className="font-medium text-dashboard-foreground">No active courses.</p>
               <p className="mt-1 text-dashboard-small text-dashboard-muted">Every course is archived.</p>
               <Button className="mt-4" variant="outline" onClick={() => { setDraft((current) => ({ ...current, status: 'archived' })); onFiltersChange({ status: 'archived', page: 1 }) }}>Show archived courses</Button>
             </>
@@ -243,7 +241,6 @@ export function CoursesListView({ state, filters, canCreate, showTutors, tutors 
             card={{
               title: (row) => (
                 <span className="inline-flex max-w-full items-center gap-2">
-                  <CourseSwatch color={courseColorOf({ id: row.id, colour: row.colour })} size="md" />
                   <span className="truncate">{row.name}</span>
                   {row.is_trial ? <Badge tone="info">Trial</Badge> : null}
                   {row.status === 'archived' ? <Badge>Archived</Badge> : null}

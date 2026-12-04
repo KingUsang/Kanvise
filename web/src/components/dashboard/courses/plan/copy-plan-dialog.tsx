@@ -5,7 +5,6 @@ import { Search } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ModalDialog } from '@/components/ui/dialog'
 import { fieldControlClassName } from '@/components/ui/field'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
@@ -130,10 +129,10 @@ export function CopyPlanDialog({ open, state, sources, onRetry, onClose, onCopy,
                   return (
                     <label key={item.course_id} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-dashboard-control border px-3 py-2 focus-within:outline-2 focus-within:outline-dashboard-focus ${selected ? 'border-dashboard-primary bg-dashboard-surface-subtle' : 'border-dashboard-outline'}`}>
                       <input type="radio" name="copy-source" value={item.course_id} checked={selected} onChange={() => setChosen(item.course_id)} className="size-4 accent-[var(--dashboard-primary)]" />
-                      <CourseSwatch color={courseColorOf({ id: item.course_id, colour: item.colour })} />
+                      
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 items-center gap-2">
-                          <span className="truncate font-semibold text-dashboard-foreground">{item.name}</span>
+                          <span className="truncate font-medium text-dashboard-foreground">{item.name}</span>
                           {item.is_sample ? <Badge>Sample</Badge> : null}
                           {item.archived ? <Badge>Archived</Badge> : null}
                         </span>
@@ -146,7 +145,7 @@ export function CopyPlanDialog({ open, state, sources, onRetry, onClose, onCopy,
             )}
           </div>
           <section aria-label="Preview" className="min-w-0 rounded-dashboard-control border border-dashboard-outline p-3">
-            <h3 className="text-dashboard-small font-semibold text-dashboard-foreground">Preview</h3>
+            <h3 className="text-dashboard-small font-medium text-dashboard-foreground">Preview</h3>
             {!source || !preview ? <p className="mt-1 text-dashboard-small text-dashboard-muted">Choose a plan to see its modules and topics.</p>
               : preview.state === 'loading' ? <SkeletonGroup label="Loading preview" className="mt-2 space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-3/4" /></SkeletonGroup>
                 : preview.state === 'error' ? <p role="alert" className="mt-1 text-dashboard-small text-dashboard-danger">We couldn&apos;t load this preview. You can still copy the plan.</p>
@@ -155,7 +154,7 @@ export function CopyPlanDialog({ open, state, sources, onRetry, onClose, onCopy,
                       <ol className="space-y-2">
                         {preview.modules.map((module, index) => (
                           <li key={module.id}>
-                            <p className="text-dashboard-small font-semibold text-dashboard-foreground">{index + 1}. {module.title}</p>
+                            <p className="text-dashboard-small font-medium text-dashboard-foreground">{index + 1}. {module.title}</p>
                             <ul className="ml-4 list-disc text-dashboard-secondary text-dashboard-muted">
                               {module.topics.map((topic) => <li key={topic.id}>{topic.title}</li>)}
                             </ul>

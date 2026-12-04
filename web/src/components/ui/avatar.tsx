@@ -32,7 +32,7 @@ export function Avatar({ name, src, size = 'md', shape = 'circle', decorative = 
 }) {
   const [failed, setFailed] = useState(false)
   const shapeClass = shape === 'square' ? 'rounded-dashboard-control' : 'rounded-full'
-  const base = `inline-flex shrink-0 items-center justify-center overflow-hidden font-semibold ${sizeClasses[size]} ${shapeClass} ${className}`.trim()
+  const base = `inline-flex shrink-0 items-center justify-center overflow-hidden font-medium ${sizeClasses[size]} ${shapeClass} ${className}`.trim()
   const a11y = decorative ? { 'aria-hidden': true as const } : { role: 'img' as const, 'aria-label': name }
 
   if (src && !failed) {

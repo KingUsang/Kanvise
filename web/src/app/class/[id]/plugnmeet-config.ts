@@ -39,7 +39,8 @@ function httpsAsset(origin: string, path: string): string | undefined {
 
 /**
  * PlugNMeet's `designCustomization` color keys style the Light theme; Dark theme overrides
- * live in `plugnmeet-kanvise-dark.css` under `html.dark #plugNmeet-app`.
+ * live in `plugnmeet-kanvise-dark.css`, which overrides PlugNMeet's dark theme variables under `body.dark`
+ * (PlugNMeet sets its dark class on <body>, from the device setting and its own header switch).
  */
 export function buildDesignCustomization(origin: string): PlugNmeetBrand {
   const c = KANVISE_ROOM_COLOURS

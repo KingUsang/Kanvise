@@ -7,7 +7,6 @@ import { AlertDialog, ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Alert } from '@/components/ui/alert'
 import { OnlineOnlyButton } from '@/components/ui/online-only-button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { toast } from '@/lib/toast'
 import {
@@ -154,7 +153,7 @@ function UploadDialogBody({
             onDrop={(event: DragEvent) => { event.preventDefault(); setDragging(false); add(event.dataTransfer.files) }}
             className={`flex min-h-[132px] w-full flex-col items-center justify-center gap-1 rounded-dashboard-panel border-2 border-dashed px-4 py-6 text-center focus-visible:outline-2 focus-visible:outline-dashboard-focus ${dragging ? 'border-dashboard-primary bg-dashboard-primary/5' : 'border-dashboard-outline'}`}
           >
-            <span className="font-semibold text-dashboard-foreground">Click to choose files or drag them here</span>
+            <span className="font-medium text-dashboard-foreground">Click to choose files or drag them here</span>
             <span className="text-dashboard-small text-dashboard-muted">PNG, JPG, PDF, Word or PowerPoint · up to 20 MB each</span>
           </button>
         ) : (
@@ -177,7 +176,7 @@ function UploadDialogBody({
                         />
                       ) : (
                         <>
-                          <p className="truncate font-semibold text-dashboard-foreground">{row.title}</p>
+                          <p className="truncate font-medium text-dashboard-foreground">{row.title}</p>
                           <p className="text-dashboard-small text-dashboard-muted">{formatBytes(row.file.size)}</p>
                         </>
                       )}
@@ -187,7 +186,7 @@ function UploadDialogBody({
                     {row.status !== 'done' && row.status !== 'uploading' ? (
                       <>
                         {!row.problem ? (
-                          <button type="button" onClick={() => patch(row.id, { renaming: true })} aria-label={`Rename ${row.title}`} className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-semibold text-dashboard-primary">Rename</button>
+                          <button type="button" onClick={() => patch(row.id, { renaming: true })} aria-label={`Rename ${row.title}`} className="inline-flex min-h-11 items-center px-2 text-dashboard-small font-medium text-dashboard-primary">Rename</button>
                         ) : null}
                         <button type="button" onClick={() => setRows((current) => current.filter((item) => item.id !== row.id))} aria-label={`Remove ${row.title}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-dashboard-muted hover:text-dashboard-foreground">
                           <X aria-hidden="true" className="size-4" />
@@ -205,13 +204,13 @@ function UploadDialogBody({
                   {row.status === 'failed' ? (
                     <p role="alert" className="mt-1 flex flex-wrap items-center gap-x-2 text-dashboard-small text-dashboard-danger">
                       <span>{row.error}</span>
-                      <button type="button" onClick={() => void start()} disabled={busy} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary underline underline-offset-2">Try again</button>
+                      <button type="button" onClick={() => void start()} disabled={busy} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary underline underline-offset-2">Try again</button>
                     </p>
                   ) : null}
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-small font-semibold text-dashboard-primary">
+            <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-small font-medium text-dashboard-primary">
               <Plus aria-hidden="true" className="size-4" />Add more files
             </button>
           </div>
@@ -227,7 +226,7 @@ function UploadDialogBody({
         {canShareWithTeam ? (
           <label className="flex min-h-11 items-start gap-3 text-dashboard-small text-dashboard-foreground">
             <input type="checkbox" checked={teamShared} onChange={(event) => setTeamShared(event.target.checked)} disabled={busy} className="mt-0.5 size-5 shrink-0" />
-            <span><span className="block font-semibold">Share with the team</span><span className="text-dashboard-muted">Every tutor in your agency can see these files and use them in their lessons.</span></span>
+            <span><span className="block font-medium">Share with the team</span><span className="text-dashboard-muted">Every tutor in your agency can see these files and use them in their lessons.</span></span>
           </label>
         ) : null}
 
@@ -300,7 +299,7 @@ function FolderDialogBody({ open, mode = 'create', initialName = '', initialTeam
         {canShareWithTeam ? (
           <label className="flex min-h-11 items-start gap-3 text-dashboard-small text-dashboard-foreground">
             <input type="checkbox" checked={teamShared} onChange={(event) => setTeamShared(event.target.checked)} className="mt-0.5 size-5 shrink-0" />
-            <span><span className="block font-semibold">Share with the team</span><span className="text-dashboard-muted">Every tutor in your agency can see this folder.</span></span>
+            <span><span className="block font-medium">Share with the team</span><span className="text-dashboard-muted">Every tutor in your agency can see this folder.</span></span>
           </label>
         ) : null}
       </form>
@@ -430,8 +429,8 @@ function AttachToCourseDialogBody({ open, title, courses, state, attachedIds, on
                       checked={picked.includes(course.id)}
                       onChange={(event) => setPicked((current) => (event.target.checked ? [...current, course.id] : current.filter((id) => id !== course.id)))}
                     />
-                    <CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="sm" />
-                    <span className="min-w-0 truncate font-semibold text-dashboard-foreground">{course.name}</span>
+                    
+                    <span className="min-w-0 truncate font-medium text-dashboard-foreground">{course.name}</span>
                   </label>
                 </li>
               ))}
@@ -465,7 +464,7 @@ export function DeleteFileDialog({ open, title, courseCount, pending, error, onC
       title="Delete this file?"
       description={(
         <>
-          <span className="block font-semibold text-dashboard-foreground">{title}</span>
+          <span className="block font-medium text-dashboard-foreground">{title}</span>
           <span className="mt-1 block">
             {courseCount > 0
               ? `It will be removed from ${courseCount === 1 ? '1 course' : `${courseCount} courses`}. Students won't be able to open it any more. You can restore it from Recently deleted for 30 days.`
@@ -502,7 +501,7 @@ export function DeleteFolderDialog({ open, name, files, courses, pending, error,
       title="Delete this folder?"
       description={(
         <>
-          <span className="block font-semibold text-dashboard-foreground">{name}</span>
+          <span className="block font-medium text-dashboard-foreground">{name}</span>
           {parts.length ? <span className="mt-1 block">{parts.join(' ')}</span> : null}
           {error ? <span role="alert" className="mt-2 block text-dashboard-danger">{error}</span> : null}
         </>

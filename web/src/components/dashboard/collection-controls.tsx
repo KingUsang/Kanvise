@@ -65,7 +65,7 @@ export function CollectionToolbar<Value extends string>({
           />
         </label>
 
-        <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface px-3 text-sm font-semibold text-dashboard-foreground sm:w-44">
+        <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface px-3 text-sm font-medium text-dashboard-foreground sm:w-44">
           <SlidersHorizontal aria-hidden="true" size={17} className="shrink-0 text-dashboard-muted" />
           <span className="sr-only">{filterLabel}</span>
           <select

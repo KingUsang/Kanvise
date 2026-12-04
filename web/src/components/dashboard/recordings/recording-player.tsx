@@ -68,7 +68,7 @@ export function PlayerFrame({ state, onRetry, onVideoError }: { state: PlayerFra
               type="button"
               aria-pressed={speed === value}
               onClick={() => choose(value)}
-              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-dashboard-control border px-3 text-dashboard-small font-semibold focus-visible:outline-2 focus-visible:outline-dashboard-focus ${speed === value ? 'border-dashboard-primary bg-dashboard-surface-hover text-dashboard-primary' : 'border-dashboard-outline text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}
+              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-dashboard-control border px-3 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${speed === value ? 'border-dashboard-primary bg-dashboard-surface-hover text-dashboard-primary' : 'border-dashboard-outline text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}
             >
               {value}×
             </button>

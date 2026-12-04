@@ -74,7 +74,7 @@ export function StudentFields({ values, errors, onChange, courses, showCourse, s
         <label className="flex items-start gap-3">
           <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={values.recording_consent} onChange={(event) => onChange({ recording_consent: event.target.checked })} />
           <span className="min-w-0">
-            <span className="block text-sm font-semibold text-dashboard-foreground">Recording consent already given</span>
+            <span className="block text-sm font-medium text-dashboard-foreground">Recording consent already given</span>
             <span className="mt-0.5 block text-xs text-dashboard-muted">Tick only if the student, or their family for a child, has agreed to lessons being recorded. Leave it unticked if they haven&apos;t yet: their lessons won&apos;t be recorded until you record consent on their page.</span>
           </span>
         </label>

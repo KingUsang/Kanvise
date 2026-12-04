@@ -51,7 +51,7 @@ export function roleConflictMessage(invitation: Pick<SignInInvitationData, 'role
 }
 
 const quietButton = 'inline-flex min-h-11 items-center justify-center px-3 text-sm font-medium text-[#625e6e] underline underline-offset-2 hover:text-[#302c39] disabled:opacity-60'
-const secondaryButton = 'flex min-h-12 w-full items-center justify-center rounded-xl border border-[#c9c6d7] bg-white px-5 text-sm font-semibold text-[#302c39] transition hover:bg-[#f7f6fb] focus:outline-none focus:ring-4 focus:ring-[#2e2877]/15 disabled:cursor-not-allowed disabled:opacity-60'
+const secondaryButton = 'flex min-h-12 w-full items-center justify-center rounded-xl border border-[#c9c6d7] bg-white px-5 text-sm font-medium text-[#302c39] transition hover:bg-[#f7f6fb] focus:outline-none focus:ring-4 focus:ring-[#2e2877]/15 disabled:cursor-not-allowed disabled:opacity-60'
 
 export function SignInInvitation({
   invitation, viewer, signInHref, accepting = false, declining = false, error = '', conflict = false,

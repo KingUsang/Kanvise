@@ -103,7 +103,7 @@ export function PlanTabView({ state, viewing, announcement, offlineReason, start
       <LiveRegion message={announcement} />
       {status === 'draft' ? (
         <Alert tone="info">
-          <span className="flex flex-wrap items-center gap-3">
+          <span className="flex w-full flex-wrap items-center justify-between gap-3">
             <span>This plan is a draft. Read it, then press Use this plan.</span>
             <Button variant="primary" onClick={actions.onUseDraft} disabled={Boolean(offlineReason)} disabledReason={offlineReason}>Use this plan</Button>
           </span>
@@ -127,7 +127,7 @@ export function PlanTabView({ state, viewing, announcement, offlineReason, start
 
       {group || plan.students.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="plan-viewing" className="text-dashboard-small font-semibold text-dashboard-foreground">Viewing</label>
+          <label htmlFor="plan-viewing" className="text-dashboard-small font-medium text-dashboard-foreground">Viewing</label>
           {plan.view.one_to_one ? (
             <span id="plan-viewing" className="inline-flex min-h-11 items-center text-dashboard-small text-dashboard-foreground">{plan.students[0] ? fullNameOf(plan.students[0]) : ''}</span>
           ) : (

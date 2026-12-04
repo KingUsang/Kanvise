@@ -118,13 +118,16 @@ onboardingRouter.put('/', async (c) => {
     }
   }
 
-  // ONB-07: a team's name is what tutors and students see. An independent
-  // account keeps the name it was created with.
+  // ONB-07: a team's name is what tutors and students see.
   let nameSaved = true
   if (resolved.teaching_mode === 'team' && body.agency_name && !body.use_defaults) {
     const type = await loadAccountType(account.id)
-    if (!type.error && type.accountType === 'centre') {
-      const { error: nameError } = await db.from('schools').update({ name: body.agency_name }).eq('id', account.id)
+    // Sign-up always creates an independent account. Choosing "With a team" on the
+    // very first save turns it into an agency; a later save never converts it.
+    const firstSave = !existing.answers
+    const becomesAgency = !type.error && type.accountType === 'independent' && firstSave
+    if (!type.error && (type.accountType === 'centre' || becomesAgency)) {
+      const { error: nameError } = await db.from('schools').update(becomesAgency ? { name: body.agency_name, account_type: 'centre' } : { name: body.agency_name }).eq('id', account.id)
       if (nameError) {
         console.error('[onboarding] Agency name update failed', { code: nameError.code })
         nameSaved = false

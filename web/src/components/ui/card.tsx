@@ -42,7 +42,7 @@ export function Panel({ title, description, actions, children, headingLevel = 2,
     <section {...props} className={cardClassName({ padding: 'none', className })}>
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-dashboard-outline px-5 py-4 sm:px-6">
         <div className="min-w-0">
-          <Heading className="text-dashboard-section-title font-semibold text-dashboard-foreground">{title}</Heading>
+          <Heading className="text-dashboard-section-title font-medium text-dashboard-foreground">{title}</Heading>
           {description ? <p className="mt-0.5 text-dashboard-small text-dashboard-muted">{description}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

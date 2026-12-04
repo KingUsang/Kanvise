@@ -109,8 +109,8 @@ export function ClassStudentInviteDialog({
           </Field>
         </div>
         <div className="mt-4 rounded-dashboard-panel border border-dashboard-primary/15 bg-dashboard-primary/5 px-4 py-3">
-          <p className="text-xs font-bold uppercase tracking-[.12em] text-dashboard-muted">Add to Class</p>
-          <p className="mt-1 font-bold text-dashboard-foreground">{className}</p>
+          <p className="text-xs font-medium uppercase tracking-[.12em] text-dashboard-muted">Add to Class</p>
+          <p className="mt-1 font-medium text-dashboard-foreground">{className}</p>
         </div>
         <footer className="mt-6 flex flex-col-reverse gap-2 border-t border-dashboard-outline pt-5 sm:flex-row sm:justify-end">
           <Button type="button" variant="quiet" onClick={onClose} disabled={sending}>Cancel</Button>

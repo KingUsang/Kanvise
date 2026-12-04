@@ -79,7 +79,7 @@ export function StudentHome() {
     enabled: Boolean(dashboard.data),
   })
   if (dashboard.isPending) return <PageLoadingState label="Loading Home" />
-  if (dashboard.isError || !dashboard.data) return <div className="mx-auto max-w-3xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Home." onRetry={() => void dashboard.refetch()} /></div>
+  if (dashboard.isError || !dashboard.data) return <div className="w-full max-w-6xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Home." onRetry={() => void dashboard.refetch()} /></div>
   const inAccount = <T extends { account: { id: string } }>(items: T[] | undefined) => (items ?? []).filter((item) => !accountId || item.account.id === accountId)
   const accountLessons = inAccount(lessons.data?.rows)
   const accountCourses = inAccount(courses.data)
