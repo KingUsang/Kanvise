@@ -68,7 +68,7 @@ export function OnboardingExperience({ firstName, another = false }: { firstName
           </button>
         </span>
       </header>
-      <main id="main-content" className="mx-auto w-full max-w-[560px] px-4 pb-16 pt-6">
+      <main id="main-content" className="mx-auto w-full max-w-[560px] px-4 pb-16 pt-6 md:pt-[12vh]">
         {mode === 'chat' ? (
           <OnboardingChat
               firstName={firstName}
