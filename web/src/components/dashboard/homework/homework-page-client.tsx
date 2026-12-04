@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { AlertDialog } from '@/components/ui/dialog'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { useActiveAccountId } from '@/lib/account-preference'
 import { MarkingSheet } from './marking-sheet'
@@ -57,15 +58,20 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
   const [markingStudent, setMarkingStudent] = useState<HomeworkDetail['students'][number] | null>(null)
   const { text: dueText, overdue } = dueDateLabel(homework.deadline_at)
   const isClosed = homework.status === 'closed'
+  const [confirmClose, setConfirmClose] = useState(false)
+  const [closing, setClosing] = useState(false)
 
   async function handleClose() {
-    if (!confirm('Close this homework? No more hand-ins will be accepted.')) return
+    setClosing(true)
     try {
       await closeHomework(homework.id)
       toast.success('Homework closed.')
+      setConfirmClose(false)
       onRefetch()
     } catch {
       toast.error('We couldn\'t close the homework. Try again.')
+    } finally {
+      setClosing(false)
     }
   }
 
@@ -88,7 +94,16 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
         title={homework.title}
         status={<Badge tone={isClosed ? 'neutral' : overdue ? 'warning' : 'info'}>{isClosed ? 'Closed' : overdue ? 'Past due' : 'Open'}</Badge>}
         primaryAction={nextUnmarked ? <Button variant="primary" onClick={() => setMarkingStudent(nextUnmarked)}>Mark next</Button> : undefined}
-        menuItems={!isClosed ? [{ label: 'Close', onSelect: () => void handleClose() }] : []}
+        menuItems={!isClosed ? [{ label: 'Close', onSelect: () => setConfirmClose(true) }] : []}
+      />
+      <AlertDialog
+        open={confirmClose}
+        title="Close this homework?"
+        description="No more hand-ins will be accepted."
+        confirmLabel="Close homework"
+        onConfirm={() => void handleClose()}
+        onCancel={() => setConfirmClose(false)}
+        pending={closing}
       />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { AlertDialog } from '@/components/ui/dialog'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { setTopicStatus } from '@/lib/course-plan-api'
 import { submitKaviFeedback } from '@/lib/kavi/api'
@@ -43,6 +44,8 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
   const [dismissedTopics, setDismissedTopics] = useState<Set<string>>(() => new Set())
   const [makingNext, setMakingNext] = useState(false)
   const [sending, setSending] = useState(false)
+  const [confirmClose, setConfirmClose] = useState(false)
+  const [closing, setClosing] = useState(false)
 
   const isClosed = quiz.status === 'closed'
   const totalStudents = quiz.students.length
@@ -80,13 +83,16 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
   }
 
   async function handleClose() {
-    if (!confirm('Close this quiz? Students won\'t be able to start it.')) return
+    setClosing(true)
     try {
       await closeQuiz(quiz.id)
       toast.success('Quiz closed.')
+      setConfirmClose(false)
       onRefetch()
     } catch {
       toast.error('We couldn\'t close the quiz. Try again.')
+    } finally {
+      setClosing(false)
     }
   }
 
@@ -130,7 +136,16 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
       <PageHeader
         title={quiz.title || 'Untitled quiz'}
         status={<Badge tone={quiz.status === 'closed' ? 'neutral' : 'info'}>{quiz.status === 'closed' ? 'Closed' : 'Sent'}</Badge>}
-        menuItems={!isClosed && quiz.status === 'sent' ? [{ label: 'Close', onSelect: () => void handleClose() }] : []}
+        menuItems={!isClosed && quiz.status === 'sent' ? [{ label: 'Close', onSelect: () => setConfirmClose(true) }] : []}
+      />
+      <AlertDialog
+        open={confirmClose}
+        title="Close this quiz?"
+        description="Students won't be able to start it."
+        confirmLabel="Close quiz"
+        onConfirm={() => void handleClose()}
+        onCancel={() => setConfirmClose(false)}
+        pending={closing}
       />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

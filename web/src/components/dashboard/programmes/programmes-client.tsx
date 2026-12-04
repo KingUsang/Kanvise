@@ -16,6 +16,7 @@ import { CollectionToolbar } from '@/components/dashboard/collection-controls'
 import { School, SearchX } from 'lucide-react'
 import { readApiBody, responseErrorMessage, safeApiErrorMessage } from '@/lib/safe-api-error'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
+import { AlertDialog } from '@/components/ui/dialog'
 
 type Subject = { id: string; name: string; tutor_ids: string[] }
 type Programme = {
@@ -48,6 +49,7 @@ export function ProgrammesClient() {
   const searchParams = useSearchParams()
   const [publishingId, setPublishingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Programme | null>(null)
   const [search, setSearch] = useState(() => searchParams.get('search') || '')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
     const value = searchParams.get('status')
@@ -142,7 +144,6 @@ export function ProgrammesClient() {
   }
 
   const deleteProgramme = async (programme: Programme) => {
-    if (!window.confirm(`Delete “${programme.name}”? This removes its subjects and cannot be undone.`)) return
     setDeletingId(programme.id)
     try {
       const response = await authenticatedApiFetch(`${process.env.NEXT_PUBLIC_API_URL}/classes/${programme.id}`, {
@@ -158,11 +159,21 @@ export function ProgrammesClient() {
       toast.error('Could not delete class', { description: safeApiErrorMessage(error, 'Please try again.', [ACTIVE_ENROLMENT_MESSAGE]) })
     } finally {
       setDeletingId(null)
+      setPendingDelete(null)
     }
   }
 
   return (
     <div className="flex flex-col gap-6">
+      <AlertDialog
+        open={pendingDelete !== null}
+        title={pendingDelete ? `Delete “${pendingDelete.name}”?` : 'Delete class?'}
+        description="This removes its subjects and can't be undone."
+        confirmLabel="Delete class"
+        onConfirm={() => { if (pendingDelete) void deleteProgramme(pendingDelete) }}
+        onCancel={() => setPendingDelete(null)}
+        pending={deletingId !== null}
+      />
       <PageHeader
         title="Classes"
         description="Create the teaching groups where your subjects, learners and sessions live."
@@ -243,7 +254,7 @@ export function ProgrammesClient() {
                 {schoolSlug && <a href={`/${schoolSlug}/${programme.slug}${programme.is_published ? '' : `?preview=${programme.id}`}`} target="_blank" rel="noreferrer" className={actionControlClassName({ variant: 'secondary' })}>Preview enrolment page</a>}
                 {schoolSlug && programme.is_published && <Button variant="secondary" onClick={() => void copyLink(programme)}>Copy enrolment link</Button>}
                 {canCreate && !programme.is_published && <Button variant="secondary" pending={publishingId === programme.id} pendingLabel="Publishing…" onClick={() => void publish(programme)} className="sm:ml-auto">Publish</Button>}
-                {canCreate && <Button variant="danger" pending={deletingId === programme.id} pendingLabel="Deleting…" onClick={() => void deleteProgramme(programme)} className={programme.is_published ? '' : 'sm:ml-auto'}>Delete</Button>}
+                {canCreate && <Button variant="danger" pending={deletingId === programme.id} pendingLabel="Deleting…" onClick={() => setPendingDelete(programme)} className={programme.is_published ? '' : 'sm:ml-auto'}>Delete</Button>}
               </div>
               </article>
             </li>

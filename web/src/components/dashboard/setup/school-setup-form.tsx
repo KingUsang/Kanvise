@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { uploadFileWithProgress } from '@/lib/upload-with-progress'
 import { DashboardPageHeader } from '@/components/dashboard/page-header'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
+import { AlertDialog } from '@/components/ui/dialog'
 
 export function slugifyTutorialAgencyName(value: string) {
   return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64)
@@ -62,6 +63,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
   const [uploadingMedia, setUploadingMedia] = useState<'logo' | 'banner' | 'video_intro' | null>(null)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [isEditingSlug, setIsEditingSlug] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
 
   const uploadMedia = async (entityType: 'logo' | 'banner' | 'video_intro', file?: File) => {
     if (!file) return
@@ -201,7 +203,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
   }
 
   const handleDiscard = () => {
-    if (!window.confirm('Discard your unsaved changes?')) return
+    setConfirmDiscard(false)
     setFormData(savedFormData)
     setIsEditingSlug(false)
     setSaveStatus('idle')
@@ -256,6 +258,15 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
 
   return (
     <div className="mx-auto w-full max-w-[1440px]">
+      <AlertDialog
+        open={confirmDiscard}
+        title="Discard your unsaved changes?"
+        description="Your edits since the last save will be lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        onConfirm={handleDiscard}
+        onCancel={() => setConfirmDiscard(false)}
+      />
       {/* Page Header & Global Actions */}
       <DashboardPageHeader
         className="mb-6"
@@ -558,7 +569,7 @@ export function SchoolSetupForm({ initialData }: { initialData: any }) {
 
         <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-20 col-span-12 flex items-center gap-3 rounded-xl border border-[#d8d2cd] bg-white/95 p-3 shadow-[0_8px_30px_rgba(24,13,98,0.16)] backdrop-blur sm:static sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
           {saveStatus === 'success' && <span className="mr-auto inline-flex items-center gap-1 text-sm font-medium text-green-700"><span className="material-symbols-outlined text-lg">check_circle</span>Saved</span>}
-          {isDirty && <button type="button" onClick={handleDiscard} disabled={isSaving} className="min-h-11 rounded-lg px-3 text-sm font-medium text-[#5f5964] hover:bg-[#f5f3f2] disabled:opacity-50">Discard</button>}
+          {isDirty && <button type="button" onClick={() => setConfirmDiscard(true)} disabled={isSaving} className="min-h-11 rounded-lg px-3 text-sm font-medium text-[#5f5964] hover:bg-[#f5f3f2] disabled:opacity-50">Discard</button>}
           <button type="submit" disabled={isSaving || !isDirty} className="ml-auto flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#994704] px-5 text-sm font-medium text-white transition hover:bg-[#753400] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none">
             {isSaving && <span className="material-symbols-outlined animate-spin text-lg">progress_activity</span>}
             {isSaving ? 'Saving…' : 'Save changes'}
