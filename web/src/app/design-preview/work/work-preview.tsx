@@ -6,6 +6,7 @@ import { HomeworkListClient } from '@/components/dashboard/homework/homework-lis
 import { HomeworkPageClient } from '@/components/dashboard/homework/homework-page-client'
 import { QuizzesListClient } from '@/components/dashboard/quizzes/quizzes-list-client'
 import { QuizPageClient } from '@/components/dashboard/quizzes/quiz-page-client'
+import { SetHomeworkDialog } from '@/components/dashboard/homework/set-homework-dialog'
 import type { HomeworkDetail, HomeworkListItem } from '@/lib/homework-api'
 import type { QuizDetail, QuizListItem } from '@/lib/quizzes-api'
 import { ShellPreview } from '../shell/shell-preview'
@@ -104,16 +105,20 @@ function seededClient() {
   client.setQueryData(['quizzes-list', null, 'closed'], [])
   client.setQueryData(['quiz', null, 'q-sent'], QUIZ_DETAIL)
   client.setQueryData(['quiz', null, 'q-draft'], QUIZ_DRAFT_DETAIL)
+  client.setQueryData(['homework-courses', null], [{ id: 'c-1', name: 'Algebra 1' }, { id: 'c-2', name: 'Physics with Casey' }])
+  client.setQueryData(['kavi', null, 'availability'], { configured: true, transcription_configured: false, can_manage_settings: true, features: { homework_suggestion: true }, settings: {} })
   return client
 }
 
 const PATHS: Record<string, string> = {
-  'homework-list': '/dashboard/homework', 'homework-list-all': '/dashboard/homework', homework: '/dashboard/homework/hw-1', 'homework-solo': '/dashboard/homework/hw-solo', 'homework-solo-waiting': '/dashboard/homework/hw-solo-waiting',
+  'homework-list': '/dashboard/homework', 'homework-list-all': '/dashboard/homework', homework: '/dashboard/homework/hw-1', 'set-homework': '/dashboard/homework', 'set-homework-course': '/dashboard/homework/hw-solo', 'homework-solo': '/dashboard/homework/hw-solo', 'homework-solo-waiting': '/dashboard/homework/hw-solo-waiting',
   quizzes: '/dashboard/quizzes', 'quizzes-drafts': '/dashboard/quizzes', 'quiz-sent': '/dashboard/quizzes/q-sent', 'quiz-draft': '/dashboard/quizzes/q-draft',
 }
 
 function Screen({ view }: { view: string }) {
   if (view === 'homework') return <HomeworkPageClient homeworkId="hw-1" />
+  if (view === 'set-homework') return <><HomeworkListClient /><SetHomeworkDialog open onClose={() => undefined} onSuccess={() => undefined} /></>
+  if (view === 'set-homework-course') return <><HomeworkPageClient homeworkId="hw-solo" /><SetHomeworkDialog open courseId="c-2" courseName="Physics with Casey" onClose={() => undefined} onSuccess={() => undefined} /></>
   if (view === 'homework-solo') return <HomeworkPageClient homeworkId="hw-solo" />
   if (view === 'homework-solo-waiting') return <HomeworkPageClient homeworkId="hw-solo-waiting" />
   if (view === 'quizzes' || view === 'quizzes-drafts') return <QuizzesListClient />
