@@ -23,21 +23,25 @@ function studentStatusText(status: StudentStatus, isLate: boolean, days: number)
   return isLate ? `Handed in · ${days} day${days !== 1 ? 's' : ''} late` : 'Handed in · on time'
 }
 
-function StudentRow({ student, onMark, onRemind, homeworkClosed }: {
+function StudentRow({ student, deadlineAt, onMark, onRemind, homeworkClosed }: {
   student: HomeworkDetail['students'][number]
+  deadlineAt: string
   onMark: () => void
   onRemind: () => void
   homeworkClosed: boolean
 }) {
   const name = `${student.first_name} ${student.last_name}`.trim() || 'A student'
-  const days = student.submitted_at ? Math.floor((Date.now() - new Date(student.submitted_at).getTime()) / 86_400_000) : 0
+  // Days late are counted from the deadline to the hand-in, never from today.
+  const days = student.submitted_at ? Math.max(1, Math.ceil((new Date(student.submitted_at).getTime() - new Date(deadlineAt).getTime()) / 86_400_000)) : 0
   const statusText = studentStatusText(student.status, student.is_late, days)
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 border-t border-dashboard-outline py-3 first:border-t-0">
-      <span className="font-medium text-dashboard-foreground">{name}</span>
-      <span className="text-dashboard-small text-dashboard-muted">{statusText}</span>
-      <div className="flex gap-2">
+    <li className="flex items-center justify-between gap-3 border-t border-dashboard-outline py-3 first:border-t-0">
+      <span className="min-w-0">
+        <span className="block truncate font-medium text-dashboard-foreground">{name}</span>
+        <span className="block text-dashboard-small text-dashboard-muted">{statusText}</span>
+      </span>
+      <div className="flex shrink-0 gap-2">
         {student.status === 'handed_in' || student.status === 'redo_asked' ? (
           <Button variant="primary" onClick={onMark}>Mark</Button>
         ) : null}
@@ -115,6 +119,7 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
                   <StudentRow
                     key={student.id}
                     student={student}
+                    deadlineAt={homework.deadline_at}
                     onMark={() => setMarkingStudent(student)}
                     onRemind={() => void handleRemind(student.id)}
                     homeworkClosed={isClosed}

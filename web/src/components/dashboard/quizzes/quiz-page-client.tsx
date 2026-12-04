@@ -26,10 +26,11 @@ function StudentAttemptRow({ student, questions }: { student: QuizDetail['studen
     <tr className="border-t border-dashboard-outline first:border-t-0">
       <td className="py-3 pr-4 font-medium text-dashboard-foreground">{name}</td>
       <td className="py-3 pr-4 text-dashboard-small text-dashboard-muted">
-        {student.status === 'done' ? `${student.score ?? 0}/${questions.length}` : student.status === 'in_progress' ? 'In progress' : 'Not started'}
+        {student.status === 'done' ? 'Done' : student.status === 'in_progress' ? 'In progress' : 'Not started'}
+        {student.is_late ? <span className="ml-2 font-medium text-dashboard-warning">Late</span> : null}
       </td>
-      <td className="py-3 text-dashboard-small text-dashboard-muted">
-        {student.is_late ? <span className="text-amber-600 font-medium">Late</span> : null}
+      <td className="py-3 text-right text-dashboard-small text-dashboard-foreground">
+        {student.status === 'done' ? `${student.score ?? 0}/${questions.length}` : '–'}
       </td>
     </tr>
   )
@@ -112,8 +113,8 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
                 <thead>
                   <tr className="border-b border-dashboard-outline">
                     <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted">Student</th>
-                    <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted">Score</th>
-                    <th className="pb-2 text-dashboard-small font-medium text-dashboard-muted">Status</th>
+                    <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted">Status</th>
+                    <th className="pb-2 text-right text-dashboard-small font-medium text-dashboard-muted">Score</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -133,7 +134,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
                   return (
                     <li key={topic.topic_id} className="flex items-center justify-between gap-3">
                       <span className="text-dashboard-foreground">{topic.title}</span>
-                      <span className={`text-dashboard-small ${weak ? 'font-medium text-amber-600' : 'text-dashboard-muted'}`}>{topic.correct} of {topic.total} correct</span>
+                      <span className={`text-dashboard-small ${weak ? 'font-medium text-dashboard-warning' : 'text-dashboard-muted'}`}>{topic.correct} of {topic.total} correct</span>
                     </li>
                   )
                 })}
