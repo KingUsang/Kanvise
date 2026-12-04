@@ -4,9 +4,9 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import Link from 'next/link'
 
 export function AuthHeading({ title, description }: { title: string; description: ReactNode }) {
-  return <header className="mb-7 text-left">
+  return <header className="mb-7 text-center">
     <h1 className="text-[1.75rem] font-medium leading-[1.15] tracking-[-.02em] text-[#1b1c1c] sm:text-[2rem]">{title}</h1>
-    <p className="mt-2 max-w-md text-sm leading-6 text-[#625e6e]">{description}</p>
+    <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#625e6e]">{description}</p>
   </header>
 }
 
@@ -42,7 +42,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
     </aside>
     <div className="flex items-center justify-center px-5 py-10 sm:px-10">
       <div className="w-full max-w-[400px]">
-        <Link href="/" aria-label="Kanvise home" className="mb-8 flex w-fit items-center">
+        <Link href="/" aria-label="Kanvise home" className="mx-auto mb-8 flex w-fit items-center">
           <img src="/kanvise_logo_small_blue.png" alt="" className="h-10 w-10 object-contain" />
         </Link>
         {children}
