@@ -20,10 +20,8 @@ const colorClasses: Record<CourseColor, string> = {
   lime: 'bg-dashboard-course-lime',
 }
 
-const sizeClasses = { sm: 'size-2 rounded-[2px] opacity-80', md: 'size-2.5 rounded-[3px] opacity-80', lg: 'size-8 rounded-dashboard-control' } as const
+const sizeClasses = { sm: 'size-2 rounded-full', md: 'size-2.5 rounded-full', lg: 'size-3 rounded-full' } as const
 
-// The large size is a calm pale tile with a small solid mark, never a saturated block.
-const LARGE_MARK = 'size-2.5 rounded-[3px] opacity-80'
 
 // The first eight only, so a fallback colour for a record with no stored colour never changes.
 const fallbackColors = courseColors.slice(0, 8)
@@ -45,15 +43,9 @@ export function courseColorOf(course: { id: string; colour?: string | null }): C
 }
 
 /**
- * A course's own colour as a small rounded square, never a round dot, so it
- * cannot be mistaken for a status dot (SH-15). Decorative: the course name
+ * A course's own colour as a small round dot, as Bobbin shows it (owner decision, 4 Dec 2026). Decorative: the course name
  * always appears next to it.
  */
 export function CourseSwatch({ color, size = 'md', className = '' }: { color: CourseColor; size?: keyof typeof sizeClasses; className?: string }) {
-  if (size === 'lg') {
-    return <span aria-hidden="true" data-course-color={color} style={{ backgroundColor: `color-mix(in srgb, var(--dashboard-course-${color}) 12%, white)` }} className={`inline-flex shrink-0 items-center justify-center ${sizeClasses.lg} ${className}`.trim()}>
-      <span className={`${LARGE_MARK} ${colorClasses[color]}`} />
-    </span>
-  }
   return <span aria-hidden="true" data-course-color={color} className={`inline-block shrink-0 ${sizeClasses[size]} ${colorClasses[color]} ${className}`.trim()} />
 }
