@@ -1,6 +1,9 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { AskKaviAnswer } from '@/components/dashboard/students/ask-kavi-card'
+import { Card } from '@/components/ui/card'
+import { KaviMark } from '@/components/onboarding/kavi-line'
 import { toast } from '@/lib/toast'
 import { AddStudentDialog } from '@/components/dashboard/students/add-student-dialog'
 import { DashboardHomeView } from '@/components/dashboard/home/dashboard-home-view'
@@ -226,6 +229,7 @@ export function PeoplePreview({ role, state }: { role: Role; state: string }) {
           state={pageState}
           actions={pageActions}
           resendBlockedUntil={state === 'stu-08' ? new Date(Date.now() + 30 * 60_000).toISOString() : null}
+          insightsSlot={state === 'stu-05-kavi' ? <KaviAnswerPreview /> : undefined}
         />
         <StudentConfirmDialog confirmation={confirmation} student={student} pending={false} onConfirm={noop} onCancel={noop} />
         <StudentNotesPanel open={state === 'stu-06'} onClose={noop} notes={NOTES} onAdd={asyncNoop} onEdit={asyncNoop} onPin={asyncNoop} onDelete={asyncNoop} />
@@ -276,4 +280,22 @@ function importPreviewFor(state: string) {
   if (state === 'stu-04-failed') return { step: { kind: 'failed' as const, added: 31, resumeAt: 50 }, table, mapping: importMapping }
   if (state === 'stu-04-done') return { step: { kind: 'done' as const }, table, mapping: importMapping, check: importCheck, result: { added: 58, skipped: [{ row: 2, reason: 'Add a first or last name.' }, { row: 4, reason: "That email doesn't look right." }] } }
   return undefined
+}
+
+/** Design preview only: Ask Kavi after an answer came back. */
+function KaviAnswerPreview() {
+  return (
+    <Card>
+      <div className="mb-1 flex items-center gap-2"><KaviMark /><h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Ask Kavi about Casey</h2></div>
+      <p className="mb-3 text-dashboard-secondary text-dashboard-muted">Only you see Kavi&apos;s answers.</p>
+      <div className="space-y-3 border-t border-dashboard-outline pt-4">
+        <AskKaviAnswer
+          question="How is Casey doing?"
+          answer={'Casey is making **steady progress** in Algebra 1.\n\nWhat is going well:\n- Factorising monic quadratics is now secure (8/10 on the last quiz).\n- Homework handed in on time for the last three weeks.\n\n**Watch out for**\n- Sign errors when c is negative came up in two summaries.\n\nNext, a short warm-up on negative factor pairs before moving to the quadratic formula.'}
+          citations={[{ source_type: 'lesson_summary', source_id: 'l-1', label: 'Lesson 24 Nov' }, { source_type: 'quiz', source_id: 'q-1', label: 'Factorising quiz' }]}
+          fallbackCourseId="c-1"
+        />
+      </div>
+    </Card>
+  )
 }

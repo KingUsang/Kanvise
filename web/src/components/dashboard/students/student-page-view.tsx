@@ -43,14 +43,14 @@ function whatsAppHref(phone: string) {
 
 function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
+    <div className="-mt-2 mb-2 flex min-h-11 items-center justify-between gap-3">
       <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">{children}</h2>
       {action}
     </div>
   )
 }
 
-const linkButton = 'inline-flex min-h-11 min-w-11 items-center justify-end text-sm font-medium text-dashboard-primary underline underline-offset-2'
+const linkButton = 'inline-flex min-h-11 min-w-11 items-center justify-end text-sm font-medium text-dashboard-primary underline-offset-2 hover:underline'
 
 /**
  * Student page (STU-05), Summary tab. Cards for later build steps (Latest

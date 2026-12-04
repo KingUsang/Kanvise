@@ -78,12 +78,12 @@ export function KaviDraftFooter({
 
   return (
     <div
-      className={`rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface-hover/60 px-3 py-2.5 ${className}`}
+      className={`border-t border-dashboard-outline pt-2 ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {!compact ? <KaviMark /> : null}
-          <span className="text-dashboard-small font-medium text-dashboard-muted">
+          <span className="text-dashboard-secondary text-dashboard-muted">
             Drafted by Kavi
           </span>
         </div>
@@ -93,7 +93,7 @@ export function KaviDraftFooter({
             <button
               type="button"
               onClick={handleDiscard}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-dashboard-control px-3 text-dashboard-small font-medium text-dashboard-muted hover:bg-dashboard-surface hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-dashboard-control px-3 text-dashboard-small text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus"
             >
               <Trash2 aria-hidden="true" className="size-4" />
               Discard
@@ -115,7 +115,7 @@ export function KaviDraftFooter({
                   aria-label="Helpful draft"
                   disabled={submitting}
                   onClick={() => void sendFeedback('up')}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-dashboard-control text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-dashboard-focus"
                 >
                   <ThumbsUp aria-hidden="true" className="size-4" />
                 </button>
@@ -128,10 +128,10 @@ export function KaviDraftFooter({
                     setFeedbackError(null)
                     setExpandingDown((prev) => !prev)
                   }}
-                  className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-dashboard-control border bg-dashboard-surface text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-dashboard-focus ${
+                  className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-dashboard-control text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-dashboard-focus ${
                     expandingDown
-                      ? 'border-dashboard-primary text-dashboard-primary'
-                      : 'border-dashboard-outline'
+                      ? 'bg-dashboard-surface-hover text-dashboard-foreground'
+                      : ''
                   }`}
                 >
                   <ThumbsDown aria-hidden="true" className="size-4" />

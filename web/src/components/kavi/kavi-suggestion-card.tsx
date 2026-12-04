@@ -38,15 +38,15 @@ export function KaviBasedOnLinks({
 }) {
   if (citations.length === 0) return null
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-dashboard-secondary text-dashboard-muted">
-      <span className="font-medium text-dashboard-foreground">Based on:</span>
+    <div className="flex flex-wrap items-center gap-x-1.5 text-dashboard-secondary text-dashboard-muted">
+      <span className="mr-1">Based on</span>
       {citations.map((citation, index) => (
         <Link
           key={`${citation.source_type}:${citation.source_id}:${index}`}
           href={citationHref(citation, fallbackCourseId)}
-          className="inline-flex min-h-11 items-center font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+          className="group inline-flex min-h-11 items-center focus-visible:outline-2 focus-visible:outline-dashboard-focus"
         >
-          {citation.label}
+          <span className="rounded-full border border-dashboard-outline bg-dashboard-surface px-2.5 py-1 text-dashboard-foreground group-hover:border-dashboard-primary group-hover:text-dashboard-primary">{citation.label}</span>
         </Link>
       ))}
     </div>

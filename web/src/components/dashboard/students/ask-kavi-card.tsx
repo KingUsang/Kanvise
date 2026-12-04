@@ -10,11 +10,38 @@ import {
   type KaviDismissReason,
 } from '@/components/kavi/kavi-suggestion-card'
 import { KaviMark } from '@/components/onboarding/kavi-line'
+import { KaviAnswerText } from '@/components/kavi/kavi-answer-text'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { fieldControlClassName } from '@/components/ui/field'
 import { useKaviAvailability, useKaviStream } from '@/lib/kavi/hooks'
-import type { AskKaviDraft, KaviSuggestionCardDraft } from '@/lib/kavi/types'
+import type { AskKaviDraft, KaviCitation, KaviSuggestionCardDraft } from '@/lib/kavi/types'
+
+/** One question and Kavi's answer, as a short thread. */
+export function AskKaviAnswer({ question, answer, citations, fallbackCourseId }: {
+  question: string
+  answer: string
+  citations: KaviCitation[]
+  fallbackCourseId?: string
+}) {
+  return (
+    <>
+      {question ? (
+        <p className="ml-auto w-fit max-w-[85%] rounded-dashboard-panel rounded-br-sm bg-dashboard-surface-subtle px-3.5 py-2 text-dashboard-small text-dashboard-foreground">
+          <span className="sr-only">You asked: </span>{question}
+        </p>
+      ) : null}
+      <div className="flex gap-2.5">
+        <span className="mt-0.5 shrink-0"><KaviMark /></span>
+        <div className="min-w-0 flex-1 space-y-2">
+          <span className="sr-only">Kavi answered:</span>
+          <KaviAnswerText answer={answer} />
+          <KaviBasedOnLinks citations={citations} fallbackCourseId={fallbackCourseId} />
+        </div>
+      </div>
+    </>
+  )
+}
 
 export function AskKaviCard({
   studentId,
@@ -104,7 +131,7 @@ export function AskKaviCard({
               setQuestion(chip)
               askQuestion(chip)
             }}
-            className="inline-flex min-h-11 items-center rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface-subtle px-3 text-dashboard-small font-medium text-dashboard-foreground hover:bg-dashboard-surface-hover disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+            className="inline-flex min-h-11 items-center rounded-full border border-dashboard-outline bg-dashboard-surface px-3.5 text-dashboard-small text-dashboard-foreground hover:border-dashboard-primary hover:text-dashboard-primary disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-dashboard-focus"
           >
             {chip}
           </button>
@@ -167,15 +194,8 @@ export function AskKaviCard({
       ) : null}
 
       {kaviStream.phase === 'done' && kaviStream.draft ? (
-        <div className="mt-4 space-y-3 border-t border-dashboard-outline pt-3">
-          <p className="whitespace-pre-line text-dashboard-small text-dashboard-foreground">
-            {kaviStream.draft.answer}
-          </p>
-
-          <KaviBasedOnLinks
-            citations={kaviStream.draft.based_on}
-            fallbackCourseId={primaryCourseId}
-          />
+        <div className="mt-4 space-y-3 border-t border-dashboard-outline pt-4">
+          <AskKaviAnswer question={lastQuestion} answer={kaviStream.draft.answer} citations={kaviStream.draft.based_on} fallbackCourseId={primaryCourseId} />
 
           {onUseSuggestion && (followUpCards.length > 0 || whyNot.length > 0) ? (
             <ul className="space-y-2">
