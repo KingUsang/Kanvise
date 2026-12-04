@@ -87,7 +87,9 @@ describe('KaviLessonPlanPanel (05 LP-01)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Draft lesson plan' }))
 
     expect(await screen.findByText("Kavi's draft")).toBeInTheDocument()
-    expect(screen.getByLabelText('Objectives')).toHaveValue('Factorise monic quadratics')
+    expect(screen.getByText('Factorise monic quadratics')).toBeInTheDocument()
+    expect(screen.getByText('0–10 min')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy plan' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep this plan' }))
     await waitFor(() => expect(mocks.updateKaviDraftStatus).toHaveBeenCalledWith('draft-lp-1', 'used'))
@@ -98,6 +100,9 @@ describe('KaviLessonPlanPanel (05 LP-01)', () => {
     rerender(<KaviLessonPlanPanel lessonId="l-1" canEdit hasLinkedTopic={false} />)
 
     expect(screen.getByText("Couldn't regenerate. Your plan is unchanged.")).toBeInTheDocument()
+    expect(screen.getByText('Factorise monic quadratics')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Lesson plan actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
     expect(screen.getByLabelText('Objectives')).toHaveValue('Factorise monic quadratics')
   })
 })

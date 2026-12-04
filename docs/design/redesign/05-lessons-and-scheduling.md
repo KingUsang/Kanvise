@@ -261,8 +261,12 @@ part of a series).
     Kavi mark: **Plan this lesson with Kavi.** "Kavi drafts a lesson plan from
     the topic, the course plan and the last lesson summary. You can edit
     everything." Button **Draft lesson plan** (Kavi mark), or **Write my own**
-    (text link). Once drafted or written, a rich-text plan with 👍 / 👎 (Kavi
-    drafts only) and **⋯** (Regenerate, Clear). Failure states are in the Kavi
+    (text link). Once drafted or written, the plan reads as a document (objectives,
+    the lesson structure with a proportional time bar, activities, check for
+    understanding) with 👍 / 👎 (Kavi drafts only) and **⋯** (Edit, Regenerate
+    with Kavi, Clear plan). The editor opens only from **Edit** or **Write my own**.
+    There is no Copy plan action. The linked course-plan topic and its objectives
+    sit above the plan as a compact **From the course plan** strip with **Unlink**. Failure states are in the Kavi
     block below.
   - **Notes:** the lesson notes, one note for this lesson, saved as you type.
     The same text shows in the classroom's Lesson tools (07 CR-03) and as the

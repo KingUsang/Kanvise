@@ -3,7 +3,7 @@
 import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Pencil, Video } from 'lucide-react'
+import { Check, Pencil, Video } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Avatar } from '@/components/ui/avatar'
 import { Button, LinkButton } from '@/components/ui/button'
@@ -199,15 +199,23 @@ function PlanTab({ lesson, plan, canLink, onLinkTopic }: {
   return (
     <div className="space-y-4">
       {lesson.topic ? (
-        <section aria-labelledby="lesson-objectives" className="space-y-2">
-          <h3 id="lesson-objectives" className="text-dashboard-body font-medium text-dashboard-foreground">Learning objectives for this lesson</h3>
-          <p className="text-dashboard-small text-dashboard-muted">From the course plan topic {lesson.topic.title}.</p>
+        <section aria-labelledby="lesson-objectives" className="rounded-dashboard-panel bg-dashboard-surface-subtle px-4 py-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-dashboard-secondary text-dashboard-muted">From the course plan</p>
+              <h3 id="lesson-objectives" className="text-dashboard-body font-medium text-dashboard-foreground">
+                {courseHref ? <Link href={`${courseHref}#topic-${lesson.topic.id}`} className="hover:underline">{lesson.topic.title}</Link> : lesson.topic.title}
+              </h3>
+            </div>
+            {canLink ? <Button variant="quiet" disabled={pending} onClick={() => void link(null)}>Unlink{' '}<span className="sr-only">this topic</span></Button> : null}
+          </div>
           {lesson.objectives.length > 0 ? (
-            <ul className="list-disc space-y-1 pl-5 text-dashboard-foreground">
-              {lesson.objectives.map((objective) => <li key={objective.id}>{objective.text}</li>)}
+            <ul aria-label="Learning objectives for this lesson" className="mt-2 space-y-1 text-dashboard-small text-dashboard-foreground">
+              {lesson.objectives.map((objective) => (
+                <li key={objective.id} className="flex gap-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-dashboard-muted" />{objective.text}</li>
+              ))}
             </ul>
-          ) : <p className="text-dashboard-muted">This topic has no objectives yet.</p>}
-          {canLink ? <Button variant="outline" disabled={pending} onClick={() => void link(null)}>Unlink this topic</Button> : null}
+          ) : <p className="mt-1 text-dashboard-small text-dashboard-muted">This topic has no objectives yet.</p>}
         </section>
       ) : plan && plan.status === 'active' ? (
         <section className="space-y-2">

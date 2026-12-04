@@ -5,6 +5,7 @@ import { Mail } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { staffName, type StaffRow } from '@/lib/team-api'
 import { localTimeIn } from '@/lib/student-format'
@@ -34,7 +35,22 @@ export function TutorPageView({ state, onAction, onRetry }: {
   onRetry: () => void
 }) {
   if (state.kind === 'loading') {
-    return <div role="status" aria-busy="true" aria-label="Loading tutor" className="space-y-4"><div className="h-16 animate-pulse rounded-dashboard-panel bg-dashboard-surface-subtle" /><div className="h-48 animate-pulse rounded-dashboard-panel bg-dashboard-surface-subtle" /></div>
+    return (
+      <SkeletonGroup label="Loading tutor" className="space-y-5">
+        <div className="flex items-center gap-4 border-b border-dashboard-outline pb-5">
+          <Skeleton className="size-14 rounded-full" />
+          <div className="flex-1 space-y-2.5"><Skeleton className="h-7 w-56 max-w-full" /><Skeleton className="h-4 w-72 max-w-full" /></div>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+          {[2, 3].map((lines) => (
+            <div key={lines} className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4">
+              <Skeleton className="mb-4 h-4 w-28" />
+              <div className="space-y-2.5">{Array.from({ length: lines }, (_, i) => <Skeleton key={i} className={`h-4 ${i === lines - 1 ? 'w-2/3' : 'w-full'}`} />)}</div>
+            </div>
+          ))}
+        </div>
+      </SkeletonGroup>
+    )
   }
   if (state.kind === 'error') return <ErrorState message="Couldn't load this tutor. Try again." onRetry={onRetry} />
   const { row } = state

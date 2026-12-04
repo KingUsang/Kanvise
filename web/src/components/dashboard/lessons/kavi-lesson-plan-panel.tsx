@@ -1,8 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
-import { KaviDraftFooter } from '@/components/kavi/kavi-draft-footer'
+import { Ellipsis, Plus, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react'
 import { KaviStreamBanner } from '@/components/kavi/kavi-stream-banner'
 import { KaviMark } from '@/components/onboarding/kavi-line'
 import { Alert } from '@/components/ui/alert'
@@ -10,8 +9,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { fieldControlClassName } from '@/components/ui/field'
 import { LiveRegion } from '@/components/ui/live-region'
+import { Menu } from '@/components/ui/menu'
 import { useActiveAccountId } from '@/lib/account-preference'
-import { updateKaviDraftStatus } from '@/lib/kavi/api'
+import { submitKaviFeedback, updateKaviDraftStatus } from '@/lib/kavi/api'
 import { useKaviAvailability, useKaviStream, useLatestKaviDraft } from '@/lib/kavi/hooks'
 import type { LessonPlanDraft } from '@/lib/kavi/types'
 import { toast } from '@/lib/toast'
@@ -63,23 +63,101 @@ function textToLines(value: string) {
   return value.split('\n')
 }
 
-function planAsText(plan: LessonPlanDraft): string {
-  const sections: string[] = []
-  const objs = plan.objectives.filter((s) => s.trim())
-  if (objs.length) sections.push(`Objectives\n${objs.map((s) => `- ${s.trim()}`).join('\n')}`)
-  const timing = plan.timed_structure.filter((s) => s.title.trim() || s.details.trim())
-  if (timing.length) {
-    sections.push(
-      `Structure\n${timing.map((s) => `- ${s.title.trim()} (${s.minutes} min): ${s.details.trim()}`).join('\n')}`,
-    )
-  }
-  const acts = plan.activities.filter((s) => s.trim())
-  if (acts.length) sections.push(`Activities\n${acts.map((s) => `- ${s.trim()}`).join('\n')}`)
-  const checks = plan.check_for_understanding.filter((s) => s.trim())
-  if (checks.length) sections.push(`Check for understanding\n${checks.map((s) => `- ${s.trim()}`).join('\n')}`)
-  return sections.join('\n\n')
+/** Calm indigo steps so each part of the lesson reads as one block of time. */
+const SEGMENT_TONES = ['bg-dashboard-primary', 'bg-dashboard-primary/70', 'bg-dashboard-primary/45', 'bg-dashboard-primary/25'] as const
+
+function structureLabel(start: number, minutes: number) {
+  return `${start}–${start + minutes} min`
 }
 
+/** The plan as a document, as in Bobbin's lesson plan tab (05 LP-01). */
+function LessonPlanReadView({ plan }: { plan: LessonPlanDraft }) {
+  const objectives = plan.objectives.filter((line) => line.trim())
+  const structure = plan.timed_structure.filter((slot) => slot.title.trim() || slot.details.trim())
+  const activities = plan.activities.filter((line) => line.trim())
+  const checks = plan.check_for_understanding.filter((line) => line.trim())
+  const total = structure.reduce((sum, slot) => sum + slot.minutes, 0)
+  let elapsed = 0
+  const heading = 'text-dashboard-body font-medium text-dashboard-foreground'
+  const list = 'mt-2 list-disc space-y-1.5 pl-5 text-dashboard-small text-dashboard-foreground marker:text-dashboard-muted'
+  if (!objectives.length && !structure.length && !activities.length && !checks.length) {
+    return <p className="text-dashboard-muted">This plan is empty. Choose Edit to write it.</p>
+  }
+  return (
+    <div className="space-y-5">
+      {objectives.length ? (
+        <section>
+          <h4 className={heading}>Learning objectives</h4>
+          <ul className={list}>{objectives.map((line, index) => <li key={index}>{line.trim()}</li>)}</ul>
+        </section>
+      ) : null}
+      {structure.length ? (
+        <section>
+          <h4 className={heading}>Lesson structure ({total} minutes)</h4>
+          {total > 0 ? (
+            <div aria-hidden="true" className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full">
+              {structure.map((slot, index) => (
+                <span key={index} style={{ flexGrow: slot.minutes }} className={`basis-0 ${SEGMENT_TONES[index % SEGMENT_TONES.length]}`} />
+              ))}
+            </div>
+          ) : null}
+          <ol className="mt-2 divide-y divide-dashboard-outline rounded-dashboard-control border border-dashboard-outline">
+            {structure.map((slot, index) => {
+              const start = elapsed
+              elapsed += slot.minutes
+              return (
+                <li key={index} className="grid gap-x-4 gap-y-0.5 px-3 py-2.5 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+                  <span className="flex items-center gap-2 self-start text-dashboard-small leading-6 tabular-nums text-dashboard-muted"><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${SEGMENT_TONES[index % SEGMENT_TONES.length]}`} />{structureLabel(start, slot.minutes)}</span>
+                  <span className="min-w-0 text-dashboard-small">
+                    <span className="block font-medium leading-6 text-dashboard-foreground">{slot.title.trim() || `Part ${index + 1}`}</span>
+                    {slot.details.trim() ? <span className="mt-0.5 block text-dashboard-muted">{slot.details.trim()}</span> : null}
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+      ) : null}
+      {activities.length ? (
+        <section>
+          <h4 className={heading}>Activities</h4>
+          <ul className={list}>{activities.map((line, index) => <li key={index}>{line.trim()}</li>)}</ul>
+        </section>
+      ) : null}
+      {checks.length ? (
+        <section>
+          <h4 className={heading}>Check for understanding</h4>
+          <ul className={list}>{checks.map((line, index) => <li key={index}>{line.trim()}</li>)}</ul>
+        </section>
+      ) : null}
+    </div>
+  )
+}
+
+/** 👍 / 👎 on a Kavi draft (Kavi drafts only, 05 LP-01). */
+function KaviThumbs({ draftId }: { draftId: string }) {
+  const [rated, setRated] = useState<'up' | 'down' | null>(null)
+  const [sending, setSending] = useState(false)
+  if (rated) return <span role="status" className="px-2 text-dashboard-small text-dashboard-muted">Thanks</span>
+  const send = async (rating: 'up' | 'down') => {
+    setSending(true)
+    try {
+      await submitKaviFeedback({ draft_id: draftId, feature: 'lesson_plan', rating })
+      setRated(rating)
+    } catch {
+      toast.info("We couldn't send that feedback. Try again.")
+    } finally {
+      setSending(false)
+    }
+  }
+  const button = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-dashboard-control text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-dashboard-focus'
+  return (
+    <>
+      <button type="button" aria-label="Good plan" disabled={sending} onClick={() => void send('up')} className={button}><ThumbsUp aria-hidden="true" className="size-4" /></button>
+      <button type="button" aria-label="Not a good plan" disabled={sending} onClick={() => void send('down')} className={button}><ThumbsDown aria-hidden="true" className="size-4" /></button>
+    </>
+  )
+}
 export function KaviLessonPlanPanel({
   lessonId,
   canEdit,
@@ -110,6 +188,7 @@ export function KaviLessonPlanPanel({
     edited: boolean
   } | null>(null)
   const [regenFailed, setRegenFailed] = useState(false)
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => {
     setStored(readStoredPlan(key))
@@ -199,6 +278,7 @@ export function KaviLessonPlanPanel({
     setStored(next)
     writeStoredPlan(key, next)
     setWorkingDraft(null)
+    setEditing(false)
     toast.success('Lesson plan kept.')
   }
 
@@ -214,6 +294,7 @@ export function KaviLessonPlanPanel({
     setWorkingDraft(null)
     setStored(next)
     writeStoredPlan(key, next)
+    setEditing(true)
   }
 
   const clearPlan = () => {
@@ -224,15 +305,8 @@ export function KaviLessonPlanPanel({
     setStored(null)
     writeStoredPlan(key, null)
     setRegenFailed(false)
+    setEditing(false)
     stream.reset()
-  }
-
-  const copyPlan = () => {
-    if (!activePlan) return
-    void navigator.clipboard
-      ?.writeText(planAsText(activePlan))
-      .then(() => toast.success('Lesson plan copied.'))
-      .catch(() => toast.info("We couldn't copy the lesson plan. Try again."))
   }
 
   if (!canEdit && !activePlan) return null
@@ -324,43 +398,30 @@ export function KaviLessonPlanPanel({
           )}
         </div>
       ) : (
-        <div
-          className={`space-y-4 rounded-dashboard-panel border p-4 ${
-            isUnconfirmedKavi
-              ? 'border-dashboard-primary/40 bg-dashboard-primary/5'
-              : 'border-dashboard-outline bg-dashboard-surface'
-          }`}
-        >
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h3
-                id="kavi-lesson-plan-heading"
-                className="text-dashboard-body font-medium text-dashboard-foreground"
-              >
+              <h3 id="kavi-lesson-plan-heading" className="text-dashboard-section-title font-medium text-dashboard-foreground">
                 Lesson plan
               </h3>
               {isUnconfirmedKavi ? <Badge tone="info">Kavi&apos;s draft</Badge> : null}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {canUseKavi ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isStreaming}
-                  onClick={() => startDraft(true)}
-                >
-                  Regenerate
-                </Button>
-              ) : null}
-              <Button type="button" variant="outline" onClick={copyPlan}>
-                Copy plan
-              </Button>
-              {canEdit ? (
-                <Button type="button" variant="quiet" onClick={clearPlan}>
-                  Clear
-                </Button>
-              ) : null}
-            </div>
+            {!editing ? (
+              <div className="flex items-center">
+                {isKaviOriginated && activeDraftId ? <KaviThumbs draftId={activeDraftId} /> : null}
+                {canEdit ? (
+                  <Menu
+                    label="Lesson plan actions"
+                    trigger={<Ellipsis aria-hidden="true" className="size-5" />}
+                    items={[
+                      { label: 'Edit', onSelect: () => setEditing(true) },
+                      ...(canUseKavi ? [{ label: 'Regenerate with Kavi', onSelect: () => startDraft(true), disabled: isStreaming }] : []),
+                      { label: 'Clear plan', tone: 'danger' as const, onSelect: clearPlan },
+                    ]}
+                  />
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {regenFailed ? (
@@ -373,6 +434,8 @@ export function KaviLessonPlanPanel({
             />
           ) : null}
 
+          {editing && canEdit ? (
+            <div className="space-y-4">
           <div className="space-y-1.5">
             <label htmlFor={`lp-objectives-${lessonId}`} className="block text-sm font-medium text-dashboard-foreground">
               Objectives
@@ -515,21 +578,22 @@ export function KaviLessonPlanPanel({
             />
           </div>
 
-          {isUnconfirmedKavi && canEdit ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashboard-outline pt-3">
-              <Button type="button" variant="primary" onClick={keepPlan}>
-                Keep this plan
-              </Button>
+              <div className="flex justify-end border-t border-dashboard-outline pt-3">
+                <Button type="button" variant="primary" onClick={() => setEditing(false)}>Done</Button>
+              </div>
             </div>
-          ) : null}
+          ) : (
+            <LessonPlanReadView plan={activePlan} />
+          )}
 
-          {isKaviOriginated && activeDraftId ? (
-            <KaviDraftFooter
-              draftId={activeDraftId}
-              feature="lesson_plan"
-              compact
-              onDiscard={clearPlan}
-            />
+          {isUnconfirmedKavi && canEdit && !editing ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashboard-outline pt-4">
+              <p className="text-dashboard-small text-dashboard-muted">Only tutors and admins see this draft. Students never see lesson plans.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => setEditing(true)}>Edit</Button>
+                <Button type="button" variant="primary" onClick={keepPlan}>Keep this plan</Button>
+              </div>
+            </div>
           ) : null}
         </div>
       )}

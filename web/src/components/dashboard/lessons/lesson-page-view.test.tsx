@@ -132,7 +132,7 @@ describe('Lesson plan tab', () => {
 
   it('shows the learning objectives from the linked topic', () => {
     setup(ready({ topic: { id: 'p-1', title: 'Factorising' }, objectives: [{ id: 'o-1', text: 'Factorise a quadratic' }] }), { plan })
-    expect(screen.getByText('Learning objectives for this lesson')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Learning objectives for this lesson' })).toBeInTheDocument()
     expect(screen.getByText('Factorise a quadratic')).toBeInTheDocument()
   })
 
