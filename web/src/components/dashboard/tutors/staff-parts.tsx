@@ -34,15 +34,8 @@ export function StaffNameCell({ row, page }: { row: StaffRow; page: 'tutors' | '
   )
 }
 
-/** Course count with the first two swatches (TM-01 Courses column). */
+/** Course count (TM-01 Courses column). Course colour is not shown in list tables. */
 export function CoursesCell({ row }: { row: StaffRow }) {
   if (row.courses.length === 0) return <span className="text-dashboard-muted">None</span>
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="inline-flex items-center gap-1">
-        
-      </span>
-      <span>{row.courses.length} {row.courses.length === 1 ? 'course' : 'courses'}</span>
-    </span>
-  )
+  return <span>{row.courses.length} {row.courses.length === 1 ? 'course' : 'courses'}</span>
 }

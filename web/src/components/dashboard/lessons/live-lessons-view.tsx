@@ -49,7 +49,7 @@ function LiveRow({ lesson, zone, online }: { lesson: LiveLesson; zone: string; o
             <Link href={`/dashboard/lessons/${lesson.lesson_id}`} className="inline-flex min-h-11 min-w-0 max-w-full items-center font-medium text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"><span className="truncate">{lesson.title}</span></Link>
             <StatusChip status="live" />
           </p>
-          <p className="truncate text-dashboard-small text-dashboard-muted">
+          <p className="text-dashboard-small text-dashboard-muted">
             {[lesson.course_name, lesson.tutor_name ? `with ${lesson.tutor_name}` : null, lesson.started_at ? `Started ${formatClock(lesson.started_at, zone)}` : null].filter(Boolean).join(' · ')}
           </p>
         </div>
