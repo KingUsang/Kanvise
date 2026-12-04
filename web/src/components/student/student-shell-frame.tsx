@@ -1,5 +1,7 @@
+'use client'
+
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 import { Bell, BookMarked, CalendarDays, ClipboardList, House, UserRound, type LucideIcon } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { PhoneBrand } from '@/components/shell/phone-chrome'
@@ -45,6 +47,22 @@ function SideLink({ tab, active }: { tab: StudentTab; active: boolean }) {
   )
 }
 
+const WIDE_QUERY = '(min-width: 768px)'
+function subscribeWide(listener: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => undefined
+  const query = window.matchMedia(WIDE_QUERY)
+  query.addEventListener?.('change', listener)
+  return () => query.removeEventListener?.('change', listener)
+}
+/** True from 768px, where the sidebar shows. True on the server and where matchMedia is missing. */
+function useWide() {
+  return useSyncExternalStore(
+    subscribeWide,
+    () => (typeof window === 'undefined' || !window.matchMedia ? true : window.matchMedia(WIDE_QUERY).matches),
+    () => true,
+  )
+}
+
 /**
  * The student shell (09 SA-03): top bar with the tutor's or agency's name, the
  * bell and the avatar (which opens Me); a bottom bar on phones and a light
@@ -62,6 +80,8 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
   const top = STUDENT_TABS.filter((tab) => !tab.bottom)
   const onMe = isStudentTabActive('/dashboard/student/me', pathname)
   const onNotifications = pathname.startsWith('/dashboard/student/notifications')
+  // The switcher holds its own open state and ids, so it renders once: in the sidebar from 768px, in the top bar below.
+  const wide = useWide()
   return (
     <div className="min-h-dvh bg-dashboard-page font-sans text-dashboard-foreground">
       {/* Desktop: one sidebar carries the brand, the tutor's name, the tabs, notifications and Me. No second header. */}
@@ -81,7 +101,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
               <span className="line-clamp-2 break-words text-dashboard-small font-medium leading-5 text-dashboard-foreground" title={accountName}>{accountName}</span>
             </span>
           </div>
-          {accountSwitcher ? <div className="flex justify-end">{accountSwitcher}</div> : null}
+          {accountSwitcher && wide ? <div className="flex justify-end">{accountSwitcher}</div> : null}
         </div>
         <nav aria-label="Student navigation" className="flex flex-1 flex-col justify-between px-3 py-4">
           <div className="space-y-1">{top.map((tab) => <SideLink key={tab.href} tab={tab} active={isStudentTabActive(tab.href, pathname)} />)}</div>
@@ -107,7 +127,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
         <header className="sticky top-0 z-30 flex h-dashboard-topbar items-center gap-2 border-b border-dashboard-outline bg-dashboard-page px-dashboard-gutter md:hidden">
           <PhoneBrand href="/dashboard/student" />
           <span className="flex-1" />
-          {accountSwitcher}
+          {wide ? null : accountSwitcher}
           <StudentBell unread={unread} active={onNotifications} />
           <Link href="/dashboard/student/me" aria-label="Open Me" aria-current={onMe ? 'page' : undefined} className={`inline-flex size-11 items-center justify-center rounded-full ${focusRing}`}>
             <Avatar name={personName} size="sm" />
