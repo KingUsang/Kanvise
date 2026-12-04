@@ -27,8 +27,9 @@ applies to Admin, Tutor, Learner, public, auth, and live-class experiences.
 
 - **Status:** Approved by the owner on 4 Dec 2026.
 - **What changes:** Authentication uses a split layout (photo panel and form), not
-  a centred card. A course's colour appears only in the course page header and the
-  course colour picker, not beside course names elsewhere. Body, label, title and
+  a centred card. A course's colour is a small round dot on calendar events, the lesson
+  Course field, the course header, Shared with lists and the colour picker, not
+  in list tables. Body, label, title and
   table-header text uses medium weight at most; `font-semibold` and `font-bold`
   are not used in product UI. The divider token is a warm neutral.
 - **Source:** `docs/design/redesign/21-sign-in-and-sign-up.md` and

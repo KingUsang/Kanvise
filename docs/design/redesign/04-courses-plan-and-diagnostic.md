@@ -48,7 +48,7 @@ columns), sortable by Course:
 
 | Column | Content |
 |---|---|
-| Course | The name (the course colour is not shown in lists, 01 SH-15, 4 Dec 2026), for example **Algebra 1 Small Group**, with a **Trial** chip when it is one |
+| Course | The name (no colour in the list table, 01 SH-15, 4 Dec 2026), for example **Algebra 1 Small Group**, with a **Trial** chip when it is one |
 | Subject | For example **Mathematics** |
 | Tutor | Admins only: avatar and name |
 | Students | Avatars (up to 4, then **+2**) and the name when there is one, as in Bobbin |
