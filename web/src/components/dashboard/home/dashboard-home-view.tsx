@@ -280,8 +280,8 @@ function AttentionRow({ href, icon, entity, quiet, label, detail }: {
 }) {
   return (
     <li>
-      <Link href={href} className="flex min-h-11 items-center gap-3 rounded-dashboard-control focus-visible:outline-2 focus-visible:outline-dashboard-focus">
-        <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full ${quiet ? 'bg-dashboard-surface-subtle text-dashboard-muted' : entity === 'student' ? 'bg-dashboard-entity-student-tint text-dashboard-entity-student' : 'bg-dashboard-entity-tutor-tint text-dashboard-entity-tutor'}`}>
+      <Link href={href} className="flex min-h-11 items-center gap-3 rounded-dashboard-control py-3 focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+        <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-dashboard-surface-subtle ${quiet ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>
           {icon}
         </span>
         <span className="min-w-0 flex-1">
@@ -317,7 +317,7 @@ function NeedsAttentionPanel({ students, tutors, notStarted, withoutTutor, links
 }) {
   return (
     <Panel aria-labelledby="dashboard-attention" title={<span id="dashboard-attention">Needs attention</span>}>
-      <ul className="space-y-1">
+      <ul className="divide-y divide-dashboard-outline">
         {toWrite ? (
           <AttentionRow
             href="/dashboard/lessons?tab=awaiting_summary"
@@ -467,11 +467,11 @@ function SuggestionsPanel({
         )
       }
     >
-      <ul className="space-y-3">
+      <ul className="divide-y divide-dashboard-outline">
         {shownRule.map((suggestion) => {
           const key = keyOf(suggestion)
           return (
-            <li key={key} className="rounded-dashboard-control border border-dashboard-outline p-3">
+            <li key={key} className="py-3 first:pt-0 last:pb-0">
               <p className="text-dashboard-small text-dashboard-foreground">{suggestionText(suggestion, timezone)}</p>
               {suggestion.kind === 'needs_work_twice' ? (
                 <p className="mt-1"><Link href={`/dashboard/lessons/${suggestion.evidence[0]?.lesson_id ?? suggestion.lesson_id}?tab=summary`} className="inline-flex min-h-11 items-center text-dashboard-secondary font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{suggestionEvidence(suggestion, timezone)}</Link></p>

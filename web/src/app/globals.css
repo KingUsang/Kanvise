@@ -1080,4 +1080,5 @@ html {
 /* Table headers default to bold in browsers; the product uses medium. */
 @layer base {
   th { font-weight: 500; }
+  th button { font-weight: inherit; }
 }
