@@ -30,12 +30,12 @@ On branch `claude/posthog-setup-enhance-95dzoa`, not yet merged to `staging`:
   `/data/students/:id/delete`) also deletes their PostHog person, events and
   recordings, but only when the person leaves Kanvise entirely (the same case
   where their sign-in is deleted). Needs `POSTHOG_PERSONAL_API_KEY`.
-- **Dashboards (PostHog):** Weekly pulse, Tutor activation, Friction and
-  reliability. They filter on `environment = production` and stay empty until
+- **Dashboards (PostHog):** all eight: Weekly pulse, Tutor activation, Friction
+  and reliability, Lessons and classroom, After the lesson, Students, Kavi and
+  Agencies. They filter on `environment = production` and stay empty until
   production sends events.
 
-Not built yet: the other five dashboards, alerts (declined for now),
-`setup_step_completed`, `recording_started`, the payment events (the payment code
+Not built yet: alerts (declined for now), `setup_step_completed`, `recording_started`, the payment events (the payment code
 is the retired programme checkout), the privacy policy wording, and the
 landing-page tracker (left alone on purpose).
 
