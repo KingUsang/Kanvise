@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiRequestError } from '@/lib/api-request'
 import { useActiveAccountId } from '@/lib/account-preference'
 import { updateKaviDraftStatus } from '@/lib/kavi/api'
-import { useKaviAvailability, useKaviSuggestions } from '@/lib/kavi/hooks'
+import { useEnsureStudentKaviSuggestions, useKaviAvailability, useKaviSuggestions } from '@/lib/kavi/hooks'
 import {
   applyKaviSuggestionCard,
   dismissKaviSuggestion,
@@ -46,6 +46,7 @@ export function StudentPageClient({ studentId }: { studentId: string }) {
     studentId,
     enabled: student.isSuccess && kaviSuggestionsEnabled,
   })
+  useEnsureStudentKaviSuggestions({ studentId, enabled: student.isSuccess && kaviSuggestionsEnabled, suggestions: kaviSuggestions })
 
   const [editing, setEditing] = useState<{ focusEmail: boolean } | null>(null)
   const [goalOpen, setGoalOpen] = useState(false)
