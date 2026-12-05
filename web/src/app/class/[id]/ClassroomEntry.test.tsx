@@ -6,9 +6,10 @@ const m = vi.hoisted(() => ({
   fetchLesson: vi.fn(),
   saveNotes: vi.fn(),
   enter: vi.fn(),
+  search: '',
 }))
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => '/class/l-1' }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => '/class/l-1', useSearchParams: () => new URLSearchParams(m.search) }))
 vi.mock('@supabase/ssr', () => ({ createBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 't' } } }) } }) }))
 vi.mock('@/lib/authenticated-fetch', () => ({ accountScopedFetch: (...args: unknown[]) => m.enter(...args) }))
 vi.mock('@/lib/account-preference', () => ({ accountContextHeaders: () => ({}) }))
@@ -39,6 +40,7 @@ const ok = (data: unknown, status = 200) => ({ status, ok: status < 300, json: a
 
 beforeEach(() => {
   vi.clearAllMocks()
+  m.search = ''
   window.localStorage.clear()
   window.localStorage.setItem('kanvise.classroom.welcomed', '1')
   window.localStorage.setItem('kanvise.classroom.alerts', 'later')
@@ -77,6 +79,19 @@ describe('ClassroomEntry by role', () => {
     await screen.findByTestId('room')
     expect(screen.queryByRole('button', { name: 'Start lesson' })).toBeNull()
   })
+  it('back from the room (?left=1): asks before going in again, and Rejoin goes back into a running lesson', async () => {
+    m.search = 'left=1'
+    m.api.fetchClassroomState = vi.fn(async () => staffState({ state: 'running', lesson_started_at: new Date().toISOString() }))
+    open()
+    expect(await screen.findByRole('heading', { name: "You're out of the classroom" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the lesson' })).toHaveAttribute('href', '/dashboard/lessons/l-1')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
+    expect(screen.queryByTestId('room')).not.toBeInTheDocument()
+    expect(m.enter).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Rejoin' }))
+    expect(await screen.findByTestId('room')).toBeInTheDocument()
+  })
+
   it('shows a start error and stays on the card', async () => {
     m.api.startLesson = vi.fn(async () => { throw new ApiRequestError(409, 'Open the classroom first, then start the lesson.') })
     open()
