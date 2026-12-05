@@ -103,7 +103,12 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
                 ) : null}
               </p>
             </div>
-            {why ? <p className="mt-1 text-[#b9b3f0]">Lessons are recorded only when every student has recording consent. You can record consent on the student&apos;s page.</p> : null}
+            {why ? (
+              <p className="mt-1 text-[#b9b3f0]">
+                Lessons are recorded only when every student has recording consent. You can record consent on the student&apos;s page: open them from the{' '}
+                <Link href={lessonPage} className="font-medium text-[#cfcaf8] underline underline-offset-2 hover:text-white">lesson page</Link>, then choose <span className="font-medium text-[#e4e1fb]">Record consent</span>.
+              </p>
+            ) : null}
           </div>
         ) : null}
         {error ? <p role="alert" className="mt-4 text-sm text-[#ffb4b4]">{error}</p> : null}

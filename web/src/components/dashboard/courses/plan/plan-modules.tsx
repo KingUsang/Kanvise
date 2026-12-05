@@ -62,7 +62,7 @@ function ObjectiveList({ topic, ctx, actions, open }: { topic: PlanTopic; ctx: P
   const [adding, setAdding] = useState(false)
   if (!open) return null
   return (
-    <div className="pb-2 pl-3 sm:pl-12">
+    <div className="animate-dashboard-expand-in pb-2 pl-3 sm:pl-12">
       <ul aria-label={`Objectives of ${topic.title}`} className="space-y-0.5">
         {topic.objectives.map((objective) => (
           <li key={objective.id} className="flex items-start gap-1">
@@ -223,7 +223,7 @@ function TopicRow({ topic, index, count, ctx, actions, sortable }: {
               onClick={() => setOpen((value) => !value)}
               className="-ml-1 inline-flex -mt-1 min-h-9 items-center gap-1 rounded-dashboard-control px-1 text-dashboard-secondary text-dashboard-muted hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus"
             >
-              {open ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronRight aria-hidden="true" className="size-4" />}
+              <ChevronRight aria-hidden="true" className={`size-4 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
               {plural(topic.objectives.length, 'objective')}
               <span className="sr-only"> of {topic.title}</span>
             </button>
@@ -336,21 +336,21 @@ function ModuleRow({ module, index, count, expanded, onToggle, ctx, actions, sor
                 <MiniBar covered={module.covered_count} count={module.topic_count} />
               </span>
             </span>
-            {expanded ? <ChevronDown aria-hidden="true" className="mt-1 size-5 shrink-0 text-dashboard-muted" /> : <ChevronRight aria-hidden="true" className="mt-1 size-5 shrink-0 text-dashboard-muted" />}
+            <ChevronRight aria-hidden="true" className={`mt-1 size-5 shrink-0 text-dashboard-muted transition-transform duration-200 motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`} />
           </button>
           {ctx.canEdit ? <Menu label={`More for ${module.title}`} items={menu} trigger={<Ellipsis aria-hidden="true" className="size-5" />} /> : null}
         </div>
       )}
       <div id={bodyId} hidden={!expanded || editing}>
         {expanded && !editing ? (
-          <>
+          <div className="animate-dashboard-expand-in">
             {module.why_this_order ? (
               <p className="border-t border-dashboard-outline px-4 py-2 text-dashboard-secondary text-dashboard-muted">
                 <span className="font-medium text-dashboard-foreground">Why this order:</span> {module.why_this_order}
               </p>
             ) : null}
             <TopicList module={module} ctx={ctx} actions={actions} startAdding={startAdding} />
-          </>
+          </div>
         ) : null}
       </div>
     </li>

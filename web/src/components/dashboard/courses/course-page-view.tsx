@@ -1,12 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ChevronDown, Pencil, Plus, X } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { LinkButton } from '@/components/ui/button'
+import { Button, LinkButton } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { Menu, type MenuItem } from '@/components/ui/menu'
@@ -53,6 +53,8 @@ export type CoursePageActions = {
   onRemoveStudent: (student: CourseStudent) => void
   onRemoveTutor: (tutor: CourseTutor) => void
   onRetry: () => void
+  /** Opens the New lesson wizard here, with this course chosen (05 LW). */
+  onNewLesson?: () => void
 }
 
 /** Skeleton cards shaped like the page (SH-09). */
@@ -79,20 +81,9 @@ export function CoursePageSkeleton() {
   )
 }
 
-/** "Loading course…" with a spinner, replaced by skeleton cards after 300 ms (04, 01 SH-09). */
-export function CoursePageLoading({ delayMs = 300 }: { delayMs?: number }) {
-  const [skeleton, setSkeleton] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setSkeleton(true), delayMs)
-    return () => clearTimeout(timer)
-  }, [delayMs])
-  if (skeleton) return <CoursePageSkeleton />
-  return (
-    <div role="status" aria-busy="true" className="flex items-center justify-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-16 text-dashboard-muted">
-      <span aria-hidden="true" className="size-5 animate-spin rounded-full border-2 border-dashboard-outline border-t-dashboard-primary motion-reduce:animate-none" />
-      Loading course…
-    </div>
-  )
+/** Loading is the skeleton straight away, never a lone spinner (01 SH-09). */
+export function CoursePageLoading() {
+  return <CoursePageSkeleton />
 }
 
 function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
@@ -157,7 +148,7 @@ export function courseActionItems(course: CourseDetail, actions: Pick<CoursePage
  * Course page (CRS-03), Summary, Course plan, Homework, Quizzes and Resources tabs. The course plan
  * cards are slots (course-plan-slots). Homework and Quizzes use slot props.
  */
-export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan, resources, homework, quizzes, startingCheck }: {
+export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, plan, resources, homework, quizzes, startingCheck }: {
   /** The Resources tab body, built by CourseResourcesTab (15). Without it the tab shows nothing. */
   resources?: ReactNode
   /** The plan pieces from useCoursePlan. Without them the page shows the placeholders (tests). */
@@ -178,10 +169,8 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
   independent?: boolean
   /** Design preview only: open the Actions menu to start with. */
   actionsOpen?: boolean
-  /** Design preview only: how long "Loading course…" shows before the skeleton (300 ms for real). */
-  loadingDelayMs?: number
 }) {
-  if (state.kind === 'loading') return <CoursePageLoading delayMs={loadingDelayMs} />
+  if (state.kind === 'loading') return <CoursePageLoading />
   if (state.kind === 'error') return <ErrorState message="We couldn't load this course." onRetry={actions.onRetry} />
   if (state.kind === 'notFound') {
     return (
@@ -208,8 +197,15 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
       {course.is_sample ? <Badge>Sample</Badge> : null}
     </span>
   )
-  const actionsMenu = items.length > 0 ? (
+  const canNewLesson = course.status === 'active' && !course.is_sample && Boolean(actions.onNewLesson)
+  const menu = items.length > 0 ? (
     <Menu label="Actions" iconOnly={false} defaultOpen={actionsOpen} triggerVariant="outline" trigger={<>Actions<ChevronDown aria-hidden="true" className="size-4" /></>} items={items} />
+  ) : null
+  const actionsMenu = menu || canNewLesson ? (
+    <div className="flex flex-wrap items-center gap-2">
+      {menu}
+      {canNewLesson ? <Button variant="primary" onClick={actions.onNewLesson}><Plus aria-hidden="true" className="size-4" />New lesson</Button> : null}
+    </div>
   ) : undefined
 
   return (
@@ -249,7 +245,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
                 </p>
               ) : <p className="text-dashboard-muted">No lesson scheduled.</p>}
               <div className="mt-3 flex flex-wrap gap-2">
-                {course.status === 'active' && !course.is_sample ? <LinkButton href={`/dashboard/lessons?new=1&course=${course.id}`} variant="primary">New lesson</LinkButton> : null}
+                {canNewLesson ? <Button variant="outline" onClick={actions.onNewLesson}><Plus aria-hidden="true" className="size-4" />New lesson</Button> : null}
                 {!course.is_sample ? <LinkButton href={`/dashboard/lessons?course_id=${course.id}`} variant="outline">All lessons</LinkButton> : null}
               </div>
             </Card>
