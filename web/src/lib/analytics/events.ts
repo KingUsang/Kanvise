@@ -12,6 +12,7 @@
  */
 export type AnalyticsEvents = {
   signed_up: { flow: 'independent' | 'student' | 'invited' }
+  role_switched: { account_id: string; view: 'admin' | 'tutor' }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEvents

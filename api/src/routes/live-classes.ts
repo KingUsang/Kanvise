@@ -743,12 +743,16 @@ liveClassesRouter.post('/:id/join', requireRole('tutor', 'student', 'admin'), as
       entry_route: 'join',
     })
     const worker = await ensurePlugNmeetReady()
-    if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
+    if (worker.state !== 'ready') {
+      trackForProfile('classroom_join_failed', user.id, { account_id: user.school_id ?? null, lesson_id: liveClass.id, reason: 'worker_not_ready', role: user.role })
+      return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
+    }
     try {
       const config = await getPlugNmeetClientConfig({ roomId: liveClass.provider_room_id || liveClass.id, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : user.role === 'admin' ? 'Administrator' : 'Participant'), isHost: access.isHost, isModerator: liveClass.tutor_id === user.id || (user.role === 'admin' && !(await adminIsWatching(user, liveClass, access.isHost))), schoolId: user.school_id, accessMode: liveClass.access_mode })
       return c.json({ data: { ...config, class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, share_url: access.isHost ? classShareUrl(liveClass) : null } })
     } catch (error) {
       console.error('[live-classes] plugnmeet join failed:', error)
+      trackForProfile('classroom_join_failed', user.id, { account_id: user.school_id ?? null, lesson_id: liveClass.id, reason: 'provider_error', role: user.role })
       return c.json({ error: 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
     }
   }

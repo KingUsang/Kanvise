@@ -1027,6 +1027,8 @@ lessonHubRouter.post('/:id/summary/complete', staff, async (c) => {
     if ('error' in found) return found.error
     const { data, error } = await db.rpc('complete_lesson_summary', { p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id })
     if (error) return answer(c, error, 'complete the summary')
+    // Fired when the summary is completed, not on each autosave of the note.
+    trackForProfile('lesson_notes_saved', userOf(c).id, { account_id: accountOf(c).id, course_id: found.lesson.course_id ?? null, lesson_id: found.lesson.id }, { uuid: eventUuid('lesson_notes_saved', found.lesson.id) })
     await handleLessonSummaryFinalizedForKaviSafe({
       schoolId: accountOf(c).id,
       lessonId: found.lesson.id,

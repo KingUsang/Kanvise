@@ -27,7 +27,7 @@ export type ServerEvents = {
   homework_assigned: { account_id: string; course_id: string | null; homework_id: string; student_count: number }
   lesson_cancelled: { account_id: string; course_id: string | null; lesson_id: string }
   homework_submitted: { account_id: string; course_id: string | null; homework_id: string }
-  classroom_join_failed: { account_id: string | null; lesson_id: string; reason: string }
+  classroom_join_failed: { account_id: string | null; lesson_id: string; reason: 'worker_not_ready' | 'provider_error'; role: string }
   recording_started: { account_id: string; course_id: string | null; lesson_id: string }
   recording_saved: { account_id: string; course_id: string | null; lesson_id: string; size_bytes: number | null }
   recording_failed: { account_id: string; course_id: string | null; lesson_id: string; attempts: number }
@@ -48,6 +48,9 @@ export type ServerEvents = {
     ok: boolean
     error_code: string | null
   }
+  kavi_draft_resolved: { account_id: string; feature: string; outcome: 'kept' | 'edited' | 'discarded' }
+  setup_completed: { account_id: string; teaching_mode: string | null; used_defaults: boolean }
+  lesson_notes_saved: { account_id: string; course_id: string | null; lesson_id: string }
   feedback_submitted: { account_id: string | null; kind: 'bug' | 'idea'; severity: string | null }
 }
 

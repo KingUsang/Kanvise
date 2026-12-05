@@ -10,6 +10,7 @@ import { isReservedSchoolSlug, schoolSlugCandidates } from '../lib/school-profil
 import { ensureSampleCourse } from '../lib/sample-course'
 import { defaultLessonMinutes, onboardingBodySchema, resolveOnboardingAnswers, SKIPPABLE_STEPS, type Audience } from '../lib/onboarding'
 import type { AccountContext, AppVariables } from '../types'
+import { trackForProfile } from '../lib/analytics'
 
 export const onboardingRouter = new Hono<{ Variables: AppVariables }>()
 
@@ -135,6 +136,9 @@ onboardingRouter.put('/', async (c) => {
     }
   }
 
+  trackForProfile('setup_completed', user.id, {
+    account_id: account.id, teaching_mode: resolved.teaching_mode ?? null, used_defaults: Boolean(resolved.used_defaults),
+  })
   return c.json({ data: { saved: true, name_saved: nameSaved, used_defaults: resolved.used_defaults } })
 })
 

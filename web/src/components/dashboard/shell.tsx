@@ -35,6 +35,7 @@ import { useOnline } from "@/lib/offline/use-online";
 import { useOfflineBanner } from "@/components/ui/offline-banner";
 import { detachBrowserPushOnLogout } from "@/lib/push-notifications";
 import { rememberAccountSwitch, rememberRoleSwitch, takeAccountSwitch, takeRoleSwitch } from "@/lib/shell-preferences";
+import { track } from "@/lib/analytics/posthog-client";
 import { setStoredView } from "@/lib/view-preference";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
@@ -215,6 +216,7 @@ export function DashboardShell({
     if (!accountId) return;
     setStoredView(accountId, view);
     rememberRoleSwitch(view);
+    track("role_switched", { account_id: accountId, view });
     await queryClient.cancelQueries();
     queryClient.clear();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
