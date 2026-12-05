@@ -17,9 +17,9 @@ On branch `claude/posthog-setup-enhance-95dzoa`, not yet merged to `staging`:
   Typed events in `web/src/lib/analytics/events.ts` (only `signed_up` so far).
 - **API:** `api/src/lib/analytics.ts` (typed `ServerEvents`, idempotent uuids,
   no-op without `POSTHOG_KEY`). Events sent: `lesson_started`, `lesson_ended`,
-  `lesson_scheduled`, `recording_saved`, `recording_failed`, `invitation_sent`,
+  `lesson_scheduled`, `lesson_cancelled`, `course_created`, `recording_saved`, `recording_failed`, `invitation_sent`,
   `invitation_accepted`, `invitation_declined`, `student_added`,
-  `homework_assigned`, `kavi_generation`, `feedback_submitted`.
+  `homework_assigned`, `homework_submitted`, `kavi_generation`, `feedback_submitted`.
 - **Identity rule:** the PostHog person id is the Supabase auth user id
   everywhere. The API maps a profile id to it (`trackForProfile`).
 - **Erasure:** deleting a student's data (settings route
@@ -30,10 +30,9 @@ On branch `claude/posthog-setup-enhance-95dzoa`, not yet merged to `staging`:
   reliability. They filter on `environment = production` and stay empty until
   production sends events.
 
-Not built yet: the other five dashboards, alerts, `course_created`,
-`setup_step_completed`, `setup_completed`, `lesson_cancelled`,
-`classroom_join_failed`, `recording_started`, `lesson_notes_saved`,
-`homework_submitted`, `role_switched`, the payment events (the payment code is
+Not built yet: the other five dashboards, alerts,
+`setup_step_completed`, `setup_completed`, `classroom_join_failed`,
+`recording_started`, `lesson_notes_saved`, `role_switched`, the payment events (the payment code is
 the retired programme checkout), the Kavi draft accept/edit/discard events, the
 privacy policy wording, and the landing-page tracker (left alone on purpose).
 
