@@ -217,8 +217,28 @@ describe('New lesson wizard: LW-2 Topic and time', () => {
     setup({ data: data({ plan }) })
     await toStepTwo()
     fireEvent.click(screen.getByRole('button', { name: 'Browse the plan' }))
-    fireEvent.change(screen.getByLabelText('Browse the plan'), { target: { value: 'p-1' } })
+    const topics = screen.getByRole('group', { name: 'Topics in the course plan' })
+    expect(within(topics).getByText('Algebra')).toBeInTheDocument()
+    fireEvent.click(within(topics).getByRole('button', { name: /Factorising/ }))
     expect(screen.getByLabelText('Lesson topic')).toHaveValue('Factorising')
+  })
+
+  it('searches the plan by topic or module, and marks Next topics', async () => {
+    const plan = {
+      course_id: 'c-1', status: 'active' as const,
+      topics: [{ id: 'p-1', title: 'Factorising', module_title: 'Algebra' }, { id: 'p-2', title: 'Area', module_title: 'Geometry' }],
+      next: [{ topic_id: 'p-2', title: 'Area', student_ids: ['s-1'] }],
+    }
+    setup({ data: data({ plan }) })
+    await toStepTwo()
+    fireEvent.click(screen.getByRole('button', { name: 'Browse the plan' }))
+    const topics = screen.getByRole('group', { name: 'Topics in the course plan' })
+    expect(within(within(topics).getByRole('button', { name: /Area/ })).getByText('Next')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('searchbox', { name: "Search the plan's topics" }), { target: { value: 'geo' } })
+    expect(within(topics).queryByRole('button', { name: /Factorising/ })).not.toBeInTheDocument()
+    expect(within(topics).getByRole('button', { name: /Area/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('searchbox', { name: "Search the plan's topics" }), { target: { value: 'zzz' } })
+    expect(within(topics).getByText(/No topic matches/)).toBeInTheDocument()
   })
 
   it('says Add a course plan when there is no active plan', async () => {

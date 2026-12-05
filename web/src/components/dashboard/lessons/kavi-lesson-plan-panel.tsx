@@ -33,6 +33,39 @@ const EMPTY_PLAN: LessonPlanDraft = {
   check_for_understanding: [''],
 }
 
+/** What Kavi reads and writes for a lesson plan, shown while it drafts (05). */
+const DRAFTING_STEPS = [
+  'Reading the topic and the course plan…',
+  'Looking at the last lesson summary…',
+  'Setting objectives and timing…',
+  'Writing activities and checks for understanding…',
+]
+
+/** The plan's sections, greyed, while Kavi writes them: shows what's coming. */
+function PlanDraftingSkeleton() {
+  const section = (label: string, lines: string[]) => (
+    <div className="space-y-2">
+      <p className="text-dashboard-small font-medium text-dashboard-muted">{label}</p>
+      {lines.map((width, index) => <Skeleton key={index} className={`h-3.5 ${width}`} />)}
+    </div>
+  )
+  return (
+    <div aria-hidden="true" className="animate-dashboard-expand-in grid gap-5 rounded-dashboard-panel border border-dashboard-outline p-4 sm:grid-cols-2">
+      {section('Objectives', ['w-11/12', 'w-3/4'])}
+      {section('Timing', ['w-2/3', 'w-5/6', 'w-1/2'])}
+      {section('Activities', ['w-full', 'w-4/5'])}
+      {section('Checks for understanding', ['w-5/6', 'w-2/3'])}
+    </div>
+  )
+}
+
+/** Nothing typed yet: every line blank. */
+function isBlankPlan(plan: LessonPlanDraft) {
+  const blank = (lines: string[]) => lines.every((line) => !line.trim())
+  return blank(plan.objectives) && blank(plan.activities) && blank(plan.check_for_understanding)
+    && plan.timed_structure.every((slot) => !slot.title.trim() && !slot.details.trim())
+}
+
 function storageKey(accountId: string | null | undefined, lessonId: string) {
   return `kanvise:lesson-plan:${accountId ?? 'default'}:${lessonId}`
 }
@@ -342,6 +375,13 @@ export function KaviLessonPlanPanel({
     setEditing(true)
   }
 
+  /** Changed their mind after Write my own, before typing anything: back to Kavi. */
+  const draftInsteadOfBlank = () => {
+    setStored(null)
+    setEditing(false)
+    startDraft(false)
+  }
+
   const clearPlan = () => {
     if (activeDraftId) {
       void updateKaviDraftStatus(activeDraftId, 'discarded').catch(() => undefined)
@@ -403,13 +443,13 @@ export function KaviLessonPlanPanel({
               <KaviStreamBanner
                 phase={stream.phase}
                 preparingLabel="Kavi is drafting your lesson plan…"
-                itemCount={stream.items.length}
-                expectedItems={stream.expectedItems}
+                steps={DRAFTING_STEPS}
                 errorMessage={stream.errorMessage}
                 retryable={stream.retryable}
                 onStop={() => void stream.stop()}
                 onRetry={() => startDraft(false)}
               />
+              {isStreaming ? <PlanDraftingSkeleton /> : null}
               <div className="flex flex-wrap items-center gap-3">
                 {!isStreaming ? (
                   <Button
@@ -478,13 +518,23 @@ export function KaviLessonPlanPanel({
           ) : isStreaming ? (
             <KaviStreamBanner
               phase={stream.phase}
-              preparingLabel="Kavi is drafting your lesson plan…"
+              preparingLabel="Kavi is drafting a new lesson plan…"
+              steps={DRAFTING_STEPS}
               onStop={() => void stream.stop()}
             />
           ) : null}
 
           {editing && canEdit ? (
             <div className="space-y-4">
+          {canUseKavi && !workingDraft && stored?.source === 'manual' && isBlankPlan(activePlan) && !isStreaming ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface-subtle px-3 py-2">
+              <span className="text-dashboard-small text-dashboard-muted">Rather start from a draft? Kavi can write one for you to edit.</span>
+              <Button type="button" variant="outline" onClick={draftInsteadOfBlank} className="gap-2">
+                <KaviMark />
+                Draft with Kavi
+              </Button>
+            </div>
+          ) : null}
           <div className="space-y-1.5">
             <label htmlFor={`lp-objectives-${lessonId}`} className="block text-sm font-medium text-dashboard-foreground">
               Objectives

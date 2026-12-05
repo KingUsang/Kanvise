@@ -32,7 +32,7 @@ vi.mock('@/lib/kavi/hooks', () => ({
   useKaviStream: () => mocks.stream,
 }))
 
-import { CoursePlanDraftDialog } from './kavi-course-plan-dialog'
+import { CoursePlanDraftDialog, promptShortfall } from './kavi-course-plan-dialog'
 
 const COURSE = {
   id: 'course-1',
@@ -73,7 +73,7 @@ describe('CoursePlanDraftDialog (04 CRS-06)', () => {
 
     const generateBtn = screen.getByRole('button', { name: 'Generate plan' })
     expect(generateBtn).toBeDisabled()
-    expect(screen.getByText('Write a little more first.')).toBeInTheDocument()
+    expect(screen.getByText(/Kavi needs at least 3 words and 20 characters/)).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('What should this course cover?'), {
       target: { value: 'Teach linear equations, inequalities, and functions over 8 weeks' },
@@ -153,5 +153,14 @@ describe('CoursePlanDraftDialog (04 CRS-06)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close and continue in background' }))
     expect(onClose).toHaveBeenCalledOnce()
     expect(mocks.stopKaviRequest).not.toHaveBeenCalled()
+  })
+})
+
+describe('promptShortfall (04 CRS-06)', () => {
+  it('says what is missing, words and characters both counted', () => {
+    expect(promptShortfall('')).toMatch(/3 more words and 20 more characters/)
+    expect(promptShortfall('Supercalifragilistic expialidocious')).toMatch(/: 1 more word\.$/)
+    expect(promptShortfall('a b c d')).toMatch(/: 13 more characters\.$/)
+    expect(promptShortfall('Quadratics for two GCSE students')).toBeNull()
   })
 })

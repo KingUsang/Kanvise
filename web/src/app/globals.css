@@ -491,6 +491,31 @@
   --animate-dashboard-chip-in: dashboard-chip-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-dashboard-wave: dashboard-wave 1.2s ease-in-out 1;
   --animate-dashboard-pop: dashboard-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-dashboard-status-in: dashboard-status-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-dashboard-expand-in: dashboard-expand-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  /* A status chip that just changed settles in, so the change is noticed. */
+  @keyframes dashboard-status-in {
+    from {
+      opacity: 0.35;
+      transform: scale(0.9);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  /* What opens under a row (a module's topics, a topic's objectives). */
+  @keyframes dashboard-expand-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 
   @keyframes dashboard-chip-in {
     from {
@@ -989,7 +1014,9 @@ html {
   .animate-dashboard-live-pulse,
   .animate-dashboard-chip-in,
   .animate-dashboard-wave,
-  .animate-dashboard-pop {
+  .animate-dashboard-pop,
+  .animate-dashboard-status-in,
+  .animate-dashboard-expand-in {
     animation: none !important;
   }
 

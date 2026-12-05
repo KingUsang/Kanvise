@@ -207,7 +207,7 @@ describe('Course plan tab', () => {
 
   it('renders Draft and Archived read-only, and read-only for a person who cannot edit', () => {
     tab(groupPlan({ plan: { ...groupPlan().plan!, status: 'draft' } }))
-    expect(screen.getByText('This plan is a draft. Read it, then press Use this plan.')).toBeInTheDocument()
+    expect(screen.getByText(/This plan is a draft, and students can't see it yet\. Use this plan makes it the course's plan/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Reorder/ })).not.toBeInTheDocument()
     cleanup()
     tab(groupPlan({ plan: { ...groupPlan().plan!, status: 'archived' } }))

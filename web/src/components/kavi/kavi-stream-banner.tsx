@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { AlertCircle, RotateCcw, Square } from 'lucide-react'
 import { KaviMark } from '@/components/onboarding/kavi-line'
 
@@ -13,6 +14,11 @@ export interface KaviStreamBannerProps {
   onStop?: () => void
   onRetry?: () => void
   className?: string
+  /**
+   * What Kavi works through, shown one after another under the label while it
+   * drafts (it stays on the last). Keeps a long wait from looking stuck.
+   */
+  steps?: string[]
 }
 
 export function KaviStreamBanner({
@@ -25,8 +31,18 @@ export function KaviStreamBanner({
   onStop,
   onRetry,
   className = '',
+  steps,
 }: KaviStreamBannerProps) {
-  if (phase === 'preparing' || phase === 'retrying') {
+  const working = phase === 'preparing' || phase === 'retrying'
+  const [step, setStep] = useState(0)
+  const stepCount = steps?.length ?? 0
+  useEffect(() => {
+    if (!working || stepCount < 2) return
+    const timer = setInterval(() => setStep((current) => Math.min(current + 1, stepCount - 1)), 2600)
+    return () => { clearInterval(timer); setStep(0) }
+  }, [working, stepCount])
+
+  if (working) {
     const progressText =
       expectedItems && itemCount > 0
         ? `${itemCount} of ${expectedItems} ready`
@@ -46,6 +62,8 @@ export function KaviStreamBanner({
             <p className="text-sm font-medium text-dashboard-foreground">{preparingLabel}</p>
             {progressText ? (
               <p className="text-dashboard-small text-dashboard-muted">{progressText}</p>
+            ) : steps && stepCount > 0 ? (
+              <p key={step} aria-hidden="true" className="animate-dashboard-expand-in text-dashboard-small text-dashboard-muted">{steps[step]}</p>
             ) : null}
           </div>
         </div>
