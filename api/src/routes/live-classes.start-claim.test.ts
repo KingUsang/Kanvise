@@ -14,7 +14,6 @@ vi.mock('../lib/classroom-access', () => ({
 }))
 vi.mock('../plugnmeet/classroom-lifecycle', () => ({ ensurePlugNmeetReady: vi.fn().mockResolvedValue({ state: 'ready' }), isPlugNmeetHealthy: vi.fn() }))
 vi.mock('../plugnmeet/client', () => ({ plugNmeet: { isRoomActive: mocks.isRoomActive } }))
-vi.mock('../recording/recorder-fleet', () => ({ reconcileRecorderFleet: vi.fn().mockResolvedValue({}), recorderFleetReadiness: vi.fn(), recordingAdmission: vi.fn().mockResolvedValue({ admitted: true }) }))
 vi.mock('../plugnmeet/provider', () => ({
   providerForClass: () => 'plugnmeet',
   createPlugNmeetRoom: mocks.createRoom,
