@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 import {
   type KaviAccountSettings,
   type KaviAudience,
@@ -795,7 +796,23 @@ export class SupabaseKaviStore implements KaviStore {
     if (error) {
       throw new Error(`Failed to complete kavi_requests row (${error.code ?? 'db_error'})`)
     }
-    return (data as KaviRequestRecord | null) ?? null
+    const completed = (data as KaviRequestRecord | null) ?? null
+    if (completed) {
+      // Every Kavi request ends here, so this is the one place to report usage.
+      // The failure code is a fixed identifier, never provider text.
+      trackForProfile('kavi_generation', completed.requested_by, {
+        account_id: completed.school_id,
+        feature: completed.feature,
+        model: completed.model || null,
+        input_tokens: completed.input_tokens ?? null,
+        output_tokens: completed.output_tokens ?? null,
+        cost_usd: completed.estimated_cost_usd == null ? null : Number(completed.estimated_cost_usd),
+        duration_ms: completed.finished_at ? Math.max(0, Date.parse(completed.finished_at) - Date.parse(completed.started_at)) : null,
+        ok: completed.status === 'succeeded',
+        error_code: completed.failure_code ?? null,
+      }, { uuid: eventUuid('kavi_generation', completed.id) })
+    }
+    return completed
   }
 
   async getRequest(schoolId: string, requestId: string): Promise<KaviRequestRecord | null> {

@@ -7,6 +7,7 @@ import { verifyPlugNmeetWebhook } from '../plugnmeet/client'
 import { createPresignedUpload, verifyPrivateUpload } from '../storage/r2'
 import { enqueueKaviRecordingPipelineSafe } from '../kavi/jobs/recording-summary'
 import { handleEmailDeliveryWebhook } from './email-delivery-webhook'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 /**
  * Records the tutor's or an admin's time in the room. An admin's role is the choice they made for this lesson (Lead or
@@ -98,7 +99,7 @@ webhooksRouter.post('/plugnmeet', async (c) => {
   try {
     if (!roomId) return await markProcessed('ignored_no_room')
     const { data: liveClass } = check(await db.from('live_classes')
-      .select('id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id')
+      .select('id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id, started_at')
       .or(`provider_room_id.eq.${roomId},id.eq.${roomId}`)
       .maybeSingle())
     if (!liveClass || liveClass.classroom_provider !== 'plugnmeet') return await markProcessed('ignored_unknown_room')
@@ -120,6 +121,11 @@ webhooksRouter.post('/plugnmeet', async (c) => {
       // later participant joins; never overwrite it with a browser click.
       check(await db.from('live_classes').update({ started_at: observedAt })
         .eq('id', liveClass.id).is('started_at', null))
+      if (!liveClass.started_at) {
+        trackForProfile('lesson_started', liveClass.tutor_id, {
+          account_id: liveClass.school_id, course_id: liveClass.course_id, lesson_id: liveClass.id, role: 'tutor',
+        }, { uuid: eventUuid('lesson_started', liveClass.id) })
+      }
     }
     if (eventName === 'participant_joined' && participantIdentity) {
       if (guestMatch && liveClass.course_id === null) {
@@ -179,6 +185,10 @@ webhooksRouter.post('/plugnmeet', async (c) => {
       // Keep the first terminal provider observation when delivery is retried.
       check(await db.from('live_classes').update({ ended_at: endedAt })
         .eq('id', liveClass.id).is('ended_at', null))
+      trackForProfile('lesson_ended', liveClass.tutor_id, {
+        account_id: liveClass.school_id, course_id: liveClass.course_id, lesson_id: liveClass.id, ended_by: 'tutor',
+        duration_minutes: liveClass.started_at ? Math.max(0, Math.round((Date.parse(endedAt) - Date.parse(liveClass.started_at)) / 60_000)) : null,
+      }, { uuid: eventUuid('lesson_ended', liveClass.id) })
     }
     if (eventName === 'room_finished' && liveClass.status !== 'ending') {
       // PlugNmeet rooms are disposable. Network loss can leave an older room
