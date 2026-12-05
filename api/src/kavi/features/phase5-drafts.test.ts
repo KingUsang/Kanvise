@@ -61,6 +61,7 @@ const TUTOR_ASSIGNED = '22222222-2222-4222-8222-222222222222'
 const TUTOR_OTHER = '33333333-3333-4333-8333-333333333333'
 
 const COURSE_1 = '44444444-4444-4444-8444-444444444444'
+const COURSE_EMPTY = '44444444-4444-4444-8444-444444444445'
 const TOPIC_ELIM = '50000000-0000-4000-8000-000000000001'
 const TOPIC_QUAD = '50000000-0000-4000-8000-000000000002'
 const TOPIC_ONE_WORD_STUB = '50000000-0000-4000-8000-000000000003'
@@ -309,6 +310,22 @@ describe('Phase 5: Text & Vision Drafts (Assessments, Lessons, Summary from Note
       [TUTOR_ASSIGNED],
     )
 
+    homeworkDs.seedCourse(
+      {
+        courseId: COURSE_1,
+        schoolId: SCHOOL_A,
+        courseName: 'Algebra 1',
+        courseTopics: [{ id: TOPIC_ELIM, title: 'Simultaneous linear equations by elimination' }],
+        latestLesson: { lessonId: LESSON_1, title: 'Simultaneous equations by elimination', whatWentWell: 'Clean substitution checks.', whatToWorkOn: 'Subtracting negative y-terms.' },
+        focusTopics: [{ id: TOPIC_ELIM, title: 'Simultaneous linear equations by elimination', status: 'needs_work' }],
+      },
+      [TUTOR_ASSIGNED],
+    )
+    homeworkDs.seedCourse(
+      { courseId: COURSE_EMPTY, schoolId: SCHOOL_A, courseName: 'New course', courseTopics: [], latestLesson: null, focusTopics: [] },
+      [TUTOR_ASSIGNED],
+    )
+
     const imgKey = `${SCHOOL_A}/submission/${SUBMISSION_IMG_AND_TEXT}/work1.png`
     const pdfKey = `${SCHOOL_A}/submission/${SUBMISSION_IMG_AND_TEXT}/notes.pdf`
     homeworkDs.seedFileBytes(SCHOOL_A, imgKey, VALID_PNG_BYTES)
@@ -545,6 +562,31 @@ describe('Phase 5: Text & Vision Drafts (Assessments, Lessons, Summary from Note
     const lastCall = fakeWriter.recordedCalls[fakeWriter.recordedCalls.length - 1]
     expect(lastCall.feature).toBe('summary_from_notes')
     expect(lastCall.userPrompt).toContain('PRIVATE_LESSON_NOTE_ONLY_FOR_SUMMARY')
+  })
+
+  it('suggests homework from a course when Set homework is opened outside a lesson (10 HW-01)', async () => {
+    const stream = (body: unknown) => app.request('/kavi/homework_suggestion/stream', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const done = parseSseFrames(await (await stream({ course_id: COURSE_1, brief: 'harder elimination questions' })).text()).find((f) => f.event === 'done')
+    expect(done?.data.draft.title).toBeTruthy()
+    const call = fakeWriter.recordedCalls[fakeWriter.recordedCalls.length - 1]
+    expect(call.feature).toBe('homework_suggestion')
+    expect(call.userPrompt).toContain('harder elimination questions')
+    expect(call.userPrompt).toContain('Subtracting negative y-terms.')
+    expect(call.userPrompt).toContain('needs_work')
+    expect(lessonsDs.notesReadAudit).toHaveLength(0)
+
+    // A new course with no lessons, plan or Next topics needs at least a few words from the tutor.
+    expect(parseSseFrames(await (await stream({ course_id: COURSE_EMPTY, brief: 'fractions' })).text()).find((f) => f.event === 'error')?.data)
+      .toMatchObject({ kind: 'not_enough', reason_code: 'no_summary_or_topic_context' })
+    expect(parseSseFrames(await (await stream({ course_id: COURSE_EMPTY, brief: 'adding fractions with different denominators' })).text()).find((f) => f.event === 'done')).toBeDefined()
+
+    // Not both a lesson and a course; and a tutor not on the course can't use it.
+    expect((await stream({ course_id: COURSE_1, lesson_id: LESSON_1 })).status).toBe(400)
+    authState.user = { id: TUTOR_OTHER, role: 'tutor' }
+    authState.account = { id: SCHOOL_A, membershipId: 'm-other', role: 'tutor' }
+    expect((await stream({ course_id: COURSE_1 })).status).toBe(403)
   })
 
   it('enforces CFG-K read_handed_in_work toggle, tutor assignment, and PNG vision image extraction on homework_feedback', async () => {

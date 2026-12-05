@@ -5,7 +5,6 @@ import { Check, Ellipsis, Search, Upload, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ResponsiveTable } from '@/components/ui/data-list'
 import { ActiveFilterChips, FilterSheet } from '@/components/ui/filter-sheet'
 import { Menu } from '@/components/ui/menu'
@@ -69,7 +68,6 @@ function CoursesCell({ student }: { student: StudentListRow }) {
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {shown.map((course) => (
         <span key={course.id} className="inline-flex min-w-0 items-center gap-1.5">
-          <CourseSwatch color={courseColorOf(course)} />
           <span className="truncate">{course.name}</span>
         </span>
       ))}
@@ -152,7 +150,7 @@ export function StudentsListView({
         onChange={(id) => onFiltersChange({ status: id as StudentFilters['status'], page: 1 })}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 basis-full sm:basis-56">
+        <div className="relative min-w-0 flex-1 basis-full sm:max-w-md sm:basis-56">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
           <input
             type="search"
@@ -168,14 +166,14 @@ export function StudentsListView({
           onApply={() => onFiltersChange({ course_id: draft.course_id, tutor_id: draft.tutor_id, page: 1 })}
         >
           <div className="space-y-4">
-            <label className="block text-sm font-semibold text-dashboard-foreground">Course
+            <label className="block text-sm font-medium text-dashboard-foreground">Course
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.course_id} onChange={(event) => setDraft((current) => ({ ...current, course_id: event.target.value }))}>
                 <option value="">All courses</option>
                 {courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
               </select>
             </label>
             {tutors.length > 0 ? (
-              <label className="block text-sm font-semibold text-dashboard-foreground">Tutor
+              <label className="block text-sm font-medium text-dashboard-foreground">Tutor
                 <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.tutor_id} onChange={(event) => setDraft((current) => ({ ...current, tutor_id: event.target.value }))}>
                   <option value="">All tutors</option>
                   {tutors.map((tutor) => <option key={tutor.id} value={tutor.id}>{tutor.name}</option>)}
@@ -206,7 +204,7 @@ export function StudentsListView({
           <ErrorState message="We couldn't load your students." onRetry={onRetry} />
         ) : state.list.rows.length === 0 ? (
           <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
-            <p className="font-semibold text-dashboard-foreground">{filters.q ? `No students match "${filters.q}".` : filtering ? 'No students match these filters.' : 'No students here.'}</p>
+            <p className="font-medium text-dashboard-foreground">{filters.q ? `No students match "${filters.q}".` : filtering ? 'No students match these filters.' : 'No students here.'}</p>
             <Button className="mt-4" variant="outline" onClick={() => { setDraft({ course_id: '', tutor_id: '' }); onFiltersChange({ q: '', status: 'all', course_id: '', tutor_id: '', page: 1 }) }}>
               {filters.q ? 'Clear search' : 'Clear filters'}
             </Button>

@@ -10,7 +10,7 @@ import { getApiUrl } from '@/config/api'
 import { postAuthDestination, studentRegisterHref, type KanviseRole } from '@/lib/auth-continuation'
 import { createStudentRegistrationIntent } from '@/lib/student-registration'
 import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
-import { AuthAlert, AuthHeading, AuthLabel, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { AuthAlert, AuthHeading, AuthShell, AuthLabel, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { signInErrorMessage } from '@/lib/auth-error-message'
 import { clearActiveAccountId } from '@/lib/account-preference'
 
@@ -104,15 +104,8 @@ function LoginContent() {
     } catch { setError("We couldn't start Google sign-in right now. Try again."); setLoading(false) }
   }
 
-  return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
-    <section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12">
-      <div className="mx-auto w-full max-w-[404px]">
-          <Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center">
-            <img src="/kanvise_logo_small_blue.png" alt="" className="h-11 w-11 object-contain" />
-          </Link>
-      <div className="text-center [&_p]:mx-auto">
-        <AuthHeading title="Welcome back to Kanvise" description={flow === 'student' ? 'Sign in to continue joining your class.' : 'Sign in to continue to Kanvise.'} />
-      </div>
+  return <AuthShell>
+        <AuthHeading title="Welcome back" description={flow === 'student' ? 'Sign in to continue joining your class.' : 'Sign in to continue to Kanvise.'} />
       {reason === 'session_expired' ? <AuthAlert tone="info">Your session has expired. Sign in to continue.</AuthAlert> : null}
       {error ? <AuthAlert>{error}</AuthAlert> : null}
       <GoogleAuthButton href={googleHref} onClick={handleGoogle} label="Continue with Google" />
@@ -123,12 +116,10 @@ function LoginContent() {
         <button type="submit" disabled={loading} className={authPrimaryButtonClass}>{loading ? <><Loader2 className="animate-spin" size={18}/>Signing in…</> : <>Sign in<ArrowRight size={16}/></>}</button>
       </form>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#e8e5ee] pt-5 text-sm">
-        <Link href="/auth/forgot-password" className="font-semibold text-[#2e2877] hover:underline">Forgot password?</Link>
-        <Link href={registerHref} onClick={handleRegister} aria-disabled={registerLoading} className="font-semibold text-[#2e2877] hover:underline">{registerLoading ? 'Preparing…' : 'Create an account'}</Link>
+        <Link href="/auth/forgot-password" className="font-medium text-[#2e2877] hover:underline">Forgot password?</Link>
+        <Link href={registerHref} onClick={handleRegister} aria-disabled={registerLoading} className="font-medium text-[#2e2877] hover:underline">{registerLoading ? 'Preparing…' : 'Create an account'}</Link>
       </div>
-      </div>
-    </section>
-  </main>
+</AuthShell>
 }
 
 export default function LoginPage() {

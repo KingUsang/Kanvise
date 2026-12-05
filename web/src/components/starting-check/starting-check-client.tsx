@@ -90,12 +90,12 @@ export function StartingCheckClient({ token, checkId }: { token?: string; checkI
 
   if (loading) return <main className="mx-auto max-w-xl px-6 py-12" aria-busy="true"><p>Loading your Starting Check…</p></main>
   if (error && !payload) return <main className="mx-auto max-w-xl px-6 py-12"><p role="alert">{error}</p></main>
-  if (!payload || !question || finished) return <main className="mx-auto max-w-xl px-6 py-12"><h1 className="text-2xl font-semibold">Starting Check complete</h1><p className="mt-3">Thanks. Your tutor will use your answers to plan your lessons.</p></main>
+  if (!payload || !question || finished) return <main className="mx-auto max-w-xl px-6 py-12"><h1 className="text-2xl font-medium">Starting Check complete</h1><p className="mt-3">Thanks. Your tutor will use your answers to plan your lessons.</p></main>
 
   return (
     <main className="mx-auto max-w-xl px-6 py-10">
       <p className="text-sm text-slate-600">Starting Check · {progress}</p>
-      <h1 className="mt-3 text-2xl font-semibold">Tell us what you know</h1>
+      <h1 className="mt-3 text-2xl font-medium">Tell us what you know</h1>
       <p className="mt-2 text-slate-600">There are no scores here. Choose the answer that feels right, or choose Not sure.</p>
       {error && <p className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-red-800" role="alert">{error}</p>}
       <section className="mt-8" aria-labelledby="starting-check-question">

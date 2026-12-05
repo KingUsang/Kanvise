@@ -4,7 +4,6 @@ import { useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowDownUp, ChevronDown, ChevronRight, Info, Loader2, Play } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button, LinkButton } from '@/components/ui/button'
-import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
 import { fieldControlClassName } from '@/components/ui/field'
 import { ActiveFilterChips, FilterSheet } from '@/components/ui/filter-sheet'
 import { PageHeader } from '@/components/ui/page-header'
@@ -69,7 +68,7 @@ export function RecordingStateView({ state, zone, onWatch }: { state: RecordingS
       )
     case 'failed':
       return (
-        <span className="inline-flex min-h-11 items-center gap-1.5 rounded-dashboard-control bg-dashboard-danger/5 px-2 font-semibold text-dashboard-danger">
+        <span className="inline-flex min-h-11 items-center gap-1.5 rounded-dashboard-control bg-dashboard-danger/5 px-2 font-medium text-dashboard-danger">
           <AlertTriangle aria-hidden="true" className="size-4" />
           Recording failed
         </span>
@@ -77,7 +76,7 @@ export function RecordingStateView({ state, zone, onWatch }: { state: RecordingS
     case 'deleted':
       return (
         <span className="block text-dashboard-muted">
-          <span className="font-semibold">Deleted</span>
+          <span className="font-medium">Deleted</span>
           <span className="block text-dashboard-secondary">{deletedText(state, zone)}</span>
         </span>
       )
@@ -91,8 +90,8 @@ function PeopleCell({ item }: { item: RecordingItem }) {
     <span className="flex min-w-0 items-center gap-2">
       <Avatar name={item.tutor_name ?? 'Tutor'} size="sm" />
       <span className="min-w-0">
-        <span className="block truncate font-semibold text-dashboard-foreground">{item.tutor_name ?? 'Tutor'}</span>
-        <span className={`block truncate text-dashboard-secondary ${peopleLineIsProblem(item.people) ? 'font-semibold text-dashboard-danger' : 'text-dashboard-muted'}`}>{peopleLineText(item.people)}</span>
+        <span className="block truncate font-medium text-dashboard-foreground">{item.tutor_name ?? 'Tutor'}</span>
+        <span className={`block truncate text-dashboard-secondary ${peopleLineIsProblem(item.people) ? 'font-medium text-dashboard-danger' : 'text-dashboard-muted'}`}>{peopleLineText(item.people)}</span>
       </span>
     </span>
   )
@@ -103,9 +102,8 @@ function LessonCell({ item, zone, expanded, onToggle, panelId }: { item: Recordi
   return (
     <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={onToggle} className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-dashboard-control text-left focus-visible:outline-2 focus-visible:outline-dashboard-focus">
       {expanded ? <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-dashboard-muted" /> : <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-dashboard-muted" />}
-      <CourseSwatch color={courseColorFor(item.course_id ?? item.lesson_id)} size="md" />
       <span className="min-w-0">
-        <span className="block truncate font-semibold text-dashboard-foreground">{item.title}<span className="sr-only">{expanded ? ', hide who came' : ', show who came'}</span></span>
+        <span className="block truncate font-medium text-dashboard-foreground">{item.title}<span className="sr-only">{expanded ? ', hide who came' : ', show who came'}</span></span>
         <span className="block truncate text-dashboard-secondary font-normal text-dashboard-muted">{item.course_name ?? 'No course'}</span>
         <span className="mt-0.5 block text-dashboard-secondary font-normal text-dashboard-muted">
           {running ? <StatusChip status="live" /> : lessonWhenText(item, zone)}
@@ -180,20 +178,20 @@ export function RecordingsView({ state, filters, choices, zone, pathname, search
           onApply={() => onFiltersChange({ ...draft, to: dateOrderWrong ? '' : draft.to, page: 1 })}
         >
           <div className="space-y-4">
-            <label className="block text-sm font-semibold text-dashboard-foreground">Course
+            <label className="block text-sm font-medium text-dashboard-foreground">Course
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.course_id} onChange={(event) => setDraft((current) => ({ ...current, course_id: event.target.value }))}>
                 <option value="">All courses</option>
                 {choices.courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
               </select>
             </label>
-            <label className="block text-sm font-semibold text-dashboard-foreground">Student
+            <label className="block text-sm font-medium text-dashboard-foreground">Student
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.student_id} onChange={(event) => setDraft((current) => ({ ...current, student_id: event.target.value }))}>
                 <option value="">All students</option>
                 {choices.students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
               </select>
             </label>
             {canTutor ? (
-              <label className="block text-sm font-semibold text-dashboard-foreground">Tutor
+              <label className="block text-sm font-medium text-dashboard-foreground">Tutor
                 <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.tutor_id} onChange={(event) => setDraft((current) => ({ ...current, tutor_id: event.target.value }))}>
                   <option value="">All tutors</option>
                   {choices.tutors.map((tutor) => <option key={tutor.id} value={tutor.id}>{tutor.name}</option>)}
@@ -201,7 +199,7 @@ export function RecordingsView({ state, filters, choices, zone, pathname, search
               </label>
             ) : null}
             <fieldset className="grid grid-cols-2 gap-3">
-              <legend className="mb-1.5 text-sm font-semibold text-dashboard-foreground">Date range</legend>
+              <legend className="mb-1.5 text-sm font-medium text-dashboard-foreground">Date range</legend>
               <label className="block text-dashboard-small text-dashboard-muted">From date
                 <input type="date" className={`${fieldControlClassName} mt-1`} value={draft.from} max={draft.to || undefined} onChange={(event) => setDraft((current) => ({ ...current, from: event.target.value }))} />
               </label>
@@ -216,7 +214,7 @@ export function RecordingsView({ state, filters, choices, zone, pathname, search
           type="button"
           onClick={toggleSort}
           aria-label={newestFirst ? 'Sorted newest first. Switch to oldest first.' : 'Sorted oldest first. Switch to newest first.'}
-          className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-3 text-dashboard-small font-semibold text-dashboard-foreground hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+          className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-3 text-dashboard-small font-medium text-dashboard-foreground hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus"
         >
           <ArrowDownUp aria-hidden="true" className="size-4" />
           {newestFirst ? 'Newest first' : 'Oldest first'}
@@ -243,7 +241,7 @@ export function RecordingsView({ state, filters, choices, zone, pathname, search
         </div>
       ) : state.list.items.length === 0 ? (
         <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
-          <p className="font-semibold text-dashboard-foreground">No lessons match these filters.</p>
+          <p className="font-medium text-dashboard-foreground">No lessons match these filters.</p>
           <Button className="mt-4" variant="outline" onClick={clearAll}>Clear filters</Button>
         </section>
       ) : (
@@ -251,10 +249,10 @@ export function RecordingsView({ state, filters, choices, zone, pathname, search
           <div className="hidden overflow-hidden rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface md:block">
             <table className="w-full border-collapse text-left text-dashboard-small">
               <caption className="sr-only">Recordings</caption>
-              <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle text-dashboard-secondary font-semibold text-dashboard-muted">
+              <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle text-dashboard-secondary font-medium text-dashboard-muted">
                 <tr>
                   <th scope="col" aria-sort={newestFirst ? 'descending' : 'ascending'} className="px-4 py-3">
-                    <button type="button" onClick={toggleSort} className="-mx-2 inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 font-semibold hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus">Lesson <span aria-hidden="true">{newestFirst ? '↓' : '↑'}</span></button>
+                    <button type="button" onClick={toggleSort} className="-mx-2 inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 font-medium hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus">Lesson <span aria-hidden="true">{newestFirst ? '↓' : '↑'}</span></button>
                   </th>
                   <th scope="col" className="px-4 py-3">Length</th>
                   <th scope="col" className="px-4 py-3">People</th>

@@ -183,9 +183,12 @@ function inferRelatedEntityFromInput<K extends KaviStreamFeature>(
       return { relatedType: 'course', relatedId: String(raw.course_id) }
     case 'suggested_topic_order':
       return { relatedType: 'starting_check', relatedId: String(raw.starting_check_id) }
+    case 'homework_suggestion':
+      return typeof raw.course_id === 'string'
+        ? { relatedType: 'course', relatedId: raw.course_id }
+        : { relatedType: 'lesson', relatedId: String(raw.lesson_id) }
     case 'lesson_plan':
     case 'summary_from_notes':
-    case 'homework_suggestion':
       return { relatedType: 'lesson', relatedId: String(raw.lesson_id) }
     case 'homework_feedback':
       return { relatedType: 'submission', relatedId: String(raw.submission_id) }

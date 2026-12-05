@@ -24,7 +24,7 @@ vi.mock('next/navigation', () => ({
 
 import RegisterPage from './page'
 
-describe('tutoring agency registration', () => {
+describe('tutor registration', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.test')
@@ -55,12 +55,12 @@ describe('tutoring agency registration', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ school: { id: 'school-1' } }), { status: 200 })))
   })
 
-  it('collects the agency name and creates its workspace after email verification', async () => {
+  it('creates an independent workspace after email verification without asking for an account type', async () => {
     const user = userEvent.setup()
     render(<RegisterPage />)
 
-    await user.click(screen.getByRole('button', { name: 'Tutoring agency' }))
-    fireEvent.change(screen.getByLabelText('Tutoring agency name'), { target: { value: 'Bright Future Tutorials' } })
+    expect(screen.queryByRole('button', { name: 'Tutoring agency' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Tutoring agency name')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Emmanuel Usang' } })
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'owner@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'SecurePass1!' } })
@@ -72,7 +72,6 @@ describe('tutoring agency registration', () => {
         data: {
           first_name: 'Emmanuel',
           last_name: 'Usang',
-          centre_name: 'Bright Future Tutorials',
         },
       },
     }))
@@ -84,7 +83,7 @@ describe('tutoring agency registration', () => {
     const fetchMock = vi.mocked(fetch)
     expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/auth\/profile\/init$/)
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
-      flow: 'centre',
+      flow: 'independent',
       first_name: 'Emmanuel',
       last_name: 'Usang',
     })
@@ -92,7 +91,7 @@ describe('tutoring agency registration', () => {
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
       method: 'POST',
       headers: expect.objectContaining({ Authorization: 'Bearer profile-token' }),
-      body: JSON.stringify({ name: 'Bright Future Tutorials', account_type: 'centre' }),
+      body: JSON.stringify({ name: 'Emmanuel Usang', account_type: 'independent' }),
     })
     expect(await screen.findByText(/email was verified, but Kanvise couldn't finish setting up your account/i)).toBeInTheDocument()
   })

@@ -32,7 +32,7 @@ export type EditorState =
   | { kind: 'notFound' }
   | { kind: 'ready'; data: StaffSummary; lesson: LessonDetail }
 
-const quiet = 'inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus'
+const quiet = 'inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus'
 
 export const SUMMARY_OFFLINE_NOTE = "You're offline. Keep this page open and it saves when you're back online."
 export const COMPLETE_OFFLINE_REASON = "You're offline. You can complete the summary when you're back online."
@@ -74,7 +74,7 @@ function Section({ id, title, children, invalid = false, hint, kaviDrafted = fal
       data-invalid={invalid ? 'true' : undefined}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="text-dashboard-section-title font-semibold text-dashboard-foreground">{title}</h2>
+        <h2 id={id} className="text-dashboard-section-title font-medium text-dashboard-foreground">{title}</h2>
         {kaviDrafted ? <Badge tone="info">Kavi&apos;s draft</Badge> : null}
       </div>
       {hint ? <p className="mt-1 text-dashboard-small text-dashboard-muted">{hint}</p> : null}
@@ -86,7 +86,7 @@ function Section({ id, title, children, invalid = false, hint, kaviDrafted = fal
 export function HomeworkSummarySlot({ items, onSet }: { items: HomeworkSummaryItem[]; onSet: () => void }) {
   return items.length > 0 ? (
     <ul className="space-y-2">
-      {items.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2"><Link href={`/dashboard/homework/${item.id}`} className="font-semibold text-dashboard-primary hover:underline">{item.title}</Link><span className="text-dashboard-small text-dashboard-muted">{item.status === 'closed' ? 'Closed' : item.status === 'past_due' ? 'Past due' : 'Open'}</span></li>)}
+      {items.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2"><Link href={`/dashboard/homework/${item.id}`} className="font-medium text-dashboard-primary hover:underline">{item.title}</Link><span className="text-dashboard-small text-dashboard-muted">{item.status === 'closed' ? 'Closed' : item.status === 'past_due' ? 'Past due' : 'Open'}</span></li>)}
     </ul>
   ) : <div className="space-y-2"><p className="text-dashboard-muted">No homework is linked to this lesson.</p><Button variant="outline" onClick={onSet}>Set homework</Button></div>
 }
@@ -109,7 +109,7 @@ function MarkChoice({ value, onChange, label }: { value: SummaryMark | undefined
           type="button"
           aria-pressed={value === mark}
           onClick={() => onChange(value === mark ? undefined : mark)}
-          className={`inline-flex min-h-11 items-center rounded-full border px-4 text-dashboard-small font-semibold focus-visible:outline-2 focus-visible:outline-dashboard-focus ${value === mark ? 'border-dashboard-primary bg-dashboard-primary/10 text-dashboard-primary' : 'border-dashboard-outline text-dashboard-foreground'}`}
+          className={`inline-flex min-h-11 items-center rounded-full border px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${value === mark ? 'border-dashboard-primary bg-dashboard-primary/10 text-dashboard-primary' : 'border-dashboard-outline text-dashboard-foreground'}`}
         >
           {MARK_LABEL[mark]}
         </button>
@@ -134,14 +134,14 @@ export function AddCoveredDialog({ open, topics, onClose, onTopic, onText }: {
       <div className="space-y-4">
         {topics.length > 0 ? (
           <div className="space-y-2">
-            <label htmlFor="covered-search" className="block text-sm font-semibold text-dashboard-foreground">Search the course plan</label>
+            <label htmlFor="covered-search" className="block text-sm font-medium text-dashboard-foreground">Search the course plan</label>
             <input id="covered-search" type="search" className={fieldControlClassName} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search topics" />
             {shown.length === 0 ? <p className="text-dashboard-small text-dashboard-muted">No topics match.</p> : (
               <ul className="max-h-56 overflow-y-auto">
                 {shown.map((topic) => (
                   <li key={topic.id}>
                     <button type="button" onClick={() => onTopic(topic.id)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-dashboard-control px-2 text-left hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus">
-                      <span className="min-w-0"><span className="block truncate font-semibold text-dashboard-foreground">{topic.title}</span>{topic.module_title ? <span className="block truncate text-dashboard-secondary text-dashboard-muted">{topic.module_title}</span> : null}</span>
+                      <span className="min-w-0"><span className="block truncate font-medium text-dashboard-foreground">{topic.title}</span>{topic.module_title ? <span className="block truncate text-dashboard-secondary text-dashboard-muted">{topic.module_title}</span> : null}</span>
                       <Plus aria-hidden="true" className="size-4 shrink-0" /><span className="sr-only">Add</span>
                     </button>
                   </li>
@@ -151,7 +151,7 @@ export function AddCoveredDialog({ open, topics, onClose, onTopic, onText }: {
           </div>
         ) : null}
         <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (text.trim()) { onText(text.trim()); setText('') } }}>
-          <label htmlFor="covered-text" className="block text-sm font-semibold text-dashboard-foreground">Something not on the plan</label>
+          <label htmlFor="covered-text" className="block text-sm font-medium text-dashboard-foreground">Something not on the plan</label>
           <input id="covered-text" className={fieldControlClassName} maxLength={200} value={text} onChange={(event) => setText(event.target.value)} placeholder="e.g. Checking answers by substitution" />
           <Button type="submit" variant="outline" disabled={!text.trim()}>Add</Button>
         </form>
@@ -206,7 +206,7 @@ export function SummaryEditorView(props: SummaryEditorProps) {
   if (state.kind === 'notFound') {
     return (
       <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
-        <h1 className="text-dashboard-section-title font-semibold text-dashboard-foreground">We couldn&apos;t find this lesson.</h1>
+        <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">We couldn&apos;t find this lesson.</h1>
         <p className="mt-1 text-dashboard-muted">It may have been removed, or it may not be one of your lessons.</p>
         <LinkButton className="mt-4" href="/dashboard/lessons" variant="outline">Back to lessons</LinkButton>
       </section>
@@ -222,7 +222,7 @@ function Unavailable({ lesson, data }: { lesson: LessonDetail; data: StaffSummar
       : "This lesson hasn't ended yet. You can write the summary when it has."
   return (
     <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
-      <h1 className="text-dashboard-section-title font-semibold text-dashboard-foreground">Lesson summary</h1>
+      <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Lesson summary</h1>
       <p className="mt-1 text-dashboard-muted">{text}</p>
       <LinkButton className="mt-4" href={href} variant="outline">Back to the lesson</LinkButton>
     </section>
@@ -331,7 +331,7 @@ function EditorReady({
     <div className="space-y-5 pb-24 md:pb-0">
       <PageHeader
         title="Lesson summary"
-        description={<>{title} · {dateText}{lesson.course ? <> · <Link href={`/dashboard/courses/${lesson.course.id}`} className="font-semibold hover:underline">{lesson.course.name}</Link></> : null}</>}
+        description={<>{title} · {dateText}{lesson.course ? <> · <Link href={`/dashboard/courses/${lesson.course.id}`} className="font-medium hover:underline">{lesson.course.name}</Link></> : null}</>}
         phonePrimary="fab"
         secondaryActions={complete ? [] : [{ label: 'Preview', onSelect: () => setPreviewing(true) }]}
         primaryAction={complete
@@ -356,7 +356,7 @@ function EditorReady({
       {group || absent.length > 0 ? (
         <Card aria-label="Who it's for" className="space-y-3">
           {group ? (
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold text-dashboard-foreground">
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium text-dashboard-foreground">
               <input
                 type="checkbox"
                 className="size-5 shrink-0 accent-[var(--dashboard-primary)]"
@@ -376,7 +376,7 @@ function EditorReady({
             />
           ) : null}
           {!group && included[0] ? (
-            <div className="flex items-center gap-3"><Avatar name={lessonPersonName(included[0])} size="sm" /><span className="font-semibold text-dashboard-foreground">{lessonPersonName(included[0])}</span></div>
+            <div className="flex items-center gap-3"><Avatar name={lessonPersonName(included[0])} size="sm" /><span className="font-medium text-dashboard-foreground">{lessonPersonName(included[0])}</span></div>
           ) : null}
           {absent.length > 0 ? (
             <ul className="space-y-1">
@@ -384,7 +384,7 @@ function EditorReady({
                 <li key={student.id} className="flex flex-wrap items-center gap-3 text-dashboard-muted">
                   <Avatar name={lessonPersonName(student)} size="sm" />
                   <span>{lessonPersonName(student)} <span className="text-dashboard-secondary">· Didn&apos;t join</span></span>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-dashboard-small font-semibold text-dashboard-foreground">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-dashboard-small font-medium text-dashboard-foreground">
                     <input
                       type="checkbox"
                       className="size-5 shrink-0 accent-[var(--dashboard-primary)]"
@@ -413,8 +413,8 @@ function EditorReady({
                 <label className="flex min-h-11 cursor-pointer items-start gap-3">
                   <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={ticked} onChange={(event) => setTopic(id, event.target.checked)} />
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words font-semibold text-dashboard-foreground">{topic.title}</span>
-                    {tickedFromLesson.has(id) ? <span className="block text-dashboard-secondary font-semibold text-dashboard-primary">Ticked in the lesson</span> : null}
+                    <span className="block break-words font-medium text-dashboard-foreground">{topic.title}</span>
+                    {tickedFromLesson.has(id) ? <span className="block text-dashboard-secondary font-medium text-dashboard-primary">Ticked in the lesson</span> : null}
                     {topic.objectives.length > 0 ? (
                       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-dashboard-small text-dashboard-muted">
                         {topic.objectives.map((objective) => <li key={objective.id}>{objective.text}{objective.ticked_in_lesson ? ' (ticked in the lesson)' : ''}</li>)}
@@ -426,7 +426,7 @@ function EditorReady({
                   <div className="mt-2 space-y-2 pl-8">
                     {markRows.map((student) => (
                       <div key={student.id} className="space-y-1">
-                        {markRows.length > 1 || group ? <p className="text-dashboard-small font-semibold text-dashboard-foreground">{lessonPersonName(student)}</p> : null}
+                        {markRows.length > 1 || group ? <p className="text-dashboard-small font-medium text-dashboard-foreground">{lessonPersonName(student)}</p> : null}
                         <MarkChoice
                           label={`${topic.title}${group ? `, ${lessonPersonName(student)}` : ''}`}
                           value={draft.marks[markKey(id, student.id)]}
@@ -453,7 +453,7 @@ function EditorReady({
                 />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-dashboard-foreground">{pick.label}</span>
+                    <span className="font-medium text-dashboard-foreground">{pick.label}</span>
                     <Badge tone="info">Kavi&apos;s pick</Badge>
                   </span>
                   {pick.evidence ? (
@@ -484,7 +484,7 @@ function EditorReady({
         {kaviWentWellSuggestion ? (
           <div className="space-y-2 rounded-dashboard-control border border-dashboard-primary/30 bg-dashboard-primary/5 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-dashboard-small font-semibold text-dashboard-foreground">Kavi suggests</span>
+              <span className="text-dashboard-small font-medium text-dashboard-foreground">Kavi suggests</span>
               <Button type="button" variant="outline" onClick={kaviWentWellSuggestion.onUse}>Use this</Button>
             </div>
             <p className="whitespace-pre-line text-dashboard-small text-dashboard-foreground">{kaviWentWellSuggestion.text}</p>
@@ -501,7 +501,7 @@ function EditorReady({
         {kaviWorkOnSuggestion ? (
           <div className="space-y-2 rounded-dashboard-control border border-dashboard-primary/30 bg-dashboard-primary/5 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-dashboard-small font-semibold text-dashboard-foreground">Kavi suggests</span>
+              <span className="text-dashboard-small font-medium text-dashboard-foreground">Kavi suggests</span>
               <Button type="button" variant="outline" onClick={kaviWorkOnSuggestion.onUse}>Use this</Button>
             </div>
             <p className="whitespace-pre-line text-dashboard-small text-dashboard-foreground">{kaviWorkOnSuggestion.text}</p>
@@ -515,7 +515,7 @@ function EditorReady({
               <div className="space-y-3">
                 {included.map((student) => (
                   <div key={student.id} className="space-y-1">
-                    <label htmlFor={`work-on-${student.id}`} className="block text-dashboard-small font-semibold text-dashboard-foreground">{lessonPersonName(student)}</label>
+                    <label htmlFor={`work-on-${student.id}`} className="block text-dashboard-small font-medium text-dashboard-foreground">{lessonPersonName(student)}</label>
                     <textarea id={`work-on-${student.id}`} className={`${fieldControlClassName} min-h-24`} rows={3} maxLength={5000} value={note(student.id).work_on} placeholder="Leave empty to use the text above" onChange={(event) => setNote(student.id, { work_on: event.target.value })} />
                   </div>
                 ))}
@@ -531,7 +531,7 @@ function EditorReady({
           {kaviHomeworkSuggestion ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-dashboard-control border border-dashboard-primary/30 bg-dashboard-primary/5 p-3">
               <p className="text-dashboard-small text-dashboard-foreground">
-                <span className="font-semibold">Kavi suggests homework:</span> {kaviHomeworkSuggestion.title}
+                <span className="font-medium">Kavi suggests homework:</span> {kaviHomeworkSuggestion.title}
               </p>
               <Button type="button" variant="outline" onClick={kaviHomeworkSuggestion.onUse}>Use this</Button>
             </div>

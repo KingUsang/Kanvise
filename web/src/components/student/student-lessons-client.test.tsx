@@ -23,7 +23,7 @@ const mount = (ui: React.ReactElement) => render(<QueryClientProvider client={ne
 describe('student lessons use the time zone saved in Me (I23)', () => {
   it('shows the list in the saved zone', async () => {
     mount(<StudentLessonsClient />)
-    expect(await screen.findByText(/7:00/)).toBeInTheDocument()
+    expect((await screen.findAllByText(/7:00/)).length).toBeGreaterThan(0)
   })
 
   it('shows one lesson in the saved zone', async () => {

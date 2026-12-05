@@ -51,9 +51,9 @@ export function SettingsCard({ id, title, details, children }: { id: string; tit
   return (
     <section id={`card-${id}`} aria-labelledby={`${detailsId}-title`} className={cardClassName({ padding: 'none', className: 'scroll-mt-24' })}>
       <header className="flex items-start justify-between gap-3 border-b border-dashboard-outline px-5 py-4 sm:px-6">
-        <h2 id={`${detailsId}-title`} className="text-dashboard-section-title font-semibold text-dashboard-foreground">{title}</h2>
+        <h2 id={`${detailsId}-title`} className="text-dashboard-section-title font-medium text-dashboard-foreground">{title}</h2>
         {details ? (
-          <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((value) => !value)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:bg-dashboard-surface-hover">
+          <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((value) => !value)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-medium text-dashboard-primary hover:bg-dashboard-surface-hover">
             {open ? 'Hide details' : 'Show details'}<ChevronDown aria-hidden="true" className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
           </button>
         ) : null}
@@ -69,7 +69,7 @@ export function SettingRow({ id, title, line, highlight = false, status, childre
   return (
     <div id={`row-${id}`} data-highlight={highlight ? 'true' : undefined} className={`flex flex-col gap-3 px-5 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:px-6 ${highlight ? 'bg-dashboard-highlight' : ''}`}>
       <div className="min-w-0 sm:max-w-md">
-        <p className="text-sm font-semibold text-dashboard-foreground">{title}</p>
+        <p className="text-sm font-medium text-dashboard-foreground">{title}</p>
         <p className="mt-0.5 text-dashboard-small text-dashboard-muted">{line}</p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end">
@@ -142,7 +142,7 @@ export function AutoChoiceRow<T extends string | number>({ id, title, line, valu
 export function SaveFooter({ dirty, saving, error, onSave }: { dirty: boolean; saving: boolean; error: string | null; onSave: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-6">
-      <button type="button" disabled={!dirty || saving} onClick={onSave} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control bg-dashboard-primary px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+      <button type="button" disabled={!dirty || saving} onClick={onSave} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control bg-dashboard-primary px-5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50">
         {saving ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : null}Save changes
       </button>
       {error ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{error}</p> : null}

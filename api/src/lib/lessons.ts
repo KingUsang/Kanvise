@@ -201,6 +201,8 @@ const LESSON_FAILURES: Record<string, { status: number; error: string; field?: s
   NOT_COMPLETE: { status: 409, error: 'This summary is not complete.' },
   NOBODY_CAME_REQUIRED: { status: 409, error: 'Somebody joined this lesson, so it cannot be marked missed.' },
   NOTES_TOO_LONG: { status: 400, error: 'Keep the note under 20,000 characters.', field: 'body' },
+  PLAN_TOO_LONG: { status: 400, error: 'This lesson plan is too long. Shorten it and try again.', field: 'plan' },
+  INVALID_PLAN_SOURCE: { status: 400, error: 'Choose where this plan came from.', field: 'source' },
 }
 
 /** The response for a raised lesson code, or null when the failure is not one of them (the caller answers 503). */

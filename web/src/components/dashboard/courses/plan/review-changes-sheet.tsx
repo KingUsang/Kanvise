@@ -143,7 +143,7 @@ export function ReviewChangesSheet({ open, state, rows, group, onRetry, onClose,
             <button
               type="button"
               onClick={() => setTicked(all ? new Set() : new Set(ids))}
-              className="inline-flex min-h-11 items-center rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+              className="inline-flex min-h-11 items-center rounded-dashboard-control px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
             >
               {all ? 'Clear all' : 'Select all'}
             </button>
@@ -157,10 +157,10 @@ export function ReviewChangesSheet({ open, state, rows, group, onRetry, onClose,
                     {group ? (
                       <span className="flex items-center gap-2">
                         <Avatar name={fullNameOf(row.student)} size="sm" />
-                        <span className="truncate text-dashboard-small font-semibold text-dashboard-foreground">{fullNameOf(row.student)}</span>
+                        <span className="truncate text-dashboard-small font-medium text-dashboard-foreground">{fullNameOf(row.student)}</span>
                       </span>
                     ) : null}
-                    <span className="block break-words font-semibold text-dashboard-foreground">{row.topic_title}</span>
+                    <span className="block break-words font-medium text-dashboard-foreground">{row.topic_title}</span>
                     <span className="flex flex-wrap items-center gap-1.5">
                       <TopicChip status={row.current_status} />
                       <ArrowRight aria-label="changes to" role="img" className="size-4 text-dashboard-muted" />
@@ -168,7 +168,7 @@ export function ReviewChangesSheet({ open, state, rows, group, onRetry, onClose,
                     </span>
                     <span className="block text-dashboard-secondary text-dashboard-muted">{proposalSourceLine(row)}</span>
                     {row.replaces_hand_choice && row.replaces_since ? (
-                      <span className="block text-dashboard-secondary font-semibold text-dashboard-warning">Replaces your choice from {shortDate(row.replaces_since)}</span>
+                      <span className="block text-dashboard-secondary font-medium text-dashboard-warning">Replaces your choice from {shortDate(row.replaces_since)}</span>
                     ) : null}
                   </span>
                 </label>

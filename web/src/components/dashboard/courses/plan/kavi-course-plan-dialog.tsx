@@ -132,7 +132,7 @@ export function CoursePlanDraftDialog({
         <LiveRegion message={completedDraft ? "Kavi's draft is ready" : ''} />
 
         <div className="space-y-1.5">
-          <label htmlFor="kavi-course-plan-prompt" className="block text-sm font-semibold text-dashboard-foreground">
+          <label htmlFor="kavi-course-plan-prompt" className="block text-sm font-medium text-dashboard-foreground">
             What should this course cover?
           </label>
           <textarea
@@ -149,7 +149,7 @@ export function CoursePlanDraftDialog({
         </div>
 
         <div className="max-w-xs space-y-1.5">
-          <label htmlFor="kavi-course-plan-level" className="block text-sm font-semibold text-dashboard-foreground">
+          <label htmlFor="kavi-course-plan-level" className="block text-sm font-medium text-dashboard-foreground">
             Level (optional)
           </label>
           {levelOptions.length > 0 ? (
@@ -218,7 +218,7 @@ export function CoursePlanDraftDialog({
         {visibleModules.length > 0 ? (
           <div className="space-y-3" aria-busy={isStreaming}>
             {completedDraft ? (
-              <p className="text-dashboard-small font-semibold text-dashboard-foreground">
+              <p className="text-dashboard-small font-medium text-dashboard-foreground">
                 {countsLine({
                   modules: completedDraft.modules.length,
                   topics: topicCount,
@@ -232,7 +232,7 @@ export function CoursePlanDraftDialog({
                   key={`${idx}-${mod.title}`}
                   className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-3"
                 >
-                  <p className="font-semibold text-dashboard-foreground">
+                  <p className="font-medium text-dashboard-foreground">
                     {idx + 1}. {mod.title}
                   </p>
                   <p className="mt-0.5 text-dashboard-small text-dashboard-muted">{mod.description}</p>

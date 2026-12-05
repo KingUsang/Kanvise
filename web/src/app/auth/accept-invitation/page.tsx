@@ -96,19 +96,19 @@ export default function AcceptInvitationPage() {
           <div className="flex items-center justify-center gap-3 py-16 text-[#6a6874]"><Loader2 className="animate-spin" size={20} /> Checking your invitation…</div>
         ) : success ? (
           <div className="py-10 text-center">
-            <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Your account is ready</h1>
+            <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Your account is ready</h1>
             <p className="mt-3 text-sm leading-6 text-[#6a6874]">Taking you to your learning dashboard now.</p>
           </div>
         ) : !ready ? (
           <div className="py-8 text-center">
-            <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Your sign-in didn’t finish</h1>
+            <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Your sign-in didn’t finish</h1>
             <p className="mt-3 text-sm leading-6 text-[#6a6874]">{error}</p>
-            <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#994704] px-6 text-sm font-semibold text-white">Back to sign in</Link>
+            <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#994704] px-6 text-sm font-medium text-white">Back to sign in</Link>
           </div>
         ) : (
           <>
             <header className="mb-7 text-center">
-              <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Accept your invitation</h1>
+              <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Accept your invitation</h1>
               <p className="mt-3 text-sm leading-6 text-[#6a6874]">
                 Create your profile and password{invitation.programmeName ? ` to access ${invitation.programmeName}` : ""}{invitation.schoolName ? ` at ${invitation.schoolName}` : ""}.
               </p>

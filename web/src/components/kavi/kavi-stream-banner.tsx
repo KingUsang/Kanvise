@@ -43,7 +43,7 @@ export function KaviStreamBanner({
         <div className="flex items-center gap-3">
           <KaviMark />
           <div>
-            <p className="text-sm font-semibold text-dashboard-foreground">{preparingLabel}</p>
+            <p className="text-sm font-medium text-dashboard-foreground">{preparingLabel}</p>
             {progressText ? (
               <p className="text-dashboard-small text-dashboard-muted">{progressText}</p>
             ) : null}
@@ -53,7 +53,7 @@ export function KaviStreamBanner({
           <button
             type="button"
             onClick={onStop}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-dashboard-control border border-dashboard-outline-strong bg-dashboard-surface px-3.5 text-sm font-semibold text-dashboard-foreground hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-dashboard-control border border-dashboard-outline-strong bg-dashboard-surface px-3.5 text-sm font-medium text-dashboard-foreground hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
           >
             <Square aria-hidden="true" className="size-3.5 fill-current" />
             Stop
@@ -80,7 +80,7 @@ export function KaviStreamBanner({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-dashboard-control border border-dashboard-outline-strong bg-dashboard-surface px-3.5 text-sm font-semibold text-dashboard-foreground hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-dashboard-control border border-dashboard-outline-strong bg-dashboard-surface px-3.5 text-sm font-medium text-dashboard-foreground hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
           >
             <RotateCcw aria-hidden="true" className="size-3.5" />
             Try again

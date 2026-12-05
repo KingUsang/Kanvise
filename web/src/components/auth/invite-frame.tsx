@@ -50,8 +50,8 @@ export function acceptFailureMessage(code: unknown) {
  * accept): the "Sign in" link would take them nowhere, so the screen has only the message.
  */
 export function Recovery({ message, canRetry = false, onRetry, noAction = false, signedIn = false }: { message: string; canRetry?: boolean; onRetry?: () => void; noAction?: boolean; signedIn?: boolean }) {
-  if (noAction) return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation declined</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p></div>
-  return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p>{canRetry && onRetry ? <button type="button" onClick={onRetry} className={`${authPrimaryButtonClass} mt-7`}>Try again<ArrowRight size={16}/></button> : signedIn ? null : <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-6 text-sm font-semibold text-white">Sign in<ArrowRight size={16}/></Link>}</div>
+  if (noAction) return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Invitation declined</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p></div>
+  return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p>{canRetry && onRetry ? <button type="button" onClick={onRetry} className={`${authPrimaryButtonClass} mt-7`}>Try again<ArrowRight size={16}/></button> : signedIn ? null : <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-6 text-sm font-medium text-white">Sign in<ArrowRight size={16}/></Link>}</div>
 }
 
 /** `invitation` is shown in the side panel; pass null (or `unavailable`) for the narrow card. */
@@ -61,7 +61,7 @@ export function InviteFrame({ invitation, unavailable = false, children }: { inv
     <section className={`grid w-full overflow-hidden rounded-[20px] border border-[#e1e0e6] bg-white sm:rounded-[24px] ${wide ? 'max-w-[1040px] lg:grid-cols-[.9fr_1.1fr]' : 'max-w-[500px]'}`}>
       {invitation && wide ? <aside className="hidden border-r border-[#dedbec] bg-[#f4f3fa] p-10 lg:flex lg:flex-col lg:justify-center">
         <p className="text-sm font-medium text-[#625e6e]">You’re invited to</p>
-        <h2 className="mt-2 text-2xl font-semibold tracking-[-.025em] text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</h2>
+        <h2 className="mt-2 text-2xl font-medium tracking-[-.025em] text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</h2>
         {invitation.metadata?.programme_name ? <p className="mt-2 text-sm text-[#625e6e]">{invitation.school_name}</p> : null}
         <dl className="mt-8 space-y-5 border-t border-[#dedbec] pt-6 text-sm"><div><dt className="text-[#777382]">Joining as</dt><dd className="mt-1 font-medium text-[#302c39]">{roleLabel(invitation.role)}</dd></div><div><dt className="text-[#777382]">Invited email</dt><dd className="mt-1 break-words font-medium text-[#302c39]">{invitation.email}</dd></div></dl>
       </aside> : null}

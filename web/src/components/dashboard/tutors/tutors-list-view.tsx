@@ -111,7 +111,7 @@ export function TutorsListView({ state, status, q, onStatusChange, onSearch, onA
           <ErrorState message="Couldn't load tutors. Try again." onRetry={onRetry} />
         ) : state.list.rows.length === 0 ? (
           <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
-            <p className="font-semibold text-dashboard-foreground">{q ? `No tutors match "${q}".` : 'No tutors here.'}</p>
+            <p className="font-medium text-dashboard-foreground">{q ? `No tutors match "${q}".` : 'No tutors here.'}</p>
             <Button className="mt-4" variant="outline" onClick={onClear}>Clear search</Button>
           </section>
         ) : (

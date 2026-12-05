@@ -249,6 +249,22 @@ export async function saveLessonNotes(id: string, body: string) {
   return (await send<{ data: { updated_at: string } }>(`/${enc(id)}/notes`, "We couldn't save the note.", json('PUT', { body }))).data
 }
 
+export type LessonPlanContent = { objectives: string[]; timed_structure: Array<{ title: string; minutes: number; details: string }>; activities: string[]; check_for_understanding: string[] }
+export type SavedLessonPlan = { plan: LessonPlanContent; source: 'kavi' | 'manual'; kavi_draft_id: string | null; edited: boolean; updated_at: string }
+
+/** The lesson plan (05 LP-01), or null when there is none. Staff only. */
+export async function getLessonPlan(id: string) {
+  return (await send<{ data: SavedLessonPlan | null }>(`/${enc(id)}/plan`, "We couldn't load the lesson plan.")).data
+}
+
+export async function saveLessonPlan(id: string, input: { plan: LessonPlanContent; source: 'kavi' | 'manual'; kavi_draft_id?: string | null; edited: boolean }) {
+  return (await send<{ data: { updated_at: string } }>(`/${enc(id)}/plan`, "We couldn't save the lesson plan. Try again.", json('PUT', input))).data
+}
+
+export async function clearLessonPlan(id: string) {
+  return (await send<{ data: { cleared: true } }>(`/${enc(id)}/plan`, "We couldn't clear the lesson plan. Try again.", { method: 'DELETE' })).data
+}
+
 export async function setLessonTopic(id: string, input: { title?: string; plan_topic_id?: string | null }) {
   return (await send<{ data: LessonDetail }>(`/${enc(id)}`, "We couldn't save these changes. Try again.", json('PATCH', input))).data
 }

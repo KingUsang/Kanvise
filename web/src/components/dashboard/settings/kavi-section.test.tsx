@@ -43,9 +43,7 @@ describe('KaviSection (12 CFG-K)', () => {
     expect(screen.getByRole('heading', { name: 'Writing style' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Language and levels' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'What Kavi does' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Where your data goes' })).toBeInTheDocument()
-    expect(screen.getByText('Deepgram')).toBeInTheDocument()
-    expect(screen.getByText('Anthropic Claude')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Where your data goes' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Compare styles' }))
     const dialog = await screen.findByRole('dialog', { name: 'Choose a writing style' })

@@ -149,7 +149,7 @@ export default function EditPayoutModal({ isOpen, onClose, onSuccess, token }: E
     <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-[#1b1c1c]/50 p-4" panelClassName="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden outline-none" labelledBy="payout-modal-title" onClose={submitting ? undefined : onClose}>
       <div>
         <div className="flex justify-between items-center p-6 border-b border-[#C2B59B] bg-[#fbf9f8]">
-          <h2 id="payout-modal-title" className="text-[20px] font-semibold text-[#1b1c1c]">Configure Payout Account</h2>
+          <h2 id="payout-modal-title" className="text-[20px] font-medium text-[#1b1c1c]">Configure Payout Account</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="text-[#474551] hover:text-[#1b1c1c]">
             <X size={24} />
           </button>
@@ -164,7 +164,7 @@ export default function EditPayoutModal({ isOpen, onClose, onSuccess, token }: E
           )}
 
           <div>
-            <label className="block text-[12px] font-semibold text-[#474551] mb-2 uppercase tracking-wider">
+            <label className="block text-[12px] font-medium text-[#474551] mb-2 uppercase tracking-wider">
               Bank
             </label>
             <div className="relative">
@@ -234,7 +234,7 @@ export default function EditPayoutModal({ isOpen, onClose, onSuccess, token }: E
           </div>
 
           <div>
-            <label className="block text-[12px] font-semibold text-[#474551] mb-2 uppercase tracking-wider">
+            <label className="block text-[12px] font-medium text-[#474551] mb-2 uppercase tracking-wider">
               Account Number
             </label>
             <input
@@ -249,7 +249,7 @@ export default function EditPayoutModal({ isOpen, onClose, onSuccess, token }: E
           </div>
 
           <div>
-            <label className="block text-[12px] font-semibold text-[#474551] mb-2 uppercase tracking-wider">
+            <label className="block text-[12px] font-medium text-[#474551] mb-2 uppercase tracking-wider">
               Account Name
             </label>
             <div className="relative">
@@ -276,7 +276,7 @@ export default function EditPayoutModal({ isOpen, onClose, onSuccess, token }: E
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-3 border border-[#c8c5d2] text-[#474551] rounded text-[14px] font-semibold hover:bg-gray-50 transition-colors"
+              className="flex-1 px-4 py-3 border border-[#c8c5d2] text-[#474551] rounded text-[14px] font-medium hover:bg-gray-50 transition-colors"
               disabled={submitting}
             >
               Cancel
@@ -284,7 +284,7 @@ export default function EditPayoutModal({ isOpen, onClose, onSuccess, token }: E
             <button
               type="submit"
               disabled={!accountName || submitting}
-              className="flex-1 px-4 py-3 bg-[#994704] text-white rounded text-[14px] font-semibold hover:bg-[#ff9653] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="flex-1 px-4 py-3 bg-[#994704] text-white rounded text-[14px] font-medium hover:bg-[#ff9653] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {submitting && <Loader2 size={16} className="animate-spin" />}
               Save Account

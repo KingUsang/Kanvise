@@ -263,6 +263,7 @@ const REASON_CODE_COPY: Record<string, string> = {
   no_topics_need_teaching: 'There are no topics needing an order right now.',
   lesson_topic_too_thin: 'Add a topic or a short note about this lesson first.',
   no_lesson_context: 'Add a lesson topic or complete a summary first so Kavi has something to build on.',
+  no_summary_or_topic_context: 'Kavi needs a bit more to go on. Say what the homework should cover, or add topics to the course plan.',
   empty_lesson_notes: 'Add a sentence or two to your lesson notes first.',
   lesson_notes_too_short: 'Add a sentence or two to your lesson notes first.',
   empty_submission: "The student didn't hand in text or a file for Kavi to read.",

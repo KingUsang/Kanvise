@@ -207,6 +207,6 @@ describe('Settings page wiring', () => {
     mocks.params = new URLSearchParams('section=kavi')
     renderClient()
     expect(await screen.findByRole('heading', { name: 'Writing style' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Where your data goes' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'What Kavi does' })).toBeInTheDocument()
   })
 })

@@ -151,18 +151,34 @@ export async function activeCourseIdsForLearner(accountId: string, courseIds: st
  * a tutor or admin who manages a course it is attached to, or a student on one
  * of those courses. Lookup failures throw so the caller answers 503, never 403.
  */
+/**
+ * Published homework that links this file (10 HW-01): its course and who it was
+ * set for (null means everyone on the course).
+ */
+export async function homeworkLinksOfNote(accountId: string, noteId: string): Promise<Array<{ course_id: string; for_student_ids: string[] | null }>> {
+  const links = (rethrow(await db.from('assignment_resources').select('assignment_id')
+    .eq('school_id', accountId).eq('note_id', noteId)) as Array<{ assignment_id: string }> | null) || []
+  if (!links.length) return []
+  return (rethrow(await db.from('assignments').select('course_id, for_student_ids')
+    .eq('school_id', accountId).eq('is_published', true).in('id', links.map((row) => row.assignment_id))) as Array<{ course_id: string; for_student_ids: string[] | null }> | null) || []
+}
+
 export async function canOpenNote(actor: Actor, note: NoteRow): Promise<boolean> {
   if (note.school_id !== actor.accountId) return false
   if (actor.role === 'learner') {
     if (note.deleted_at) return false
     const reach = await courseIdsOfNote(actor.accountId, note)
-    if (!reach.length) return false
+    const homework = await homeworkLinksOfNote(actor.accountId, note.id)
+    if (!reach.length && !homework.length) return false
     const mine = new Set(await activeCourseIdsForLearner(actor.accountId, await loadStudentCourseIds(actor.userId, actor.accountId)))
-    return reach.some((id) => mine.has(id))
+    if (reach.some((id) => mine.has(id))) return true
+    // A file on homework set for this student (or for everyone on their course).
+    return homework.some((hw) => mine.has(hw.course_id) && (!hw.for_student_ids || hw.for_student_ids.includes(actor.userId)))
   }
   if (note.deleted_at) return canChangeNote(actor, note)
   if (canSeeNote(actor, note, await teamFolderIds(actor.accountId))) return true
-  for (const courseId of await courseIdsOfNote(actor.accountId, note)) {
+  const homeworkCourses = (await homeworkLinksOfNote(actor.accountId, note.id)).map((hw) => hw.course_id)
+  for (const courseId of new Set([...(await courseIdsOfNote(actor.accountId, note)), ...homeworkCourses])) {
     const access = await tutorCanManageCourse({ id: actor.userId, school_id: actor.accountId, role: actor.role } as any, courseId)
     if (access.error) throw access.error
     if (access.allowed) return true

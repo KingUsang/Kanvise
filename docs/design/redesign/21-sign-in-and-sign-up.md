@@ -9,8 +9,18 @@ themselves (00 §14a).
 **Goal:** get in with as few steps as possible, and never reveal whether an email has an
 account.
 
-**Look and layout:** waiting for the owner's Bobbin screenshots. This file fixes the
-flow and the words only. The current screens stay until then.
+**Look and layout (owner decision, 4 Dec 2026):** every auth screen (sign in,
+sign up, forgot and reset password) uses one split layout, as Bobbin does: a team
+photo with a short headline on the left, and the form on a warm background on the
+right. On phones only the form shows. Titles are near-black at medium weight; the
+primary button is indigo. The shared component is `AuthShell` in
+`web/src/components/auth/auth-ui.tsx`.
+
+**Sign up never asks about the account type.** Sign-up always creates an
+independent workspace. Onboarding (02 ONB-02, "On my own" or "With a team") asks
+the question; choosing "With a team" on the first save turns the workspace into
+an agency and sets its name. A line under the form tells people joining an agency
+or a tutor to ask for an invite link.
 
 ## Flow at a glance
 
@@ -92,4 +102,5 @@ instead** (09 SA-01).
 
 ## Checked against Bobbin
 
-Not yet. The sign-in and sign-up screenshots are the owner's to supply.
+Layout checked against Bobbin's sign-in capture
+(`research/bobbin-appatlas`, `16-auth-responsive`) on 4 Dec 2026.

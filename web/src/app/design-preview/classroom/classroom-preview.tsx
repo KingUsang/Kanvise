@@ -179,7 +179,7 @@ export function ClassroomPreview({ role, state, open = false }: { role: Role; st
   if (state === 'cr-04' || state === 'cr-04-admin' || state === 'cr-04-consent') return <StudentRoom admin={state === 'cr-04-admin'} consent={state === 'cr-04-consent'} />
   if (state === 'cr-05' || state === 'cr-05-back') {
     const bannerText = state === 'cr-05' ? 'Reconnecting…' : "You're back."
-    return <div className="relative h-[100dvh]"><RoomStub label="PlugNMeet room (preview)" /><div role="status" className="absolute inset-x-0 top-0 flex justify-center px-3 pt-2 font-sans"><p className={`rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-lg ${state === 'cr-05' ? 'bg-[#1b1840]' : 'bg-[#1e5d3a]'}`}>{bannerText}</p></div></div>
+    return <div className="relative h-[100dvh]"><RoomStub label="PlugNMeet room (preview)" /><div role="status" className="absolute inset-x-0 top-0 flex justify-center px-3 pt-2 font-sans"><p className={`rounded-lg px-4 py-2 text-sm font-medium text-white shadow-lg ${state === 'cr-05' ? 'bg-[#1b1840]' : 'bg-[#1e5d3a]'}`}>{bannerText}</p></div></div>
   }
   if (state === 'cr-09' || state === 'cr-09-no-watch') {
     return <><PreEntry lessonId="l-1" lesson={LESSON} view={{ kind: 'loading' }} /><AdminJoinDialog tutorName="Michael" tutorInRoom={state === 'cr-09'} onJoin={noop} onCancel={noop} /></>

@@ -1,13 +1,13 @@
 'use client'
 
+import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Pencil, Video } from 'lucide-react'
+import { Check, Pencil, Video } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Avatar } from '@/components/ui/avatar'
 import { Button, LinkButton } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import type { MenuItem } from '@/components/ui/menu'
 import { PageHeader } from '@/components/ui/page-header'
 import { SaveStatus } from '@/components/ui/save-status'
@@ -97,13 +97,13 @@ export function LessonPageSkeleton() {
 function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 id={id} className="text-dashboard-section-title font-semibold text-dashboard-foreground">{children}</h2>
+      <h2 id={id} className="text-dashboard-section-title font-medium text-dashboard-foreground">{children}</h2>
       {action}
     </div>
   )
 }
 
-const quietButton = 'inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus'
+const quietButton = 'inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus'
 
 const NOTES_PLACEHOLDER = 'No notes yet. Jot down anything to remember for this lesson.'
 const NOTES_DELAY_MS = 800
@@ -199,21 +199,29 @@ function PlanTab({ lesson, plan, canLink, onLinkTopic }: {
   return (
     <div className="space-y-4">
       {lesson.topic ? (
-        <section aria-labelledby="lesson-objectives" className="space-y-2">
-          <h3 id="lesson-objectives" className="text-dashboard-body font-semibold text-dashboard-foreground">Learning objectives for this lesson</h3>
-          <p className="text-dashboard-small text-dashboard-muted">From the course plan topic {lesson.topic.title}.</p>
+        <section aria-labelledby="lesson-objectives" className="rounded-dashboard-panel bg-dashboard-surface-subtle px-4 py-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-dashboard-secondary text-dashboard-muted">From the course plan</p>
+              <h3 id="lesson-objectives" className="text-dashboard-body font-medium text-dashboard-foreground">
+                {courseHref ? <Link href={`${courseHref}#topic-${lesson.topic.id}`} className="hover:underline">{lesson.topic.title}</Link> : lesson.topic.title}
+              </h3>
+            </div>
+            {canLink ? <Button variant="quiet" disabled={pending} onClick={() => void link(null)}>Unlink{' '}<span className="sr-only">this topic</span></Button> : null}
+          </div>
           {lesson.objectives.length > 0 ? (
-            <ul className="list-disc space-y-1 pl-5 text-dashboard-foreground">
-              {lesson.objectives.map((objective) => <li key={objective.id}>{objective.text}</li>)}
+            <ul aria-label="Learning objectives for this lesson" className="mt-2 space-y-1 text-dashboard-small text-dashboard-foreground">
+              {lesson.objectives.map((objective) => (
+                <li key={objective.id} className="flex gap-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-dashboard-muted" />{objective.text}</li>
+              ))}
             </ul>
-          ) : <p className="text-dashboard-muted">This topic has no objectives yet.</p>}
-          {canLink ? <Button variant="outline" disabled={pending} onClick={() => void link(null)}>Unlink this topic</Button> : null}
+          ) : <p className="mt-1 text-dashboard-small text-dashboard-muted">This topic has no objectives yet.</p>}
         </section>
       ) : plan && plan.status === 'active' ? (
         <section className="space-y-2">
           <p className="text-dashboard-foreground">This lesson isn&apos;t linked to a topic in the course plan.</p>
           {canLink && topics.length > 0 ? (
-            <label className="block text-dashboard-small font-semibold text-dashboard-foreground">Link a topic
+            <label className="block text-dashboard-small font-medium text-dashboard-foreground">Link a topic
               <select className={`${fieldControlClassName} mt-1.5`} value="" disabled={pending} onChange={(event) => { if (event.target.value) void link(event.target.value) }}>
                 <option value="">Choose a topic</option>
                 {topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.module_title ? `${topic.module_title}: ${topic.title}` : topic.title}</option>)}
@@ -224,7 +232,7 @@ function PlanTab({ lesson, plan, canLink, onLinkTopic }: {
       ) : (
         <section className="space-y-2">
           <p className="text-dashboard-foreground">This course has no plan yet. Add one on the course page, then come back to choose the objectives for this lesson.</p>
-          {courseHref ? <Link href={courseHref} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary hover:underline">Add a course plan ›</Link> : null}
+          {courseHref ? <Link href={courseHref} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary hover:underline">Add a course plan ›</Link> : null}
         </section>
       )}
       {failed ? <Alert role="alert">We couldn&apos;t save that. Nothing was changed. Try again.</Alert> : null}
@@ -281,7 +289,7 @@ function BeforeHomeworkCard({ homework, zone }: { homework: LessonDetail['before
           {homework.map((item) => (
             <li key={item.id} className="flex items-start justify-between gap-3">
               <span className="min-w-0">
-                <Link href={`/dashboard/homework/${item.id}`} className="font-semibold text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+                <Link href={`/dashboard/homework/${item.id}`} className="font-medium text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
                   {item.title}
                 </Link>
                 <span className="block text-dashboard-small text-dashboard-muted">Due {formatShortDay(item.deadline_at, zone)}</span>
@@ -341,7 +349,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   if (state.kind === 'notFound') {
     return (
       <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
-        <h1 className="text-dashboard-section-title font-semibold text-dashboard-foreground">We couldn&apos;t find this lesson.</h1>
+        <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">We couldn&apos;t find this lesson.</h1>
         <p className="mt-1 text-dashboard-muted">It may have been removed, or it may not be one of your lessons.</p>
         <LinkButton className="mt-4" href="/dashboard/lessons" variant="outline">Back to lessons</LinkButton>
       </section>
@@ -356,8 +364,8 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
     <span key="date">{formatDay(lesson.scheduled_at, own)}</span>,
     <span key="time">{lessonTimeFact(lesson, zone)}</span>,
     ...(lesson.course ? [(
-      <Link key="course" href={`/dashboard/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-dashboard-foreground hover:underline">
-        <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="sm" />
+      <Link key="course" href={`/dashboard/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-foreground hover:underline">
+        <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} />
         {lesson.course.name}
       </Link>
     )] : []),
@@ -386,7 +394,6 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
     <div className="space-y-5">
       <PageHeader
         title={lesson.title}
-        leading={lesson.course ? <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="lg" /> : undefined}
         status={<StatusChip status={chipStatus(lesson)} />}
         facts={facts}
         primaryAction={primary}
@@ -457,7 +464,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
             {lesson.tutor ? (
               <div className="flex items-center gap-3 py-1">
                 <Avatar name={lessonPersonName(lesson.tutor)} size="sm" />
-                <span className="min-w-0 truncate font-semibold text-dashboard-foreground">{lessonPersonName(lesson.tutor)}</span>
+                <span className="min-w-0 truncate font-medium text-dashboard-foreground">{lessonPersonName(lesson.tutor)}</span>
               </div>
             ) : <p className="text-dashboard-muted">No tutor on this lesson.</p>}
           </Card>
@@ -473,7 +480,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
                     <li key={student.id} className="flex items-start gap-3 py-1.5">
                       <span className="mt-1.5"><Avatar name={lessonPersonName(student)} size="sm" /></span>
                       <span className="min-w-0 flex-1">
-                        <Link href={`/dashboard/students/${student.id}`} className="flex min-h-11 min-w-0 items-center font-semibold text-dashboard-foreground hover:underline"><span className="truncate">{lessonPersonName(student)}</span></Link>
+                        <Link href={`/dashboard/students/${student.id}`} className="flex min-h-11 min-w-0 items-center font-medium text-dashboard-foreground hover:underline"><span className="truncate">{lessonPersonName(student)}</span></Link>
                         {differs ? <span className="block text-dashboard-secondary text-dashboard-muted">{formatClock(lesson.scheduled_at, student.timezone as string)} {zoneCity(student.timezone as string)} time</span> : null}
                         {linksShown && links ? <StudentLinkBlock studentId={student.id} firstName={student.first_name || lessonPersonName(student)} links={links} /> : null}
                       </span>

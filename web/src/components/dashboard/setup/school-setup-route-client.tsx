@@ -70,9 +70,9 @@ export function SchoolSetupRouteClient({ mode }: SchoolSetupRouteClientProps) {
       <div className="mx-auto max-w-xl px-4 py-10 text-center text-sm text-red-800">
         <p>{sessionEnded ? SESSION_ENDED_MESSAGE : SAFE_LOAD_ERROR}</p>
         {sessionEnded ? (
-          <button type="button" onClick={() => router.replace(loginPath)} className="mt-4 rounded-lg bg-[#2e2877] px-4 py-2 font-semibold text-white">Sign in again</button>
+          <button type="button" onClick={() => router.replace(loginPath)} className="mt-4 rounded-lg bg-[#2e2877] px-4 py-2 font-medium text-white">Sign in again</button>
         ) : (
-          <button type="button" onClick={() => void schoolQuery.refetch()} className="mt-4 rounded-lg bg-[#2e2877] px-4 py-2 font-semibold text-white">Try again</button>
+          <button type="button" onClick={() => void schoolQuery.refetch()} className="mt-4 rounded-lg bg-[#2e2877] px-4 py-2 font-medium text-white">Try again</button>
         )}
       </div>
     )

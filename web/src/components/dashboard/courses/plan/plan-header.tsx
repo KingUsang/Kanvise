@@ -62,9 +62,9 @@ export function PlanHeader({ plan, canEdit, offlineReason, levelOptions, kaviFee
     <Card aria-labelledby="plan-title">
       <div className="flex flex-wrap items-start gap-x-2">
         <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-dashboard-muted">Course plan</p>
+          <p className="text-xs font-medium uppercase tracking-[0.12em] text-dashboard-muted">Course plan</p>
           <div className="flex min-w-0 items-center gap-1">
-            <h2 id="plan-title" className="min-w-0 break-words text-dashboard-section-title font-semibold text-dashboard-foreground">{planTitle(course)}</h2>
+            <h2 id="plan-title" className="min-w-0 break-words text-dashboard-section-title font-medium text-dashboard-foreground">{planTitle(course)}</h2>
             {canEdit && !editingLevel ? (
               <button type="button" onClick={() => { setSelectedLevel(course.level ?? ''); setLevelError(null); setEditingLevel(true) }} aria-label="Edit level" className={iconButton}>
                 <Pencil aria-hidden="true" className="size-4" />
@@ -79,7 +79,7 @@ export function PlanHeader({ plan, canEdit, offlineReason, levelOptions, kaviFee
               onClick={onAddModule}
               aria-label="Add module"
               disabled={Boolean(offlineReason)}
-              className="inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Plus aria-hidden="true" className="size-4" />Module
             </button>
@@ -93,7 +93,7 @@ export function PlanHeader({ plan, canEdit, offlineReason, levelOptions, kaviFee
           {useLevelDropdown ? (
             <form onSubmit={(event) => void handleSelectSave(event)} className="space-y-2" aria-label="Edit level">
               <label className="block space-y-1">
-                <span className="block text-sm font-semibold text-dashboard-foreground">Level</span>
+                <span className="block text-sm font-medium text-dashboard-foreground">Level</span>
                 <select
                   aria-label="Level"
                   value={selectedLevel}
@@ -132,8 +132,6 @@ export function PlanHeader({ plan, canEdit, offlineReason, levelOptions, kaviFee
 
       <p className="mt-1 text-dashboard-small text-dashboard-muted">{countsLine(counts)}</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {course.subject ? <Badge>{course.subject}</Badge> : null}
-        {course.level ? <Badge>{course.level}</Badge> : null}
         {plan.plan?.status === 'draft' ? <Badge tone="warning">Draft</Badge> : null}
         {plan.plan?.status === 'archived' ? <Badge>Archived</Badge> : null}
       </div>

@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { LessonToolsModel } from './useLessonTools'
 import { useToolsLayout } from './ClassroomLayout'
 import ReportConcern from './ReportConcern'
-import { clock, dayWord, lightDanger, lightPrimary, lightSecondary } from './classroom-ui'
+import { buttonBase, clock, dayWord, lightPrimary, lightSecondary } from './classroom-ui'
 
 const WELCOME_KEY = 'kanvise.classroom.welcomed'
 const ALERTS_KEY = 'kanvise.classroom.alerts'
@@ -39,12 +39,12 @@ function useNow(everyMs = 30_000) {
 
 const row = 'dashboard-press flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-[#27242d] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:text-[#ece9fb] dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]'
 const iconButton = 'dashboard-press inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#474551] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:text-[#cfcaf8] dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]'
-const smallAction = 'dashboard-press inline-flex min-h-11 items-center justify-center rounded-lg border border-[#d8d3d0] bg-white px-3 text-sm font-semibold text-[#312783] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] disabled:opacity-60 dark:border-[#3a3580] dark:!bg-[#26225a] dark:text-[#ece9fb] dark:hover:!bg-[#312783]'
+const smallAction = 'dashboard-press inline-flex min-h-11 items-center justify-center rounded-lg border border-[#d8d3d0] bg-white px-3 text-sm font-medium text-[#312783] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] disabled:opacity-60 dark:border-[#3a3580] dark:!bg-[#26225a] dark:text-[#ece9fb] dark:hover:!bg-[#312783]'
 
 function Card({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
     <section id={id} aria-label={title} className="rounded-xl border border-[#e5e1dd] bg-white p-4 dark:border-[#3a3580] dark:!bg-[#1b1840]">
-      <h3 className="text-sm font-semibold text-[#180d62] dark:text-white">{title}</h3>
+      <h3 className="text-xs font-medium uppercase tracking-wider text-[#66616c] dark:text-[#b9b3f0]">{title}</h3>
       <div className="mt-3">{children}</div>
     </section>
   )
@@ -55,7 +55,7 @@ function Panel({ title, onBack, children }: { title: string; onBack: () => void;
     <section aria-label={title} className="animate-dashboard-step-forward pb-8">
       <div className="flex items-center gap-1">
         <button type="button" onClick={onBack} aria-label="Back to Lesson tools" className={iconButton}><span className="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
-        <h2 className="text-base font-semibold text-[#180d62] dark:text-white">{title}</h2>
+        <h2 className="text-base font-medium text-[#27242d] dark:text-white">{title}</h2>
       </div>
       <div className="mt-3">{children}</div>
     </section>
@@ -64,18 +64,21 @@ function Panel({ title, onBack, children }: { title: string; onBack: () => void;
 
 function Welcome({ onClose }: { onClose: () => void }) {
   const titleId = useId()
-  const rows: Array<[string, string]> = [
-    ['mic', 'Allow your microphone'],
-    ['link', 'Each student has their own link'],
-    ['assignment', 'Everything comes back to the lesson page'],
+  const rows: Array<[string, string, string]> = [
+    ['mic', 'Allow your microphone', 'Your browser asks the first time the room opens. Choose Allow so students can hear you.'],
+    ['link', 'Each student has their own link', 'Find them under Students in Lesson tools, so attendance stays accurate.'],
+    ['assignment', 'Everything comes back to the lesson page', 'Attendance, your notes and the recording are there when the lesson ends.'],
   ]
   return (
-    <Dialog labelledBy={titleId} onClose={onClose} className="animate-dashboard-scrim-in fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" panelClassName="animate-dashboard-dialog-in w-full max-w-sm outline-none">
+    <Dialog labelledBy={titleId} onClose={onClose} className="animate-dashboard-scrim-in fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" panelClassName="animate-dashboard-dialog-in w-full max-w-md outline-none">
       <div className="rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl dark:border dark:border-[#3a3580] dark:!bg-[#1b1840] dark:text-[#ece9fb]">
-        <h1 id={titleId} className="text-lg font-medium text-[#180d62] dark:text-white">Welcome to your classroom</h1>
-        <ul className="mt-4 space-y-3">
-          {rows.map(([icon, text]) => (
-            <li key={text} className="flex items-center gap-3 text-sm"><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">{icon}</span>{text}</li>
+        <h1 id={titleId} className="text-lg font-medium text-[#27242d] dark:text-white">Welcome to your classroom</h1>
+        <ul className="mt-4 space-y-4">
+          {rows.map(([icon, text, line]) => (
+            <li key={text} className="flex items-start gap-3 text-sm">
+              <span className="material-symbols-outlined flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#f2f0f4] text-lg text-[#474551] dark:bg-[#26225a] dark:text-[#cfcaf8]" aria-hidden="true">{icon}</span>
+              <span className="min-w-0"><span className="block font-medium">{text}</span><span className="mt-0.5 block leading-5 text-[#66616c] dark:text-[#b9b3f0]">{line}</span></span>
+            </li>
           ))}
         </ul>
         <button type="button" onClick={onClose} data-autofocus className={`${lightPrimary} mt-6 w-full`}>Got it</button>
@@ -147,7 +150,7 @@ function PlanPanel({ model, onBack }: { model: LessonToolsModel; onBack: () => v
       {lesson ? (
         lesson.topic || lesson.objectives.length > 0 ? (
           <div>
-            {lesson.topic ? <p className="text-sm font-semibold text-[#27242d] dark:text-white">{lesson.topic.title}</p> : null}
+            {lesson.topic ? <p className="text-sm font-medium text-[#27242d] dark:text-white">{lesson.topic.title}</p> : null}
             {lesson.objectives.length > 0 ? (
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">{lesson.objectives.map((objective) => <li key={objective.id}>{objective.text}</li>)}</ul>
             ) : <p className="mt-2 text-sm text-[#66616c] dark:text-[#b9b3f0]">No objectives for this lesson.</p>}
@@ -169,10 +172,10 @@ function LastPanel({ model, onBack }: { model: LessonToolsModel; onBack: () => v
       {lastLesson.status === 'ready' && data && !data.lesson ? <p className="text-sm leading-6 text-[#66616c] dark:text-[#b9b3f0]">There is no earlier lesson on this course yet.</p> : null}
       {lastLesson.status === 'ready' && data?.lesson ? (
         <div>
-          <p className="text-sm font-semibold text-[#27242d] dark:text-white">{data.lesson.title}</p>
+          <p className="text-sm font-medium text-[#27242d] dark:text-white">{data.lesson.title}</p>
           <p className="text-sm text-[#66616c] dark:text-[#b9b3f0]">{dayWord(data.lesson.scheduled_at, data.lesson.timezone, new Date(0))}, {clock(data.lesson.scheduled_at, data.lesson.timezone)}</p>
           {data.summary ? (
-            <div className="mt-3"><h3 className="text-sm font-semibold text-[#180d62] dark:text-white">Summary</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">{data.summary.text}</p></div>
+            <div className="mt-3"><h3 className="text-sm font-medium text-[#27242d] dark:text-white">Summary</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">{data.summary.text}</p></div>
           ) : <p className="mt-3 text-sm leading-6 text-[#66616c] dark:text-[#b9b3f0]">There is no summary for that lesson yet.</p>}
         </div>
       ) : null}
@@ -242,7 +245,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
       {concernOpen ? <ReportConcern toAdmins={Boolean(state?.concern_to_admins)} send={model.concern} onClose={() => setConcernOpen(false)} /> : null}
 
       <header className="flex items-center gap-1">
-        <h2 className="min-w-0 flex-1 text-base font-semibold text-[#180d62] dark:text-white">Lesson tools</h2>
+        <h2 className="min-w-0 flex-1 text-base font-medium text-[#27242d] dark:text-white">Lesson tools</h2>
         {collapse ? (
           <Tooltip content="Hide Lesson tools" side="bottom" describes={false}>
             <button type="button" onClick={collapse} aria-label="Hide Lesson tools" aria-expanded={true} className={iconButton}>
@@ -253,7 +256,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
       </header>
 
       {!model.online ? <p role="status" className="rounded-lg bg-[#fff4e5] px-3 py-2 text-sm text-[#7a4a00] dark:bg-[#33240d] dark:text-[#ffd28a]">You&apos;re offline. What you see here may be out of date.</p> : null}
-      {model.refreshFailed && model.online ? <p role="status" className="rounded-lg bg-[#fff4e5] px-3 py-2 text-sm text-[#7a4a00] dark:bg-[#33240d] dark:text-[#ffd28a]">We couldn&apos;t refresh. <button type="button" onClick={model.reload} className="min-h-11 font-semibold underline">Try again</button></p> : null}
+      {model.refreshFailed && model.online ? <p role="status" className="rounded-lg bg-[#fff4e5] px-3 py-2 text-sm text-[#7a4a00] dark:bg-[#33240d] dark:text-[#ffd28a]">We couldn&apos;t refresh. <button type="button" onClick={model.reload} className="min-h-11 font-medium underline">Try again</button></p> : null}
 
       {admins.length > 0 ? (
         <p className="text-sm text-[#474551] dark:text-[#cfcaf8]" role="status">
@@ -272,11 +275,11 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         {lesson.status === 'error' && !data ? <ErrorLine text={lesson.error} onRetry={model.reload} /> : null}
         {!running && state ? (
           <div>
-            <p className="text-sm font-semibold text-[#27242d] dark:text-white">No lesson running.</p>
+            <p className="text-sm font-medium text-[#27242d] dark:text-white">No lesson running.</p>
             <p className="mt-1 text-sm leading-6 text-[#474551] dark:text-[#cfcaf8]">{readOnly ? 'The lesson has not started.' : 'Start the lesson to let students in.'}</p>
             {data ? (
               <div className="mt-3 flex items-center gap-3 rounded-lg bg-[#f7f5f4] p-3 dark:bg-[#14112e]">
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold dark:text-white">{data.title}</p><p className="text-xs text-[#66616c] dark:text-[#b9b3f0]">{dayWord(data.scheduled_at, tz)}, {clock(data.scheduled_at, tz)}</p></div>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium dark:text-white">{data.title}</p><p className="text-xs text-[#66616c] dark:text-[#b9b3f0]">{dayWord(data.scheduled_at, tz)}, {clock(data.scheduled_at, tz)}</p></div>
                 {readOnly ? null : <button type="button" onClick={() => void model.start()} disabled={action.busy === 'start'} className={lightPrimary}>{action.busy === 'start' ? 'Starting…' : 'Start'}</button>}
               </div>
             ) : null}
@@ -284,7 +287,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         ) : null}
         {running ? (
           <div>
-            <p className="flex items-center gap-2 text-sm font-semibold text-[#27242d] dark:text-white"><span className="animate-dashboard-live-pulse h-2.5 w-2.5 rounded-full bg-[#1e9e5a]" aria-hidden="true" />Running · {minutes} min</p>
+            <p className="flex items-center gap-2 text-sm font-medium text-[#27242d] dark:text-white"><span className="animate-dashboard-live-pulse h-2.5 w-2.5 rounded-full bg-[#1e9e5a]" aria-hidden="true" />Running · {minutes} min</p>
             {data ? <p className="mt-1 text-sm text-[#474551] dark:text-[#cfcaf8]">{data.title}, {clock(data.scheduled_at, tz)}</p> : null}
             {recording?.decision === 'recorded' ? <p className="mt-2 flex items-center gap-2 text-sm text-[#474551] dark:text-[#cfcaf8]"><span className="animate-dashboard-live-pulse h-2.5 w-2.5 rounded-full bg-[#d93025]" aria-hidden="true" />Recording</p> : null}
             {missing.length > 0 ? <p className="mt-2 text-sm text-[#474551] dark:text-[#cfcaf8]">Not recording: {nameList(missing)} {missing.length === 1 ? "hasn't" : "haven't"} consented.</p> : null}
@@ -293,9 +296,9 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         {action.error ? <p role="alert" className="mt-2 text-sm text-[#ba1a1a] dark:text-[#ff8a8a]">{action.error}</p> : null}
 
         <div className="mt-3 space-y-1">
-          <button type="button" className={row} onClick={() => open('plan')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">menu_book</span><span className="flex-1">Lesson plan</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
-          <button type="button" className={row} onClick={() => open('last')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">history</span><span className="flex-1">Last lesson</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
-          <button type="button" className={row} onClick={() => open('notes')}><span className="material-symbols-outlined text-[#312783] dark:text-[#a9a2f0]" aria-hidden="true">edit_note</span><span className="flex-1">Notes</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('plan')}><span className="material-symbols-outlined text-[#66616c] dark:text-[#b9b3f0]" aria-hidden="true">menu_book</span><span className="flex-1">Lesson plan</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('last')}><span className="material-symbols-outlined text-[#66616c] dark:text-[#b9b3f0]" aria-hidden="true">history</span><span className="flex-1">Last lesson</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
+          <button type="button" className={row} onClick={() => open('notes')}><span className="material-symbols-outlined text-[#66616c] dark:text-[#b9b3f0]" aria-hidden="true">edit_note</span><span className="flex-1">Notes</span><span className="material-symbols-outlined text-[#8b8580] dark:text-[#b9b3f0]" aria-hidden="true">chevron_right</span></button>
         </div>
 
         {!readOnly && running ? (
@@ -303,18 +306,18 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
             <div className="mt-3 rounded-lg border border-[#e5b4b4] bg-[#fff8f8] p-3 dark:border-[#7a2e2e] dark:bg-[#2a151b]">
               <p className="text-sm leading-6 text-[#27242d] dark:text-[#ece9fb]">End the lesson for everyone? Students leave the classroom and the recording stops.</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => void model.end()} disabled={action.busy === 'end'} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#ba1a1a] px-4 text-sm font-semibold text-white hover:bg-[#9d1616] disabled:opacity-60">{action.busy === 'end' ? 'Ending…' : 'End lesson'}</button>
+                <button type="button" onClick={() => void model.end()} disabled={action.busy === 'end'} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#ba1a1a] px-4 text-sm font-medium text-white hover:bg-[#9d1616] disabled:opacity-60">{action.busy === 'end' ? 'Ending…' : 'End lesson'}</button>
                 <button type="button" onClick={() => setConfirmEnd(false)} className={lightSecondary}>Cancel</button>
               </div>
             </div>
-          ) : <button type="button" onClick={() => setConfirmEnd(true)} className={`${lightDanger} mt-3 w-full !bg-[#fff3f3] hover:!bg-[#ffe5e5] dark:border-[#7a2e2e] dark:!bg-[#3a1d25] dark:text-[#ff9c9c] dark:hover:!bg-[#4c242e]`}>End lesson</button>
+          ) : <button type="button" onClick={() => setConfirmEnd(true)} className={`${buttonBase} mt-3 w-full border border-[#e5b4b4] bg-transparent text-[#ba1a1a] hover:bg-[#fff3f3] dark:border-[#7a2e2e] dark:text-[#ff9c9c] dark:hover:bg-[#3a1d25]`}>End lesson</button>
         ) : null}
       </Card>
 
       <Card title="Today's objectives">
         {lesson.status === 'loading' && !data ? <p role="status" className="text-sm text-[#66616c] dark:text-[#b9b3f0]">Loading…</p> : null}
         {data && data.objectives.length === 0 ? (
-          <p className="text-sm text-[#474551] dark:text-[#cfcaf8]">No objectives for this lesson.{readOnly ? null : <> <a href={`/dashboard/lessons/${encodeURIComponent(model.classId)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-[#312783] underline dark:text-[#a9a2f0]">Add one</a></>}</p>
+          <p className="text-sm text-[#474551] dark:text-[#cfcaf8]">No objectives for this lesson.{readOnly ? null : <> <a href={`/dashboard/lessons/${encodeURIComponent(model.classId)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-[#312783] underline dark:text-[#a9a2f0]">Add one</a></>}</p>
         ) : null}
         {data && data.objectives.length > 0 ? (
           <ul className="space-y-1">
@@ -342,8 +345,8 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
             return (
               <li key={student.id}>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="min-w-0 truncate text-sm font-semibold text-[#27242d] dark:text-white">{name}</p>
-                  <p className={`shrink-0 text-xs font-semibold ${status.kind === 'in' ? 'text-[#1e7d4a] dark:text-[#7be0a6]' : status.kind === 'waiting' ? 'text-[#7a4a00] dark:text-[#ffd28a]' : 'text-[#66616c] dark:text-[#b9b3f0]'}`}>{status.text}</p>
+                  <p className="min-w-0 truncate text-sm font-medium text-[#27242d] dark:text-white">{name}</p>
+                  <p className={`shrink-0 text-xs font-medium ${status.kind === 'in' ? 'text-[#1e7d4a] dark:text-[#7be0a6]' : status.kind === 'waiting' ? 'text-[#7a4a00] dark:text-[#ffd28a]' : 'text-[#66616c] dark:text-[#b9b3f0]'}`}>{status.text}</p>
                 </div>
                 {status.kind !== 'in' ? (
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -360,7 +363,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
                 {link?.other_device_opened_at && !readOnly ? (
                   <p className="mt-2 text-sm leading-6 text-[#7a4a00] dark:text-[#ffd28a]">
                     {student.first_name}&apos;s link was just opened on another device.{' '}
-                    <button type="button" onClick={() => void model.newLink(student.id)} disabled={action.busy === `link:${student.id}`} className="inline-flex min-h-11 items-center font-semibold text-[#312783] underline dark:text-[#a9a2f0]">Get a new link</button>
+                    <button type="button" onClick={() => void model.newLink(student.id)} disabled={action.busy === `link:${student.id}`} className="inline-flex min-h-11 items-center font-medium text-[#312783] underline dark:text-[#a9a2f0]">Get a new link</button>
                   </p>
                 ) : null}
               </li>

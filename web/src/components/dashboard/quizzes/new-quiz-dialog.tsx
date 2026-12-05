@@ -185,7 +185,7 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
           ) : (
             <>
               <fieldset className="space-y-2">
-                <legend className="text-dashboard-small font-semibold text-dashboard-foreground">Topics</legend>
+                <legend className="text-dashboard-small font-medium text-dashboard-foreground">Topics</legend>
                 <div className="max-h-48 space-y-1 overflow-y-auto rounded-dashboard-panel border border-dashboard-outline p-2">
                   {(topics.data ?? []).map((topic) => (
                     <label key={topic.id} className="flex min-h-11 items-center gap-3 px-2">
@@ -208,7 +208,7 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label htmlFor="kavi-quiz-count" className="block text-dashboard-small font-semibold text-dashboard-foreground">
+                  <label htmlFor="kavi-quiz-count" className="block text-dashboard-small font-medium text-dashboard-foreground">
                     How many questions?
                   </label>
                   <select
@@ -224,7 +224,7 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
                 </div>
 
                 <div className="space-y-1">
-                  <label htmlFor="kavi-quiz-difficulty" className="block text-dashboard-small font-semibold text-dashboard-foreground">
+                  <label htmlFor="kavi-quiz-difficulty" className="block text-dashboard-small font-medium text-dashboard-foreground">
                     Difficulty
                   </label>
                   <select
@@ -264,7 +264,7 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
         <div className="space-y-4">
           {!courseId ? (
             <div className="space-y-1">
-              <label htmlFor="quiz-course" className="block text-dashboard-small font-semibold text-dashboard-foreground">Course</label>
+              <label htmlFor="quiz-course" className="block text-dashboard-small font-medium text-dashboard-foreground">Course</label>
               <select
                 id="quiz-course"
                 className={fieldControlClassName}
@@ -285,7 +285,7 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
               disabled={busy}
               className="flex flex-col items-start gap-2 rounded-dashboard-panel border-2 border-dashboard-primary bg-dashboard-primary/5 p-4 text-left hover:bg-dashboard-primary/10 focus-visible:outline-2 focus-visible:outline-dashboard-focus disabled:opacity-50"
             >
-              <span className="font-semibold text-dashboard-foreground">Write my own</span>
+              <span className="font-medium text-dashboard-foreground">Write my own</span>
               <span className="text-dashboard-small text-dashboard-muted">Start with an empty quiz and add your questions.</span>
             </button>
 
@@ -301,7 +301,7 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
                 }}
                 className="flex flex-col items-start gap-2 rounded-dashboard-panel border border-dashboard-outline p-4 text-left hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus disabled:opacity-50"
               >
-                <span className="flex items-center gap-2 font-semibold text-dashboard-foreground">
+                <span className="flex items-center gap-2 font-medium text-dashboard-foreground">
                   <KaviMark />
                   Generate with Kavi
                 </span>
