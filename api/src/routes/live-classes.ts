@@ -20,6 +20,7 @@ import { classShareUrl, encryptClassLinkToken } from '../lib/class-links'
 import { parseOffsetPagination } from '../lib/api-contract'
 import { recordingLifecycle, recordingLifecycleFailure } from '../lib/recording-lifecycle'
 import { LIVE_CLASS_STATUSES, cancelReasonSchema, createIssueCode, createLiveClassSchema, updateIssueCode, updateLiveClassSchema, weekdayOf } from '../lib/live-class-schedule'
+import { trackForProfile } from '../lib/analytics'
 
 export const liveClassesRouter = new Hono<{ Variables: TenantVariables }>()
 
@@ -237,6 +238,7 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
       console.error('[live-classes] recurring insert error:', recurringError)
       return c.json({ error: recurringError.message || 'Failed to schedule recurring class', code: 'RECURRING_CLASS_FAILED' }, 400)
     }
+    trackForProfile('lesson_scheduled', user.id, { account_id: user.school_id, course_id: null, lesson_id: seriesId, recurring: true })
     return c.json({ data: { series_id: seriesId, recurrence: 'weekly', weekdays: days } }, 201)
   }
 
@@ -267,6 +269,7 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
     return c.json({ error: 'Failed to schedule live class' }, 500)
   }
 
+  trackForProfile('lesson_scheduled', user.id, { account_id: user.school_id, course_id: data.course_id ?? null, lesson_id: data.id, recurring: false })
   return c.json({ data: { ...data, share_token: shareToken } }, 201)
 })
 
