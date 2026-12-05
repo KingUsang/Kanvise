@@ -1,8 +1,41 @@
 # Kanvise product analytics (PostHog)
 
-Status: plan agreed in chat with the owner. Nothing is built yet. No PostHog
-account, region or project exists yet. This page is the brief for whoever adds
-the events and builds the dashboards.
+Status: partly built (2026-12-05). A PostHog EU project exists (project
+370713). This page is product reference, not engineering authority
+(`docs/engineering/DOCUMENT_AUTHORITY.md`). See "Built so far" for what is real
+and what is still open.
+
+## Built so far
+
+On branch `claude/posthog-setup-enhance-95dzoa`, not yet merged to `staging`:
+
+- **Web:** `posthog-js` started from `web/instrumentation-client.ts` through the
+  same-origin `/ingest` proxy (`web/next.config.ts`). Autocapture and exception
+  capture off. Replay on for every session with inputs masked and no body or
+  console capture. People identified by Supabase auth user id, with `role` and
+  `email` as person properties. `environment` and `release_sha` on every event.
+  Typed events in `web/src/lib/analytics/events.ts` (only `signed_up` so far).
+- **API:** `api/src/lib/analytics.ts` (typed `ServerEvents`, idempotent uuids,
+  no-op without `POSTHOG_KEY`). Events sent: `lesson_started`, `lesson_ended`,
+  `lesson_scheduled`, `recording_saved`, `recording_failed`, `invitation_sent`,
+  `invitation_accepted`, `invitation_declined`, `student_added`,
+  `homework_assigned`, `kavi_generation`, `feedback_submitted`.
+- **Identity rule:** the PostHog person id is the Supabase auth user id
+  everywhere. The API maps a profile id to it (`trackForProfile`).
+- **Erasure:** deleting a student's data (settings route
+  `/data/students/:id/delete`) also deletes their PostHog person, events and
+  recordings, but only when the person leaves Kanvise entirely (the same case
+  where their sign-in is deleted). Needs `POSTHOG_PERSONAL_API_KEY`.
+- **Dashboards (PostHog):** Weekly pulse, Tutor activation, Friction and
+  reliability. They filter on `environment = production` and stay empty until
+  production sends events.
+
+Not built yet: the other five dashboards, alerts, `course_created`,
+`setup_step_completed`, `setup_completed`, `lesson_cancelled`,
+`classroom_join_failed`, `recording_started`, `lesson_notes_saved`,
+`homework_submitted`, `role_switched`, the payment events (the payment code is
+the retired programme checkout), the Kavi draft accept/edit/discard events, the
+privacy policy wording, and the landing-page tracker (left alone on purpose).
 
 ## What exists today
 
