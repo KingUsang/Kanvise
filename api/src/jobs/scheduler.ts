@@ -21,7 +21,10 @@ const createGuardedJob = (name: string, job: () => Promise<unknown>) =>
 
 export function startScheduledJobs() {
   const jobs = [
-    { expression: '0 * * * *', guarded: createGuardedJob('onboarding_drip', () => runOnboardingDripJob()) },
+    // Onboarding drip is paused. Set ONBOARDING_DRIP_ENABLED=true and restart the API to turn it back on.
+    ...(process.env.ONBOARDING_DRIP_ENABLED === 'true'
+      ? [{ expression: '0 * * * *', guarded: createGuardedJob('onboarding_drip', () => runOnboardingDripJob()) }]
+      : []),
     { expression: '* * * * *', guarded: createGuardedJob('mock_publication', () => runMockPublicationJob()) },
     // Student reminder at the CFG-L time and the tutor's "not started" alert (07 CR-11). Replaces the older 15 minute
     // live_class_reminder tick, which would otherwise send a second reminder for the same lesson.
