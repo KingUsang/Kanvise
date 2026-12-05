@@ -585,6 +585,11 @@ lessonHubRouter.post('/', staff, async (c) => {
     })
     if (error) return answer(c, error, 'schedule the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
+    if (ids[0]) {
+      trackForProfile('lesson_scheduled', user.id, {
+        account_id: account.id, course_id: course.id, lesson_id: ids[0], recurring: ids.length > 1, lesson_count: ids.length,
+      }, { uuid: eventUuid('lesson_scheduled', ids[0]) })
+    }
     return c.json({
       data: { lesson_ids: ids, first_lesson_id: ids[0] ?? null, count: ids.length, series_id: (data as any)?.series_id ?? null },
       message: ids.length === 1 ? 'Lesson scheduled' : `${ids.length} lessons scheduled`,

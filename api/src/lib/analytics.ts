@@ -21,7 +21,8 @@ import { supabase } from './supabase'
 export type ServerEvents = {
   lesson_started: { account_id: string; course_id: string | null; lesson_id: string; role: 'tutor' }
   lesson_ended: { account_id: string; course_id: string | null; lesson_id: string; ended_by: 'tutor' | 'system'; duration_minutes: number | null }
-  lesson_scheduled: { account_id: string; course_id: string | null; lesson_id: string; recurring: boolean }
+  course_created: { account_id: string; course_id: string; is_trial: boolean; student_count: number }
+  lesson_scheduled: { account_id: string; course_id: string | null; lesson_id: string; recurring: boolean; lesson_count: number }
   student_added: { account_id: string; course_id: string | null }
   homework_assigned: { account_id: string; course_id: string | null; homework_id: string; student_count: number }
   lesson_cancelled: { account_id: string; course_id: string | null; lesson_id: string }

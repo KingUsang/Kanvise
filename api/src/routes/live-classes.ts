@@ -238,7 +238,7 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
       console.error('[live-classes] recurring insert error:', recurringError)
       return c.json({ error: recurringError.message || 'Failed to schedule recurring class', code: 'RECURRING_CLASS_FAILED' }, 400)
     }
-    trackForProfile('lesson_scheduled', user.id, { account_id: user.school_id, course_id: null, lesson_id: seriesId, recurring: true })
+    trackForProfile('lesson_scheduled', user.id, { account_id: user.school_id, course_id: null, lesson_id: seriesId, recurring: true, lesson_count: 0 })
     return c.json({ data: { series_id: seriesId, recurrence: 'weekly', weekdays: days } }, 201)
   }
 
@@ -269,7 +269,7 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
     return c.json({ error: 'Failed to schedule live class' }, 500)
   }
 
-  trackForProfile('lesson_scheduled', user.id, { account_id: user.school_id, course_id: data.course_id ?? null, lesson_id: data.id, recurring: false })
+  trackForProfile('lesson_scheduled', user.id, { account_id: user.school_id, course_id: data.course_id ?? null, lesson_id: data.id, recurring: false, lesson_count: 1 })
   return c.json({ data: { ...data, share_token: shareToken } }, 201)
 })
 
