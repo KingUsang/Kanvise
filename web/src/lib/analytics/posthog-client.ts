@@ -10,7 +10,7 @@ import type { AnalyticsEventName, AnalyticsEvents } from './events'
  *
  * Choices: autocapture is off (events are declared in `events.ts`), the browser
  * talks to the same-origin `/ingest` proxy, people are identified by their
- * internal profile id only, inputs are masked in replays, and request/response
+ * internal profile id, with role and email as person properties, inputs are masked in replays, and request/response
  * bodies and console output are never recorded. Exceptions stay with Sentry.
  */
 
@@ -54,7 +54,7 @@ export function track<E extends AnalyticsEventName>(event: E, properties: Analyt
   posthog.capture(event, properties)
 }
 
-export function identifyPerson(profileId: string, properties?: { role?: string }) {
+export function identifyPerson(profileId: string, properties?: { role?: string; email?: string }) {
   if (!started) return
   posthog.identify(profileId, properties)
 }

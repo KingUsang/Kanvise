@@ -23,7 +23,7 @@ describe('product analytics client', () => {
     expect(ph.reset).not.toHaveBeenCalled()
   })
 
-  it('starts privately, tags the environment, and identifies by id only', async () => {
+  it('starts privately, tags the environment, and identifies by id with role and email', async () => {
     const a = await load()
     a.startAnalytics({ NEXT_PUBLIC_POSTHOG_KEY: 'phc_x', NEXT_PUBLIC_POSTHOG_ENVIRONMENT: 'staging', NEXT_PUBLIC_SENTRY_RELEASE: 'abc123' } as unknown as NodeJS.ProcessEnv)
     a.startAnalytics({ NEXT_PUBLIC_POSTHOG_KEY: 'phc_x' } as unknown as NodeJS.ProcessEnv)
@@ -35,8 +35,8 @@ describe('product analytics client', () => {
 
     a.track('signed_up', { flow: 'independent' })
     expect(ph.capture).toHaveBeenCalledWith('signed_up', { flow: 'independent' })
-    a.identifyPerson('user-1', { role: 'tutor' })
-    expect(ph.identify).toHaveBeenCalledWith('user-1', { role: 'tutor' })
+    a.identifyPerson('user-1', { role: 'tutor', email: 'a@b.test' })
+    expect(ph.identify).toHaveBeenCalledWith('user-1', { role: 'tutor', email: 'a@b.test' })
     a.resetPerson()
     expect(ph.reset).toHaveBeenCalled()
   })
