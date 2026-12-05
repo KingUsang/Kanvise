@@ -20,7 +20,7 @@ import { classShareUrl, encryptClassLinkToken } from '../lib/class-links'
 import { parseOffsetPagination } from '../lib/api-contract'
 import { recordingLifecycle, recordingLifecycleFailure } from '../lib/recording-lifecycle'
 import { LIVE_CLASS_STATUSES, cancelReasonSchema, createIssueCode, createLiveClassSchema, updateIssueCode, updateLiveClassSchema, weekdayOf } from '../lib/live-class-schedule'
-import { trackForProfile } from '../lib/analytics'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 export const liveClassesRouter = new Hono<{ Variables: TenantVariables }>()
 
@@ -581,6 +581,7 @@ liveClassesRouter.delete('/:id', requireRole('admin', 'tutor'), async (c) => {
   if (!data) return c.json({ error: 'This live class changed before it could be cancelled. Refresh to see its latest status.', code: 'CLASS_STATE_CHANGED' }, 409)
 
   const notification = data.course_id ? { queued: true } : null
+  trackForProfile('lesson_cancelled', user.id, { account_id: user.school_id, course_id: liveClass.course_id ?? null, lesson_id: id }, { uuid: eventUuid('lesson_cancelled', id) })
 
   return c.json({ message: 'Live class cancelled', data, notification })
 })

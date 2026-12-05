@@ -9,6 +9,7 @@ import { enqueueObjectDeletion } from '../jobs/storage-cleanup'
 import { consumeUploadIntent, releaseUploadIntent } from '../storage/upload-intents'
 import { tutorCanManageCourse, type CourseAccessResult } from '../lib/course-management-access'
 import { z } from 'zod'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 export const courseAssignmentsRouter = new Hono<{ Variables: TenantVariables }>()
 export const assignmentsRouter = new Hono<{ Variables: TenantVariables }>()
@@ -473,6 +474,7 @@ assignmentsRouter.post('/:assignmentId/submit', requireMembershipRole('learner')
   if (outcome.status === 'file_already_registered') return c.json({ error: 'File has already been registered', code: 'FILE_ALREADY_REGISTERED' }, 409)
   if (outcome.status !== 'ok' || !outcome.submission) return safeReadFailure(c, 'SUBMISSION_CREATE_FAILED', null)
   const downloadUrl = await optionalDownloadUrl(file_key, user.school_id!)
+  trackForProfile('homework_submitted', user.id, { account_id: user.school_id!, course_id: assignment.course_id ?? null, homework_id: assignmentId })
   return c.json({ data: {
     ...withoutPrivateFileKey(outcome.submission),
     download_url: downloadUrl,

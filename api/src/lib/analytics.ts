@@ -25,6 +25,7 @@ export type ServerEvents = {
   student_added: { account_id: string; course_id: string | null }
   homework_assigned: { account_id: string; course_id: string | null; homework_id: string; student_count: number }
   lesson_cancelled: { account_id: string; course_id: string | null; lesson_id: string }
+  homework_submitted: { account_id: string; course_id: string | null; homework_id: string }
   classroom_join_failed: { account_id: string | null; lesson_id: string; reason: string }
   recording_started: { account_id: string; course_id: string | null; lesson_id: string }
   recording_saved: { account_id: string; course_id: string | null; lesson_id: string; size_bytes: number | null }

@@ -38,6 +38,7 @@ import {
   handleLessonSummaryFinalizedForKaviSafe,
 } from '../kavi/jobs/maintenance'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 /*
  * Lessons (05, 03 DB-03, 09). One router for the staff Lessons and Calendar
@@ -817,6 +818,10 @@ lessonHubRouter.post('/:id/cancel', staff, async (c) => {
     if (error) return answer(c, error, 'cancel the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
     const skipped = Number((data as any)?.skipped) || 0
+    // Counted when cancelled. An Undo within five minutes is not subtracted.
+    for (const lessonId of ids) {
+      trackForProfile('lesson_cancelled', userOf(c).id, { account_id: account.id, course_id: found.lesson.course_id ?? null, lesson_id: lessonId }, { uuid: eventUuid('lesson_cancelled', lessonId) })
+    }
     return c.json({
       data: { lesson_ids: ids, cancelled_at: (data as any)?.cancelled_at ?? null, undo_seconds: UNDO_WINDOW_MS / 1000, skipped },
       message: (ids.length === 1 ? 'Lesson cancelled' : `${ids.length} lessons cancelled`) + skippedNote(skipped),
