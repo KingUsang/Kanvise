@@ -1,22 +1,31 @@
 #!/usr/bin/env bash
 # Long-lived plugNmeet recorder post_transcoding hook.
-# Required env: KANVISE_RECORDER_CALLBACK_URL, RECORDER_CALLBACK_SECRET.
+# Required env: RECORDER_CALLBACK_SECRET and either KANVISE_RECORDER_CALLBACK_URLS
+# (space-separated API base URLs) or the older single KANVISE_RECORDER_CALLBACK_URL.
 # It asks Kanvise for a one-time R2 upload URL, uploads the final MP4, confirms
 # delivery, then removes the recorder-local temporary file.
+#
+# One recorder can serve several Kanvise APIs (for example staging and production
+# share one PlugNMeet server). Each API looks the room up in its own database and
+# answers 404 for a room it does not own, so the hook tries each URL in order and
+# uses the first that issues an upload URL. Later calls for that recording go to
+# the same API.
 set -u -o pipefail
+
+callback_urls="${KANVISE_RECORDER_CALLBACK_URLS:-${KANVISE_RECORDER_CALLBACK_URL:-}}"
 
 sign_body() {
   printf '%s' "$1" | openssl dgst -sha256 -hmac "$RECORDER_CALLBACK_SECRET" -hex | sed 's/^.* //'
 }
 
 post_json() {
-  local path="$1" body="$2" signature
+  local base="$1" path="$2" body="$3" signature
   signature="$(sign_body "$body")"
   curl --silent --show-error --fail --request POST \
     --header 'Content-Type: application/json' \
     --header "X-Kanvise-Recorder-Signature: ${signature}" \
     --data "$body" \
-    "${KANVISE_RECORDER_CALLBACK_URL%/}${path}"
+    "${base%/}${path}"
 }
 
 hook_buffer=''
@@ -43,8 +52,16 @@ while IFS= read -r hook_line; do
 
   file_size_bytes="$(stat --format='%s' "$input_path")"
   prepare_body="$(jq -nc --arg room_id "$room_id" --arg recording_id "$recording_id" --arg content_type 'video/mp4' --argjson file_size_bytes "$file_size_bytes" '{room_id:$room_id,recording_id:$recording_id,content_type:$content_type,file_size_bytes:$file_size_bytes}')"
-  if ! prepare_response="$(post_json '/webhooks/plugnmeet-recording-upload/prepare' "$prepare_body")"; then
-    echo 'Kanvise did not issue a recording upload URL; retaining local recording for retry' >&2
+  callback_url=''
+  prepare_response=''
+  for candidate in $callback_urls; do
+    if prepare_response="$(post_json "$candidate" '/webhooks/plugnmeet-recording-upload/prepare' "$prepare_body")"; then
+      callback_url="$candidate"
+      break
+    fi
+  done
+  if [[ -z "$callback_url" ]]; then
+    echo 'No Kanvise API issued a recording upload URL; retaining local recording for retry' >&2
     jq -c '.' <<<"$hook"
     continue
   fi
@@ -57,7 +74,7 @@ while IFS= read -r hook_line; do
   fi
 
   delivered_body="$(jq -nc --arg room_id "$room_id" --arg recording_id "$recording_id" --arg r2_file_key "$r2_file_key" --arg content_type 'video/mp4' --argjson file_size_bytes "$file_size_bytes" '{room_id:$room_id,recording_id:$recording_id,r2_file_key:$r2_file_key,content_type:$content_type,file_size_bytes:$file_size_bytes}')"
-  if ! post_json '/webhooks/plugnmeet-recording-upload' "$delivered_body" >/dev/null; then
+  if ! post_json "$callback_url" '/webhooks/plugnmeet-recording-upload' "$delivered_body" >/dev/null; then
     echo 'R2 upload succeeded but Kanvise confirmation failed; retaining local recording for retry' >&2
     jq -c '.' <<<"$hook"
     continue

@@ -5,7 +5,6 @@ import { runLessonAutoEnd, runRecordingRetention } from './lesson-auto-end'
 import { runLiveClassRecordingJob } from './live-class-recording'
 import { runKaviDailyUsageRollup, runKaviExpiredDraftSweep } from '../kavi/jobs/maintenance'
 import { runKaviRecordingDurableJobs } from '../kavi/jobs/recording-summary'
-import { reconcileRecorderFleet } from '../recording/recorder-fleet'
 import { reconcileInactivePlugNmeetClasses } from '../plugnmeet/room-lifecycle'
 import { runGeneralDurableJobs } from './general-jobs'
 import { runUploadOrphanSweep } from './storage-cleanup'
@@ -42,7 +41,6 @@ export function startScheduledJobs() {
     { expression: '15 * * * *', guarded: createGuardedJob('kavi_usage_rollup', () => runKaviDailyUsageRollup()) },
     { expression: '35 3 * * *', guarded: createGuardedJob('kavi_draft_expiry_sweep', () => runKaviExpiredDraftSweep()) },
     { expression: '* * * * *', guarded: createGuardedJob('presentation_processing', () => runPresentationRecoveryJob()) },
-    { expression: '* * * * *', guarded: createGuardedJob('recorder_fleet', () => reconcileRecorderFleet()) },
   ]
   const tasks: ScheduledTask[] = jobs.map(({ expression, guarded }) => cron.schedule(expression, () => {
     void guarded.run().catch((error) => console.error('job.execution_failed', { expression, error }))
