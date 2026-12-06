@@ -188,7 +188,9 @@ function PlanTab({ lesson, plan, canLink, onLinkTopic }: {
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   const topics = plan?.status === 'active' ? plan.topics : []
-  const courseHref = lesson.course ? `/dashboard/courses/${lesson.course.id}?tab=plan` : null
+  // A one-off lesson has no course page and no plan to link to.
+  const oneOff = lesson.course?.kind === 'lesson_only'
+  const courseHref = lesson.course && !oneOff ? `/dashboard/courses/${lesson.course.id}?tab=plan` : null
 
   async function link(topicId: string | null) {
     setPending(true)
@@ -217,7 +219,7 @@ function PlanTab({ lesson, plan, canLink, onLinkTopic }: {
             </ul>
           ) : <p className="mt-1 text-dashboard-small text-dashboard-muted">This topic has no objectives yet.</p>}
         </section>
-      ) : plan && plan.status === 'active' ? (
+      ) : oneOff ? null : plan && plan.status === 'active' ? (
         <section className="space-y-2">
           <p className="text-dashboard-foreground">This lesson isn&apos;t linked to a topic in the course plan.</p>
           {canLink && topics.length > 0 ? (
@@ -275,7 +277,7 @@ function ActivityCard({ lesson }: { lesson: LessonDetail }) {
 export function lessonActionItems(lesson: LessonDetail, actions: Pick<LessonPageActions, 'onCancel' | 'onDuplicate'>): MenuItem[] {
   const items: MenuItem[] = []
   // Duplicate opens the New lesson wizard prefilled (LP-01). It needs a course to schedule on.
-  if (lesson.course) items.push({ label: 'Duplicate', onSelect: actions.onDuplicate })
+  if (lesson.course && lesson.course.kind !== 'lesson_only') items.push({ label: 'Duplicate', onSelect: actions.onDuplicate })
   if (lesson.permissions.can_cancel) items.push({ label: lesson.status === 'not_held' ? 'Mark as cancelled' : 'Cancel lesson', tone: 'danger', onSelect: actions.onCancel })
   return items
 }
@@ -310,7 +312,7 @@ function BeforeHomeworkCard({ homework, zone }: { homework: LessonDetail['before
  * Lesson page (LP-01, LP-02). Before this lesson and anything Kavi are not
  * here: they are left out until their steps, never disabled.
  */
-export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session, summary, banner, beforeHomework, lessonPlanSlot }: {
+export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session, summary, banner, beforeHomework, lessonPlanSlot, paymentSlot, paidChip }: {
   state: LessonPageState
   actions: LessonPageActions
   /** The tab named in the address, or null: then the page opens on its default tab for the status. */
@@ -319,6 +321,9 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   /** The course's plan topics, for linking a topic. Null until loaded or when there is none. */
   plan: LessonPlanOptions | null
   viewerIsAdmin: boolean
+  /** The Payment link card (admins) and the Paid chip, passed in by the client so this view needs no data layer. */
+  paymentSlot?: ReactNode
+  paidChip?: ReactNode
   /** The viewer's own zone, for the "your time" part of the Time fact. */
   zone?: string
   /** Each student's personal link (05 LP-05). Left out, the Students card shows names only. */
@@ -363,7 +368,8 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   const facts: ReactNode[] = [
     <span key="date">{formatDay(lesson.scheduled_at, own)}</span>,
     <span key="time">{lessonTimeFact(lesson, zone)}</span>,
-    ...(lesson.course ? [(
+    ...(lesson.course?.kind === 'lesson_only' ? [<span key="course" className="inline-flex min-h-11 items-center text-dashboard-foreground">One lesson</span>] : []),
+    ...(lesson.course && lesson.course.kind !== 'lesson_only' ? [(
       <Link key="course" href={`/dashboard/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-foreground hover:underline">
         <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} />
         {lesson.course.name}
@@ -372,7 +378,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
     ...(lesson.series ? [<span key="series">Lesson {lesson.series.position} of {lesson.series.total}</span>] : []),
   ]
   const cancelledOn = lesson.cancelled_at ? formatShortDay(lesson.cancelled_at, own) : null
-  const replacementHref = lesson.course ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
+  const replacementHref = lesson.course && lesson.course.kind !== 'lesson_only' ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
   // Join classroom is the primary action while a lesson is coming or running (05 LP-01). Reschedule then moves beside it.
   const canJoin = lesson.status === 'planned' || lesson.status === 'live'
   const primary = canJoin
@@ -394,7 +400,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
     <div className="space-y-5">
       <PageHeader
         title={lesson.title}
-        status={<StatusChip status={chipStatus(lesson)} />}
+        status={<span className="inline-flex flex-wrap items-center gap-2"><StatusChip status={chipStatus(lesson)} />{paidChip}</span>}
         facts={facts}
         primaryAction={primary}
         secondaryActions={secondaryActions}
@@ -457,6 +463,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
         <div className="min-w-0 space-y-4">
           {beforeHomework ?? <BeforeHomeworkCard homework={lesson.before_homework} zone={zone} />}
           <ActivityCard lesson={lesson} />
+          {paymentSlot}
           <Card aria-labelledby="lesson-tutor">
             <SectionTitle id="lesson-tutor" action={permissions.can_change_tutor && viewerIsAdmin ? (
               <button type="button" onClick={actions.onChangeTutor} className={quietButton}>Change</button>

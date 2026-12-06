@@ -86,9 +86,8 @@ describe('Settings design preview', () => {
     expect(labels('independent')).toContain('Logo')
   })
 
-  it('shows an agency tutor only the PERSONAL group', () => {
+  it('shows an agency tutor no ACCOUNT group', () => {
     render(<SettingsPreview role="tutor" state="cfg-p" />)
-    expect(screen.queryByText('LESSONS')).toBeNull()
     expect(screen.queryByText('ACCOUNT')).toBeNull()
     expect(screen.getAllByText('PERSONAL').length).toBeGreaterThan(0)
   })

@@ -40,7 +40,7 @@ export function CalendarPopover({ lesson, zone, showTutor, canMove, canCancel, o
       onClose={onClose}
       size="sm"
       title={lesson.title}
-      subtitle={lesson.course?.name ?? 'No course'}
+      subtitle={lesson.course?.kind === 'lesson_only' ? 'One lesson' : (lesson.course?.name ?? 'No course')}
       footer={(
         <>
           {canMove ? <Button variant="outline" disabledReason={online ? undefined : offline} onClick={() => onReschedule(lesson)}>Reschedule</Button> : null}

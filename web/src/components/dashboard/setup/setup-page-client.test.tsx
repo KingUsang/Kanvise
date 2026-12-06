@@ -6,6 +6,7 @@ const replace = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: vi.fn() }), usePathname: () => '/dashboard/setup' }))
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }))
 vi.mock('@/lib/account-preference', () => ({ useActiveAccountId: () => 'account-1' }))
+vi.mock('@/components/dashboard/payments/payout-account-dialog', () => ({ PayoutAccountDialog: () => null }))
 vi.mock('@/lib/dashboard-session', () => ({ useDashboardSession: () => ({ data: { user: { first_name: 'Michael' } } }) }))
 
 const mocks = vi.hoisted(() => ({

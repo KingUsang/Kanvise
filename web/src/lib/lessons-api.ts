@@ -23,7 +23,8 @@ export type LessonRow = {
   status: LessonStatus
   starting_soon: boolean
   cancelled_at: string | null
-  course: { id: string; name: string; subject: string | null; colour: string | null } | null
+  /** kind is 'lesson_only' for a one-off lesson: show "One lesson" and no course link. */
+  course: { id: string; name: string; subject: string | null; colour: string | null; kind?: string } | null
   tutor: LessonPerson | null
   students: { count: number; items: LessonPerson[] }
   topic: { id: string; title: string } | null
@@ -96,6 +97,17 @@ export type NewLessonInput = {
   starts_at_local: string
   duration_minutes: number
   repeat?: RepeatInput | null
+}
+
+export type OneOffLessonInput = {
+  tutor_id?: string
+  title: string
+  student_ids: string[]
+  /** A paid lesson can be made before anyone has paid; the payer becomes the student. */
+  allow_empty?: boolean
+  timezone: string
+  starts_at_local: string
+  duration_minutes: number
 }
 
 export type LessonOptionStudent = LessonPerson & { state: 'enrolled' | 'invite_not_accepted'; timezone?: string | null }
@@ -231,6 +243,11 @@ export const SCHEDULE_FAILED = "We couldn't schedule the lesson. Nothing was sav
 
 export async function scheduleLessons(input: NewLessonInput) {
   return (await send<{ data: { lesson_ids: string[]; first_lesson_id: string | null; count: number; series_id: string | null } }>('', SCHEDULE_FAILED, json('POST', input))).data
+}
+
+/** One lesson with no visible course (22 payments and booking). */
+export async function scheduleOneOffLesson(input: OneOffLessonInput) {
+  return (await send<{ data: { lesson_ids: string[]; first_lesson_id: string | null; course_id: string | null; count: number } }>('/one-off', SCHEDULE_FAILED, json('POST', input))).data
 }
 
 export async function rescheduleLesson(id: string, input: { starts_at_local: string; duration_minutes?: number; scope: 'this' | 'following' }) {

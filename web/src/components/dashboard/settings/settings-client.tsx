@@ -29,6 +29,7 @@ import { useKaviAvailability, useSaveKaviSettings } from '@/lib/kavi/hooks'
 import { uploadPublicImage } from '@/lib/settings-upload'
 import { toast } from '@/lib/toast'
 import { DataSection, type DataApi } from './data-section'
+import { AvailabilitySection } from './availability-section'
 import { GeneralSection } from './general-section'
 import { KaviSection } from './kavi-section'
 import { ProfileSection } from './profile-section'
@@ -207,6 +208,8 @@ export function SettingsClient({ initialSection }: { initialSection?: SettingsSe
     if (notifications.isPending && !notifications.data) content = <SettingsSkeleton />
     else if (notifications.isError || !notifications.data) content = <ErrorState size="card" message="We couldn't load your notification settings." onRetry={() => void notifications.refetch()} />
     else content = <NotificationsSection rows={notifications.data.rows} save={saveNotification} />
+  } else if (active === 'availability') {
+    content = <AvailabilitySection />
   } else if (accountLoading || account.isPending) {
     content = <SettingsSkeleton />
   } else if (account.isError || !account.data) {

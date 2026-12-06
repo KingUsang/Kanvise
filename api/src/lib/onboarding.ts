@@ -4,7 +4,7 @@ import { z } from 'zod'
 export const TEACHING_MODES = ['solo', 'team'] as const
 export const AUDIENCES = ['children_teens', 'adults', 'both'] as const
 export const CLASS_FORMATS = ['one_to_one', 'small_groups', 'both'] as const
-export const SKIPPABLE_STEPS = ['course_plan'] as const
+export const SKIPPABLE_STEPS = ['course_plan', 'get_paid'] as const
 export const MAX_SUBJECTS = 10
 
 export type TeachingMode = (typeof TEACHING_MODES)[number]

@@ -7,7 +7,7 @@ import {
   profileResolutionMiddleware,
   requireMembershipRole,
 } from '../middleware/auth'
-import { reachProductCourse } from '../lib/course-reach'
+import { reachLessonCourse } from '../lib/course-reach'
 import {
   chunks,
   COURSE_COLUMNS,
@@ -431,7 +431,7 @@ lessonHubRouter.post('/clashes', staff, async (c) => {
   try {
     const account = accountOf(c)
     const user = userOf(c)
-    const course = await reachProductCourse(c, input.course_id)
+    const course = await reachLessonCourse(c, input.course_id)
     if (!course) return c.json({ error: 'Course not found', code: 'NOT_FOUND' }, 404)
     // An agency tutor schedules for themselves, so only their own lessons can clash with theirs.
     const tutorId = isAdminOf(c) ? (input.tutor_id ?? user.id) : user.id
@@ -565,7 +565,7 @@ lessonHubRouter.post('/', staff, async (c) => {
   try {
     const account = accountOf(c)
     const user = userOf(c)
-    const course = await reachProductCourse(c, input.course_id)
+    const course = await reachLessonCourse(c, input.course_id)
     if (!course) return c.json({ error: 'Course not found', code: 'NOT_FOUND' }, 404)
     if (course.is_sample) return sampleBlocked(c)
     if (course.status === 'archived') return c.json({ error: 'Restore this course before you schedule lessons.', code: 'COURSE_ARCHIVED' }, 409)
@@ -593,6 +593,53 @@ lessonHubRouter.post('/', staff, async (c) => {
     return c.json({
       data: { lesson_ids: ids, first_lesson_id: ids[0] ?? null, count: ids.length, series_id: (data as any)?.series_id ?? null },
       message: ids.length === 1 ? 'Lesson scheduled' : `${ids.length} lessons scheduled`,
+    }, 201)
+  } catch (error) {
+    return failed(c, error, 'schedule the lesson')
+  }
+})
+
+// ---------------------------------------------------------------------------
+// POST /lesson-hub/one-off: one lesson with no visible course (22 payments and booking)
+// ---------------------------------------------------------------------------
+
+const oneOffBodySchema = z.object({
+  tutor_id: uuid.optional(),
+  title: z.string().trim().min(1).max(160),
+  // A paid lesson may be made before anyone has paid; the payer becomes the student.
+  student_ids: z.array(uuid).max(50).default([]),
+  allow_empty: z.boolean().optional(),
+  timezone: timeFields.timezone,
+  starts_at_local: timeFields.starts_at_local,
+  duration_minutes: timeFields.duration_minutes,
+}).strict()
+
+// Admin only: it can add students to the account's roster, which agency tutors may not do (00 section 14c).
+lessonHubRouter.post('/one-off', adminOnly, async (c) => {
+  const parsed = oneOffBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return createProblem(c, parsed.error.issues[0])
+  const input = parsed.data
+  const studentIds = [...new Set(input.student_ids)]
+  if (studentIds.length === 0 && !input.allow_empty) return invalid(c, 'student_ids', 'Choose at least one student.')
+  try {
+    const account = accountOf(c)
+    const user = userOf(c)
+    const { data, error } = await db.rpc('schedule_one_off_lesson', {
+      p_school_id: account.id,
+      p_actor_id: user.id,
+      p_tutor_id: input.tutor_id ?? user.id,
+      p_title: input.title,
+      p_timezone: input.timezone,
+      p_local_start: input.starts_at_local,
+      p_duration_minutes: input.duration_minutes,
+      p_student_ids: studentIds,
+      p_allow_empty: Boolean(input.allow_empty),
+    })
+    if (error) return answer(c, error, 'schedule the lesson')
+    const ids = ((data as any)?.lesson_ids || []) as string[]
+    return c.json({
+      data: { lesson_ids: ids, first_lesson_id: ids[0] ?? null, course_id: (data as any)?.course_id ?? null, count: ids.length },
+      message: 'Lesson scheduled',
     }, 201)
   } catch (error) {
     return failed(c, error, 'schedule the lesson')

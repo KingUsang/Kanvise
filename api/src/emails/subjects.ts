@@ -17,6 +17,16 @@ export const emailSubjects = {
       : `Welcome to Kanvise, ${subjectValue(input.firstName)}`,
   payment_confirmed: (input: EmailTemplateInputs['payment_confirmed']) =>
     `Payment confirmed — ${subjectValue(input.programmeName)}`,
+  payment_link: (input: EmailTemplateInputs['payment_link']) =>
+    `${subjectValue(input.tutorName)} sent you a payment link: ${subjectValue(input.title)}`,
+  payment_receipt: (input: EmailTemplateInputs['payment_receipt']) =>
+    `Payment received: ${subjectValue(input.title)}`,
+  payment_booking: (input: EmailTemplateInputs['payment_booking']) => {
+    const title = subjectValue(input.title)
+    if (input.kind === 'cancelled') return `Lesson cancelled: ${title}`
+    if (input.kind === 'pick_reminder') return `Pick a time for ${title}`
+    return `Lesson booked: ${title}`
+  },
   live_class_reminder: (input: EmailTemplateInputs['live_class_reminder']) =>
     `Class reminder: ${subjectValue(input.classTitle)}`,
   lesson_not_started: (input: EmailTemplateInputs['lesson_not_started']) =>
