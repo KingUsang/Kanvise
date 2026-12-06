@@ -4,6 +4,7 @@ import { useEffect, useReducer, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
+import { track } from '@/lib/analytics/posthog-client'
 import {
   ACCOUNT_TYPE_LINE,
   AGENCY_ASK,
@@ -79,6 +80,12 @@ export function OnboardingChat({ firstName, skipHello = false, saving, saveError
   const [lineShown, setLineShown] = useState(false)
   const { step, answers } = state
   const index = questionNumber(step)
+
+  // Each setup step shown, so the drop-off between steps can be charted. The
+  // account is saved once at the end, so the server cannot see where people stop.
+  useEffect(() => {
+    track('setup_step_viewed', { step })
+  }, [step])
 
   useEffect(() => {
     if (step === 'saving') onSubmit(answers)

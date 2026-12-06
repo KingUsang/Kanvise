@@ -20,6 +20,7 @@ import PlugNmeetClassroom from "./PlugNmeetClassroom";
 import PreEntry, { type PreEntryLesson, type PreEntryView } from "./PreEntry";
 import StudentWaiting, { type StudentWaitingView } from "./StudentWaiting";
 import { useLessonTools, type ToolsRole } from "./useLessonTools";
+import { track } from "@/lib/analytics/posthog-client";
 
 const RETRY_MS = 4_000;
 const STUDENT_POLL_MS = 5_000;
@@ -126,7 +127,7 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
   // ── Staff: a lesson already running goes straight in. An admin chooses first. ─
   const goIn = useCallback(async (takeover: boolean) => {
     setError(null);
-    try { setReady(await openRoom(takeover)); } catch (cause) { setBusy(null); setError(cause instanceof Error ? cause.message : "We could not open the classroom."); }
+    try { setReady(await openRoom(takeover)); } catch (cause) { track("classroom_join_error_shown", {}); setBusy(null); setError(cause instanceof Error ? cause.message : "We could not open the classroom."); }
   }, [openRoom]);
 
   const isAdminViewer = staff?.viewer === "admin";

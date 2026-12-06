@@ -12,6 +12,7 @@
     "start": "node --import ./dist/instrument.js dist/index.js",
     "test": "vitest run src",
     "email:smoke": "npm run build && node dist/scripts/email-smoke.js",
+    "posthog:backfill": "npm run build && node dist/scripts/posthog-backfill.js",
     "push:vapid": "web-push generate-vapid-keys --json"
   },
   "dependencies": {

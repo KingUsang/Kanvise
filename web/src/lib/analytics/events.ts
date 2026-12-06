@@ -12,6 +12,10 @@
  */
 export type AnalyticsEvents = {
   signed_up: { flow: 'independent' | 'student' | 'invited' }
+  setup_step_viewed: { step: string }
+  setup_finished: Record<string, never>
+  classroom_left: Record<string, never>
+  classroom_join_error_shown: Record<string, never>
   role_switched: { account_id: string; view: 'admin' | 'tutor' }
 }
 
