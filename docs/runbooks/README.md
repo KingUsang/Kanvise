@@ -20,3 +20,9 @@ To turn real-device testing on once an account exists:
 
 The rules live in `scripts/staging-certification-lib.mjs` (`realDeviceMode`)
 and are covered by `scripts/staging-certification-lib.test.mjs`.
+
+## Live classes
+
+- [A live class closes when the tutor reloads](plugnmeet-room-closes-after-reload.md):
+  LiveKit's 20-second departure timeout, the server setting that fixes it, and
+  how to check it.
