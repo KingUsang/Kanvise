@@ -696,6 +696,7 @@ publicLessonLinksRouter.post('/:token/connect', async (c) => {
       roomId: room?.provider_room_id || lesson.id, userId: state.person_id as string, name: names.get(state.person_id as string) || 'Student',
       isHost: false, isModerator: false, schoolId: lesson.school_id, accessMode: room?.access_mode,
     })
+    trackForProfile('lesson_joined', state.person_id as string, { account_id: lesson.school_id ?? null, course_id: lesson.course_id ?? null, lesson_id: lesson.id, role: 'student' })
     return c.json({ data: { ...config, class_title: lesson.title, recording: lesson.recording_decision === 'recorded', took_over: claim.held } })
   } catch (error) {
     return failed(c, error, 'join the lesson')

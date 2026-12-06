@@ -28,6 +28,7 @@ export type ServerEvents = {
   lesson_cancelled: { account_id: string; course_id: string | null; lesson_id: string }
   homework_submitted: { account_id: string; course_id: string | null; homework_id: string }
   classroom_join_failed: { account_id: string | null; lesson_id: string; reason: 'worker_not_ready' | 'provider_error'; role: string }
+  lesson_joined: { account_id: string | null; course_id: string | null; lesson_id: string; role: string }
   recording_started: { account_id: string; course_id: string | null; lesson_id: string }
   recording_saved: { account_id: string; course_id: string | null; lesson_id: string; size_bytes: number | null }
   recording_failed: { account_id: string; course_id: string | null; lesson_id: string; attempts: number }
@@ -139,7 +140,7 @@ export function resetAnalyticsForTests() {
  * A stable UUID for "this event about this record", so a webhook or job retry
  * is stored once by PostHog instead of being counted again.
  */
-export function eventUuid(event: ServerEventName, recordId: string) {
+export function eventUuid(event: ServerEventName | 'signed_up', recordId: string) {
   const bytes = createHash('sha1').update(`kanvise:${event}:${recordId}`).digest().subarray(0, 16)
   bytes[6] = (bytes[6] & 0x0f) | 0x50
   bytes[8] = (bytes[8] & 0x3f) | 0x80

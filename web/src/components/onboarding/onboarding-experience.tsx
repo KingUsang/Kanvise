@@ -10,6 +10,7 @@ import { createAnotherAccount, onboardingQueryKeys, saveOnboarding } from '@/lib
 import { rememberAccountSwitch } from '@/lib/shell-preferences'
 import { OnboardingChat } from './onboarding-chat'
 import { OnboardingForm } from './onboarding-form'
+import { track } from '@/lib/analytics/posthog-client'
 
 export const SETUP_PATH = '/dashboard/setup'
 
@@ -42,6 +43,7 @@ export function OnboardingExperience({ firstName, another = false }: { firstName
         return
       }
       await saveOnboarding(payload)
+      track('setup_finished', {})
       await queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.state })
       await queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup })
       router.replace(SETUP_PATH)

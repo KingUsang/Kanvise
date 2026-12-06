@@ -35,9 +35,36 @@ On branch `claude/posthog-setup-enhance-95dzoa`, not yet merged to `staging`:
   Agencies. They filter on `environment = production` and stay empty until
   production sends events.
 
-Not built yet: alerts (declined for now), `setup_step_completed`, `recording_started`, the payment events (the payment code
-is the retired programme checkout), the privacy policy wording, and the
+Added on branch `feat/posthog-gaps` (6 December 2026):
+
+- `lesson_joined` (API, on a successful classroom entry by a tutor, admin or
+  student; needed for attendance).
+- `setup_step_viewed` (web, each setup step shown; the account is saved once at
+  the end, so the server cannot see where people stop). This replaces
+  `setup_step_completed` for drop-off by step.
+- Web events that trigger surveys: `setup_finished`, `classroom_left`,
+  `classroom_join_error_shown`.
+- Five survey drafts in PostHog, not launched: Setup experience (after
+  `setup_finished`, tutors and admins), After a lesson (after `classroom_left`,
+  tutors and admins), Classroom would not open (after
+  `classroom_join_error_shown`), Would you recommend Kanvise (NPS every 90 days
+  on the dashboard, tutors and admins) and a hosted form, Why have you not
+  taught yet, to link from an email. Launch only after the consent banner
+  exists.
+- `npm run posthog:backfill` in `api/`: sends past `signed_up` and `lesson_ended`
+  with their original dates. Dry run unless `--apply`; needs `POSTHOG_KEY` and
+  `POSTHOG_ENVIRONMENT`. Re-runnable (stable event ids).
+- Privacy policy: PostHog named as a processor, recordings kept 30 days, and an
+  analytics line in the cookies section. Pending legal review.
+
+Not built yet: alerts (declined for now), `recording_started`, the payment
+events (the payment code is the retired programme checkout), the consent
+banner, error-triggered replay (replay is still on for every session), and the
 landing-page tracker (left alone on purpose).
+
+Known differences from the agreed plan, left as they are for now: email is sent
+as a person property, replay is not consent-gated, and PostHog cookies are not
+switched to memory-only before consent.
 
 ## What exists today
 
