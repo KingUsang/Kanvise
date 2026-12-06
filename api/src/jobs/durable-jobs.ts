@@ -24,6 +24,31 @@ export type DurableJobStore = {
 
 const db = supabase as any
 
+/**
+ * Describe a thrown value. Supabase/PostgREST errors are plain objects (not Error
+ * instances) with message, code, details and hint, so String(error) would give
+ * '[object Object]'. The stack is only present for real Error instances.
+ */
+export function describeError(error: unknown): { message: string; stack?: string; code?: string; details?: string; hint?: string } {
+  if (error instanceof Error) {
+    const extra = error as Error & { code?: unknown; details?: unknown; hint?: unknown }
+    return {
+      message: error.message || error.name, stack: error.stack,
+      ...(typeof extra.code === 'string' ? { code: extra.code } : {}),
+      ...(typeof extra.details === 'string' ? { details: extra.details } : {}),
+      ...(typeof extra.hint === 'string' ? { hint: extra.hint } : {}),
+    }
+  }
+  if (error && typeof error === 'object') {
+    const e = error as Record<string, unknown>
+    const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
+    let message = text(e.message)
+    if (!message) { try { message = JSON.stringify(error) } catch { message = Object.prototype.toString.call(error) } }
+    return { message: message ?? 'Unknown error', code: text(e.code), details: text(e.details), hint: text(e.hint) }
+  }
+  return { message: String(error) }
+}
+
 export const durableJobStore: DurableJobStore = {
   async enqueue({ jobType, dedupeKey, payload = {}, runAt = new Date(), maxAttempts = 5 }) {
     const { data, error } = await db.rpc('enqueue_durable_job', {
@@ -135,7 +160,7 @@ export async function runDurableJobs(options: {
     const heartbeat = store.extend ? setInterval(() => {
       store.extend!(job.id, worker, leaseSeconds).then((held) => {
         if (!held) logger.warn('durable_job.lease_lost', { jobId: job.id, jobType: job.job_type })
-      }).catch((error) => logger.error('durable_job.lease_extend_failed', { jobId: job.id, error }))
+      }).catch((error) => logger.error('durable_job.lease_extend_failed', { jobId: job.id, ...describeError(error) }))
     }, Math.max(1, Math.floor(leaseSeconds / 3)) * 1000) : null
     try {
       if (!handler) throw new Error(`No handler for job type ${job.job_type}`)
@@ -145,12 +170,13 @@ export async function runDurableJobs(options: {
       else logger.warn('durable_job.complete_lease_lost', { jobId: job.id, jobType: job.job_type })
     } catch (error) {
       failures += 1
-      const message = error instanceof Error ? error.message : String(error)
-      logger.error('durable_job.failed', { jobId: job.id, jobType: job.job_type, attempts: job.attempts, error: message })
+      const described = describeError(error)
+      const message = described.code ? `${described.message} (${described.code})` : described.message
+      logger.error('durable_job.failed', { jobId: job.id, jobType: job.job_type, attempts: job.attempts, error: message, ...described })
       if (heartbeat) clearInterval(heartbeat)
       const recorded = await store.fail(job.id, worker, message, retryDelayForJob(job)).catch((failError) => {
         // The lease expiry will return the job to the queue.
-        logger.error('durable_job.fail_record_failed', { jobId: job.id, error: failError })
+        logger.error('durable_job.fail_record_failed', { jobId: job.id, ...describeError(failError) })
         return true
       })
       if (!recorded) logger.warn('durable_job.fail_lease_lost', { jobId: job.id, jobType: job.job_type })
