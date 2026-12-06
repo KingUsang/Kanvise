@@ -12,6 +12,7 @@ import NavigationProgress from "@/components/navigation/NavigationProgress";
 import { AppToaster } from "@/components/ui/toaster";
 import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { AnalyticsConsentBanner } from "@/components/privacy/analytics-consent-banner";
 import { BrowserPushEngagementTracker } from "@/components/pwa/browser-push-engagement-tracker";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { UnsavedChangesProvider } from "@/components/navigation/UnsavedChangesContext";
@@ -58,6 +59,7 @@ export default function RootLayout({
         </UnsavedChangesProvider>
         <ServiceWorkerRegistration />
         <InstallPrompt />
+        <AnalyticsConsentBanner />
         <BrowserPushEngagementTracker />
         <Analytics />
         <AnalyticsIdentity />
