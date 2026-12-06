@@ -121,7 +121,7 @@ Where we rely on **consent**, you may withdraw it at any time (see Section 9). W
 | Scaleway | Backend API and live-class (LiveKit) servers |
 | Cloudflare (R2 and CDN) | File and recording storage and delivery |
 | Resend | Transactional email |
-| PostHog (EU data region) | Product analytics: how Kanvise is used, linked to your account ID and role and not to your name, notes or messages; and, where you agree, session recordings and in-product surveys |
+| PostHog (EU data region) | Product analytics: how Kanvise is used, linked to your account ID and role and not to your name, notes or messages; and, once you are signed in, session recordings and in-product surveys |
 | Paystack | Payment processing |
 | Push and messaging providers [if enabled] | Notifications |
 
@@ -142,7 +142,7 @@ Kanvise serves users in more than one country, and our providers store or proces
 | Class recordings | Until the Centre deletes them, or 12 months after the Centre's subscription ends |
 | Payment records | As long as required for tax and accounting law (typically several years) |
 | Technical and security logs | Up to 12 months |
-| Session recordings (where you agree) | 30 days |
+| Session recordings (signed-in use) | 30 days |
 | Marketing contacts | Until you opt out, or 24 months of inactivity |
 
 When data is no longer needed, we delete it or anonymise it so it can no longer identify you.
@@ -192,7 +192,7 @@ We use:
 
 - **Essential cookies** to keep you signed in (secure, HttpOnly session cookies) and to protect the platform. These are required for Kanvise to work.
 - **Preference storage** to remember simple settings.
-- **Analytics.** We measure how Kanvise is used with PostHog, hosted in the EU. Until you agree, this runs without storing anything on your device. If you agree, we also store an identifier on your device to recognise you between visits, and we may record how you use the pages you visit (session recording). We mask what you type and never record the audio or video of a live class. You can change your choice at any time.
+- **Analytics.** We measure how Kanvise is used with PostHog, hosted in the EU. On pages you visit before signing in, we only count visits and store nothing on your device. When you are signed in, we store an identifier on your device to recognise you between visits, we link usage to your account ID and role, and we may record how you use pages after an error or in key flows such as setup and joining a class (session recording), and show short in-product surveys. We mask what you type and never record the audio or video of a live class. Recordings are kept for 30 days.
 
 We do not currently use advertising cookies. You can control cookies in your browser settings. Blocking essential cookies will stop you from signing in.
 

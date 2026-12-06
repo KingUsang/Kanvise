@@ -50,7 +50,7 @@ Added on branch `feat/posthog-gaps` (6 December 2026):
   `classroom_join_error_shown`), Would you recommend Kanvise (NPS every 90 days
   on the dashboard, tutors and admins) and a hosted form, Why have you not
   taught yet, to link from an email. Launch only after the consent banner
-  exists (it now does).
+  exists (superseded: there is no banner; signed-in people are covered by the policy).
 - `npm run posthog:backfill` in `api/`: sends past `signed_up` and `lesson_ended`
   with their original dates. Dry run unless `--apply`; needs `POSTHOG_KEY` and
   `POSTHOG_ENVIRONMENT`. Re-runnable (stable event ids).
@@ -59,13 +59,13 @@ Added on branch `feat/posthog-gaps` (6 December 2026):
 
 Added on branch `feat/posthog-consent` (6 December 2026):
 
-- **Consent banner** (`web/src/lib/analytics/consent.ts`,
-  `web/src/components/privacy/analytics-consent-banner.tsx`). Until a visitor
-  chooses Allow, PostHog uses memory-only storage (no cookie or localStorage),
-  session replay is off and surveys are off. Allow turns them on; Decline keeps
-  them off. The choice is stored in the browser and can be reopened from
-  Help, "Analytics choices". Events still count anonymously for a declined
-  visitor, only for the page they are on.
+- **No consent banner (removed 6 December 2026).** Two modes instead, set in
+  `web/src/lib/analytics/posthog-client.ts`. Visitors who are not signed in
+  (landing page, sign-in pages) are only counted: identity in memory, nothing
+  stored on the device, no replay, no surveys. Signed-in people get a stored
+  identifier, trigger-based replay and surveys, covered by the privacy policy
+  (analytics row, cookies section and 30-day recording retention), which must
+  be live before this goes to production. Pending legal review.
 - **Error-triggered replay:** replay no longer records every session. It starts
   on an error event or on setup and classroom URLs, keeping about one minute of
   recording from before the trigger. Console-log capture is off. These are
@@ -85,7 +85,7 @@ with a real account), a Kavi survey, product tours (UI-only in PostHog, no code
 here), and the landing-page tracker (left alone on purpose).
 
 Not verified: that switching storage from memory to cookies mid-session takes
-effect after Allow. Check on staging: click Allow and look for a PostHog cookie.
+effect on sign-in. Check on staging: sign in and look for a PostHog cookie.
 
 Known difference from the agreed plan, left as it is for now: email is sent as a
 person property.
