@@ -30,7 +30,7 @@ test('[UX01] registration keeps its primary action visible, focusable, and insid
 test('[UX01] public landing page has no horizontal overflow or hidden main call to action', async ({ page }) => {
   await page.goto('/')
   await expectNoHorizontalOverflow(page)
-  const primaryAction = page.getByRole('button', { name: /join waitlist/i }).first()
+  const primaryAction = page.locator('#top').getByRole('link', { name: /get early access/i })
   await expect(primaryAction).toBeVisible()
   await primaryAction.scrollIntoViewIfNeeded()
   await expect(primaryAction).toBeInViewport()
