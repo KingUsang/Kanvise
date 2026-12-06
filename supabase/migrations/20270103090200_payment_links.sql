@@ -60,7 +60,7 @@ CREATE TABLE public.payment_offers (
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'closed', 'revoked')),
   closed_at timestamptz,
   email_sent_at timestamptz,
-  CONSTRAINT payment_offers_target_check CHECK (
+  CONSTRAINT payment_offers_target_shape_check CHECK (
     (target = 'course' AND course_id IS NOT NULL AND booking = 'fixed')
     OR (target = 'lesson' AND (lesson_id IS NOT NULL OR booking = 'payer_picks'))
   ),
