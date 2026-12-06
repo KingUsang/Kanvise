@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import Image from "next/image";
 
-/** Our story, with the team photo. */
+/** Our story, with a photo of the two Kanvise leads. */
 export default function HomeStory() {
   return (
     <section className="sec" id="story" aria-labelledby="h-story" style={{ paddingTop: "0" }} data-analytics-section="story">
@@ -17,7 +17,7 @@ export default function HomeStory() {
           </p>
         </div>
         <figure className="story__photo" data-reveal="">
-          <Image src="/home/team.jpg" alt="The four Kanvise founders in Kanvise T-shirts" width={1800} height={1203} sizes="(min-width: 1200px) 1120px, 100vw" />
+          <Image src="/home/kanvise-leads.jpg" alt="The two Kanvise leads in Kanvise T-shirts, side by side" width={1600} height={1200} sizes="(min-width: 1200px) 1120px, 100vw" />
         </figure>
       </div>
     </section>
