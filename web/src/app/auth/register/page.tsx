@@ -260,7 +260,7 @@ function RegisterContent() {
         ) : (
           <>
             <header className="mb-7">
-              <h1 className="text-[1.75rem] font-medium tracking-[-.02em] text-[#1b1c1c]">Verify your email</h1>
+              <h1 className="text-center text-[1.75rem] font-medium tracking-[-.02em] text-[#1b1c1c]">Verify your email</h1>
               <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">Enter the six-digit code sent to <span className="font-medium text-[#302c39]">{maskEmail(email)}</span>.</p>
             </header>
 
