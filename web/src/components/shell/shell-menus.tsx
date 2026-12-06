@@ -1,6 +1,7 @@
-import { BookOpen, Check, LogOut, Megaphone, MessageSquare, User } from 'lucide-react'
+import { BookOpen, Check, LogOut, Megaphone, MessageCircle, MessageSquare, User } from 'lucide-react'
 import type { MenuItem } from '@/components/ui/menu'
-import { reopenConsent } from '@/lib/analytics/consent'
+import { readConsent, reopenConsent } from '@/lib/analytics/consent'
+import { openSupportChat } from '@/lib/analytics/posthog-client'
 
 /** Name and email at the top of the account menu (SH-06). Not clickable. */
 export function PersonHeader({ name, email }: { name: string; email: string }) {
@@ -52,6 +53,8 @@ export function helpMenuItems({ unread, helpUrl, onWhatsNew, onFeedback }: {
   ]
   if (helpUrl) items.push({ label: 'Help guide', href: helpUrl, external: true, icon: <BookOpen className="size-4" /> })
   if (onFeedback) items.push({ label: 'Share feedback', onSelect: onFeedback, icon: <MessageSquare className="size-4" /> })
+  // The chat widget loads only after the visitor allows analytics (it attaches replay).
+  if (process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim() && readConsent() === 'granted') items.push({ label: 'Chat with support', onSelect: () => { openSupportChat() }, icon: <MessageCircle className="size-4" /> })
   items.push({ type: 'separator' })
   if (process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()) items.push({ label: 'Analytics choices', onSelect: reopenConsent, tone: 'subtle' })
   items.push({ label: 'Privacy policy', href: '/privacy', external: true, tone: 'subtle' })
