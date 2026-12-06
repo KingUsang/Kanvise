@@ -7,6 +7,9 @@ import type { DurableJobHandlers } from '../jobs/durable-jobs'
 import { formatMinor, type PriceCurrency } from './money'
 import { bookUrl, bookingToken } from './tokens'
 import { deliverNotification } from '../notifications/service'
+import { durableJobStore } from '../jobs/durable-jobs'
+import { createAccountInvitation } from '../lib/account-invitations'
+import { sendStudentInvitation } from '../emails/send-student-invitation'
 
 /**
  * Runs after a payment link order is confirmed (queued by confirm_payment_order).
@@ -34,6 +37,19 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
   ])
   const tutorName = [tutor?.first_name, tutor?.last_name].filter(Boolean).join(' ') || 'Your tutor'
   const frontend = (process.env.FRONTEND_URL || '').replace(/\/$/, '')
+
+  // The account invitation is its own job, so it can fail and retry alone. If
+  // queueing it fails, the receipt still goes out and the error is raised after,
+  // so this job retries (the dedupe key makes the queueing safe to repeat).
+  let queueError: unknown = null
+  try {
+    await durableJobStore.enqueue({
+      jobType: PAYMENT_STUDENT_INVITATION_JOB, dedupeKey: `${PAYMENT_STUDENT_INVITATION_JOB}:${order.id}`,
+      payload: { orderId: order.id, schoolId: order.school_id },
+    })
+  } catch (error) {
+    queueError = error
+  }
 
   let actionUrl = `${frontend}/dashboard`
   let actionLabel = 'Open Kanvise'
@@ -83,6 +99,86 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
     })
   } catch (error) {
     console.error('[payments] Could not notify the tutor of a payment', { orderId: order.id, message: error instanceof Error ? error.message : 'unknown' })
+  }
+  if (queueError) throw queueError
+}
+
+export const PAYMENT_STUDENT_INVITATION_JOB = 'payment_student_invitation'
+
+/**
+ * Invites the student of a paid order to create their Kanvise account. It is
+ * skipped when the student already has an account or a membership here. The
+ * link is a normal single-use account invitation; only its hash is stored, so
+ * a record whose email is marked sent is never issued again (that would revoke
+ * the link already in the inbox).
+ */
+export async function handlePaymentStudentInvitation(orderId: string) {
+  const { data: order, error } = await db.from('payment_orders')
+    .select('id, school_id, offer_id, status, student_id').eq('id', orderId).maybeSingle()
+  if (error) throw error
+  if (!order || order.status !== 'successful' || !order.student_id) return
+
+  const { data: student, error: studentError } = await db.from('user_profiles')
+    .select('id, first_name, last_name, email, supabase_auth_id, onboarding_status').eq('id', order.student_id).maybeSingle()
+  if (studentError) throw studentError
+  const email = typeof student?.email === 'string' ? student.email.trim().toLowerCase() : ''
+  if (!student || !email) return
+  if (student.supabase_auth_id || student.onboarding_status === 'active') return
+
+  const { data: memberships, error: membershipError } = await db.from('account_memberships')
+    .select('id').eq('school_id', order.school_id).eq('person_id', student.id).eq('status', 'active').limit(1)
+  if (membershipError) throw membershipError
+  if ((memberships || []).length > 0) return
+
+  const { data: earlier, error: earlierError } = await db.from('account_invitations')
+    .select('id, metadata').eq('school_id', order.school_id).eq('student_profile_id', student.id).eq('role', 'student')
+  if (earlierError) throw earlierError
+  const alreadySent = ((earlier || []) as Array<{ metadata: Record<string, unknown> | null }>)
+    .some((row) => row.metadata?.payment_order_id === order.id && Boolean(row.metadata?.email_sent_at))
+  if (alreadySent) return
+
+  const { data: offer, error: offerError } = await db.from('payment_offers')
+    .select('title, tutor_id, created_by').eq('id', order.offer_id).maybeSingle()
+  if (offerError) throw offerError
+  if (!offer) return
+  const frontend = (process.env.FRONTEND_URL || '').replace(/\/$/, '')
+  if (!frontend) throw new Error('FRONTEND_URL is not configured')
+  const [{ data: school }, { data: tutor }] = await Promise.all([
+    db.from('schools').select('name').eq('id', order.school_id).maybeSingle(),
+    db.from('user_profiles').select('first_name, last_name').eq('id', offer.tutor_id).maybeSingle(),
+  ])
+  const invitedByName = [tutor?.first_name, tutor?.last_name].filter(Boolean).join(' ') || 'Your tutor'
+  const schoolName = school?.name || 'Kanvise'
+
+  const durable = await createAccountInvitation({
+    schoolId: order.school_id,
+    invitedBy: offer.created_by,
+    role: 'student',
+    email,
+    studentProfileId: student.id,
+    metadata: {
+      first_name: student.first_name || '', last_name: student.last_name || '', school_name: schoolName,
+      programme_name: offer.title, invited_by_name: invitedByName, app_url: frontend, payment_order_id: order.id,
+    },
+  })
+  await sendStudentInvitation({
+    to: email,
+    inviteUrl: `${frontend}/invite?token=${encodeURIComponent(durable.token)}`,
+    invitedByName, schoolName, programmeName: offer.title, expiresAt: durable.expiresAt,
+    idempotencyKey: `payment-student-invitation:${order.id}`,
+  })
+  // Only marks the record. If this write fails the invitation was still sent, so it is logged, not retried.
+  try {
+    const { error: markError } = await db.from('account_invitations').update({
+      metadata: {
+        first_name: student.first_name || '', last_name: student.last_name || '', school_name: schoolName,
+        programme_name: offer.title, invited_by_name: invitedByName, app_url: frontend, payment_order_id: order.id,
+        email_sent_at: new Date().toISOString(),
+      },
+    }).eq('id', durable.invitation.id)
+    if (markError) throw markError
+  } catch (markError) {
+    console.error('[payments] Could not mark the student invitation as sent', { orderId: order.id, message: markError instanceof Error ? markError.message : 'unknown' })
   }
 }
 
@@ -182,5 +278,6 @@ export async function runBookingReminders(now = new Date()) {
 export const paymentJobHandlers: DurableJobHandlers = {
   [PAYMENT_BOOKING_CONFIRMED_JOB]: async (job) => handlePaymentBookingConfirmed(String(job.payload.orderId), String(job.payload.lessonId)),
   [PAYMENT_BOOKING_CANCELLED_JOB]: async (job) => handlePaymentBookingCancelled(String(job.payload.orderId), String(job.payload.lessonId)),
+  [PAYMENT_STUDENT_INVITATION_JOB]: async (job) => handlePaymentStudentInvitation(String(job.payload.orderId)),
   [PAYMENT_ORDER_CONFIRMED_JOB]: async (job) => handlePaymentOrderConfirmed(String(job.payload.orderId)),
 }
