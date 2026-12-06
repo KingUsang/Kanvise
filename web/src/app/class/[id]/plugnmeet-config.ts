@@ -12,7 +12,7 @@ export const KANVISE_ROOM_COLOURS = {
 } as const
 
 export const ROOM_CSS_PATH = '/plugnmeet-kanvise-dark.css'
-export const ROOM_LOGO_PATH = '/kanvise_logo_small_blue.png'
+export const ROOM_LOGO_PATH = '/brand/kanvise-app-icon.svg'
 
 export type PlugNmeetBrand = {
   primary_color: string

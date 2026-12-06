@@ -43,7 +43,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
     <div className="flex items-center justify-center px-5 py-10 sm:px-10">
       <div className="w-full max-w-[400px]">
         <Link href="/" aria-label="Kanvise home" className="mx-auto mb-8 flex w-fit items-center">
-          <img src="/kanvise_logo_small_blue.png" alt="" className="h-10 w-10 object-contain" />
+          <img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-10 w-auto object-contain" />
         </Link>
         {children}
       </div>

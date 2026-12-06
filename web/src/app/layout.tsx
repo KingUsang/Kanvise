@@ -31,7 +31,10 @@ export const metadata: Metadata = {
   description:
     "Teach live, manage learners, assess learning and see who needs attention in one connected tutoring workspace.",
   icons: {
-    icon: "/kanvise_logo_small_blue.png",
+    icon: [
+      { url: "/brand/kanvise-app-icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
     apple: "/icons/apple-touch-icon.png",
   },
   manifest: "/manifest.webmanifest",
