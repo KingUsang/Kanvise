@@ -2,6 +2,7 @@
 
 import posthog from 'posthog-js'
 import type { AnalyticsEventName, AnalyticsEvents } from './events'
+import { CONSENT_CHANGED_EVENT, readConsent, type AnalyticsConsent } from './consent'
 
 /**
  * Browser product analytics (PostHog). Everything here is a safe no-op when
@@ -18,6 +19,26 @@ let started = false
 
 export function analyticsEnabled() {
   return started
+}
+
+/**
+ * What the visitor's choice switches. Without "granted", PostHog keeps its
+ * identity in memory (nothing stored on the device), records no sessions and
+ * shows no surveys. Counting events goes on either way.
+ */
+function consentConfig(consent: AnalyticsConsent | null) {
+  const granted = consent === 'granted'
+  return {
+    persistence: granted ? ('localStorage+cookie' as const) : ('memory' as const),
+    disable_session_recording: !granted,
+    disable_surveys: !granted,
+  }
+}
+
+function applyConsent(consent: AnalyticsConsent | null) {
+  posthog.set_config(consentConfig(consent))
+  if (consent === 'granted') posthog.startSessionRecording()
+  else posthog.stopSessionRecording()
 }
 
 export function startAnalytics(env: NodeJS.ProcessEnv = process.env) {
@@ -39,7 +60,9 @@ export function startAnalytics(env: NodeJS.ProcessEnv = process.env) {
       recordBody: false,
     },
     enable_recording_console_log: false,
+    ...consentConfig(readConsent()),
   })
+  window.addEventListener(CONSENT_CHANGED_EVENT, (event) => applyConsent((event as CustomEvent<AnalyticsConsent>).detail))
 
   // Sent with every event so staging and production share one project.
   posthog.register({
