@@ -174,6 +174,9 @@ function RegisterContent() {
       }
     }
 
+    // A previous account in this browser can leave its id in the account cookie;
+    // sending it with the new person's requests is refused (403).
+    clearActiveAccountId()
     track('signed_up', { flow })
     const destination = flow === 'independent' ? "/onboarding" : redirectParam || "/dashboard/student";
     window.location.assign(destination);
