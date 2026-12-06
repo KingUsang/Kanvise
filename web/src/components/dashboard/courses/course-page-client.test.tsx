@@ -83,10 +83,10 @@ describe('Course page client', () => {
     expect(mocks.api.fetchCourse).toHaveBeenCalledWith('c-1')
   })
 
-  it('shows the loading text first', () => {
+  it('shows skeleton cards while it loads (01 SH-09)', () => {
     mocks.api.fetchCourse.mockReturnValue(new Promise(() => undefined))
     renderClient()
-    expect(screen.getByRole('status')).toHaveTextContent('Loading course…')
+    expect(screen.getByRole('status', { name: 'Loading course' })).toHaveAttribute('aria-busy', 'true')
   })
 
   it('says not found for a 404, and shows the error for any other refusal', async () => {

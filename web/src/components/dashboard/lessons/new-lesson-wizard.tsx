@@ -83,6 +83,10 @@ function WizardBody({
   const [failure, setFailure] = useState<string | null>(preview?.failure ? SCHEDULE_FAILED : null)
   const [pending, setPending] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(Boolean(preview?.discard))
+  // Open comes from the URL, which takes a moment to change: hide at once so the
+  // dialog doesn't linger behind a closing confirmation.
+  const [leaving, setLeaving] = useState(false)
+  const leave = () => { setLeaving(true); onClose() }
   const [locked, setLocked] = useState(Boolean(lockedCourseId))
 
   const course = data.courses.find((item) => item.id === values.courseId)
@@ -174,11 +178,12 @@ function WizardBody({
   const count = clash.kind === 'ready' ? clash.occurrences : values.repeat === 'none' ? 1 : null
   const finalLabel = count && count > 1 ? `Schedule ${count} lessons` : 'Schedule lesson'
 
+  if (leaving) return null
   return (
     <>
       <ModalDialog
         open
-        onClose={onClose}
+        onClose={leave}
         busy={pending}
         size="sm"
         title={WIZARD_STEPS[step]}
@@ -246,7 +251,7 @@ function WizardBody({
         confirmLabel="Discard"
         cancelLabel="Keep editing"
         onCancel={() => setConfirmDiscard(false)}
-        onConfirm={() => { setConfirmDiscard(false); onClose() }}
+        onConfirm={() => { setConfirmDiscard(false); leave() }}
       />
     </>
   )

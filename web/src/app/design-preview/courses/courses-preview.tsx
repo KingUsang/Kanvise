@@ -198,7 +198,7 @@ export function CoursesPreview({ role, state, connection }: { role: Role; state:
         permissions: { can_edit: false, can_manage_students: false, can_manage_tutors: false, can_archive: false, can_restore: false, can_delete: true },
       })
     }
-    const pageState: CoursePageState = state === 'crs-03-loading' || state === 'crs-03-spinner' ? { kind: 'loading' } : state === 'crs-03-error' ? { kind: 'error' } : state === 'crs-03-not-found' ? { kind: 'notFound' } : { kind: 'ready', course: shown }
+    const pageState: CoursePageState = state === 'crs-03-loading' ? { kind: 'loading' } : state === 'crs-03-error' ? { kind: 'error' } : state === 'crs-03-not-found' ? { kind: 'notFound' } : { kind: 'ready', course: shown }
     return (
       <Frame role={role} path="/dashboard/courses/c-1" connection={connection}>
         <CoursePageView
@@ -210,7 +210,6 @@ export function CoursesPreview({ role, state, connection }: { role: Role; state:
           independent={role === 'independent'}
           actionsOpen={state === 'crs-03-actions' || state === 'crs-03-actions-blocked'}
           // The first 300 ms of loading are the spinner line; any later moment is the skeleton cards.
-          loadingDelayMs={state === 'crs-03-spinner' ? 3_600_000 : state === 'crs-03-loading' ? 0 : undefined}
         />
         <Dialogs role={role} state={state} course={shown} />
       </Frame>

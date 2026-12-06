@@ -179,6 +179,8 @@ export function useKaviStream<TDraft = unknown, TItem = unknown>(
   const controllerRef = useRef<AbortController | null>(null)
   const requestIdRef = useRef<string | null>(null)
   const mountedRef = useRef(true)
+  const queryClient = useQueryClient()
+  const accountId = useActiveAccountId()
 
   useEffect(() => {
     mountedRef.current = true
@@ -268,6 +270,10 @@ export function useKaviStream<TDraft = unknown, TItem = unknown>(
             },
             onDone: (ev) => {
               receivedTerminal = true
+              // The saved "latest draft" for this feature is now out of date. Without
+              // this, coming back to the page (from the classroom, say) showed the
+              // old answer, with no draft, until a reload.
+              void queryClient.invalidateQueries({ queryKey: [...kaviQueryKeys.all(accountId), 'draft', feature] })
               if (!mountedRef.current) return
               setDraftId(ev.draft_id)
               setDraft(ev.draft)
@@ -301,7 +307,7 @@ export function useKaviStream<TDraft = unknown, TItem = unknown>(
         setPhase('error')
       }
     },
-    [feature],
+    [feature, queryClient, accountId],
   )
 
   return {

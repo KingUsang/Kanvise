@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
+import { KaviMark } from '@/components/onboarding/kavi-line'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -104,7 +105,7 @@ export function PlanTabView({ state, viewing, announcement, offlineReason, start
       {status === 'draft' ? (
         <Alert tone="info">
           <span className="flex w-full flex-wrap items-center justify-between gap-3">
-            <span>This plan is a draft. Read it, then press Use this plan.</span>
+            <span>This plan is a draft, and students can&apos;t see it yet. Use this plan makes it the course&apos;s plan: students see it, lessons, homework and quizzes can link to its topics, and you can track progress.</span>
             <Button variant="primary" onClick={actions.onUseDraft} disabled={Boolean(offlineReason)} disabledReason={offlineReason}>Use this plan</Button>
           </span>
         </Alert>
@@ -164,6 +165,15 @@ export function PlanTabView({ state, viewing, announcement, offlineReason, start
             }}
             onDone={() => setAddingModule(false)}
           />
+          {canEdit && onDraftWithKavi ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashboard-outline pt-4">
+              <span className="text-dashboard-small text-dashboard-muted">Rather start from a draft? Kavi can write the modules, topics and objectives for you to edit.</span>
+              <Button variant="outline" onClick={onDraftWithKavi} disabled={Boolean(offlineReason) || kaviInProgress} disabledReason={offlineReason ?? (kaviInProgress ? 'Kavi is already drafting this plan.' : undefined)} className="gap-2">
+                <KaviMark />
+                Draft with Kavi
+              </Button>
+            </div>
+          ) : null}
         </Card>
       ) : (
         <ModuleList

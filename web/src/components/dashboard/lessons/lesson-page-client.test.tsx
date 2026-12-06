@@ -60,7 +60,8 @@ function renderClient() {
 describe('Lesson page client', () => {
   it('loads the lesson and its course plan', async () => {
     renderClient()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Quadratic equations' })).toBeInTheDocument()
+    // First test in the file: it also pays for loading the page's code, so allow more than 1s.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Quadratic equations' }, { timeout: 4000 })).toBeInTheDocument()
     expect(mocks.fetchLesson).toHaveBeenCalledWith('l-1')
     await waitFor(() => expect(mocks.fetchLessonOptions).toHaveBeenCalledWith('c-1'))
     expect(await screen.findByLabelText('Link a topic')).toBeInTheDocument()
