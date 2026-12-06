@@ -26,7 +26,7 @@ describe('Tutor page (TM-04)', () => {
     render(<TutorPageView state={{ kind: 'ready', row: row({ kind: 'person', status: 'active', courses: [{ id: 'c-1', name: 'Algebra 1', colour: 'lime' }, { id: 'c-2', name: 'Biology' }] }) }} onAction={vi.fn()} onRetry={vi.fn()} />)
     const link = screen.getByRole('link', { name: 'Algebra 1' })
     expect(link).toHaveAttribute('href', '/dashboard/courses/c-1')
-    expect(link.closest('li')?.querySelector('[data-course-color]')).toHaveAttribute('data-course-color', 'lime')
+    expect(link.closest('li')?.querySelector('[data-course-color="lime"]')).not.toBeNull()
     expect(screen.getByRole('link', { name: 'Biology' })).toHaveAttribute('href', '/dashboard/courses/c-2')
     expect(document.querySelector('a[href*="/dashboard/classes"]')).toBeNull()
   })

@@ -77,6 +77,12 @@ import { settingsRouter } from './routes/settings';
 import { mocksRouter } from "./routes/mocks";
 import { enrolmentsRouter } from "./routes/enrolments";
 import { paymentsRouter } from "./routes/payments";
+import { paymentLinksRouter } from "./routes/payment-links";
+import { publicPaymentsRouter } from "./routes/public-payments";
+import { publicBookingRouter } from "./routes/public-booking";
+import { availabilityRouter } from "./routes/availability";
+import { calendlyRouter, calendlyCallbackRouter } from "./routes/calendly";
+import { publicCalendlyRouter } from "./routes/public-calendly";
 import { attendanceRouter } from "./routes/attendance";
 import { publicRouter } from "./routes/public";
 import { storageRouter } from "./routes/storage";
@@ -105,6 +111,7 @@ import { searchRouter } from './routes/search';
 import { heldMessagesRouter } from './routes/held-messages';
 import { unsubscribeRouter } from './routes/unsubscribe';
 import { kaviRouter } from './routes/kavi';
+import { shutdownAnalytics } from './lib/analytics';
 import { startingChecksRouter, publicStartingChecksRouter } from './routes/starting-checks';
 
 app.route('/auth', publicRegistrationRouter);
@@ -126,6 +133,12 @@ app.route('/course-hub', coursePlansRouter);
 app.route('/lesson-hub', lessonHubRouter);
 app.route('/lesson-classroom', lessonClassroomRouter);
 app.route('/public/lesson-links', publicLessonLinksRouter);
+app.route('/public/pay', publicPaymentsRouter);
+app.route('/public/book', publicBookingRouter);
+app.route('/availability', availabilityRouter);
+app.route('/calendly/callback', calendlyCallbackRouter);
+app.route('/calendly', calendlyRouter);
+app.route('/public/calendly', publicCalendlyRouter);
 app.route('/recordings', recordingsRouter);
 app.route('/resources', resourcesRouter);
 app.route("/courses", courseAssignmentsRouter);
@@ -147,6 +160,7 @@ app.route("/mocks", mocksRouter);
 app.route("/question-banks", questionBanksRouter);
 app.route("/enrolments", enrolmentsRouter);
 app.route("/payments", paymentsRouter);
+app.route("/payment-links", paymentLinksRouter);
 app.route("/attendance", attendanceRouter);
 app.route("/public", publicRouter);
 app.route("/storage", storageRouter);
@@ -305,6 +319,7 @@ async function shutdown(signal: string) {
   await new Promise<void>((resolve, reject) => {
     server.close((error) => error ? reject(error) : resolve());
   });
+  await shutdownAnalytics();
   console.log('server.shutdown_complete', { signal });
 }
 

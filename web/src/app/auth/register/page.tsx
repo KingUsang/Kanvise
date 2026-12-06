@@ -4,17 +4,18 @@ import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from "r
 import { clearActiveAccountId } from '@/lib/account-preference'
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Building2, Check, Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { safeRedirectPath } from '@/lib/safe-redirect'
 import { PASSWORD_MIN_LENGTH, PASSWORD_PATTERN, PASSWORD_REQUIREMENTS } from '@/lib/password-policy'
 import { loginHref as buildLoginHref, postAuthDestination } from '@/lib/auth-continuation'
 import { getApiUrl } from '@/config/api'
 import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
-import { AuthAlert, AuthHeading, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { AuthAlert, AuthHeading, AuthShell, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { VerificationCodeInput } from '@/components/auth/verification-code-input'
 import { recoveryRequestErrorMessage, signUpErrorMessage, verificationErrorMessage } from '@/lib/auth-error-message'
 import { maskEmail } from '@/lib/mask-email'
+import { track } from '@/lib/analytics/posthog-client'
 
 function splitFullName(value: string) {
   const parts = value.trim().split(/\s+/)
@@ -29,19 +30,19 @@ function RegisterContent() {
   // page the student intended to return to.
   const redirectParam = safeRedirectPath(searchParams.get("return_to") || searchParams.get("redirect"));
   const isStudentFlow = pathname.endsWith('/student');
-  const [accountType, setAccountType] = useState<'independent' | 'centre'>('independent');
-  const flow = isStudentFlow ? 'student' : accountType === 'independent' ? 'independent' : 'centre';
+  // Sign-up never asks about the account type: everyone starts as an independent
+  // workspace and onboarding (ONB-02) asks whether they teach alone or with a team.
+  const flow = isStudentFlow ? 'student' : 'independent';
   const studentRegistrationToken = searchParams.get('intent');
   const studentFlowHasContext = Boolean(studentRegistrationToken)
   const loginHref = buildLoginHref({
     redirect: redirectParam,
-    flow: isStudentFlow ? 'student' : 'centre',
+    flow: isStudentFlow ? 'student' : 'centre', // login flow key, unrelated to account type
     intent: studentRegistrationToken,
   });
   const supabase = createClient();
 
   const [fullName, setFullName] = useState("");
-  const [centreName, setCentreName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
@@ -64,7 +65,7 @@ function RegisterContent() {
     if (!firstName || !lastName) {
       setError("Enter your full name"); return;
     }
-    if (!isStudentFlow && accountType === 'centre' && !centreName.trim()) {
+    if (false) {
       setError("Enter your tutoring agency name"); return;
     }
     setLoading(true);
@@ -108,7 +109,6 @@ function RegisterContent() {
           data: {
             first_name: firstName,
             last_name: lastName,
-            ...(!isStudentFlow && accountType === 'centre' && { centre_name: centreName.trim() }),
           },
         },
       });
@@ -152,14 +152,14 @@ function RegisterContent() {
       throw new Error("Your account was created, but the dashboard session could not be refreshed. Please sign in again.");
     }
 
-    if (flow === "centre" || flow === 'independent') {
+    if (flow === 'independent') {
       const centreResponse = await fetch(`${apiUrl}/schools`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${refreshed.session.access_token}`,
         },
-        body: JSON.stringify({ name: flow === 'independent' ? `${firstName.trim()} ${lastName.trim()}`.trim() : centreName.trim(), account_type: flow === 'independent' ? 'independent' : 'centre' }),
+        body: JSON.stringify({ name: `${firstName.trim()} ${lastName.trim()}`.trim(), account_type: 'independent' }),
       });
       const centreBody = await centreResponse.json().catch(() => null);
       if (!centreResponse.ok && centreBody?.code !== "SCHOOL_ALREADY_CONFIGURED") {
@@ -174,7 +174,11 @@ function RegisterContent() {
       }
     }
 
-    const destination = flow === "centre" || flow === 'independent' ? "/dashboard" : redirectParam || "/dashboard/student";
+    // A previous account in this browser can leave its id in the account cookie;
+    // sending it with the new person's requests is refused (403).
+    clearActiveAccountId()
+    track('signed_up', { flow })
+    const destination = flow === 'independent' ? "/onboarding" : redirectParam || "/dashboard/student";
     window.location.assign(destination);
   };
 
@@ -225,46 +229,23 @@ function RegisterContent() {
     }
   };
 
-  const handleGoogleStart = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!isStudentFlow && accountType === 'centre' && !centreName.trim()) {
-      event.preventDefault();
-      setError('Enter your tutoring agency name before continuing with Google.');
-    }
-  };
-
   return (
-    <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
-      <section className="grid w-full max-w-[1120px] overflow-hidden rounded-[20px] border border-[#e1e0e6] bg-white sm:rounded-[24px] lg:grid-cols-[.95fr_1.05fr]">
-        <div aria-hidden className="relative hidden min-h-[760px] overflow-hidden border-r border-[#e1e0e6] bg-[#f0eff8] lg:block">
-          <img src="/landing/kanvise-ai-performance-concept-v1.png" alt="" className="absolute inset-0 h-full w-full object-cover object-[58%_center]" />
-          <div className="absolute inset-0 bg-[#211969]/[.06]" />
-        </div>
-        <div className="flex items-center justify-center px-5 py-8 sm:px-10 sm:py-11 lg:px-12">
-        <div className="mx-auto w-full max-w-[460px]">
-          <Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/kanvise_logo_small_blue.png" alt="" className="h-11 w-11 object-contain" /></Link>
+    <AuthShell>
 
         {isStudentFlow && !studentFlowHasContext ? <div className="py-6 text-center">
-          <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Choose a class first</h1>
-          <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">Learner sign-up starts from a class or invitation link so we can keep your place and access details together.</p>
+          <h1 className="text-[1.75rem] font-medium tracking-[-.02em] text-[#1b1c1c]">Choose a class first</h1>
+          <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">Student sign-up starts from a class or invitation link so we can keep your place and access details together.</p>
           <div className="mt-7 space-y-3"><Link href={redirectParam || '/'} className={authPrimaryButtonClass}>Return to class<ArrowRight size={16}/></Link><Link href="/auth/login" className="flex min-h-12 w-full items-center justify-center rounded-xl border border-[#d7d5df] px-5 text-sm font-medium text-[#2e2877] hover:bg-[#fafafa]">Back to sign in</Link></div>
         </div> : !isCodeStep ? (
           <>
-            <div className="text-center [&_p]:mx-auto"><AuthHeading title={isStudentFlow ? 'Create account' : 'Get started with Kanvise'} description={isStudentFlow ? 'Create an account to continue joining your class.' : 'Set up your space for smarter tutoring.'} /></div>
+            <AuthHeading title={isStudentFlow ? 'Create account' : 'Create your Kanvise account'} description={isStudentFlow ? 'Create an account to continue joining your class.' : 'Sign up to set up your tutoring workspace.'} />
 
             {error && <AuthAlert>{error}</AuthAlert>}
 
-            {!isStudentFlow && <fieldset className="mb-6" aria-label="Account type"><legend className="mb-2.5 text-sm font-medium text-[#302c39]">Account type</legend>
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#dedce5] bg-[#f6f6f8] p-1">
-              <button type="button" onClick={() => setAccountType('independent')} aria-pressed={accountType === 'independent'} className={`min-h-11 rounded-lg px-3 text-sm font-medium transition ${accountType === 'independent' ? 'bg-white text-[#211969] shadow-[0_1px_4px_rgba(27,28,28,.10)]' : 'text-[#696572] hover:text-[#2e2877]'}`}>Independent tutor</button>
-              <button type="button" onClick={() => setAccountType('centre')} aria-pressed={accountType === 'centre'} className={`min-h-11 rounded-lg px-3 text-sm font-medium transition ${accountType === 'centre' ? 'bg-white text-[#211969] shadow-[0_1px_4px_rgba(27,28,28,.10)]' : 'text-[#696572] hover:text-[#2e2877]'}`}>Tutoring agency</button>
-              </div>
-              <p className="mt-3 text-sm leading-5 text-[#625e6e]">{accountType === 'independent' ? 'For tutors managing their own learners and classes.' : 'For teams managing tutors, classes and learners.'}</p>
-            </fieldset>}
-            <GoogleAuthButton onClick={handleGoogleStart} href={`/api/auth/google?intent=${isStudentFlow ? 'student' : 'educator'}${!isStudentFlow ? `&account_type=${accountType}` : ''}${accountType === 'centre' && centreName.trim() ? `&agency_name=${encodeURIComponent(centreName.trim())}` : ''}${redirectParam ? `&return_to=${encodeURIComponent(redirectParam)}` : ''}${studentRegistrationToken ? `&registration_intent=${encodeURIComponent(studentRegistrationToken)}` : ''}`} />
+            <GoogleAuthButton href={`/api/auth/google?intent=${isStudentFlow ? 'student' : 'educator'}${redirectParam ? `&return_to=${encodeURIComponent(redirectParam)}` : ''}${studentRegistrationToken ? `&registration_intent=${encodeURIComponent(studentRegistrationToken)}` : ''}`} />
             <AuthMethodDivider />
 
             <form onSubmit={handleRegister} className="space-y-5">
-              {!isStudentFlow && accountType === 'centre' && <Field label="Tutoring agency name" icon={<Building2 size={18} />} value={centreName} onChange={setCentreName} placeholder="Bright Future Tutorials" />}
               <Field label="Full name" icon={<User size={18} />} value={fullName} onChange={setFullName} placeholder="John Doe" />
               <Field label="Email address" icon={<Mail size={18} />} type="email" value={email} onChange={setEmail} placeholder="you@example.com" />
               <div>
@@ -281,8 +262,8 @@ function RegisterContent() {
           </>
         ) : (
           <>
-            <header className="mb-7 text-center">
-              <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Verify your email</h1>
+            <header className="mb-7">
+              <h1 className="text-center text-[1.75rem] font-medium tracking-[-.02em] text-[#1b1c1c]">Verify your email</h1>
               <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">Enter the six-digit code sent to <span className="font-medium text-[#302c39]">{maskEmail(email)}</span>.</p>
             </header>
 
@@ -294,17 +275,17 @@ function RegisterContent() {
             </form>
 
             <div className="mt-6 flex flex-col gap-3 text-center text-sm">
-              <button type="button" onClick={() => void handleResendCode()} disabled={resendLoading || resendSeconds > 0} className="font-semibold text-[#2e2877] hover:underline disabled:cursor-not-allowed disabled:text-[#8b8794] disabled:no-underline">{resendLoading ? "Sending…" : resendSeconds > 0 ? `Resend code in 0:${String(resendSeconds).padStart(2, '0')}` : "Resend code"}</button>
+              <button type="button" onClick={() => void handleResendCode()} disabled={resendLoading || resendSeconds > 0} className="font-medium text-[#2e2877] hover:underline disabled:cursor-not-allowed disabled:text-[#8b8794] disabled:no-underline">{resendLoading ? "Sending…" : resendSeconds > 0 ? `Resend code in 0:${String(resendSeconds).padStart(2, '0')}` : "Resend code"}</button>
               <button type="button" onClick={() => { setIsCodeStep(false); setVerificationCode(''); setError(null) }} className="text-[#6a6874] hover:text-[#2e2877] hover:underline">Use a different email</button>
             </div>
           </>
         )}
 
-        {!isCodeStep && (!isStudentFlow || studentFlowHasContext) && <p className="mt-7 border-t border-[#e8e6ec] pt-5 text-center text-sm text-[#6a6874]">Already have an account? <Link href={loginHref} className="font-semibold text-[#2e2877] hover:underline">Sign in</Link></p>}
-        </div>
-        </div>
-      </section>
-    </main>
+        {!isCodeStep && (!isStudentFlow || studentFlowHasContext) && <div className="mt-7 space-y-3 border-t border-[#e8e6ec] pt-5 text-sm text-[#6a6874]">
+          <p>Already have an account? <Link href={loginHref} className="font-medium text-[#2e2877] hover:underline">Sign in</Link></p>
+          {!isStudentFlow && <p>Joining a tutoring agency or a tutor? Ask them for an invite link.</p>}
+        </div>}
+    </AuthShell>
   );
 }
 

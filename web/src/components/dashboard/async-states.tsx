@@ -57,7 +57,7 @@ export function EmptyState({ icon, entity, title, body, action }: {
       {entity
         ? <EntityIcon entity={entity} size="lg" />
         : <div className="flex h-12 w-12 items-center justify-center rounded-dashboard-control bg-dashboard-primary/10 text-dashboard-primary">{icon}</div>}
-      <h2 className="mt-4 text-base font-bold text-dashboard-foreground">{title}</h2>
+      <h2 className="mt-4 text-base font-medium text-dashboard-foreground">{title}</h2>
       <p className="mt-1 max-w-sm text-sm leading-6 text-dashboard-muted">{body}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </section>
@@ -104,7 +104,7 @@ export function StaleDataNotice({ message = "We couldn't refresh this. You're se
     <p role="status" className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-dashboard-secondary text-dashboard-warning">
       <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
       <span>{message}</span>
-      <button type="button" onClick={onRetry} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary underline underline-offset-2">Try again</button>
+      <button type="button" onClick={onRetry} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary underline underline-offset-2">Try again</button>
     </p>
   )
 }

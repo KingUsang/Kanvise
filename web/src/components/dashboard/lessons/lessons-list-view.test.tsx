@@ -57,7 +57,7 @@ describe('Lessons list (LL-01)', () => {
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent?.replace(/[↑↓]/g, ''))).toEqual(['Lesson', 'Date', 'Tutor', 'Students', 'Status'])
     const link = within(table).getByRole('link', { name: /Quadratic equations/ })
     expect(link).toHaveAttribute('href', '/dashboard/lessons/l-1')
-    expect(link.querySelector('[data-course-color]')).toHaveAttribute('data-course-color', 'rose')
+    expect(link.querySelector('[data-course-color]')).toBeNull()
     expect(within(table).getByText('Algebra 1')).toBeInTheDocument()
     expect(within(table).getByText('2 Mar 2037')).toBeInTheDocument()
     expect(within(table).getByText('4:00 PM · 1 hour')).toBeInTheDocument()

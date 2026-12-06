@@ -1,6 +1,6 @@
 # Oracle API deployment
 
-Last verified: 15 October 2026
+Last verified: 15 October 2026 (access section added 4 December 2026, not yet re-verified on the VM)
 
 ## Current topology
 
@@ -69,6 +69,44 @@ together with `X-Kanvise-Proxy-Secret`.
   `cf-connecting-ip` or `x-real-ip` because Caddy passes those through from the
   caller. Until the secret is set, all web-proxied submissions share the
   Vercel server's bucket, as before this change.
+
+## Administrator and agent access to the VM
+
+Two different credentials exist. Do not confuse them.
+
+| Credential | Where it lives | What it can do |
+| --- | --- | --- |
+| OCI API key, profile `KANVISE_API` | `~/.oci/config` and `~/.oci/*.pem` on the administrator's PC | Talks to the Oracle Cloud API only: list instances, read the VM's public IP, read or change network security rules, start or stop the VM. It **cannot** open a shell on the VM. |
+| SSH key `~/.ssh/id_ed25519` | Administrator's PC | Opens a shell as `ubuntu` on the VM. This is the only way to read `/opt/kanvise-*/api/.env` or the systemd journal. |
+
+The `KANVISE` profile in `~/.oci/config` is a short-lived session-token profile
+and normally needs a fresh `oci session authenticate`. Prefer `KANVISE_API`.
+
+Find the VM (read-only, never prints key contents). Region is
+`eu-frankfurt-1`; the instance is `kanvise-api-production`. The other running
+instance, `kanvise-plugnmeet`, is the live-class server:
+
+```bash
+C=$(awk '/\[KANVISE_API\]/{f=1} f&&/^tenancy=/{sub("tenancy=","");print;exit}' ~/.oci/config)
+oci compute instance list --profile KANVISE_API --compartment-id "$C" \
+  --query 'data[].{name:"display-name",id:id,state:"lifecycle-state"}' --output table
+oci compute instance list-vnics --profile KANVISE_API --compartment-id "$C" \
+  --instance-id <instance-ocid> --query 'data[0]."public-ip"' --raw-output
+```
+
+Then connect with `ssh -i ~/.ssh/id_ed25519 ubuntu@<public-ip>`. SSH only works
+when port 22 allows the administrator's current public `/32` (see the security
+section above). If it times out, update the Oracle security rule with the API
+profile before assuming the key is wrong.
+
+Rules for agents:
+
+- Never print `.env` values, key files or tokens. To audit credentials, report
+  each key as `set`, `EMPTY` or `MISSING` only.
+- Claude Code's auto-mode permission classifier blocks SSH to the VM unless the
+  user has added an allow rule for it. If blocked, stop and ask the user to
+  allow it or to run the command themselves. Do not work around the block.
+- Never edit files in `/opt/kanvise-*` by hand (see the end of this document).
 
 ## Operational checks
 

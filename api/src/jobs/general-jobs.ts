@@ -9,6 +9,8 @@ import { SupabaseKaviStore } from '../kavi/store'
 import { runDurableJobs } from './durable-jobs'
 import { createNotificationJobHandlers } from './runners'
 import { storageCleanupHandlers } from './storage-cleanup'
+import { paymentJobHandlers } from '../payments/order-confirmed-job'
+import { PAYSTACK_EVENT_JOB, processPaystackEvent } from '../payments/paystack-events'
 import { createHeldMessageJobHandlers } from '../notifications/held-messages'
 import { registerLessonLifecycleHeldBuilders } from '../notifications/lesson-lifecycle'
 import { registerLessonExceptionHeldBuilders } from '../notifications/lesson-exceptions'
@@ -43,6 +45,8 @@ export function runGeneralDurableJobs() {
     handlers: {
       ...createNotificationJobHandlers(),
       ...storageCleanupHandlers,
+      ...paymentJobHandlers,
+      [PAYSTACK_EVENT_JOB]: async (job) => { await processPaystackEvent(String(job.payload.inboxId)) },
       ...createHeldMessageJobHandlers(),
       ...buildDefaultSuggestionHandlers(),
     },

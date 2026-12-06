@@ -8,6 +8,10 @@ import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { AlertDialog } from '@/components/ui/dialog'
+import { Avatar } from '@/components/ui/avatar'
+import { Meter } from '@/components/ui/meter'
+import { CalendarDays } from 'lucide-react'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { setTopicStatus } from '@/lib/course-plan-api'
 import { submitKaviFeedback } from '@/lib/kavi/api'
@@ -15,6 +19,7 @@ import { useKaviAvailability } from '@/lib/kavi/hooks'
 import { getQuiz, closeQuiz, type QuizDetail } from '@/lib/quizzes-api'
 import { toast } from '@/lib/toast'
 import { useActiveAccountId } from '@/lib/account-preference'
+import { QuizSettings } from './quiz-settings'
 
 /*
  * QZ-06 · Quiz results page (11 QZ-06).
@@ -22,14 +27,31 @@ import { useActiveAccountId } from '@/lib/account-preference'
 
 function StudentAttemptRow({ student, questions }: { student: QuizDetail['students'][number]; questions: QuizDetail['questions'] }) {
   const name = `${student.first_name} ${student.last_name}`.trim() || 'A student'
+  const statusText = student.status === 'done' ? 'Done' : student.status === 'in_progress' ? 'In progress' : 'Not started'
   return (
     <tr className="border-t border-dashboard-outline first:border-t-0">
-      <td className="py-3 pr-4 font-semibold text-dashboard-foreground">{name}</td>
-      <td className="py-3 pr-4 text-dashboard-small text-dashboard-muted">
-        {student.status === 'done' ? `${student.score ?? 0}/${questions.length}` : student.status === 'in_progress' ? 'In progress' : 'Not started'}
+      <td className="py-3 pr-4 text-dashboard-foreground">
+        <span className="flex items-center gap-3">
+          <Avatar name={name} size="sm" />
+          <span className="min-w-0">
+            <span className="block truncate">{name}</span>
+            <span className="block text-dashboard-small text-dashboard-muted sm:hidden">
+              {statusText}{student.is_late ? <span className="ml-2 text-dashboard-warning">Late</span> : null}
+            </span>
+          </span>
+        </span>
       </td>
-      <td className="py-3 text-dashboard-small text-dashboard-muted">
-        {student.is_late ? <span className="text-amber-600 font-semibold">Late</span> : null}
+      <td className="hidden py-3 pr-4 text-dashboard-small text-dashboard-muted sm:table-cell">
+        {statusText}
+        {student.is_late ? <span className="ml-2 text-dashboard-warning">Late</span> : null}
+      </td>
+      <td className="py-3 text-right text-dashboard-small text-dashboard-foreground">
+        {student.status === 'done' ? (
+          <span className="inline-flex items-center justify-end gap-3">
+            <span className="hidden w-24 sm:block"><Meter value={student.score ?? 0} max={questions.length} tone={questions.length > 0 && (student.score ?? 0) / questions.length < 0.5 ? 'warning' : 'success'} /></span>
+            <span className="w-10 tabular-nums">{student.score ?? 0}/{questions.length}</span>
+          </span>
+        ) : <span className="text-dashboard-muted">–</span>}
       </td>
     </tr>
   )
@@ -40,6 +62,9 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
   const kaviEnabled = Boolean(kavi.data?.configured)
   const [dismissedTopics, setDismissedTopics] = useState<Set<string>>(() => new Set())
   const [makingNext, setMakingNext] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [confirmClose, setConfirmClose] = useState(false)
+  const [closing, setClosing] = useState(false)
 
   const isClosed = quiz.status === 'closed'
   const totalStudents = quiz.students.length
@@ -77,43 +102,92 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
   }
 
   async function handleClose() {
-    if (!confirm('Close this quiz? Students won\'t be able to start it.')) return
+    setClosing(true)
     try {
       await closeQuiz(quiz.id)
       toast.success('Quiz closed.')
+      setConfirmClose(false)
       onRefetch()
     } catch {
       toast.error('We couldn\'t close the quiz. Try again.')
+    } finally {
+      setClosing(false)
     }
+  }
+
+  // A draft has no results yet: show its questions and the way to send it (11 QZ-04), not empty results.
+  if (quiz.status === 'draft') {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          title={quiz.title || 'Untitled quiz'}
+          status={<Badge tone="neutral">Draft</Badge>}
+          primaryAction={sending ? undefined : <Button onClick={() => setSending(true)} disabled={quiz.questions.length === 0}>Send to students</Button>}
+        />
+        {sending ? (
+          <Card>
+            <QuizSettings quizId={quiz.id} courseId={quiz.course_id} onBack={() => setSending(false)} onSent={() => { setSending(false); onRefetch() }} />
+          </Card>
+        ) : (
+          <Card aria-labelledby="quiz-draft-questions">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="quiz-draft-questions" className="text-dashboard-section-title font-medium text-dashboard-foreground">Questions</h2>
+              <p className="text-dashboard-small text-dashboard-muted">Not sent yet. Students can&apos;t see it.</p>
+            </div>
+            {quiz.questions.length === 0 ? <p className="mt-3 text-dashboard-muted">This draft has no questions yet.</p> : (
+              <ol className="mt-3 divide-y divide-dashboard-outline">
+                {quiz.questions.map((question, index) => (
+                  <li key={question.id} className="flex gap-3 py-3">
+                    <span className="w-6 shrink-0 text-dashboard-small text-dashboard-muted tabular-nums">{index + 1}.</span>
+                    <span className="min-w-0 text-dashboard-foreground">{question.body || 'Untitled question'}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        )}
+      </div>
+    )
   }
 
   return (
     <div className="space-y-5">
       <PageHeader
         title={quiz.title || 'Untitled quiz'}
-        status={<Badge tone={quiz.status === 'closed' ? 'neutral' : quiz.status === 'draft' ? 'neutral' : 'info'}>{quiz.status === 'closed' ? 'Closed' : quiz.status === 'draft' ? 'Draft' : 'Sent'}</Badge>}
-        menuItems={!isClosed && quiz.status === 'sent' ? [{ label: 'Close', onSelect: () => void handleClose() }] : []}
+        status={<Badge tone={quiz.status === 'closed' ? 'neutral' : 'info'}>{quiz.status === 'closed' ? 'Closed' : 'Sent'}</Badge>}
+        menuItems={!isClosed && quiz.status === 'sent' ? [{ label: 'Close', onSelect: () => setConfirmClose(true) }] : []}
+      />
+      <AlertDialog
+        open={confirmClose}
+        title="Close this quiz?"
+        description="Students won't be able to start it."
+        confirmLabel="Close quiz"
+        onConfirm={() => void handleClose()}
+        onCancel={() => setConfirmClose(false)}
+        pending={closing}
       />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           <Card aria-labelledby="quiz-summary">
-            <h2 id="quiz-summary" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Summary</h2>
+            <h2 id="quiz-summary" className="text-dashboard-section-title font-medium text-dashboard-foreground">Summary</h2>
             <dl className="mt-3 flex flex-wrap gap-6 text-dashboard-small">
               <div><dt className="text-dashboard-muted">Done</dt><dd className="text-dashboard-foreground">{doneStudents} of {totalStudents}</dd></div>
               {quiz.summary.avg_score !== null ? <div><dt className="text-dashboard-muted">Average score</dt><dd className="text-dashboard-foreground">{quiz.summary.avg_score}/{quiz.questions.length}</dd></div> : null}
+              {quiz.due_at ? <div><dt className="text-dashboard-muted">Due</dt><dd className="inline-flex items-center gap-1.5 text-dashboard-foreground"><CalendarDays aria-hidden="true" className="size-4 text-dashboard-muted" />{new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(quiz.due_at))}</dd></div> : null}
             </dl>
+            {totalStudents > 0 ? <Meter value={doneStudents} max={totalStudents} className="mt-4" /> : null}
           </Card>
 
           <Card aria-labelledby="quiz-students">
-            <h2 id="quiz-students" className="text-dashboard-section-title font-semibold text-dashboard-foreground">By student</h2>
+            <h2 id="quiz-students" className="text-dashboard-section-title font-medium text-dashboard-foreground">By student</h2>
             {totalStudents === 0 ? <p className="mt-3 text-dashboard-muted">No students on this quiz.</p> : (
               <table className="mt-3 w-full text-left">
                 <thead>
                   <tr className="border-b border-dashboard-outline">
-                    <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted">Student</th>
-                    <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted">Score</th>
-                    <th className="pb-2 text-dashboard-small font-semibold text-dashboard-muted">Status</th>
+                    <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted">Student</th>
+                    <th className="hidden pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted sm:table-cell">Status</th>
+                    <th className="pb-2 text-right text-dashboard-small font-medium text-dashboard-muted">Score</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -125,15 +199,18 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
 
           {quiz.by_topic.length > 0 ? (
             <Card aria-labelledby="quiz-topics">
-              <h2 id="quiz-topics" className="text-dashboard-section-title font-semibold text-dashboard-foreground">By topic</h2>
-              <ul className="mt-3 space-y-2">
+              <h2 id="quiz-topics" className="text-dashboard-section-title font-medium text-dashboard-foreground">By topic</h2>
+              <ul className="mt-3 space-y-4">
                 {quiz.by_topic.map((topic) => {
                   const pct = topic.total > 0 ? Math.round((topic.correct / topic.total) * 100) : 0
                   const weak = pct < 50 && topic.total > 0
                   return (
-                    <li key={topic.topic_id} className="flex items-center justify-between gap-3">
-                      <span className="text-dashboard-foreground">{topic.title}</span>
-                      <span className={`text-dashboard-small ${weak ? 'font-semibold text-amber-600' : 'text-dashboard-muted'}`}>{topic.correct} of {topic.total} correct</span>
+                    <li key={topic.topic_id}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-dashboard-foreground">{topic.title}</span>
+                        <span className={`text-dashboard-small tabular-nums ${weak ? 'text-dashboard-warning' : 'text-dashboard-muted'}`}>{topic.correct} of {topic.total} correct</span>
+                      </div>
+                      <Meter value={topic.correct} max={topic.total} tone={weak ? 'warning' : 'success'} className="mt-2" />
                     </li>
                   )
                 })}
@@ -148,7 +225,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   {kaviEnabled ? <KaviMark /> : null}
-                  <h2 id="quiz-weak-topic-suggestion" className="text-dashboard-small font-semibold text-dashboard-foreground">
+                  <h2 id="quiz-weak-topic-suggestion" className="text-dashboard-small font-medium text-dashboard-foreground">
                     {kaviEnabled ? 'Kavi suggests' : 'Suggestion'}
                   </h2>
                 </div>
@@ -179,9 +256,8 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
           ) : null}
 
           <Card aria-labelledby="quiz-questions-count">
-            <h2 id="quiz-questions-count" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Questions</h2>
+            <h2 id="quiz-questions-count" className="text-dashboard-section-title font-medium text-dashboard-foreground">Questions</h2>
             <p className="mt-1 text-dashboard-foreground">{quiz.questions.length} question{quiz.questions.length !== 1 ? 's' : ''}</p>
-            {quiz.due_at ? <p className="mt-1 text-dashboard-small text-dashboard-muted">Due {new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(quiz.due_at))}</p> : null}
           </Card>
         </div>
       </div>

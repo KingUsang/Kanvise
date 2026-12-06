@@ -29,7 +29,7 @@ export function BuildPlanCard({ draft = false, starting, onStartBlank, onCopy, o
 }) {
   return (
     <Card data-slot="build-plan-card" aria-labelledby="build-plan-title">
-      <h2 id="build-plan-title" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Build the course plan</h2>
+      <h2 id="build-plan-title" className="text-dashboard-section-title font-medium text-dashboard-foreground">Build the course plan</h2>
       <p className="mt-1 text-dashboard-small text-dashboard-muted">
         {draft
           ? 'Your plan is a draft. Review it and press Use this plan.'
@@ -60,7 +60,7 @@ export function ReviewNotice({ count, onReview, className = '' }: { count: numbe
   if (count <= 0) return null
   return (
     <div role="status" data-slot="review-notice" className={`flex flex-wrap items-center justify-between gap-3 rounded-dashboard-control border border-dashboard-outline bg-dashboard-info-surface px-4 py-2 ${className}`.trim()}>
-      <p className="text-dashboard-small font-semibold text-dashboard-foreground">{changesToReview(count)}</p>
+      <p className="text-dashboard-small font-medium text-dashboard-foreground">{changesToReview(count)}</p>
       <Button variant="outline" onClick={onReview}>Review changes</Button>
     </div>
   )
@@ -78,10 +78,10 @@ export function PlanSummaryCard({ course, pendingChanges, onReview }: { course: 
   const students = outline.students ?? 0
   return (
     <Card data-slot="plan-summary-card" aria-labelledby="plan-summary-title">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-dashboard-muted">Course plan</p>
-      <h2 id="plan-summary-title" className="mt-1 text-dashboard-section-title font-semibold text-dashboard-foreground">{subjectLevel(course) || course.name}</h2>
+      <p className="text-xs font-medium uppercase tracking-[0.12em] text-dashboard-muted">Course plan</p>
+      <h2 id="plan-summary-title" className="mt-1 text-dashboard-section-title font-medium text-dashboard-foreground">{subjectLevel(course) || course.name}</h2>
       {empty ? (
-        <p className="mt-1 text-dashboard-small font-semibold text-dashboard-foreground">Add your first topic</p>
+        <p className="mt-1 text-dashboard-small font-medium text-dashboard-foreground">Add your first topic</p>
       ) : (
         <>
           <p className="mt-1 text-dashboard-small text-dashboard-muted">{countsLine(outline)}</p>
@@ -96,7 +96,7 @@ export function PlanSummaryCard({ course, pendingChanges, onReview }: { course: 
         </>
       )}
       <ReviewNotice count={pendingChanges} onReview={onReview} className="mt-3" />
-      <Link href="?tab=plan" scroll={false} className="mt-3 inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Open course plan ›</Link>
+      <Link href="?tab=plan" scroll={false} className="mt-3 inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Open course plan ›</Link>
     </Card>
   )
 }

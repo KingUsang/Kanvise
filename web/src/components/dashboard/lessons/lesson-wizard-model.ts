@@ -1,5 +1,6 @@
-import type { ClashInput, LessonOptionCourse, NewLessonInput, RepeatInput } from '@/lib/lessons-api'
+import type { ClashInput, LessonOptionCourse, NewLessonInput, OneOffLessonInput, RepeatInput } from '@/lib/lessons-api'
 import { lessonPersonName } from '@/lib/lessons-api'
+import { emptyPaymentValues, type PaymentValues } from '../payments/payment-model'
 import {
   addWallMinutes, formatClock, instantFromWall, nextWholeHour, minutesBetweenWall, wallAfter, wallLocal, weekdayOf, zoneCity, zoneOffsetMinutes,
 } from '@/lib/lessons-format'
@@ -10,6 +11,8 @@ import {
  */
 
 export const WIZARD_STEPS = ['Course and students', 'Topic and time', 'Review and schedule'] as const
+/** Admins who can set prices get a Payment step before the review. */
+export const WIZARD_STEPS_WITH_PAYMENT = ['Course and students', 'Topic and time', 'Payment', 'Review and schedule'] as const
 
 export const TITLE_MAX = 160
 export const MAX_SERIES = 52
@@ -17,7 +20,16 @@ export const MAX_SERIES = 52
 export type RepeatKind = 'none' | 'weekly' | 'biweekly' | 'custom'
 export type RepeatEnd = 'after' | 'on'
 
+/** 'one_off' is a lesson with no visible course; 'course' belongs to a course (22 payments and booking). */
+export type LessonMode = 'course' | 'one_off'
+
 export type WizardValues = {
+  mode: LessonMode
+  payment: PaymentValues
+  /** Paid one lesson only: the payer picks the time after paying, from the tutor's hours. */
+  pickTime: boolean
+  pickMinutes: number
+  pickSource: 'kanvise' | 'calendly'
   courseId: string
   studentIds: string[]
   tutorId: string
@@ -67,13 +79,18 @@ export const DEFAULT_REPEAT_COUNT = 10
 export const dayOf = (local: string) => local.slice(0, 10)
 
 /** Opening values: the next whole hour after now in the lesson's zone, and the account's usual lesson length. `date` and `start` (a time) come from a calendar slot. */
-export function emptyWizardValues(input: { zone: string; minutes: number; now?: Date; courseId?: string; tutorId?: string; date?: string; start?: string }): WizardValues {
+export function emptyWizardValues(input: { zone: string; minutes: number; now?: Date; courseId?: string; tutorId?: string; date?: string; start?: string; mode?: LessonMode; studentIds?: string[] }): WizardValues {
   const next = nextWholeHour(input.now ?? new Date(), input.zone)
   const date = input.date ?? next.date
   const start = `${date}T${input.start ?? next.time}`
   return {
+    mode: input.mode ?? 'course',
+    payment: emptyPaymentValues(),
+    pickTime: false,
+    pickMinutes: 60,
+    pickSource: 'kanvise',
     courseId: input.courseId ?? '',
-    studentIds: [],
+    studentIds: input.studentIds ?? [],
     tutorId: input.tutorId ?? '',
     topic: '',
     planTopicId: null,
@@ -153,8 +170,15 @@ export function courseDefaults(course: LessonOptionCourse | undefined, tutorId: 
   }
 }
 
-export function validateCourseStep(values: Pick<WizardValues, 'courseId' | 'studentIds' | 'tutorId'>, askTutor: boolean): WizardErrors {
+export function validateCourseStep(values: Pick<WizardValues, 'courseId' | 'studentIds' | 'tutorId'> & { mode?: LessonMode }, askTutor: boolean, options: { allowEmpty?: boolean } = {}): WizardErrors {
   const errors: WizardErrors = {}
+  if (values.mode === 'one_off') {
+    // A one-off lesson has no course: it needs students, and in an agency a tutor.
+    // Someone who can set prices may leave it empty: the payer of a paid lesson becomes the student.
+    if (values.studentIds.length === 0 && !options.allowEmpty) errors.students = WIZARD_MESSAGES.students
+    if (askTutor && !values.tutorId) errors.tutor = WIZARD_MESSAGES.tutor
+    return errors
+  }
   if (!values.courseId) errors.course = WIZARD_MESSAGES.course
   else if (values.studentIds.length === 0) errors.students = WIZARD_MESSAGES.students
   if (askTutor && values.courseId && !values.tutorId) errors.tutor = WIZARD_MESSAGES.tutor
@@ -205,6 +229,20 @@ export function toClashInput(values: WizardValues, tutorId: string): ClashInput 
   }
 }
 
+/** The one-off request: one lesson, never a repeat. */
+export function toOneOffInput(values: WizardValues, askTutor: boolean): OneOffLessonInput {
+  const allowEmpty = values.payment.paid && values.studentIds.length === 0
+  return {
+    ...(askTutor && values.tutorId ? { tutor_id: values.tutorId } : {}),
+    title: values.topic.trim(),
+    student_ids: values.studentIds,
+    ...(allowEmpty ? { allow_empty: true } : {}),
+    timezone: values.timezone,
+    starts_at_local: startsAtLocal(values),
+    duration_minutes: durationOf(values, values.timezone),
+  }
+}
+
 export function toNewLessonInput(values: WizardValues, askTutor: boolean): NewLessonInput {
   return {
     course_id: values.courseId,
@@ -222,6 +260,8 @@ export function toNewLessonInput(values: WizardValues, askTutor: boolean): NewLe
 /** Something was typed or chosen, so closing the wizard asks "Discard this lesson?". */
 export function wizardIsDirty(values: WizardValues, start: WizardValues, step: number) {
   return step > 0
+    || values.mode !== start.mode
+    || values.payment.paid
     || values.courseId !== start.courseId
     || values.topic.trim() !== ''
     || values.studentIds.join() !== start.studentIds.join()
@@ -312,3 +352,5 @@ export function clockChangeNotices(values: WizardValues, students: ZoneStudent[]
   }
   return notices
 }
+
+export const PICK_MINUTES = [30, 45, 60, 90] as const

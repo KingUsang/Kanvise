@@ -68,7 +68,7 @@ export function KaviStudentSuggestionsCard({
         {kaviEnabled ? <KaviMark /> : null}
         <h2
           id="student-kavi-suggestions"
-          className="text-dashboard-section-title font-semibold text-dashboard-foreground"
+          className="text-dashboard-section-title font-medium text-dashboard-foreground"
         >
           {kaviEnabled ? 'Kavi suggests' : 'Suggestions'}
         </h2>

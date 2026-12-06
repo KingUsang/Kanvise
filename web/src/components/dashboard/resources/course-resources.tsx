@@ -44,7 +44,7 @@ function FileRow({ file, via, onOpen, onRemove }: { file: CourseResourceFile; vi
     <li className="flex items-center gap-3 px-3 py-2">
       <KindIcon kind={file.kind} fileType={file.file_type} />
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={() => onOpen(file)} className="block min-h-11 max-w-full truncate text-left font-semibold text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{file.title}</button>
+        <button type="button" onClick={() => onOpen(file)} className="block min-h-11 max-w-full truncate text-left font-medium text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">{file.title}</button>
         <p className="-mt-2 text-dashboard-secondary text-dashboard-muted">{KIND_LABELS[file.kind]} · {formatBytes(file.size_bytes)} · {formatUploaded(file.created_at)}{via ? ` · ${via}` : ''}</p>
       </div>
       {onRemove ? <Button variant="quiet" onClick={onRemove} aria-label={`Remove ${file.title} from course`}>Remove</Button> : null}
@@ -108,7 +108,7 @@ export function CourseResourcesView({ state, canEdit, onAddUpload, onAddLibrary,
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 focus-visible:outline-2 focus-visible:outline-dashboard-focus">
                     <FolderIcon aria-hidden="true" className="size-5 shrink-0 text-dashboard-entity-resource" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-dashboard-foreground">{item.folder.name}</span>
+                      <span className="block truncate font-medium text-dashboard-foreground">{item.folder.name}</span>
                       <span className="block text-dashboard-secondary text-dashboard-muted">Folder · {item.folder.files.length === 1 ? '1 file' : `${item.folder.files.length} files`}</span>
                     </span>
                     <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" />
@@ -129,8 +129,14 @@ export function CourseResourcesView({ state, canEdit, onAddUpload, onAddLibrary,
 }
 
 /** Attach from library (files) or Attach a folder (folders): tick, then Attach. */
-export function PickFromLibraryDialog({ open, mode, courseName, attachedFileIds, attachedFolderIds, state, onRetry, onClose, onAttach }: {
+export function PickFromLibraryDialog({ open, mode, courseName, attachedFileIds, attachedFolderIds, state, onRetry, onClose, onAttach, title, subtitle, actionLabel = 'Attach', maxPicks }: {
   open: boolean
+  /** Wording for other places that pick library files (10 HW-01 homework files). */
+  title?: string
+  subtitle?: string
+  actionLabel?: string
+  /** How many more may be picked; further ticks are disabled. */
+  maxPicks?: number
   mode: 'files' | 'folders'
   courseName: string
   attachedFileIds: string[]
@@ -162,13 +168,13 @@ export function PickFromLibraryDialog({ open, mode, courseName, attachedFileIds,
       open
       onClose={() => { setPicked([]); setQuery(''); onClose() }}
       busy={busy}
-      title={files ? 'Attach from library' : 'Attach a folder'}
-      subtitle={`Add to ${courseName}. ${STUDENTS_CAN_OPEN}`}
+      title={title ?? (files ? 'Attach from library' : 'Attach a folder')}
+      subtitle={subtitle ?? `Add to ${courseName}. ${STUDENTS_CAN_OPEN}`}
       footer={(
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
           <OnlineOnlyButton variant="primary" offlineReason="You're offline. You can attach files when you're back online." disabled={picked.length === 0} pending={busy} onClick={() => void save()}>
-            {picked.length > 0 ? `Attach ${picked.length}` : 'Attach'}
+            {picked.length > 0 ? `${actionLabel} ${picked.length}` : actionLabel}
           </OnlineOnlyButton>
         </>
       )}
@@ -190,12 +196,12 @@ export function PickFromLibraryDialog({ open, mode, courseName, attachedFileIds,
                   <input
                     type="checkbox"
                     className="size-5 shrink-0"
-                    disabled={attached.has(row.id)}
+                    disabled={attached.has(row.id) || (maxPicks !== undefined && !picked.includes(row.id) && picked.length >= maxPicks)}
                     checked={attached.has(row.id) || picked.includes(row.id)}
                     onChange={(event) => setPicked((current) => (event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id)))}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-dashboard-foreground">{row.label}</span>
+                    <span className="block truncate font-medium text-dashboard-foreground">{row.label}</span>
                     <span className="block text-dashboard-secondary text-dashboard-muted">{attached.has(row.id) ? 'Already attached' : row.detail}</span>
                   </span>
                 </label>

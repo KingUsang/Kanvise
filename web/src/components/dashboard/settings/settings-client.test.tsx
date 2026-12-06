@@ -102,7 +102,7 @@ describe('Settings page wiring', () => {
   it('gives an independent tutor every current section including Notifications and Kavi, with no Billing', async () => {
     renderClient()
     const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
-    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'Notifications', 'How you teach', 'Lessons and classroom', 'Kavi', 'General', 'Data and privacy'])
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'Notifications', 'How you teach', 'Lessons and classroom', 'Availability', 'Kavi', 'General', 'Data and privacy'])
     expect(screen.queryByText('Billing')).toBeNull()
     expect(await screen.findByText('Your details')).toBeInTheDocument()
   })
@@ -111,7 +111,7 @@ describe('Settings page wiring', () => {
     mocks.session = { isPending: false, data: { capabilities: { isAdmin: false, isTutor: true, organisationType: 'centre' } } }
     renderClient()
     const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
-    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'Notifications'])
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'Notifications', 'Availability'])
     expect(mocks.api.fetchAccountSettings).not.toHaveBeenCalled()
   })
 
@@ -207,6 +207,6 @@ describe('Settings page wiring', () => {
     mocks.params = new URLSearchParams('section=kavi')
     renderClient()
     expect(await screen.findByRole('heading', { name: 'Writing style' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Where your data goes' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'What Kavi does' })).toBeInTheDocument()
   })
 })

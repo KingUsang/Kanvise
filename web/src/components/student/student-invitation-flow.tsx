@@ -27,7 +27,7 @@ export function StudentSetPassword({ email, fullName, onFullName, password, onPa
   const [shown, setShown] = useState(false)
   return <>
     <header className="mb-7 text-center">
-      <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Set your password</h1>
+      <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Set your password</h1>
       <p className="mt-3 text-sm leading-6 text-[#625e6e]">You'll use it to sign in to Kanvise.</p>
     </header>
     {error ? <AuthAlert>{error}</AuthAlert> : null}

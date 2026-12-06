@@ -56,7 +56,7 @@ describe('classroom provider selection', () => {
     expect(config.is_host).toBe(false)
   })
 
-  it('disables recording on the room when admission is denied (DEV-REC-002)', async () => {
+  it('disables recording on the room when recording is not allowed', async () => {
     vi.stubEnv('PLUGNMEET_SERVER_URL', 'https://plugnmeet.example')
     vi.stubEnv('PLUGNMEET_API_KEY', 'k')
     vi.stubEnv('PLUGNMEET_API_SECRET', 's')

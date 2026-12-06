@@ -1,10 +1,10 @@
 'use client'
 
+import { CourseSwatch, courseColors, type CourseColor } from '@/components/ui/course-swatch'
 import { useState } from 'react'
 import { Check, Plus, Search } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColors, type CourseColor } from '@/components/ui/course-swatch'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Tooltip } from '@/components/ui/tooltip'
 import { StudentFields } from '@/components/dashboard/students/student-fields'
@@ -17,6 +17,7 @@ import {
   effectiveName,
   type WizardErrors, type WizardStudent, type WizardTutor, type WizardValues,
 } from './course-wizard-model'
+import { priceSummary } from '../payments/payment-model'
 
 const ADD_SUBJECT = '__add__'
 
@@ -75,7 +76,7 @@ export function NameStep({ values, errors, subjects, onChange, trial = 'switch' 
         </Field>
       )}
       {adding ? (
-        <button type="button" className="-mt-2 inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline" onClick={() => { setAdding(false); onChange({ subject: '' }) }}>
+        <button type="button" className="-mt-2 inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline" onClick={() => { setAdding(false); onChange({ subject: '' }) }}>
           Choose from the list instead
         </button>
       ) : null}
@@ -93,7 +94,7 @@ export function NameStep({ values, errors, subjects, onChange, trial = 'switch' 
       {trial === 'none' ? null : (
       <div className="rounded-dashboard-control border border-dashboard-outline p-3">
         <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-          <span className="text-sm font-semibold text-dashboard-foreground">This is a trial</span>
+          <span className="text-sm font-medium text-dashboard-foreground">This is a trial</span>
           <input
             type="checkbox"
             role="switch"
@@ -115,7 +116,7 @@ export function NameStep({ values, errors, subjects, onChange, trial = 'switch' 
 export function ColourPicker({ value, onChange, label = 'Colour' }: { value: CourseColor; onChange: (colour: CourseColor) => void; label?: string }) {
   return (
     <fieldset>
-      <legend className="text-sm font-semibold text-dashboard-foreground">{label}</legend>
+      <legend className="text-sm font-medium text-dashboard-foreground">{label}</legend>
       <div className="mt-2 flex flex-wrap gap-x-1 gap-y-1">
         {courseColors.map((colour) => {
           const selected = colour === value
@@ -123,14 +124,14 @@ export function ColourPicker({ value, onChange, label = 'Colour' }: { value: Cou
             <label key={colour} className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-dashboard-focus">
               <input type="radio" name="course-colour" value={colour} checked={selected} onChange={() => onChange(colour)} className="peer sr-only" aria-label={colour[0].toUpperCase() + colour.slice(1)} />
               <span className={`inline-flex size-8 items-center justify-center rounded-full ring-2 ring-offset-2 ${selected ? 'ring-dashboard-foreground' : 'ring-transparent'}`}>
-                <CourseSwatch color={colour} size="lg" className="!size-7 !rounded-full" />
+                <CourseSwatch color={colour} size="md" className="!size-7" />
                 {selected ? <Check aria-hidden="true" className="absolute size-4 text-white" strokeWidth={3} /> : null}
               </span>
             </label>
           )
         })}
       </div>
-      <p className="mt-1 text-xs text-dashboard-muted">Used to identify this course at a glance on the calendar and in lists.</p>
+      <p className="mt-1 text-xs text-dashboard-muted">Shown next to the course name on its page.</p>
     </fieldset>
   )
 }
@@ -139,7 +140,7 @@ function NoEmailChip() {
   return (
     <Tooltip content="They can't sign in yet. You'll send them their lesson links yourself." side="top">
       <button type="button" className="inline-flex min-h-11 shrink-0 items-center rounded-full px-1 outline-none focus-visible:outline-2 focus-visible:outline-dashboard-focus">
-        <span className="rounded-full bg-dashboard-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-dashboard-muted">No email</span>
+        <span className="rounded-full bg-dashboard-surface-subtle px-2.5 py-0.5 text-xs font-medium text-dashboard-muted">No email</span>
       </button>
     </Tooltip>
   )
@@ -190,11 +191,11 @@ export function InlineAddStudent({ defaultTimezone, defaultDialCode, independent
   const invite = inviteLine(values)
   return (
     <div role="group" aria-label="Add a student" className="space-y-4 rounded-dashboard-control border border-dashboard-outline p-4">
-      <h4 className="text-sm font-semibold text-dashboard-foreground">Add a student</h4>
+      <h4 className="text-sm font-medium text-dashboard-foreground">Add a student</h4>
       {duplicate ? (
         <Alert tone="warning">
           {duplicate.name} is already {independent ? 'one of your students' : 'a student in your agency'}.{' '}
-          <button type="button" className="font-semibold underline underline-offset-2" onClick={() => onSelectExisting(duplicate.studentId)}>Choose them for this course</button>
+          <button type="button" className="font-medium underline underline-offset-2" onClick={() => onSelectExisting(duplicate.studentId)}>Choose them for this course</button>
         </Alert>
       ) : null}
       {failure ? <Alert>{failure}</Alert> : null}
@@ -253,7 +254,7 @@ export function PeopleStep(props: PeopleStepProps) {
     <Alert>
       <span className="flex flex-wrap items-center gap-x-2">
         We couldn&apos;t load your students.
-        <button type="button" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2" onClick={props.onRetryStudents}>Try again</button>
+        <button type="button" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2" onClick={props.onRetryStudents}>Try again</button>
       </span>
     </Alert>
   ) : oneToOne ? (
@@ -288,11 +289,11 @@ export function PeopleStep(props: PeopleStepProps) {
     <div className="space-y-6">
       <section aria-labelledby="wizard-students" className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <h4 id="wizard-students" className="text-sm font-semibold text-dashboard-foreground">Students</h4>
+          <h4 id="wizard-students" className="text-sm font-medium text-dashboard-foreground">Students</h4>
           {!oneToOne && studentsState === 'ready' && students.length > 0 ? (
             <p className="flex items-center gap-2 text-dashboard-secondary text-dashboard-muted">
               <span aria-live="polite">{selectedLabel(values.studentIds.length, students.length)}</span>
-              {values.studentIds.length > 0 ? <button type="button" onClick={() => onChange({ studentIds: [] })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-dashboard-primary hover:underline">Clear</button> : null}
+              {values.studentIds.length > 0 ? <button type="button" onClick={() => onChange({ studentIds: [] })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-medium text-dashboard-primary hover:underline">Clear</button> : null}
             </p>
           ) : null}
         </div>
@@ -317,7 +318,7 @@ export function PeopleStep(props: PeopleStepProps) {
             }}
           />
         ) : (
-          <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary hover:underline">
+          <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline">
             <Plus aria-hidden="true" className="size-4" />Add a student
           </button>
         )}
@@ -325,7 +326,7 @@ export function PeopleStep(props: PeopleStepProps) {
       {askTutors ? (
         <section aria-labelledby="wizard-tutors" className="space-y-2">
           <div className="flex items-center justify-between gap-3">
-            <h4 id="wizard-tutors" className="text-sm font-semibold text-dashboard-foreground">Tutors</h4>
+            <h4 id="wizard-tutors" className="text-sm font-medium text-dashboard-foreground">Tutors</h4>
             <p className="text-dashboard-secondary text-dashboard-muted" aria-live="polite">{selectedLabel(values.tutorIds.length, tutors.length)}</p>
           </div>
           {tutors.length === 0 ? <p className="text-dashboard-small text-dashboard-muted">No tutors have joined yet.</p> : (
@@ -346,7 +347,7 @@ export function PeopleStep(props: PeopleStepProps) {
             </ul>
           )}
           {errors.tutors ? <p role="alert" className="text-xs text-dashboard-danger">{errors.tutors}</p> : null}
-          <button type="button" onClick={props.onAddTutor} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary hover:underline">
+          <button type="button" onClick={props.onAddTutor} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline">
             <Plus aria-hidden="true" className="size-4" />Add a tutor
           </button>
         </section>
@@ -389,7 +390,7 @@ function OneToOnePicker({ students, chosen, slots, onSlots, onChange }: {
         type="button"
         onClick={() => onSlots(slots + 1)}
         disabled={chosen.length < slots}
-        className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline disabled:cursor-not-allowed disabled:text-dashboard-muted disabled:no-underline"
+        className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline disabled:cursor-not-allowed disabled:text-dashboard-muted disabled:no-underline"
       >
         Add another student
       </button>
@@ -404,18 +405,19 @@ export function ReviewStep({ values, students, tutors, askTutors, onEdit, failur
   students: WizardStudent[]
   tutors: WizardTutor[]
   askTutors: boolean
-  onEdit: (step: 0 | 1) => void
+  onEdit: (step: 0 | 1 | 2) => void
   failure: string | null
 }) {
   const chosenStudents = values.studentIds.map((id) => students.find((student) => student.id === id)?.name).filter(Boolean) as string[]
   const chosenTutors = values.tutorIds.map((id) => tutors.find((tutor) => tutor.id === id)?.name).filter(Boolean) as string[]
-  const rows: Array<{ key: string; label: string; value: React.ReactNode; step: 0 | 1 }> = [
-    { key: 'name', label: 'Name', step: 0, value: <span className="inline-flex min-w-0 items-center gap-2"><CourseSwatch color={values.colour} /><span className="truncate">{effectiveName(values, students)}</span></span> },
+  const rows: Array<{ key: string; label: string; value: React.ReactNode; step: 0 | 1 | 2 }> = [
+    { key: 'name', label: 'Name', step: 0, value: <span className="inline-flex min-w-0 items-center gap-2"><span className="truncate">{effectiveName(values, students)}</span></span> },
     { key: 'subject', label: 'Subject', step: 0, value: values.subject },
     { key: 'description', label: 'Description', step: 0, value: values.description.trim() || <span className="text-dashboard-muted">None</span> },
-    { key: 'students', label: 'Students', step: 1, value: chosenStudents.join(', ') },
+    { key: 'students', label: 'Students', step: 1, value: chosenStudents.length > 0 ? chosenStudents.join(', ') : values.payment.paid ? 'Whoever pays' : '' },
     ...(askTutors ? [{ key: 'tutors', label: 'Tutors', step: 1 as const, value: chosenTutors.join(', ') }] : []),
     ...(values.isTrial ? [{ key: 'trial', label: 'Trial', step: 0 as const, value: 'Yes' }] : []),
+    { key: 'price', label: 'Price', step: 2 as const, value: values.payment.paid ? `${priceSummary(values.payment)} · ${values.seats === 1 ? 'one-to-one' : `${values.seats} seats`}` : 'Free' },
   ]
   return (
     <div className="space-y-4">
@@ -424,10 +426,10 @@ export function ReviewStep({ values, students, tutors, askTutors, onEdit, failur
         <tbody>
           {rows.map((row) => (
             <tr key={row.key} className="border-b border-dashboard-outline last:border-b-0">
-              <th scope="row" className="w-1/4 px-3 py-3 align-top font-semibold text-dashboard-muted">{row.label}</th>
+              <th scope="row" className="w-1/4 px-3 py-3 align-top font-medium text-dashboard-muted">{row.label}</th>
               <td className="min-w-0 break-words px-3 py-3 align-top text-dashboard-foreground">{row.value}</td>
               <td className="px-1 py-1 text-right align-top">
-                <button type="button" onClick={() => onEdit(row.step)} aria-label={`Edit ${row.label.toLowerCase()}`} className="inline-flex min-h-11 items-center px-2 font-semibold text-dashboard-primary hover:underline">
+                <button type="button" onClick={() => onEdit(row.step)} aria-label={`Edit ${row.label.toLowerCase()}`} className="inline-flex min-h-11 items-center px-2 font-medium text-dashboard-primary hover:underline">
                   Edit
                 </button>
               </td>

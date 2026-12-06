@@ -40,7 +40,7 @@ export type PlanRowContext = {
 }
 
 const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-dashboard-control text-dashboard-muted hover:bg-dashboard-surface-subtle hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus disabled:cursor-not-allowed disabled:opacity-60'
-const textButton = 'inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus disabled:cursor-not-allowed disabled:opacity-60'
+const textButton = 'inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus disabled:cursor-not-allowed disabled:opacity-60'
 const rowShadow = 'shadow-dashboard-overlay'
 
 /** Menu items that need the server: off with the reason as text while offline. */
@@ -137,7 +137,7 @@ function TopicStatusCell({ topic, ctx, actions }: { topic: PlanTopic; ctx: PlanR
             topicTitle={topic.title}
             triggerLabel={`Change status of ${topic.title}`}
             trigger={<>Change<ChevronDown aria-hidden="true" className="size-4" /></>}
-            triggerClassName="inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+            triggerClassName="inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
             students={ctx.students}
             everyone
             studentId={null}
@@ -163,7 +163,7 @@ function TopicStatusCell({ topic, ctx, actions }: { topic: PlanTopic; ctx: PlanR
       hint={hint}
       trigger={status === 'none'
         ? (
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-dashboard-secondary font-semibold opacity-0 transition-opacity group-hover/topic:opacity-100 group-focus-within/topic:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100 ${STATUS_CHIP_CLASS.none}`}>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-dashboard-secondary font-medium opacity-0 transition-opacity group-hover/topic:opacity-100 group-focus-within/topic:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100 ${STATUS_CHIP_CLASS.none}`}>
             {STATUS_LABEL.none}
           </span>
         )
@@ -221,7 +221,7 @@ function TopicRow({ topic, index, count, ctx, actions, sortable }: {
               type="button"
               aria-expanded={open}
               onClick={() => setOpen((value) => !value)}
-              className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-1 text-dashboard-secondary text-dashboard-muted hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+              className="-ml-1 inline-flex -mt-1 min-h-9 items-center gap-1 rounded-dashboard-control px-1 text-dashboard-secondary text-dashboard-muted hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus"
             >
               {open ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronRight aria-hidden="true" className="size-4" />}
               {plural(topic.objectives.length, 'objective')}
@@ -326,9 +326,9 @@ function ModuleRow({ module, index, count, expanded, onToggle, ctx, actions, sor
             onClick={onToggle}
             className="flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-dashboard-control px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-dashboard-focus"
           >
-            <span aria-hidden="true" className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-dashboard-surface-subtle text-dashboard-secondary font-semibold text-dashboard-foreground">{index + 1}</span>
+            <span aria-hidden="true" className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-dashboard-surface-subtle text-dashboard-secondary font-medium text-dashboard-foreground">{index + 1}</span>
             <span className="min-w-0 flex-1">
-              <span className="block break-words text-dashboard-body font-semibold text-dashboard-foreground">{module.title}</span>
+              <span className="block break-words text-dashboard-body font-medium text-dashboard-foreground">{module.title}</span>
               {module.description ? <span className="block break-words text-dashboard-small text-dashboard-muted">{module.description}</span> : null}
               <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <ModuleStateChip state={module.state} />
@@ -346,7 +346,7 @@ function ModuleRow({ module, index, count, expanded, onToggle, ctx, actions, sor
           <>
             {module.why_this_order ? (
               <p className="border-t border-dashboard-outline px-4 py-2 text-dashboard-secondary text-dashboard-muted">
-                <span className="font-semibold text-dashboard-foreground">Why this order:</span> {module.why_this_order}
+                <span className="font-medium text-dashboard-foreground">Why this order:</span> {module.why_this_order}
               </p>
             ) : null}
             <TopicList module={module} ctx={ctx} actions={actions} startAdding={startAdding} />

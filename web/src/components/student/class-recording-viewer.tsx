@@ -73,17 +73,17 @@ export function ClassRecordingViewer({ sessionId }: { sessionId: string }) {
     return <div className="animate-pulse"><div className="h-5 w-36 rounded bg-[#e8e4e0]" /><div className="mt-7 aspect-video max-w-5xl rounded-2xl bg-[#ddd8d4]" /></div>;
   }
   if (!sessionQuery.data || !recordingQuery.data?.playback_url) {
-    return <div><Link href="/dashboard/student/classes" className="inline-flex items-center gap-2 text-sm font-semibold text-[#312783]"><ArrowLeft size={16}/>Back to classes</Link><section className="mt-6 rounded-2xl border border-[#e5e1dd] bg-white p-8 text-center"><Video className="mx-auto text-[#8b8490]"/><h1 className="mt-4 text-lg font-semibold text-[#180d62]">{lifecycle === "processing" ? "Recording is being prepared" : lifecycle === "failed" ? "Recording could not be prepared" : "Recording unavailable"}</h1><p role={lifecycle === "failed" ? "alert" : "status"} className="mt-2 text-sm text-[#716c76]">{recordingQuery.error instanceof Error ? recordingQuery.error.message : "This recording is not ready to watch."}</p><button onClick={() => void recordingQuery.refetch()} className="mt-5 rounded-lg bg-[#312783] px-4 py-2.5 text-sm font-semibold text-white">{lifecycle === "processing" ? "Check again" : "Try again"}</button></section></div>;
+    return <div><Link href="/dashboard/student/classes" className="inline-flex items-center gap-2 text-sm font-medium text-[#312783]"><ArrowLeft size={16}/>Back to classes</Link><section className="mt-6 rounded-2xl border border-[#e5e1dd] bg-white p-8 text-center"><Video className="mx-auto text-[#8b8490]"/><h1 className="mt-4 text-lg font-medium text-[#180d62]">{lifecycle === "processing" ? "Recording is being prepared" : lifecycle === "failed" ? "Recording could not be prepared" : "Recording unavailable"}</h1><p role={lifecycle === "failed" ? "alert" : "status"} className="mt-2 text-sm text-[#716c76]">{recordingQuery.error instanceof Error ? recordingQuery.error.message : "This recording is not ready to watch."}</p><button onClick={() => void recordingQuery.refetch()} className="mt-5 rounded-lg bg-[#312783] px-4 py-2.5 text-sm font-medium text-white">{lifecycle === "processing" ? "Check again" : "Try again"}</button></section></div>;
   }
 
   const session = sessionQuery.data;
   const subject = session.course?.name || session.courses?.name || "Class recording";
   const tutor = [session.tutor?.first_name, session.tutor?.last_name].filter(Boolean).join(" ");
   return <div className="w-full pb-20">
-    <Link href="/dashboard/student/classes" className="inline-flex items-center gap-2 text-sm font-semibold text-[#625e69] hover:text-[#312783]"><ArrowLeft size={16}/>Back to classes</Link>
+    <Link href="/dashboard/student/classes" className="inline-flex items-center gap-2 text-sm font-medium text-[#625e69] hover:text-[#312783]"><ArrowLeft size={16}/>Back to classes</Link>
     <header className="mt-5">
-      <p className="text-sm font-semibold text-[#994704]">{subject}</p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#180d62]">{session.title}</h1>
+      <p className="text-sm font-medium text-[#994704]">{subject}</p>
+      <h1 className="mt-1 text-2xl font-medium tracking-tight text-[#180d62]">{session.title}</h1>
       <p className="mt-2 text-sm text-[#716c76]">{new Date(session.scheduled_at).toLocaleString("en-NG", { dateStyle: "long", timeStyle: "short" })}{tutor ? ` · ${tutor}` : ""}</p>
     </header>
     <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -92,12 +92,12 @@ export function ClassRecordingViewer({ sessionId }: { sessionId: string }) {
           <video ref={videoRef} controls playsInline preload="metadata" src={recordingQuery.data.playback_url} onError={() => void refreshPlayback()} className="aspect-video w-full bg-black object-contain">Your browser cannot play this recording.</video>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <label className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d8d3d0] bg-white px-3 text-sm font-semibold text-[#474551]"><Gauge size={16}/>Speed<select value={speed} onChange={(event) => { const value = Number(event.target.value); setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; }} className="bg-transparent outline-none">{[0.75, 1, 1.25, 1.5, 2].map((value) => <option key={value} value={value}>{value}×</option>)}</select></label>
-          <button type="button" onClick={() => void download()} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#312783] bg-white px-3 text-sm font-semibold text-[#312783]"><Download size={16}/>Download</button>
+          <label className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d8d3d0] bg-white px-3 text-sm font-medium text-[#474551]"><Gauge size={16}/>Speed<select value={speed} onChange={(event) => { const value = Number(event.target.value); setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; }} className="bg-transparent outline-none">{[0.75, 1, 1.25, 1.5, 2].map((value) => <option key={value} value={value}>{value}×</option>)}</select></label>
+          <button type="button" onClick={() => void download()} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#312783] bg-white px-3 text-sm font-medium text-[#312783]"><Download size={16}/>Download</button>
         </div>
       </section>
       <aside className="min-w-0 rounded-2xl border border-[#e5e1dd] bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-[#180d62]">Class summary</h2>
+        <h2 className="font-medium text-[#180d62]">Class summary</h2>
         {recapQuery.isPending ? <p className="mt-4 text-sm text-[#716c76]">Loading summary…</p> : recapQuery.data?.published_body ? <div className="mt-4 whitespace-pre-wrap text-sm leading-6 text-[#474551]">{recapQuery.data.published_body}</div> : <p className="mt-4 text-sm leading-6 text-[#716c76]">No published summary is available for this class.</p>}
       </aside>
     </div>

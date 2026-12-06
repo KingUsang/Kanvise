@@ -121,12 +121,12 @@ export function TimeGrid({ days, view, selected, onOpenDay, onNewAt, loading, em
                 aria-label={`${dayTitle(date)}${isToday ? ', today' : ''}`}
                 aria-current={isToday ? 'date' : undefined}
                 disabled={view === 'day'}
-                className="inline-flex min-h-11 flex-col items-center justify-center rounded-dashboard-control px-2 text-dashboard-small font-semibold uppercase text-dashboard-muted enabled:hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus disabled:cursor-default"
+                className="inline-flex min-h-11 flex-col items-center justify-center rounded-dashboard-control px-2 text-dashboard-small font-medium uppercase text-dashboard-muted enabled:hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus disabled:cursor-default"
               >
                 <span aria-hidden="true">{view === 'day' ? new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)) : weekdayShort(date)}</span>
                 <span aria-hidden="true" className={`inline-flex min-w-7 items-center justify-center rounded-full px-1 text-base normal-case ${isToday ? 'border-2 border-dashboard-location text-dashboard-foreground' : 'text-dashboard-foreground'}`}>{dayNumber(date)}</span>
               </button>
-              {view === 'day' ? <span className="ml-2 text-dashboard-small text-dashboard-muted">{isToday ? <span className="font-semibold text-dashboard-location-text">Today</span> : null}</span> : null}
+              {view === 'day' ? <span className="ml-2 text-dashboard-small text-dashboard-muted">{isToday ? <span className="font-medium text-dashboard-location-text">Today</span> : null}</span> : null}
             </div>
           )
         })}
@@ -137,7 +137,7 @@ export function TimeGrid({ days, view, selected, onOpenDay, onNewAt, loading, em
           <button
             type="button"
             onClick={() => scroller.current?.scrollTo({ top: Math.max(0, initialScroll(earliest) - HOUR_PX), behavior: 'auto' })}
-            className="absolute left-1/2 top-2 z-20 inline-flex min-h-11 -translate-x-1/2 items-center gap-1 rounded-full border border-dashboard-outline bg-dashboard-surface px-3 text-dashboard-small font-semibold text-dashboard-foreground shadow-dashboard-card focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+            className="absolute left-1/2 top-2 z-20 inline-flex min-h-11 -translate-x-1/2 items-center gap-1 rounded-full border border-dashboard-outline bg-dashboard-surface px-3 text-dashboard-small font-medium text-dashboard-foreground shadow-dashboard-card focus-visible:outline-2 focus-visible:outline-dashboard-focus"
           >
             <ArrowUp aria-hidden="true" className="size-4" />
             {above} earlier {above === 1 ? 'lesson' : 'lessons'}
@@ -202,7 +202,7 @@ export function TimeGrid({ days, view, selected, onOpenDay, onNewAt, loading, em
                         {...handlers}
                         className={`absolute z-10 flex select-none flex-col items-stretch overflow-hidden rounded-dashboard-control border border-dashboard-outline-strong bg-dashboard-surface-subtle px-1.5 py-0.5 text-left text-dashboard-secondary text-dashboard-foreground hover:bg-dashboard-surface-hover focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-dashboard-focus ${moving ? 'opacity-50' : ''} ${shared.canMove(lesson) && !loading ? 'cursor-grab' : ''}`}
                       >
-                        <span className={`flex min-w-0 items-center gap-1 font-semibold ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>
+                        <span className={`flex min-w-0 items-center gap-1 font-medium ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>
                           {lesson.course ? <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="sm" /> : null}
                           <span className="truncate">{lesson.title}</span>
                         </span>
@@ -223,9 +223,9 @@ export function TimeGrid({ days, view, selected, onOpenDay, onNewAt, loading, em
           </div>
         </div>
         {empty && !loading ? (
-          <p className="pointer-events-none absolute inset-x-0 top-1/3 z-20 text-center text-dashboard-small font-semibold text-dashboard-muted">{view === 'week' ? 'No lessons this week.' : 'No lessons this day.'}</p>
+          <p className="pointer-events-none absolute inset-x-0 top-1/3 z-20 text-center text-dashboard-small font-medium text-dashboard-muted">{view === 'week' ? 'No lessons this week.' : 'No lessons this day.'}</p>
         ) : null}
-        {loading ? <p role="status" className="pointer-events-none absolute inset-x-0 top-1/3 z-20 text-center text-dashboard-small font-semibold text-dashboard-muted">Loading lessons…</p> : null}
+        {loading ? <p role="status" className="pointer-events-none absolute inset-x-0 top-1/3 z-20 text-center text-dashboard-small font-medium text-dashboard-muted">Loading lessons…</p> : null}
       </div>
     </div>
   )
@@ -236,7 +236,7 @@ function Ghost({ lessons, move }: { lessons: CalendarLesson[]; move: NonNullable
   if (!lesson) return null
   const height = Math.max(MIN_BLOCK_PX, (lesson.duration_minutes / 60) * HOUR_PX - 2)
   return (
-    <div aria-hidden="true" data-ghost="" className="pointer-events-none absolute inset-x-1 z-30 rounded-dashboard-control border-2 border-dashed border-dashboard-primary bg-dashboard-surface/90 px-1.5 py-0.5 text-dashboard-secondary font-semibold text-dashboard-foreground" style={{ top: (move.target.minutes / 60) * HOUR_PX, height }}>
+    <div aria-hidden="true" data-ghost="" className="pointer-events-none absolute inset-x-1 z-30 rounded-dashboard-control border-2 border-dashed border-dashboard-primary bg-dashboard-surface/90 px-1.5 py-0.5 text-dashboard-secondary font-medium text-dashboard-foreground" style={{ top: (move.target.minutes / 60) * HOUR_PX, height }}>
       <span className="block truncate">{targetAnnouncement(move.target, true).split(', ').pop()}</span>
     </div>
   )
@@ -267,7 +267,7 @@ export function MonthGrid({ month, selected, onSelect, onOpenDay, loading, ...sh
   return (
     <div className={`grid grid-cols-7 border-l border-t border-dashboard-outline ${loading ? 'opacity-80' : ''}`} data-chips="" role="group" aria-label={`Days of ${month}`}>
       {DAY_LABELS.map((label) => (
-        <span key={label} className="border-b border-r border-dashboard-outline bg-dashboard-surface-subtle py-1 text-center text-dashboard-secondary font-semibold uppercase text-dashboard-muted">{label}</span>
+        <span key={label} className="border-b border-r border-dashboard-outline py-1 text-center text-dashboard-secondary font-medium uppercase text-dashboard-muted">{label}</span>
       ))}
       {weeks.flat().map((date) => {
         const list = byDay.get(date) ?? []
@@ -291,7 +291,7 @@ export function MonthGrid({ month, selected, onSelect, onOpenDay, loading, ...sh
               onClick={() => onSelect(date)}
               className="inline-flex min-h-11 min-w-11 items-center justify-start self-start rounded-dashboard-control focus-visible:outline-2 focus-visible:outline-dashboard-focus"
             >
-              <span aria-hidden="true" className={`inline-flex size-7 items-center justify-center rounded-full text-dashboard-small font-semibold ${isToday ? 'border-2 border-dashboard-location text-dashboard-foreground' : outside ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{dayNumber(date)}</span>
+              <span aria-hidden="true" className={`inline-flex size-7 items-center justify-center rounded-full text-dashboard-small font-medium ${isToday ? 'border-2 border-dashboard-location text-dashboard-foreground' : outside ? 'font-normal text-dashboard-muted' : 'text-dashboard-foreground'}`}>{dayNumber(date)}</span>
             </button>
             {list.slice(0, MONTH_LINES).map((lesson) => (
               <button
@@ -306,7 +306,7 @@ export function MonthGrid({ month, selected, onSelect, onOpenDay, loading, ...sh
               </button>
             ))}
             {list.length > MONTH_LINES ? (
-              <button type="button" onClick={() => onOpenDay(date)} aria-label={`${list.length - MONTH_LINES} more on ${dayTitle(date)}`} className="min-h-6 self-start rounded text-dashboard-secondary font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">+{list.length - MONTH_LINES} more</button>
+              <button type="button" onClick={() => onOpenDay(date)} aria-label={`${list.length - MONTH_LINES} more on ${dayTitle(date)}`} className="min-h-6 self-start rounded text-dashboard-secondary font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">+{list.length - MONTH_LINES} more</button>
             ) : null}
           </div>
         )
@@ -348,7 +348,7 @@ export function AgendaList({ lessons, today, zone, showTutor, onOpen, from, load
       {loading && groups.length === 0 ? <p role="status" className="py-6 text-center text-dashboard-small text-dashboard-muted">Loading lessons…</p> : null}
       {!loading && groups.length === 0 ? (
         <div className="rounded-dashboard-panel border border-dashed border-dashboard-outline bg-dashboard-surface px-4 py-8 text-center">
-          <p className="font-semibold text-dashboard-foreground">{filtered ? 'No lessons match these filters.' : 'No lessons in the next two weeks.'}</p>
+          <p className="font-medium text-dashboard-foreground">{filtered ? 'No lessons match these filters.' : 'No lessons in the next two weeks.'}</p>
           <div className="mt-3">
             {filtered
               ? <Button variant="outline" onClick={onClearFilters}>Clear filters</Button>
@@ -359,7 +359,7 @@ export function AgendaList({ lessons, today, zone, showTutor, onOpen, from, load
         <ol className="space-y-4">
           {groups.map(([date, list]) => (
             <li key={date}>
-              <h2 className="text-dashboard-small font-semibold text-dashboard-foreground">{agendaDayLabel(date, today)}</h2>
+              <h2 className="text-dashboard-small font-medium text-dashboard-foreground">{agendaDayLabel(date, today)}</h2>
               <ul className="mt-1 divide-y divide-dashboard-outline rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface">
                 {list.map((lesson) => (
                   <li key={lesson.id}>
@@ -369,11 +369,11 @@ export function AgendaList({ lessons, today, zone, showTutor, onOpen, from, load
                       aria-label={chipLabel(lesson, zone)}
                       className="flex min-h-11 w-full items-start gap-3 px-3 py-3 text-left hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus"
                     >
-                      <span className="w-16 shrink-0 text-dashboard-small font-semibold text-dashboard-foreground">{formatClock(lesson.scheduled_at, zone)}</span>
+                      <span className="w-16 shrink-0 text-dashboard-small font-medium text-dashboard-foreground">{formatClock(lesson.scheduled_at, zone)}</span>
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 items-center gap-2">
                           {lesson.course ? <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="sm" /> : null}
-                          <span className={`truncate font-semibold text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>{lesson.title}</span>
+                          <span className={`truncate font-medium text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>{lesson.title}</span>
                         </span>
                         <span className="mt-0.5 block truncate text-dashboard-small text-dashboard-muted">{[studentsText(lesson), showTutor && lesson.tutor ? `with ${lesson.tutor.first_name} ${lesson.tutor.last_name}`.trim() : null].filter(Boolean).join(' · ')}</span>
                       </span>

@@ -60,7 +60,7 @@ export function CloseWithoutSummaryDialog({ open, onClose, onConfirm }: {
               type="button"
               aria-pressed={reason === value}
               onClick={() => setReason(reason === value ? null : value)}
-              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-dashboard-small font-semibold focus-visible:outline-2 focus-visible:outline-dashboard-focus ${reason === value ? 'border-dashboard-primary bg-dashboard-primary/10 text-dashboard-primary' : 'border-dashboard-outline text-dashboard-foreground'}`}
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${reason === value ? 'border-dashboard-primary bg-dashboard-primary/10 text-dashboard-primary' : 'border-dashboard-outline text-dashboard-foreground'}`}
             >
               {label}
             </button>
@@ -68,7 +68,7 @@ export function CloseWithoutSummaryDialog({ open, onClose, onConfirm }: {
         </div>
         {reason === 'other' ? (
           <div className="space-y-1.5">
-            <label htmlFor="close-note" className="block text-sm font-semibold text-dashboard-foreground">Reason</label>
+            <label htmlFor="close-note" className="block text-sm font-medium text-dashboard-foreground">Reason</label>
             <input id="close-note" className={fieldControlClassName} value={note} maxLength={200} onChange={(event) => setNote(event.target.value.slice(0, 200))} />
           </div>
         ) : null}

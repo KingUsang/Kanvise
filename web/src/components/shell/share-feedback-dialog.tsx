@@ -58,7 +58,7 @@ export function ShareFeedbackDialog({ open, onClose, onSend }: {
       }
     >
       <form id={formId} onSubmit={send}>
-        <label htmlFor={fieldId} className="block text-dashboard-small font-semibold text-dashboard-foreground">Message</label>
+        <label htmlFor={fieldId} className="block text-dashboard-small font-medium text-dashboard-foreground">Message</label>
         <textarea
           id={fieldId}
           value={message}

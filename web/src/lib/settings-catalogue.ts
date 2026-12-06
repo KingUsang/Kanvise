@@ -11,6 +11,7 @@ export type SettingsSectionId =
   | 'notifications'
   | 'teach'
   | 'lessons'
+  | 'availability'
   | 'kavi'
   | 'general'
   | 'data'
@@ -35,6 +36,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'notifications', group: 'personal', label: 'Notifications', personal: true },
   { id: 'teach', group: 'lessons', label: 'How you teach', personal: false },
   { id: 'lessons', group: 'lessons', label: 'Lessons and classroom', personal: false },
+  { id: 'availability', group: 'lessons', label: 'Availability', personal: true },
   { id: 'kavi', group: 'lessons', label: 'Kavi', personal: false },
   { id: 'general', group: 'account', label: 'General', personal: false },
   { id: 'data', group: 'account', label: 'Data and privacy', personal: false },
@@ -87,13 +89,14 @@ export const SETTINGS_ROWS: SettingsRow[] = [
   { id: 'record-lessons', title: 'Record lessons', line: 'Lessons are recorded only when every student has consent.', section: 'lessons', card: 'Recordings' },
   { id: 'watch-recordings', title: 'Students can watch recordings', line: 'Students can play back lessons they were in.', section: 'lessons', card: 'Recordings' },
   { id: 'keep-recordings', title: 'Keep recordings for', line: 'Recordings are deleted after this. Summaries are kept.', section: 'lessons', card: 'Recordings' },
+  { id: 'weekly-hours', title: 'Weekly hours', line: 'The times people who pay for a lesson can pick from.', section: 'availability', card: null },
+  { id: 'booking-rules', title: 'Booking rules', line: 'Minimum notice, gap between lessons, how far ahead, and how late a payer can cancel.', section: 'availability', card: null },
   { id: 'kavi-style', title: 'Writing style', line: 'One style shapes what Kavi drafts for you: lesson summaries, course plans and homework instructions.', section: 'kavi', card: 'Writing style' },
   { id: 'kavi-language', title: 'Language', line: 'English, written in British spelling.', section: 'kavi', card: 'Language and levels' },
   { id: 'kavi-levels', title: 'How you name levels', line: 'Kavi uses these names when it mentions a level.', section: 'kavi', card: 'Language and levels' },
   { id: 'kavi-summaries', title: 'Kavi drafts lesson summaries', line: 'From the recording, or from your lesson notes when you press Draft with Kavi.', section: 'kavi', card: 'What Kavi does' },
   { id: 'kavi-suggestions', title: 'Kavi suggestions on the dashboard', line: 'Suggested next steps on your dashboard based on recent lessons.', section: 'kavi', card: 'What Kavi does' },
   { id: 'kavi-homework-feedback', title: 'Kavi can read handed-in work when you ask for feedback', line: 'Only when you press Draft feedback with Kavi.', section: 'kavi', card: 'What Kavi does' },
-  { id: 'kavi-data', title: 'Where your data goes', line: 'Kavi runs on Deepgram and Anthropic Claude. Nothing is used to train models.', section: 'kavi', card: 'Where your data goes' },
   { id: 'account-name', title: 'Name', line: 'The agency name, or the name of your tutoring.', section: 'general', card: null },
   { id: 'logo', title: 'Logo', line: 'Optional. Shown in the student app.', section: 'general', card: null },
   { id: 'country', title: 'Country and currency', line: 'Used later for billing.', section: 'general', card: null },

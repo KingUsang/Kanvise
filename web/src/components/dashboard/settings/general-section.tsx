@@ -75,7 +75,7 @@ export function GeneralSection({ settings, onSave, onLogo, showTeamLink, highlig
         <SettingRow id="logo" title="Logo" line="Optional. Shown in the student app. Without one, your photo from My profile is shown." highlight={highlight === 'logo'}>
           <div className="flex items-center gap-3">
             {settings.logo_url ? <img src={settings.logo_url} alt="Your logo" className="size-14 rounded-dashboard-control border border-dashboard-outline object-contain" /> : null}
-            <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-4 text-sm font-semibold disabled:opacity-50">
+            <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-4 text-sm font-medium disabled:opacity-50">
               {uploading ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <ImagePlus aria-hidden="true" className="size-4" />}{settings.logo_url ? 'Change logo' : 'Upload logo'}
             </button>
             <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Choose a logo" onChange={(event) => void pick(event.target.files?.[0])} />
@@ -97,7 +97,7 @@ export function GeneralSection({ settings, onSave, onLogo, showTeamLink, highlig
           </Field>
         </div>
         <div id="row-account-timezone" className={`px-5 py-4 sm:px-6 ${hl('account-timezone')}`}>
-          <p className="mb-1.5 text-sm font-semibold">Timezone</p>
+          <p className="mb-1.5 text-sm font-medium">Timezone</p>
           <TimezonePicker label="Account timezone" value={values.timezone} onChange={(timezone) => setValues({ ...values, timezone })} />
           <p className="mt-1.5 text-xs text-dashboard-muted">Used for times in emails and as the starting timezone for new students.</p>
         </div>
@@ -105,7 +105,7 @@ export function GeneralSection({ settings, onSave, onLogo, showTeamLink, highlig
       </SettingsCard>
       {showTeamLink ? (
         <p className="text-dashboard-small text-dashboard-muted">
-          Tutors and team members are not managed here. They have their own pages: <Link href="/dashboard/tutors" className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary underline">Tutors</Link> and <Link href="/dashboard/team" className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary underline">Team</Link>.
+          Tutors and team members are not managed here. They have their own pages: <Link href="/dashboard/tutors" className="inline-flex min-h-11 items-center font-medium text-dashboard-primary underline">Tutors</Link> and <Link href="/dashboard/team" className="inline-flex min-h-11 items-center font-medium text-dashboard-primary underline">Team</Link>.
         </p>
       ) : null}
     </div>

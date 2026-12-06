@@ -4,6 +4,7 @@ import { useEffect, useReducer, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
+import { track } from '@/lib/analytics/posthog-client'
 import {
   ACCOUNT_TYPE_LINE,
   AGENCY_ASK,
@@ -22,7 +23,7 @@ import {
 import { KaviLine, KaviMark } from './kavi-line'
 import { SubjectPicker } from './subject-picker'
 
-const chipClass = 'dashboard-press inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus'
+const chipClass = 'dashboard-press inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus'
 
 function askFor(id: QuestionId) {
   return id === 'subjects' ? SUBJECTS_ASK : choiceQuestions[id].ask
@@ -79,6 +80,12 @@ export function OnboardingChat({ firstName, skipHello = false, saving, saveError
   const [lineShown, setLineShown] = useState(false)
   const { step, answers } = state
   const index = questionNumber(step)
+
+  // Each setup step shown, so the drop-off between steps can be charted. The
+  // account is saved once at the end, so the server cannot see where people stop.
+  useEffect(() => {
+    track('setup_step_viewed', { step })
+  }, [step])
 
   useEffect(() => {
     if (step === 'saving') onSubmit(answers)

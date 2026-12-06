@@ -173,7 +173,7 @@ export function Menu({
           {header ? <div className="border-b border-dashboard-outline px-3 pb-2 pt-1.5">{header}</div> : null}
           {items.map((item, index) => {
             if (item.type === 'separator') return <div key={`sep-${index}`} role="separator" className="my-1 h-px bg-dashboard-outline" />
-            if (item.type === 'heading') return <p key={`heading-${item.label}`} role="presentation" className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-dashboard-muted">{item.label}</p>
+            if (item.type === 'heading') return <p key={`heading-${item.label}`} role="presentation" className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-[0.12em] text-dashboard-muted">{item.label}</p>
             const content = (
               <>
                 {item.icon ? <span aria-hidden="true" className="inline-flex size-5 shrink-0 items-center justify-center text-dashboard-muted">{item.icon}</span> : null}

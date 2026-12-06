@@ -17,9 +17,6 @@ PLUGNMEET_API_SECRET=<server-api-secret>
 PLUGNMEET_WEBHOOK_URL=https://<kanvise-api-host>/webhooks/plugnmeet
 PLUGNMEET_GUEST_ENABLED=true
 RECORDER_CALLBACK_SECRET=<long-random-shared-secret>
-RECORDER_FLEET_ENABLED=true
-RECORDER_FLEET_CONTROLLER_URL=<recorder-controller-function-url>
-RECORDER_FLEET_CONTROLLER_SECRET=<long-random-shared-secret>
 CLASS_LINK_ENCRYPTION_KEY=<base64-encoded-32-byte-key>
 PLUGNMEET_HEALTH_URL=https://<plugnmeet-host>
 ```
@@ -56,8 +53,9 @@ copyright_conf:
 The PlugNmeet server is currently hosted on the Oracle classroom VM.
 It owns the classroom media stack and TURN (`livekit.kanvise.com` and
 `turn.kanvise.com`). The PlugNmeet recorder is intentionally not enabled on
-that VM. Recording capture is a separate AWS on-demand worker; do not treat
-the Oracle classroom VM as a recorder.
+that VM. Recording capture is a separate always-on Hetzner server (see
+[`plugnmeet-recorder.md`](plugnmeet-recorder.md)); do not treat the Oracle
+classroom VM as a recorder.
 
 The installation guide requires a clean Ubuntu/Debian host with a public IP,
 TLS, and the PlugNmeet and TURN subdomains; production guidance calls for at
@@ -85,35 +83,29 @@ and device-specific webcam limits.
 The recorder's `post_transcoding` hook uploads the finished MP4 directly to
 private R2, deletes its local temporary file, and sends an HMAC-signed callback
 to `/webhooks/plugnmeet-recording-upload`. Kanvise verifies the R2 object
-before marking it playable. Deepgram then reads the R2 object and Gemini makes
-a tutor-editable summary draft. A stopped/restarted recording is stored as
+before marking it playable. Deepgram then reads the R2 object and Kavi's
+configured writing provider (Anthropic, Groq, OpenAI or OpenRouter, selected by
+`KAVI_WRITING_PROVIDER` and its API key) makes a tutor-editable summary draft.
+Both steps run only when `DEEPGRAM_API_KEY` is set and
+`KAVI_RECORDING_SUMMARY_ENABLED=true`. A stopped/restarted recording is stored as
 segments; PlugNmeet merges them asynchronously before the student-facing R2
 recording is published. Guest/link recordings use the same verified R2
 delivery, but skip transcription and recap generation. Tutors can create and
 revoke an opaque playback link; the raw R2 URL remains short-lived.
 
-Install [`post-transcoding-r2.sh`](../../infra/plugnmeet-recorder/post-transcoding-r2.sh)
-on the recorder, make it executable, install `curl`, `jq`, and `openssl`, and
-configure it as the recorder's long-lived `post_transcoding` script. Set
-`KANVISE_RECORDER_CALLBACK_URL=https://<kanvise-api-host>` and the same
-`RECORDER_CALLBACK_SECRET` held by the API. The recorder receives one-time
-presigned URLs only; it does not receive broad R2 credentials.
+The recorder's `post_transcoding` hook is
+[`post-transcoding-r2.sh`](../../infra/plugnmeet-recorder/post-transcoding-r2.sh); its
+installation and settings are in [`plugnmeet-recorder.md`](plugnmeet-recorder.md). It
+receives one-time presigned URLs only; it does not receive broad R2 credentials. One
+recorder serves staging and production: the hook asks each API in turn and the one
+that owns the room accepts the recording.
 
-## AWS recorder lifecycle
+## Recorder
 
-The recorder is the explicit encrypted EC2 instance
-`i-0a4d476bf66fc77fd` in `eu-north-1`, stopped by default. A narrow Lambda
-controller has permission only to describe, start, and stop that one ID.
-Kanvise asks it to start at T-10 for an enrolled class (or immediately for
-Start Now), and asks it to stop 45 minutes after the final completed class.
-No recorder port is public.
-
-Configure the instance with two services that share its local recording path
-and NATS connection: `recorderOnly` with `max_limit: 2`, and
-`transcoderOnly` with `max_limit: 1`. Enable the transcoder only after the
-last class has finished, so CPU-heavy 480p conversion cannot compete with a
-live recording. The completed MP4 is uploaded to R2 before the local copy is
-deleted.
+The recorder is the always-on Hetzner server `kanvise-recorder`, described in
+[`plugnmeet-recorder.md`](plugnmeet-recorder.md) with its measured capacity. Kanvise
+no longer starts or stops it: the API does not know about it. A tutor's Record button
+works whenever the room allows recording (the consent rule) and the recorder is up.
 
 ## Smoke test and rollback
 

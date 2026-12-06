@@ -89,7 +89,7 @@ export function SaveStatus({ state, savedAt, onRetry, conflict = false, classNam
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex min-h-11 items-center rounded-dashboard-control px-1 font-semibold text-dashboard-primary underline underline-offset-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus"
+            className="inline-flex min-h-11 items-center rounded-dashboard-control px-1 font-medium text-dashboard-primary underline underline-offset-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus"
           >
             {SAVE_STATUS_COPY.retry}
           </button>

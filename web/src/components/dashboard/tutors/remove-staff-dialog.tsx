@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { AlertDialog, ModalDialog } from '@/components/ui/dialog'
 import { fieldControlClassName } from '@/components/ui/field'
 import { ApiRequestError } from '@/lib/api-request'
@@ -104,7 +103,7 @@ function RemoveStaffForm({ open, row, mode, tutors, agencyName, onClose, onDone,
         <AlertDialog
           open={open}
           title={copy.title}
-          description={<>{copy.body}{failure ? <span role="alert" className="mt-3 block font-semibold text-dashboard-danger">{failure}</span> : null}</>}
+          description={<>{copy.body}{failure ? <span role="alert" className="mt-3 block font-medium text-dashboard-danger">{failure}</span> : null}</>}
           confirmLabel={teaches ? copy.next : copy.confirm}
           pending={pending}
           onCancel={onClose}
@@ -136,7 +135,7 @@ function RemoveStaffForm({ open, row, mode, tutors, agencyName, onClose, onDone,
         <ul className="space-y-3">
           {needed.map((course) => (
             <li key={course.id} className="flex flex-wrap items-center gap-3">
-              <span className="flex min-w-0 flex-1 basis-40 items-center gap-2"><CourseSwatch color={courseColorOf(course)} /><span className="truncate font-semibold">{course.name}</span></span>
+              <span className="flex min-w-0 flex-1 basis-40 items-center gap-2"><span className="truncate font-medium">{course.name}</span></span>
               <select
                 aria-label={`New tutor for ${course.name}`}
                 className={`${fieldControlClassName} min-h-11 w-full sm:w-56`}

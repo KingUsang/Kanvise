@@ -10,6 +10,7 @@ import { createAnotherAccount, onboardingQueryKeys, saveOnboarding } from '@/lib
 import { rememberAccountSwitch } from '@/lib/shell-preferences'
 import { OnboardingChat } from './onboarding-chat'
 import { OnboardingForm } from './onboarding-form'
+import { track } from '@/lib/analytics/posthog-client'
 
 export const SETUP_PATH = '/dashboard/setup'
 
@@ -42,6 +43,7 @@ export function OnboardingExperience({ firstName, another = false }: { firstName
         return
       }
       await saveOnboarding(payload)
+      track('setup_finished', {})
       await queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.state })
       await queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup })
       router.replace(SETUP_PATH)
@@ -59,7 +61,7 @@ export function OnboardingExperience({ firstName, another = false }: { firstName
         <span className="flex items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
           <img src="/kanvise_logo.jpeg" alt="" className="size-7 rounded-md object-cover" />
-          <span className="text-lg font-bold tracking-tight text-dashboard-primary">Kanvise</span>
+          <span className="text-lg font-medium tracking-tight text-dashboard-primary">Kanvise</span>
         </span>
         <span className="flex items-center gap-4">
           {another ? <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-muted hover:text-dashboard-foreground">Cancel</Link> : null}
@@ -68,7 +70,7 @@ export function OnboardingExperience({ firstName, another = false }: { firstName
           </button>
         </span>
       </header>
-      <main id="main-content" className="mx-auto w-full max-w-[560px] px-4 pb-16 pt-6">
+      <main id="main-content" className="mx-auto w-full max-w-[560px] px-4 pb-16 pt-6 md:pt-[12vh]">
         {mode === 'chat' ? (
           <OnboardingChat
               firstName={firstName}

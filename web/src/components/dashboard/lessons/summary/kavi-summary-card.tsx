@@ -112,7 +112,7 @@ export function KaviSummaryCard({
         <div className="flex items-start gap-2.5">
           <KaviMark />
           <div>
-            <h2 id="kavi-summary-heading" className="text-dashboard-body font-semibold text-dashboard-foreground">
+            <h2 id="kavi-summary-heading" className="text-dashboard-body font-medium text-dashboard-foreground">
               {hasShownDraft
                 ? "Check Kavi's draft before completing. It can get things wrong."
                 : recordingPreparing

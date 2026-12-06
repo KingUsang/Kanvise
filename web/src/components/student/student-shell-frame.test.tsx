@@ -21,7 +21,7 @@ describe('StudentShellFrame (SA-03)', () => {
     frame('/dashboard/student/lessons')
     const brand = screen.getAllByRole('link').find((link) => link.textContent === 'Kanvise' && link.closest('header'))
     expect(brand).toHaveAttribute('href', '/dashboard/student')
-    expect(brand).toHaveClass('md:hidden')
+    expect(brand?.closest('header')).toHaveClass('md:hidden')
     expect(brand?.querySelector('img')).not.toBeNull()
     expect(within(screen.getByRole('banner')).queryByText('Lessons')).toBeNull()
   })
@@ -31,7 +31,7 @@ describe('StudentShellFrame (SA-03)', () => {
     expect(screen.queryByRole('button', { name: 'Choose tutoring account' })).not.toBeInTheDocument()
     unmount()
     render(<StudentShellFrame accountName="Chen Maths" personName="Casey Davis" unread={0} pathname="/dashboard/student" accountSwitcher={<button type="button">Choose tutoring account</button>}><p>Content</p></StudentShellFrame>)
-    expect(screen.getByRole('button', { name: 'Choose tutoring account' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Choose tutoring account' }).length).toBeGreaterThan(0)
   })
 
   it('links to Home, Lessons, Homework, Courses, Me and notifications', () => {
@@ -48,12 +48,18 @@ describe('StudentShellFrame (SA-03)', () => {
     expect(screen.getByRole('link', { name: 'Open Me' })).toHaveAttribute('href', '/dashboard/student/me')
   })
 
+  it('shows one sidebar on desktop and no second header there', () => {
+    frame('/dashboard/student')
+    expect(screen.getByRole('banner')).toHaveClass('md:hidden')
+    expect(screen.getByRole('link', { name: /Casey Davis/ })).toHaveAttribute('href', '/dashboard/student/me')
+  })
+
   it('names the bell plainly when nothing is new, and caps the count', () => {
     const { unmount } = frame('/dashboard/student', 0)
-    expect(screen.getByRole('link', { name: 'Notifications' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Notifications' }).length).toBeGreaterThan(0)
     unmount()
     frame('/dashboard/student', 25)
-    expect(screen.getByText('9+')).toBeInTheDocument()
+    expect(screen.getAllByText('9+').length).toBeGreaterThan(0)
   })
 
   it('marks the current tab and has one main landmark', () => {

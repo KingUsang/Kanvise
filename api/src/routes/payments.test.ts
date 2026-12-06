@@ -255,7 +255,7 @@ describe("return-page payment confirmation", () => {
     process.env.PAYSTACK_SECRET_KEY = "sk_test_fake";
     mocks.from.mockReturnValue(selectQuery({ data: { paystack_reference: "ref-1", status: "pending", amount: 100 }, error: null }));
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
-      status: true, data: { status: "success", reference: "ref-1", amount: 10000, id: 77 },
+      status: true, data: { status: "success", reference: "ref-1", amount: 10000, currency: "NGN", id: 77 },
     })));
     mocks.rpc.mockResolvedValue({
       data: { student_auth_id: "auth-1", student_school_id: "school-2", already_processed: false }, error: null,
@@ -267,6 +267,21 @@ describe("return-page payment confirmation", () => {
     expect(await response.json()).toEqual({ data: { status: "successful", already_confirmed: false } });
     expect(mocks.rpc).toHaveBeenCalledWith("confirm_student_payment", expect.objectContaining({ p_paystack_reference: "ref-1" }));
     expect(mocks.updateUserById).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it("refuses a transaction in another currency even when reference and amount match (DEV-PAY-020)", async () => {
+    process.env.PAYSTACK_SECRET_KEY = "sk_test_fake";
+    mocks.from.mockReturnValue(selectQuery({ data: { paystack_reference: "ref-1", status: "pending", amount: 100 }, error: null }));
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      status: true, data: { status: "success", reference: "ref-1", amount: 10000, currency: "USD", id: 77 },
+    })));
+    mocks.rpc.mockClear();
+
+    const response = await paymentsRouter.request("/status/ref-1/confirm", { method: "POST" });
+
+    expect(response.status).toBe(409);
+    expect(mocks.rpc).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });
 });

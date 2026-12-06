@@ -18,6 +18,9 @@ export type HomeworkListItem = {
   to_mark: number
 }
 
+/** A library file on the homework, as students see it (10 HW-01). Opened through the resources download route. */
+export type HomeworkResourceFile = { id: string; title: string; file_name: string; file_type: string; size_bytes: number }
+
 export type HomeworkDetail = {
   id: string
   course_id: string
@@ -31,6 +34,8 @@ export type HomeworkDetail = {
   lesson_id: string | null
   topic_ids: string[]
   closed_at: string | null
+  /** Older API responses have no files. */
+  files?: HomeworkResourceFile[]
   students: Array<{
     id: string
     first_name: string
@@ -57,6 +62,8 @@ export type SetHomeworkBody = {
   max_mark?: number
   lesson_id?: string | null
   topic_ids?: string[]
+  /** Library files for students, up to 10, in order. */
+  resource_ids?: string[]
 }
 
 export async function listHomework(tab: 'all' | 'to_mark' | 'past_due' = 'all'): Promise<HomeworkListItem[]> {
@@ -201,6 +208,7 @@ export type StudentHomeworkDetail = {
   max_mark: number
   attachment_file_key: string | null
   attachment_file_name: string | null
+  files?: HomeworkResourceFile[]
   submission_status: StudentSubmissionStatus
   submission: {
     id: string

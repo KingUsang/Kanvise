@@ -8,7 +8,7 @@ function Version({ label, text }: { label: string; text: string }) {
   const labelId = useId()
   return (
     <div className="min-w-0 space-y-1.5">
-      <p id={labelId} className="text-dashboard-secondary font-semibold text-dashboard-foreground">{label}</p>
+      <p id={labelId} className="text-dashboard-secondary font-medium text-dashboard-foreground">{label}</p>
       <div
         role="region"
         aria-labelledby={labelId}
@@ -39,7 +39,7 @@ export function ConflictBanner({ mine, theirs, onKeepMine, onUseNewer, className
       aria-labelledby={titleId}
       className={`animate-dashboard-menu-in space-y-4 rounded-dashboard-panel border border-dashboard-warning/40 bg-dashboard-warning-surface p-4 ${className}`.trim()}
     >
-      <p id={titleId} className="flex items-start gap-2 text-dashboard-small font-semibold text-dashboard-foreground">
+      <p id={titleId} className="flex items-start gap-2 text-dashboard-small font-medium text-dashboard-foreground">
         <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-dashboard-warning" />
         This changed while you were offline.
       </p>

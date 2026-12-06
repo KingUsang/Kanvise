@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { ResponsiveTable } from '@/components/ui/data-list'
 import { fieldControlClassName } from '@/components/ui/field'
 import { ActiveFilterChips, FilterSheet } from '@/components/ui/filter-sheet'
@@ -42,10 +41,9 @@ function LessonCell({ row }: { row: LessonRow }) {
   const struck = row.status === 'cancelled'
   return (
     <span className="flex min-w-0 items-center gap-3">
-      {row.course ? <CourseSwatch color={courseColorOf({ id: row.course.id, colour: row.course.colour })} size="md" /> : null}
       <span className="min-w-0">
         <span className={`block truncate ${struck ? 'line-through' : ''}`}>{row.title}</span>
-        <span className="block truncate text-dashboard-secondary font-normal text-dashboard-muted">{row.course?.name ?? 'No course'}</span>
+        <span className="block truncate text-dashboard-secondary font-normal text-dashboard-muted">{row.course?.kind === 'lesson_only' ? 'One lesson' : (row.course?.name ?? 'No course')}</span>
       </span>
     </span>
   )
@@ -198,7 +196,7 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
       <TabPanel idPrefix="lessons" id={filters.tab} active>
       <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 basis-full sm:basis-56">
+        <div className="relative min-w-0 flex-1 basis-full sm:max-w-md sm:basis-56">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
           <input
             type="search"
@@ -214,20 +212,20 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
           onApply={() => onFiltersChange({ ...draft, page: 1 })}
         >
           <div className="space-y-4">
-            <label className="block text-sm font-semibold text-dashboard-foreground">Student
+            <label className="block text-sm font-medium text-dashboard-foreground">Student
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.student_id} onChange={(event) => setDraft((current) => ({ ...current, student_id: event.target.value }))}>
                 <option value="">All students</option>
                 {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
               </select>
             </label>
-            <label className="block text-sm font-semibold text-dashboard-foreground">Course
+            <label className="block text-sm font-medium text-dashboard-foreground">Course
               <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.course_id} onChange={(event) => setDraft((current) => ({ ...current, course_id: event.target.value }))}>
                 <option value="">All courses</option>
                 {courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
               </select>
             </label>
             {showTutors && tutors.length > 0 ? (
-              <label className="block text-sm font-semibold text-dashboard-foreground">Tutor
+              <label className="block text-sm font-medium text-dashboard-foreground">Tutor
                 <select className={`${fieldControlClassName} mt-1.5 min-h-11`} value={draft.tutor_id} onChange={(event) => setDraft((current) => ({ ...current, tutor_id: event.target.value }))}>
                   <option value="">All tutors</option>
                   {tutors.map((tutor) => <option key={tutor.id} value={tutor.id}>{tutor.name}</option>)}
@@ -235,7 +233,7 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
               </label>
             ) : null}
             <fieldset className="grid grid-cols-2 gap-3">
-              <legend className="mb-1.5 text-sm font-semibold text-dashboard-foreground">Date range</legend>
+              <legend className="mb-1.5 text-sm font-medium text-dashboard-foreground">Date range</legend>
               <label className="block text-dashboard-small text-dashboard-muted">From
                 <input type="date" className={`${fieldControlClassName} mt-1`} value={draft.from} max={draft.to || undefined} onChange={(event) => setDraft((current) => ({ ...current, from: event.target.value }))} />
               </label>
@@ -267,11 +265,11 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
         <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
           {filtering ? (
             <>
-              <p className="font-semibold text-dashboard-foreground">No lessons match these filters.</p>
+              <p className="font-medium text-dashboard-foreground">No lessons match these filters.</p>
               <Button className="mt-4" variant="outline" onClick={clearAll}>Clear filters</Button>
             </>
           ) : (
-            <p className="font-semibold text-dashboard-foreground">{emptyTabText(filters.tab)}</p>
+            <p className="font-medium text-dashboard-foreground">{emptyTabText(filters.tab)}</p>
           )}
         </section>
       ) : (
@@ -285,12 +283,11 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
             card={{
               title: (row) => (
                 <span className="inline-flex max-w-full items-center gap-2">
-                  {row.course ? <CourseSwatch color={courseColorOf({ id: row.course.id, colour: row.course.colour })} size="md" /> : null}
                   <span className={`truncate ${row.status === 'cancelled' ? 'line-through' : ''}`}>{row.title}</span>
                 </span>
               ),
               details: (row) => [
-                [row.course?.name ?? 'No course', showTutors && row.tutor ? lessonPersonName(row.tutor) : null].filter(Boolean).join(' · '),
+                [row.course?.kind === 'lesson_only' ? 'One lesson' : (row.course?.name ?? 'No course'), showTutors && row.tutor ? lessonPersonName(row.tutor) : null].filter(Boolean).join(' · '),
                 `${formatDay(row.scheduled_at, row.timezone)}, ${lessonTimeAndLength(row)}`,
               ],
               status: (row) => <StatusChip status={chipStatus(row)} />,

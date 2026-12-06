@@ -364,7 +364,7 @@ paymentsRouter.post("/status/:reference/confirm", enforceLearner, async (c) => {
   if (!verifyResponse.ok || !verification.status || verification.data?.status !== "success") {
     return c.json({ data: { status: "pending" } });
   }
-  if (verification.data.reference !== reference || !Number.isInteger(verification.data.amount)
+  if (verification.data.reference !== reference || verification.data.currency !== "NGN" || !Number.isInteger(verification.data.amount)
     || verification.data.amount !== Math.round(Number(payment.amount) * 100)) {
     return c.json({ error: "Paystack transaction details do not match this payment", code: "PAYMENT_MISMATCH" }, 409);
   }
@@ -505,7 +505,7 @@ paymentsRouter.post("/subaccount", enforceAdmin, async (c) => {
         business_name: business_name.trim(),
         ...(existingSubaccount?.subaccount_code ? { bank_code } : { settlement_bank: bank_code }),
         account_number,
-        percentage_charge: 10.0,
+        percentage_charge: 0,
       }),
     });
 
@@ -526,7 +526,7 @@ paymentsRouter.post("/subaccount", enforceAdmin, async (c) => {
         business_name,
         bank_code,
         account_number,
-        percentage_charge: 10.0,
+        percentage_charge: 0,
       }, { onConflict: "school_id" })
       .select()
       .single();

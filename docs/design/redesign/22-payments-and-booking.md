@@ -1,0 +1,60 @@
+# 22 · Payments and booking
+
+Status: **built on branch `feat/paid-lessons`, unapplied migrations, awaiting owner review.**
+Decisions: PAY-101 to PAY-108 in `docs/engineering/DECISION_LEDGER.md`.
+Supersedes the invoice model in `13-billing.md` for lessons and courses.
+
+## Who can do what
+
+| | Independent tutor | Agency owner / admin | Agency tutor |
+|---|---|---|---|
+| Add or change the payout bank account | yes | yes (the agency's account) | never sees bank details |
+| Create a paid one-off lesson or paid course, set prices | yes | yes (may choose any agency tutor to teach) | no |
+| Payments page | yes | yes | no (not in the sidebar) |
+| See that a lesson they teach is paid | yes | yes | read-only "Paid" chip, no amounts |
+| Weekly hours | their own | their own and any agency tutor's | their own |
+| Connect Calendly | their own | their own | their own |
+
+Enforced in Hono (`requireMembershipRole`), every query scoped to the active account.
+
+## Money
+
+- Price is set in NGN, USD, GBP, EUR or CAD. Paystack charges NGN only, so the order stores the price, the rate and the NGN amount (`amount_kobo`). The rate is locked for 30 minutes.
+- No Kanvise fee. The tutor gets the full price; the payer pays the card fee (Paystack setting "Pass fees to customers", account-wide).
+- Confirmation is one idempotent path (`confirm_payment_order`) shared by the webhook, the return page and reconciliation. Amount and currency are checked against Paystack before anything is granted.
+
+## Screens
+
+| ID | Screen | Notes |
+|---|---|---|
+| PAY-01 | Payments page, no bank account | "Get paid through Kanvise" with three steps and a fees note |
+| PAY-02 | Payments page, bank added | payout strip, four tiles, tabs Payments / Payment links, row sheet |
+| PAY-03 | Payout dialog | bank, 10-digit account, automatic name check, change variant; opens in place from wizards, Payments, Setup |
+| PAY-04 | Setup step 6 "Get paid" | opens the payout dialog; skippable |
+| PAY-10 | Lesson wizard: One lesson or Part of a course | default from the entry point |
+| PAY-11 | Lesson wizard: Payment step | Free/Paid, price, currency, client email, "I'll set the time" or "Let them pick" |
+| PAY-12 | Course wizard: Price and seats | seats default from onboarding `class_format` |
+| PAY-13 | Payment link card on lesson and course pages | copy, email, WhatsApp, close |
+| PAY-14 | Public checkout `/pay/[token]` | mobile first; closed, full, ended, paused, no-rate states |
+| PAY-15 | Return `/pay/return` | bounded polling, then paid / failed / slow |
+| PAY-20 | Settings, Availability | weekly hours, rules, Calendly card |
+| PAY-21 | Public booking `/book/[token]` | day strip, Morning/Afternoon/Evening, confirm; booked view with cancel until the notice window; Calendly embed variant |
+
+## Booking
+
+- Slots are the tutor's weekly hours minus their lessons, in 30-minute steps, honouring notice, buffer and horizon. Computed in the tutor's time zone, shown in the payer's.
+- `book_paid_lesson` takes an advisory lock per tutor and relies on the overlap exclusion constraint, so two payers cannot take the same time.
+- A payer can cancel until `cancel_notice_hours` before the lesson; the order returns to `awaiting`, no automatic refund.
+- Emails carry an `.ics` (UID = lesson id; `METHOD:CANCEL` on cancel). An hourly job sends one reminder if the payer has not picked a time after 24 hours.
+
+## Calendly (optional, per tutor)
+
+- OAuth with a signed, 15-minute `state`. Tokens are stored encrypted (AES-256-GCM, `CALENDLY_TOKEN_KEY`).
+- Choosing an event type proves the plan allows single-use scheduling links; otherwise the tutor is told bookings will use Kanvise hours.
+- Each paid order gets its own single-use link. The booking page embeds it prefilled; on `calendly.event_scheduled` the API re-reads the event from Calendly with the tutor's token and checks event type and invitee email before it creates the lesson.
+- A webhook (own signing key per tutor, `Calendly-Webhook-Signature`) is the backstop and handles cancels.
+- If Calendly is disconnected or refuses, that order falls back to Kanvise hours.
+
+## Not built yet
+
+Google Calendar sync, monthly course payments (the data model leaves room), refunds and disputes, a student account invitation after payment, "turn a one-off lesson into a course", a Kanvise fee.

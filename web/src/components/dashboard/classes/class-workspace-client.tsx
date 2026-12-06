@@ -617,10 +617,10 @@ export function ClassWorkspaceClient({
                 <section className="mt-5">
                   <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-dashboard-outline bg-[#faf9ff] px-5 py-4">
                     <div>
-                      <p className="text-xs font-bold uppercase tracking-[.14em] text-dashboard-accent">
+                      <p className="text-xs font-medium uppercase tracking-[.14em] text-dashboard-accent">
                         Class assessment
                       </p>
-                      <h2 className="mt-1 text-xl font-bold text-[#180d62]">
+                      <h2 className="mt-1 text-xl font-medium text-[#180d62]">
                         Create quiz
                       </h2>
                       <p className="mt-1 text-sm text-dashboard-muted">
@@ -634,7 +634,7 @@ export function ClassWorkspaceClient({
                           `/dashboard/classes/${classId}?tab=assessments${subjectSuffix}`,
                         )
                       }
-                      className="rounded-lg border border-[#312783] px-3.5 py-2 text-sm font-bold text-[#312783] hover:bg-[#f1efff]"
+                      className="rounded-lg border border-[#312783] px-3.5 py-2 text-sm font-medium text-[#312783] hover:bg-[#f1efff]"
                     >
                       Back to assessments
                     </button>
@@ -884,11 +884,11 @@ function ClassTutorsPanel({
 
   return <section className="mt-5 space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-dashboard-outline bg-white p-5 shadow-dashboard-card">
-      <div><h2 className="text-lg font-bold text-[#27242d]">Class tutors</h2><p className="mt-1 text-sm text-dashboard-muted">Assign members of your teaching team to the subjects they teach.</p></div>
-      <Link href={`/dashboard/tutors?class=${classId}`} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#312783] px-4 text-sm font-bold text-[#312783]">Invite tutor</Link>
+      <div><h2 className="text-lg font-medium text-[#27242d]">Class tutors</h2><p className="mt-1 text-sm text-dashboard-muted">Assign members of your teaching team to the subjects they teach.</p></div>
+      <Link href={`/dashboard/tutors?class=${classId}`} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#312783] px-4 text-sm font-medium text-[#312783]">Invite tutor</Link>
     </div>
     {loading ? <SectionLoadingState label="Loading class information" cards={2} /> : subjects.map(subject => <article key={subject.id} className="rounded-2xl border border-dashboard-outline bg-white p-5 shadow-dashboard-card">
-      <h3 className="font-bold text-[#27242d]">{subject.name}</h3>
+      <h3 className="font-medium text-[#27242d]">{subject.name}</h3>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {tutors.map(tutor => {
           const checked = subject.tutor_ids?.includes(tutor.id) || false;
@@ -896,7 +896,7 @@ function ClassTutorsPanel({
           const name = [tutor.first_name, tutor.last_name].filter(Boolean).join(' ') || tutor.email || 'Unnamed tutor';
           return <label key={tutor.id} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm ${checked ? 'border-[#312783] bg-[#f1efff]' : 'border-dashboard-outline bg-white'}`}>
             <input type="checkbox" checked={checked} disabled={updating !== null} onChange={() => void toggle(subject, tutor.id)} className="size-4 accent-[#312783]" />
-            <span className="font-semibold text-[#36313b]">{name}</span>
+            <span className="font-medium text-[#36313b]">{name}</span>
             {updating === key ? <span className="ml-auto text-xs text-dashboard-muted">Saving…</span> : null}
           </label>;
         })}
@@ -929,7 +929,7 @@ function WorkspaceRail({
             key={tab.id}
             onClick={() => onSelect(tab.id)}
             aria-current={activeTab === tab.id ? "page" : undefined}
-            className={`relative min-h-12 shrink-0 border-b-[3px] px-4 py-3 text-left text-sm font-semibold transition ${activeTab === tab.id ? "border-[#994704] text-[#211969]" : "border-transparent text-[#625e69] hover:text-[#211969]"}`}
+            className={`relative min-h-12 shrink-0 border-b-[3px] px-4 py-3 text-left text-sm font-medium transition ${activeTab === tab.id ? "border-[#994704] text-[#211969]" : "border-transparent text-[#625e69] hover:text-[#211969]"}`}
           >
             {tab.id === "learners" && isOneToOne ? productTerms.learner : tab.label}
           </button>
@@ -956,10 +956,10 @@ function LearnerDetailSheet({
     <Dialog className="fixed inset-0 z-50 bg-[#17141d]/35 backdrop-blur-[1px]" panelClassName="absolute inset-x-0 bottom-0 max-h-[90vh] overflow-y-auto rounded-t-3xl bg-[#fbfafb] shadow-2xl sm:inset-y-0 sm:left-auto sm:w-[min(680px,92vw)] sm:rounded-none outline-none" label="Learner evidence" onClose={onClose}>
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-dashboard-outline bg-white/95 px-5 py-4 backdrop-blur sm:px-7">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[.14em] text-dashboard-accent">
+            <p className="text-xs font-medium uppercase tracking-[.14em] text-dashboard-accent">
               Learner evidence
             </p>
-            <h2 className="mt-1 text-lg font-bold text-[#180d62]">
+            <h2 className="mt-1 text-lg font-medium text-[#180d62]">
               {detail?.name || productTerms.learner}
             </h2>
           </div>
@@ -981,7 +981,7 @@ function LearnerDetailSheet({
               <button
                 type="button"
                 onClick={onRetry}
-                className="mt-3 rounded-lg border border-[#8d2f22] px-3 py-2 font-semibold"
+                className="mt-3 rounded-lg border border-[#8d2f22] px-3 py-2 font-medium"
               >
                 Try again
               </button>
@@ -1028,7 +1028,7 @@ function ClassAssessmentBackButton({ classId, subjectId, onNavigate }: { classId
     <button
       type="button"
       onClick={() => onNavigate(`/dashboard/classes/${classId}?tab=assessments${subjectId === 'all' ? '' : `&subject=${encodeURIComponent(subjectId)}`}`)}
-      className="mb-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#312783] bg-white px-3.5 text-sm font-bold text-[#312783] hover:bg-[#f1efff]"
+      className="mb-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#312783] bg-white px-3.5 text-sm font-medium text-[#312783] hover:bg-[#f1efff]"
     >
       <ArrowLeft size={16} /> Back to assessments
     </button>
@@ -1048,10 +1048,10 @@ function RecurringSchedule({ slots }: { slots: RecurringSlot[] }) {
   if (!slots.length) return null;
   return (
     <section className="rounded-2xl border border-dashboard-outline bg-white p-5 shadow-dashboard-card sm:p-6">
-      <p className="text-[11px] font-bold uppercase tracking-[.14em] text-dashboard-accent">
+      <p className="text-[11px] font-medium uppercase tracking-[.14em] text-dashboard-accent">
         Recurring teaching times
       </p>
-      <h2 className="mt-1 text-xl font-bold tracking-tight text-[#180d62]">
+      <h2 className="mt-1 text-xl font-medium tracking-tight text-[#180d62]">
         Weekly arrangement
       </h2>
       <p className="mt-1 text-sm leading-6 text-dashboard-muted">
@@ -1063,7 +1063,7 @@ function RecurringSchedule({ slots }: { slots: RecurringSlot[] }) {
             key={slot.id}
             className="rounded-xl border border-dashboard-outline bg-[#fbfaff] px-4 py-3"
           >
-            <p className="font-bold text-[#27242d]">
+            <p className="font-medium text-[#27242d]">
               {slot.title || slot.subject?.name || "Teaching session"}
             </p>
             <p className="mt-1 text-sm text-dashboard-muted">
@@ -1208,7 +1208,7 @@ function ClassPerformance({
     );
   if (insights.learners.length === 1) {
     if (learnerDetailLoading) return <div className="mt-6"><SectionLoadingState label="Loading class information" cards={3} /></div>;
-    if (learnerDetailError) return <section className="mt-6 rounded-2xl border border-[#f0c7c1] bg-[#fff8f7] p-6 text-sm text-[#8d2f22]"><p>{learnerDetailError}</p><button type="button" onClick={onRetryLearnerDetail} className="mt-3 rounded-lg border border-[#8d2f22] px-3 py-2 font-semibold">Try again</button></section>;
+    if (learnerDetailError) return <section className="mt-6 rounded-2xl border border-[#f0c7c1] bg-[#fff8f7] p-6 text-sm text-[#8d2f22]"><p>{learnerDetailError}</p><button type="button" onClick={onRetryLearnerDetail} className="mt-3 rounded-lg border border-[#8d2f22] px-3 py-2 font-medium">Try again</button></section>;
     const learner = learnerDetail || insights.learners[0];
     return (
       <div className="mt-6">
@@ -1287,7 +1287,7 @@ function SubjectChip({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 py-2 text-sm font-semibold outline-none transition-colors focus-visible:outline-2 focus-visible:outline-dashboard-primary focus-visible:outline-offset-2 ${active ? "bg-[#2e2877] text-white shadow-sm" : "border border-[#d8d3d0] bg-white text-[#474551] hover:border-[#2e2877]/40 hover:text-[#180d62]"}`}
+      className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 py-2 text-sm font-medium outline-none transition-colors focus-visible:outline-2 focus-visible:outline-dashboard-primary focus-visible:outline-offset-2 ${active ? "bg-[#2e2877] text-white shadow-sm" : "border border-[#d8d3d0] bg-white text-[#474551] hover:border-[#2e2877]/40 hover:text-[#180d62]"}`}
     >
       {children}
     </button>
@@ -1308,11 +1308,11 @@ function Metric({
     <article className="rounded-xl border border-dashboard-outline bg-[#fbf9f8] p-3.5">
       <div className="flex items-center gap-2 text-[#994704]">
         {icon}
-        <span className="text-[11px] font-bold uppercase tracking-wide">
+        <span className="text-[11px] font-medium uppercase tracking-wide">
           {label}
         </span>
       </div>
-      <p className="mt-3 text-xl font-bold tracking-tight text-[#180d62]">
+      <p className="mt-3 text-xl font-medium tracking-tight text-[#180d62]">
         {value}
       </p>
       <p className="mt-1 text-xs text-dashboard-muted">{detail}</p>
@@ -1431,7 +1431,7 @@ function Overview({
         <section className="overflow-hidden rounded-xl border border-dashboard-outline bg-white shadow-dashboard-card">
           <header className="flex items-center justify-between border-b border-dashboard-outline px-5 py-4 sm:px-6">
             <div>
-              <h2 className="text-base font-bold text-[#180d62]">
+              <h2 className="text-base font-medium text-[#180d62]">
                 Recent activity
               </h2>
               <p className="mt-0.5 text-sm text-dashboard-muted">
@@ -1441,7 +1441,7 @@ function Overview({
             <button
               type="button"
               onClick={onOpenSchedule}
-              className="text-sm font-bold text-[#312783] hover:underline"
+              className="text-sm font-medium text-[#312783] hover:underline"
             >
               View schedule
             </button>
@@ -1463,7 +1463,7 @@ function Overview({
                     )}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-[#27242d]">
+                    <p className="text-sm font-medium text-[#27242d]">
                       {activity.title}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-dashboard-muted">
@@ -1480,7 +1480,7 @@ function Overview({
             </div>
           ) : (
             <div className="px-5 py-10 text-center sm:px-6">
-              <p className="font-bold text-[#27242d]">No activity yet</p>
+              <p className="font-medium text-[#27242d]">No activity yet</p>
               <p className="mt-1 text-sm text-dashboard-muted">
                 Schedule a session or create an assessment to start this class.
               </p>
@@ -1488,7 +1488,7 @@ function Overview({
           )}
         </section>
         <aside className="rounded-xl border border-dashboard-outline bg-white p-5 shadow-dashboard-card">
-          <h2 className="text-base font-bold text-[#180d62]">Quick actions</h2>
+          <h2 className="text-base font-medium text-[#180d62]">Quick actions</h2>
           <div className="mt-4 space-y-2.5">
             <WorkspaceAction
               icon={<CalendarDays size={17} />}
@@ -1513,7 +1513,7 @@ function Overview({
               <button
                 type="button"
                 onClick={() => onSelectSubject("all")}
-                className="flex w-full items-center justify-between px-1 pt-1 text-sm font-bold text-[#312783] hover:underline"
+                className="flex w-full items-center justify-between px-1 pt-1 text-sm font-medium text-[#312783] hover:underline"
               >
                 View all subjects <ChevronRight size={16} />
               </button>
@@ -1540,9 +1540,9 @@ function WorkspaceMetric({
     <article className="rounded-xl border border-dashboard-outline bg-white px-4 py-4 shadow-dashboard-card">
       <div className="flex items-center gap-2 text-[#6b63a9]">
         {icon}
-        <p className="text-xs font-bold text-[#625e69]">{label}</p>
+        <p className="text-xs font-medium text-[#625e69]">{label}</p>
       </div>
-      <p className="mt-3 text-2xl font-bold tracking-tight text-[#180d62]">
+      <p className="mt-3 text-2xl font-medium tracking-tight text-[#180d62]">
         {value}
       </p>
       <p className="mt-1 truncate text-xs text-dashboard-muted">{detail}</p>
@@ -1571,7 +1571,7 @@ function WorkspaceAction({
     >
       <span className={primary ? "text-white" : "text-[#312783]"}>{icon}</span>
       <span className="min-w-0">
-        <span className="block text-sm font-bold">{title}</span>
+        <span className="block text-sm font-medium">{title}</span>
         <span
           className={`mt-0.5 block text-xs ${primary ? "text-[#e1ddff]" : "text-dashboard-muted"}`}
         >
@@ -1608,12 +1608,12 @@ function WorkspaceList({
     <section className="mt-6 rounded-2xl border border-dashboard-outline bg-white p-5 shadow-dashboard-card sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-[#180d62]">{title}</h2>
+          <h2 className="text-xl font-medium text-[#180d62]">{title}</h2>
           <p className="mt-1 text-sm text-dashboard-muted">{description}</p>
         </div>
         <Link
           href={actionHref}
-          className="w-fit text-sm font-semibold text-[#994704] hover:underline"
+          className="w-fit text-sm font-medium text-[#994704] hover:underline"
         >
           {actionLabel}
         </Link>
@@ -1628,11 +1628,11 @@ function WorkspaceList({
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <p className="truncate font-semibold text-[#1b1c1c]">
+                  <p className="truncate font-medium text-[#1b1c1c]">
                     {item.title}
                   </p>
                   {item.live && (
-                    <span className="rounded-full bg-[#ffdad6] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#8d2f22]">
+                    <span className="rounded-full bg-[#ffdad6] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[#8d2f22]">
                       Live
                     </span>
                   )}
@@ -1674,13 +1674,13 @@ function WorkspaceLink({
       <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f7f6ff] text-[#2e2877]">
         {icon}
       </div>
-      <h2 className="mt-4 text-xl font-bold text-[#180d62]">{title}</h2>
+      <h2 className="mt-4 text-xl font-medium text-[#180d62]">{title}</h2>
       <p className="mt-2 max-w-xl text-sm leading-6 text-dashboard-muted">
         {text}
       </p>
       <Link
         href={href}
-        className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[#2e2877] px-4 py-2.5 text-sm font-semibold text-[#2e2877] hover:bg-[#f7f6ff]"
+        className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[#2e2877] px-4 py-2.5 text-sm font-medium text-[#2e2877] hover:bg-[#f7f6ff]"
       >
         {label}
         <ChevronRight size={16} />
@@ -1691,7 +1691,7 @@ function WorkspaceLink({
 function LearnerRoster({ learners }: { learners: LearnerSignal[] }) {
   return (
     <section className="mt-6 rounded-2xl border border-dashboard-outline bg-white p-5 shadow-dashboard-card sm:p-6">
-      <h2 className="text-xl font-bold text-[#180d62]">Learners</h2>
+      <h2 className="text-xl font-medium text-[#180d62]">Learners</h2>
       <p className="mt-1 text-sm text-dashboard-muted">
         Latest learning and participation signals for this class.
       </p>
@@ -1701,17 +1701,17 @@ function LearnerRoster({ learners }: { learners: LearnerSignal[] }) {
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="border-b border-dashboard-outline text-[11px] uppercase tracking-[.1em] text-dashboard-muted">
                 <tr>
-                  <th className="pb-3 font-semibold">Learner</th>
-                  <th className="pb-3 font-semibold">Latest result</th>
-                  <th className="pb-3 font-semibold">Attendance</th>
-                  <th className="pb-3 font-semibold">Last activity</th>
-                  <th className="pb-3 font-semibold">Attention</th>
+                  <th className="pb-3 font-medium">Learner</th>
+                  <th className="pb-3 font-medium">Latest result</th>
+                  <th className="pb-3 font-medium">Attendance</th>
+                  <th className="pb-3 font-medium">Last activity</th>
+                  <th className="pb-3 font-medium">Attention</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-dashboard-outline">
                 {learners.map((learner) => (
                   <tr key={learner.id}>
-                    <td className="py-4 font-semibold text-[#1b1c1c]">
+                    <td className="py-4 font-medium text-[#1b1c1c]">
                       {learner.name}
                     </td>
                     <td className="py-4">
@@ -1744,7 +1744,7 @@ function LearnerRoster({ learners }: { learners: LearnerSignal[] }) {
                 className="rounded-xl border border-dashboard-outline p-4"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <p className="font-semibold text-[#1b1c1c]">{learner.name}</p>
+                  <p className="font-medium text-[#1b1c1c]">{learner.name}</p>
                   <AttentionBadge attention={learner.attention} />
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -1802,10 +1802,10 @@ function PerformancePanel({
     const learner = insights.learners[0];
     return (
       <section className="mt-6 rounded-2xl border border-dashboard-outline bg-white p-5 shadow-dashboard-card sm:p-6">
-        <p className="text-xs font-bold uppercase tracking-[.14em] text-dashboard-accent">
+        <p className="text-xs font-medium uppercase tracking-[.14em] text-dashboard-accent">
           Learner performance
         </p>
-        <h2 className="mt-1 text-2xl font-bold text-[#180d62]">
+        <h2 className="mt-1 text-2xl font-medium text-[#180d62]">
           {learner.name}
         </h2>
         <p className="mt-2 text-sm text-dashboard-muted">
@@ -1847,10 +1847,10 @@ function PerformancePanel({
   return (
     <section className="mt-6 space-y-5">
       <div className="rounded-2xl border border-dashboard-outline bg-white p-5 shadow-dashboard-card sm:p-6">
-        <p className="text-xs font-bold uppercase tracking-[.14em] text-dashboard-accent">
+        <p className="text-xs font-medium uppercase tracking-[.14em] text-dashboard-accent">
           Class health
         </p>
-        <h2 className="mt-1 text-2xl font-bold text-[#180d62]">
+        <h2 className="mt-1 text-2xl font-medium text-[#180d62]">
           Understand what is happening
         </h2>
         <p className="mt-2 text-sm text-dashboard-muted">
@@ -1886,7 +1886,7 @@ function PerformancePanel({
         </div>
       </div>
       <div className="rounded-2xl border border-dashboard-outline bg-white p-5 shadow-dashboard-card sm:p-6">
-        <h2 className="text-xl font-bold text-[#180d62]">Needs attention</h2>
+        <h2 className="text-xl font-medium text-[#180d62]">Needs attention</h2>
         <div className="mt-4 divide-y divide-dashboard-outline">
           {attention.map((learner) => (
             <div
@@ -1894,7 +1894,7 @@ function PerformancePanel({
               className="flex items-center justify-between gap-4 py-3"
             >
               <div>
-                <p className="font-semibold text-[#1b1c1c]">{learner.name}</p>
+                <p className="font-medium text-[#1b1c1c]">{learner.name}</p>
                 <p className="mt-1 text-sm text-[#8d2f22]">
                   {attentionReason(learner)}
                 </p>
@@ -1925,7 +1925,7 @@ function AttentionBadge({
         : "bg-[#f5f3f2] text-[#625e69]";
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${tone}`}
+      className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium ${tone}`}
     >
       {attention}
     </span>
@@ -1935,7 +1935,7 @@ function Signal({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-xs text-dashboard-muted">{label}</dt>
-      <dd className="mt-1 font-semibold text-[#1b1c1c]">{value}</dd>
+      <dd className="mt-1 font-medium text-[#1b1c1c]">{value}</dd>
     </div>
   );
 }

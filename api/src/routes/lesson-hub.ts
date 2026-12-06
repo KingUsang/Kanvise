@@ -7,7 +7,7 @@ import {
   profileResolutionMiddleware,
   requireMembershipRole,
 } from '../middleware/auth'
-import { reachProductCourse } from '../lib/course-reach'
+import { reachLessonCourse } from '../lib/course-reach'
 import {
   chunks,
   COURSE_COLUMNS,
@@ -38,6 +38,7 @@ import {
   handleLessonSummaryFinalizedForKaviSafe,
 } from '../kavi/jobs/maintenance'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 /*
  * Lessons (05, 03 DB-03, 09). One router for the staff Lessons and Calendar
@@ -430,7 +431,7 @@ lessonHubRouter.post('/clashes', staff, async (c) => {
   try {
     const account = accountOf(c)
     const user = userOf(c)
-    const course = await reachProductCourse(c, input.course_id)
+    const course = await reachLessonCourse(c, input.course_id)
     if (!course) return c.json({ error: 'Course not found', code: 'NOT_FOUND' }, 404)
     // An agency tutor schedules for themselves, so only their own lessons can clash with theirs.
     const tutorId = isAdminOf(c) ? (input.tutor_id ?? user.id) : user.id
@@ -564,7 +565,7 @@ lessonHubRouter.post('/', staff, async (c) => {
   try {
     const account = accountOf(c)
     const user = userOf(c)
-    const course = await reachProductCourse(c, input.course_id)
+    const course = await reachLessonCourse(c, input.course_id)
     if (!course) return c.json({ error: 'Course not found', code: 'NOT_FOUND' }, 404)
     if (course.is_sample) return sampleBlocked(c)
     if (course.status === 'archived') return c.json({ error: 'Restore this course before you schedule lessons.', code: 'COURSE_ARCHIVED' }, 409)
@@ -584,9 +585,61 @@ lessonHubRouter.post('/', staff, async (c) => {
     })
     if (error) return answer(c, error, 'schedule the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
+    if (ids[0]) {
+      trackForProfile('lesson_scheduled', user.id, {
+        account_id: account.id, course_id: course.id, lesson_id: ids[0], recurring: ids.length > 1, lesson_count: ids.length,
+      }, { uuid: eventUuid('lesson_scheduled', ids[0]) })
+    }
     return c.json({
       data: { lesson_ids: ids, first_lesson_id: ids[0] ?? null, count: ids.length, series_id: (data as any)?.series_id ?? null },
       message: ids.length === 1 ? 'Lesson scheduled' : `${ids.length} lessons scheduled`,
+    }, 201)
+  } catch (error) {
+    return failed(c, error, 'schedule the lesson')
+  }
+})
+
+// ---------------------------------------------------------------------------
+// POST /lesson-hub/one-off: one lesson with no visible course (22 payments and booking)
+// ---------------------------------------------------------------------------
+
+const oneOffBodySchema = z.object({
+  tutor_id: uuid.optional(),
+  title: z.string().trim().min(1).max(160),
+  // A paid lesson may be made before anyone has paid; the payer becomes the student.
+  student_ids: z.array(uuid).max(50).default([]),
+  allow_empty: z.boolean().optional(),
+  timezone: timeFields.timezone,
+  starts_at_local: timeFields.starts_at_local,
+  duration_minutes: timeFields.duration_minutes,
+}).strict()
+
+// Admin only: it can add students to the account's roster, which agency tutors may not do (00 section 14c).
+lessonHubRouter.post('/one-off', adminOnly, async (c) => {
+  const parsed = oneOffBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return createProblem(c, parsed.error.issues[0])
+  const input = parsed.data
+  const studentIds = [...new Set(input.student_ids)]
+  if (studentIds.length === 0 && !input.allow_empty) return invalid(c, 'student_ids', 'Choose at least one student.')
+  try {
+    const account = accountOf(c)
+    const user = userOf(c)
+    const { data, error } = await db.rpc('schedule_one_off_lesson', {
+      p_school_id: account.id,
+      p_actor_id: user.id,
+      p_tutor_id: input.tutor_id ?? user.id,
+      p_title: input.title,
+      p_timezone: input.timezone,
+      p_local_start: input.starts_at_local,
+      p_duration_minutes: input.duration_minutes,
+      p_student_ids: studentIds,
+      p_allow_empty: Boolean(input.allow_empty),
+    })
+    if (error) return answer(c, error, 'schedule the lesson')
+    const ids = ((data as any)?.lesson_ids || []) as string[]
+    return c.json({
+      data: { lesson_ids: ids, first_lesson_id: ids[0] ?? null, course_id: (data as any)?.course_id ?? null, count: ids.length },
+      message: 'Lesson scheduled',
     }, 201)
   } catch (error) {
     return failed(c, error, 'schedule the lesson')
@@ -817,6 +870,10 @@ lessonHubRouter.post('/:id/cancel', staff, async (c) => {
     if (error) return answer(c, error, 'cancel the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
     const skipped = Number((data as any)?.skipped) || 0
+    // Counted when cancelled. An Undo within five minutes is not subtracted.
+    for (const lessonId of ids) {
+      trackForProfile('lesson_cancelled', userOf(c).id, { account_id: account.id, course_id: found.lesson.course_id ?? null, lesson_id: lessonId }, { uuid: eventUuid('lesson_cancelled', lessonId) })
+    }
     return c.json({
       data: { lesson_ids: ids, cancelled_at: (data as any)?.cancelled_at ?? null, undo_seconds: UNDO_WINDOW_MS / 1000, skipped },
       message: (ids.length === 1 ? 'Lesson cancelled' : `${ids.length} lessons cancelled`) + skippedNote(skipped),
@@ -890,6 +947,65 @@ lessonHubRouter.put('/:id/notes', staff, async (c) => {
   }
 })
 
+const planLine = z.string().max(500)
+const planSchema = z.object({
+  objectives: z.array(planLine).max(30),
+  timed_structure: z.array(z.object({ title: z.string().max(200), minutes: z.number().int().min(1).max(600), details: z.string().max(2000) }).strict()).max(30),
+  activities: z.array(planLine).max(30),
+  check_for_understanding: z.array(planLine).max(30),
+}).strict()
+const planBodySchema = z.object({
+  plan: planSchema,
+  source: z.enum(['kavi', 'manual']),
+  kavi_draft_id: uuid.nullable().optional(),
+  edited: z.boolean().default(false),
+}).strict()
+
+type StoredPlan = { plan: z.infer<typeof planSchema>; source: 'kavi' | 'manual'; kavi_draft_id: string | null; edited: boolean; updated_at: string }
+
+// GET /lesson-hub/:id/plan: the lesson plan (05 LP-01), or null. Staff only; students never read it.
+lessonHubRouter.get('/:id/plan', staff, async (c) => {
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const row = rethrow(await db.from('lesson_plans').select('plan, source, kavi_draft_id, edited, updated_at').eq('school_id', accountOf(c).id).eq('lesson_id', found.lesson.id).maybeSingle()) as StoredPlan | null
+    return c.json({ data: row ?? null })
+  } catch (error) {
+    return failed(c, error, 'load the lesson plan')
+  }
+})
+
+// PUT /lesson-hub/:id/plan: keep or save the lesson plan.
+lessonHubRouter.put('/:id/plan', staff, async (c) => {
+  const parsed = planBodySchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return invalid(c, 'plan', 'This lesson plan has something we can\'t save. Check it and try again.')
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { data, error } = await db.rpc('save_lesson_plan', {
+      p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id,
+      p_plan: parsed.data.plan, p_source: parsed.data.source, p_kavi_draft_id: parsed.data.kavi_draft_id ?? null, p_edited: parsed.data.edited,
+    })
+    if (error) return answer(c, error, 'save the lesson plan')
+    return c.json({ data: { updated_at: data } })
+  } catch (error) {
+    return failed(c, error, 'save the lesson plan')
+  }
+})
+
+// DELETE /lesson-hub/:id/plan: clear the lesson plan.
+lessonHubRouter.delete('/:id/plan', staff, async (c) => {
+  try {
+    const found = await reachLesson(c, c.req.param('id') as string)
+    if ('error' in found) return found.error
+    const { error } = await db.rpc('clear_lesson_plan', { p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id })
+    if (error) return answer(c, error, 'clear the lesson plan')
+    return c.json({ data: { cleared: true } })
+  } catch (error) {
+    return failed(c, error, 'clear the lesson plan')
+  }
+})
+
 // ---------------------------------------------------------------------------
 // Lesson summary (08 SM-01 to SM-06)
 // ---------------------------------------------------------------------------
@@ -958,6 +1074,8 @@ lessonHubRouter.post('/:id/summary/complete', staff, async (c) => {
     if ('error' in found) return found.error
     const { data, error } = await db.rpc('complete_lesson_summary', { p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id })
     if (error) return answer(c, error, 'complete the summary')
+    // Fired when the summary is completed, not on each autosave of the note.
+    trackForProfile('lesson_notes_saved', userOf(c).id, { account_id: accountOf(c).id, course_id: found.lesson.course_id ?? null, lesson_id: found.lesson.id }, { uuid: eventUuid('lesson_notes_saved', found.lesson.id) })
     await handleLessonSummaryFinalizedForKaviSafe({
       schoolId: accountOf(c).id,
       lessonId: found.lesson.id,

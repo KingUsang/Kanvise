@@ -386,10 +386,10 @@ const homeworkSuggestionTemplate: KaviTemplateDefinition<'homework_suggestion'> 
   buildPrompt: ({ context, settings, repairError }) => ({
     systemPrompt: buildSharedSystemPreamble(
       settings,
-      'Task: Suggest one focused homework title and clear student-facing instructions reinforcing what needs practice from the lesson.',
+      'Task: Suggest one focused homework title and clear student-facing instructions reinforcing what needs practice. Use, in this order: tutor_brief if given (what the tutor asked for), the latest lesson summary (what_to_work_on first), and focus_topics (Needs work before Next). Only link topic_ids from allowed_topic_ids.',
     ),
     userPrompt: buildUserPromptWithRepair(
-      'Draft a homework suggestion from the lesson topics and summary context below.',
+      'Draft a homework suggestion from the lesson or course context below.',
       context,
       repairError,
     ),

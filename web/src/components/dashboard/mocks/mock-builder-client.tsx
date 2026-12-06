@@ -1641,7 +1641,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
   if (!classContext && audienceScope === "direct_link") {
     return (
       <div className="mx-auto max-w-xl p-8 text-center">
-        <h1 className="text-xl font-semibold text-[#1b1c1c]">
+        <h1 className="text-xl font-medium text-[#1b1c1c]">
           Quizzes are created inside a Class
         </h1>
         <p className="mt-2 text-sm leading-6 text-[#474551]">
@@ -1650,7 +1650,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
         </p>
         <Link
           href="/dashboard/classes"
-          className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-[#2e2877] px-5 text-sm font-semibold text-white"
+          className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-[#2e2877] px-5 text-sm font-medium text-white"
         >
           Go to my Classes
         </Link>
@@ -1662,7 +1662,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
     <div className="w-full pb-20">
       {isReadOnly && (
         <div className="bg-[#fff4f2] border-l-4 border-[#ba1a1a] text-[#ba1a1a] p-4 mb-6 rounded shadow-sm">
-          <p className="font-semibold text-[15px] flex items-center gap-2">
+          <p className="font-medium text-[15px] flex items-center gap-2">
             <span className="material-symbols-outlined text-[20px]">lock</span>
             Published quiz
           </p>
@@ -1676,7 +1676,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
       {subjectToDelete && (
         <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1] outline-none" label="Confirm deleting Subject" onClose={() => setSubjectToDelete(null)}>
           <div>
-            <h3 className="text-[18px] font-semibold text-[#1b1c1c] mb-2 flex items-center gap-2">
+            <h3 className="text-[18px] font-medium text-[#1b1c1c] mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#ba1a1a]">
                 warning
               </span>
@@ -1706,7 +1706,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
       {setupChangeToConfirm && (
         <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1] outline-none" label="Confirm changing setup" onClose={() => setSetupChangeToConfirm(null)}>
           <div>
-            <h3 className="text-[18px] font-semibold text-[#1b1c1c] mb-2 flex items-center gap-2">
+            <h3 className="text-[18px] font-medium text-[#1b1c1c] mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#ba1a1a]">
                 warning
               </span>
@@ -1738,7 +1738,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
       {questionToDelete && (
         <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1] outline-none" label="Confirm deleting question" onClose={() => setQuestionToDelete(null)}>
           <div>
-            <h3 className="text-[18px] font-semibold text-[#1b1c1c] mb-2 flex items-center gap-2">
+            <h3 className="text-[18px] font-medium text-[#1b1c1c] mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#ba1a1a]">
                 warning
               </span>
@@ -1771,10 +1771,10 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
           <div>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C26627]">
+                <p className="text-xs font-medium uppercase tracking-[0.16em] text-[#C26627]">
                   Before you publish
                 </p>
-                <h3 className="mt-1 text-2xl font-bold text-[#1b1c1c]">
+                <h3 className="mt-1 text-2xl font-medium text-[#1b1c1c]">
                   Review this quiz
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-[#474551]">
@@ -1795,19 +1795,19 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
             <div className="mt-6 grid gap-3 sm:grid-cols-3">
               <div className="rounded-lg bg-[#f8f6ff] p-4">
                 <p className="text-xs text-[#787582]">Questions</p>
-                <p className="mt-1 text-lg font-bold text-[#1b1c1c]">
+                <p className="mt-1 text-lg font-medium text-[#1b1c1c]">
                   {questions.length + selectedBankQuestions.length}
                 </p>
               </div>
               <div className="rounded-lg bg-[#f8f6ff] p-4">
                 <p className="text-xs text-[#787582]">Audience</p>
-                <p className="mt-1 text-sm font-bold text-[#1b1c1c]">
+                <p className="mt-1 text-sm font-medium text-[#1b1c1c]">
                   {audienceSummary}
                 </p>
               </div>
               <div className="rounded-lg bg-[#f8f6ff] p-4">
                 <p className="text-xs text-[#787582]">Timing</p>
-                <p className="mt-1 text-sm font-bold text-[#1b1c1c]">
+                <p className="mt-1 text-sm font-medium text-[#1b1c1c]">
                   {isUntimed ? "Untimed" : `${timeLimit} minutes`}
                 </p>
               </div>
@@ -1815,7 +1815,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
 
             {publishReview.errors.length > 0 && (
               <div className="mt-5 rounded-lg border border-[#f0b6b6] bg-[#fff4f2] p-4">
-                <p className="font-semibold text-[#ba1a1a]">
+                <p className="font-medium text-[#ba1a1a]">
                   Fix these before publishing
                 </p>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-5 text-[#7f1d1d]">
@@ -1827,7 +1827,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
             )}
             {publishReview.warnings.length > 0 && (
               <div className="mt-5 rounded-lg border border-[#e8d7a5] bg-[#fffaf0] p-4">
-                <p className="font-semibold text-[#7a4b00]">
+                <p className="font-medium text-[#7a4b00]">
                   Please check these items
                 </p>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-5 text-[#7a4b00]">
@@ -1848,7 +1848,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
               <button
                 type="button"
                 onClick={() => setIsReviewOpen(false)}
-                className="rounded-lg border border-[#c8c5d2] px-4 py-2.5 text-sm font-semibold text-[#474551] hover:bg-[#f8f6ff]"
+                className="rounded-lg border border-[#c8c5d2] px-4 py-2.5 text-sm font-medium text-[#474551] hover:bg-[#f8f6ff]"
               >
                 Go back and edit
               </button>
@@ -1857,7 +1857,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                 disabled={publishReview.errors.length > 0 || isSaving}
                 onClick={() => void handleSave(true)}
                 aria-busy={isSaving}
-                className="inline-flex min-w-44 items-center justify-center gap-2 rounded-lg bg-[#C26627] px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-65"
+                className="inline-flex min-w-44 items-center justify-center gap-2 rounded-lg bg-[#C26627] px-5 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-65"
               >
                 {isSaving && (
                   <span className="material-symbols-outlined animate-spin text-[18px]">
@@ -1907,7 +1907,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                 type="button"
                 onClick={() => setIsPreviewOpen(true)}
                 disabled={draftPreviewQuestions.length === 0}
-                className="inline-flex items-center gap-2 rounded border border-[#c8c5d2] px-4 py-2.5 text-sm font-semibold text-[#2e2877] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center gap-2 rounded border border-[#c8c5d2] px-4 py-2.5 text-sm font-medium text-[#2e2877] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <span className="material-symbols-outlined text-[18px]">
                   preview
@@ -1917,7 +1917,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
               <button
                 onClick={() => handleSave(false)}
                 disabled={isReadOnly || isSaving}
-                className="px-6 py-2.5 border border-[#c8c5d2] text-[#1b1c1c] font-semibold text-sm rounded hover:bg-gray-50 hover:shadow-sm transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-6 py-2.5 border border-[#c8c5d2] text-[#1b1c1c] font-medium text-sm rounded hover:bg-gray-50 hover:shadow-sm transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSaving ? "Saving…" : "Save as Draft"}
               </button>
@@ -1940,7 +1940,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
             <section className="mb-6 rounded-xl border border-[#e4e2e1] bg-white p-4 shadow-sm">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-sm font-semibold text-[#1b1c1c]">Subjects</p>
+                  <p className="text-sm font-medium text-[#1b1c1c]">Subjects</p>
                   <p className="mt-0.5 text-xs text-[#716c76]">
                     Choose a subject, then add only its questions.
                   </p>
@@ -1991,7 +1991,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                         type="button"
                         disabled={!newSubjectName.trim()}
                         onClick={addManualSubject}
-                        className="rounded-lg bg-[#2e2877] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                        className="rounded-lg bg-[#2e2877] px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
                       >
                         Add
                       </button>
@@ -2012,7 +2012,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                       key={course.id}
                       type="button"
                       onClick={() => setActiveSubjectCourseId(course.id)}
-                      className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm ${resolvedActiveSubjectCourseId === course.id ? "border-[#2e2877] bg-[#2e2877] font-semibold text-white" : "border-[#d7d1cb] bg-white text-[#474551] hover:border-[#2e2877]"}`}
+                      className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm ${resolvedActiveSubjectCourseId === course.id ? "border-[#2e2877] bg-[#2e2877] font-medium text-white" : "border-[#d7d1cb] bg-white text-[#474551] hover:border-[#2e2877]"}`}
                     >
                       <span>{course.label}</span>
                       <span
@@ -2029,7 +2029,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                     onClick={() =>
                       setActiveSubjectCourseId(UNASSIGNED_SUBJECT_ID)
                     }
-                    className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm ${resolvedActiveSubjectCourseId === UNASSIGNED_SUBJECT_ID ? "border-[#ba1a1a] bg-[#fff1ed] font-semibold text-[#9b2f20]" : "border-[#f0b6b0] text-[#9b2f20]"}`}
+                    className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm ${resolvedActiveSubjectCourseId === UNASSIGNED_SUBJECT_ID ? "border-[#ba1a1a] bg-[#fff1ed] font-medium text-[#9b2f20]" : "border-[#f0b6b0] text-[#9b2f20]"}`}
                   >
                     Needs subject <span>{unassignedQuestionCount}</span>
                   </button>
@@ -2040,10 +2040,10 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
           <div className="flex min-w-0 flex-col gap-6">
             {isMultiSubject && (
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#994704]">
+                <p className="text-xs font-medium uppercase tracking-wider text-[#994704]">
                   {classContext ? "Class subjects" : "Multi-subject paper"}
                 </p>
-                <h2 className="mt-1 text-2xl font-bold text-[#1b1c1c]">
+                <h2 className="mt-1 text-2xl font-medium text-[#1b1c1c]">
                   {resolvedActiveSubjectCourseId === UNASSIGNED_SUBJECT_ID
                     ? "Needs review"
                     : selectedSubjectCourses.find(
@@ -2067,7 +2067,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div aria-live="polite">
-                    <p className="font-semibold text-[#166534]">
+                    <p className="font-medium text-[#166534]">
                       AI import complete · {documentImportSummary.questionCount}{" "}
                       question
                       {documentImportSummary.questionCount === 1 ? "" : "s"}{" "}
@@ -2085,7 +2085,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                   <button
                     type="button"
                     onClick={showImportedQuestions}
-                    className="shrink-0 rounded border border-[#8fc7a2] bg-white px-3 py-2 text-xs font-semibold text-[#166534] hover:bg-[#edf8f1]"
+                    className="shrink-0 rounded border border-[#8fc7a2] bg-white px-3 py-2 text-xs font-medium text-[#166534] hover:bg-[#edf8f1]"
                   >
                     Review questions
                   </button>
@@ -2103,7 +2103,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                       library_add
                     </span>
                   </div>
-                  <h3 className="mt-4 text-xl font-bold text-[#180d62]">
+                  <h3 className="mt-4 text-xl font-medium text-[#180d62]">
                     Add your first subject
                   </h3>
                   <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#474551]">
@@ -2113,7 +2113,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                   <button
                     type="button"
                     onClick={() => setShowImportPanel(true)}
-                    className="mt-5 text-sm font-semibold text-[#2e2877] underline-offset-4 hover:underline"
+                    className="mt-5 text-sm font-medium text-[#2e2877] underline-offset-4 hover:underline"
                   >
                     Or import a complete paper
                   </button>
@@ -2131,7 +2131,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                       quiz
                     </span>
                   </div>
-                  <h3 className="mt-4 text-xl font-bold text-[#180d62]">
+                  <h3 className="mt-4 text-xl font-medium text-[#180d62]">
                     Add your first question
                   </h3>
                   <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#474551]">
@@ -2189,7 +2189,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
               (visibleQuestions.length > 0 ||
                 visibleBankQuestions.length > 0) && (
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e4e2e1] bg-[#fbf9f8] p-3">
-                  <span className="mr-1 text-sm font-semibold text-[#474551]">
+                  <span className="mr-1 text-sm font-medium text-[#474551]">
                     {isMultiSubject
                       ? `Add to ${activeSubjectSection?.name || "this subject"}`
                       : "Add to this quiz"}
@@ -2197,21 +2197,21 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                   <button
                     type="button"
                     onClick={handleAddMCQ}
-                    className="rounded-lg bg-[#2e2877] px-3 py-2 text-sm font-semibold text-white"
+                    className="rounded-lg bg-[#2e2877] px-3 py-2 text-sm font-medium text-white"
                   >
                     + MCQ
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowImportPanel((open) => !open)}
-                    className="rounded-lg border border-[#c8c5d2] px-3 py-2 text-sm font-semibold"
+                    className="rounded-lg border border-[#c8c5d2] px-3 py-2 text-sm font-medium"
                   >
                     Import paper
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowBankPicker((open) => !open)}
-                    className="rounded-lg border border-[#c8c5d2] px-3 py-2 text-sm font-semibold"
+                    className="rounded-lg border border-[#c8c5d2] px-3 py-2 text-sm font-medium"
                   >
                     Question bank
                   </button>
@@ -2228,7 +2228,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
               )}
             {!isReadOnly && visibleQuestions.length > 0 && (
               <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#e4e2e1] bg-[#fbf9f8] p-3">
-                <span className="text-sm font-semibold text-[#474551]">
+                <span className="text-sm font-medium text-[#474551]">
                   {isMultiSubject
                     ? `Assign marks in ${activeSubjectSection?.name || "this subject"}:`
                     : "Assign marks:"}
@@ -2253,7 +2253,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                 <button
                   type="button"
                   onClick={applyBulkMarks}
-                  className="rounded bg-[#e4e2e1] px-3 py-1.5 text-sm font-semibold text-[#1b1c1c] hover:bg-[#d9d3ef]"
+                  className="rounded bg-[#e4e2e1] px-3 py-1.5 text-sm font-medium text-[#1b1c1c] hover:bg-[#d9d3ef]"
                 >
                   Apply to {visibleQuestions.length}
                   {isMultiSubject
@@ -2270,7 +2270,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#2e2877]">
+                      <div className="mb-2 flex items-center gap-2 text-xs font-medium text-[#2e2877]">
                         <span className="material-symbols-outlined text-base">
                           inventory_2
                         </span>
@@ -2321,7 +2321,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                               ),
                             );
                           }}
-                          className="rounded border border-[#c8c5d2] px-2.5 py-1.5 text-xs font-semibold text-[#2e2877]"
+                          className="rounded border border-[#c8c5d2] px-2.5 py-1.5 text-xs font-medium text-[#2e2877]"
                         >
                           Edit a copy
                         </button>
@@ -2357,11 +2357,11 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                   <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-center gap-2 sm:gap-3">
                       <span
-                        className={`px-2.5 py-0.5 rounded text-[12px] font-bold ${q.question_type === "mcq" ? "bg-[#e3dfff] text-[#180d62]" : "bg-[#ffdbc9] text-[#994704]"}`}
+                        className={`px-2.5 py-0.5 rounded text-[12px] font-medium ${q.question_type === "mcq" ? "bg-[#e3dfff] text-[#180d62]" : "bg-[#ffdbc9] text-[#994704]"}`}
                       >
                         Q{idx + 1}
                       </span>
-                      <span className="text-[12px] font-semibold text-[#787582] uppercase tracking-wider">
+                      <span className="text-[12px] font-medium text-[#787582] uppercase tracking-wider">
                         {q.question_type === "mcq"
                           ? "Multiple Choice"
                           : "Theory / Essay"}
@@ -2398,7 +2398,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                     </div>
                   </div>
                   {isMultiSubject && (
-                    <label className="mb-4 block text-xs font-semibold text-[#474551]">
+                    <label className="mb-4 block text-xs font-medium text-[#474551]">
                       Subject section
                       <select
                         value={q.section_id || ""}
@@ -2435,7 +2435,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                   {(q.source_page || q.review_reasons?.length) && (
                     <div className="mb-4 rounded-lg border border-[#e8d7a5] bg-[#fffaf0] px-4 py-3 text-xs leading-5 text-[#7a4b00]">
                       {q.source_page && (
-                        <p className="font-semibold">
+                        <p className="font-medium">
                           Imported from PDF page {q.source_page}.
                         </p>
                       )}
@@ -2459,7 +2459,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
 
                     {q.content_blocks?.length ? (
                       <div className="mb-5 rounded-lg border border-[#d9d3ef] bg-[#faf9ff] p-4">
-                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#787582]">
+                        <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[#787582]">
                           Formatted content preview
                         </p>
                         {q.content_blocks.map((block, blockIndex) =>
@@ -2467,7 +2467,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                           block.type === "chemistry" ? (
                             <label
                               key={`${q.id}_block_${blockIndex}`}
-                              className="mb-3 block text-xs font-semibold text-[#474551]"
+                              className="mb-3 block text-xs font-medium text-[#474551]"
                             >
                               {block.type === "equation"
                                 ? "Mathematical equation (LaTeX)"
@@ -2589,7 +2589,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                                 ),
                               );
                             }}
-                            className="flex items-center gap-1.5 text-[#2e2877] text-[14px] font-semibold mt-4 hover:underline ml-9 cursor-pointer opacity-80 hover:opacity-100 transition-opacity"
+                            className="flex items-center gap-1.5 text-[#2e2877] text-[14px] font-medium mt-4 hover:underline ml-9 cursor-pointer opacity-80 hover:opacity-100 transition-opacity"
                           >
                             <span className="material-symbols-outlined text-[18px]">
                               add
@@ -2610,7 +2610,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                 {showImportPanel && (
                   <div className="order-2">
                     <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-[16px] font-semibold text-[#1b1c1c]">
+                      <h3 className="text-[16px] font-medium text-[#1b1c1c]">
                         Import a complete paper
                       </h3>
                       <button
@@ -2645,7 +2645,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                         <div className="w-full max-w-xl">
                           <MockImportProgressCard progress={importProgress} />
                           {!isUploading && (
-                            <p className="mt-3 text-center text-xs font-semibold text-[#2e2877]">
+                            <p className="mt-3 text-center text-xs font-medium text-[#2e2877]">
                               Choose another document
                             </p>
                           )}
@@ -2657,7 +2657,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                               cloud_upload
                             </span>
                           </div>
-                          <span className="text-[15px] font-semibold text-[#1b1c1c] mb-1">
+                          <span className="text-[15px] font-medium text-[#1b1c1c] mb-1">
                             Click to upload or drag and drop
                           </span>
                           <span className="text-[13px] font-normal text-[#474551]">
@@ -2671,7 +2671,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                     </label>
                     {documentImportSummary && (
                       <div className="mt-3 rounded-lg border border-[#d9d3ef] bg-[#faf9ff] p-3 text-xs leading-5 text-[#474551]">
-                        <p className="font-semibold text-[#2e2877]">
+                        <p className="font-medium text-[#2e2877]">
                           Document draft imported
                           {documentImportSummary.pageCount
                             ? ` · ${documentImportSummary.pageCount} pages`
@@ -2694,16 +2694,16 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                   <div className="order-2 rounded-lg border border-[#c8c5d2] bg-white p-5">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <h3 className="font-semibold text-[#1b1c1c]">
+                        <h3 className="font-medium text-[#1b1c1c]">
                           Reuse questions from your bank
                         </h3>
                         <p className="mt-1 text-sm text-[#474551]">
                           Choose prepared questions instead of typing them
                           again. In a multi-subject mock, they are added to{" "}
-                          <span className="font-semibold text-[#2e2877]">
+                          <span className="font-medium text-[#2e2877]">
                             {activeSubjectSection?.name || "the selected subject"}.
                           </span>{" "}
-                          <span className="font-semibold text-[#2e2877]">
+                          <span className="font-medium text-[#2e2877]">
                             {selectedBankQuestions.length} selected.
                           </span>
                         </p>
@@ -2711,7 +2711,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                       <button
                         type="button"
                         onClick={() => setShowBankPicker((open) => !open)}
-                        className="rounded bg-[#2e2877] px-4 py-2 text-sm font-semibold text-white"
+                        className="rounded bg-[#2e2877] px-4 py-2 text-sm font-medium text-white"
                       >
                         {showBankPicker
                           ? "Close question bank"
@@ -2809,10 +2809,10 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
           <div className="rounded-2xl border border-[#e4e2e1] bg-white p-5 shadow-sm sm:p-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#994704]">
+                <p className="text-xs font-medium uppercase tracking-wider text-[#994704]">
                   Multi-subject structure
                 </p>
-                <h2 className="mt-1 text-2xl font-bold text-[#1b1c1c]">
+                <h2 className="mt-1 text-2xl font-medium text-[#1b1c1c]">
                   Subject sections
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-[#716c76]">
@@ -2822,7 +2822,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
               </div>
             </div>
             <div className="mt-6 rounded-xl border border-[#e4e2e1] bg-[#fbf9f8] p-4">
-              <p className="text-sm font-semibold text-[#1b1c1c]">
+              <p className="text-sm font-medium text-[#1b1c1c]">
                 Add a subject section
               </p>
               <div className="mt-2">
@@ -2871,7 +2871,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                       type="button"
                       disabled={isReadOnly || !newSubjectName.trim()}
                       onClick={addManualSubject}
-                      className="rounded-lg bg-[#2e2877] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                      className="rounded-lg bg-[#2e2877] px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
                     >
                       Add
                     </button>
@@ -2914,13 +2914,13 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex-1 min-w-0">
-                          <span className="text-xs font-semibold text-[#994704]">
+                          <span className="text-xs font-medium text-[#994704]">
                             Subject {index + 1}
                           </span>
                           {!centreAccessEnabled && !isReadOnly ? (
                             <input
                               type="text"
-                              className="mt-1 block w-full text-base font-bold text-[#1b1c1c] border-b border-dashed border-[#c8c5d2] bg-transparent focus:outline-none focus:border-[#2e2877]"
+                              className="mt-1 block w-full text-base font-medium text-[#1b1c1c] border-b border-dashed border-[#c8c5d2] bg-transparent focus:outline-none focus:border-[#2e2877]"
                               value={course.label}
                               onChange={(e) =>
                                 setSubjectSections((current) =>
@@ -2939,7 +2939,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                           )}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="rounded-full bg-[#f0edff] px-2.5 py-1 text-xs font-semibold text-[#2e2877]">
+                          <span className="rounded-full bg-[#f0edff] px-2.5 py-1 text-xs font-medium text-[#2e2877]">
                             {authoredCount + bankCount} qs
                           </span>
                           {!isReadOnly && (
@@ -2963,7 +2963,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                           setActiveSubjectCourseId(course.id);
                           setBuilderStep("questions");
                         }}
-                        className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[#2e2877] hover:underline"
+                        className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[#2e2877] hover:underline"
                       >
                         Open question builder{" "}
                         <span className="material-symbols-outlined text-base">
@@ -2982,35 +2982,35 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
       {builderStep === "review" && (
         <section className="mx-auto max-w-4xl space-y-5">
           <div className="rounded-2xl border border-[#e4e2e1] bg-white p-5 shadow-sm sm:p-7">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#994704]">
+            <p className="text-xs font-medium uppercase tracking-wider text-[#994704]">
               Final check
             </p>
-            <h2 className="mt-1 text-2xl font-bold text-[#1b1c1c]">
+            <h2 className="mt-1 text-2xl font-medium text-[#1b1c1c]">
               Review and publish
             </h2>
             <div className="mt-6 grid gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-[#f8f6ff] p-4">
                 <p className="text-xs text-[#716c76]">Format</p>
-                <p className="mt-1 font-semibold">
+                <p className="mt-1 font-medium">
                   {isMultiSubject ? "Multi-subject / JAMB" : "Single subject"}
                 </p>
               </div>
               <div className="rounded-xl bg-[#f8f6ff] p-4">
                 <p className="text-xs text-[#716c76]">Questions</p>
-                <p className="mt-1 font-semibold">
+                <p className="mt-1 font-medium">
                   {questions.length + selectedBankQuestions.length}
                 </p>
               </div>
               <div className="rounded-xl bg-[#f8f6ff] p-4">
                 <p className="text-xs text-[#716c76]">Time</p>
-                <p className="mt-1 font-semibold">
+                <p className="mt-1 font-medium">
                   {isUntimed ? "Untimed" : `${timeLimit} minutes`}
                 </p>
               </div>
             </div>
             {isMultiSubject && (
               <div className="mt-6">
-                <h3 className="text-sm font-semibold">Subject readiness</h3>
+                <h3 className="text-sm font-medium">Subject readiness</h3>
                 <div className="mt-3 divide-y divide-[#eeeae6] rounded-xl border border-[#e4e2e1]">
                   {selectedSubjectCourses.map((course) => {
                     const count =
@@ -3056,7 +3056,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                 type="button"
                 onClick={() => setIsPreviewOpen(true)}
                 disabled={draftPreviewQuestions.length === 0}
-                className="shrink-0 rounded-lg border border-[#2e2877] bg-white px-4 py-2.5 font-semibold text-[#2e2877] disabled:opacity-45"
+                className="shrink-0 rounded-lg border border-[#2e2877] bg-white px-4 py-2.5 font-medium text-[#2e2877] disabled:opacity-45"
               >
                 Preview as learner
               </button>
@@ -3065,7 +3065,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
               <button
                 type="button"
                 onClick={() => setBuilderStep("questions")}
-                className="rounded-lg border border-[#c8c5d2] px-4 py-2.5 text-sm font-semibold"
+                className="rounded-lg border border-[#c8c5d2] px-4 py-2.5 text-sm font-medium"
               >
                 Continue editing
               </button>
@@ -3073,7 +3073,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                 type="button"
                 disabled={isReadOnly || isSaving}
                 onClick={requestPublish}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#994704] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#994704] px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50"
               >
                 {isSaving && (
                   <span className="material-symbols-outlined animate-spin text-[18px]">
@@ -3097,12 +3097,12 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
             <section className="mb-6 rounded-2xl border border-[#d9d3ef] bg-white p-5 shadow-sm sm:p-7">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-[.14em] text-[#994704]">
+                  <p className="text-xs font-medium uppercase tracking-[.14em] text-[#994704]">
                     {classContext
                       ? `Quiz for ${classContext.name}`
                       : "Create quiz"}
                   </p>
-                  <h2 className="mt-1 text-2xl font-bold text-[#180d62]">
+                  <h2 className="mt-1 text-2xl font-medium text-[#180d62]">
                     {classContext ? "Create quiz" : "Add your quiz questions"}
                   </h2>
                   <p className="mt-2 text-sm leading-6 text-[#716c76]">
@@ -3134,7 +3134,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                 <span className="material-symbols-outlined text-4xl text-[#5146c7]">
                   cloud_upload
                 </span>
-                <span className="mt-3 font-bold text-[#2e2877]">
+                <span className="mt-3 font-medium text-[#2e2877]">
                   Choose file
                 </span>
                 <span className="mt-1 text-sm text-[#716c76]">
@@ -3160,7 +3160,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                         <button
                           type="button"
                           onClick={showImportedQuestions}
-                          className="shrink-0 rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-semibold text-white"
+                          className="shrink-0 rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-medium text-white"
                         >
                           Review questions
                         </button>
@@ -3171,7 +3171,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
               {(subjectSections.length > 0 || scopedClassCourses.length > 0) && (
                 <div className="mt-5 rounded-xl border border-[#e4e2e1] bg-white">
                   <div className="flex items-center justify-between border-b border-[#e4e2e1] px-4 py-3">
-                    <h3 className="text-sm font-bold text-[#27242d]">
+                    <h3 className="text-sm font-medium text-[#27242d]">
                       {questions.length
                         ? "Detected subjects"
                         : "Subjects in this class"}
@@ -3193,10 +3193,10 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                         key={section.id}
                         className="flex items-center justify-between gap-3 px-4 py-3"
                       >
-                        <span className="font-semibold text-[#27242d]">
+                        <span className="font-medium text-[#27242d]">
                           {section.name}
                         </span>
-                        <span className="rounded-full bg-[#e8f4ec] px-2.5 py-1 text-xs font-bold text-[#1e6234]">
+                        <span className="rounded-full bg-[#e8f4ec] px-2.5 py-1 text-xs font-medium text-[#1e6234]">
                           {
                             questions.filter(
                               (question) =>
@@ -3213,7 +3213,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                     <button
                       type="button"
                       onClick={() => setBuilderStep("questions")}
-                      className="m-4 inline-flex w-[calc(100%-2rem)] items-center justify-center rounded-lg bg-[#5146c7] px-4 py-3 text-sm font-bold text-white hover:bg-[#4036ae]"
+                      className="m-4 inline-flex w-[calc(100%-2rem)] items-center justify-center rounded-lg bg-[#5146c7] px-4 py-3 text-sm font-medium text-white hover:bg-[#4036ae]"
                     >
                       Review &amp; edit
                     </button>
@@ -3221,7 +3221,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                     <button
                       type="button"
                       onClick={() => setBuilderStep("questions")}
-                      className="m-4 inline-flex w-[calc(100%-2rem)] items-center justify-center rounded-lg border border-[#5146c7] px-4 py-3 text-sm font-bold text-[#312783] hover:bg-[#f5f3ff]"
+                      className="m-4 inline-flex w-[calc(100%-2rem)] items-center justify-center rounded-lg border border-[#5146c7] px-4 py-3 text-sm font-medium text-[#312783] hover:bg-[#f5f3ff]"
                     >
                       Start adding questions manually
                     </button>
@@ -3232,7 +3232,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
           )}
           {(builderStep === "settings" || !classContext) && (
             <div className="rounded-lg border border-[#e4e2e1] bg-white p-5 shadow-sm sm:p-7">
-              <h3 className="text-[18px] font-semibold text-[#1b1c1c] mb-6 flex items-center gap-3 border-b border-[#e4e2e1] pb-4">
+              <h3 className="text-[18px] font-medium text-[#1b1c1c] mb-6 flex items-center gap-3 border-b border-[#e4e2e1] pb-4">
                 <span className="material-symbols-outlined text-[#2e2877]">
                   tune
                 </span>
@@ -3260,7 +3260,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                     </div>
 
                     <details className="rounded-xl border border-[#e4e2e1] bg-[#fbf9f8]">
-                      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[#2e2877]">
+                      <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-[#2e2877]">
                         Add instructions{" "}
                         <span className="font-normal text-[#787582]">
                           (optional)
@@ -3283,7 +3283,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
 
                     {classContext ? (
                       <section className="rounded-xl border border-[#d9d3ef] bg-[#faf9ff] p-4 sm:p-5">
-                        <p className="text-sm font-bold text-[#1b1c1c]">
+                        <p className="text-sm font-medium text-[#1b1c1c]">
                           Assigned to {classContext.name}
                         </p>
                         <p className="mt-1 text-xs leading-5 text-[#716c76]">
@@ -3333,7 +3333,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                           />
                         </div>
                         <details className="rounded-xl border border-[#e4e2e1] bg-[#fbf9f8]">
-                          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[#2e2877]">
+                          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-[#2e2877]">
                             Add instructions{" "}
                             <span className="font-normal text-[#787582]">
                               (optional)
@@ -3354,7 +3354,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                       </>
                     )}
                     <section className="rounded-xl border border-[#e4e2e1] bg-[#fbf9f8] p-4">
-                      <p className="mb-3 text-[13px] font-semibold text-[#1b1c1c]">
+                      <p className="mb-3 text-[13px] font-medium text-[#1b1c1c]">
                         When should it become available?
                       </p>
                       <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2">
@@ -3455,7 +3455,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                     </div>
 
                     <details className="rounded-xl border border-[#e4e2e1] bg-white">
-                      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[#2e2877]">
+                      <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-[#2e2877]">
                         Advanced settings{" "}
                         <span className="font-normal text-[#787582]">
                           (optional)
@@ -3561,7 +3561,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
                         </div>
 
                         <div>
-                          <p className="text-[13px] font-semibold text-[#1b1c1c]">
+                          <p className="text-[13px] font-medium text-[#1b1c1c]">
                             Optional attempt window
                           </p>
                           <p className="mt-1 text-xs leading-5 text-[#787582]">
@@ -3659,7 +3659,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
             type="button"
             disabled={isReadOnly || currentStepIndex === 0}
             onClick={() => moveStep(-1)}
-            className="rounded-lg border border-[#c8c5d2] px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-lg border border-[#c8c5d2] px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
           >
             Back
           </button>
@@ -3669,7 +3669,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
             onClick={() =>
               builderStep === "settings" ? requestPublish() : moveStep(1)
             }
-            className="min-w-28 rounded-lg bg-[#2e2877] px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+            className="min-w-28 rounded-lg bg-[#2e2877] px-5 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             {builderStep === "settings"
               ? "Review & publish"

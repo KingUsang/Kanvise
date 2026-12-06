@@ -113,7 +113,7 @@ export function KaviSuggestedOrderCard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <KaviMark />
-          <h4 className="text-dashboard-small font-semibold text-dashboard-foreground">
+          <h4 className="text-dashboard-small font-medium text-dashboard-foreground">
             Suggested order for {studentName}
           </h4>
         </div>
@@ -136,14 +136,14 @@ export function KaviSuggestedOrderCard({
 
       {draft ? (
         <div className="mt-3 space-y-3">
-          <p className="text-dashboard-small font-semibold text-dashboard-foreground">
+          <p className="text-dashboard-small font-medium text-dashboard-foreground">
             {draft.summary_line}
           </p>
           <p className="text-dashboard-small text-dashboard-muted">{draft.rationale}</p>
           <ol className="space-y-1 text-dashboard-small text-dashboard-foreground">
             {draft.ordered_topic_ids.map((topicId, idx) => (
               <li key={topicId} className="flex items-center gap-2">
-                <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-dashboard-surface text-xs font-semibold text-dashboard-muted">
+                <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-dashboard-surface text-xs font-medium text-dashboard-muted">
                   {idx + 1}
                 </span>
                 <span>{topicTitleById.get(topicId) ?? 'Topic'}</span>
@@ -158,7 +158,7 @@ export function KaviSuggestedOrderCard({
           ) : null}
 
           {applied ? (
-            <p role="status" className="text-dashboard-small font-semibold text-dashboard-success">
+            <p role="status" className="text-dashboard-small font-medium text-dashboard-success">
               Added to {studentName}&apos;s Next strip.
             </p>
           ) : (

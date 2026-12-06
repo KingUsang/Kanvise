@@ -19,7 +19,7 @@ function QuizRow({ item }: { item: QuizListItem }) {
   return (
     <tr className="border-t border-dashboard-outline first:border-t-0">
       <td className="py-3 pr-4">
-        <Link href={`/dashboard/quizzes/${item.id}`} className="inline-flex min-h-11 items-center font-semibold text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
+        <Link href={`/dashboard/quizzes/${item.id}`} className="inline-flex min-h-11 items-center font-medium text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">
           {item.title || 'Untitled quiz'}
         </Link>
       </td>
@@ -69,7 +69,7 @@ export function CourseQuizzesTab({ courseId, active }: { courseId: string; activ
         <div className="flex flex-col items-center gap-3 py-16 text-center">
           <HelpCircle className="size-10 text-dashboard-muted" aria-hidden="true" />
           <div>
-            <p className="font-semibold text-dashboard-foreground">No quizzes yet.</p>
+            <p className="font-medium text-dashboard-foreground">No quizzes yet.</p>
             <p className="mt-1 text-dashboard-small text-dashboard-muted">Write a short check of what your students know.</p>
           </div>
           <Button variant="primary" onClick={() => setNewOpen(true)}>New quiz</Button>
@@ -79,10 +79,10 @@ export function CourseQuizzesTab({ courseId, active }: { courseId: string; activ
           <table className="w-full text-left">
             <thead className="hidden md:table-header-group">
               <tr className="border-b border-dashboard-outline">
-                <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted">Title</th>
-                <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted hidden sm:table-cell">Due</th>
-                <th className="pb-2 pr-4 text-dashboard-small font-semibold text-dashboard-muted hidden md:table-cell">Progress</th>
-                <th className="pb-2 text-right text-dashboard-small font-semibold text-dashboard-muted">Status</th>
+                <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted">Title</th>
+                <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted hidden sm:table-cell">Due</th>
+                <th className="pb-2 pr-4 text-dashboard-small font-medium text-dashboard-muted hidden md:table-cell">Progress</th>
+                <th className="pb-2 text-right text-dashboard-small font-medium text-dashboard-muted">Status</th>
               </tr>
             </thead>
             <tbody>

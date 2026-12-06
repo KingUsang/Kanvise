@@ -24,7 +24,7 @@ export type StudentLinksState = {
   onRemove: () => void
 }
 
-const actionClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-dashboard-control border border-dashboard-outline px-3 text-dashboard-small font-semibold text-dashboard-foreground hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus'
+const actionClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-dashboard-control border border-dashboard-outline px-3 text-dashboard-small font-medium text-dashboard-foreground hover:bg-dashboard-surface-subtle focus-visible:outline-2 focus-visible:outline-dashboard-focus'
 
 /**
  * One student's personal link (05 LP-05): the link, Copy, WhatsApp and Email, the honest line about who can use it,
@@ -40,7 +40,7 @@ export function StudentLinkBlock({ studentId, firstName, links }: { studentId: s
     return (
       <p role="alert" className="mt-1 text-dashboard-secondary text-dashboard-danger">
         We couldn&apos;t load {firstName}&apos;s link.{' '}
-        <button type="button" onClick={links.onRetry} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary underline">Try again</button>
+        <button type="button" onClick={links.onRetry} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary underline">Try again</button>
       </p>
     )
   }
@@ -59,21 +59,15 @@ export function StudentLinkBlock({ studentId, firstName, links }: { studentId: s
   }
   return (
     <div className="mt-1 space-y-2" data-student-link={studentId}>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         <input
           readOnly
           value={link.url}
           aria-label={`Join link for ${firstName}`}
           onFocus={(event) => event.currentTarget.select()}
-          className={`${fieldControlClassName} min-h-11 min-w-0 flex-1 basis-48 text-dashboard-small`}
+          className={`${fieldControlClassName} min-h-11 min-w-0 flex-1 text-dashboard-small`}
         />
         <button type="button" onClick={() => void copy()} className={actionClass}><Copy aria-hidden="true" className="size-4" />{link.message && !link.email_url ? 'Copy message' : 'Copy'}</button>
-        {link.whatsapp_url ? (
-          <a href={link.whatsapp_url} target="_blank" rel="noopener noreferrer" onClick={() => links.onShared(studentId)} className={actionClass}><MessageCircle aria-hidden="true" className="size-4" />WhatsApp</a>
-        ) : null}
-        {link.email_url ? (
-          <a href={link.email_url} onClick={() => links.onShared(studentId)} className={actionClass}><Mail aria-hidden="true" className="size-4" />Email</a>
-        ) : null}
         <Menu
           label={`More for ${firstName}'s link`}
           trigger={<MoreHorizontal aria-hidden="true" className="size-5" />}
@@ -83,6 +77,16 @@ export function StudentLinkBlock({ studentId, firstName, links }: { studentId: s
           ]}
         />
       </div>
+      {link.whatsapp_url || link.email_url ? (
+        <div className="flex flex-wrap items-center gap-2">
+        {link.whatsapp_url ? (
+            <a href={link.whatsapp_url} target="_blank" rel="noopener noreferrer" onClick={() => links.onShared(studentId)} className={actionClass}><MessageCircle aria-hidden="true" className="size-4" />WhatsApp</a>
+          ) : null}
+          {link.email_url ? (
+            <a href={link.email_url} onClick={() => links.onShared(studentId)} className={actionClass}><Mail aria-hidden="true" className="size-4" />Email</a>
+          ) : null}
+        </div>
+      ) : null}
       <p className="text-dashboard-secondary text-dashboard-muted">Anyone with this link joins as {firstName}, so send it only to {firstName}.</p>
       {link.other_device_opened_at ? <p role="status" className="text-dashboard-secondary text-dashboard-warning">{firstName}&apos;s link was just opened on another device.</p> : null}
       <AlertDialog

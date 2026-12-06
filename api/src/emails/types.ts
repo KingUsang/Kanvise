@@ -27,6 +27,52 @@ export type PaymentConfirmedEmailInput = {
   dashboardUrl: string
 }
 
+/** The link a tutor sends a client so they can pay (payment links). */
+export type PaymentLinkEmailInput = {
+  clientName: string
+  tutorName: string
+  schoolName: string
+  title: string
+  /** Price as the tutor set it, e.g. "£20.00". */
+  price: string
+  /** When the lesson is, already written in the payer's words, or null when they pick after paying. */
+  whenText: string | null
+  payUrl: string
+}
+
+/** The receipt a payer gets after a payment-link payment. */
+export type PaymentReceiptEmailInput = {
+  payerName: string
+  tutorName: string
+  schoolName: string
+  title: string
+  price: string
+  /** The naira amount charged, e.g. "₦43,120.00". Null when the price was set in naira. */
+  nairaCharged: string | null
+  paymentReference: string
+  paidAt: string
+  /** The one thing to do next: join the lesson, or pick a time. Always an absolute link. */
+  actionUrl: string
+  actionLabel: string
+  whenText: string | null
+}
+
+/** One template for the three booking emails: booked, cancelled by the payer, and "you have not picked a time yet". */
+export type PaymentBookingEmailInput = {
+  kind: 'confirmed' | 'cancelled' | 'pick_reminder'
+  /** Who it is for: the payer, or the tutor. */
+  audience: 'payer' | 'tutor'
+  firstName: string
+  title: string
+  tutorName: string
+  otherName: string
+  /** "Tuesday 9 December at 4:00 pm (Africa/Lagos)", written for the reader's zone. Null for a reminder. */
+  whenText: string | null
+  /** Join link (confirmed), booking link (cancelled, reminder) or the lesson page (tutor). Always absolute. */
+  actionUrl: string
+  actionLabel: string
+}
+
 export type LiveClassReminderEmailInput = {
   firstName: string
   classTitle: string
@@ -163,6 +209,9 @@ export type EmailTemplateInputs = {
   student_invitation: StudentInvitationEmailInput
   welcome: WelcomeEmailInput
   payment_confirmed: PaymentConfirmedEmailInput
+  payment_link: PaymentLinkEmailInput
+  payment_receipt: PaymentReceiptEmailInput
+  payment_booking: PaymentBookingEmailInput
   live_class_reminder: LiveClassReminderEmailInput
   lesson_not_started: LessonNotStartedEmailInput
   lesson_lifecycle: LessonLifecycleEmailInput

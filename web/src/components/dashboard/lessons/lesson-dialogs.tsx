@@ -33,7 +33,7 @@ export function wasText(lesson: Pick<LessonDetail, 'scheduled_at' | 'ends_at' | 
 function ScopeChoice({ value, onChange, following, name }: { value: 'this' | 'following'; onChange: (scope: 'this' | 'following') => void; following: number; name: string }) {
   return (
     <fieldset className="space-y-1">
-      <legend className="text-sm font-semibold text-dashboard-foreground">This lesson is part of a series</legend>
+      <legend className="text-sm font-medium text-dashboard-foreground">This lesson is part of a series</legend>
       <label className="flex min-h-11 items-center gap-3">
         <input type="radio" name={name} className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={value === 'this'} onChange={() => onChange('this')} />
         This lesson only

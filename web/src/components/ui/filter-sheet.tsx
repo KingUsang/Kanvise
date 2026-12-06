@@ -53,7 +53,7 @@ export function ActiveFilterChips({ filters, onRemove, onClearAll }: {
             type="button"
             onClick={() => onRemove(filter.key)}
             aria-label={`Remove filter: ${filter.label}`}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashboard-outline bg-dashboard-surface px-3 text-dashboard-secondary font-semibold text-dashboard-foreground hover:bg-dashboard-surface-hover"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashboard-outline bg-dashboard-surface px-3 text-dashboard-secondary font-medium text-dashboard-foreground hover:bg-dashboard-surface-hover"
           >
             {filter.label}
             <X aria-hidden="true" className="size-3.5" />
@@ -62,7 +62,7 @@ export function ActiveFilterChips({ filters, onRemove, onClearAll }: {
       ))}
       {onClearAll && filters.length > 1 ? (
         <li>
-          <button type="button" onClick={onClearAll} className="min-h-11 px-2 text-dashboard-secondary font-semibold text-dashboard-primary underline-offset-2 hover:underline">Clear all</button>
+          <button type="button" onClick={onClearAll} className="min-h-11 px-2 text-dashboard-secondary font-medium text-dashboard-primary underline-offset-2 hover:underline">Clear all</button>
         </li>
       ) : null}
     </ul>

@@ -25,7 +25,7 @@ export function MockImportProgressCard({ progress }: { progress: MockImportProgr
       <div className="flex items-start gap-3">
         <span className={`material-symbols-outlined mt-0.5 text-xl ${isError ? 'text-red-700' : isComplete ? 'text-[#166534]' : 'animate-spin text-[#2e2877]'}`}>{isError ? 'error' : isComplete ? 'check_circle' : 'progress_activity'}</span>
         <div className="min-w-0">
-          <p className="font-semibold text-[#1b1c1c]">{isComplete ? 'Questions ready to review' : isError ? 'Import stopped' : status?.title}</p>
+          <p className="font-medium text-[#1b1c1c]">{isComplete ? 'Questions ready to review' : isError ? 'Import stopped' : status?.title}</p>
           <p className="mt-0.5 truncate text-xs text-[#716c76]">{progress.fileName}</p>
           {isError
             ? <p className="mt-3 text-sm leading-5 text-red-700">{progress.message || 'Kanvise could not read this document. Your quiz has not changed.'}</p>

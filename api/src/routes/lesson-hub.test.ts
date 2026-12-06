@@ -715,6 +715,25 @@ describe('changing a lesson', () => {
     expect((await request(`/${MINE}/notes`, { method: 'PUT', body: { body: 'x'.repeat(20_001) } })).status).toBe(400)
   })
 
+  it('saves, reads and clears the lesson plan, and refuses a plan with extra fields', async () => {
+    const plan = { objectives: ['Factorise x² + 5x + 6'], timed_structure: [{ title: 'Warm-up', minutes: 10, details: 'Factor pairs' }], activities: [], check_for_understanding: [] }
+    mocks.db.rpcHandlers.save_lesson_plan = () => ({ data: '2031-03-04T10:00:00Z' })
+    const saved = await request(`/${MINE}/plan`, { method: 'PUT', body: { plan, source: 'kavi', kavi_draft_id: ALEX, edited: true } })
+    expect(saved.status).toBe(200)
+    expect(saved.body.data.updated_at).toBe('2031-03-04T10:00:00Z')
+    expect(mocks.db.rpcCalls[0]).toMatchObject({ name: 'save_lesson_plan', args: { p_lesson_id: MINE, p_actor_id: ADMIN, p_source: 'kavi', p_edited: true, p_plan: plan } })
+    expect((await request(`/${MINE}/plan`, { method: 'PUT', body: { plan: { ...plan, notes: 'x' }, source: 'manual' } })).status).toBe(400)
+    expect((await request(`/${MINE}/plan`, { method: 'PUT', body: { plan, source: 'pasted' } })).status).toBe(400)
+
+    const empty = await request(`/${MINE}/plan`)
+    expect(empty.status).toBe(200)
+    expect(empty.body.data).toBeNull()
+
+    mocks.db.rpcHandlers.clear_lesson_plan = () => ({ data: null })
+    expect((await request(`/${MINE}/plan`, { method: 'DELETE' })).status).toBe(200)
+    expect(mocks.db.rpcCalls.at(-1)).toMatchObject({ name: 'clear_lesson_plan', args: { p_lesson_id: MINE } })
+  })
+
   it('changes the topic and links a plan topic of the same course only', async () => {
     const ok1 = await request(`/${NEXT}`, { method: 'PATCH', body: { title: 'Completing the square', plan_topic_id: TOPIC } })
     expect(ok1.status).toBe(200)

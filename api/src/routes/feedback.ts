@@ -12,6 +12,7 @@ import {
 import { getEmailConfig } from '../emails/config'
 import { sendEmail } from '../emails/provider-router'
 import type { AccountContext, AppVariables } from '../types'
+import { trackForProfile } from '../lib/analytics'
 import { buildPrivateFileKey, createPresignedDownload, uploadPrivateObject, validatePrivateUploadMetadata } from '../storage/r2'
 
 export const feedbackRouter = new Hono<{ Variables: AppVariables }>()
@@ -109,6 +110,7 @@ feedbackRouter.post('/', requireMembershipRole('admin', 'tutor', 'learner'), bod
       return c.json({ error: 'We could not attach that screenshot. Please send the report again without it.', code: 'SCREENSHOT_FAILED' }, 502)
     }
   }
+  trackForProfile('feedback_submitted', user.id, { account_id: user.school_id || null, kind: kind === 'bug' ? 'bug' : 'idea', severity })
   Sentry.captureMessage('user_feedback_submitted', { level: 'info', tags: { feedback_id: report.id, kind, severity: severity || 'none', school_id: user.school_id || 'none' } })
   const origin = new URL(c.req.url).origin
   // Receipt and support alert are independent so one failure cannot suppress the other.

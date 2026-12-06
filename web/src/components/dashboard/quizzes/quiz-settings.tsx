@@ -95,17 +95,17 @@ export function QuizSettings({ quizId, courseId, onBack, onSent }: Props) {
   return (
     <div className="mx-auto max-w-xl space-y-6 p-4">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-muted hover:text-dashboard-foreground">
+        <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-muted hover:text-dashboard-foreground">
           <ChevronLeft aria-hidden="true" className="size-4" />
           Back
         </button>
-        <h1 className="text-lg font-semibold text-dashboard-foreground">Review and send</h1>
+        <h1 className="text-lg font-medium text-dashboard-foreground">Review and send</h1>
       </div>
 
       <div className="space-y-4 rounded-dashboard-panel border border-dashboard-outline p-4">
         <div className="space-y-3">
           <div className="space-y-1">
-            <span className="block text-dashboard-small font-semibold text-dashboard-foreground">Students</span>
+            <span className="block text-dashboard-small font-medium text-dashboard-foreground">Students</span>
             {students.isLoading ? <p className="text-dashboard-small text-dashboard-muted">Loading…</p> : (
               <ul className="max-h-56 overflow-y-auto space-y-1">
                 {(students.data ?? []).map((student) => {
@@ -131,7 +131,7 @@ export function QuizSettings({ quizId, courseId, onBack, onSent }: Props) {
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="quiz-due" className="block text-dashboard-small font-semibold text-dashboard-foreground">
+            <label htmlFor="quiz-due" className="block text-dashboard-small font-medium text-dashboard-foreground">
               Due <span className="font-normal text-dashboard-muted">(optional)</span>
             </label>
             <input
@@ -145,7 +145,7 @@ export function QuizSettings({ quizId, courseId, onBack, onSent }: Props) {
           </div>
 
           <div className="space-y-1">
-            <span className="block text-dashboard-small font-semibold text-dashboard-foreground">After they finish, show</span>
+            <span className="block text-dashboard-small font-medium text-dashboard-foreground">After they finish, show</span>
             <label className="flex min-h-11 items-center gap-2 text-dashboard-small">
               <input type="radio" name="show" value="answers" checked={showAnswers} onChange={() => setShowAnswers(true)} />
               Score and correct answers

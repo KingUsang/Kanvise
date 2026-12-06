@@ -23,6 +23,19 @@ applies to Admin, Tutor, Learner, public, auth, and live-class experiences.
   readiness" uses the redesign terms (Student, Course, Lesson, Homework) in
   user-facing text.
 
+**2026-12-04: auth layout, course colour and weight (approved).**
+
+- **Status:** Approved by the owner on 4 Dec 2026.
+- **What changes:** Authentication uses a split layout (photo panel and form), not
+  a centred card. A course's colour is a small round dot on calendar events, the lesson
+  Course field, the course header, Shared with lists, course lists on a person's
+  page, student-app lesson and course cards, and the colour picker, not in list
+  tables. The student app on desktop has one sidebar and no second top bar. Body, label, title and
+  table-header text uses medium weight at most; `font-semibold` and `font-bold`
+  are not used in product UI. The divider token is a warm neutral.
+- **Source:** `docs/design/redesign/21-sign-in-and-sign-up.md` and
+  `docs/design/redesign/01-app-shell.md` SH-15. Ledger row UI-009.
+
 ## Design authority and current direction
 
 Product behavior and language come from the approved domain and feature
@@ -38,9 +51,9 @@ and responsive drawer/sheet interactions. Preserve those interaction ideas when
 useful. Its raw hex values, legacy Centre copy, ad hoc controls, and oversized
 component are deviations rather than patterns to copy.
 
-The current login/register experience is the visual direction for authentication:
-a calm warm background, focused card composition, clear brand/heading hierarchy,
-restrained illustration, generous form rhythm, and one obvious action. Preserve
+The visual direction for authentication is a split layout (approved 2026-12-04):
+a photo panel with a short headline beside a form on a calm warm background, clear
+brand/heading hierarchy, generous form rhythm, and one obvious action. Preserve
 that character while consolidating the several auth implementations into shared
 AuthShell, AuthCard, Field, PasswordField, Alert, and submit-button primitives.
 Legacy tutorial-centre copy, raw colours, and inconsistent recovery/invitation

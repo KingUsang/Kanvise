@@ -347,13 +347,13 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
     <div className="flex min-h-screen flex-col">
       {/* Header */}
       <div className="sticky top-0 z-10 border-b border-dashboard-outline bg-dashboard-surface px-4 py-3 flex items-center gap-3">
-        <button type="button" onClick={onCancel} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-muted hover:text-dashboard-foreground">
+        <button type="button" onClick={onCancel} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-muted hover:text-dashboard-foreground">
           <ChevronLeft aria-hidden="true" className="size-4" />
           Cancel
         </button>
         <input
           type="text"
-          className="flex-1 rounded border-transparent px-2 py-1 text-lg font-semibold text-dashboard-foreground hover:border-dashboard-outline focus:border-dashboard-outline focus:outline-none"
+          className="flex-1 rounded border-transparent px-2 py-1 text-lg font-medium text-dashboard-foreground hover:border-dashboard-outline focus:border-dashboard-outline focus:outline-none"
           placeholder="Quiz title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -398,7 +398,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
 
       {hasUncheckedKavi ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dashboard-outline bg-dashboard-primary/5 px-4 py-2.5">
-          <div className="flex items-center gap-2 text-dashboard-small font-semibold text-dashboard-foreground">
+          <div className="flex items-center gap-2 text-dashboard-small font-medium text-dashboard-foreground">
             <KaviMark />
             <span>Check Kavi&apos;s questions before sending. Kavi can get things wrong.</span>
           </div>
@@ -446,7 +446,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
           <button
             type="button"
             onClick={addQuestion}
-            className="flex w-full min-h-11 items-center gap-2 px-5 text-dashboard-small font-semibold text-dashboard-primary hover:underline"
+            className="flex w-full min-h-11 items-center gap-2 px-5 text-dashboard-small font-medium text-dashboard-primary hover:underline"
           >
             <Plus aria-hidden="true" className="size-4" />
             Add a question
@@ -455,7 +455,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
             <button
               type="button"
               onClick={addFiveMoreWithKavi}
-              className="flex w-full min-h-11 items-center gap-2 px-5 text-dashboard-small font-semibold text-dashboard-primary hover:underline"
+              className="flex w-full min-h-11 items-center gap-2 px-5 text-dashboard-small font-medium text-dashboard-primary hover:underline"
             >
               <KaviMark />
               Add 5 more with Kavi
@@ -497,7 +497,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
               {regenError ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{regenError}</p> : null}
 
               <div className="space-y-1">
-                <label htmlFor={`q-body-${selectedIndex}`} className="block text-dashboard-small font-semibold text-dashboard-foreground">Question</label>
+                <label htmlFor={`q-body-${selectedIndex}`} className="block text-dashboard-small font-medium text-dashboard-foreground">Question</label>
                 <textarea
                   id={`q-body-${selectedIndex}`}
                   className={`${fieldControlClassName} min-h-24`}
@@ -513,7 +513,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
               </div>
 
               <fieldset className="space-y-2">
-                <legend className="text-dashboard-small font-semibold text-dashboard-foreground">Options</legend>
+                <legend className="text-dashboard-small font-medium text-dashboard-foreground">Options</legend>
                 <p className="text-dashboard-secondary text-dashboard-muted">Pick the correct answer.</p>
                 {q.options.map((option, oIndex) => (
                   <div key={oIndex} className="flex items-center gap-2">
@@ -544,7 +544,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
                 {validationErrors.some((e) => e.question_index === selectedIndex && (e.kind === 'missing_options' || e.kind === 'missing_correct'))
                   ? <p className="text-dashboard-small text-dashboard-danger">{validationErrors.find((e) => e.question_index === selectedIndex && e.kind === 'missing_correct') ? 'Choose the correct answer.' : 'Add at least two options.'}</p> : null}
                 {q.options.length < 6 ? (
-                  <button type="button" onClick={() => addOption(selectedIndex)} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary hover:underline">
+                  <button type="button" onClick={() => addOption(selectedIndex)} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline">
                     <Plus aria-hidden="true" className="size-4" />
                     Add an option
                   </button>
@@ -552,7 +552,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
               </fieldset>
 
               <div className="space-y-1">
-                <label htmlFor={`q-topic-${selectedIndex}`} className="block text-dashboard-small font-semibold text-dashboard-foreground">Topic</label>
+                <label htmlFor={`q-topic-${selectedIndex}`} className="block text-dashboard-small font-medium text-dashboard-foreground">Topic</label>
                 <select
                   id={`q-topic-${selectedIndex}`}
                   className={fieldControlClassName}
@@ -569,7 +569,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
               </div>
 
               <div className="space-y-1">
-                <label htmlFor={`q-explanation-${selectedIndex}`} className="block text-dashboard-small font-semibold text-dashboard-foreground">Explanation <span className="font-normal text-dashboard-muted">(optional)</span></label>
+                <label htmlFor={`q-explanation-${selectedIndex}`} className="block text-dashboard-small font-medium text-dashboard-foreground">Explanation <span className="font-normal text-dashboard-muted">(optional)</span></label>
                 <textarea
                   id={`q-explanation-${selectedIndex}`}
                   className={fieldControlClassName}

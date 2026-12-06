@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/lib/api-request'
@@ -37,8 +38,13 @@ function setup(props: Partial<NewCourseWizardProps> = {}) {
     onAddTutor: vi.fn(),
     create: vi.fn().mockResolvedValue({ id: 'new-1', name: 'Algebra 1' }),
   }
-  render(<NewCourseWizard open independent={false} data={data()} defaultTimezone="Africa/Lagos" defaultDialCode="+234" {...handlers} {...props} />)
+  render(<Providers><NewCourseWizard open independent={false} data={data()} defaultTimezone="Africa/Lagos" defaultDialCode="+234" {...handlers} {...props} /></Providers>)
   return handlers
+}
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function Providers({ children }: { children: React.ReactNode }) {
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 }
 
 const dialog = () => screen.getByRole('dialog')
@@ -50,12 +56,12 @@ function fillStepOne(name = 'Algebra 1', subject = 'Mathematics') {
 }
 
 describe('New course wizard: CW-1 Name and presentation', () => {
-  it('opens as a dialog titled New course, with a three-part progress bar and the spec subtitle', () => {
+  it('opens as a dialog titled New course, with a four-part progress bar and the spec subtitle', () => {
     setup()
     expect(screen.getByRole('dialog', { name: 'New course' })).toHaveAccessibleDescription('Name, subject, description and colour.')
     const progress = screen.getByRole('list', { name: 'New course progress' })
-    expect(within(progress).getAllByRole('listitem')).toHaveLength(3)
-    expect(progress.querySelector('[aria-current="step"]')).toHaveTextContent('Step 1 of 3: Name and presentation, current step')
+    expect(within(progress).getAllByRole('listitem')).toHaveLength(4)
+    expect(progress.querySelector('[aria-current="step"]')).toHaveTextContent('Step 1 of 4: Name and presentation, current step')
     expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
   })
 
@@ -63,7 +69,7 @@ describe('New course wizard: CW-1 Name and presentation', () => {
     setup()
     expect(screen.getByLabelText('Course name')).toHaveAttribute('placeholder', 'e.g. Algebra 1')
     expect(screen.getByLabelText('Description (optional)')).toHaveAttribute('placeholder', 'What does this course cover?')
-    expect(screen.getByText('Used to identify this course at a glance on the calendar and in lists.')).toBeInTheDocument()
+    expect(screen.getByText('Shown next to the course name on its page.')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'This is a trial' })).not.toBeChecked()
   })
 
@@ -99,7 +105,7 @@ describe('New course wizard: CW-1 Name and presentation', () => {
     next()
     expect(screen.getByText('Add a course name.')).toBeInTheDocument()
     expect(screen.getByText('Choose a subject.')).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'New course progress' }).querySelector('[aria-current="step"]')).toHaveTextContent('Step 1 of 3')
+    expect(screen.getByRole('list', { name: 'New course progress' }).querySelector('[aria-current="step"]')).toHaveTextContent('Step 1 of 4')
     fireEvent.change(screen.getByLabelText('Course name'), { target: { value: 'Al' } })
     expect(screen.queryByText('Add a course name.')).not.toBeInTheDocument()
   })
@@ -135,7 +141,7 @@ describe('New course wizard: CW-2 People', () => {
   it('moves focus to the step heading when the step changes', () => {
     setup()
     toPeople()
-    expect(screen.getByRole('heading', { name: 'Step 2 of 3: People' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'Step 2 of 4: People' })).toHaveFocus()
   })
 
   it('lists students with nothing ticked, counts them and clears', () => {
@@ -178,12 +184,16 @@ describe('New course wizard: CW-2 People', () => {
     setup()
     toPeople()
     next()
-    expect(screen.getByText('Choose at least one student.')).toBeInTheDocument()
+    // A paid course may start with nobody, so the student is only required on the Price step.
     expect(screen.getByText('Choose at least one tutor.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Priya Shah' }))
+    next()
+    expect(screen.getByRole('dialog', { name: 'Price' })).toBeInTheDocument()
+    next()
+    expect(screen.getByRole('dialog', { name: 'People' })).toBeInTheDocument()
+    expect(screen.getByText('Choose at least one student.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Alex Thompson' }))
     expect(screen.queryByText('Choose at least one student.')).not.toBeInTheDocument()
-    next()
-    expect(screen.getByText('Choose at least one tutor.')).toBeInTheDocument()
   })
 
   it('shows the Tutors section to an agency admin only, with a count and Add a tutor', () => {
@@ -201,10 +211,10 @@ describe('New course wizard: CW-2 People', () => {
   })
 
   it('ticks a tutor who just joined from Add tutor', () => {
-    const { rerender } = render(<NewCourseWizard open independent={false} data={data()} defaultTimezone="" defaultDialCode="+" onClose={vi.fn()} onCreated={vi.fn()} onRetryStudents={vi.fn()} onStudentAdded={vi.fn()} onAddTutor={vi.fn()} />)
+    const { rerender } = render(<Providers><NewCourseWizard open independent={false} data={data()} defaultTimezone="" defaultDialCode="+" onClose={vi.fn()} onCreated={vi.fn()} onRetryStudents={vi.fn()} onStudentAdded={vi.fn()} onAddTutor={vi.fn()} /></Providers>)
     fillStepOne()
     next()
-    rerender(<NewCourseWizard open independent={false} data={data({ tutors: [{ id: 't-1', name: 'Priya Shah' }, { id: 't-2', name: 'Sam Lee' }, { id: 't-3', name: 'New Tutor' }], justAddedTutorId: 't-3' })} defaultTimezone="" defaultDialCode="+" onClose={vi.fn()} onCreated={vi.fn()} onRetryStudents={vi.fn()} onStudentAdded={vi.fn()} onAddTutor={vi.fn()} />)
+    rerender(<Providers><NewCourseWizard open independent={false} data={data({ tutors: [{ id: 't-1', name: 'Priya Shah' }, { id: 't-2', name: 'Sam Lee' }, { id: 't-3', name: 'New Tutor' }], justAddedTutorId: 't-3' })} defaultTimezone="" defaultDialCode="+" onClose={vi.fn()} onCreated={vi.fn()} onRetryStudents={vi.fn()} onStudentAdded={vi.fn()} onAddTutor={vi.fn()} /></Providers>)
     expect(screen.getByRole('checkbox', { name: 'New Tutor' })).toBeChecked()
   })
 
@@ -239,6 +249,7 @@ describe('New course wizard: CW-2 People', () => {
     it('needs one student', () => {
       setup({ data: data({ oneToOne: true }), independent: true })
       toPeople()
+      next()
       next()
       expect(screen.getByText('Choose at least one student.')).toBeInTheDocument()
     })
@@ -291,6 +302,7 @@ describe('New course wizard: CW-3 Review and create', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Dana Lee' }))
     if (!props.independent) fireEvent.click(screen.getByRole('checkbox', { name: 'Priya Shah' }))
     next()
+    next()
     return handlers
   }
 
@@ -305,6 +317,7 @@ describe('New course wizard: CW-3 Review and create', () => {
       'DescriptionWeekly sessions.Edit',
       'StudentsAlex Thompson, Dana LeeEdit',
       'TutorsPriya ShahEdit',
+      'PriceFreeEdit',
     ])
     expect(screen.getByRole('button', { name: 'Create course' })).toBeInTheDocument()
   })
@@ -315,6 +328,7 @@ describe('New course wizard: CW-3 Review and create', () => {
     fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Physics' } })
     next()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Casey Davis' }))
+    next()
     next()
     const table = screen.getByRole('table', { name: 'Course details' })
     expect(within(table).queryByText('Tutors')).not.toBeInTheDocument()
@@ -410,6 +424,7 @@ describe('closing the wizard (Discard this course?)', () => {
     next()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Alex Thompson' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Priya Shah' }))
+    next()
     next()
     fireEvent.click(screen.getByRole('button', { name: 'Create course' }))
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))

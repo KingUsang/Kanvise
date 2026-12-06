@@ -98,13 +98,13 @@ export function CoursePageLoading({ delayMs = 300 }: { delayMs?: number }) {
 function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 id={id} className="text-dashboard-section-title font-semibold text-dashboard-foreground">{children}</h2>
+      <h2 id={id} className="text-dashboard-section-title font-medium text-dashboard-foreground">{children}</h2>
       {action}
     </div>
   )
 }
 
-const addButton = 'inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus'
+const addButton = 'inline-flex min-h-11 items-center gap-1 rounded-dashboard-control px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus'
 const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-dashboard-control text-dashboard-muted hover:bg-dashboard-surface-subtle hover:text-dashboard-foreground focus-visible:outline-2 focus-visible:outline-dashboard-focus'
 
 function PersonRow({ name, line, href, demo, onRemove, removeLabel }: {
@@ -117,13 +117,13 @@ function PersonRow({ name, line, href, demo, onRemove, removeLabel }: {
   removeLabel?: string
 }) {
   return (
-    <li className="flex items-center gap-3 py-1.5">
+    <li className="flex min-h-14 items-center gap-3 py-1.5">
       <Avatar name={name} size="sm" />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
           {href
-            ? <Link href={href} className="flex min-h-11 min-w-0 items-center font-semibold text-dashboard-foreground hover:underline"><span className="truncate">{name}</span></Link>
-            : <span className="truncate font-semibold text-dashboard-foreground">{name}</span>}
+            ? <Link href={href} className={`flex min-w-0 items-center font-medium text-dashboard-foreground hover:underline ${line ? 'min-h-6' : 'min-h-11'}`}><span className="truncate">{name}</span></Link>
+            : <span className="truncate font-medium text-dashboard-foreground">{name}</span>}
           {demo ? <Badge>Demo</Badge> : null}
         </span>
         {line ? <span className="block text-dashboard-secondary text-dashboard-muted">{line}</span> : null}
@@ -157,7 +157,7 @@ export function courseActionItems(course: CourseDetail, actions: Pick<CoursePage
  * Course page (CRS-03), Summary, Course plan, Homework, Quizzes and Resources tabs. The course plan
  * cards are slots (course-plan-slots). Homework and Quizzes use slot props.
  */
-export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan, resources, homework, quizzes, startingCheck }: {
+export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, loadingDelayMs, plan, resources, homework, quizzes, startingCheck, paymentSlot, paidChip }: {
   /** The Resources tab body, built by CourseResourcesTab (15). Without it the tab shows nothing. */
   resources?: ReactNode
   /** The plan pieces from useCoursePlan. Without them the page shows the placeholders (tests). */
@@ -174,6 +174,9 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
   onTab: (tab: CourseTab) => void
   /** Admins can open a student who has not accepted yet; agency tutors cannot. */
   viewerIsAdmin: boolean
+  /** The Payment link card (admins) and the Paid chip, passed in by the client so this view needs no data layer. */
+  paymentSlot?: ReactNode
+  paidChip?: ReactNode
   /** An independent tutor is the only tutor, so the Tutor card has no Add and no remove. */
   independent?: boolean
   /** Design preview only: open the Actions menu to start with. */
@@ -186,7 +189,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
   if (state.kind === 'notFound') {
     return (
       <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
-        <h1 className="text-dashboard-section-title font-semibold text-dashboard-foreground">We couldn&apos;t find this course.</h1>
+        <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">We couldn&apos;t find this course.</h1>
         <p className="mt-1 text-dashboard-muted">It may have been deleted, or it may not be one of your courses.</p>
         <LinkButton className="mt-4" href="/dashboard/courses" variant="outline">Back to courses</LinkButton>
       </section>
@@ -206,6 +209,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
       {course.is_trial ? <Badge tone="info">Trial</Badge> : null}
       {course.status === 'archived' ? <Badge>Archived</Badge> : null}
       {course.is_sample ? <Badge>Sample</Badge> : null}
+      {paidChip}
     </span>
   )
   const actionsMenu = items.length > 0 ? (
@@ -217,7 +221,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
       <PageHeader
         title={course.name}
         leading={<CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="lg" />}
-        status={course.is_trial || course.status === 'archived' || course.is_sample ? chips : undefined}
+        status={course.is_trial || course.status === 'archived' || course.is_sample || paidChip ? chips : undefined}
         facts={facts}
         primaryAction={actionsMenu}
         phonePrimary="full-width"
@@ -239,6 +243,21 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="space-y-4">
             {plan ? plan.build : <BuildPlanCardSlot course={course} />}
+            <Card aria-labelledby="course-lessons">
+              <SectionTitle id="course-lessons">Lessons</SectionTitle>
+              {course.next_lesson ? (
+                <p className="text-dashboard-foreground">
+                  <span className="block text-dashboard-small text-dashboard-muted">Next lesson</span>
+                  <Link href={`/dashboard/lessons/${course.next_lesson.id}`} className="inline-flex min-h-11 items-center font-medium hover:underline">{course.next_lesson.title}</Link>
+                  <span className="block text-dashboard-small text-dashboard-muted">{formatMoment(course.next_lesson.scheduled_at, course.next_lesson.timezone || viewerZone())}</span>
+                </p>
+              ) : <p className="text-dashboard-muted">No lesson scheduled.</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {course.status === 'active' && !course.is_sample ? <LinkButton href={`/dashboard/lessons?new=1&course=${course.id}`} variant="primary">New lesson</LinkButton> : null}
+                {!course.is_sample ? <LinkButton href={`/dashboard/lessons?course_id=${course.id}`} variant="outline">All lessons</LinkButton> : null}
+              </div>
+            </Card>
+
             <Card aria-labelledby="course-about">
               <SectionTitle id="course-about" action={permissions.can_edit ? (
                 <button type="button" onClick={actions.onEdit} aria-label="Edit about" className={iconButton}><Pencil aria-hidden="true" className="size-4" /></button>
@@ -251,27 +270,13 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
             {startingCheck}
           </div>
           <div className="space-y-4">
+            {paymentSlot}
             <Card aria-labelledby="course-glance">
               <SectionTitle id="course-glance">At a glance</SectionTitle>
               <dl className="grid grid-cols-2 gap-3 text-dashboard-small">
-                <div><dt className="text-dashboard-muted">Students</dt><dd className="text-dashboard-section-title font-semibold text-dashboard-foreground">{course.counts.students}</dd></div>
-                <div><dt className="text-dashboard-muted">Tutors</dt><dd className="text-dashboard-section-title font-semibold text-dashboard-foreground">{course.counts.tutors}</dd></div>
+                <div><dt className="text-dashboard-muted">Students</dt><dd className="text-dashboard-section-title font-medium text-dashboard-foreground">{course.counts.students}</dd></div>
+                <div><dt className="text-dashboard-muted">Tutors</dt><dd className="text-dashboard-section-title font-medium text-dashboard-foreground">{course.counts.tutors}</dd></div>
               </dl>
-            </Card>
-
-            <Card aria-labelledby="course-lessons">
-              <SectionTitle id="course-lessons">Lessons</SectionTitle>
-              {course.next_lesson ? (
-                <p className="text-dashboard-foreground">
-                  <span className="block text-dashboard-small text-dashboard-muted">Next lesson</span>
-                  <Link href={`/dashboard/lessons/${course.next_lesson.id}`} className="inline-flex min-h-11 items-center font-semibold hover:underline">{course.next_lesson.title}</Link>
-                  <span className="block text-dashboard-small text-dashboard-muted">{formatMoment(course.next_lesson.scheduled_at, course.next_lesson.timezone || viewerZone())}</span>
-                </p>
-              ) : <p className="text-dashboard-muted">No lesson scheduled.</p>}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {course.status === 'active' && !course.is_sample ? <LinkButton href={`/dashboard/lessons?new=1&course=${course.id}`} variant="primary">New lesson</LinkButton> : null}
-                {!course.is_sample ? <LinkButton href={`/dashboard/lessons?course_id=${course.id}`} variant="outline">All lessons</LinkButton> : null}
-              </div>
             </Card>
 
             <Card aria-labelledby="course-tutors">

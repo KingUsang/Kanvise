@@ -48,7 +48,7 @@ function Card({ children }: { children: ReactNode }) {
 function Invitation({ state }: { state: string }) {
   if (state === 'sa-01-welcome') return <Card><StudentWelcome firstName="Casey" tutor="Michael" onContinue={noop} /></Card>
   if (state === 'sa-01-expired') {
-    return <Card><div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{studentExpiredMessage('Michael')}</p><Link href="/auth/login" className={`${authPrimaryButtonClass} mt-7`}>Back to sign in</Link></div></Card>
+    return <Card><div className="py-5 text-center"><h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{studentExpiredMessage('Michael')}</p><Link href="/auth/login" className={`${authPrimaryButtonClass} mt-7`}>Back to sign in</Link></div></Card>
   }
   if (state === 'sa-01-password' || state === 'sa-01-password-error') {
     return (
