@@ -55,6 +55,10 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 - A webhook (own signing key per tutor, `Calendly-Webhook-Signature`) is the backstop and handles cancels.
 - If Calendly is disconnected or refuses, that order falls back to Kanvise hours.
 
+## Student account invitation
+
+After a paid order is confirmed, the receipt job queues a separate `payment_student_invitation` job (dedupe key `payment_student_invitation:<order id>`), so a failure there never affects the payment or the receipt. The job sends the existing student invitation email (a single-use account invitation; only the token hash is stored) to the student's email, which is the payer's email when they pay for themselves. It is skipped when the student already has a sign-in or an active membership in the school, or has no email. The invitation record carries `payment_order_id` and `email_sent_at` in its metadata, so a retry never issues a second link and the email idempotency key is the order id.
+
 ## Not built yet
 
-Google Calendar sync, monthly course payments (the data model leaves room), refunds and disputes, a student account invitation after payment, "turn a one-off lesson into a course", a Kanvise fee.
+Google Calendar sync, monthly course payments (the data model leaves room), refunds and disputes, "turn a one-off lesson into a course", a Kanvise fee.
