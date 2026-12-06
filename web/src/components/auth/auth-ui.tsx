@@ -33,7 +33,7 @@ export function AuthLabel({ htmlFor, children }: { htmlFor: string; children: Re
  */
 export function AuthShell({ children }: { children: ReactNode }) {
   return <main className="grid min-h-screen bg-[#f7f5f2] text-[#1b1c1c] lg:grid-cols-[1.05fr_1fr]">
-    <aside aria-hidden className="relative hidden overflow-hidden bg-[#1b1c1c] lg:block">
+    <aside aria-hidden className="relative hidden overflow-hidden bg-[#1b1c1c] lg:sticky lg:top-0 lg:block lg:h-screen lg:self-start">
       <div className="absolute inset-0 bg-gradient-to-br from-[#2e2877] via-[#211969] to-[#1b1c1c]" />
       <div className="absolute inset-x-0 bottom-0 p-12 text-white">
         <p className="max-w-md text-4xl font-medium leading-[1.1] tracking-[-.02em]">Run your tutoring without the busywork.</p>
