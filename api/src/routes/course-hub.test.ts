@@ -274,6 +274,26 @@ describe('creating a course (CW-3)', () => {
     expect(created[0].p_slug).toMatch(/^chemistry-[0-9a-f]{6}$/)
   })
 
+  it('lets a paid course start with no students, with a seat limit', async () => {
+    const response = await request('/', { method: 'POST', body: body({ student_ids: [], paid: true, seat_limit: 1 }) })
+    expect(response.status).toBe(201)
+    expect(created[0]).toMatchObject({ p_student_ids: [], p_allow_empty: true, p_seat_limit: 1 })
+  })
+
+  it('still needs a student for a free course, and refuses fewer seats than students', async () => {
+    expect((await request('/', { method: 'POST', body: body({ student_ids: [] }) })).status).toBe(400)
+    expect((await request('/', { method: 'POST', body: body({ student_ids: [CASEY], paid: true, seat_limit: 0 }) })).status).toBe(400)
+    expect(created).toHaveLength(0)
+    const crowded = await request('/', { method: 'POST', body: body({ student_ids: [CASEY, ALEX], paid: true, seat_limit: 1 }) })
+    expect(crowded.status).toBe(400)
+    expect(crowded.body.error).toMatch(/already on this course/)
+  })
+
+  it('ignores seats on a free course', async () => {
+    await request('/', { method: 'POST', body: body({ seat_limit: 3 }) })
+    expect(created[0]).toMatchObject({ p_allow_empty: false, p_seat_limit: null })
+  })
+
   it('picks the colour fewest courses use when none is chosen', async () => {
     await request('/', { method: 'POST', body: body() })
     expect(created[0].p_colour).toBe('purple')

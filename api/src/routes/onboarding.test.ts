@@ -172,7 +172,7 @@ describe('onboarding routes', () => {
     const body = (await (await onboardingRouter.request('/setup')).json()).data
     expect(body).toMatchObject({ eligible: true, account_type: 'independent', skipped_steps: ['course_plan'] })
     // The mock answers every membership count with 2: tutors plus admins who teach.
-    expect(body.facts).toEqual({ students: 2, courses: 1, course_plans: 1, lessons: 0, tutors: 4, classroom_checked: false })
+    expect(body.facts).toEqual({ students: 2, courses: 1, course_plans: 1, lessons: 0, tutors: 4, classroom_checked: false, payout_account: false })
   })
 
   it('counts courses with an Active plan that has a topic, for this account, through the database count', async () => {

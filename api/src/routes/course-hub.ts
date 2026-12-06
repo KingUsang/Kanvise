@@ -403,7 +403,10 @@ const createBodySchema = z.object({
   description: optionalText(500),
   colour: z.enum(COURSE_COLOURS).optional(),
   is_trial: z.boolean().default(false),
-  student_ids: z.array(uuid).min(1).max(50),
+  // A paid course may start with nobody on it: the people who pay become its students.
+  student_ids: z.array(uuid).max(50).default([]),
+  paid: z.boolean().default(false),
+  seat_limit: z.number().int().min(1).max(500).nullish(),
   tutor_ids: z.array(uuid).max(50).default([]),
 }).strict()
 
@@ -413,6 +416,7 @@ function createProblem(c: any, issue: z.ZodIssue | undefined) {
     name: 'Add a course name.',
     subject: 'Choose a subject.',
     student_ids: 'Choose at least one student.',
+    seat_limit: 'Seats are a whole number from 1 to 500.',
     tutor_ids: 'Choose at least one tutor.',
     description: 'Keep the description to 500 characters.',
     level: 'Keep the level to 40 characters.',
@@ -432,6 +436,8 @@ courseHubRouter.post('/', adminOnly, async (c) => {
     const tutorIds = independent ? [user.id] : [...new Set(input.tutor_ids)]
     if (!tutorIds.length) return invalid(c, 'tutor_ids', 'Choose at least one tutor.')
     const studentIds = [...new Set(input.student_ids)]
+    if (studentIds.length === 0 && !input.paid) return invalid(c, 'student_ids', 'Choose at least one student.')
+    if (input.seat_limit && studentIds.length > input.seat_limit) return invalid(c, 'seat_limit', `${studentIds.length} students are already on this course.`)
     const students = await loadStudentCards(account.id, studentIds)
     if (studentIds.some((id) => !students.has(id))) {
       return c.json({ error: 'One of those students is not in your account.', code: 'STUDENT_NOT_FOUND', details: { field: 'student_ids' } }, 400)
@@ -439,7 +445,7 @@ courseHubRouter.post('/', adminOnly, async (c) => {
 
     // A trial can leave the name empty: it becomes "Trial: {first student}" (CW-1).
     let name = input.name
-    if (!name && input.is_trial) name = `Trial: ${personName(students.get(studentIds[0]) as PersonCard)}`.slice(0, 80).trim()
+    if (!name && input.is_trial && studentIds.length > 0) name = `Trial: ${personName(students.get(studentIds[0]) as PersonCard)}`.slice(0, 80).trim()
     if (name.length < 2) return invalid(c, 'name', 'Add a course name.')
 
     let colour = input.colour
@@ -462,6 +468,8 @@ courseHubRouter.post('/', adminOnly, async (c) => {
         p_is_trial: input.is_trial,
         p_tutor_ids: tutorIds,
         p_student_ids: studentIds,
+        p_allow_empty: input.paid,
+        p_seat_limit: input.paid ? (input.seat_limit ?? null) : null,
       })
       if (!error) { created = data; break }
       if (error.code === '23505') continue

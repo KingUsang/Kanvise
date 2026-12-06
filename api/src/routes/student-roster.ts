@@ -224,6 +224,8 @@ async function loadCourseLinks(accountId: string, ids: string[]) {
     const subject = one(row.courses)
     const link = programme || (subject?.programme_id ? { id: subject.programme_id, name: subject.name } : null) || sub || subject
     if (!link) continue
+    // A one-off lesson's hidden course is not a course the student is on.
+    if (link === subject && subject?.kind === 'lesson_only') continue
     const list = courses.get(row.student_id) || []
     // Only a link to a product course can be changed from here; the older ones are shown as they were.
     const legacy = !(link === subject && subject?.kind === 'course')

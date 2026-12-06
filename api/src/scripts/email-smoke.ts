@@ -20,6 +20,19 @@ export const smokeInputs: { [K in EmailEventName]: EmailTemplateInputs[K] } = {
     amount: '₦25,000.00', paymentReference: 'SMOKE-PAY-001', paidAt: '2026-07-20T12:00:00Z',
     dashboardUrl: `${baseUrl}/dashboard`,
   },
+  payment_link: {
+    clientName: 'Ada', tutorName: 'Emmanuel Usang', schoolName: 'Kanvise Demo School', title: 'Algebra trial lesson',
+    price: '£20.00', whenText: null, payUrl: `${baseUrl}/pay/SMOKE`,
+  },
+  payment_receipt: {
+    payerName: 'Ada', tutorName: 'Emmanuel Usang', schoolName: 'Kanvise Demo School', title: 'Algebra trial lesson',
+    price: '£20.00', nairaCharged: '₦43,120.00', paymentReference: 'KPL-SMOKE-001', paidAt: '2026-12-06T12:00:00Z',
+    actionUrl: `${baseUrl}/book/SMOKE`, actionLabel: 'Pick your time', whenText: null,
+  },
+  payment_booking: {
+    kind: 'confirmed', audience: 'payer', firstName: 'Ada', title: 'Algebra trial lesson', tutorName: 'Emmanuel Usang', otherName: 'Ada Obi',
+    whenText: 'Tuesday 9 December at 4:00 pm (Africa/Lagos)', actionUrl: `${baseUrl}/join/SMOKE`, actionLabel: 'Join your lesson',
+  },
   live_class_reminder: {
     firstName: 'Ada', classTitle: 'Physics Revision', courseName: 'Physics',
     startsAt: '2026-07-20T15:00:00Z', joinUrl: `${baseUrl}/class/smoke-class`,

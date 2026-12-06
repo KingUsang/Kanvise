@@ -43,7 +43,7 @@ function LessonCell({ row }: { row: LessonRow }) {
     <span className="flex min-w-0 items-center gap-3">
       <span className="min-w-0">
         <span className={`block truncate ${struck ? 'line-through' : ''}`}>{row.title}</span>
-        <span className="block truncate text-dashboard-secondary font-normal text-dashboard-muted">{row.course?.name ?? 'No course'}</span>
+        <span className="block truncate text-dashboard-secondary font-normal text-dashboard-muted">{row.course?.kind === 'lesson_only' ? 'One lesson' : (row.course?.name ?? 'No course')}</span>
       </span>
     </span>
   )
@@ -287,7 +287,7 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
                 </span>
               ),
               details: (row) => [
-                [row.course?.name ?? 'No course', showTutors && row.tutor ? lessonPersonName(row.tutor) : null].filter(Boolean).join(' · '),
+                [row.course?.kind === 'lesson_only' ? 'One lesson' : (row.course?.name ?? 'No course'), showTutors && row.tutor ? lessonPersonName(row.tutor) : null].filter(Boolean).join(' · '),
                 `${formatDay(row.scheduled_at, row.timezone)}, ${lessonTimeAndLength(row)}`,
               ],
               status: (row) => <StatusChip status={chipStatus(row)} />,

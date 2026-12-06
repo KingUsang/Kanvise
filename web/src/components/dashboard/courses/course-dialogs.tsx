@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { emptyPaymentValues } from '../payments/payment-model'
 import { Plus, Search } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -38,6 +39,8 @@ function EditCourseForm({ course, subjects, onClose, onSaved, save }: { course: 
     isTrial: course.is_trial,
     studentIds: [],
     tutorIds: [],
+    payment: emptyPaymentValues(),
+    seats: 1,
   }))
   const [errors, setErrors] = useState<WizardErrors>({})
   const [failure, setFailure] = useState<string | null>(null)
