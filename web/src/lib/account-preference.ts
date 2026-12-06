@@ -125,6 +125,38 @@ export function clearActiveAccountId() {
   window.dispatchEvent(new CustomEvent(ACTIVE_ACCOUNT_CHANGED_EVENT, { detail: null }))
 }
 
+const OWNER_KEY = 'kanvise:account-owner:v1'
+
+/** The signed-in person's id from an access token, or null when it cannot be read. */
+export function userIdFromAccessToken(token: string): string | null {
+  try {
+    const payload = token.split('.')[1]
+    if (!payload) return null
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(payload.length / 4) * 4, '='))
+    const sub = JSON.parse(json)?.sub
+    return typeof sub === 'string' && sub ? sub : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The selected account belongs to whoever selected it. When a different person
+ * is now signed in (however the last session ended: another sign-out path, an
+ * expired session, another tab), the old selection is dropped so it is never
+ * sent as theirs. Called before every authenticated API request.
+ */
+export function bindAccountToUser(userId: string | null) {
+  if (!userId || typeof window === 'undefined') return
+  try {
+    const owner = window.localStorage.getItem(OWNER_KEY)
+    if (owner && owner !== userId) clearActiveAccountId()
+    if (owner !== userId) window.localStorage.setItem(OWNER_KEY, userId)
+  } catch {
+    // Storage blocked: sign-in and sign-up still clear the selection themselves.
+  }
+}
+
 export function subscribeToActiveAccount(listener: () => void) {
   if (typeof window === 'undefined') return () => undefined
   const handleChange = () => listener()
