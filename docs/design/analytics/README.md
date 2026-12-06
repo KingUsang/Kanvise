@@ -50,21 +50,45 @@ Added on branch `feat/posthog-gaps` (6 December 2026):
   `classroom_join_error_shown`), Would you recommend Kanvise (NPS every 90 days
   on the dashboard, tutors and admins) and a hosted form, Why have you not
   taught yet, to link from an email. Launch only after the consent banner
-  exists.
+  exists (it now does).
 - `npm run posthog:backfill` in `api/`: sends past `signed_up` and `lesson_ended`
   with their original dates. Dry run unless `--apply`; needs `POSTHOG_KEY` and
   `POSTHOG_ENVIRONMENT`. Re-runnable (stable event ids).
 - Privacy policy: PostHog named as a processor, recordings kept 30 days, and an
   analytics line in the cookies section. Pending legal review.
 
-Not built yet: alerts (declined for now), `recording_started`, the payment
-events (the payment code is the retired programme checkout), the consent
-banner, error-triggered replay (replay is still on for every session), and the
-landing-page tracker (left alone on purpose).
+Added on branch `feat/posthog-consent` (6 December 2026):
 
-Known differences from the agreed plan, left as they are for now: email is sent
-as a person property, replay is not consent-gated, and PostHog cookies are not
-switched to memory-only before consent.
+- **Consent banner** (`web/src/lib/analytics/consent.ts`,
+  `web/src/components/privacy/analytics-consent-banner.tsx`). Until a visitor
+  chooses Allow, PostHog uses memory-only storage (no cookie or localStorage),
+  session replay is off and surveys are off. Allow turns them on; Decline keeps
+  them off. The choice is stored in the browser and can be reopened from
+  Help, "Analytics choices". Events still count anonymously for a declined
+  visitor, only for the page they are on.
+- **Error-triggered replay:** replay no longer records every session. It starts
+  on an error event or on setup and classroom URLs, keeping about one minute of
+  recording from before the trigger. Console-log capture is off. These are
+  PostHog project settings (Replay, Triggers), not code, so they are not in the
+  repository.
+- **Staging:** `NEXT_PUBLIC_POSTHOG_KEY` (web, baked at build) and `POSTHOG_KEY`
+  (API) are set on staging only. Production has none, so it sends nothing yet.
+  The one PostHog project holds both environments; filter on `environment`.
+- **Onboarding drip email is paused** unless `ONBOARDING_DRIP_ENABLED=true`
+  (`api/src/jobs/scheduler.ts`). This is unrelated to analytics, and is listed
+  here because it was decided in the same piece of work.
+
+Not built yet: alerts (declined for now), `recording_started`, the payment
+events (the payment code is the retired programme checkout), launching the
+survey drafts (needs `surveys_opt_in` enabled in the PostHog project and a test
+with a real account), a Kavi survey, product tours (UI-only in PostHog, no code
+here), and the landing-page tracker (left alone on purpose).
+
+Not verified: that switching storage from memory to cookies mid-session takes
+effect after Allow. Check on staging: click Allow and look for a PostHog cookie.
+
+Known difference from the agreed plan, left as it is for now: email is sent as a
+person property.
 
 ## What exists today
 
