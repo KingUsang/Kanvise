@@ -358,18 +358,19 @@ export default function HomeMotion() {
         v.load();
         return;
       }
-      observe((entries) => {
+      // Plays once per page load. Scrolling away pauses it and coming back resumes it;
+      // once it has finished it stays on the final logo until the page is reloaded.
+      const io = observe((entries) => {
         entries.forEach((e) => {
-          if (e.isIntersecting) {
-            try {
-              v.currentTime = 0;
-            } catch {
-              /* not seekable yet */
-            }
-            v.play()?.catch(() => undefined);
-          } else v.pause();
+          if (v.ended) return;
+          if (e.isIntersecting) v.play()?.catch(() => undefined);
+          else v.pause();
         });
-      }, { threshold: 0.5 }).observe(v);
+      }, { threshold: 0.5 });
+      io.observe(v);
+      const done = () => io.disconnect();
+      v.addEventListener("ended", done, { once: true });
+      cleanups.push(() => v.removeEventListener("ended", done));
     })();
 
     /* ---------- Reveals: hidden only once this script is running, so the HTML stays readable without it ---------- */
