@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { supabase } from './supabase'
+import { trackForProfile, trackServerEvent } from './analytics'
 
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -88,6 +89,10 @@ export async function createAccountInvitation(input: {
     p_metadata: input.metadata || {},
   })
   if (error || !data) throw error || new Error('Could not create invitation')
+  // A held record is never emailed, so it is not an invitation sent.
+  if (!input.metadata || !isHeldInvitation({ metadata: input.metadata })) {
+    trackForProfile('invitation_sent', input.invitedBy, { account_id: input.schoolId, invitation_type: input.role })
+  }
   return {
     invitation: { id: data.invitation_id as string },
     tutorInviteId: (data.tutor_invite_id ?? null) as string | null,
@@ -144,6 +149,7 @@ export async function consumeAccountInvitation(token: string, email: string, aut
   if (data.status !== 'accepted') {
     throw new InvitationRejectedError(data.status === 'expired' ? 'INVITATION_EXPIRED' : 'INVITATION_NOT_PENDING')
   }
+  trackServerEvent('invitation_accepted', authUserId, { account_id: String(data.school_id ?? ''), invitation_type: String(data.role ?? 'unknown') })
   return data
 }
 
@@ -163,6 +169,7 @@ export async function acceptAccountInvitationForPerson(token: string, personId: 
   if (data.status !== 'accepted') {
     throw new InvitationRejectedError(data.status === 'expired' ? 'INVITATION_EXPIRED' : 'INVITATION_NOT_PENDING')
   }
+  trackForProfile('invitation_accepted', personId, { account_id: String(data.school_id ?? ''), invitation_type: String(data.role ?? 'unknown') })
   return data as {
     status: 'accepted'
     role: 'tutor' | 'admin' | 'student'

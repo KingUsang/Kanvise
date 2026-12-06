@@ -38,6 +38,7 @@ import { effectivePlanStatus, loadPlanStats, type PlanStat } from '../lib/course
 import { loadNextLessons } from '../lib/lessons'
 import { progressOf } from '../lib/topic-status'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 /*
  * Courses (04). One router for the staff Courses pages, mounted at /course-hub
@@ -475,6 +476,10 @@ courseHubRouter.post('/', adminOnly, async (c) => {
       throw error
     }
     if (!created) return failed(c, new Error('slug clash'), 'create this course')
+    trackForProfile('course_created', user.id, {
+      account_id: account.id, course_id: created.course_id, is_trial: Boolean(input.is_trial),
+      student_count: (Number(created.enrolled) || 0) + (Number(created.pending) || 0),
+    }, { uuid: eventUuid('course_created', created.course_id) })
     return c.json({
       data: { id: created.course_id, name, subject: input.subject, colour, is_trial: input.is_trial, enrolled: created.enrolled, pending: created.pending },
       message: 'Course created',

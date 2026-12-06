@@ -16,6 +16,7 @@ import { BrowserPushEngagementTracker } from "@/components/pwa/browser-push-enga
 import { QueryProvider } from "@/components/providers/query-provider";
 import { UnsavedChangesProvider } from "@/components/navigation/UnsavedChangesContext";
 import { Analytics } from "@vercel/analytics/next";
+import { AnalyticsIdentity } from "@/components/providers/analytics-identity";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -59,6 +60,7 @@ export default function RootLayout({
         <InstallPrompt />
         <BrowserPushEngagementTracker />
         <Analytics />
+        <AnalyticsIdentity />
         <Suspense fallback={null}>
           <AppToaster />
         </Suspense>

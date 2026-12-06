@@ -12,6 +12,7 @@ import { listCourseLearnerIds, loadStudentCourseIds, studentHasCourseAccess } fr
 import { mapSafeRpcError } from '../lib/safe-rpc-error'
 import { canOpenNote, loadActor, NOTE_COLUMNS, type NoteRow } from '../lib/resources'
 import { enqueueKaviSuggestionRefreshSafe } from '../kavi/jobs/maintenance'
+import { trackForProfile } from '../lib/analytics'
 
 /*
  * Homework routes (10 HW-01 to HW-05, 20 DM-12). The DB functions hand_in_homework and mark_homework do the
@@ -424,6 +425,7 @@ homeworkRouter.post('/', async (c) => {
     studentCount = courseStudentIds.length
   }
 
+  trackForProfile('homework_assigned', user.id, { account_id: user.school_id, course_id: data.course_id ?? null, homework_id: hw.id, student_count: studentCount })
   return c.json({ data: { id: hw.id, student_count: studentCount } }, 201)
 })
 

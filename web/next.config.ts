@@ -9,6 +9,18 @@ const nextConfig: NextConfig = {
     // spawning that fragile subprocess.
     useTypeScriptCli: false,
   },
+  // PostHog calls end in a trailing slash that must not be redirected away.
+  skipTrailingSlashRedirect: true,
+  // Same-origin proxy for product analytics (EU cloud). Ad blockers and strict
+  // networks drop third-party analytics hosts; this keeps events flowing and
+  // sends no first-party cookies upstream.
+  async rewrites() {
+    return [
+      { source: '/ingest/static/:path*', destination: 'https://eu-assets.i.posthog.com/static/:path*' },
+      { source: '/ingest/array/:path*', destination: 'https://eu-assets.i.posthog.com/array/:path*' },
+      { source: '/ingest/:path*', destination: 'https://eu.i.posthog.com/:path*' },
+    ]
+  },
   async headers() {
     return [{
       source: '/sw.js',

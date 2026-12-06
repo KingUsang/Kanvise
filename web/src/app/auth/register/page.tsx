@@ -15,6 +15,7 @@ import { AuthAlert, AuthHeading, AuthShell, authInputClass, authPrimaryButtonCla
 import { VerificationCodeInput } from '@/components/auth/verification-code-input'
 import { recoveryRequestErrorMessage, signUpErrorMessage, verificationErrorMessage } from '@/lib/auth-error-message'
 import { maskEmail } from '@/lib/mask-email'
+import { track } from '@/lib/analytics/posthog-client'
 
 function splitFullName(value: string) {
   const parts = value.trim().split(/\s+/)
@@ -173,6 +174,7 @@ function RegisterContent() {
       }
     }
 
+    track('signed_up', { flow })
     const destination = flow === 'independent' ? "/dashboard" : redirectParam || "/dashboard/student";
     window.location.assign(destination);
   };

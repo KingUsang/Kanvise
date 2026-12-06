@@ -24,6 +24,7 @@ import {
   type StudentInput,
 } from '../lib/student-directory'
 import type { AccountContext, TenantVariables } from '../types'
+import { trackForProfile } from '../lib/analytics'
 
 /*
  * Students (06). One router for the staff Students pages, mounted at
@@ -614,6 +615,7 @@ studentRosterRouter.post('/', adminOnly, async (c) => {
     const courseName = await productCourseName(account.id, courseId)
     if (courseId && !courseName) return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
     const result = await createStudent(ctx, input, { courseId, courseName, invite: true })
+    trackForProfile('student_added', ctx.actorId, { account_id: account.id, course_id: courseId })
     return c.json({ data: result }, 201)
   } catch (error) {
     console.error('[student-roster] create failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })

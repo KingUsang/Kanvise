@@ -22,6 +22,7 @@ import { ONBOARDING_DEFAULTS, resolveOnboardingAnswers, type Audience } from '..
 import { containsPattern } from '../lib/global-search'
 import { syncSignInHint } from '../lib/account-hint'
 import type { AccountContext, TenantVariables } from '../types'
+import { deleteAnalyticsPerson } from '../lib/analytics'
 import { notificationRows, type NotificationRow, type NotificationRowKey } from '../notifications/rows'
 
 /*
@@ -513,6 +514,10 @@ settingsRouter.post('/data/students/:id/delete', adminOnly, async (c) => {
       // The data is already gone; the sign-in is removed by hand if this fails.
       console.error('settings.student_sign_in_delete_failed', { code: authError.code, auth_user_id: data.supabase_auth_id })
     }
+    // The person is gone from Kanvise, so their analytics person, events and
+    // recordings go too. A person who stays in another account keeps theirs.
+    const analyticsResult = await deleteAnalyticsPerson(data.supabase_auth_id)
+    if (analyticsResult === 'failed') console.error('settings.student_analytics_delete_failed', { auth_user_id: data.supabase_auth_id })
   } else {
     // The person stays in another account. Their sign-in stays, and its account hint must not
     // keep pointing at this one. The tutor sees the same answer either way.

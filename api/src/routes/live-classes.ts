@@ -20,6 +20,7 @@ import { classShareUrl, encryptClassLinkToken } from '../lib/class-links'
 import { parseOffsetPagination } from '../lib/api-contract'
 import { recordingLifecycle, recordingLifecycleFailure } from '../lib/recording-lifecycle'
 import { LIVE_CLASS_STATUSES, cancelReasonSchema, createIssueCode, createLiveClassSchema, updateIssueCode, updateLiveClassSchema, weekdayOf } from '../lib/live-class-schedule'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 export const liveClassesRouter = new Hono<{ Variables: TenantVariables }>()
 
@@ -237,6 +238,7 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
       console.error('[live-classes] recurring insert error:', recurringError)
       return c.json({ error: recurringError.message || 'Failed to schedule recurring class', code: 'RECURRING_CLASS_FAILED' }, 400)
     }
+    trackForProfile('lesson_scheduled', user.id, { account_id: user.school_id, course_id: null, lesson_id: seriesId, recurring: true, lesson_count: 0 })
     return c.json({ data: { series_id: seriesId, recurrence: 'weekly', weekdays: days } }, 201)
   }
 
@@ -267,6 +269,7 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
     return c.json({ error: 'Failed to schedule live class' }, 500)
   }
 
+  trackForProfile('lesson_scheduled', user.id, { account_id: user.school_id, course_id: data.course_id ?? null, lesson_id: data.id, recurring: false, lesson_count: 1 })
   return c.json({ data: { ...data, share_token: shareToken } }, 201)
 })
 
@@ -578,6 +581,7 @@ liveClassesRouter.delete('/:id', requireRole('admin', 'tutor'), async (c) => {
   if (!data) return c.json({ error: 'This live class changed before it could be cancelled. Refresh to see its latest status.', code: 'CLASS_STATE_CHANGED' }, 409)
 
   const notification = data.course_id ? { queued: true } : null
+  trackForProfile('lesson_cancelled', user.id, { account_id: user.school_id, course_id: liveClass.course_id ?? null, lesson_id: id }, { uuid: eventUuid('lesson_cancelled', id) })
 
   return c.json({ message: 'Live class cancelled', data, notification })
 })
@@ -739,12 +743,17 @@ liveClassesRouter.post('/:id/join', requireRole('tutor', 'student', 'admin'), as
       entry_route: 'join',
     })
     const worker = await ensurePlugNmeetReady()
-    if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
+    if (worker.state !== 'ready') {
+      trackForProfile('classroom_join_failed', user.id, { account_id: user.school_id ?? null, lesson_id: liveClass.id, reason: 'worker_not_ready', role: user.role })
+      return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
+    }
     try {
       const config = await getPlugNmeetClientConfig({ roomId: liveClass.provider_room_id || liveClass.id, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : user.role === 'admin' ? 'Administrator' : 'Participant'), isHost: access.isHost, isModerator: liveClass.tutor_id === user.id || (user.role === 'admin' && !(await adminIsWatching(user, liveClass, access.isHost))), schoolId: user.school_id, accessMode: liveClass.access_mode })
+      trackForProfile('lesson_joined', user.id, { account_id: user.school_id ?? null, course_id: liveClass.course_id ?? null, lesson_id: liveClass.id, role: user.role })
       return c.json({ data: { ...config, class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, share_url: access.isHost ? classShareUrl(liveClass) : null } })
     } catch (error) {
       console.error('[live-classes] plugnmeet join failed:', error)
+      trackForProfile('classroom_join_failed', user.id, { account_id: user.school_id ?? null, lesson_id: liveClass.id, reason: 'provider_error', role: user.role })
       return c.json({ error: 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
     }
   }

@@ -9,6 +9,7 @@ import ReportConcern from './ReportConcern'
 import StudentBar from './StudentBar'
 import { useOnline } from '@/lib/offline/use-online'
 import { buildPlugNmeetConfig } from './plugnmeet-config'
+import { track } from '@/lib/analytics/posthog-client'
 
 type Props = {
   roomId: string
@@ -88,6 +89,7 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
   }, [classId])
 
   const leaveClass = () => {
+    track('classroom_left', {})
     try { window.plugNmeet?.leave?.() } catch { /* best effort */ }
     if (onLeft) { onLeft(); return }
     router.replace(isHost ? '/dashboard' : '/dashboard/student/classes')

@@ -105,6 +105,7 @@ import { searchRouter } from './routes/search';
 import { heldMessagesRouter } from './routes/held-messages';
 import { unsubscribeRouter } from './routes/unsubscribe';
 import { kaviRouter } from './routes/kavi';
+import { shutdownAnalytics } from './lib/analytics';
 import { startingChecksRouter, publicStartingChecksRouter } from './routes/starting-checks';
 
 app.route('/auth', publicRegistrationRouter);
@@ -305,6 +306,7 @@ async function shutdown(signal: string) {
   await new Promise<void>((resolve, reject) => {
     server.close((error) => error ? reject(error) : resolve());
   });
+  await shutdownAnalytics();
   console.log('server.shutdown_complete', { signal });
 }
 

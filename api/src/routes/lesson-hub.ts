@@ -38,6 +38,7 @@ import {
   handleLessonSummaryFinalizedForKaviSafe,
 } from '../kavi/jobs/maintenance'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 /*
  * Lessons (05, 03 DB-03, 09). One router for the staff Lessons and Calendar
@@ -584,6 +585,11 @@ lessonHubRouter.post('/', staff, async (c) => {
     })
     if (error) return answer(c, error, 'schedule the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
+    if (ids[0]) {
+      trackForProfile('lesson_scheduled', user.id, {
+        account_id: account.id, course_id: course.id, lesson_id: ids[0], recurring: ids.length > 1, lesson_count: ids.length,
+      }, { uuid: eventUuid('lesson_scheduled', ids[0]) })
+    }
     return c.json({
       data: { lesson_ids: ids, first_lesson_id: ids[0] ?? null, count: ids.length, series_id: (data as any)?.series_id ?? null },
       message: ids.length === 1 ? 'Lesson scheduled' : `${ids.length} lessons scheduled`,
@@ -817,6 +823,10 @@ lessonHubRouter.post('/:id/cancel', staff, async (c) => {
     if (error) return answer(c, error, 'cancel the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
     const skipped = Number((data as any)?.skipped) || 0
+    // Counted when cancelled. An Undo within five minutes is not subtracted.
+    for (const lessonId of ids) {
+      trackForProfile('lesson_cancelled', userOf(c).id, { account_id: account.id, course_id: found.lesson.course_id ?? null, lesson_id: lessonId }, { uuid: eventUuid('lesson_cancelled', lessonId) })
+    }
     return c.json({
       data: { lesson_ids: ids, cancelled_at: (data as any)?.cancelled_at ?? null, undo_seconds: UNDO_WINDOW_MS / 1000, skipped },
       message: (ids.length === 1 ? 'Lesson cancelled' : `${ids.length} lessons cancelled`) + skippedNote(skipped),
@@ -1017,6 +1027,8 @@ lessonHubRouter.post('/:id/summary/complete', staff, async (c) => {
     if ('error' in found) return found.error
     const { data, error } = await db.rpc('complete_lesson_summary', { p_school_id: accountOf(c).id, p_actor_id: userOf(c).id, p_lesson_id: found.lesson.id })
     if (error) return answer(c, error, 'complete the summary')
+    // Fired when the summary is completed, not on each autosave of the note.
+    trackForProfile('lesson_notes_saved', userOf(c).id, { account_id: accountOf(c).id, course_id: found.lesson.course_id ?? null, lesson_id: found.lesson.id }, { uuid: eventUuid('lesson_notes_saved', found.lesson.id) })
     await handleLessonSummaryFinalizedForKaviSafe({
       schoolId: accountOf(c).id,
       lessonId: found.lesson.id,
