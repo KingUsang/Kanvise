@@ -175,7 +175,7 @@ function RegisterContent() {
     }
 
     track('signed_up', { flow })
-    const destination = flow === 'independent' ? "/dashboard" : redirectParam || "/dashboard/student";
+    const destination = flow === 'independent' ? "/onboarding" : redirectParam || "/dashboard/student";
     window.location.assign(destination);
   };
 
