@@ -64,7 +64,7 @@ export const independentSetupRows: SetupRowDefinition[] = [
   addStudents,
   { id: 'create_course', title: 'Create a course', time: '2 mins', ships: 4, href: '/dashboard/courses?new=1', reason: 'A course pairs a student with you over time.', button: 'Create course' },
   { id: 'course_plan', title: 'Build the course plan', time: '2 mins', ships: 4, href: '/dashboard/courses', reason: "The topics you'll teach, so every lesson and summary ticks them off.", button: 'Build plan', skippable: true, needsCourse: true },
-  { id: 'schedule_lesson', title: 'Schedule your first lesson', time: '1 min', ships: LESSONS_SHIP_STEP, href: '/dashboard/lessons?new=1', reason: 'Put it on the calendar so your student can see it.', button: 'Schedule lesson', needsCourse: true },
+  { id: 'schedule_lesson', title: 'Schedule your first lesson', time: '1 min', ships: LESSONS_SHIP_STEP, href: '/dashboard/lessons?new=1', reason: 'Put it on the calendar so your student can see it.', button: 'Schedule lesson' },
   { id: 'check_classroom', title: 'Check your classroom', time: '1 min', ships: 5, href: '/class/test', reason: 'Test your camera, microphone and speakers before a student is waiting.', button: 'Test classroom' },
   { id: 'get_paid', title: 'Get paid', time: '1 min', ships: 5, href: '/dashboard/payments', reason: "Add the bank account your students' payments go to.", button: 'Add bank account', skippable: true, opensDialog: true },
 ]
@@ -74,7 +74,7 @@ export const agencySetupRows: SetupRowDefinition[] = [
   addStudents,
   { id: 'create_course', title: 'Create a course', time: '2 mins', ships: 4, href: '/dashboard/courses?new=1', reason: 'A course pairs a student with a tutor over time.', button: 'Create course' },
   { id: 'course_plan', title: 'Build the course plan', time: '2 mins', ships: 4, href: '/dashboard/courses', reason: 'The topics the course will cover, so lessons and summaries tick them off.', button: 'Build plan', skippable: true, needsCourse: true },
-  { id: 'schedule_lesson', title: 'Schedule the first lesson', time: '1 min', ships: LESSONS_SHIP_STEP, href: '/dashboard/lessons?new=1', reason: 'Put it on the calendar; the tutor and students get their links.', button: 'Schedule lesson', needsCourse: true },
+  { id: 'schedule_lesson', title: 'Schedule the first lesson', time: '1 min', ships: LESSONS_SHIP_STEP, href: '/dashboard/lessons?new=1', reason: 'Put it on the calendar; the tutor and students get their links.', button: 'Schedule lesson' },
   { id: 'get_paid', title: 'Get paid', time: '1 min', ships: 5, href: '/dashboard/payments', reason: "Add the bank account your students' payments go to.", button: 'Add bank account', skippable: true, opensDialog: true },
 ]
 

@@ -151,19 +151,12 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
     return (
       <div className="space-y-6">
         {header}
-        {ready.hasCourses ? (
+        {ready.hasCourses || canCreateCourse ? (
           <EmptyState
             entity="lesson"
             title="No lessons yet"
-            body="Lessons belong to a course. Schedule one and it shows on your students' Lessons page."
+            body="Schedule a one-off lesson or a lesson in a course. It shows on your students' Lessons page."
             action={<Button variant="primary" onClick={onNew}>New lesson</Button>}
-          />
-        ) : canCreateCourse ? (
-          <EmptyState
-            entity="lesson"
-            title="No lessons yet"
-            body="Lessons belong to a course, so create a course first."
-            action={<Button variant="primary" onClick={onNew}>Create a course</Button>}
           />
         ) : (
           <EmptyState entity="lesson" title="No lessons yet" body="Your admin hasn't added you to a course yet. Lessons on your courses will show up here." />
