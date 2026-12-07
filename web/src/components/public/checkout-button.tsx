@@ -42,7 +42,9 @@ export function CheckoutButton({ schoolSlug, programmeSlug, programmeId, courseI
       
       if (!session) {
         // The API issues a one-time student intent; redirect paths never assign roles.
-        const redirectUrl = `/${schoolSlug}/${programmeSlug}?checkout=true`;
+        const redirectUrl = courseId
+          ? `/${schoolSlug}/course/${programmeSlug}?checkout=true`
+          : `/${schoolSlug}/${programmeSlug}?checkout=true`;
         const apiUrl = process.env.NEXT_PUBLIC_API_URL;
         if (!apiUrl) throw new Error("Registration is temporarily unavailable");
         const intentResponse = await fetch(`${apiUrl}/auth/registration-intents/student`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ return_to: redirectUrl }) });

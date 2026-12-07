@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { clearActiveAccountId } from '@/lib/account-preference'
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -182,9 +182,11 @@ function RegisterContent() {
     window.location.assign(destination);
   };
 
+  const verifiedSessionRef = useRef<{ accessToken: string; email: string } | null>(null);
+
   const handleVerifyCode = async (event: FormEvent) => {
     event.preventDefault();
-    if (!/^\d{6}$/.test(verificationCode)) {
+    if (!verifiedSessionRef.current && !/^\d{6}$/.test(verificationCode)) {
       setError("Enter the six-digit code from your email");
       return;
     }
@@ -192,22 +194,27 @@ function RegisterContent() {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: verifyError } = await supabase.auth.verifyOtp({
-        email,
-        token: verificationCode,
-        type: "signup",
-      });
-      if (verifyError) {
-        setError(verificationErrorMessage(verifyError));
-        setLoading(false);
-        return;
+      let verified = verifiedSessionRef.current;
+      if (!verified) {
+        const { data, error: verifyError } = await supabase.auth.verifyOtp({
+          email,
+          token: verificationCode,
+          type: "signup",
+        });
+        if (verifyError) {
+          setError(verificationErrorMessage(verifyError));
+          setLoading(false);
+          return;
+        }
+        if (!data.session?.access_token || !data.user?.email) {
+          setError("Your email was verified, but Kanvise couldn't finish starting your session. Try again.");
+          setLoading(false);
+          return;
+        }
+        verified = { accessToken: data.session.access_token, email: data.user.email };
+        verifiedSessionRef.current = verified;
       }
-      if (!data.session?.access_token || !data.user?.email) {
-        setError("Your email was verified, but Kanvise couldn't finish starting your session. Try again.");
-        setLoading(false);
-        return;
-      }
-      await finishRegistration(data.session.access_token, data.user.email);
+      await finishRegistration(verified.accessToken, verified.email);
     } catch {
       setError("Your email was verified, but Kanvise couldn't finish setting up your account. Try again.");
       setLoading(false);

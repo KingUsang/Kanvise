@@ -165,10 +165,11 @@ export function Menu({
           ref={menuRef}
           id={menuId}
           role="menu"
+          data-keep-interactive=""
           aria-label={label}
           onKeyDown={onMenuKeyDown}
           style={{ top: position?.top ?? 0, left: position?.left ?? 0, maxHeight: position?.maxHeight }}
-          className={`animate-dashboard-menu-in fixed z-50 min-w-56 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-1.5 shadow-dashboard-overlay ${menuClassName}`}
+          className={`animate-dashboard-menu-in fixed z-[100001] min-w-56 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-1.5 shadow-dashboard-overlay ${menuClassName}`}
         >
           {header ? <div className="border-b border-dashboard-outline px-3 pb-2 pt-1.5">{header}</div> : null}
           {items.map((item, index) => {

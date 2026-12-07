@@ -62,4 +62,11 @@ describe('computeAnchoredPosition', () => {
     const right = computeAnchoredPosition({ anchor: { top: 100, bottom: 144, left: 330, right: 374 }, panel, viewport, placement: 'bottom-start' })
     expect(right.left).toBe(360 - 8 - 224)
   })
+
+  it('caps maxHeight to the available space on the chosen side', () => {
+    const position = computeAnchoredPosition({ anchor: { top: 400, bottom: 444, left: 100, right: 144 }, panel: { width: 224, height: 500 }, viewport, placement: 'bottom-end' })
+    // Flips above (spaceAbove = 400 - 4 - 8 = 388)
+    expect(position.maxHeight).toBe(388)
+    expect(position.top).toBe(8)
+  })
 })

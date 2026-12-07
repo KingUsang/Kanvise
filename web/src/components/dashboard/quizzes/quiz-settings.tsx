@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { fieldControlClassName } from '@/components/ui/field'
@@ -52,11 +52,15 @@ export function QuizSettings({ quizId, courseId, onBack, onSent }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const didInitSelection = useRef(false)
   // Pre-select all students with email once loaded
   const studentsReady = students.data
-  if (studentsReady && selectedIds.size === 0 && studentsReady.some((s) => s.has_email)) {
-    setSelectedIds(new Set(studentsReady.filter((s) => s.has_email).map((s) => s.id)))
-  }
+  useEffect(() => {
+    if (didInitSelection.current || !studentsReady) return
+    didInitSelection.current = true
+    const withEmail = studentsReady.filter((s) => s.has_email).map((s) => s.id)
+    if (withEmail.length > 0) setSelectedIds(new Set(withEmail))
+  }, [studentsReady])
 
   function toggleStudent(id: string) {
     setSelectedIds((prev) => {

@@ -32,14 +32,14 @@ export function computeAnchoredPosition({ anchor, panel, viewport, placement }: 
 
   const space = Math.max(0, onTop ? spaceAbove : spaceBelow)
   const height = Math.min(panel.height, space)
-  const top = onTop ? anchor.top - GAP - height : anchor.bottom + GAP
+  const top = Math.max(EDGE, onTop ? anchor.top - GAP - height : anchor.bottom + GAP)
 
   const alignEnd = placement.endsWith('end')
   const rawLeft = alignEnd ? anchor.right - panel.width : anchor.left
   const maxLeft = viewport.width - EDGE - panel.width
   const left = Math.max(EDGE, Math.min(rawLeft, maxLeft))
 
-  return { top, left, maxHeight: Math.max(0, viewport.height - 2 * EDGE) }
+  return { top, left, maxHeight: space }
 }
 
 /**
