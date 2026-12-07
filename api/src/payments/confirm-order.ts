@@ -153,27 +153,39 @@ function splitName(full: string): { first: string; last: string } {
 
 export async function ensureOrderStudent(order: OrderRow, db: any = supabase): Promise<{ studentId: string } | { refused: 'STAFF_EMAIL' }> {
   const forSomeoneElse = Boolean(order.student_name?.trim())
-  const name = splitName(forSomeoneElse ? order.student_name! : order.payer_name)
-  const email = (forSomeoneElse ? order.student_email : order.payer_email)?.trim().toLowerCase() || null
-
   const offer = await db.from('payment_offers').select('created_by').eq('id', order.offer_id).maybeSingle()
   if (offer.error || !offer.data) throw new ConfirmRetryableError('Offer lookup failed')
-  const invitedBy = offer.data.created_by as string
+  return ensureStudentRecord({
+    schoolId: order.school_id,
+    invitedBy: offer.data.created_by as string,
+    name: forSomeoneElse ? order.student_name! : order.payer_name,
+    email: forSomeoneElse ? order.student_email : order.payer_email,
+    phone: order.payer_phone,
+  }, db)
+}
 
+/** Finds or adds the student a lesson is for. A staff email of the same account is refused. */
+export async function ensureStudentRecord(
+  input: { schoolId: string; invitedBy: string; name: string; email: string | null | undefined; phone: string | null | undefined },
+  db: any = supabase,
+): Promise<{ studentId: string } | { refused: 'STAFF_EMAIL' }> {
+  const name = splitName(input.name)
+  const email = input.email?.trim().toLowerCase() || null
+  const invitedBy = input.invitedBy
   if (email) {
     const staff = await db.from('user_profiles').select('id').ilike('email', email).limit(5)
     if (staff.error) throw new ConfirmRetryableError('Student lookup failed')
     const ids = ((staff.data || []) as Array<{ id: string }>).map((row) => row.id)
     if (ids.length > 0) {
       const members = await db.from('account_memberships').select('role, status')
-        .eq('school_id', order.school_id).in('person_id', ids).in('role', ['admin', 'tutor']).eq('status', 'active').limit(1)
+        .eq('school_id', input.schoolId).in('person_id', ids).in('role', ['admin', 'tutor']).eq('status', 'active').limit(1)
       if (members.error) throw new ConfirmRetryableError('Student lookup failed')
       if ((members.data || []).length > 0) return { refused: 'STAFF_EMAIL' }
     }
     const imported = await db.rpc('import_roster_students', {
-      p_school_id: order.school_id,
+      p_school_id: input.schoolId,
       p_invited_by: invitedBy,
-      p_rows: [{ row: 1, first_name: name.first, last_name: name.last, email, phone: order.payer_phone }],
+      p_rows: [{ row: 1, first_name: name.first, last_name: name.last, email, phone: input.phone }],
     })
     const result = Array.isArray(imported.data) ? imported.data[0] : null
     if (imported.error || !result?.ok || !result.student_profile_id) throw new ConfirmRetryableError('Could not add the student')
@@ -184,13 +196,13 @@ export async function ensureOrderStudent(order: OrderRow, db: any = supabase): P
   if (sequence.error || !sequence.data) throw new ConfirmRetryableError('ID allocation unavailable')
   const inserted = await db.from('user_profiles').insert({
     supabase_auth_id: null,
-    school_id: order.school_id,
+    school_id: input.schoolId,
     role: 'student',
     kanvise_user_id: `KNV-STU-${String(sequence.data).padStart(5, '0')}`,
     first_name: name.first,
     last_name: name.last,
     email: null,
-    phone: order.payer_phone,
+    phone: input.phone,
     onboarding_status: 'not_invited',
     onboarding_source: 'admin_import',
     added_by: invitedBy,

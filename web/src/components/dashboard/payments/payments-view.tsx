@@ -94,10 +94,6 @@ export function GetPaidIntro({ canEdit, onAddBank }: { canEdit: boolean; onAddBa
         ))}
       </ol>
       {canEdit ? <Button onClick={onAddBank}>Add bank account</Button> : <p className="text-dashboard-small text-dashboard-muted">Ask an admin to add the bank account.</p>}
-      <details className="text-dashboard-small text-dashboard-muted">
-        <summary className="min-h-11 cursor-pointer py-3 font-medium text-dashboard-foreground">How fees work</summary>
-        <p>The payer pays the card fee. You get your full price.</p>
-      </details>
     </Card>
   )
 }
@@ -147,7 +143,7 @@ export function Tiles({ totals, period, onPeriod, onFilter, onLinks }: {
             type="button"
             aria-pressed={period === item.id}
             onClick={() => onPeriod(item.id)}
-            className={`min-h-11 rounded-full px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${period === item.id ? 'bg-dashboard-foreground text-dashboard-surface' : 'text-dashboard-muted hover:bg-dashboard-surface-subtle'}`}
+            className={`min-h-11 rounded-full px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${period === item.id ? 'bg-dashboard-surface-hover text-dashboard-foreground' : 'text-dashboard-muted hover:bg-dashboard-surface-subtle'}`}
           >{item.label}</button>
         ))}
       </div>
@@ -175,7 +171,7 @@ export function OrdersToolbar({ filter, onFilter, search, onSearch }: { filter: 
             type="button"
             aria-pressed={filter === item.id}
             onClick={() => onFilter(item.id)}
-            className={`min-h-11 shrink-0 rounded-full border px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${filter === item.id ? 'border-dashboard-foreground bg-dashboard-foreground text-dashboard-surface' : 'border-dashboard-outline text-dashboard-muted hover:bg-dashboard-surface-subtle'}`}
+            className={`min-h-11 shrink-0 rounded-full border px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${filter === item.id ? 'border-dashboard-outline-strong bg-dashboard-surface-hover text-dashboard-foreground' : 'border-dashboard-outline text-dashboard-muted hover:bg-dashboard-surface-subtle'}`}
           >{item.label}</button>
         ))}
       </div>

@@ -184,15 +184,13 @@ describe('New lesson wizard container', () => {
     expect(await screen.findByDisplayValue('https://kanvise.com/pay/pick')).toBeInTheDocument()
   })
 
-  it('lets the tutor choose "Let them pick" with no weekly hours and tells them to set hours', async () => {
+  it('lets a tutor with no weekly hours use "Let them pick", and says which hours apply', async () => {
     renderContainer()
     await toPaymentStep()
     fireEvent.click(screen.getByRole('radio', { name: 'Paid' }))
     const pick = await screen.findByRole('radio', { name: /Let them pick after paying/ })
-    expect(pick).not.toBeDisabled()
-    fireEvent.click(pick)
-    expect(await screen.findByText(/haven't set your weekly hours yet/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Set your hours' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText(/Monday to Saturday, 9am to 6pm/)).toBeInTheDocument())
+    expect(pick).toBeEnabled()
   })
 
   it('stops a paid lesson until a bank account is added', async () => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -106,6 +106,8 @@ export type LessonsListViewProps = {
   onFiltersChange: (next: Partial<LessonFilters>) => void
   onRetry: () => void
   onNew: () => void
+  /** The tutor's booking link, for people who teach. */
+  bookingLinks?: ReactNode
 }
 
 function sortOf(filters: LessonFilters, key: string) {
@@ -123,7 +125,7 @@ function nextSort(filters: LessonFilters, key: string): LessonFilters['sort'] {
 }
 
 /** Lessons list (LL-01) with its empty, loading, error and no-results states. */
-export function LessonsListView({ state, filters, canSchedule, canCreateCourse, showTutors, tutors = [], students, courses, pathname, search, onFiltersChange, onRetry, onNew }: LessonsListViewProps) {
+export function LessonsListView({ state, filters, canSchedule, canCreateCourse, showTutors, tutors = [], students, courses, pathname, search, onFiltersChange, onRetry, onNew, bookingLinks = null }: LessonsListViewProps) {
   const [draft, setDraft] = useState({ student_id: filters.student_id, course_id: filters.course_id, tutor_id: filters.tutor_id, from: filters.from, to: filters.to })
   const ready = state.kind === 'ready' ? state.list : null
   const studentName = students.find((student) => student.id === filters.student_id)?.name
@@ -139,12 +141,15 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
 
   const newAction = canSchedule || canCreateCourse ? <Button variant="primary" onClick={onNew}><Plus aria-hidden="true" className="size-4" />New lesson</Button> : undefined
   const header = (
+    <>
     <PageHeader
       title="Lessons"
       description="Every lesson across all your courses."
       primaryAction={newAction}
       phonePrimary="full-width"
     />
+    {bookingLinks}
+    </>
   )
 
   if (ready && !ready.hasLessons) {

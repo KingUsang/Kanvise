@@ -20,7 +20,8 @@ const db = supabase as any
 const viewLimiter = createIpRateLimiter({ limit: 120, windowMs: 10 * 60_000 })
 const writeLimiter = createIpRateLimiter({ limit: 30, windowMs: 10 * 60_000 })
 const NOT_FOUND = { error: 'This booking link is not available.', code: 'LINK_NOT_FOUND' }
-const MAX_RANGE_MS = 14 * 86_400_000
+// The month calendar asks for everything bookable at once.
+const MAX_RANGE_MS = 124 * 86_400_000
 
 function limited(c: any, limiter: { hit: (key: string) => number | null }) {
   const retryAfter = limiter.hit(clientAddress(c))
@@ -31,17 +32,40 @@ function limited(c: any, limiter: { hit: (key: string) => number | null }) {
 
 async function loadBooking(token: string) {
   if (!PAYMENT_TOKEN_PATTERN.test(token)) return null
+  const hash = hashPaymentToken(token)
   const { data: order, error } = await db.from('payment_orders')
     .select('id, school_id, offer_id, status, booking_status, lesson_id, payer_name, payer_email, student_email, calendly_link')
-    .eq('booking_token_hash', hashPaymentToken(token)).maybeSingle()
+    .eq('booking_token_hash', hash).maybeSingle()
   if (error) throw error
-  if (!order || order.status !== 'successful') return null
+  if (!order) return loadFreeBooking(hash)
+  if (order.status !== 'successful') return null
   const { data: offer, error: offerError } = await db.from('payment_offers')
     .select('title, tutor_id, duration_minutes, booking, booking_source').eq('id', order.offer_id).maybeSingle()
   if (offerError) throw offerError
   if (!offer || offer.booking !== 'payer_picks') return null
-  const { data: tutor } = await db.from('user_profiles').select('first_name, last_name').eq('id', offer.tutor_id).maybeSingle()
-  return { order, offer, tutorName: [tutor?.first_name, tutor?.last_name].filter(Boolean).join(' ') || 'Your tutor' }
+  return { free: null, order, offer, tutorName: await tutorNameOf(offer.tutor_id) }
+}
+
+async function tutorNameOf(tutorId: string) {
+  const { data: tutor } = await db.from('user_profiles').select('first_name, last_name').eq('id', tutorId).maybeSingle()
+  return [tutor?.first_name, tutor?.last_name].filter(Boolean).join(' ') || 'Your tutor'
+}
+
+/** A booking made through a free booking link, shaped like a paid order so the page treats both alike. */
+async function loadFreeBooking(hash: string) {
+  const { data: booking, error } = await db.from('lesson_bookings')
+    .select('id, school_id, page_id, student_id, lesson_id, status, booker_name, booker_email').eq('manage_token_hash', hash).maybeSingle()
+  if (error) throw error
+  if (!booking) return null
+  const { data: page, error: pageError } = await db.from('booking_pages').select('title, tutor_id, duration_minutes').eq('id', booking.page_id).maybeSingle()
+  if (pageError) throw pageError
+  if (!page) return null
+  return {
+    free: { pageId: booking.page_id as string, studentId: booking.student_id as string },
+    order: { id: booking.id, school_id: booking.school_id, booking_status: booking.status, lesson_id: booking.lesson_id, payer_name: booking.booker_name, payer_email: booking.booker_email, student_email: null as string | null, calendly_link: null as string | null },
+    offer: { title: page.title, tutor_id: page.tutor_id, duration_minutes: page.duration_minutes, booking_source: 'kanvise' },
+    tutorName: await tutorNameOf(page.tutor_id),
+  }
 }
 
 /**
@@ -90,7 +114,7 @@ publicBookingRouter.get('/:token', async (c) => {
     const calendly = lesson ? null : await calendlyPage(booking)
     return c.json({
       data: {
-        title: booking.offer.title, tutor_name: booking.tutorName, payer_name: booking.order.payer_name, payer_email: booking.order.payer_email,
+        title: booking.offer.title, free: Boolean(booking.free), tutor_name: booking.tutorName, payer_name: booking.order.payer_name, payer_email: booking.order.payer_email,
         duration_minutes: booking.offer.duration_minutes, source: calendly ? 'calendly' : 'kanvise', calendly_url: calendly,
         status: lesson ? 'booked' : 'awaiting', tutor_timezone: settings.timezone, cancel_notice_hours: settings.cancel_notice_hours, lesson,
       },
@@ -113,7 +137,7 @@ publicBookingRouter.get('/:token/slots', async (c) => {
     const from = new Date(c.req.query('from') || Date.now())
     const to = new Date(c.req.query('to') || from.getTime() + 7 * 86_400_000)
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to <= from || to.getTime() - from.getTime() > MAX_RANGE_MS) {
-      return c.json({ error: 'Choose a range of up to 14 days.', code: 'VALIDATION_ERROR', details: { field: 'range' } }, 400)
+      return c.json({ error: 'Choose a shorter range.', code: 'VALIDATION_ERROR', details: { field: 'range' } }, 400)
     }
     const found = await loadFreeSlots({ schoolId: booking.order.school_id, tutorId: booking.offer.tutor_id, durationMinutes: booking.offer.duration_minutes, from, to })
     return c.json({ data: { slots: found.slots.map((slot) => slot.toISOString()), tutor_timezone: found.settings.timezone, has_hours: found.hasHours } })
@@ -125,11 +149,12 @@ publicBookingRouter.get('/:token/slots', async (c) => {
 
 // POST /public/book/:token ------------------------------------------------------------------
 
-const BOOK_ERRORS: Array<[string, number, string, string]> = [
+export const BOOK_ERRORS: Array<[string, number, string, string]> = [
   ['SLOT_TAKEN', 409, 'SLOT_TAKEN', 'Someone just took that time. Pick another.'],
   ['OUTSIDE_HOURS', 409, 'SLOT_TAKEN', "That time isn't available. Pick another."],
   ['TOO_SOON', 409, 'TOO_SOON', "That time is too soon. Pick a later one."],
   ['TOO_FAR', 409, 'TOO_FAR', 'That time is too far ahead. Pick an earlier one.'],
+  ['TOO_MANY', 409, 'TOO_MANY', 'You already have two lessons booked through this link.'],
   ['ALREADY_BOOKED', 409, 'ALREADY_BOOKED', 'This lesson already has a time.'],
   ['BOOKING_NOT_FOUND', 404, 'LINK_NOT_FOUND', NOT_FOUND.error],
 ]
@@ -143,7 +168,12 @@ publicBookingRouter.post('/:token', async (c) => {
     const booking = await loadBooking(c.req.param('token') ?? '')
     if (!booking) return c.json(NOT_FOUND, 404)
     if (await calendlyPage(booking)) return c.json({ error: 'This lesson is booked through Calendly.', code: 'USE_CALENDLY' }, 409)
-    const { data, error } = await db.rpc('book_paid_lesson', { p_order_id: booking.order.id, p_start: parsed.data.starts_at })
+    const { data, error } = booking.free
+      ? await db.rpc('book_free_lesson', {
+          p_booking_id: booking.order.id, p_page_id: booking.free.pageId, p_student_id: booking.free.studentId,
+          p_name: booking.order.payer_name, p_email: booking.order.payer_email, p_token_hash: hashPaymentToken(c.req.param('token') ?? ''), p_start: parsed.data.starts_at,
+        })
+      : await db.rpc('book_paid_lesson', { p_order_id: booking.order.id, p_start: parsed.data.starts_at })
     if (error) {
       const message = String(error.message || '')
       const known = BOOK_ERRORS.find(([code]) => message.includes(code))
@@ -165,7 +195,9 @@ publicBookingRouter.post('/:token/cancel', async (c) => {
   try {
     const booking = await loadBooking(c.req.param('token') ?? '')
     if (!booking) return c.json(NOT_FOUND, 404)
-    const { error } = await db.rpc('cancel_paid_booking', { p_order_id: booking.order.id })
+    const { error } = booking.free
+      ? await db.rpc('cancel_free_booking', { p_booking_id: booking.order.id })
+      : await db.rpc('cancel_paid_booking', { p_order_id: booking.order.id })
     if (error) {
       const message = String(error.message || '')
       if (message.includes('TOO_LATE')) return c.json({ error: `It is too late to change this lesson. Contact ${booking.tutorName}.`, code: 'TOO_LATE' }, 409)

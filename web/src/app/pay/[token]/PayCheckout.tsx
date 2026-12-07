@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Lock } from 'lucide-react'
+import { CalendarDays, Clock, Lock, Users } from 'lucide-react'
+import { Fact, Summary } from '@/components/booking/frame'
 import { Alert } from '@/components/ui/alert'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
@@ -61,7 +62,7 @@ export default function PayCheckout({ token }: { token: string | null }) {
 
 function Message({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-6">
+    <section className="space-y-3">
       <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">{title}</h1>
       <p className="text-dashboard-muted">{body}</p>
       {children}
@@ -69,7 +70,7 @@ function Message({ title, body, children }: { title: string; body: string; child
   )
 }
 
-function Checkout({ token, offer }: { token: string; offer: PublicOffer }) {
+export function Checkout({ token, offer }: { token: string; offer: PublicOffer }) {
   const [name, setName] = useState(offer.client_name ?? '')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -121,29 +122,27 @@ function Checkout({ token, offer }: { token: string; offer: PublicOffer }) {
 
   const when = offer.starts_at ? whenInViewerZone(offer.starts_at) : null
 
-  return (
-    <PayShell tutor={{ name: offer.tutor_name, school: offer.school_name }}>
-      <section aria-labelledby="pay-title" className="space-y-4 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-5">
-        <div>
-          <h1 id="pay-title" className="text-dashboard-section-title font-medium text-dashboard-foreground">{offer.title}</h1>
-          <p className="mt-1 text-dashboard-muted">
-            {offer.booking === 'payer_picks'
-              ? `You'll pick a time after paying.${offer.duration_minutes ? ` ${offer.duration_minutes} minutes.` : ''}`
-              : when ?? (offer.target === 'course' ? `Course${offer.seats_left !== null ? ` · ${offer.seats_left} ${offer.seats_left === 1 ? 'seat' : 'seats'} left` : ''}` : '')}
-          </p>
-        </div>
-        <div>
-          <p className="text-3xl font-medium text-dashboard-foreground">{offer.price}</p>
-          <p className="text-dashboard-small text-dashboard-muted">A card fee is added at payment.</p>
-        </div>
-      </section>
+  const side = (
+    <Summary tutorName={offer.tutor_name} school={offer.school_name} title={offer.title} titleId="pay-title">
+      {when ? <Fact icon={CalendarDays}>{when}</Fact> : null}
+      {offer.booking === 'payer_picks' ? <Fact icon={CalendarDays}>Choose your time after you pay.</Fact> : null}
+      {offer.duration_minutes ? <Fact icon={Clock}>{offer.duration_minutes} minutes</Fact> : null}
+      {offer.target === 'course' ? <Fact icon={Users}>Course{offer.seats_left !== null ? ` · ${offer.seats_left} ${offer.seats_left === 1 ? 'seat' : 'seats'} left` : ''}</Fact> : null}
+      <div className="pt-2">
+        <p className="text-3xl font-medium text-dashboard-foreground">{offer.price}</p>
+      </div>
+    </Summary>
+  )
 
+  return (
+    <PayShell side={side}>
       {!offer.open ? (
         <Alert tone="warning" role="status"><p className="font-medium">{offer.closed_message ?? 'This payment link is closed.'}</p><p className="mt-1">Ask {offer.tutor_name} if you think this is a mistake.</p></Alert>
       ) : offer.currency !== 'NGN' && offer.rate_unavailable ? (
         <Alert tone="warning" role="status">Prices in {offer.currency} can&apos;t be paid right now. Try again later.</Alert>
       ) : (
         <form onSubmit={(event) => { event.preventDefault(); void pay() }} noValidate className="space-y-4">
+          <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Your details</h2>
           <Field label="Your name" error={errors.name}><input className={fieldControlClassName} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} /></Field>
           <Field label="Your email" error={errors.email} hint="Your receipt and lesson details are sent here."><input type="email" inputMode="email" className={fieldControlClassName} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
           <Field label="Phone (optional)"><input type="tel" inputMode="tel" className={fieldControlClassName} autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /></Field>
@@ -152,7 +151,7 @@ function Checkout({ token, offer }: { token: string; offer: PublicOffer }) {
             <legend className="text-sm font-medium text-dashboard-foreground">Who is this for?</legend>
             <div role="radiogroup" aria-label="Who is this for?" className="mt-2 inline-flex rounded-dashboard-control border border-dashboard-outline p-0.5">
               {[false, true].map((other) => (
-                <label key={String(other)} className={`relative inline-flex min-h-11 min-w-28 cursor-pointer items-center justify-center rounded-[6px] px-4 font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-dashboard-focus ${forOther === other ? 'bg-dashboard-primary text-on-primary' : 'text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}>
+                <label key={String(other)} className={`relative inline-flex min-h-11 min-w-28 cursor-pointer items-center justify-center rounded-[6px] px-4 font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-dashboard-focus ${forOther === other ? 'bg-dashboard-entity-lesson-tint text-dashboard-primary' : 'text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}>
                   <input type="radio" name="who" className="sr-only" checked={forOther === other} onChange={() => setForOther(other)} />
                   {other ? 'Someone else' : 'Me'}
                 </label>
@@ -160,7 +159,7 @@ function Checkout({ token, offer }: { token: string; offer: PublicOffer }) {
             </div>
           </fieldset>
           {forOther ? (
-            <div className="space-y-4">
+            <div className="animate-dashboard-chip-in space-y-4">
               <Field label="Student's name" error={errors.studentName}><input className={fieldControlClassName} autoComplete="off" value={studentName} onChange={(event) => setStudentName(event.target.value)} /></Field>
               <Field label="Student's email (optional)" error={errors.studentEmail} hint="Their join link goes here. If you leave it empty, it comes to you."><input type="email" inputMode="email" className={fieldControlClassName} autoComplete="off" value={studentEmail} onChange={(event) => setStudentEmail(event.target.value)} /></Field>
             </div>
@@ -170,10 +169,9 @@ function Checkout({ token, offer }: { token: string; offer: PublicOffer }) {
 
           <div className="fixed inset-x-0 bottom-0 border-t border-dashboard-outline bg-dashboard-page p-4 sm:static sm:border-0 sm:bg-transparent sm:p-0">
             <div className="mx-auto max-w-md">
-              <button type="submit" disabled={pending} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-dashboard-control bg-dashboard-primary px-4 font-medium text-on-primary disabled:opacity-60">
+              <button type="submit" disabled={pending} className="dashboard-press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-dashboard-control bg-dashboard-primary px-4 font-medium text-on-primary disabled:opacity-60">
                 <Lock aria-hidden="true" className="size-4" />{pending ? 'Opening Paystack…' : `Pay ${offer.price}`}
               </button>
-              <p className="mt-2 text-center text-dashboard-small text-dashboard-muted">Secured by Paystack</p>
             </div>
           </div>
         </form>

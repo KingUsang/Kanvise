@@ -77,7 +77,7 @@ export function Tooltip({ content, children, side = 'top', describes = true, cla
         role="tooltip"
         aria-hidden={describes ? undefined : true}
         hidden={!open}
-        className={`pointer-events-none absolute z-50 w-max max-w-60 rounded-dashboard-control bg-dashboard-foreground px-2.5 py-1.5 text-dashboard-secondary font-medium text-white shadow-dashboard-overlay ${sideClasses[side]}`}
+        className={`pointer-events-none absolute z-50 w-max max-w-60 rounded-dashboard-control bg-dashboard-primary px-2.5 py-1.5 text-dashboard-secondary font-medium text-white shadow-dashboard-overlay ${sideClasses[side]}`}
       >
         {content}
       </span>

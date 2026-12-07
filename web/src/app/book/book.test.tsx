@@ -7,7 +7,7 @@ vi.mock('@/lib/public-booking-api', () => mocks)
 import BookClient from './[token]/BookClient'
 
 const soon = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
-const awaiting = { title: 'Algebra trial', tutor_name: 'Tess Tutor', payer_name: 'Ada', duration_minutes: 60, source: 'kanvise', status: 'awaiting', tutor_timezone: 'Africa/Lagos', cancel_notice_hours: 24, lesson: null }
+const awaiting = { title: 'Algebra trial', tutor_name: 'Tess Tutor', payer_name: 'Ada', payer_email: 'ada@example.com', duration_minutes: 60, source: 'kanvise', status: 'awaiting', tutor_timezone: 'Africa/Lagos', cancel_notice_hours: 24, lesson: null }
 
 describe('Booking page', () => {
   beforeEach(() => Object.values(mocks).forEach((mock) => mock.mockReset()))
@@ -23,11 +23,11 @@ describe('Booking page', () => {
     mocks.fetchSlots.mockResolvedValue({ slots: [slot], tutor_timezone: 'Africa/Lagos', has_hours: true })
     mocks.bookSlot.mockResolvedValue({ starts_at: slot })
     render(<BookClient token={'a'.repeat(43)} />)
-    expect(await screen.findByRole('heading', { name: 'Pick a time with Tess Tutor' })).toBeInTheDocument()
-    const chips = await screen.findAllByRole('button', { pressed: false })
-    const chip = chips.find((button) => /\d:\d\d/.test(button.textContent ?? ''))!
-    fireEvent.click(chip)
-    fireEvent.click(await screen.findByRole('button', { name: 'Book this time' }))
+    expect(await screen.findByRole('heading', { name: 'Algebra trial' })).toBeInTheDocument()
+    const chips = await screen.findAllByRole('button', { name: /^\d{1,2}:\d\d/ })
+    fireEvent.click(chips[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Book lesson' }))
     expect(await screen.findByRole('heading', { name: "You're booked" })).toBeInTheDocument()
     expect(mocks.bookSlot).toHaveBeenCalledWith('a'.repeat(43), slot)
     expect(screen.getByRole('button', { name: /Cancel and pick another time/ })).toBeInTheDocument()
@@ -39,9 +39,10 @@ describe('Booking page', () => {
     mocks.fetchSlots.mockResolvedValue({ slots: [slot], tutor_timezone: 'Africa/Lagos', has_hours: true })
     mocks.bookSlot.mockRejectedValue(new Error('Someone just took that time. Pick another.'))
     render(<BookClient token={'a'.repeat(43)} />)
-    const chips = await screen.findAllByRole('button', { pressed: false })
-    fireEvent.click(chips.find((button) => /\d:\d\d/.test(button.textContent ?? ''))!)
-    fireEvent.click(await screen.findByRole('button', { name: 'Book this time' }))
+    const chips = await screen.findAllByRole('button', { name: /^\d{1,2}:\d\d/ })
+    fireEvent.click(chips[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Book lesson' }))
     expect(await screen.findByText('Someone just took that time. Pick another.')).toBeInTheDocument()
     await waitFor(() => expect(mocks.fetchSlots).toHaveBeenCalledTimes(2))
   })

@@ -155,6 +155,8 @@ export async function renderEmail<K extends EmailEventName>(
   for (const field of linkFields[event]) {
     assertAbsoluteWebUrl(String(field), input[field])
   }
+  const manageUrl = (input as { manageUrl?: string }).manageUrl
+  if (manageUrl !== undefined) assertAbsoluteWebUrl('manageUrl', manageUrl)
 
   const { footer, headers } = footerFor(event, input, options)
   const email = buildEmail(event, input, { logoUrl, footer, timeZone: options.timeZone || DEFAULT_ACCOUNT_TIME_ZONE })

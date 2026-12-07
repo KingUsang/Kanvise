@@ -10,6 +10,7 @@ import { runDurableJobs } from './durable-jobs'
 import { createNotificationJobHandlers } from './runners'
 import { storageCleanupHandlers } from './storage-cleanup'
 import { paymentJobHandlers } from '../payments/order-confirmed-job'
+import { freeBookingJobHandlers } from '../payments/free-booking-job'
 import { PAYSTACK_EVENT_JOB, processPaystackEvent } from '../payments/paystack-events'
 import { createHeldMessageJobHandlers } from '../notifications/held-messages'
 import { registerLessonLifecycleHeldBuilders } from '../notifications/lesson-lifecycle'
@@ -46,6 +47,7 @@ export function runGeneralDurableJobs() {
       ...createNotificationJobHandlers(),
       ...storageCleanupHandlers,
       ...paymentJobHandlers,
+      ...freeBookingJobHandlers,
       [PAYSTACK_EVENT_JOB]: async (job) => { await processPaystackEvent(String(job.payload.inboxId)) },
       ...createHeldMessageJobHandlers(),
       ...buildDefaultSuggestionHandlers(),

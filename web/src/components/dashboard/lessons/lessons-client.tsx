@@ -9,6 +9,7 @@ import { emptyLessonFilters, fetchLessonOptions, fetchLessons, lessonPersonName,
 import { LESSON_TABS } from '@/lib/lessons-format'
 import { parsePageParam, withSearchParams } from '@/lib/use-url-state'
 import { LessonsListSkeleton, LessonsListView } from './lessons-list-view'
+import { BookingLinks } from '@/components/dashboard/booking/booking-links'
 import { NewLessonWizardContainer } from './new-lesson-wizard-container'
 
 const SORTS: LessonSort[] = ['date', '-date', 'lesson', '-lesson', 'students', '-students', 'status', '-status']
@@ -104,6 +105,7 @@ export function LessonsClient() {
     <>
       <LessonsListView
         state={state}
+        bookingLinks={session.data?.capabilities.isTutor || session.data?.view.canTeach ? <BookingLinks compact /> : null}
         filters={filters}
         // An admin can always schedule: with no course the wizard opens as a one-off lesson.
         canSchedule={adminView || Boolean(list.data?.hasCourses)}
