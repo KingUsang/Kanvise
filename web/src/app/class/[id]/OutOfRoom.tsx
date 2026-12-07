@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ActionButton, Card, Screen, lightPrimary, lightSecondary } from './classroom-ui'
+import { ActionButton, Card, CloseTabNote, Screen, lightPrimary, lightSecondary } from './classroom-ui'
 
 /**
  * Where PlugNMeet sends someone who left the room or whose room closed (its logout address carries ?left=1).
@@ -18,6 +18,7 @@ export default function OutOfRoom({ backHref, backLabel, onRejoin }: { backHref:
           <ActionButton className={lightPrimary} onClick={onRejoin}>Rejoin</ActionButton>
           <Link href={backHref} className={`${lightSecondary} w-full sm:w-auto`}>{backLabel}</Link>
         </div>
+        <CloseTabNote>{"If you're finished, you can close this page."}</CloseTabNote>
       </Card>
     </Screen>
   )

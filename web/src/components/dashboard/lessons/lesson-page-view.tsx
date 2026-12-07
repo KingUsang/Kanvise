@@ -21,6 +21,7 @@ import { useOnline } from '@/lib/offline/use-online'
 import { lessonPersonName, saveLessonNotes, type LessonDetail, type LessonPlanOptions } from '@/lib/lessons-api'
 import { StudentLinkBlock, type StudentLinksState } from './student-links'
 import { activityText, chipStatus, formatClock, formatDay, formatShortDay, lessonTimeFact, viewerZone, zoneCity } from '@/lib/lessons-format'
+import { ClassroomLinkButton } from '@/components/classroom/classroom-link'
 
 export type LessonPageState =
   | { kind: 'loading' }
@@ -405,10 +406,10 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   const canJoin = lesson.status === 'planned' || lesson.status === 'live'
   const primary = canJoin
     ? (
-      <LinkButton href={`/class/${lesson.id}`} variant="primary">
+      <ClassroomLinkButton href={`/class/${lesson.id}`} variant="primary">
         <Video aria-hidden="true" className="size-4" />
         {lesson.status === 'live' ? 'Rejoin classroom' : 'Join classroom'}
-      </LinkButton>
+      </ClassroomLinkButton>
     )
     : permissions.can_reschedule
       ? <Button variant="primary" onClick={actions.onReschedule}>Reschedule</Button>

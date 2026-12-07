@@ -25,7 +25,8 @@ describe('Test classroom (CR-10)', () => {
     expect(el).toHaveAttribute('data-tools', 'false')
     expect(m.open).toHaveBeenCalledTimes(1)
     fireEvent.click(el)
-    expect(m.replace).toHaveBeenCalledWith('/dashboard')
+    expect(screen.getByText('You can close this page now.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to my dashboard' })).toHaveAttribute('href', '/dashboard')
   })
   it('says what went wrong and tries again', async () => {
     m.open.mockRejectedValueOnce(new ApiRequestError(503, 'down')).mockResolvedValueOnce(room)
@@ -34,6 +35,12 @@ describe('Test classroom (CR-10)', () => {
     expect(screen.getByRole('link', { name: 'Back to my dashboard' })).toHaveAttribute('href', '/dashboard')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.getByTestId('room')).toBeInTheDocument())
+  })
+  it('does not open another room for someone PlugNMeet sent back', () => {
+    m.open.mockClear()
+    render(<TestClassroom left />)
+    expect(screen.getByText('You can close this page now.')).toBeInTheDocument()
+    expect(m.open).not.toHaveBeenCalled()
   })
   it('asks a signed-out visitor to sign in', async () => {
     m.open.mockRejectedValue(new ApiRequestError(401, 'no'))

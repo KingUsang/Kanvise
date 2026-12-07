@@ -37,13 +37,17 @@ describe('PlugNmeetClassroom lifecycle', () => {
   })
 
   it('still leaves after the user confirms the explicit Leave lesson action', () => {
+    const locationReplace = vi.fn()
+    const real = window.location
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...real, href: real.href, origin: real.origin, protocol: real.protocol, replace: locationReplace } })
     render(<PlugNmeetClassroom {...props} />)
     act(() => window.dispatchEvent(new PopStateEvent('popstate')))
 
     fireEvent.click(screen.getByRole('button', { name: 'Leave lesson' }))
 
     expect(leave).toHaveBeenCalledOnce()
-    expect(replace).toHaveBeenCalledWith('/dashboard')
+    expect(locationReplace).toHaveBeenCalledWith(`/class/${props.classId}?left=1`)
+    Object.defineProperty(window, 'location', { configurable: true, value: real })
   })
 })
 

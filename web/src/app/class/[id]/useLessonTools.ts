@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  chooseAdminMode, endLesson, fetchClassroomAttendance, fetchClassroomLinks, fetchClassroomState, fetchLastLesson, fetchNewLink, fetchObjectiveTicks, remindStudent, saveObjectiveTicks, sendConcern, startLesson,
+  chooseAdminMode, endLesson, fetchClassroomAttendance, fetchClassroomLinks, fetchClassroomState, fetchLastLesson, fetchNewLink, fetchObjectiveTicks, fetchOpenLink, remindStudent, saveObjectiveTicks, sendConcern, startLesson,
   type LastLesson, type LessonAttendance, type LinkItem, type StaffClassroomState,
 } from '@/lib/classroom-api'
 import { fetchLesson, saveLessonNotes, type LessonDetail } from '@/lib/lessons-api'
@@ -28,6 +28,7 @@ export function useLessonTools({ classId, role, enabled, onEnded, onRoomClosed }
   const [state, setState] = useState<StaffClassroomState | null>(null)
   const [attendance, setAttendance] = useState<LessonAttendance | null>(null)
   const [links, setLinks] = useState<LinkItem[]>([])
+  const [openLink, setOpenLink] = useState<string | null>(null)
   const [refreshFailed, setRefreshFailed] = useState(false)
   const [lastLesson, setLastLesson] = useState<Load<LastLesson>>({ status: 'idle', data: null, error: null })
   const [action, setAction] = useState<{ busy: string | null; error: string | null }>({ busy: null, error: null })
@@ -77,6 +78,8 @@ export function useLessonTools({ classId, role, enabled, onEnded, onRoomClosed }
     void loadLesson()
     void refresh()
     void loadLinks()
+    // Only a free one-off lesson has a shared link. Without one, Copy lesson link gives the classroom's own address.
+    void (async () => { try { setOpenLink((await fetchOpenLink(classId)).url) } catch { /* the classroom address still works */ } })()
     try {
       const saved = window.localStorage.getItem(ticksKey)
       if (saved) setTicks(new Set(JSON.parse(saved) as string[]))
@@ -188,7 +191,7 @@ export function useLessonTools({ classId, role, enabled, onEnded, onRoomClosed }
   const concern = useCallback((input: { what_happened: string; send_to: 'admins' | 'support' }) => sendConcern(classId, input), [classId])
 
   return {
-    classId, role, readOnly, online, lesson, state, attendance, links, refreshFailed, lastLesson, loadLast, action, reminded,
+    classId, role, readOnly, online, lesson, state, attendance, links, openLink, refreshFailed, lastLesson, loadLast, action, reminded,
     notes: { text: notesText, status: notesStatus, set: setNotes, retry: flush },
     ticks, toggleTick, start, end, remind, newLink, leadTheRoom, concern, reload: () => { void loadLesson(); void refresh(); void loadLinks() },
   }

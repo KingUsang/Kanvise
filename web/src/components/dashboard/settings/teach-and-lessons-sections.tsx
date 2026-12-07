@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { fieldControlClassName } from '@/components/ui/field'
 import type { AccountSettings, TeachingAnswers } from '@/lib/settings-api'
 import { AutoChoiceRow, AutoToggleRow, RowStatusMark, SettingRow, SettingsCard, Toggle, useRowSave } from './setting-controls'
+import { ClassroomLinkButton } from '@/components/classroom/classroom-link'
 
 const AUDIENCE_OPTIONS: Array<{ value: TeachingAnswers['audience']; label: string }> = [
   { value: 'children_teens', label: 'Children and teens' },
@@ -82,7 +83,7 @@ export function LessonsSection({ settings, save, highlight }: { settings: Accoun
           <Toggle checked={autoEndSave.shown} label="End lessons automatically" disabled={autoEndSave.status === 'saving'} onChange={(next) => void autoEndSave.change(next)} />
         </SettingRow>
         <SettingRow id="test-classroom" title="Test classroom" line="Check your camera, microphone and speakers in a private room. Nobody else can join and nothing is recorded.">
-          <LinkButton href="/class/test" variant="secondary">Test classroom</LinkButton>
+          <ClassroomLinkButton href="/class/test" variant="secondary">Test classroom</ClassroomLinkButton>
         </SettingRow>
         <p className="px-5 py-3 text-dashboard-small text-dashboard-muted sm:px-6">Cameras are off when anyone joins a lesson. There is no setting to change that.</p>
       </SettingsCard>

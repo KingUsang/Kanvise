@@ -322,6 +322,7 @@ Kanvise page, light again (back to the app's look). A centred card:
 - Primary **Write lesson summary** (spec 08; the objectives ticked in the
   lesson are already ticked there, and Kavi's draft slots in when ready).
 - Secondary **Back to dashboard**.
+- Under the buttons: **When you're done here, you can close this page.**
 
 ## CR-08 · Lesson ended (student)
 
@@ -331,6 +332,14 @@ Kanvise page, light again (back to the app's look). A centred card:
 - If homework was set during the lesson (CR-03 item 6): **New homework:
   Simultaneous equations worksheet, due Fri.** with **Open**.
 - **Back to my dashboard**.
+- **You can close this page now.**
+
+Every way out of a classroom ends by saying the page can be closed: the ended
+screens, **You're out of the classroom** after leaving, a personal or shared
+link, and the classroom check (**Your classroom check is done.** with **Check
+again** and **Back to my dashboard**). Lesson tools has **Copy lesson link**:
+the shared link of a free one-off lesson, otherwise the classroom's address
+for students who sign in.
 
 ## CR-09 · Admin joins a lesson they don't teach
 

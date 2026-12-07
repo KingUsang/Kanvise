@@ -1,5 +1,6 @@
 'use client'
 
+import { PeoplePicker } from '@/components/ui/people-picker'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { CalendarDays, Layers, Link2, Plus, Search, Unlink, Zap } from 'lucide-react'
@@ -21,10 +22,6 @@ import {
   type RepeatKind, type WizardErrors, type WizardValues,
 } from './lesson-wizard-model'
 
-const SEARCH_THRESHOLD = 8
-
-const rowClass = 'flex min-h-11 cursor-pointer items-center gap-3 rounded-dashboard-control px-2 py-1.5 hover:bg-dashboard-surface-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-dashboard-focus'
-
 /** The course of a course lesson (part "course"), then its students and, for admins, the tutor (part "people"). */
 export function LessonCourseStep(props: {
   part: 'course' | 'people'
@@ -41,7 +38,6 @@ export function LessonCourseStep(props: {
   onRetry: () => void
 }) {
   const { part, values, errors, courses, coursesState, locked, onUnlock, onCourse, onChange, askTutor, canCreateCourse, onRetry } = props
-  const [term, setTerm] = useState('')
   const course = courses.find((item) => item.id === values.courseId)
 
   if (coursesState === 'loading') {
@@ -78,8 +74,6 @@ export function LessonCourseStep(props: {
 
   const everyone = course?.students ?? []
   const people = tickableStudents(course)
-  const shown = term.trim() ? everyone.filter((student) => lessonPersonName(student).toLowerCase().includes(term.trim().toLowerCase())) : everyone
-  const toggle = (id: string) => onChange({ studentIds: values.studentIds.includes(id) ? values.studentIds.filter((item) => item !== id) : [...values.studentIds, id] })
 
   return (
     <div className="space-y-5">
@@ -118,37 +112,20 @@ export function LessonCourseStep(props: {
           {everyone.length === 0 ? (
             <p className="mt-2 text-dashboard-muted">No students on this course yet. Add students on the course page, then come back.</p>
           ) : (
-            <>
-              {everyone.length > SEARCH_THRESHOLD ? (
-                <div className="relative mt-2">
-                  <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
-                  <input type="search" aria-label="Search students" placeholder="Search students…" value={term} onChange={(event) => setTerm(event.target.value)} className={`${fieldControlClassName} pl-9`} />
-                </div>
-              ) : null}
-              <ul className="mt-2 max-h-64 overflow-y-auto">
-                {shown.map((student) => {
-                  const pending = student.state !== 'enrolled'
-                  return (
-                    <li key={student.id}>
-                      <label className={`${rowClass} ${pending ? 'cursor-not-allowed opacity-70' : ''}`}>
-                        <input
-                          type="checkbox"
-                          className="size-5 shrink-0 accent-[var(--dashboard-primary)]"
-                          checked={values.studentIds.includes(student.id)}
-                          disabled={pending}
-                          onChange={() => toggle(student.id)}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-dashboard-foreground">{lessonPersonName(student)}</span>
-                          {pending ? <span className="block text-dashboard-secondary text-dashboard-muted">Invite not accepted. They can join a lesson once they accept.</span> : null}
-                        </span>
-                      </label>
-                    </li>
-                  )
-                })}
-                {shown.length === 0 ? <li className="px-2 py-3 text-dashboard-muted">No students match.</li> : null}
-              </ul>
-            </>
+            <div className="mt-2">
+              <PeoplePicker
+                label="Students"
+                noun="student"
+                selected={values.studentIds}
+                onChange={(studentIds) => onChange({ studentIds })}
+                options={everyone.map((student) => ({
+                  id: student.id,
+                  name: lessonPersonName(student),
+                  disabled: student.state !== 'enrolled',
+                  detail: student.state !== 'enrolled' ? 'Invite not accepted. They can join a lesson once they accept.' : undefined,
+                }))}
+              />
+            </div>
           )}
           {errors.students ? <p id="lesson-students-error" role="alert" className="mt-1 text-dashboard-small text-dashboard-danger">{errors.students}</p> : null}
         </fieldset>
@@ -592,10 +569,7 @@ export function LessonOneOffStep(props: {
   tutors: Array<{ id: string; first_name: string; last_name: string }>
 }) {
   const { values, errors, students, studentsState, onChange, onRetry, onCreateStudent, askTutor, tutors } = props
-  const [term, setTerm] = useState('')
 
-  const shown = term.trim() ? students.filter((student) => lessonPersonName(student).toLowerCase().includes(term.trim().toLowerCase())) : students
-  const toggle = (id: string) => onChange({ studentIds: values.studentIds.includes(id) ? values.studentIds.filter((item) => item !== id) : [...values.studentIds, id] })
 
   if (studentsState === 'loading') {
     return (
@@ -624,29 +598,18 @@ export function LessonOneOffStep(props: {
             {values.studentIds.length > 0 ? <button type="button" onClick={() => onChange({ studentIds: [] })} className="inline-flex min-h-11 items-center px-2 font-medium text-dashboard-primary hover:underline">Clear</button> : null}
           </span>
         </legend>
-        {students.length > SEARCH_THRESHOLD ? (
-          <div className="relative mt-2">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
-            <input type="search" aria-label="Search students" placeholder="Search students…" value={term} onChange={(event) => setTerm(event.target.value)} className={`${fieldControlClassName} pl-9`} />
-          </div>
-        ) : null}
         {students.length === 0 ? (
           <p className="mt-2 text-dashboard-muted">No students yet.</p>
         ) : (
-          <ul className="mt-2 max-h-56 overflow-y-auto">
-            {shown.map((student) => (
-              <li key={student.id}>
-                <label className={rowClass}>
-                  <input type="checkbox" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={values.studentIds.includes(student.id)} onChange={() => toggle(student.id)} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-dashboard-foreground">{lessonPersonName(student)}</span>
-                    <span className="block truncate text-dashboard-secondary text-dashboard-muted">{student.email || 'No email'}</span>
-                  </span>
-                </label>
-              </li>
-            ))}
-            {shown.length === 0 ? <li className="px-2 py-3 text-dashboard-muted">No students match.</li> : null}
-          </ul>
+          <div className="mt-2">
+            <PeoplePicker
+              label="Students"
+              noun="student"
+              selected={values.studentIds}
+              onChange={(studentIds) => onChange({ studentIds })}
+              options={students.map((student) => ({ id: student.id, name: lessonPersonName(student), detail: student.email || 'No email' }))}
+            />
+          </div>
         )}
         {errors.students ? <p id="lesson-students-error" role="alert" className="mt-1 text-dashboard-small text-dashboard-danger">{errors.students}</p> : null}
         {values.studentIds.length === 0 ? <p className="mt-2 rounded-dashboard-control bg-dashboard-surface-subtle px-3 py-2 text-dashboard-small text-dashboard-foreground">{values.payment.paid ? 'You can skip this. Whoever pays becomes the student.' : "You can skip this. You'll get one link to share instead."}</p> : null}

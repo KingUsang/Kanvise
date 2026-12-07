@@ -1,8 +1,9 @@
 'use client'
 
+import { PeoplePicker } from '@/components/ui/people-picker'
 import { CourseSwatch, courseColors, type CourseColor } from '@/components/ui/course-swatch'
 import { useState } from 'react'
-import { Check, Plus, Search } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
@@ -13,7 +14,7 @@ import { emptyStudentForm, inviteLine, phoneToSend, validateStudentForm, type St
 import { createStudent, duplicateStudentOf, type StudentFormValues } from '@/lib/students-api'
 import { toast } from '@/lib/toast'
 import {
-  DESCRIPTION_MAX, filterByName, NAME_MAX, SEARCH_THRESHOLD, selectedLabel, SUBJECT_MAX,
+  DESCRIPTION_MAX, NAME_MAX, selectedLabel, SUBJECT_MAX,
   effectiveName,
   type WizardErrors, type WizardStudent, type WizardTutor, type WizardValues,
 } from './course-wizard-model'
@@ -231,20 +232,16 @@ export type PeopleStepProps = {
   startAdding?: boolean
 }
 
-/** CW-2: students (checkbox list, or one-to-one picker), inline Add a student, and tutors for agency admins. */
+/** CW-2: students (drop-down, or one-to-one picker), inline Add a student, and tutors for agency admins. */
 export function PeopleStep(props: PeopleStepProps) {
   const { values, errors, students, studentsState, tutors, askTutors, independent, oneToOne, onChange } = props
   const [adding, setAdding] = useState(Boolean(props.startAdding))
-  const [term, setTerm] = useState('')
   const [slots, setSlots] = useState(() => Math.max(1, values.studentIds.length))
 
-  const toggle = (id: string) => onChange({ studentIds: values.studentIds.includes(id) ? values.studentIds.filter((item) => item !== id) : [...values.studentIds, id] })
   const selectStudent = (id: string) => {
     if (!values.studentIds.includes(id)) onChange({ studentIds: [...values.studentIds, id] })
     setAdding(false)
   }
-  const visible = filterByName(students, term)
-  const showSearch = students.length > SEARCH_THRESHOLD
 
   const studentList = studentsState === 'loading' ? (
     <div role="status" aria-busy="true" aria-label="Loading students" className="space-y-2">
@@ -262,27 +259,13 @@ export function PeopleStep(props: PeopleStepProps) {
   ) : students.length === 0 ? (
     <p className="text-dashboard-small text-dashboard-muted">You have no students yet. Add one below.</p>
   ) : (
-    <>
-      {showSearch ? (
-        <div className="relative mb-2">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
-          <input type="search" aria-label="Search students" placeholder="Search students…" value={term} onChange={(event) => setTerm(event.target.value)} className={`${fieldControlClassName} pl-9`} />
-        </div>
-      ) : null}
-      {visible.length === 0 ? <p className="py-3 text-dashboard-small text-dashboard-muted">No students match &ldquo;{term}&rdquo;.</p> : (
-        <ul className="max-h-64 divide-y divide-dashboard-outline overflow-y-auto rounded-dashboard-control border border-dashboard-outline">
-          {visible.map((student) => (
-            <li key={student.id} className="flex items-center gap-1 pr-2">
-              <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 hover:bg-dashboard-surface-subtle">
-                <input type="checkbox" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={values.studentIds.includes(student.id)} onChange={() => toggle(student.id)} />
-                <span className="min-w-0 flex-1 truncate text-sm">{student.name}</span>
-              </label>
-              {student.hasEmail ? null : <NoEmailChip />}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+    <PeoplePicker
+      label="Students"
+      noun="student"
+      selected={values.studentIds}
+      onChange={(studentIds) => onChange({ studentIds })}
+      options={students.map((student) => ({ id: student.id, name: student.name, after: student.hasEmail ? undefined : <NoEmailChip /> }))}
+    />
   )
 
   return (
@@ -330,21 +313,13 @@ export function PeopleStep(props: PeopleStepProps) {
             <p className="text-dashboard-secondary text-dashboard-muted" aria-live="polite">{selectedLabel(values.tutorIds.length, tutors.length)}</p>
           </div>
           {tutors.length === 0 ? <p className="text-dashboard-small text-dashboard-muted">No tutors have joined yet.</p> : (
-            <ul className="max-h-48 divide-y divide-dashboard-outline overflow-y-auto rounded-dashboard-control border border-dashboard-outline">
-              {tutors.map((tutor) => (
-                <li key={tutor.id}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 hover:bg-dashboard-surface-subtle">
-                    <input
-                      type="checkbox"
-                      className="size-5 shrink-0 accent-[var(--dashboard-primary)]"
-                      checked={values.tutorIds.includes(tutor.id)}
-                      onChange={() => onChange({ tutorIds: values.tutorIds.includes(tutor.id) ? values.tutorIds.filter((id) => id !== tutor.id) : [...values.tutorIds, tutor.id] })}
-                    />
-                    <span className="min-w-0 flex-1 truncate text-sm">{tutor.name}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <PeoplePicker
+              label="Tutors"
+              noun="tutor"
+              selected={values.tutorIds}
+              onChange={(tutorIds) => onChange({ tutorIds })}
+              options={tutors.map((tutor) => ({ id: tutor.id, name: tutor.name }))}
+            />
           )}
           {errors.tutors ? <p role="alert" className="text-xs text-dashboard-danger">{errors.tutors}</p> : null}
           <button type="button" onClick={props.onAddTutor} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline">

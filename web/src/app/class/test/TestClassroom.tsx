@@ -1,11 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { openTestClassroom, type RoomToken } from '@/lib/classroom-api'
 import { ApiRequestError } from '@/lib/api-request'
-import { lightPrimary, lightSecondary } from '../[id]/classroom-ui'
+import { ActionButton, Card, CloseTabNote, Screen, lightPrimary, lightSecondary } from '../[id]/classroom-ui'
 import PlugNmeetClassroom from '../[id]/PlugNmeetClassroom'
 
 type View = { kind: 'loading' } | { kind: 'error'; message: string; signedOut: boolean } | { kind: 'room'; room: RoomToken }
@@ -14,8 +13,8 @@ type View = { kind: 'loading' } | { kind: 'error'; message: string; signedOut: b
  * CR-10 in its smallest form: a private room with only you in it. It has no lesson, so there is no attendance, no recording
  * and no notification, and no Lesson tools. Opening it once ticks Check your classroom on the setup list.
  */
-export default function TestClassroom() {
-  const router = useRouter()
+export default function TestClassroom({ left = false }: { left?: boolean }) {
+  const [done, setDone] = useState(left)
   const [view, setView] = useState<View>({ kind: 'loading' })
   const started = useRef(false)
 
@@ -39,17 +38,32 @@ export default function TestClassroom() {
 
   useEffect(() => {
     // Strict mode runs effects twice in development. One request makes one room.
-    if (started.current) return
+    if (done || started.current) return
     started.current = true
     void open()
-  }, [open])
+  }, [done, open])
+
+  if (done) {
+    return (
+      <Screen label="Classroom check">
+        <Card>
+          <h1 className="text-xl font-medium">Your classroom check is done.</h1>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <ActionButton className={lightPrimary} onClick={() => { started.current = false; setView({ kind: 'loading' }); setDone(false) }}>Check again</ActionButton>
+            <Link href="/dashboard" className={`${lightSecondary} w-full sm:w-auto`}>Back to my dashboard</Link>
+          </div>
+          <CloseTabNote />
+        </Card>
+      </Screen>
+    )
+  }
 
   const room = view.kind === 'room' ? view.room : null
   if (room?.join_token && room.server_url && room.client_files) {
     return <PlugNmeetClassroom
       roomId={room.room_id || 'check'} joinToken={room.join_token} serverUrl={room.server_url}
       clientFiles={room.client_files} classId="test" classTitle="Classroom check" isHost
-      onLeft={() => router.replace('/dashboard')}
+      onLeft={() => setDone(true)}
     />
   }
 

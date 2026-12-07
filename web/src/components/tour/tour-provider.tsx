@@ -1,8 +1,10 @@
 'use client'
 
+import { openClassroom } from '@/components/classroom/classroom-link'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
+import { useCreate } from '@/components/dashboard/create-in-place'
 import { NewBookingLinkSheet, type NewBookingLink } from '@/components/booking/new-booking-link-sheet'
 import { NewLessonWizardContainer } from '@/components/dashboard/lessons/new-lesson-wizard-container'
 import { PayoutAccountDialog } from '@/components/dashboard/payments/payout-account-dialog'
@@ -12,7 +14,7 @@ import { bookingPageKeys, createBookingPage } from '@/lib/booking-pages-api'
 import { useDashboardSession } from '@/lib/dashboard-session'
 import { onboardingQueryKeys, setStepSkipped } from '@/lib/onboarding-api'
 import { toast } from '@/lib/toast'
-import { NO_TOUR, tourMoment, tourProgress, tourStops, tourSteps, welcomeCopy, type TourData, type TourStep, type TourStop } from '@/lib/tour'
+import { NO_TOUR, pressStop, tourMoment, tourProgress, tourStops, tourSteps, welcomeCopy, type TourData, type TourStep, type TourStop } from '@/lib/tour'
 import { sendTourEvent, useTourQuery, type TourEvent } from '@/lib/tour-api'
 import { formatNextLesson } from '@/lib/dashboard-overview'
 import { useSampleCourse } from '@/lib/use-sample-course'
@@ -53,6 +55,7 @@ export function finishCopy(data: TourData, firstName: string, zone: string) {
  */
 export function TourProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const router = useRouter()
+  const create = useCreate()
   const pathname = usePathname()
   const queryClient = useQueryClient()
   const accountId = useActiveAccountId()
@@ -98,9 +101,9 @@ export function TourProvider({ enabled, children }: { enabled: boolean; children
     track('tour_step_started', { kind: data.kind, step: id })
     if (id === 'lesson') setWizardOpen(true)
     else if (id === 'paid') setPayoutOpen(true)
-    else if (id === 'classroom') router.push('/class/test')
-    else router.push('/dashboard/tutors?add=tutor')
-  }, [data.kind, router])
+    else if (id === 'classroom') openClassroom('/class/test', (href) => router.push(href))
+    else create('/dashboard/tutors?add=tutor')
+  }, [data.kind, router, create])
 
   const skipStep = useCallback((id: TourStep['id']) => {
     if (id !== 'paid') return
@@ -136,6 +139,24 @@ export function TourProvider({ enabled, children }: { enabled: boolean; children
     return () => window.clearInterval(timer)
   }, [replayPending, onHome, data.kind])
 
+  // Show me how points at the next step's button once the home page has drawn it (about 3 seconds at most).
+  const [pointing, setPointing] = useState<TourStep['id'] | null>(null)
+  useEffect(() => {
+    if (!pointing || !onHome) return
+    let tries = 0
+    const timer = window.setInterval(() => {
+      tries += 1
+      const stop = pressStop(pointing)
+      const found = Boolean(document.querySelector(stop.selector))
+      if (!found && tries < 30) return
+      window.clearInterval(timer)
+      setPointing(null)
+      if (found) setStops([stop])
+      else startStep(pointing)
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [pointing, onHome, startStep])
+
   const showWelcome = onHome && moment === 'welcome' && !seen.welcome && !stops
   const welcome = welcomeCopy(data.kind, firstName, agencyName)
 
@@ -154,7 +175,10 @@ export function TourProvider({ enabled, children }: { enabled: boolean; children
       return
     }
     const next = tourProgress(steps).current
-    if (start && next) startStep(next.id)
+    if (start && next) {
+      track('tour_step_started', { kind: data.kind, step: next.id })
+      setPointing(next.id)
+    }
   }
 
   const showFinish = onHome && moment === 'finish' && !seen.finished && !stops && !wizardOpen && !payoutOpen
