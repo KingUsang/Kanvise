@@ -204,8 +204,9 @@ Kanvise adds Archive, because a course with taught lessons can't be deleted.
   menu item is disabled with the reason as text: **Archive it instead. Lessons
   on this course have been taught.**
 
-**Loading:** **Loading course…** with a spinner in the page body, as in Bobbin,
-replaced by skeleton cards after 300 ms (01 SH-09).
+**Loading:** skeleton cards shaped like the page, straight away (01 SH-09:
+never a lone spinner). Owner decision 2026-12-05: Bobbin's **Loading course…**
+spinner for the first 300 ms is not used.
 
 **Facts strip:** Subject · Tutor · **Next lesson: Mon 10:00 AM**.
 
@@ -372,7 +373,12 @@ course plan":
 - Line under it: **Include the level, the main topics and what students should
   be able to do by the end. The more detail, the better the plan.**
 - **Cancel** · **Generate plan** (Kavi mark), disabled until there are 20
-  characters, with the reason under it: **Write a little more first.**
+  characters and 3 words (the API's rule), with what's missing beside it:
+  **Kavi needs at least 3 words and 20 characters to draft a plan: 2 more
+  words.** (owner decision 2026-12-05; was **Write a little more first.**,
+  which didn't say what was needed). A blank plan (Start blank, nothing added)
+  also offers **Draft with Kavi**; keeping Kavi's draft replaces the blank
+  plan.
 - **Leaving:** the tutor can close the dialog or leave the page. Kavi finishes
   in the background (about a minute at most), saves the plan as a Draft and
   sends **Kavi's draft is ready** (18 NTF-305). If the build cannot finish a

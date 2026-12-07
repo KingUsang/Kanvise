@@ -415,6 +415,7 @@ export function useCoursePlan({ course, active, onOpenPlan }: { course: CourseDe
         recoveredDraft={latestPlanDraft.data?.draft?.draft ?? null}
         recoveredDraftId={latestPlanDraft.data?.draft?.id ?? null}
         inProgressRequestId={latestPlanDraft.data?.in_progress ? latestPlanDraft.data.active_request_id : null}
+        replaceEmptyPlan={Boolean(data?.plan && data.plan.status !== 'none' && data.modules.length === 0)}
         onClose={() => setDraftingWithKavi(false)}
         onSaved={(savedPlan) => {
           queryClient.setQueryData(keys.plan(course.id, null), savedPlan)

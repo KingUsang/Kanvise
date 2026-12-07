@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { courseActionItems, CoursePageLoading, CoursePageView, DELETE_BLOCKED_REASON, parseCourseTab, type CoursePageActions, type CourseTab } from './course-page-view'
 import type { CourseDetail } from '@/lib/courses-api'
@@ -20,7 +20,7 @@ const tutorPermissions = { can_edit: true, can_manage_students: false, can_manag
 function setup(detail: CourseDetail = course(), options: { tab?: CourseTab; viewerIsAdmin?: boolean } = {}) {
   const actions: CoursePageActions = {
     onEdit: vi.fn(), onArchive: vi.fn(), onRestore: vi.fn(), onDelete: vi.fn(), onDeleteSample: vi.fn(), onAddTutors: vi.fn(),
-    onAddStudents: vi.fn(), onRemoveStudent: vi.fn(), onRemoveTutor: vi.fn(), onRetry: vi.fn(),
+    onAddStudents: vi.fn(), onRemoveStudent: vi.fn(), onRemoveTutor: vi.fn(), onRetry: vi.fn(), onNewLesson: vi.fn(),
   }
   const onTab = vi.fn()
   render(<CoursePageView state={{ kind: 'ready', course: detail }} actions={actions} tab={options.tab ?? 'summary'} onTab={onTab} viewerIsAdmin={options.viewerIsAdmin ?? true} />)
@@ -30,12 +30,12 @@ function setup(detail: CourseDetail = course(), options: { tab?: CourseTab; view
 const openActions = () => fireEvent.click(screen.getAllByRole('button', { name: 'Actions' })[0])
 
 describe('Course page header (04)', () => {
-  it('shows the swatch, the name, the facts strip and no New lesson button', () => {
+  it('shows the swatch, the name, the facts strip and New lesson beside Actions', () => {
     setup()
     expect(screen.getByRole('heading', { level: 1, name: 'Algebra 1' })).toBeInTheDocument()
     expect(document.querySelector('[data-course-color="cyan"]')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Details' })).getAllByRole('listitem').map((item) => item.textContent?.replace(/·/g, '').trim())).toEqual(['Mathematics', 'Priya Shah +1'])
-    expect(screen.queryByRole('button', { name: /New lesson/ })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /New lesson/ }).length).toBeGreaterThan(0)
     expect(screen.queryByText(/Next lesson/)).not.toBeInTheDocument()
   })
 
@@ -249,10 +249,13 @@ describe('what stays hidden until later steps', () => {
 
 describe('Lessons card (4b)', () => {
   it('shows No lesson scheduled with New lesson and All lessons for the course', () => {
-    setup()
+    const { actions } = setup()
     const card = screen.getByRole('heading', { name: 'Lessons' }).closest('section, div') as HTMLElement
     expect(within(card.parentElement as HTMLElement).getByText('No lesson scheduled.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'New lesson' })).toHaveAttribute('href', '/dashboard/lessons?new=1&course=c-1')
+    // New lesson opens the wizard here, on the course page (05 LW), not on Lessons.
+    expect(screen.queryByRole('link', { name: 'New lesson' })).not.toBeInTheDocument()
+    fireEvent.click(within(card.parentElement as HTMLElement).getByRole('button', { name: /New lesson/ }))
+    expect(actions.onNewLesson).toHaveBeenCalled()
     expect(screen.getByRole('link', { name: 'All lessons' })).toHaveAttribute('href', '/dashboard/lessons?course_id=c-1')
   })
 
@@ -339,12 +342,8 @@ describe('sample course', () => {
 describe('Loading, error and not found', () => {
   beforeEach(() => vi.useFakeTimers())
 
-  it('says Loading course… with a spinner, then swaps to skeleton cards after 300 ms', () => {
+  it('shows skeleton cards straight away, never a lone spinner (01 SH-09)', () => {
     render(<CoursePageLoading />)
-    expect(screen.getByRole('status')).toHaveTextContent('Loading course…')
-    act(() => { vi.advanceTimersByTime(299) })
-    expect(screen.getByRole('status')).toHaveTextContent('Loading course…')
-    act(() => { vi.advanceTimersByTime(1) })
     const skeleton = screen.getByRole('status', { name: 'Loading course' })
     expect(skeleton).toHaveAttribute('aria-busy', 'true')
     expect(skeleton).not.toHaveTextContent('Loading course…')

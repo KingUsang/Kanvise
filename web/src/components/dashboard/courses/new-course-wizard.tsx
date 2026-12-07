@@ -90,6 +90,10 @@ function WizardBody({ onClose, onCreated, independent, data, defaultTimezone, de
   const [failure, setFailure] = useState<string | null>(preview?.failure ? CREATE_FAILED : null)
   const [pending, setPending] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(Boolean(preview?.discard))
+  // Open comes from the URL, which takes a moment to change: hide at once so the
+  // dialog doesn't linger behind a closing confirmation.
+  const [leaving, setLeaving] = useState(false)
+  const leave = () => { setLeaving(true); onClose() }
 
   // Typing into one step clears that step's old errors only when the field changes.
   const change = (patch: Partial<WizardValues>) => {
@@ -182,11 +186,12 @@ function WizardBody({ onClose, onCreated, independent, data, defaultTimezone, de
 
   const finalLabel = values.payment.paid ? (values.payment.emailLink && values.payment.clientEmail.trim() ? 'Create and send link' : 'Create and get link') : 'Create course'
 
+  if (leaving) return null
   return (
     <>
       <ModalDialog
         open
-        onClose={onClose}
+        onClose={leave}
         busy={pending}
         size="sm"
         title={done ? 'Course created' : step === 0 ? 'New course' : step === 1 ? 'People' : step === 2 ? 'Price' : 'Review and create'}
@@ -269,7 +274,7 @@ function WizardBody({ onClose, onCreated, independent, data, defaultTimezone, de
         confirmLabel="Discard"
         cancelLabel="Keep editing"
         onCancel={() => setConfirmDiscard(false)}
-        onConfirm={() => { setConfirmDiscard(false); onClose() }}
+        onConfirm={() => { setConfirmDiscard(false); leave() }}
       />
     </>
   )
