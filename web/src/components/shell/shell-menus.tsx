@@ -42,7 +42,7 @@ export function NewBadge() {
 /** Help menu (SH-04). */
 export function helpMenuItems({ unread, helpUrl, onWhatsNew, onFeedback, onTakeTour }: {
   unread: boolean
-  /** Take the tour (23 TOUR-07). Hidden for people the tour has nothing for. */
+  /** Take the tour (23 TOUR-08). Hidden for people the tour has nothing for. */
   onTakeTour?: () => void
   helpUrl?: string
   onWhatsNew: () => void
