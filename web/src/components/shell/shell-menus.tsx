@@ -1,6 +1,6 @@
 import { BookOpen, Check, LogOut, Megaphone, MessageCircle, MessageSquare, User } from 'lucide-react'
 import type { MenuItem } from '@/components/ui/menu'
-import { openSupportChat } from '@/lib/analytics/posthog-client'
+import { openSupportChatOrExplain } from './support-chat-button'
 
 /** Name and email at the top of the account menu (SH-06). Not clickable. */
 export function PersonHeader({ name, email }: { name: string; email: string }) {
@@ -52,7 +52,7 @@ export function helpMenuItems({ unread, helpUrl, onWhatsNew, onFeedback }: {
   ]
   if (helpUrl) items.push({ label: 'Help guide', href: helpUrl, external: true, icon: <BookOpen className="size-4" /> })
   if (onFeedback) items.push({ label: 'Share feedback', onSelect: onFeedback, icon: <MessageSquare className="size-4" /> })
-  if (process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()) items.push({ label: 'Chat with support', onSelect: () => { openSupportChat() }, icon: <MessageCircle className="size-4" /> })
+  if (process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()) items.push({ label: 'Chat with support', onSelect: openSupportChatOrExplain, icon: <MessageCircle className="size-4" /> })
   items.push({ type: 'separator' })
   items.push({ label: 'Privacy policy', href: '/privacy', external: true, tone: 'subtle' })
   return items
