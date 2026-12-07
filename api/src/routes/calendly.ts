@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireMembershipRole } from '../middleware/auth'
 import { UUID_PATTERN } from '../lib/product-courses'
 import { authorizeUrl, CalendlyError, createSingleUseLink, createWebhook, currentUser, deleteWebhook, exchangeCode, listEventTypes } from '../calendly/client'
-import { calendlyConfigured, decryptSecret, encryptSecret, readState, signState } from '../calendly/crypto'
+import { calendlyConfigured, decryptSecret, encryptSecret, readState, signState, pkceChallenge, pkceVerifier } from '../calendly/crypto'
 import { loadConnection, validAccessToken } from '../calendly/connection'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
@@ -49,7 +49,8 @@ calendlyRouter.get('/status', staff, async (c) => {
 
 calendlyRouter.post('/connect', staff, async (c) => {
   if (!calendlyConfigured() || !apiBase()) return c.json({ error: 'Calendly is not set up on this Kanvise yet.', code: 'CALENDLY_NOT_CONFIGURED' }, 409)
-  return c.json({ data: { url: authorizeUrl(signState(accountOf(c).id, userOf(c).id), redirectUri()) } })
+  const state = signState(accountOf(c).id, userOf(c).id)
+  return c.json({ data: { url: authorizeUrl(state, redirectUri(), pkceChallenge(pkceVerifier(state))) } })
 })
 
 calendlyRouter.get('/event-types', staff, async (c) => {
@@ -114,10 +115,13 @@ calendlyCallbackRouter.get('/', async (c) => {
   if (!state || !code) return back('failed')
   if (!UUID_PATTERN.test(state.schoolId) || !UUID_PATTERN.test(state.tutorId)) return back('failed')
   try {
-    const tokens = await exchangeCode(code, redirectUri())
+    const tokens = await exchangeCode(code, redirectUri(), pkceVerifier(c.req.query('state') || ''))
     const me = await currentUser(tokens.accessToken)
     const signingKey = randomBytes(24).toString('base64url')
     let webhookUri: string | null = null
+    // Calendly allows one subscription per address. Connecting again must drop the old one first, or the new key is never used.
+    const previous = await loadConnection(state.schoolId, state.tutorId)
+    if (previous?.webhook_uri) await deleteWebhook(tokens.accessToken, previous.webhook_uri)
     try {
       webhookUri = await createWebhook(tokens.accessToken, { url: webhookUrl(), userUri: me.uri, organizationUri: me.organizationUri || tokens.organizationUri || '', signingKey })
     } catch (error) {
