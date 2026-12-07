@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/lib/api-request'
 
@@ -10,6 +11,10 @@ vi.mock('@/lib/students-api', async (importOriginal) => ({
 vi.mock('@/lib/toast', () => ({ toast: { success: mocks.success, info: vi.fn() } }))
 
 import { AddStudentDialog } from './add-student-dialog'
+
+// The import step refreshes the students list when it finishes, so it needs a query client, as under the app's root layout.
+const queryClient = new QueryClient()
+const withQueries = { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider> }
 
 afterEach(cleanup)
 beforeEach(() => {
@@ -30,7 +35,7 @@ function setup(props: Partial<Parameters<typeof AddStudentDialog>[0]> = {}) {
       {...handlers}
       {...props}
     />,
-  )
+    withQueries)
   return handlers
 }
 
