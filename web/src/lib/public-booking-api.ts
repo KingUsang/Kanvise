@@ -5,6 +5,8 @@ import { ApiRequestError, parseApiResponse } from '@/lib/api-request'
 
 export type BookingView = {
   title: string
+  /** Booked through a free booking link, so nothing was paid. */
+  free?: boolean
   tutor_name: string
   payer_name: string
   duration_minutes: number
@@ -52,4 +54,27 @@ export async function cancelBooking(token: string) {
 
 export async function confirmCalendlyBooking(token: string, eventUri: string) {
   return (await call<{ data: { starts_at: string } }>(`/${encodeURIComponent(token)}/calendly`, "We couldn't confirm your Calendly booking. Try again.", post({ event_uri: eventUri }))).data
+}
+
+/** A tutor's booking link (/b/:slug). Anyone who has it may take a free time. */
+export type BookingPageView = { title: string; tutor_name: string; duration_minutes: number; slots: string[] }
+
+const pagePath = (slug: string) => `${getApiUrl()}/public/booking-page/${encodeURIComponent(slug)}`
+
+async function callPage<T>(slug: string, fallback: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(pagePath(slug), { ...init, cache: 'no-store' })
+  } catch {
+    throw new ApiRequestError(0, fallback)
+  }
+  return parseApiResponse<T>(response, fallback)
+}
+
+export async function fetchBookingPage(slug: string) {
+  return (await callPage<{ data: BookingPageView }>(slug, "We couldn't open this page. Try again.")).data
+}
+
+export async function bookFreeLesson(slug: string, input: { starts_at: string; name: string; email: string }) {
+  return (await callPage<{ data: { starts_at: string; manage_url: string } }>(slug, "We couldn't book that time. Try again.", post(input))).data
 }

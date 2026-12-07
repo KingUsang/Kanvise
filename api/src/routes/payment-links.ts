@@ -12,6 +12,7 @@ import { UUID_PATTERN } from '../lib/product-courses'
 import { isPriceCurrency, toMinor, formatMinor, MAX_PRICE_MINOR, PRICE_CURRENCIES } from '../payments/money'
 import { getRateToNaira, FxUnavailableError } from '../payments/fx'
 import { hashPaymentToken, offerToken, payUrl } from '../payments/tokens'
+import { ensureDefaultHours } from '../payments/booking'
 import { loadOfferById, offerAvailability, OFFER_COLUMNS, type OfferRow } from '../payments/offers'
 import { sendPaymentLinkEmail } from '../emails/send-payment-link'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
@@ -162,11 +163,8 @@ paymentLinksRouter.post('/', adminOnly, async (c) => {
         if (calError) throw calError
         if (!connection?.event_type_uri) return c.json({ error: 'Connect Calendly and choose an event type first.', code: 'CALENDLY_REQUIRED' }, 409)
       }
-      if (input.booking_source === 'kanvise') {
-        const { count, error: hoursError } = await db.from('tutor_availability').select('id', { count: 'exact', head: true }).eq('school_id', account.id).eq('tutor_id', tutorId)
-        if (hoursError) throw hoursError
-        if (!count) return c.json({ error: 'Set your weekly hours first, so people can pick a time.', code: 'HOURS_REQUIRED' }, 409)
-      }
+      // No hours is never a reason to refuse: the default ones are filled in.
+      if (input.booking_source === 'kanvise') await ensureDefaultHours(account.id, tutorId)
     }
 
     const id = randomUUID()

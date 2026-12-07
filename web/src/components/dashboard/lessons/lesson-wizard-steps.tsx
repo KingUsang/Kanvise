@@ -599,8 +599,8 @@ export function LessonOneOffStep(props: {
 export const PICK_MINUTES = [30, 45, 60, 90] as const
 
 /**
- * Paid one lesson: who sets the time. "Let them pick" needs the tutor's weekly
- * hours, so it is off, with a link to set them, until they exist.
+ * Paid one lesson: who sets the time. Never blocked: a tutor with no weekly hours
+ * gets the default ones when the link is made, with a way to change them.
  */
 export function PickTimeChoice({ pickTime, minutes, source = 'kanvise', tutorId, onChange }: {
   pickTime: boolean
@@ -614,7 +614,6 @@ export function PickTimeChoice({ pickTime, minutes, source = 'kanvise', tutorId,
   const calendly = useQuery({ queryKey: calendlyKeys.status(accountId), queryFn: fetchCalendlyStatus, staleTime: 60_000, retry: false, enabled: !tutorId })
   const calendlyReady = !tutorId && Boolean(calendly.data?.connected && calendly.data.event_type)
   const hasHours = hours.data ? hours.data.windows.length > 0 : null
-  const blocked = hasHours !== true && !calendlyReady
   const useCalendly = calendlyReady && source === 'calendly'
   useEffect(() => { if (calendlyReady && hasHours === false && source !== 'calendly') onChange({ pickSource: 'calendly' }) }, [calendlyReady, hasHours, source, onChange])
   return (
@@ -625,27 +624,27 @@ export function PickTimeChoice({ pickTime, minutes, source = 'kanvise', tutorId,
           <input type="radio" name="pick-time" className="mt-1" checked={!pickTime} onChange={() => onChange({ pickTime: false })} />
           <span><span className="block text-sm font-medium text-dashboard-foreground">I&apos;ll set the time</span><span className="block text-dashboard-small text-dashboard-muted">The time you chose on the last step.</span></span>
         </label>
-        <label className={`flex min-h-11 items-start gap-3 rounded-dashboard-control border p-3 ${blocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'} ${pickTime ? 'border-dashboard-primary' : 'border-dashboard-outline'}`}>
-          <input type="radio" name="pick-time" className="mt-1" disabled={blocked} checked={pickTime && !blocked} onChange={() => onChange({ pickTime: true })} />
+        <label className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-dashboard-control border p-3 ${pickTime ? 'border-dashboard-primary' : 'border-dashboard-outline'}`}>
+          <input type="radio" name="pick-time" className="mt-1" checked={pickTime} onChange={() => onChange({ pickTime: true })} />
           <span>
             <span className="block text-sm font-medium text-dashboard-foreground">Let them pick after paying</span>
             <span className="block text-dashboard-small text-dashboard-muted">
-              {calendlyReady && hasHours !== true ? 'Booked through your Calendly.' : hours.isPending ? 'Checking your hours…' : hours.isError ? "We couldn't check your hours." : hasHours ? 'Uses your weekly hours.' : <>Set your weekly hours first. <a href="/dashboard/settings?section=availability" target="_blank" rel="noopener noreferrer" className="underline">Set your hours</a></>}
+              {calendlyReady && hasHours !== true ? 'Booked through your Calendly.' : hasHours === false ? <>They choose from Monday to Saturday, 9am to 6pm. <a href="/dashboard/settings?section=availability" target="_blank" rel="noopener noreferrer" className="underline">Change hours</a></> : 'They choose from your free times.'}
             </span>
           </span>
         </label>
       </div>
-      {pickTime && !blocked && calendlyReady ? (
+      {pickTime && calendlyReady ? (
         <div role="radiogroup" aria-label="Where they pick" className="grid gap-2 sm:grid-cols-2">
           {(['kanvise', 'calendly'] as const).map((choice) => (
             <label key={choice} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-dashboard-control border p-3 ${source === choice ? 'border-dashboard-primary' : 'border-dashboard-outline'}`}>
-              <input type="radio" name="pick-source" className="mt-1" checked={source === choice} disabled={choice === 'kanvise' && hasHours !== true} onChange={() => onChange({ pickSource: choice })} />
+              <input type="radio" name="pick-source" className="mt-1" checked={source === choice} onChange={() => onChange({ pickSource: choice })} />
               <span className="text-sm font-medium text-dashboard-foreground">{choice === 'kanvise' ? 'My Kanvise hours' : `Calendly · ${calendly.data?.event_type?.name ?? 'event'}`}</span>
             </label>
           ))}
         </div>
       ) : null}
-      {pickTime && !blocked && !useCalendly ? (
+      {pickTime && !useCalendly ? (
         <div className="space-y-1">
           <label htmlFor="pick-minutes" className="text-dashboard-small font-medium text-dashboard-foreground">Lesson length</label>
           <select id="pick-minutes" value={minutes} onChange={(event) => onChange({ pickMinutes: Number(event.target.value) })} className={fieldControlClassName}>

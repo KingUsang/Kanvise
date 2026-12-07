@@ -1,6 +1,6 @@
 'use client'
 
-import { CheckCircle2, Info, Landmark } from 'lucide-react'
+import { CheckCircle2, Landmark } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
@@ -77,16 +77,12 @@ export function PaymentFields({ values, errors, onChange, payout, onAddPayout, o
                 autoComplete="off"
                 placeholder="0.00"
                 aria-invalid={errors.price ? true : undefined}
-                aria-describedby="payment-price-note"
+               
                 value={values.price}
                 onChange={(event) => onChange({ price: event.target.value.replace(/[^\d.,]/g, '') })}
               />
             </div>
             {errors.price ? <p role="alert" className="text-xs text-dashboard-danger">{errors.price}</p> : null}
-            <p id="payment-price-note" className="flex items-start gap-1.5 text-dashboard-small text-dashboard-muted">
-              <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              <span>You receive the full price. The payer pays the card fee.</span>
-            </p>
           </div>
 
           {extra}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Loader2, XCircle } from 'lucide-react'
+import { Check, Loader2, X } from 'lucide-react'
 import { fetchOrderStatus, type OrderStatus } from '@/lib/public-payments-api'
 import { PayShell } from '../PayShell'
 
@@ -38,18 +38,22 @@ export default function PayReturn({ reference }: { reference: string | null }) {
     return () => { stopped = true; window.clearTimeout(timer) }
   }, [reference])
 
+  return <PayResult view={view} />
+}
+
+export function PayResult({ view }: { view: View }) {
   return (
     <PayShell>
-      <section className="space-y-4 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-6" aria-live="polite">
+      <section key={view.kind} className="animate-dashboard-chip-in flex flex-col items-center gap-3 text-center" aria-live="polite">
         {view.kind === 'checking' ? (
           <>
-            <Loader2 aria-hidden="true" className="size-8 animate-spin text-dashboard-primary" />
+            <Loader2 aria-hidden="true" className="size-10 animate-spin text-dashboard-primary" />
             <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Confirming your payment…</h1>
             <p className="text-dashboard-muted">This usually takes a few seconds. Please keep this page open.</p>
           </>
         ) : view.kind === 'paid' ? (
           <>
-            <CheckCircle2 aria-hidden="true" className="size-8 text-dashboard-success" />
+            <span aria-hidden="true" className="animate-dashboard-pop flex size-14 items-center justify-center rounded-full bg-dashboard-success-surface text-dashboard-success"><Check className="size-7" /></span>
             <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Payment received</h1>
             <p className="text-dashboard-foreground">{view.order.price}{view.order.title ? ` for ${view.order.title}` : ''}</p>
             <p className="text-dashboard-muted">
@@ -60,7 +64,7 @@ export default function PayReturn({ reference }: { reference: string | null }) {
           </>
         ) : view.kind === 'failed' ? (
           <>
-            <XCircle aria-hidden="true" className="size-8 text-dashboard-danger" />
+            <span aria-hidden="true" className="animate-dashboard-pop flex size-14 items-center justify-center rounded-full bg-dashboard-danger-surface text-dashboard-danger"><X className="size-7" /></span>
             <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Your payment didn&apos;t go through</h1>
             <p className="text-dashboard-muted">You haven&apos;t been charged. Go back to the link you were sent and try again.</p>
           </>

@@ -11,7 +11,39 @@ export async function loadBookingSettings(schoolId: string, tutorId: string): Pr
   const { data, error } = await db.from('booking_settings').select('timezone, min_notice_minutes, buffer_minutes, horizon_days, cancel_notice_hours')
     .eq('school_id', schoolId).eq('tutor_id', tutorId).maybeSingle()
   if (error) throw error
-  return data ?? { ...DEFAULT_SETTINGS }
+  if (data) return data
+  // Nothing saved yet: the tutor's own zone from their profile, when they have chosen one.
+  const profile = await db.from('user_profiles').select('timezone').eq('id', tutorId).maybeSingle()
+  if (profile.error) throw profile.error
+  const zone = profile.data?.timezone
+  return { ...DEFAULT_SETTINGS, ...(zone && zone !== 'UTC' && zone !== 'Etc/UTC' ? { timezone: zone } : {}) }
+}
+
+/** Monday to Saturday, 9am to 6pm: what a tutor who has set nothing is open for. */
+export const DEFAULT_HOURS: Window[] = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '09:00', end: '18:00' }))
+
+/** Fills in the default hours once, so a booking link is never empty. A tutor's own hours are left alone. */
+export async function ensureDefaultHours(schoolId: string, tutorId: string) {
+  // Saved settings with no hours means the tutor closed every day on purpose.
+  const saved = await db.from('booking_settings').select('tutor_id').eq('school_id', schoolId).eq('tutor_id', tutorId).maybeSingle()
+  if (saved.error) throw saved.error
+  if (saved.data || (await loadWindows(schoolId, tutorId)).length > 0) return
+  const settings = await loadBookingSettings(schoolId, tutorId)
+  // The settings row goes in first: of two requests at once, only one gets to add the hours.
+  const claimed = await db.from('booking_settings').insert({ school_id: schoolId, tutor_id: tutorId, ...settings, hours_are_default: true })
+  if (claimed.error) {
+    if (claimed.error.code === '23505') return
+    throw claimed.error
+  }
+  const added = await db.from('tutor_availability').insert(DEFAULT_HOURS.map((window) => ({ school_id: schoolId, tutor_id: tutorId, weekday: window.weekday, start_local: window.start, end_local: window.end })))
+  if (added.error) throw added.error
+}
+
+/** Whether a tutor's bookable hours are the filled-in ones or their own. Before any link, they would be the filled-in ones. */
+export async function hoursSource(schoolId: string, tutorId: string): Promise<'default' | 'own'> {
+  const { data, error } = await db.from('booking_settings').select('hours_are_default').eq('school_id', schoolId).eq('tutor_id', tutorId).maybeSingle()
+  if (error) throw error
+  return !data || data.hours_are_default ? 'default' : 'own'
 }
 
 export async function loadWindows(schoolId: string, tutorId: string): Promise<Window[]> {

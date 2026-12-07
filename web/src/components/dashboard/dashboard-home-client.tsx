@@ -3,6 +3,7 @@
 import { viewerZone } from "@/lib/time-zone";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BookingLinks } from "@/components/dashboard/booking/booking-links";
 import { QueryErrorState, QueryFailure } from "@/components/common/query-error-state";
 import {
   DashboardHomeSkeleton,
@@ -121,6 +122,7 @@ export function DashboardHomeClient() {
           });
         }}
         onDismissSuggestion={dismissKaviSuggestion}
+        bookingLinks={sessionQuery.data.capabilities.isTutor || sessionQuery.data.view.canTeach ? <BookingLinks /> : null}
         onUseSuggestion={async (suggestion) => {
           try {
             await setLessonTopic(suggestion.lesson_id, { plan_topic_id: suggestion.topic.id });

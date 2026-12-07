@@ -410,7 +410,8 @@ What the proposal says, for later:
 - Safeguarding queues, unlinked sessions, API, webhooks and integrations.
 - Report approvals (agency-only, later). Without it, a completed summary reaches
   the student straight away, with no agency review.
-- Public booking page for new students (later).
+- Priced public booking links (later). Free booking links are built; see
+  `22-payments-and-booking.md`.
 - In-person lessons and in-person recording.
 
 ## 16. One rule for private notes

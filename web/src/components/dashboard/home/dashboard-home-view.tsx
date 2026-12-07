@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CalendarX, ChevronLeft, ChevronRight, ClipboardPen, FileWarning, Link2, UserRoundCheck, UserRoundX, Users, Video, X } from 'lucide-react'
 import { LinkButton } from '@/components/dashboard/action-controls'
 import {
@@ -624,7 +624,9 @@ function SampleCourseBanner({ courseId, onDelete }: { courseId: string; onDelete
   )
 }
 
-export function DashboardHomeView({ overview, firstName, agencyName = '', welcomeKey = 'device', now, mineOnly, onMineOnlyChange, onWeekChange, sampleCourse = null, sampleLoading = false, onDeleteSample, online = true, onUseSuggestion, kaviSuggestionsEnabled = false, kaviCards = [], kaviDraftId = null, onUseKaviCard, onDismissSuggestion }: {
+export function DashboardHomeView({ overview, firstName, agencyName = '', welcomeKey = 'device', now, mineOnly, onMineOnlyChange, onWeekChange, sampleCourse = null, sampleLoading = false, onDeleteSample, online = true, onUseSuggestion, kaviSuggestionsEnabled = false, kaviCards = [], kaviDraftId = null, onUseKaviCard, onDismissSuggestion, bookingLinks = null }: {
+  /** The tutor's booking link, for people who teach. */
+  bookingLinks?: ReactNode
   overview: DashboardOverview
   firstName: string
   /** For the Welcome banner (DB-02). */
@@ -684,6 +686,7 @@ export function DashboardHomeView({ overview, firstName, agencyName = '', welcom
       ) : null}
       {showWelcome && overview.welcome ? <WelcomeBanner kind={overview.welcome} agencyName={agencyName} dismissKey={welcomeKey} /> : null}
       <TodayPanel overview={overview} timezone={timezone} showTutor={showTutor} toggle={toggle} online={online} />
+      {bookingLinks}
       {overview.needs_attention || overview.links_to_send || overview.summaries_to_write || overview.summaries_overdue ? <NeedsAttentionPanel toWrite={overview.summaries_to_write} overdue={overview.summaries_overdue} students={overview.needs_attention?.students_not_joined} tutors={overview.needs_attention?.tutors_not_joined} notStarted={overview.needs_attention?.lessons_not_started} withoutTutor={overview.needs_attention?.lessons_without_tutor} links={overview.links_to_send} timezone={timezone} now={now} /> : null}
       <WeekPanel key={overview.week.offset} overview={overview} timezone={timezone} showTutor={showTutor} onWeekChange={onWeekChange} />
       <SuggestionsPanel
