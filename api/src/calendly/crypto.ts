@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
 /*
  * Calendly tokens and webhook keys are encrypted before they reach the database
@@ -44,6 +44,17 @@ export function signState(schoolId: string, tutorId: string, now = Date.now()) {
   const mac = createHmac('sha256', stateSecret()).update(`calendly-state:${body}`).digest('base64url')
   return `${body}.${mac}`
 }
+
+/**
+ * PKCE, which Calendly requires. The verifier is worked out again from the
+ * signed state at the callback, so nothing has to be stored in between and only
+ * this server (which holds the secret) can produce it.
+ */
+export function pkceVerifier(state: string) {
+  return createHmac('sha256', stateSecret()).update(`calendly-pkce:${state}`).digest('base64url')
+}
+
+export const pkceChallenge = (verifier: string) => createHash('sha256').update(verifier).digest('base64url')
 
 export function readState(state: string, now = Date.now()): { schoolId: string; tutorId: string } | null {
   const parts = state.split('.')

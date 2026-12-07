@@ -51,7 +51,7 @@ describe('calendly client', () => {
   })
 
   it('turns a sign-in code into tokens and skips cancelled invitees', async () => {
-    const tokens = await exchangeCode('code', 'https://api.test/calendly/callback', vi.fn(async () => json({ access_token: 'a', refresh_token: 'r', expires_in: 7200, owner: 'https://api.calendly.com/users/U' })) as any)
+    const tokens = await exchangeCode('code', 'https://api.test/calendly/callback', 'verifier', vi.fn(async () => json({ access_token: 'a', refresh_token: 'r', expires_in: 7200, owner: 'https://api.calendly.com/users/U' })) as any)
     expect(tokens).toMatchObject({ accessToken: 'a', refreshToken: 'r', ownerUri: 'https://api.calendly.com/users/U' })
     const emails = await getInviteeEmails('tok', 'https://api.calendly.com/scheduled_events/E', vi.fn(async () => json({ collection: [{ email: 'Ada@Example.com' }, { email: 'gone@example.com', status: 'canceled' }] })) as any)
     expect(emails).toEqual(['ada@example.com'])

@@ -18,7 +18,7 @@ Apply the migrations `20270103090000` to `20270103090600` through the normal sta
 | Variable | Purpose |
 |---|---|
 | `LESSON_LINK_SECRET` | signs payment and booking tokens (32+ random characters) |
-| `FX_RATES_URL` | exchange-rate source, default `https://open.er-api.com/v6/latest` |
+| `FX_RATES_URL` | exchange-rate source, default `https://open.er-api.com/v6/latest/USD` |
 | `API_PUBLIC_URL` | public API origin, used for the Calendly redirect and webhook URLs |
 | `FRONTEND_URL` | web origin, where the Calendly callback returns |
 | `CALENDLY_CLIENT_ID`, `CALENDLY_CLIENT_SECRET` | from the Calendly OAuth app |
@@ -28,7 +28,10 @@ Without the Calendly variables the Calendly card is hidden and everything else w
 
 ## Calendly OAuth app
 
-1. Sign in at developer.calendly.com and create an app (production environment).
-2. Redirect URI: `<API_PUBLIC_URL>/calendly/callback`.
-3. Copy the client id and secret into the variables above.
-4. Single-use scheduling links and webhooks may need a paid Calendly plan. Unconfirmed: test with a free account before relying on it.
+Checked against developer.calendly.com on 2026-12-07.
+
+1. Sign in at developer.calendly.com and create an OAuth app: **Sandbox** for staging, a second **Production** app for production.
+2. Redirect URI (one per app): `<API_PUBLIC_URL>/calendly/callback`.
+3. Scopes: `users:read`, `event_types:read`, `scheduled_events:read`, `scheduling_links:write`, `webhooks:write`.
+4. Copy the client id and secret into the variables above at once; they cannot be viewed again.
+5. The API and the booking webhooks work on Calendly's free plan according to its FAQ. Not yet tried with a real account.

@@ -21,7 +21,7 @@ const states: Array<[string, RegExp | { status: string }]> = [
   ['ll-01-tab-awaiting', /No summaries to write\./],
   ['ll-01-tab-not-held', /Every lesson went ahead\./],
   ['ll-01-empty', /No lessons yet/],
-  ['ll-01-empty-no-course', /Lessons belong to a course, so create a course first\./],
+  ['ll-01-empty-no-course', /Schedule a one-off lesson or a lesson in a course/],
   // New lesson wizard
   ['lw-1', /Pick a course and who's attending\./],
   ['lw-1-errors', /Choose a course\./],

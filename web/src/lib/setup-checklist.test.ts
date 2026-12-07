@@ -47,10 +47,10 @@ describe('setup checklist', () => {
     expect(state({ classroomChecked: true })).toBe('done')
   })
 
-  it('opens the New lesson wizard from Schedule lesson, disabled with a reason until a course exists', () => {
+  it('opens the New lesson wizard from Schedule lesson, with or without a course (a one-off lesson needs none)', () => {
     for (const accountType of ['independent', 'centre'] as const) {
       const row = build({ accountType }).rows.find((item) => item.id === 'schedule_lesson')
-      expect(row).toMatchObject({ href: '/dashboard/lessons?new=1', button: 'Schedule lesson', disabledReason: 'Create a course first.' })
+      expect(row).toMatchObject({ href: '/dashboard/lessons?new=1', button: 'Schedule lesson', disabledReason: null })
       const ready = build({ accountType, facts: { ...none, courses: 1 } }).rows.find((item) => item.id === 'schedule_lesson')
       expect(ready?.disabledReason).toBeNull()
     }
@@ -104,7 +104,7 @@ describe('setup checklist', () => {
     const checklist = build({ shippedStep: 5, facts: { ...none, students: 1 } })
     expect(checklist.rows.filter((row) => row.next).map((row) => row.id)).toEqual(['create_course'])
     expect(checklist.rows.find((row) => row.id === 'course_plan')?.disabledReason).toBe('Create a course first.')
-    expect(checklist.rows.find((row) => row.id === 'schedule_lesson')?.disabledReason).toBe('Create a course first.')
+    expect(checklist.rows.find((row) => row.id === 'schedule_lesson')?.disabledReason).toBeNull()
     const withCourse = build({ shippedStep: 5, facts: { ...none, students: 1, courses: 1 } })
     expect(withCourse.rows.find((row) => row.id === 'course_plan')?.disabledReason).toBeNull()
   })

@@ -46,7 +46,7 @@ describe('SetupView', () => {
 
   it('shows why a button is disabled as text', () => {
     view({ ...none, students: 1 })
-    expect(screen.getAllByText('Create a course first.')).toHaveLength(2)
+    expect(screen.getAllByText('Create a course first.')).toHaveLength(1)
     expect((screen.getAllByRole('button', { name: 'Build plan' })[0] as HTMLButtonElement).disabled).toBe(true)
   })
 
