@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ checkImport: vi.fn(), importBatch: vi.fn(), success: vi.fn(), download: vi.fn() }))
@@ -11,6 +12,10 @@ vi.mock('@/lib/toast', () => ({ toast: { success: mocks.success, info: vi.fn() }
 vi.mock('@/lib/student-roster', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/student-roster')>()), downloadCsv: mocks.download }))
 
 import { ImportStudentsPanel } from './import-students-panel'
+
+// The import step refreshes the students list when it finishes, so it needs a query client, as under the app's root layout.
+const queryClient = new QueryClient()
+const withQueries = { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider> }
 
 afterEach(cleanup)
 beforeEach(() => {
@@ -26,7 +31,7 @@ const PASTED = 'first name\tlast name\temail\nAda\tOkafor\tada@example.com\n\t\t
 
 function setup() {
   const onClose = vi.fn()
-  render(<ImportStudentsPanel courses={[{ id: 'c-1', name: 'Algebra 1' }]} onClose={onClose} />)
+  render(<ImportStudentsPanel courses={[{ id: 'c-1', name: 'Algebra 1' }]} onClose={onClose} />, withQueries)
   return { onClose }
 }
 

@@ -88,7 +88,8 @@ describe('MockAttemptClient timeout', () => {
     }} />)
 
     expect(screen.queryByText('Guest attempt.')).not.toBeInTheDocument()
-    expect(container.querySelector('header')).toHaveClass('sticky', 'top-0')
+    // On phones it sits under the student app's top bar; from 768px there is none, so it goes to the top.
+    expect(container.querySelector('header')).toHaveClass('sticky', 'top-dashboard-topbar', 'md:top-0')
   })
 })
 
