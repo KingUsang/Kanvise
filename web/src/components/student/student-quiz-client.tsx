@@ -241,6 +241,7 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
   if (result || quiz.attempt?.finished_at) {
     const score = result?.score ?? quiz.attempt?.score ?? null
     const total = result?.total ?? quiz.attempt?.total ?? quiz.question_count
+    const reviewQuestions = result?.questions ?? quiz.review_questions
     return frame(
       <div className="space-y-4">
         <Card className="space-y-2">
@@ -257,32 +258,51 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
           )}
         </Card>
 
-        {quiz.show_answers && result?.questions?.length ? (
+        {quiz.show_answers && reviewQuestions?.length ? (
           <ul className="space-y-3">
-            {result.questions.map((q, idx) => (
-              <li key={q.id}>
-                <Card className="space-y-2">
-                  <div className="flex items-start gap-2">
+            {reviewQuestions.map((q, idx) => {
+              const chosenOption = q.chosen_option_id
+                ? q.options?.find((opt) => opt.id === q.chosen_option_id)
+                : null
+              return (
+                <li key={q.id}>
+                  <Card className="space-y-2">
+                    <div className="flex items-start gap-2">
+                      {q.is_correct ? (
+                        <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dashboard-success" />
+                      ) : (
+                        <XCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dashboard-danger" />
+                      )}
+                      <p className="font-medium text-dashboard-foreground">
+                        {idx + 1}. {q.body}
+                      </p>
+                    </div>
                     {q.is_correct ? (
-                      <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dashboard-success" />
+                      chosenOption ? (
+                        <p className="text-dashboard-small text-dashboard-muted">
+                          Your answer: <span className="text-dashboard-foreground">{chosenOption.body}</span>
+                        </p>
+                      ) : null
                     ) : (
-                      <XCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dashboard-danger" />
+                      <div className="space-y-1 text-dashboard-small">
+                        <p className="text-dashboard-muted">
+                          Your answer:{' '}
+                          <span className="text-dashboard-foreground">
+                            {chosenOption ? chosenOption.body : 'Not answered'}
+                          </span>
+                        </p>
+                        <p className="text-dashboard-foreground">
+                          Correct answer: <span className="font-medium">{q.correct_option_body}</span>
+                        </p>
+                      </div>
                     )}
-                    <p className="font-medium text-dashboard-foreground">
-                      {idx + 1}. {q.body}
-                    </p>
-                  </div>
-                  {!q.is_correct ? (
-                    <p className="text-dashboard-small text-dashboard-foreground">
-                      Correct answer: <span className="font-medium">{q.correct_option_body}</span>
-                    </p>
-                  ) : null}
-                  {q.explanation ? (
-                    <p className="text-dashboard-small text-dashboard-muted">{q.explanation}</p>
-                  ) : null}
-                </Card>
-              </li>
-            ))}
+                    {q.explanation ? (
+                      <p className="text-dashboard-small text-dashboard-muted">{q.explanation}</p>
+                    ) : null}
+                  </Card>
+                </li>
+              )
+            })}
           </ul>
         ) : null}
       </div>,

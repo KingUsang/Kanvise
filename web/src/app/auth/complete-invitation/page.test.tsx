@@ -66,10 +66,19 @@ describe('complete invitation for a student (SA-01)', () => {
     expect(await screen.findByText('This invitation has expired. Ask Michael to send a new one.')).toBeInTheDocument()
   })
 
-  it('still asks tutors and team members for the longer form', async () => {
+  it('still asks tutors and team members for the longer form and validates inline on submit', async () => {
     respond({ ...student, role: 'tutor' })
     render(<CompleteInvitationPage />)
     expect(await screen.findByRole('heading', { name: 'Complete your account creation' })).toBeInTheDocument()
     expect(screen.getByLabelText('Confirm password')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Casey' } })
+    fireEvent.change(screen.getByLabelText('Create password'), { target: { value: 'short' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'different' } })
+    const submit = screen.getByRole('button', { name: /Complete account/ })
+    expect(submit).not.toBeDisabled()
+    fireEvent.click(submit)
+    expect(screen.getByText('Enter both your first and last name.')).toBeInTheDocument()
+    expect(screen.getByText('Passwords do not match.')).toBeInTheDocument()
+    expect(auth.updateUser).not.toHaveBeenCalled()
   })
 })
