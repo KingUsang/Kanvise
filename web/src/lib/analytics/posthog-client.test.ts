@@ -53,6 +53,8 @@ describe('product analytics client', () => {
     const a = await load()
     a.startAnalytics({ NEXT_PUBLIC_POSTHOG_KEY: 'phc_x' } as unknown as NodeJS.ProcessEnv)
     expect(ph.init.mock.calls[0][1]).not.toHaveProperty('disable_conversations')
+    expect(ph.init.mock.calls[0][1].conversations.theme).toMatchObject({ primary: '#2e2877', colorScheme: 'light' })
+    for (const value of Object.values(a.SUPPORT_WIDGET_THEME)) expect(value).not.toMatch(/[{};<>]/)
     ph.conversations.isAvailable.mockReturnValueOnce(false)
     expect(a.openSupportChat()).toBe(false)
     expect(a.openSupportChat()).toBe(true)

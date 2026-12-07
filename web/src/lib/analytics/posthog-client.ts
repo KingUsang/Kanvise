@@ -17,6 +17,25 @@ import { CONSENT_CHANGED_EVENT, readConsent, type AnalyticsConsent } from './con
 
 let started = false
 
+/**
+ * Kanvise look for the Support chat (tokens from `globals.css`: blue rose
+ * primary, warm neutral surfaces, Poppins). Light only: the app has no dark
+ * theme to match. Values must not contain `{ } ; < >` or the widget ignores them.
+ */
+export const SUPPORT_WIDGET_THEME = {
+  colorScheme: 'light',
+  primary: '#2e2877',
+  primaryText: '#ffffff',
+  background: '#ffffff',
+  surface: '#f0eded',
+  text: '#1b1c1c',
+  mutedText: '#615e6b',
+  border: '#e4e2e1',
+  agentBubble: '#f0eded',
+  fontFamily: 'Poppins, Arial, sans-serif',
+  borderRadius: '16px',
+} as const
+
 export function analyticsEnabled() {
   return started
 }
@@ -60,6 +79,7 @@ export function startAnalytics(env: NodeJS.ProcessEnv = process.env) {
       recordBody: false,
     },
     enable_recording_console_log: false,
+    conversations: { theme: { ...SUPPORT_WIDGET_THEME } },
     ...consentConfig(readConsent()),
   })
   window.addEventListener(CONSENT_CHANGED_EVENT, (event) => applyConsent((event as CustomEvent<AnalyticsConsent>).detail))
