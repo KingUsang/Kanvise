@@ -1,3 +1,4 @@
+import { findPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -213,6 +214,7 @@ describe('Course page client', () => {
       renderClient()
       fireEvent.click(await screen.findByRole('button', { name: 'Add students' }))
       const dialog = await screen.findByRole('dialog', { name: 'Add students' })
+      await findPickers()
       expect(await within(dialog).findByRole('checkbox', { name: /Dana Lee/ })).toBeInTheDocument()
       expect(within(dialog).queryByRole('checkbox', { name: /Alex Thompson/ })).not.toBeInTheDocument()
       fireEvent.click(within(dialog).getByRole('checkbox', { name: /Dana Lee/ }))
@@ -228,6 +230,7 @@ describe('Course page client', () => {
       renderClient()
       fireEvent.click(await screen.findByRole('button', { name: 'Add tutors' }))
       const dialog = await screen.findByRole('dialog', { name: 'Add tutors' })
+      await findPickers()
       expect(await within(dialog).findByRole('checkbox', { name: 'Nia Okoro' })).toBeInTheDocument()
       expect(within(dialog).queryByRole('checkbox', { name: 'Priya Shah' })).not.toBeInTheDocument()
       expect(within(dialog).queryByRole('checkbox', { name: /Not Joined/ })).not.toBeInTheDocument()

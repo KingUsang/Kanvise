@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/dashboard/async-states'
 import { nextLessonWhen, tutorFullName, upcomingLabel, type StudentLesson } from '@/lib/student-lessons'
 import { StudentLessonCard } from './student-lessons-view'
 import { firstDayCard, formatHomeDate, NO_LESSON_TITLE, NOTHING_DUE, noLessonLine, REMINDER_CARD_TITLE, studentGreeting } from '@/lib/student-home'
+import { ClassroomLink } from '@/components/classroom/classroom-link'
 
 /**
  * Home for a student with nothing scheduled (09 SA-03 and Empty first day).
@@ -64,12 +65,12 @@ function NextLesson({ lessons, tutor, today, timeZone }: { lessons: StudentHomeL
       </Link>
       {isLive ? (
         <div className="mt-4 border-t border-white/15 pt-4">
-          <Link
+          <ClassroomLink
             href={`/class/${encodeURIComponent(next.id)}`}
             className="inline-flex min-h-11 items-center justify-center rounded-dashboard-control bg-white px-4 text-sm font-medium text-[#2e2877] hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             Join lesson
-          </Link>
+          </ClassroomLink>
         </div>
       ) : null}
     </div>

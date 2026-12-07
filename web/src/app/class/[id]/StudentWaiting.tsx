@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { ActionButton, clock, dayWord, Card, Screen, lightPrimary, lightSecondary, LessonCard, PulseDot, Spinner, SUPPORT_HREF } from './classroom-ui'
+import { ActionButton, clock, dayWord, Card, CloseTabNote, Screen, lightPrimary, lightSecondary, LessonCard, PulseDot, Spinner, SUPPORT_HREF } from './classroom-ui'
 
 export type WaitingLesson = { title: string; startsAt: string | null; endsAt?: string | null; timezone: string | null; tutorFirstName: string | null; recorded: boolean }
 
@@ -114,7 +114,7 @@ export default function StudentWaiting({ lesson, view, dashboardHref = '/dashboa
       body = <><h1 className="text-xl font-medium">This lesson was cancelled.</h1>{lessonCard}<p className="mt-4 text-sm leading-6 text-[#66616c]">{tutor} will be in touch about a new time.</p></>
       break
     case 'ended':
-      body = <><h1 className="text-xl font-medium">This lesson has ended.</h1><p className="mt-2 text-sm leading-6 text-[#66616c]">{lesson?.tutorFirstName ? `${lesson.tutorFirstName} will` : 'Your tutor will'} write a lesson summary with what to work on next.</p></>
+      body = <><h1 className="text-xl font-medium">This lesson has ended.</h1><p className="mt-2 text-sm leading-6 text-[#66616c]">{lesson?.tutorFirstName ? `${lesson.tutorFirstName} will` : 'Your tutor will'} write a lesson summary with what to work on next.</p><CloseTabNote /></>
       break
     case 'opens_later':
       body = <>
@@ -141,7 +141,7 @@ export default function StudentWaiting({ lesson, view, dashboardHref = '/dashboa
       body = <div role="status" className="flex items-center justify-center gap-3 py-6 text-sm font-medium text-[#474551]"><Spinner /><span>Your lesson has started. Taking you in…</span></div>
       break
     case 'left':
-      body = <><h1 className="text-xl font-medium">You left the lesson.</h1><div className="mt-6"><ActionButton className={lightPrimary} onClick={onRetry}>Join again</ActionButton></div></>
+      body = <><h1 className="text-xl font-medium">You left the lesson.</h1><div className="mt-6"><ActionButton className={lightPrimary} onClick={onRetry}>Join again</ActionButton></div><CloseTabNote>{"If you're finished, you can close this page."}</CloseTabNote></>
       break
     case 'open_elsewhere':
       body = <>

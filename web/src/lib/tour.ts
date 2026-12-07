@@ -127,6 +127,21 @@ export type TourStop = {
   body: string
   /** Said on phones, where nothing is spotlighted. */
   phone: string
+  /** The person has to press the control itself: everything else is blurred, on every screen. */
+  press?: boolean
+}
+
+const PRESS: Record<TourStepId, { selector: string; title: string; body: string }> = {
+  // The page's own button, so they learn where it lives.
+  lesson: { selector: 'a[href="/dashboard/lessons?new=1"]', title: 'Click Schedule lesson', body: 'It opens right here. Add your student as you go, free or paid.' },
+  classroom: { selector: '[data-tour-step="classroom"]', title: 'Click Test classroom', body: 'Check your camera, microphone and speakers before a student is waiting.' },
+  paid: { selector: '[data-tour-step="paid"]', title: 'Click Add bank account', body: "This is where your students' payments go." },
+  tutor: { selector: '[data-tour-step="tutor"]', title: 'Click Add a tutor', body: 'Add a colleague, or yourself if you teach.' },
+}
+
+/** Show me how: point at the one control the next step needs. */
+export function pressStop(step: TourStepId): TourStop {
+  return { ...PRESS[step], phone: '', press: true }
 }
 
 const nav = (href: string) => `nav[aria-label="Main"] a[href="${href}"]`

@@ -6,7 +6,7 @@ import { Dialog } from '@/components/ui/dialog'
 import type { LessonAttendance, NoSummaryReason } from '@/lib/classroom-api'
 import { toast } from '@/lib/toast'
 import { track } from '@/lib/analytics/posthog-client'
-import { lightPrimary, lightSecondary, minutesWords, Spinner } from './classroom-ui'
+import { CloseTabNote, lightPrimary, lightSecondary, minutesWords, Spinner } from './classroom-ui'
 
 const REASONS: Array<[NoSummaryReason, string]> = [
   ['trial', 'Trial lesson'],
@@ -34,6 +34,7 @@ export function StudentLessonEnded({ tutorName, dashboardHref = '/dashboard/stud
       <h1 className="text-xl font-medium text-[#27242d]">That&apos;s the end of the lesson.</h1>
       <p className="mt-2 text-sm leading-6 text-[#474551]">{tutorName || 'Your tutor'} will write a lesson summary with what to work on next. You&apos;ll find it in your lessons.</p>
       {dashboardHref ? <div className="mt-6"><Link href={dashboardHref} className={`${lightPrimary} w-full sm:w-auto`}>Back to my dashboard</Link></div> : null}
+      <CloseTabNote />
     </Page>
   )
 }
@@ -108,6 +109,7 @@ export function TutorLessonEnded({ lessonId, view, onRetry, onClose, onMissed }:
               </>
             )}
           </div>
+          <CloseTabNote>{"When you're done here, you can close this page."}</CloseTabNote>
         </>
       ) : null}
       {missing && onMissed ? <MarkMissedDialog who={who} onCancel={() => setMissing(false)} onConfirm={async (letKnow) => { await onMissed(letKnow); setMissed(true); setMissing(false); toast.success('Lesson marked as missed.') }} /> : null}

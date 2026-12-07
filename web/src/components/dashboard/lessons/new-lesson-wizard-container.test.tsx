@@ -1,3 +1,4 @@
+import { findPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -118,6 +119,7 @@ describe('New lesson wizard container', () => {
     next()
     await screen.findByText('Is this lesson free or paid?')
     next()
+    await findPickers()
     fireEvent.click(await screen.findByLabelText(/Ada Obi/))
     next()
     fireEvent.click(await screen.findByRole('button', { name: 'Create lesson' }))
@@ -176,6 +178,7 @@ describe('New lesson wizard container', () => {
     next()
     // Nothing about the client is asked: the link screen offers to send it.
     expect(screen.queryByLabelText(/Client email/)).not.toBeInTheDocument()
+    await findPickers()
     await chooseAda()
     expect(await screen.findByText('£20.00')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Create and send link|Create and get link/ }))
@@ -238,6 +241,7 @@ describe('New lesson wizard container', () => {
     await screen.findByText(/Payments go to ADA OBI/)
     fireEvent.change(await screen.findByLabelText('Price'), { target: { value: '5000' } })
     next()
+    await findPickers()
     await chooseAda()
     fireEvent.click(await screen.findByRole('button', { name: /Create and (get|send) link/ }))
     expect(await screen.findByText(/The lesson is scheduled, but/)).toBeInTheDocument()

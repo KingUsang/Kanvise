@@ -12,6 +12,7 @@ import { useActiveAccountId } from '@/lib/account-preference'
 import { fetchOpenLink, renewOpenLink } from '@/lib/classroom-api'
 import { whatsappShareUrl } from '@/lib/payments-api'
 import { toast } from '@/lib/toast'
+import { ClassroomLinkButton } from '@/components/classroom/classroom-link'
 
 /** The shared link of a lesson, with Copy and WhatsApp, and the plain truth about who can use it. */
 export function OpenLinkPanel({ url, title, record = false, onNewLink }: { url: string; title: string; record?: boolean; onNewLink?: () => Promise<void> }) {
@@ -98,7 +99,7 @@ export function LessonLinkReady({ lessonId, title, now, load = fetchOpenLink, on
       ) : <OpenLinkPanel url={state.url} title={title} record={state.record} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={onDone}>Done</Button>
-        <LinkButton href={`/class/${lessonId}`}>{now ? 'Start lesson' : 'Open classroom'}</LinkButton>
+        <ClassroomLinkButton href={`/class/${lessonId}`}>{now ? 'Start lesson' : 'Open classroom'}</ClassroomLinkButton>
       </div>
     </div>
   )

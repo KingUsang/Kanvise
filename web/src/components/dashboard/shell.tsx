@@ -20,6 +20,7 @@ import { ErrorState, PageLoadingState } from "@/components/dashboard/async-state
 import { NotAvailable } from "@/components/shell/not-available";
 import { SearchProvider, SearchTrigger } from "@/components/shell/search-palette";
 import { TourProvider } from "@/components/tour/tour-provider";
+import { CreateInPlace } from "@/components/dashboard/create-in-place";
 import { ShellFrame } from "@/components/shell/shell-frame";
 import type { ShellAccount, ShellActions, ShellData } from "@/components/shell/types";
 import { clearActiveAccountId } from "@/lib/account-preference";
@@ -311,7 +312,9 @@ export function DashboardShell({
 
   return (
     <SearchProvider capabilities={capabilities} search={fetchSearch} enabled={searchReady}>
-      <TourProvider enabled={!setupRequired && !failed}>{frame}</TourProvider>
+      <CreateInPlace enabled={searchReady}>
+        <TourProvider enabled={!setupRequired && !failed}>{frame}</TourProvider>
+      </CreateInPlace>
     </SearchProvider>
   );
 }

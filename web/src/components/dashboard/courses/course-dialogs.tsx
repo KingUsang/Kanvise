@@ -1,8 +1,9 @@
 'use client'
 
+import { PeoplePicker } from '@/components/ui/people-picker'
 import { useState } from 'react'
 import { emptyPaymentValues } from '../payments/payment-model'
-import { Plus, Search } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AlertDialog, ModalDialog } from '@/components/ui/dialog'
@@ -13,7 +14,7 @@ import { editCourse, futureLessonsOf, personName, type CourseDetail } from '@/li
 import type { StudentFormValues } from '@/lib/students-api'
 import { toast } from '@/lib/toast'
 import {
-  filterByName, SEARCH_THRESHOLD, selectedLabel, validateNameStep,
+  selectedLabel, validateNameStep,
   type WizardErrors, type WizardStudent, type WizardTutor, type WizardValues,
 } from './course-wizard-model'
 import { InlineAddStudent, NameStep } from './course-wizard-steps'
@@ -208,16 +209,7 @@ function AddTutorsForm({ tutors, onClose, onAddTutor, onAdd }: { tutors: WizardT
           <p className="text-dashboard-secondary text-dashboard-muted" aria-live="polite">{selectedLabel(chosen.length, tutors.length)}</p>
         </div>
         {tutors.length === 0 ? <p className="text-dashboard-small text-dashboard-muted">Every tutor in your agency is already on this course.</p> : (
-          <ul className="max-h-64 divide-y divide-dashboard-outline overflow-y-auto rounded-dashboard-control border border-dashboard-outline">
-            {tutors.map((tutor) => (
-              <li key={tutor.id}>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 hover:bg-dashboard-surface-subtle">
-                  <input type="checkbox" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={chosen.includes(tutor.id)} onChange={() => setChosen((current) => current.includes(tutor.id) ? current.filter((id) => id !== tutor.id) : [...current, tutor.id])} />
-                  <span className="min-w-0 flex-1 truncate text-sm">{tutor.name}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
+          <PeoplePicker label="Tutors" noun="tutor" selected={chosen} onChange={setChosen} options={tutors.map((tutor) => ({ id: tutor.id, name: tutor.name }))} />
         )}
         <button type="button" onClick={onAddTutor} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline">
           <Plus aria-hidden="true" className="size-4" />Add a tutor
@@ -271,13 +263,11 @@ function AddStudentsForm({ students, state, onRetry, onClose, onAdd, defaultTime
   saveStudent?: (values: StudentFormValues) => Promise<{ id: string }>
 }) {
   const [chosen, setChosen] = useState<string[]>([])
-  const [term, setTerm] = useState('')
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState<WizardStudent[]>([])
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const everyone = [...students, ...added.filter((extra) => !students.some((student) => student.id === extra.id))]
-  const visible = filterByName(everyone, term)
 
   async function submit() {
     setPending(true)
@@ -327,27 +317,7 @@ function AddStudentsForm({ students, state, onRetry, onClose, onAdd, defaultTime
         ) : everyone.length === 0 ? (
           <p className="text-dashboard-small text-dashboard-muted">Every student you have is already on this course.</p>
         ) : (
-          <>
-            {everyone.length > SEARCH_THRESHOLD ? (
-              <div className="relative">
-                <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
-                <input type="search" aria-label="Search students" placeholder="Search students…" value={term} onChange={(event) => setTerm(event.target.value)} className={`${fieldControlClassName} pl-9`} />
-              </div>
-            ) : null}
-            {visible.length === 0 ? <p className="py-3 text-dashboard-small text-dashboard-muted">No students match &ldquo;{term}&rdquo;.</p> : (
-              <ul className="max-h-64 divide-y divide-dashboard-outline overflow-y-auto rounded-dashboard-control border border-dashboard-outline">
-                {visible.map((student) => (
-                  <li key={student.id}>
-                    <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 hover:bg-dashboard-surface-subtle">
-                      <input type="checkbox" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={chosen.includes(student.id)} onChange={() => setChosen((current) => current.includes(student.id) ? current.filter((id) => id !== student.id) : [...current, student.id])} />
-                      <span className="min-w-0 flex-1 truncate text-sm">{student.name}</span>
-                      {student.hasEmail ? null : <span className="shrink-0 rounded-full bg-dashboard-surface-subtle px-2.5 py-0.5 text-xs font-medium text-dashboard-muted">No email</span>}
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+          <PeoplePicker label="Students" noun="student" selected={chosen} onChange={setChosen} options={everyone.map((student) => ({ id: student.id, name: student.name, tag: student.hasEmail ? undefined : 'No email' }))} />
         )}
         {adding ? (
           <InlineAddStudent

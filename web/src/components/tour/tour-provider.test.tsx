@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Link from 'next/link'
 import { NO_TOUR, type TourData } from '@/lib/tour'
 import { TourProvider, finishIdeas } from './tour-provider'
 import { TourJourney } from './tour-slots'
@@ -41,12 +42,19 @@ describe('TourProvider (23)', () => {
   })
   afterEach(cleanup)
 
-  it('welcomes a new independent tutor and opens the lesson wizard from there', () => {
+  it('welcomes a new independent tutor, then points at the button to press', async () => {
     mocks.tour = tour()
-    show()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TourProvider enabled><Link href="/dashboard/lessons?new=1">Schedule lesson</Link></TourProvider>
+      </QueryClientProvider>,
+    )
     fireEvent.click(screen.getByRole('button', { name: /Show me how/ }))
     expect(mocks.send).toHaveBeenCalledWith('welcome_seen')
-    expect(screen.getByText('Wizard open')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Click Schedule lesson' })).toBeInTheDocument()
+    expect(screen.queryByText('Wizard open')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows the getting started card after the welcome, with its actions', () => {

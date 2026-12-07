@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowRight, Lightbulb } from 'lucide-react'
+import { ClassroomLink } from '@/components/classroom/classroom-link'
 import { GuideCard } from '@/components/help/guide-card'
 import { guideIcons, guideTints } from '@/components/help/guide-icons'
 import { findGuide, helpGuides } from '@/content/help'
@@ -21,6 +22,7 @@ export default async function HelpGuidePage({ params }: Props) {
   const guide = findGuide((await params).slug)
   if (!guide) notFound()
   const Icon = guideIcons[guide.icon]
+  const ActionLink = guide.action?.href.startsWith('/class/') ? ClassroomLink : Link
   const related = guide.related.map(findGuide).filter((item) => item !== null)
   return (
     <div className="mx-auto max-w-2xl px-5 py-8 sm:py-12">
@@ -59,9 +61,9 @@ export default async function HelpGuidePage({ params }: Props) {
           ))}
         </div>
         {guide.action ? (
-          <Link href={guide.action.href} className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2e2877] px-5 font-medium text-white hover:bg-[#241f60] sm:w-auto">
+          <ActionLink href={guide.action.href} className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2e2877] px-5 font-medium text-white hover:bg-[#241f60] sm:w-auto">
             {guide.action.label}<ArrowRight aria-hidden="true" className="size-4" />
-          </Link>
+          </ActionLink>
         ) : null}
       </article>
       {related.length ? (

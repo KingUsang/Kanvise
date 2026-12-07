@@ -1,3 +1,4 @@
+import { findPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -73,6 +74,7 @@ describe('New course wizard wired to the account', () => {
     fireEvent.change(await screen.findByLabelText('Course name'), { target: { value: 'Algebra 2' } })
     fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Mathematics' } })
     next()
+    await findPickers()
     expect(await screen.findByRole('checkbox', { name: 'Alex Lee' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Priya Shah' })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: /Waiting Tutor/ })).not.toBeInTheDocument()
@@ -103,6 +105,7 @@ describe('New course wizard wired to the account', () => {
     fireEvent.change(await screen.findByLabelText('Course name'), { target: { value: 'Algebra 2' } })
     fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'English' } })
     next()
+    await findPickers()
     await screen.findByRole('checkbox', { name: 'Alex Lee' })
     expect(screen.queryByRole('heading', { name: 'Tutors' })).not.toBeInTheDocument()
     expect(mocks.fetchTutors).not.toHaveBeenCalled()
@@ -124,6 +127,7 @@ describe('New course wizard wired to the account', () => {
     fireEvent.change(within(add).getByLabelText('Email'), { target: { value: 'n@example.com' } })
     fireEvent.click(within(add).getByRole('button', { name: 'Add tutor' }))
     await waitFor(() => expect(mocks.addTutor).toHaveBeenCalled())
+    await findPickers()
     await waitFor(() => expect(screen.getAllByRole('checkbox', { name: 'New Tutor' })[0]).toBeChecked())
     expect(screen.getByRole('dialog', { name: 'People' })).toBeInTheDocument()
   })

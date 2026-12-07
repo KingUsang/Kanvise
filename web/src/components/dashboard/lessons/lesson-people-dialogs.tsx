@@ -1,5 +1,6 @@
 'use client'
 
+import { PeoplePicker } from '@/components/ui/people-picker'
 import { useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -79,21 +80,7 @@ function StudentsForm({ lesson, course, state, onRetry, onClose, onSaved, save, 
         {state === 'ready' ? (
           <fieldset>
             <legend className="sr-only">Students</legend>
-            <ul>
-              {people.map((student) => (
-                <li key={student.id}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-dashboard-control px-2 hover:bg-dashboard-surface-subtle">
-                    <input
-                      type="checkbox"
-                      className="size-5 shrink-0 accent-[var(--dashboard-primary)]"
-                      checked={ticked.includes(student.id)}
-                      onChange={() => { setError(null); setTicked((current) => (current.includes(student.id) ? current.filter((id) => id !== student.id) : [...current, student.id])) }}
-                    />
-                    <span className="min-w-0 flex-1 truncate">{lessonPersonName(student)}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <PeoplePicker label="Students" noun="student" selected={ticked} onChange={(ids) => { setError(null); setTicked(ids) }} options={people.map((student) => ({ id: student.id, name: lessonPersonName(student) }))} />
             {error ? <p role="alert" className="mt-1 text-dashboard-small text-dashboard-danger">{error}</p> : null}
             {onCreateStudent ? <div className="mt-2"><NewStudentForm onCreate={async (input) => {
               const id = await onCreateStudent(input)

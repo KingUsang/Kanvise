@@ -40,8 +40,8 @@ export function JourneyCard({ steps, firstLessonHint, onStart, onSkip, onHide, o
           const next = step.id === current?.id
           const done = step.state === 'done'
           return (
-            <li key={step.id} aria-current={next ? 'step' : undefined} className={`relative flex flex-col gap-3 p-4 sm:p-5 ${next ? 'bg-dashboard-surface' : 'bg-dashboard-surface-subtle/60'}`}>
-              {next ? <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-dashboard-location md:inset-x-0 md:bottom-auto md:h-[3px] md:w-auto" /> : null}
+            <li key={step.id} aria-current={next ? 'step' : undefined} style={{ animationDelay: `${index * 90}ms` }} className={`relative flex animate-dashboard-chip-in flex-col gap-3 p-4 transition-colors duration-500 motion-reduce:transition-none sm:p-5 ${next ? 'bg-dashboard-surface' : 'bg-dashboard-surface-subtle/60'}`}>
+              {next ? <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] animate-dashboard-step-forward bg-dashboard-location md:inset-x-0 md:bottom-auto md:h-[3px] md:w-auto" /> : null}
               <div className="flex items-center gap-3">
                 <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full ${done ? 'bg-dashboard-success-surface text-dashboard-success animate-dashboard-pop' : next ? 'bg-dashboard-primary text-white' : 'bg-dashboard-surface text-dashboard-muted border border-dashboard-outline'}`}>
                   {done ? <Check className="size-5" strokeWidth={3} /> : <Icon className="size-5" />}
@@ -50,13 +50,13 @@ export function JourneyCard({ steps, firstLessonHint, onStart, onSkip, onHide, o
                   {done ? 'Done' : step.state === 'skipped' ? 'Skipped' : `Step ${index + 1} · ${step.minutes}`}
                 </span>
               </div>
-              <div className="flex-1">
+              <div key={next ? 'next' : step.state} className={`flex-1 ${next ? 'animate-dashboard-chip-in' : ''}`}>
                 <h3 className={`font-medium ${done ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{step.title}</h3>
                 {next ? <p className="mt-1 text-dashboard-small text-dashboard-muted">{step.description}</p> : null}
               </div>
               {next ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <Button fullWidthMobile onClick={() => onStart(step.id)} icon={<ArrowRight aria-hidden="true" className="size-4" />}>{step.action}</Button>
+                  <Button fullWidthMobile data-tour-step={step.id} onClick={() => onStart(step.id)} icon={<ArrowRight aria-hidden="true" className="size-4" />}>{step.action}</Button>
                   {step.id === 'lesson' && onBookingLink ? <button type="button" onClick={onBookingLink} className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline">Or let them pick a time</button> : null}
                   {step.skippable ? <button type="button" onClick={() => onSkip(step.id)} className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-muted hover:underline">Not now</button> : null}
                 </div>

@@ -196,6 +196,11 @@ async function countRows(table: string, schoolId: string, filter?: (query: any) 
   return error ? null : (count ?? 0)
 }
 
+// Teaching in a real classroom proves the camera and microphone as well as the test room does, so it ticks the same step.
+async function hasTaughtInClassroom(schoolId: string, personId: string) {
+  return Boolean(await countRows('lesson_presence', schoolId, (q) => q.eq('person_id', personId)))
+}
+
 // SET-01, SET-02: what the checklist is worked out from. Rows are decided in
 // the web app; this returns the facts. Invited tutors and admins have no list.
 onboardingRouter.get('/setup', async (c) => {
@@ -222,7 +227,7 @@ onboardingRouter.get('/setup', async (c) => {
     // Tutors, and admins who added themselves as a tutor (19 TM-10), so Add a tutor counts as done.
     countTutors(account.id),
     // Check your classroom: the owner opened the test classroom once (CR-10). Unreadable leaves the row unticked.
-    classroomCheckedAt(account.id),
+    classroomCheckedAt(account.id).then(async (checked) => (checked || await hasTaughtInClassroom(account.id, user.id) ? true : checked)),
     // Get paid: the account has a payout bank account. Unreadable leaves the row unticked.
     payoutAccountExists(account.id),
   ])
@@ -314,7 +319,7 @@ onboardingRouter.get('/tour', async (c) => {
     hidden: Boolean(tour.state?.hidden_at),
     finished: Boolean(tour.state?.finished_at),
   }
-  const classroomChecked = Boolean(tour.state?.classroom_checked_at)
+  const classroomChecked = Boolean(tour.state?.classroom_checked_at) || await hasTaughtInClassroom(account.id, user.id)
 
   if (kind === 'invited_admin') return c.json({ data: { kind, state, facts: {} } })
   if (kind === 'invited_tutor') return c.json({ data: { kind, state, facts: { classroom_checked: classroomChecked } } })

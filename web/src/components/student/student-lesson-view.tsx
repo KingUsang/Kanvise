@@ -14,6 +14,7 @@ import { chipStatus } from '@/lib/lessons-format'
 import { StudentSummaryBody } from '@/components/dashboard/lessons/summary/summary-preview'
 import { editedText, viewFromStudent } from '@/components/dashboard/lessons/summary/summary-model'
 import { longDay, OFFLINE_LESSON, studentTimeRange, tutorTimeLine, tutorFirst, tutorFullName, type StudentLessonDetail } from '@/lib/student-lessons'
+import { ClassroomLinkButton } from '@/components/classroom/classroom-link'
 
 export type StudentLessonState =
   | { kind: 'loading' }
@@ -83,9 +84,9 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
         title={<span className={cancelled ? 'line-through' : ''}>{lesson.topic?.title ?? lesson.title}</span>}
         status={<StatusChip status={chipStatus(lesson)} />}
         primaryAction={lesson.status === 'live' && online ? (
-          <LinkButton href={`/class/${encodeURIComponent(lesson.id)}`} variant="primary">
+          <ClassroomLinkButton href={`/class/${encodeURIComponent(lesson.id)}`} variant="primary">
             <Video aria-hidden="true" className="mr-1.5 size-4" />Join lesson
-          </LinkButton>
+          </ClassroomLinkButton>
         ) : undefined}
       />
       {note ? (

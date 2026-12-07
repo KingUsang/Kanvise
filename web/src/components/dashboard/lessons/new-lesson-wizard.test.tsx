@@ -1,3 +1,4 @@
+import { findPickers, openPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/lib/api-request'
@@ -75,6 +76,7 @@ describe('New lesson wizard: LW-1 the lesson and its students', () => {
     const { onCourseChange } = setup()
     toStudents()
     expect(onCourseChange).toHaveBeenCalledWith('c-1')
+    openPickers()
     expect(screen.getByRole('checkbox', { name: 'Alex Thompson' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /Casey Davis/ })).toBeChecked()
     expect(screen.getByText('2 of 2 selected')).toBeInTheDocument()
@@ -84,6 +86,7 @@ describe('New lesson wizard: LW-1 the lesson and its students', () => {
   it('greys a student who has not accepted the invite and does not let them be ticked', () => {
     setup()
     toStudents()
+    openPickers()
     const pending = screen.getByRole('checkbox', { name: /Dana Lee/ })
     expect(pending).toBeDisabled()
     expect(pending).not.toBeChecked()
@@ -93,6 +96,7 @@ describe('New lesson wizard: LW-1 the lesson and its students', () => {
   it('unticks one student and Clear unticks everyone', () => {
     setup()
     toStudents()
+    openPickers()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Alex Thompson' }))
     expect(screen.getByText('1 of 2 selected')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
@@ -129,6 +133,7 @@ describe('New lesson wizard: LW-1 the lesson and its students', () => {
     expect(screen.queryByLabelText('Course')).not.toBeInTheDocument()
     typeTopic()
     next()
+    openPickers()
     expect(screen.getByRole('checkbox', { name: 'Alex Thompson' })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     fireEvent.click(screen.getByRole('button', { name: 'Change' }))
@@ -469,6 +474,7 @@ describe('Duplicate (LP-01)', () => {
     cleanup()
     setup({ prefill })
     next()
+    await findPickers()
     expect(await screen.findByRole('checkbox', { name: 'Casey Davis' })).toBeChecked()
   })
 })
@@ -485,6 +491,7 @@ describe('tap targets (R-10)', () => {
     fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'none' } })
     typeTopic()
     next()
+    openPickers()
     expect(screen.getByRole('checkbox', { name: 'Alex Thompson' }).closest('label')).toHaveClass('min-h-11')
   })
 })
@@ -527,6 +534,7 @@ describe('New lesson wizard: a student added inside it', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ada Obi' } })
     fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'ada@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add student' }))
+    await findPickers()
     expect(await screen.findByRole('checkbox', { name: /Ada Obi/ })).toBeChecked()
     expect(screen.getByText('1 of 1 selected')).toBeInTheDocument()
     expect(screen.getByText('ada@example.com')).toBeInTheDocument()

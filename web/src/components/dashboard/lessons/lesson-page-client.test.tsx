@@ -1,3 +1,4 @@
+import { findPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -167,6 +168,7 @@ describe('Lesson page client', () => {
     await waitFor(() => expect(mocks.fetchLessonOptions).toHaveBeenCalled())
     fireEvent.click(screen.getByRole('button', { name: 'Edit students' }))
     expect(await screen.findByRole('dialog', { name: 'Edit students' })).toBeInTheDocument()
+    await findPickers()
     expect(await screen.findByRole('checkbox', { name: 'Alex Thompson' })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     fireEvent.click(screen.getByRole('button', { name: 'Change' }))

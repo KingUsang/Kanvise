@@ -95,8 +95,19 @@ are kept for a short "where things are" walk-through.
 > Let's get your first lesson on the calendar, Casey.
 > Three short steps, about four minutes.
 
-Buttons **Show me how** (opens step 1) and **I'll look around first**. Either way
-the Getting started card stays on the dashboard.
+Buttons **Show me how** and **I'll look around first**. Either way the Getting
+started card stays on the dashboard.
+
+**Show me how** blurs the page except the one button step 1 needs and asks them
+to press it (**Click Schedule lesson**, with **Not now**). Pressing it opens the
+form on the same page.
+
+Starting a lesson, course, student or tutor never moves the person to another
+page first, from anywhere in the dashboard. Choosing several students or tutors
+is a drop-down list, not a long set of checkboxes.
+
+**Check your classroom** also ticks once the person has been in a real lesson's
+classroom, not only the test room.
 
 ### The three steps
 
