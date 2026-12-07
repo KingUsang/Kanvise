@@ -10,7 +10,7 @@ import { reconcileInactivePlugNmeetClasses } from './room-lifecycle'
 function selection(result: unknown) {
   const value: any = {
     select: () => value, eq: () => value, in: () => value, order: () => value,
-    limit: () => value, then: (resolve: (data: unknown) => unknown) => Promise.resolve(result).then(resolve),
+    not: () => value, limit: () => value, then: (resolve: (data: unknown) => unknown) => Promise.resolve(result).then(resolve),
   }
   return value
 }
@@ -18,7 +18,9 @@ function selection(result: unknown) {
 function updateSink(writes: Array<Record<string, unknown>>) {
   const value: any = {
     update: (payload: Record<string, unknown>) => { writes.push(payload); return value },
-    eq: () => value, in: () => value, then: (resolve: (data: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve),
+    eq: () => value, in: () => value,
+    // The sweep for started lessons whose room closed reads after the loop; nothing to find by default.
+    select: () => selection({ data: [], error: null }), then: (resolve: (data: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve),
   }
   return value
 }
@@ -121,5 +123,22 @@ describe('PlugNmeet room lifecycle reconciliation', () => {
     expect(mocks.endRoom).not.toHaveBeenCalled()
     expect(result.interrupted).toBe(1)
     expect(writes).toContainEqual(expect.objectContaining({ status: 'interrupted' }))
+  })
+
+  it('completes a started lesson that was reset and never reopened, but not one still within its time', async () => {
+    const hours = (value: number) => new Date(now.getTime() + value * 3_600_000).toISOString()
+    const lesson = (id: string, scheduledAt: string, checkedAt: string) => ({ id, duration_minutes: 60, scheduled_at: scheduledAt, lesson_started_at: scheduledAt, started_at: scheduledAt, provider_room_checked_at: checkedAt })
+    mocks.from
+      .mockImplementationOnce(() => selection({ data: [], error: null }))
+      .mockImplementationOnce(() => selection({ data: [
+        lesson('over', hours(-3), hours(-2)),
+        lesson('in-time', hours(-1), hours(-1)),
+        lesson('just-restarted', hours(-3), hours(-0.1)),
+      ], error: null }))
+
+    const result = await reconcileInactivePlugNmeetClasses(now)
+
+    expect(result.completed).toBe(1)
+    expect(writes).toEqual([{ status: 'completed', ended_at: hours(-2) }])
   })
 })

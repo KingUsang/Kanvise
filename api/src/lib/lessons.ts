@@ -14,9 +14,10 @@ import { loadClassroomOpensMinutes } from './account-settings'
 const db = supabase as any
 
 export const LESSON_COLUMNS =
-  'id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, timezone, plan_topic_id, series_id, occurrence_date, cancelled_at, started_at, ended_at, created_at, access_mode, students_managed'
+  'id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, timezone, plan_topic_id, series_id, occurrence_date, cancelled_at, started_at, ended_at, created_at, access_mode, students_managed, lesson_started_at'
 
 export type LessonRow = {
+  lesson_started_at?: string | null
   id: string
   school_id: string
   course_id: string | null
