@@ -1,4 +1,4 @@
-import { findPickers, openPickers } from '@/test/open-pickers'
+import { findPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

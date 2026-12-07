@@ -1,4 +1,4 @@
-import { findPickers, openPickers } from '@/test/open-pickers'
+import { openPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/lib/api-request'

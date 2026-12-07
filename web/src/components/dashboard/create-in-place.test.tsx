@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import Link from 'next/link'
 import { CreateInPlace, creatingFrom } from './create-in-place'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
@@ -23,7 +24,7 @@ describe('CreateInPlace', () => {
   it('opens the form over the page instead of following the link', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <CreateInPlace enabled><a href="/dashboard/lessons?new=1&course=c-1">Schedule lesson</a></CreateInPlace>
+        <CreateInPlace enabled><Link href="/dashboard/lessons?new=1&course=c-1">Schedule lesson</Link></CreateInPlace>
       </QueryClientProvider>,
     )
     // false: the click was prevented, so nothing navigates.

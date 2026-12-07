@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Link from 'next/link'
 import { NO_TOUR, type TourData } from '@/lib/tour'
 import { TourProvider, finishIdeas } from './tour-provider'
 import { TourJourney } from './tour-slots'
@@ -45,7 +46,7 @@ describe('TourProvider (23)', () => {
     mocks.tour = tour()
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <TourProvider enabled><a href="/dashboard/lessons?new=1">Schedule lesson</a></TourProvider>
+        <TourProvider enabled><Link href="/dashboard/lessons?new=1">Schedule lesson</Link></TourProvider>
       </QueryClientProvider>,
     )
     fireEvent.click(screen.getByRole('button', { name: /Show me how/ }))
