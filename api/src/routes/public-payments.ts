@@ -152,11 +152,15 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
     }
 
     // The same person must not pay twice for the same link.
-    const { data: paid, error: paidError } = await db.from('payment_orders').select('id')
-      .eq('offer_id', offer.id).eq('payer_email', input.email).in('status', ['successful']).limit(1)
+    // A booking link is bought again for each lesson: it only waits for the last one to get a time.
+    const { data: page, error: pageError } = await db.from('booking_pages').select('id').eq('offer_id', offer.id).maybeSingle()
+    if (pageError) throw pageError
+    let earlier = db.from('payment_orders').select('id').eq('offer_id', offer.id).eq('payer_email', input.email).in('status', ['successful'])
+    if (page) earlier = earlier.eq('booking_status', 'awaiting')
+    const { data: paid, error: paidError } = await earlier.limit(1)
     if (paidError) throw paidError
     if (offer.target === 'lesson' && paid && paid.length > 0) {
-      return c.json({ error: 'You\'ve already paid for this. Check your email for the details.', code: 'ALREADY_PAID' }, 409)
+      return c.json({ error: page ? 'You\'ve already paid. Pick your time from the link we emailed you.' : 'You\'ve already paid for this. Check your email for the details.', code: 'ALREADY_PAID' }, 409)
     }
 
     let rate: number

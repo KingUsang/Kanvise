@@ -57,7 +57,7 @@ export async function confirmCalendlyBooking(token: string, eventUri: string) {
 }
 
 /** A tutor's booking link (/b/:slug). Anyone who has it may take a free time. */
-export type BookingPageView = { title: string; tutor_name: string; duration_minutes: number; slots: string[] }
+export type BookingPageView = { title: string; tutor_name: string; duration_minutes: number; slots: string[]; pay_url?: string }
 
 const pagePath = (slug: string) => `${getApiUrl()}/public/booking-page/${encodeURIComponent(slug)}`
 

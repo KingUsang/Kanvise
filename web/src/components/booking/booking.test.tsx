@@ -51,7 +51,7 @@ describe('BookingFlow', () => {
 describe('NewBookingLinkSheet', () => {
   it('takes a custom length within the limits', () => {
     const onCreate = vi.fn()
-    render(<NewBookingLinkSheet open canCharge currency="NGN" onClose={vi.fn()} onCreate={onCreate} />)
+    render(<NewBookingLinkSheet open canCharge onClose={vi.fn()} onCreate={onCreate} />)
     fireEvent.change(screen.getByLabelText('Lesson name'), { target: { value: 'Revision' } })
     fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
     fireEvent.change(screen.getByLabelText('Minutes'), { target: { value: '300' } })
@@ -60,6 +60,17 @@ describe('NewBookingLinkSheet', () => {
     fireEvent.change(screen.getByLabelText('Minutes'), { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create link' }))
     expect(onCreate).toHaveBeenCalledWith({ title: 'Revision', durationMinutes: 45, price: null })
+  })
+
+  it('takes a price and currency for a paid link', () => {
+    const onCreate = vi.fn()
+    render(<NewBookingLinkSheet open canCharge onClose={vi.fn()} onCreate={onCreate} />)
+    fireEvent.change(screen.getByLabelText('Lesson name'), { target: { value: 'Maths' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Paid' }))
+    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'GBP' } })
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '20' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }))
+    expect(onCreate).toHaveBeenCalledWith({ title: 'Maths', durationMinutes: 60, price: 20, currency: 'GBP' })
   })
 })
 

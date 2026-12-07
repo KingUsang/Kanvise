@@ -59,9 +59,11 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 - An admin can add or remove any student on a one-off lesson afterwards.
 - Adding a student while making a lesson sends no account invitation. The "Lesson booked", moved and added emails carry the student's personal join link.
 
-## Free booking links
+## Booking links
 
-- Anyone who teaches can make links, each with a lesson name and a length of 15 minutes to 4 hours. They are free. Priced links come later.
+- Anyone who teaches can make links, each with a lesson name and a length of 15 minutes to 4 hours. Only owners and admins can price one, and only with a payout bank account.
+- A priced link owns one "they pick after paying" payment offer: `/b/[slug]` sends the visitor to the usual checkout, and the email afterwards leads to the calendar. It is bought again for each lesson; only a second payment while the last one still has no time is refused or flagged. Turning the link off also closes its offer.
+- Who pays Paystack's fee is not a setting yet.
 - The link is never blocked by setup. A tutor with no weekly hours gets Monday to Saturday, 9am to 6pm in their time zone, marked as defaults until they save their own. A payment link where the payer picks the time does the same.
 - The booker gives a name and an email and becomes a student of the account. Teaching-team emails are refused. At most two upcoming bookings per email per link, plus an IP rate limit. The email is not verified first.
 - `book_free_lesson` and `book_paid_lesson` share `create_booked_lesson`, so both obey the same notice, hours, overlap and horizon rules.

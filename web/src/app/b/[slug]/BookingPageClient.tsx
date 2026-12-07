@@ -22,7 +22,10 @@ export default function BookingPageClient({ slug }: { slug: string }) {
 
   const refresh = useCallback(async () => {
     try {
-      setLoad({ kind: 'ready', page: await fetchBookingPage(slug) })
+      const page = await fetchBookingPage(slug)
+      // A paid link: pay first, then the email and the return page lead to the calendar.
+      if (page.pay_url) { window.location.replace(page.pay_url); return }
+      setLoad({ kind: 'ready', page })
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 404) setLoad({ kind: 'off' })
       else setLoad({ kind: 'error', message: error instanceof Error ? error.message : "We couldn't open this page. Try again." })
