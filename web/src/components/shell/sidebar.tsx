@@ -17,6 +17,7 @@ import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Tooltip } from '@/components/ui/tooltip'
 import { navIcons } from './nav-icons'
 import { PersonHeader, accountMenuItems, helpMenuItems, type RoleSwitch } from './shell-menus'
+import { SupportChatButton } from './support-chat-button'
 import type { ShellAccount, ShellData, ShellLinks, ShellOverlay } from './types'
 
 function cx(...classes: Array<string | false | null | undefined>) {
@@ -313,6 +314,8 @@ export function SidebarContent({
             </>
           }
         />
+        {/* Phones have it in the top bar. */}
+        {variant === 'sidebar' ? <SupportChatButton /> : null}
         <Menu
           label={unread ? 'Help, new updates' : 'Help'}
           placement={tooltips ? 'top-start' : 'top-end'}

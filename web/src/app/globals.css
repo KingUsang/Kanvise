@@ -1123,3 +1123,9 @@ html {
   th { font-weight: 500; }
   th button { font-weight: inherit; }
 }
+
+/* PostHog's floating chat button covered page controls. Support chat opens from
+   the top bar and sidebar instead; only the closed-state button is hidden. */
+#ph-conversations-widget-container > div:has(button[aria-label^="Open chat"]) {
+  display: none !important;
+}
