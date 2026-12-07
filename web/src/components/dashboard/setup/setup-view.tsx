@@ -21,7 +21,7 @@ export function SetupProgress({ completed, total, label }: { completed: number; 
   )
 }
 
-function Row({ row, step, busy, onToggleSkip }: { row: SetupRow; step: number; busy: boolean; onToggleSkip: (id: SetupStepId, skipped: boolean) => void }) {
+function Row({ row, step, busy, onToggleSkip, onOpenDialog }: { row: SetupRow; step: number; busy: boolean; onToggleSkip: (id: SetupStepId, skipped: boolean) => void; onOpenDialog?: (id: SetupStepId) => void }) {
   const finished = row.state !== 'todo'
   const circle = row.state === 'done'
     ? 'animate-dashboard-pop bg-dashboard-success-surface text-dashboard-success'
@@ -51,7 +51,9 @@ function Row({ row, step, busy, onToggleSkip }: { row: SetupRow; step: number; b
             <Button variant={row.next ? 'primary' : 'outline'} disabledReason={row.disabledReason}>{row.button}</Button>
           ) : (
             <span className="flex flex-wrap gap-2 sm:justify-end">
-              <LinkButton href={row.href} variant={row.next ? 'primary' : 'outline'}>{row.button}</LinkButton>
+              {row.opensDialog && onOpenDialog
+                ? <Button variant={row.next ? 'primary' : 'outline'} onClick={() => onOpenDialog(row.id)}>{row.button}</Button>
+                : <LinkButton href={row.href} variant={row.next ? 'primary' : 'outline'}>{row.button}</LinkButton>}
               {row.secondary ? <LinkButton href={row.secondary.href} variant="outline">{row.secondary.label}</LinkButton> : null}
             </span>
           )}
@@ -84,7 +86,7 @@ export function DefaultsBanner({ onDismiss }: { onDismiss: () => void }) {
  * SET-01 to SET-03. `checklist` has rows only for steps whose screens have
  * shipped, so the count reads {n}/{rows shown} completed.
  */
-export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showDefaultsBanner, onDismissBanner, onToggleSkip, busyStep, onFinish }: {
+export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showDefaultsBanner, onDismissBanner, onToggleSkip, onOpenDialog, busyStep, onFinish }: {
   firstName: string
   checklist: SetupChecklist
   helpUrl?: string
@@ -93,6 +95,8 @@ export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showD
   showDefaultsBanner: boolean
   onDismissBanner: () => void
   onToggleSkip: (id: SetupStepId, skipped: boolean) => void
+  /** Opens the dialog a step's button needs, in place (Get paid). */
+  onOpenDialog?: (id: SetupStepId) => void
   busyStep: SetupStepId | null
   /** SET-03: Go to dashboard. */
   onFinish: () => void
@@ -120,7 +124,7 @@ export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showD
               </div>
               <SetupProgress completed={checklist.completed} total={checklist.total} label={checklist.label} />
               <ul className="divide-y divide-dashboard-outline">
-                {checklist.rows.map((row, index) => <Row key={row.id} row={row} step={index + 1} busy={busyStep === row.id} onToggleSkip={onToggleSkip} />)}
+                {checklist.rows.map((row, index) => <Row key={row.id} row={row} step={index + 1} busy={busyStep === row.id} onToggleSkip={onToggleSkip} onOpenDialog={onOpenDialog} />)}
               </ul>
             </>
           )}

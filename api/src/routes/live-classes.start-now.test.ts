@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), admission: vi.fn(), from: vi.fn(), ensureReady: vi.fn(), createRoom: vi.fn(), persist: vi.fn(), isRoomActive: vi.fn() }))
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), ensureReady: vi.fn(), createRoom: vi.fn(), persist: vi.fn(), isRoomActive: vi.fn() }))
 vi.mock('../plugnmeet/client', () => ({ plugNmeet: { isRoomActive: mocks.isRoomActive } }))
 vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc } }))
 vi.mock('../middleware/auth', () => ({
@@ -18,7 +18,6 @@ vi.mock('../plugnmeet/provider', async (importOriginal) => ({
   getPlugNmeetClientConfig: vi.fn().mockResolvedValue({ join_token: 't' }),
 }))
 
-vi.mock('../recording/recorder-fleet', () => ({ reconcileRecorderFleet: vi.fn().mockResolvedValue({}), recorderFleetReadiness: vi.fn(), recordingAdmission: mocks.admission }))
 
 import { liveClassesRouter } from './live-classes'
 
@@ -28,7 +27,7 @@ function chain(result: any) {
 }
 
 describe('POST /live-classes/start-now', () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.rpc.mockResolvedValue({ data: { decision: 'recorded', missing_student_ids: [] }, error: null }); mocks.admission.mockResolvedValue({ admitted: true }); mocks.ensureReady.mockResolvedValue({ state: 'ready' }) })
+  beforeEach(() => { vi.clearAllMocks(); mocks.rpc.mockResolvedValue({ data: { decision: 'recorded', missing_student_ids: [] }, error: null }); mocks.ensureReady.mockResolvedValue({ state: 'ready' }) })
 
   it('says nothing was scheduled when the PlugNmeet classroom is not reachable', async () => {
     mocks.ensureReady.mockResolvedValue({ state: 'unavailable', message: 'The classroom is not available right now. Please try again in a moment.' })
@@ -151,23 +150,6 @@ describe('POST /live-classes/start-now', () => {
     })
     await liveClassesRouter.request('/start-now', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course_id: 'course-1' }) })
     expect(mocks.persist).toHaveBeenCalled()
-  })
-
-  it('starts the class without recording and returns a clear flag when recorder capacity is exceeded (DEV-REC-002)', async () => {
-    mocks.ensureReady.mockResolvedValue({ state: 'ready' })
-    mocks.createRoom.mockResolvedValue({ providerRoomId: 'class-1-g1' })
-    mocks.persist.mockResolvedValue(undefined)
-    mocks.admission.mockResolvedValue({ admitted: false, code: 'RECORDING_CAPACITY_EXCEEDED', message: 'full' })
-    mocks.from.mockImplementation((table: string) => {
-      if (table === 'account_memberships') return chain({ data: { id: 'membership-1' }, error: null })
-      if (table === 'tutor_course_assignments') return chain({ data: { course_id: 'course-1' }, error: null })
-      if (table === 'courses') return chain({ data: { id: 'course-1', name: 'Mathematics' }, error: null })
-      return chain({ data: { id: 'class-1', title: 'Mathematics class', course_id: 'course-1', tutor_id: 'tutor-1', duration_minutes: 60 }, error: null })
-    })
-    const response = await liveClassesRouter.request('/start-now', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course_id: 'course-1' }) })
-    expect(response.status).toBe(201)
-    expect(await response.json()).toMatchObject({ data: { status: 'live', recording_available: false, recording_code: 'RECORDING_CAPACITY_EXCEEDED' } })
-    expect(mocks.createRoom).toHaveBeenCalledWith(expect.objectContaining({ recordingAllowed: false }))
   })
 
   it('opens the room without recording when a student has not consented (07 CR-01)', async () => {

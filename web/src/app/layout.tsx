@@ -16,6 +16,7 @@ import { BrowserPushEngagementTracker } from "@/components/pwa/browser-push-enga
 import { QueryProvider } from "@/components/providers/query-provider";
 import { UnsavedChangesProvider } from "@/components/navigation/UnsavedChangesContext";
 import { Analytics } from "@vercel/analytics/next";
+import { AnalyticsIdentity } from "@/components/providers/analytics-identity";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -30,7 +31,10 @@ export const metadata: Metadata = {
   description:
     "Teach live, manage learners, assess learning and see who needs attention in one connected tutoring workspace.",
   icons: {
-    icon: "/kanvise_logo_small_blue.png",
+    icon: [
+      { url: "/brand/kanvise-app-icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
     apple: "/icons/apple-touch-icon.png",
   },
   manifest: "/manifest.webmanifest",
@@ -59,6 +63,7 @@ export default function RootLayout({
         <InstallPrompt />
         <BrowserPushEngagementTracker />
         <Analytics />
+        <AnalyticsIdentity />
         <Suspense fallback={null}>
           <AppToaster />
         </Suspense>

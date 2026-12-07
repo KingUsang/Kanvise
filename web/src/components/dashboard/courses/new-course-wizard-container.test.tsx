@@ -81,6 +81,7 @@ describe('New course wizard wired to the account', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Alex Lee' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Priya Shah' }))
     next()
+    next()
     fireEvent.click(screen.getByRole('button', { name: 'Create course' }))
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'new-1' })))
     expect(mocks.createCourse).toHaveBeenCalledWith(expect.objectContaining({ name: 'Algebra 2', subject: 'Mathematics', student_ids: ['s-1'], tutor_ids: ['t-1'] }))

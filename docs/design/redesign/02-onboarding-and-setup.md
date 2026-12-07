@@ -23,7 +23,7 @@ Sign-up and email confirmed
   → ONB-02…06 Five questions (each skippable)
   → ONB-07 Agency name (team only)
   → ONB-08 Answers saved → straight to SET-01, no wait screen
-  → SET-01 /setup page with the checklist
+  → SET-01 /setup page with the checklist (six steps since PAY-108: step 6 is **Get paid**, skippable; see `22-payments-and-booking.md`)
        ↳ each step opens its normal flow (Add student, New course, …)
        ↳ returning to /setup shows the step ticked (SET-02)
   → SET-03 All done → dashboard

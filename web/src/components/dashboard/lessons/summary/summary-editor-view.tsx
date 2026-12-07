@@ -331,7 +331,7 @@ function EditorReady({
     <div className="space-y-5 pb-24 md:pb-0">
       <PageHeader
         title="Lesson summary"
-        description={<>{title} · {dateText}{lesson.course ? <> · <Link href={`/dashboard/courses/${lesson.course.id}`} className="font-medium hover:underline">{lesson.course.name}</Link></> : null}</>}
+        description={<>{title} · {dateText}{lesson.course && lesson.course.kind !== 'lesson_only' ? <> · <Link href={`/dashboard/courses/${lesson.course.id}`} className="font-medium hover:underline">{lesson.course.name}</Link></> : null}</>}
         phonePrimary="fab"
         secondaryActions={complete ? [] : [{ label: 'Preview', onSelect: () => setPreviewing(true) }]}
         primaryAction={complete

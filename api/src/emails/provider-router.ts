@@ -86,6 +86,7 @@ export function createResendSender(
         text: payload.text,
         ...(payload.replyTo ? { reply_to: payload.replyTo } : {}),
         ...(payload.headers && Object.keys(payload.headers).length ? { headers: payload.headers } : {}),
+        ...(payload.attachments?.length ? { attachments: payload.attachments.map((file) => ({ filename: file.filename, content: Buffer.from(file.content).toString('base64'), content_type: file.contentType })) } : {}),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     })
@@ -123,6 +124,7 @@ export function createBrevoSender(
         subject: payload.subject,
         htmlContent: payload.html,
         textContent: payload.text,
+        ...(payload.attachments?.length ? { attachment: payload.attachments.map((file) => ({ name: file.filename, content: Buffer.from(file.content).toString('base64') })) } : {}),
         ...(payload.replyTo ? { replyTo: parseMailbox(payload.replyTo) } : {}),
         ...(options.idempotencyKey || payload.headers ? {
           headers: {
@@ -168,6 +170,7 @@ export function createMailjetSender(
           Subject: payload.subject,
           HTMLPart: payload.html,
           TextPart: payload.text,
+          ...(payload.attachments?.length ? { Attachments: payload.attachments.map((file) => ({ ContentType: file.contentType, Filename: file.filename, Base64Content: Buffer.from(file.content).toString('base64') })) } : {}),
           ...(payload.replyTo ? { ReplyTo: capitalizeMailbox(parseMailbox(payload.replyTo)) } : {}),
           ...(options.idempotencyKey ? { CustomID: stableUuid(options.idempotencyKey) } : {}),
           ...(payload.headers && Object.keys(payload.headers).length ? { Headers: payload.headers } : {}),

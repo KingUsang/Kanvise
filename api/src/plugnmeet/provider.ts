@@ -13,7 +13,7 @@ export function providerForClass(input: { accessMode?: string | null; schoolId: 
 export async function createPlugNmeetRoom(input: { roomId: string; title: string; schoolId: string; courseId: string | null; accessMode: string; recordingAllowed?: boolean }) {
   const request = input.accessMode === 'anyone_with_link' ? createGuestRoomRequest(input) : createEnrolledRoomRequest(input)
   if (input.recordingAllowed === false) {
-    // Recorder capacity admission (DEV-REC-002): the class runs without recording.
+    // Recording is not allowed for this room (for example a student has not consented): the class runs without it.
     request.metadata.room_features.recording_features = {
       is_allow: false, is_allow_cloud: false, is_allow_local: false,
       enable_auto_cloud_recording: false, only_record_admin_webcams: false,

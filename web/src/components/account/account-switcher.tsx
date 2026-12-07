@@ -1,9 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, LoaderCircle, RefreshCw } from 'lucide-react'
+
+import { useAnchoredPosition, type AnchorPlacement } from '@/components/ui/anchored-position'
 
 import { getApiUrl } from '@/config/api'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
@@ -102,18 +105,54 @@ export async function switchAccountOnServer(accountId: string, role?: string | n
   setActiveAccountId(accountId, role)
 }
 
+const subscribeNothing = () => () => {}
+
 /**
  * `onlyWithSeveral` hides the control for a person with a single account,
  * for places (the student top bar) where it should not take space unneeded.
  */
-export function AccountSwitcher({ compact = false, onlyWithSeveral = false }: { compact?: boolean; onlyWithSeveral?: boolean }) {
+export function AccountSwitcher({
+  compact = false,
+  onlyWithSeveral = false,
+  placement = 'bottom-start',
+}: {
+  compact?: boolean
+  onlyWithSeveral?: boolean
+  placement?: AnchorPlacement
+}) {
   const router = useRouter()
   const pathname = usePathname()
   const queryClient = useQueryClient()
+  const listboxId = useId()
   const [open, setOpen] = useState(false)
   const [switchingTo, setSwitchingTo] = useState<string | null>(null)
   const [switchError, setSwitchError] = useState<string | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const canPortal = useSyncExternalStore(subscribeNothing, () => true, () => false)
+  const position = useAnchoredPosition(open, buttonRef, panelRef, placement)
   const memberships = useAccountMemberships()
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setOpen(false)
+      buttonRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
 
   const selectAccount = async (accountId: string) => {
     if (accountId === memberships.selected?.school_id || switchingTo) {
@@ -150,22 +189,41 @@ export function AccountSwitcher({ compact = false, onlyWithSeveral = false }: { 
   if (onlyWithSeveral && !(memberships.data && memberships.data.length > 1)) return null
 
   return (
-    <div className="relative">
-      <button type="button" aria-label="Choose tutoring account" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(value => !value)} className={`flex min-h-11 max-w-64 items-center gap-2 rounded-xl border border-[#ded9d4] bg-white px-3 text-left text-sm text-[#2e2877] hover:bg-[#f8f6f3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e2877] ${compact ? 'max-w-48' : ''}`}>
+    <div ref={rootRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label="Choose tutoring account"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
+        onClick={() => setOpen(value => !value)}
+        className={`flex min-h-11 max-w-64 items-center gap-2 rounded-xl border border-[#ded9d4] bg-white px-3 text-left text-sm text-[#2e2877] hover:bg-[#f8f6f3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e2877] ${compact ? 'max-w-48' : ''}`}
+      >
         {isLoading ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : null}
         <span className="min-w-0 flex-1 truncate font-medium">{currentName}</span><ChevronDown size={16} aria-hidden="true" />
       </button>
-      {open ? <div className="absolute right-0 top-12 z-50 w-72 overflow-hidden rounded-2xl border border-[#e3ded9] bg-white shadow-xl" role="listbox" aria-label="Tutoring accounts">
-        <div className="border-b border-[#eeeae6] px-4 py-3"><p className="text-xs font-medium uppercase tracking-wide text-[#77727e]">Tutoring account</p><p className="mt-1 text-sm text-[#4f4a54]">Choose where this workspace should operate.</p></div>
-        {memberships.isPending ? <p className="px-4 py-4 text-sm text-[#716c76]">Loading accounts…</p> : null}
-        {memberships.isError ? <div className="space-y-3 px-4 py-4" role="alert"><p className="text-sm text-[#7c2d12]">{memberships.error instanceof AccountSwitcherError ? memberships.error.userMessage : 'We could not load your tutoring accounts.'}</p><button type="button" onClick={() => void memberships.refetch()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#2e2877] px-3 text-sm font-medium text-white"><RefreshCw size={15} />Try again</button></div> : null}
-        {memberships.isSuccess && memberships.data.length === 0 ? <p className="px-4 py-4 text-sm text-[#716c76]">No active tutoring accounts are available yet.</p> : null}
-        {memberships.isSuccess && memberships.data.length > 0 ? <div className="max-h-72 overflow-y-auto p-2">{memberships.data.map(account => {
-          const isSelected = account.school_id === memberships.selected?.school_id
-          return <button key={account.id} type="button" role="option" aria-selected={isSelected} disabled={isLoading} onClick={() => void selectAccount(account.school_id)} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-[#f5f2ef] focus-visible:outline-2 focus-visible:outline-[#2e2877] disabled:opacity-60"><span className="min-w-0 flex-1"><span className="block truncate font-medium text-[#2e2877]">{account.school?.name || 'Tutoring account'}</span><span className="mt-0.5 block text-xs text-[#77727e]">{accountRoleWord(account.role)}</span></span>{isSelected ? <Check size={17} className="shrink-0 text-[#2e2877]" aria-label="Selected" /> : null}</button>
-        })}</div> : null}
-        {switchError ? <p className="border-t border-[#eeeae6] px-4 py-3 text-sm text-[#7c2d12]" role="alert">{switchError}</p> : null}
-      </div> : null}
+      {open && canPortal ? createPortal(
+        <div
+          ref={panelRef}
+          id={listboxId}
+          style={{ top: position?.top ?? 0, left: position?.left ?? 0, maxHeight: position?.maxHeight }}
+          className="fixed z-50 flex w-72 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border border-[#e3ded9] bg-white shadow-xl"
+          role="listbox"
+          aria-label="Tutoring accounts"
+        >
+          <div className="shrink-0 border-b border-[#eeeae6] px-4 py-3"><p className="text-xs font-medium uppercase tracking-wide text-[#77727e]">Tutoring account</p><p className="mt-1 text-sm text-[#4f4a54]">Choose where this workspace should operate.</p></div>
+          {memberships.isPending ? <p className="px-4 py-4 text-sm text-[#716c76]">Loading accounts…</p> : null}
+          {memberships.isError ? <div className="space-y-3 px-4 py-4" role="alert"><p className="text-sm text-[#7c2d12]">{memberships.error instanceof AccountSwitcherError ? memberships.error.userMessage : 'We could not load your tutoring accounts.'}</p><button type="button" onClick={() => void memberships.refetch()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#2e2877] px-3 text-sm font-medium text-white"><RefreshCw size={15} />Try again</button></div> : null}
+          {memberships.isSuccess && memberships.data.length === 0 ? <p className="px-4 py-4 text-sm text-[#716c76]">No active tutoring accounts are available yet.</p> : null}
+          {memberships.isSuccess && memberships.data.length > 0 ? <div className="min-h-0 max-h-72 flex-1 overflow-y-auto p-2">{memberships.data.map(account => {
+            const isSelected = account.school_id === memberships.selected?.school_id
+            return <button key={account.id} type="button" role="option" aria-selected={isSelected} disabled={isLoading} onClick={() => void selectAccount(account.school_id)} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-[#f5f2ef] focus-visible:outline-2 focus-visible:outline-[#2e2877] disabled:opacity-60"><span className="min-w-0 flex-1"><span className="block truncate font-medium text-[#2e2877]">{account.school?.name || 'Tutoring account'}</span><span className="mt-0.5 block text-xs text-[#77727e]">{accountRoleWord(account.role)}</span></span>{isSelected ? <Check size={17} className="shrink-0 text-[#2e2877]" aria-label="Selected" /> : null}</button>
+          })}</div> : null}
+          {switchError ? <p className="shrink-0 border-t border-[#eeeae6] px-4 py-3 text-sm text-[#7c2d12]" role="alert">{switchError}</p> : null}
+        </div>,
+        document.body,
+      ) : null}
     </div>
   )
 }

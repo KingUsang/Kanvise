@@ -373,7 +373,7 @@ export function DesktopSidebar({ collapsed, tabletExpanded, toggleExpanded, onTo
         <div className={cx('flex h-14 shrink-0 items-center justify-between gap-2 px-4', r.centreInRail)}>
           <Link href="/dashboard" className={cx('flex min-h-11 items-center gap-2 rounded-dashboard-control', focusRing, r.hideInRail)}>
             {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
-            <img src="/kanvise_logo.jpeg" alt="" className="size-7 rounded-md object-cover" />
+            <img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-7 w-auto shrink-0" />
             <span className="text-lg font-medium tracking-tight text-dashboard-primary">Kanvise</span>
           </Link>
           <button

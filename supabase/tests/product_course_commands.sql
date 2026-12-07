@@ -28,7 +28,7 @@ UPDATE public.account_memberships SET status = 'revoked', revoked_at = now()
 WHERE person_id = '00000000-0000-4000-8000-0000000f2b05' AND school_id = '00000000-0000-4000-8000-0000000f2a01';
 
 SELECT ok(
-  NOT has_function_privilege('authenticated', 'public.create_product_course(uuid, uuid, text, text, text, text, text, text, boolean, uuid[], uuid[])', 'EXECUTE')
+  NOT has_function_privilege('authenticated', 'public.create_product_course(uuid, uuid, text, text, text, text, text, text, boolean, uuid[], uuid[], boolean, integer)', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'public.delete_product_course(uuid, uuid)', 'EXECUTE')
   AND NOT has_function_privilege('authenticated', 'public.add_course_tutors(uuid, uuid, uuid, uuid[])', 'EXECUTE')
   AND NOT has_function_privilege('authenticated', 'public.remove_course_tutor(uuid, uuid, uuid)', 'EXECUTE')

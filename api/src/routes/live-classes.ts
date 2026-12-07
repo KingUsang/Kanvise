@@ -15,12 +15,12 @@ import { loadStudentCourseIds } from '../lib/student-course-access'
 import { classroomAccessError, resolveClassroomAccess } from '../lib/classroom-access'
 import { ensurePlugNmeetReady, isPlugNmeetHealthy } from '../plugnmeet/classroom-lifecycle'
 import { createPlugNmeetRoom, getPlugNmeetClientConfig, providerForClass, persistProvider } from '../plugnmeet/provider'
-import { recorderFleetReadiness, recordingAdmission } from '../recording/recorder-fleet'
 import { adminModeFor, decideRecording } from '../lib/lesson-classroom'
 import { classShareUrl, encryptClassLinkToken } from '../lib/class-links'
 import { parseOffsetPagination } from '../lib/api-contract'
 import { recordingLifecycle, recordingLifecycleFailure } from '../lib/recording-lifecycle'
 import { LIVE_CLASS_STATUSES, cancelReasonSchema, createIssueCode, createLiveClassSchema, updateIssueCode, updateLiveClassSchema, weekdayOf } from '../lib/live-class-schedule'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 export const liveClassesRouter = new Hono<{ Variables: TenantVariables }>()
 
@@ -124,11 +124,6 @@ async function createRoomIdempotent(input: Parameters<typeof createPlugNmeetRoom
     if (await providerRoomState(input.roomId) === 'active') return { provider: 'plugnmeet' as const, providerRoomId: input.roomId }
     throw error
   }
-}
-
-/** Additive response flag; absent when recording was admitted. */
-function recordingFlag(admission: Awaited<ReturnType<typeof recordingAdmission>>) {
-  return admission.admitted ? {} : { recording_available: false, recording_code: admission.code, recording_message: admission.message }
 }
 
 // ── Apply auth middleware to all routes ────────────────────────────────────
@@ -243,6 +238,7 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
       console.error('[live-classes] recurring insert error:', recurringError)
       return c.json({ error: recurringError.message || 'Failed to schedule recurring class', code: 'RECURRING_CLASS_FAILED' }, 400)
     }
+    trackForProfile('lesson_scheduled', user.id, { account_id: user.school_id, course_id: null, lesson_id: seriesId, recurring: true, lesson_count: 0 })
     return c.json({ data: { series_id: seriesId, recurrence: 'weekly', weekdays: days } }, 201)
   }
 
@@ -273,6 +269,7 @@ liveClassesRouter.post('/', requireRole('admin', 'tutor'), async (c) => {
     return c.json({ error: 'Failed to schedule live class' }, 500)
   }
 
+  trackForProfile('lesson_scheduled', user.id, { account_id: user.school_id, course_id: data.course_id ?? null, lesson_id: data.id, recurring: false, lesson_count: 1 })
   return c.json({ data: { ...data, share_token: shareToken } }, 201)
 })
 
@@ -357,11 +354,10 @@ liveClassesRouter.post('/start-now', requireRole('admin', 'tutor'), async (c) =>
       .eq('id', insertedClass.id).eq('school_id', user.school_id).eq('status', 'scheduled').select('id').maybeSingle()
     if (intentError || !intentClaimed) throw intentError || new Error('CLASS_INTENT_NOT_PERSISTED')
     let room
-    const admission = await recordingAdmission(insertedClass.id)
     // Same consent rule as opening a room for a scheduled lesson: recorded only if every student has consented.
     const consent = insertedClass.course_id ? await decideRecording(user.school_id, insertedClass.id) : null
     try {
-      room = await createRoomIdempotent({ roomId: initialRoomId, title: insertedClass.title, schoolId: user.school_id, courseId: insertedClass.course_id, accessMode, recordingAllowed: admission.admitted && (consent ? consent.recordingAllowed : true) })
+      room = await createRoomIdempotent({ roomId: initialRoomId, title: insertedClass.title, schoolId: user.school_id, courseId: insertedClass.course_id, accessMode, recordingAllowed: consent ? consent.recordingAllowed : true })
     } catch (providerError) {
       // The call may have succeeded before failing. Only a confirmed absence lets
       // the placeholder be removed; an unknown answer keeps the row.
@@ -375,7 +371,7 @@ liveClassesRouter.post('/start-now', requireRole('admin', 'tutor'), async (c) =>
     // A zero-row update means the claim was reset underneath us; do not report a live class.
     if (!promoted) throw new Error('Class start claim was lost before the class could be promoted to live')
     const isHost = insertedClass.tutor_id === user.id
-    const startNowFlag = { ...recordingFlag(admission), ...(consent ? { recording_decision: consent.decision, recording_message: consent.message } : {}) }
+    const startNowFlag = { ...(consent ? { recording_decision: consent.decision, recording_message: consent.message } : {}) }
     const config = await getPlugNmeetClientConfig({ roomId: initialRoomId, userId: user.id, name: await getParticipantDisplayName(user, isHost ? 'Tutor' : 'Administrator'), isHost, isModerator: isHost || user.role === 'admin', schoolId: user.school_id, accessMode })
     return c.json({ data: { ...insertedClass, ...startNowFlag, status: 'live', started_at: startedAt, class_title: insertedClass.title, course_name: course?.name || null, share_token: shareToken, share_url: `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/class/${insertedClass.id}`, ...config } }, 201)
   } catch (error) {
@@ -585,6 +581,7 @@ liveClassesRouter.delete('/:id', requireRole('admin', 'tutor'), async (c) => {
   if (!data) return c.json({ error: 'This live class changed before it could be cancelled. Refresh to see its latest status.', code: 'CLASS_STATE_CHANGED' }, 409)
 
   const notification = data.course_id ? { queued: true } : null
+  trackForProfile('lesson_cancelled', user.id, { account_id: user.school_id, course_id: liveClass.course_id ?? null, lesson_id: id }, { uuid: eventUuid('lesson_cancelled', id) })
 
   return c.json({ message: 'Live class cancelled', data, notification })
 })
@@ -631,17 +628,6 @@ liveClassesRouter.post('/:id/enter', async (c) => {
     code: 'WAITING_FOR_HOST',
     data: { state: 'waiting_for_host', retry_after_ms: 4_000, can_takeover: user.role === 'admin' },
   }, 409)
-})
-
-liveClassesRouter.get('/:id/recording-readiness', requireRole('tutor', 'admin'), async (c) => {
-  const access = await requireClassroom(c, 'host')
-  if ('response' in access) return access.response
-  try {
-    return c.json({ data: await recorderFleetReadiness() })
-  } catch (error) {
-    console.warn('[recording] readiness lookup failed:', error)
-    return c.json({ data: { state: 'unavailable', message: 'Recording is unavailable. You can continue the class.' } })
-  }
 })
 
 // TODO(auth): Remove 'admin' role bypass after MVP testing is complete
@@ -707,16 +693,15 @@ liveClassesRouter.post('/:id/start', requireRole('tutor', 'admin'), async (c) =>
       const { data: claimed, error: claimError } = await claim.select('id').maybeSingle()
       if (claimError) throw claimError
       if (!claimed) return c.json({ data: { id, state: 'preparing', class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, is_host: true } }, 202)
-      const admission = await recordingAdmission(liveClass.id)
       // Recorded only when the account records and every student on the lesson has consent (00 section 14d, 07 CR-01).
       // A lesson with no course (a shared class) keeps the old rule: it has no students to ask.
       const consent = liveClass.course_id ? await decideRecording(user.school_id, liveClass.id) : null
-      await createRoomIdempotent({ roomId, title: liveClass.title, schoolId: user.school_id, courseId: liveClass.course_id, accessMode: liveClass.access_mode, recordingAllowed: admission.admitted && (consent ? consent.recordingAllowed : true) })
+      await createRoomIdempotent({ roomId, title: liveClass.title, schoolId: user.school_id, courseId: liveClass.course_id, accessMode: liveClass.access_mode, recordingAllowed: consent ? consent.recordingAllowed : true })
       const readyAt = new Date().toISOString()
       const { data: updated, error } = await (supabase as any).from('live_classes').update({ status: 'ready', classroom_provider: 'plugnmeet', provider_room_id: roomId, room_ready_at: readyAt, provider_room_status: 'ready', provider_room_checked_at: readyAt, updated_at: readyAt }).eq('id', liveClass.id).eq('school_id', user.school_id).eq('status', 'starting').select('id, title, course_id, tutor_id, duration_minutes, status, scheduled_at, started_at, classroom_provider, provider_room_id, provider_room_status, provider_room_checked_at').single()
       if (error || !updated) throw error || new Error('CLASS_UPDATE_FAILED')
       const config = await getPlugNmeetClientConfig({ roomId, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : 'Administrator'), isHost: access.isHost, isModerator: true, schoolId: user.school_id, accessMode: liveClass.access_mode })
-      return c.json({ data: { ...updated, ...config, ...recordingFlag(admission), ...(consent ? { recording_decision: consent.decision, recording_message: consent.message } : {}), class_title: updated.title, course_name: (liveClass.courses as any)?.name || null, share_url: classShareUrl(liveClass) } })
+      return c.json({ data: { ...updated, ...config, ...(consent ? { recording_decision: consent.decision, recording_message: consent.message } : {}), class_title: updated.title, course_name: (liveClass.courses as any)?.name || null, share_url: classShareUrl(liveClass) } })
     } catch (error) {
       console.error('[live-classes] plugnmeet start failed:', error)
       return c.json({ error: 'We could not get your classroom ready just now. Please try again in a moment.', code: 'CLASS_START_FAILED' }, 503)
@@ -758,12 +743,17 @@ liveClassesRouter.post('/:id/join', requireRole('tutor', 'student', 'admin'), as
       entry_route: 'join',
     })
     const worker = await ensurePlugNmeetReady()
-    if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
+    if (worker.state !== 'ready') {
+      trackForProfile('classroom_join_failed', user.id, { account_id: user.school_id ?? null, lesson_id: liveClass.id, reason: 'worker_not_ready', role: user.role })
+      return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
+    }
     try {
       const config = await getPlugNmeetClientConfig({ roomId: liveClass.provider_room_id || liveClass.id, userId: user.id, name: await getParticipantDisplayName(user, access.isHost ? 'Tutor' : user.role === 'admin' ? 'Administrator' : 'Participant'), isHost: access.isHost, isModerator: liveClass.tutor_id === user.id || (user.role === 'admin' && !(await adminIsWatching(user, liveClass, access.isHost))), schoolId: user.school_id, accessMode: liveClass.access_mode })
+      trackForProfile('lesson_joined', user.id, { account_id: user.school_id ?? null, course_id: liveClass.course_id ?? null, lesson_id: liveClass.id, role: user.role })
       return c.json({ data: { ...config, class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, share_url: access.isHost ? classShareUrl(liveClass) : null } })
     } catch (error) {
       console.error('[live-classes] plugnmeet join failed:', error)
+      trackForProfile('classroom_join_failed', user.id, { account_id: user.school_id ?? null, lesson_id: liveClass.id, reason: 'provider_error', role: user.role })
       return c.json({ error: 'The classroom is taking a little longer to open. Please try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
     }
   }

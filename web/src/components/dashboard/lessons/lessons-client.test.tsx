@@ -120,11 +120,12 @@ describe('Lessons page', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('sends an admin with no course to Create a course instead of an empty wizard', async () => {
+  it('lets an admin with no course open the one-off lesson wizard, not the course page', async () => {
     mocks.fetchLessons.mockResolvedValue(fixtureList([], { hasLessons: false, hasCourses: false }))
     renderClient()
-    fireEvent.click(await screen.findByRole('button', { name: 'Create a course' }))
-    expect(mocks.push).toHaveBeenCalledWith('/dashboard/courses?new=1')
+    fireEvent.click((await screen.findAllByRole('button', { name: 'New lesson' })).at(-1) as HTMLElement)
+    expect(mocks.push).not.toHaveBeenCalledWith('/dashboard/courses?new=1')
+    expect(mocks.replace).toHaveBeenCalledWith(expect.stringContaining('new=1'), expect.anything())
   })
 
   it('fills the Course, Student and Tutor filters from the options', async () => {

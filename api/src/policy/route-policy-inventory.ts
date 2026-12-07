@@ -141,6 +141,21 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/question-banks', 'questionBanksRouter', 'src/routes/question-banks.ts', 'protected-account', membershipSequence),
   router('/enrolments', 'enrolmentsRouter', 'src/routes/enrolments.ts', 'protected-account', membershipSequence),
   router('/payments', 'paymentsRouter', 'src/routes/payments.ts', 'protected-account', membershipSequence),
+  router('/payment-links', 'paymentLinksRouter', 'src/routes/payment-links.ts', 'protected-account', membershipSequence),
+  router('/availability', 'availabilityRouter', 'src/routes/availability.ts', 'protected-account', membershipSequence),
+  router('/calendly', 'calendlyRouter', 'src/routes/calendly.ts', 'protected-account', membershipSequence),
+  router('/calendly/callback', 'calendlyCallbackRouter', 'src/routes/calendly.ts', 'public', [], {
+    exception: 'Calendly redirects the browser here. The signed, 15-minute state value names the tutor and account; nothing is trusted without it.',
+  }),
+  router('/public/pay', 'publicPaymentsRouter', 'src/routes/public-payments.ts', 'public', [], {
+    exception: 'The payment link token in the path is the credential (hashed, revocable, closes with the lesson). It opens one checkout only.',
+  }),
+  router('/public/book', 'publicBookingRouter', 'src/routes/public-booking.ts', 'public', [], {
+    exception: 'The booking token in the path is the credential (hashed). It can only book or change that one paid lesson.',
+  }),
+  router('/public/calendly', 'publicCalendlyRouter', 'src/routes/public-calendly.ts', 'public', [], {
+    exception: 'Calendly webhooks are authenticated by the per-tutor signature key and a timestamp window, not by a user.',
+  }),
   router('/attendance', 'attendanceRouter', 'src/routes/attendance.ts', 'protected-account', membershipSequence),
   router('/public', 'publicRouter', 'src/routes/public.ts', 'public', []),
   router('/storage', 'storageRouter', 'src/routes/storage.ts', 'protected-account', membershipSequence),
@@ -160,6 +175,9 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   }),
   router('/support/feedback', 'feedbackResolutionRouter', 'src/routes/feedback.ts', 'public', [], {
     exception: 'Signed support-token verification owns this public resolution boundary.',
+  }),
+  router('/support', 'supportRouter', 'src/routes/support.ts', 'authenticated-pre-account', ['jwtVerificationMiddleware'], {
+    exception: 'Signs only the caller\'s own sign-in id for the PostHog Support widget. It reads no account data, so it needs no profile or account context and works during setup.',
   }),
   router('/users/me/push', 'pushRouter', 'src/routes/push.ts', 'protected-account', membershipSequence),
   router('/', 'waitlistRouter', 'src/routes/waitlist.ts', 'public', []),

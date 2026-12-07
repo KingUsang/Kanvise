@@ -31,12 +31,12 @@ export default function PublicRecording({ shareToken }: { shareToken: string }) 
     resumeAt.current = videoRef.current?.currentTime || 0;
     try { await load(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not reopen this recording."); }
   };
-  if (error) return <main className="grid min-h-[100dvh] place-items-center bg-[#fbf9f8] p-6"><section className="max-w-md text-center"><Image src="/kanvise_logo_small_blue.png" alt="Kanvise" width={48} height={48} className="mx-auto"/><h1 className="mt-6 text-xl font-medium text-[#180d62]">Recording unavailable</h1><p className="mt-2 text-sm text-[#716c76]">{error}</p><button onClick={() => { setError(null); void refresh(); }} className="mt-5 rounded-lg bg-[#312783] px-4 py-2.5 text-sm font-medium text-white">Try again</button></section></main>;
+  if (error) return <main className="grid min-h-[100dvh] place-items-center bg-[#fbf9f8] p-6"><section className="max-w-md text-center"><Image src="/brand/kanvise-symbol-indigo.svg" alt="Kanvise" width={37} height={48} className="mx-auto h-12 w-auto"/><h1 className="mt-6 text-xl font-medium text-[#180d62]">Recording unavailable</h1><p className="mt-2 text-sm text-[#716c76]">{error}</p><button onClick={() => { setError(null); void refresh(); }} className="mt-5 rounded-lg bg-[#312783] px-4 py-2.5 text-sm font-medium text-white">Try again</button></section></main>;
   if (!data) return <main className="grid min-h-[100dvh] place-items-center bg-[#fbf9f8]"><span className="h-7 w-7 animate-spin rounded-full border-2 border-[#d9d5e8] border-t-[#312783]" aria-label="Loading recording"/></main>;
   const tutor = [data.class.tutor?.first_name, data.class.tutor?.last_name].filter(Boolean).join(" ");
   return <main className="min-h-[100dvh] bg-[#fbf9f8] px-4 py-6 sm:px-8">
     <div className="mx-auto max-w-6xl">
-      <Image src="/kanvise_logo_small_blue.png" alt="Kanvise" width={44} height={44}/>
+      <Image src="/brand/kanvise-symbol-indigo.svg" alt="Kanvise" width={34} height={44} className="h-11 w-auto"/>
       <header className="mt-6"><p className="text-sm font-medium text-[#994704]">{data.class.course?.name || "Class recording"}</p><h1 className="mt-1 text-2xl font-medium text-[#180d62]">{data.class.title}</h1><p className="mt-2 text-sm text-[#716c76]">{new Date(data.class.scheduled_at).toLocaleString("en-NG", { dateStyle: "long", timeStyle: "short" })}{tutor ? ` · ${tutor}` : ""}</p></header>
       <div className="mt-6 overflow-hidden rounded-xl bg-black shadow-xl sm:rounded-2xl"><video ref={videoRef} controls playsInline preload="metadata" src={data.playback_url} onError={() => void refresh()} className="aspect-video w-full bg-black object-contain">Your browser cannot play this recording.</video></div>
     </div>

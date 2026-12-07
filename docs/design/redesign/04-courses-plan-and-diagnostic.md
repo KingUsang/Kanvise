@@ -116,6 +116,10 @@ three steps. When the switch is on:
 
 ### CW-2 · People
 
+> **Amended (PAY-102):** a **paid** course may be created with no students.
+> Students who pay join automatically, and the step says so. Free courses still
+> need at least one student. See `22-payments-and-booking.md`.
+
 Title **People** · subtitle **Add students and tutors to the course.**
 (Independent tutors see **Add students to the course.**)
 

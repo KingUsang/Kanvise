@@ -10,6 +10,9 @@ import { LessonLifecycleEmail } from './templates/lesson-lifecycle'
 import { MockFullyGradedEmail } from './templates/mock-fully-graded'
 import { MockPublishedEmail } from './templates/mock-published'
 import { PaymentConfirmedEmail } from './templates/payment-confirmed'
+import { PaymentLinkEmail } from './templates/payment-link'
+import { PaymentBookingEmail } from './templates/payment-booking'
+import { PaymentReceiptEmail } from './templates/payment-receipt'
 import { SubmissionGradedEmail } from './templates/submission-graded'
 import { SummaryToWriteEmail } from './templates/summary-to-write'
 import { TutorInvitationEmail } from './templates/tutor-invitation'
@@ -44,6 +47,9 @@ const linkFields: { [K in EmailEventName]: Array<keyof EmailTemplateInputs[K]> }
   student_invitation: ['inviteUrl'],
   welcome: ['dashboardUrl'],
   payment_confirmed: ['dashboardUrl'],
+  payment_link: ['payUrl'],
+  payment_receipt: ['actionUrl'],
+  payment_booking: ['actionUrl'],
   live_class_reminder: ['joinUrl'],
   lesson_not_started: ['classroomUrl'],
   lesson_lifecycle: ['actionUrl'],
@@ -90,6 +96,9 @@ function buildEmail<K extends EmailEventName>(event: K, input: EmailTemplateInpu
         : <WelcomeEmail {...w} logoUrl={logoUrl} footer={footer} />
     }
     case 'payment_confirmed': return <PaymentConfirmedEmail {...input as EmailTemplateInputs['payment_confirmed']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'payment_link': return <PaymentLinkEmail {...input as EmailTemplateInputs['payment_link']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'payment_booking': return <PaymentBookingEmail {...input as EmailTemplateInputs['payment_booking']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'payment_receipt': return <PaymentReceiptEmail {...input as EmailTemplateInputs['payment_receipt']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'live_class_reminder': return <LiveClassReminderEmail {...input as EmailTemplateInputs['live_class_reminder']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'lesson_not_started': return <LessonNotStartedEmail {...input as EmailTemplateInputs['lesson_not_started']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'lesson_lifecycle': return <LessonLifecycleEmail {...input as EmailTemplateInputs['lesson_lifecycle']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
