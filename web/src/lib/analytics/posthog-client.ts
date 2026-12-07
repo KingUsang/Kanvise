@@ -49,7 +49,22 @@ export function analyticsEnabled() {
 const ANONYMOUS = { persistence: 'memory' as const, disable_session_recording: true, disable_surveys: true }
 const SIGNED_IN = { persistence: 'localStorage+cookie' as const, disable_session_recording: false, disable_surveys: false }
 
-export function startAnalytics(env: NodeJS.ProcessEnv = process.env) {
+/**
+ * Next.js puts `NEXT_PUBLIC_*` values into browser code only where each one is
+ * written out as `process.env.NAME`. Reading them from `process.env` passed
+ * around as an object gives nothing in the browser.
+ */
+function publicEnv() {
+  return {
+    NODE_ENV: process.env.NODE_ENV,
+    NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
+    NEXT_PUBLIC_POSTHOG_UI_HOST: process.env.NEXT_PUBLIC_POSTHOG_UI_HOST,
+    NEXT_PUBLIC_POSTHOG_ENVIRONMENT: process.env.NEXT_PUBLIC_POSTHOG_ENVIRONMENT,
+    NEXT_PUBLIC_SENTRY_RELEASE: process.env.NEXT_PUBLIC_SENTRY_RELEASE,
+  }
+}
+
+export function startAnalytics(env: NodeJS.ProcessEnv = publicEnv()) {
   const key = env.NEXT_PUBLIC_POSTHOG_KEY?.trim()
   if (started || !key || typeof window === 'undefined') return
 
