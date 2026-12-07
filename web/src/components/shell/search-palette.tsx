@@ -14,7 +14,8 @@ import {
   type ReactNode,
 } from 'react'
 import { useGuardedRouter } from '@/components/navigation/UnsavedChangesContext'
-import { ArrowDown, ArrowUp, CornerDownLeft, Search, WifiOff, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookOpen, CornerDownLeft, Search, WifiOff, X } from 'lucide-react'
+import { helpArticles, searchArticles } from '@/content/help'
 import type { DashboardCapabilities } from '@/config/dashboard-navigation'
 import { Button, IconButton } from '@/components/dashboard/action-controls'
 import { Dialog } from '@/components/ui/dialog'
@@ -391,10 +392,33 @@ export function SearchPalette({
       </div>
     )
   } else if (noResults) {
+    const helpHits = searchArticles(helpArticles, searchedFor).slice(0, 3)
     body = (
-      <div className="px-6 py-10 text-center">
+      <div className="px-6 py-8 text-center">
         <p className="break-words text-dashboard-small font-medium text-dashboard-foreground">No matches for &quot;{searchedFor}&quot;.</p>
         <p className="mt-1 text-dashboard-small text-dashboard-muted">Try a student&apos;s name, a course or a lesson topic.</p>
+        {helpHits.length > 0 ? (
+          <div className="mt-5 border-t border-dashboard-outline pt-4 text-left">
+            <p className="text-xs font-medium uppercase tracking-[0.12em] text-dashboard-muted">From the Help Centre</p>
+            <ul className="mt-2 space-y-1">
+              {helpHits.map((hit) => (
+                <li key={hit.article.slug}>
+                  <button
+                    type="button"
+                    onClick={() => openHref(`/help/${hit.article.slug}?from=in_app_search`)}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-dashboard-control px-3 py-2 text-left text-dashboard-small text-dashboard-foreground hover:bg-dashboard-surface-hover"
+                  >
+                    <BookOpen aria-hidden="true" className="size-4 shrink-0 text-dashboard-primary" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{hit.article.title}</span>
+                      <span className="block truncate text-xs text-dashboard-muted">{hit.article.summary}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
     )
   } else {
