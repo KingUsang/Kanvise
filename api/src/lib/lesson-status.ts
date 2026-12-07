@@ -15,7 +15,7 @@ export type LessonStatus = (typeof LESSON_STATUSES)[number]
 
 export const DEFAULT_CLASSROOM_OPENS_MINUTES = 15
 
-export type LessonTimes = { status: string; scheduled_at: string; duration_minutes: number }
+export type LessonTimes = { status: string; scheduled_at: string; duration_minutes: number; lesson_started_at?: string | null }
 
 export function lessonEndsAt(lesson: { scheduled_at: string; duration_minutes: number }) {
   return new Date(new Date(lesson.scheduled_at).getTime() + lesson.duration_minutes * 60_000)
@@ -41,6 +41,8 @@ export function lessonStatusOf(
       if (markedMissed) return { status: 'missed', starting_soon: false }
       return { status: hasPublishedRecap ? 'complete' : 'awaiting_summary', starting_soon: false }
   }
+  // Started, then the room closed and was reset for re-entry: still running. The room check completes it later.
+  if (lesson.lesson_started_at) return { status: 'live', starting_soon: false }
   const start = new Date(lesson.scheduled_at).getTime()
   const end = lessonEndsAt(lesson).getTime()
   if (now.getTime() >= end) return { status: 'not_held', starting_soon: false }

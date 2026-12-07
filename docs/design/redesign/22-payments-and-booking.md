@@ -62,3 +62,8 @@ After a paid order is confirmed, the receipt job queues a separate `payment_stud
 ## Not built yet
 
 Google Calendar sync, monthly course payments (the data model leaves room), refunds and disputes, "turn a one-off lesson into a course", a Kanvise fee.
+
+## Wording and preview
+
+- No "paid in naira" or conversion lines for payers or tutors: the checkout, return page and receipt show the price only. The Payments page still shows the naira amount a tutor received.
+- Every payment link (success screen, lesson and course card, Payment links tab) has **Preview**, which opens `/pay/[token]` as the payer sees it.

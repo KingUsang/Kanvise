@@ -10,7 +10,7 @@ import { createPaymentLink, type NewPaymentLink, type PaymentLink } from '@/lib/
 import { PaymentFields, type PayoutState } from '../payments/payment-fields'
 import { PaymentLinkSuccess } from '../payments/payment-link-success'
 import { priceSummary, toLinkInput, toPickLinkInput, validatePayment, type PaymentErrors, type PaymentValues } from '../payments/payment-model'
-import { weekdayOf } from '@/lib/lessons-format'
+import { viewerZone, weekdayOf } from '@/lib/lessons-format'
 import { useOnline } from '@/lib/offline/use-online'
 import { toast } from '@/lib/toast'
 import {
@@ -75,6 +75,8 @@ export type NewLessonWizardProps = {
   createOneOff?: (input: OneOffLessonInput) => Promise<{ first_lesson_id: string | null; count: number }>
   createLink?: (input: NewPaymentLink) => Promise<PaymentLink & { emailed: boolean }>
   addStudent?: (input: { first_name: string; last_name: string; email: string }) => Promise<string>
+  /** A student was made inside the wizard, so the lists read elsewhere are out of date. */
+  onStudentAdded?: () => void
   checkClashes?: (input: ClashInput) => Promise<{ occurrences: number; clashes: LessonClash[] }>
   /** Design preview only: open on this step with these values and states. */
   preview?: { step?: number; values?: Partial<WizardValues>; errors?: WizardErrors; failure?: boolean; offline?: boolean; discard?: boolean; clash?: ClashState }
@@ -92,12 +94,12 @@ export function NewLessonWizard(props: NewLessonWizardProps) {
 }
 
 function WizardBody({
-  onClose, onCreated, data, viewerId, askTutor, canCreateCourse, canOneOff = false, canPrice = false, payout = { state: 'none' }, onAddPayout = () => {}, onRetryPayout = () => {}, onRetryStudents = () => {}, lockedCourseId, slot, prefill, onCourseChange, onRetryCourses,
+  onClose, onCreated, data, viewerId, askTutor, canCreateCourse, canOneOff = false, canPrice = false, payout = { state: 'none' }, onAddPayout = () => {}, onRetryPayout = () => {}, onRetryStudents = () => {}, onStudentAdded = () => {}, lockedCourseId, slot, prefill, onCourseChange, onRetryCourses,
   create = async (input) => scheduleLessons(input), createOneOff = async (input) => scheduleOneOffLesson(input), createLink = createPaymentLink, checkClashes = checkLessonClashes, preview,
   addStudent = async (input) => (await createStudent({ ...input, phone: '', timezone: '', course_id: '', recording_consent: false })).id,
 }: NewLessonWizardProps) {
   const online = useOnline() && !preview?.offline
-  const defaults = data.defaults ?? { timezone: 'UTC', duration_minutes: 60, tutor_id: viewerId, independent: false }
+  const defaults = data.defaults ?? { timezone: viewerZone(), duration_minutes: 60, tutor_id: viewerId, independent: false }
   const [start] = useState<WizardValues>(() => {
     // The course is fixed when the wizard opens from a course or from a course lesson; anywhere else a lesson stands alone.
     const opening = emptyWizardValues({ zone: defaults.timezone, minutes: defaults.duration_minutes, courseId: lockedCourseId, tutorId: defaults.tutor_id, date: slot?.date, start: slot?.start, mode: canOneOff && !lockedCourseId && !prefill ? 'one_off' : 'course' })
@@ -123,7 +125,9 @@ function WizardBody({
   // A paid one lesson whose payer picks the time: nothing is scheduled now, only the payment link is made.
   const picking = oneOff && values.payment.paid && values.pickTime
   const course = oneOff ? undefined : data.courses.find((item) => item.id === values.courseId)
-  const roster = data.students ?? []
+  // A student made inside the wizard is not in the list read when it opened, so keep them here until it is.
+  const [added, setAdded] = useState<OneOffStudent[]>([])
+  const roster = [...(data.students ?? []), ...added.filter((extra) => !(data.students ?? []).some((student) => student.id === extra.id))]
   const tutorChoices = [...new Map(data.courses.flatMap((item) => item.tutors).map((tutor) => [tutor.id, tutor])).values()]
 
   // A locked course arrives with its students ticked once the course list is here. Adjusting state while rendering, keyed on `seeded`, avoids an effect.
@@ -314,7 +318,12 @@ function WizardBody({
                 studentsState={data.studentsState ?? 'ready'}
                 onChange={change}
                 onRetry={onRetryStudents}
-                onCreateStudent={addStudent}
+                onCreateStudent={async (input) => {
+                  const id = await addStudent(input)
+                  setAdded((current) => [...current, { id, first_name: input.first_name, last_name: input.last_name, email: input.email || null }])
+                  onStudentAdded()
+                  return id
+                }}
                 askTutor={askTutor}
                 tutors={tutorChoices.length > 0 ? tutorChoices : [{ id: viewerId, first_name: 'Me', last_name: '' }]}
                 allowEmpty={canPrice}

@@ -111,7 +111,8 @@ function verifyWebhookJwt(body: string, authorization: string, secret: string) {
     if (header.alg !== 'HS256' || !payload.sha256 || (payload.exp !== undefined && payload.exp < Math.floor(Date.now() / 1000))) return false
     const expectedSignature = createHmac('sha256', secret).update(`${encodedHeader}.${encodedPayload}`).digest()
     const suppliedSignature = Buffer.from(encodedSignature, 'base64url')
-    const calculatedHash = createHash('sha256').update(body).digest('hex')
+    // PlugNMeet signs the standard base64 of the body's SHA-256, as LiveKit does (plugnmeet-protocol webhook/notifier.go).
+    const calculatedHash = createHash('sha256').update(body).digest('base64')
     return suppliedSignature.length === expectedSignature.length
       && timingSafeEqual(suppliedSignature, expectedSignature)
       && payload.sha256 === calculatedHash

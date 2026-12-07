@@ -1,15 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, ChevronDown, Info, Landmark } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Menu } from '@/components/ui/menu'
 import { actionControlClassName } from '@/components/dashboard/action-controls'
 import { Field, fieldControlClassName } from '@/components/ui/field'
-import { fetchNairaEstimate, PRICE_CURRENCIES, CURRENCY_LABELS, type PriceCurrency } from '@/lib/payments-api'
-import { parsePrice, rememberCurrency, type PaymentErrors, type PaymentValues } from './payment-model'
+import { PRICE_CURRENCIES, CURRENCY_LABELS, type PriceCurrency } from '@/lib/payments-api'
+import { rememberCurrency, type PaymentErrors, type PaymentValues } from './payment-model'
 
 export type PayoutState = { state: 'loading' } | { state: 'error' } | { state: 'none' } | { state: 'ready'; label: string }
 
@@ -34,20 +32,6 @@ export function PaymentFields({ values, errors, onChange, payout, onAddPayout, o
   /** Extra fields shown under the price, for example who sets the time. */
   extra?: React.ReactNode
 }) {
-  const [debounced, setDebounced] = useState(values.price)
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(values.price), 350)
-    return () => window.clearTimeout(timer)
-  }, [values.price])
-
-  const amount = parsePrice(debounced)
-  const estimate = useQuery({
-    queryKey: ['payments', 'rate', values.currency, debounced],
-    queryFn: ({ signal }) => fetchNairaEstimate(values.currency, debounced.trim().replace(/,/g, ''), signal),
-    enabled: values.paid && values.currency !== 'NGN' && amount !== null,
-    staleTime: 5 * 60_000,
-  })
-
   if (!canPrice) {
     return (
       <div className="space-y-2">
@@ -107,17 +91,9 @@ export function PaymentFields({ values, errors, onChange, payout, onAddPayout, o
               />
             </div>
             {errors.price ? <p role="alert" className="text-xs text-dashboard-danger">{errors.price}</p> : null}
-            <p id="payment-price-note" className="flex items-start gap-1.5 text-dashboard-small text-dashboard-muted" aria-live="polite">
+            <p id="payment-price-note" className="flex items-start gap-1.5 text-dashboard-small text-dashboard-muted">
               <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              <span>
-                {values.currency === 'NGN'
-                  ? 'You receive the full price. The payer pays the card fee.'
-                  : estimate.data?.naira && amount !== null
-                    ? `≈ ${estimate.data.naira} at today's rate. You receive the full amount in naira. The exact amount is fixed when they pay, and the payer pays the card fee.`
-                    : estimate.isError || (estimate.data && !estimate.data.naira && amount !== null)
-                      ? "We can't show the naira amount right now. It is fixed when they pay."
-                      : 'Paid in naira at the rate on the day. You receive the full amount, and the payer pays the card fee.'}
-              </span>
+              <span>You receive the full price. The payer pays the card fee.</span>
             </p>
           </div>
 

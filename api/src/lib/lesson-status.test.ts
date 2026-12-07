@@ -14,6 +14,11 @@ describe('lessonStatusOf (05 Lesson statuses)', () => {
     expect(lessonStatusOf(lesson('scheduled'), at('11:00:00'))).toEqual({ status: 'not_held', starting_soon: false })
   })
 
+  it('is still Live, never Not held, when a started lesson was reset after its room closed', () => {
+    const started = { status: 'scheduled', scheduled_at: '2026-01-01T10:00:00Z', duration_minutes: 60, lesson_started_at: '2026-01-01T10:01:00Z' }
+    expect(lessonStatusOf(started, new Date('2026-01-01T12:00:00Z'))).toEqual({ status: 'live', starting_soon: false })
+  })
+
   it('uses the account\'s Classroom opens setting', () => {
     expect(lessonStatusOf(lesson('scheduled'), at('09:30:00'), 30).starting_soon).toBe(true)
     expect(lessonStatusOf(lesson('scheduled'), at('09:30:00'), 5).starting_soon).toBe(false)

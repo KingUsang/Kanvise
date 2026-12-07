@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Check, Copy, Mail, MessageCircle } from 'lucide-react'
+import { Check, Copy, Eye, Mail, MessageCircle } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button, LinkButton } from '@/components/ui/button'
 import { fieldControlClassName } from '@/components/ui/field'
@@ -84,6 +84,7 @@ export function PaymentLinkSuccess({ heading, link, emailed, failure, onRetry, r
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <LinkButton href={link.url} variant="outline" target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" className="size-4" />Preview</LinkButton>
             {sentTo ? (
               <span className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-small text-dashboard-foreground"><Mail aria-hidden="true" className="size-4" />Sent to {sentTo} ✓</span>
             ) : link.client_email ? (

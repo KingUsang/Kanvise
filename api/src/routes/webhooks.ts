@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { handleSupabaseEmailHook } from './supabase-email-hook'
 import { supabase } from '../lib/supabase'
+import { UUID_PATTERN } from '../lib/product-courses'
 import { studentHasCourseAccess } from '../lib/student-course-access'
 import { verifyPlugNmeetWebhook } from '../plugnmeet/client'
 import { createPresignedUpload, verifyPrivateUpload } from '../storage/r2'
@@ -109,6 +110,8 @@ webhooksRouter.post('/plugnmeet', async (c) => {
 
     const participantIdentity = String(event.participant?.user_id || event.participant?.identity || '')
     const guestMatch = /^guest_([0-9a-f-]{36})$/i.exec(participantIdentity)
+    // Only a person has attendance or presence. The recorder and other room bots have their own, non-id identities.
+    const isPerson = UUID_PATTERN.test(participantIdentity)
     // A room is only genuinely live when PlugNmeet says the meeting started or
     // somebody joined it. Room creation alone merely makes it ready.
     if (eventName === 'room_started' || (eventName === 'participant_joined' && participantIdentity)) {
@@ -144,7 +147,7 @@ webhooksRouter.post('/plugnmeet', async (c) => {
         }
       }
       // Canonical access: direct, Sub-programme and Programme enrolments of an active Learner (DEV-ATD-008).
-      const enrolled = liveClass.course_id
+      const enrolled = liveClass.course_id && isPerson
         ? await studentHasCourseAccess(participantIdentity, liveClass.school_id, liveClass.course_id)
         : false
       // attendance_records is deliberately learner-only.
@@ -160,11 +163,11 @@ webhooksRouter.post('/plugnmeet', async (c) => {
         }
       }
     }
-    if ((eventName === 'participant_joined' || eventName === 'participant_left') && participantIdentity && !guestMatch) {
+    if ((eventName === 'participant_joined' || eventName === 'participant_left') && isPerson) {
       // The tutor and admins are not in attendance_records (learner-only). Their time in the room is lesson_presence (17).
       await recordStaffPresence(db, liveClass, participantIdentity, eventName === 'participant_joined' ? 'joined' : 'left')
     }
-    if (eventName === 'participant_left' && participantIdentity) {
+    if (eventName === 'participant_left' && (isPerson || guestMatch)) {
       const leftAt = new Date()
       if (guestMatch) {
         const { data: guestRecord } = check(await db.from('guest_live_class_attendance')

@@ -1,3 +1,4 @@
+import { viewerZone } from '@/lib/time-zone'
 import { getApiUrl } from '@/config/api'
 import { getDashboardNavItems, type DashboardCapabilities } from '@/config/dashboard-navigation'
 import type { Entity } from '@/components/ui/entity-icon'
@@ -30,7 +31,7 @@ export const SEARCH_DEBOUNCE_MS = 200
 export const fetchSearch: SearchFunction = async (query) => {
   const params = new URLSearchParams({ q: query })
   try {
-    params.set('tz', Intl.DateTimeFormat().resolvedOptions().timeZone)
+    params.set('tz', viewerZone())
   } catch {
     // The API falls back to its default timezone.
   }

@@ -249,7 +249,7 @@ describe('payment links (payer side)', () => {
     const response = await publicPaymentsRouter.request('/orders/KPL-00000000-0000-0000-0000-000000000001')
     const text = await response.text()
     expect(response.status).toBe(200)
-    expect(JSON.parse(text).data).toMatchObject({ status: 'successful', price: '£20.00', naira: '₦40,000.00', booking_status: 'awaiting' })
+    expect(JSON.parse(text).data).toMatchObject({ status: 'successful', price: '£20.00', booking_status: 'awaiting' })
     expect(text).not.toMatch(/book\//)
   })
 })

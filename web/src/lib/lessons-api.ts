@@ -1,5 +1,6 @@
 import { getApiUrl } from '@/config/api'
 import { apiRequest } from '@/lib/api-request'
+import { viewerZone } from '@/lib/time-zone'
 
 /*
  * Lessons (05). The staff pages talk to /lesson-hub. Times come as an instant
@@ -177,14 +178,6 @@ const json = (method: string, body?: unknown): RequestInit => ({
 const send = <T,>(path: string, fallback: string, init?: RequestInit) => apiRequest<T>(`${base()}${path}`, fallback, init)
 const enc = encodeURIComponent
 
-function browserZone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone
-  } catch {
-    return ''
-  }
-}
-
 function queryString(filters: Partial<LessonFilters>) {
   const params = new URLSearchParams()
   if (filters.tab && filters.tab !== 'all') params.set('tab', filters.tab)
@@ -197,7 +190,7 @@ function queryString(filters: Partial<LessonFilters>) {
   if (filters.sort) params.set('sort', filters.sort)
   if (filters.page && filters.page > 1) params.set('page', String(filters.page))
   if (filters.from || filters.to) {
-    const zone = browserZone()
+    const zone = viewerZone()
     if (zone) params.set('tz', zone)
   }
   const text = params.toString()
@@ -318,7 +311,7 @@ export async function fetchCalendar(input: { from: string; to: string; day?: str
   if (input.course_id) params.set('course_id', input.course_id)
   if (input.tutor_id) params.set('tutor_id', input.tutor_id)
   if (input.student_id) params.set('student_id', input.student_id)
-  const zone = input.tz || browserZone()
+  const zone = input.tz || viewerZone()
   if (zone) params.set('tz', zone)
   const body = await send<{ data: { timezone: string; lessons: CalendarLesson[]; days: Record<string, number>; selected_day: CalendarData['selectedDay']; truncated: boolean } }>(
     `/calendar?${params.toString()}`, "We couldn't load your lessons.",

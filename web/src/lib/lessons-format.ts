@@ -1,5 +1,8 @@
 import type { LessonStatus as ChipStatus } from '@/components/ui/status-chip'
 import type { LessonRow, LessonStatus, LessonTab, RepeatInput } from '@/lib/lessons-api'
+import { viewerZone } from '@/lib/time-zone'
+
+export { viewerZone }
 
 /*
  * How lessons read on screen (05 LL-01, LP-01, Timezones and series): wall
@@ -7,14 +10,6 @@ import type { LessonRow, LessonStatus, LessonTab, RepeatInput } from '@/lib/less
  */
 
 const NARROW_SPACE = /[\u202f\u00a0]/g
-
-export function viewerZone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  } catch {
-    return 'UTC'
-  }
-}
 
 export function isValidZone(zone: string) {
   try {

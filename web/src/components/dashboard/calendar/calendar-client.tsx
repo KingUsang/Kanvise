@@ -217,7 +217,6 @@ export function CalendarClient() {
         }}
         onRetry={() => void calendar.refetch()}
         onFiltersChange={setFilters}
-        onZoneChange={(next) => go({ tz: next === viewerZone() ? null : next })}
         onShowMore={() => setAgendaDays((days) => days + AGENDA_STEP_DAYS)}
         onMove={onMove}
         onReschedule={(lesson) => setActing({ kind: 'reschedule', id: lesson.id })}

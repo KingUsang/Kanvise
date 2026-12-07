@@ -91,6 +91,11 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
       onAddPayout={() => setPayoutOpen(true)}
       onRetryPayout={() => void payoutQuery.refetch()}
       onRetryStudents={() => void students.refetch()}
+      onStudentAdded={() => {
+        void queryClient.invalidateQueries({ queryKey: ['lesson-wizard-students', accountId] })
+        void queryClient.invalidateQueries({ queryKey: ['students', accountId] })
+        void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup })
+      }}
       lockedCourseId={lockedCourseId}
       slot={slot}
       prefill={prefill}

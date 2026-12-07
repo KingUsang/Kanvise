@@ -52,7 +52,6 @@ export default function PayReturn({ reference }: { reference: string | null }) {
             <CheckCircle2 aria-hidden="true" className="size-8 text-dashboard-success" />
             <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Payment received</h1>
             <p className="text-dashboard-foreground">{view.order.price}{view.order.title ? ` for ${view.order.title}` : ''}</p>
-            {view.order.naira ? <p className="text-dashboard-small text-dashboard-muted">Charged as {view.order.naira}.</p> : null}
             <p className="text-dashboard-muted">
               {view.order.booking_status === 'awaiting'
                 ? 'We emailed you a link to pick your lesson time. It can take a minute to arrive.'

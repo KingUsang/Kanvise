@@ -9,6 +9,8 @@ vi.mock('./supabase-email-hook', () => ({ handleSupabaseEmailHook: vi.fn() }))
 
 import { webhooksRouter } from './webhooks'
 
+const STUDENT = '11111111-1111-4111-8111-111111111111'
+
 type Call = { table: string; op: string; payload?: any }
 
 // Minimal chainable query fake. `respond` decides each awaited result.
@@ -46,12 +48,12 @@ describe('PlugNmeet webhook inbox', () => {
     const calls = install((call) => {
       if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'upsert') return { data: { id: 'i1', processed_at: null, attempts: 0 } }
       if (call.table === 'live_classes' && call.op === 'select') return { data: liveClass }
-      if (call.table === 'enrolments') return { data: { student_id: 'u1' } }
+      if (call.table === 'enrolments') return { data: { student_id: STUDENT } }
       if (call.table === 'live_classes' && call.op === 'update') return {}
       if (call.table === 'attendance_records' && call.op === 'insert') return { error: { message: 'insert failed' } }
       return {}
     })
-    const response = await post(event('participant_joined', { participant: { user_id: 'u1' } }))
+    const response = await post(event('participant_joined', { participant: { user_id: STUDENT } }))
     expect(response.status).toBe(500)
     const inboxUpdates = calls.filter((call) => call.table === 'plugnmeet_webhook_inbox' && call.op === 'update')
     expect(inboxUpdates).toHaveLength(1)
@@ -66,9 +68,9 @@ describe('PlugNmeet webhook inbox', () => {
       if (call.table === 'live_classes' && call.op === 'select') return { data: liveClass }
       return {}
     })
-    const response = await post(event('participant_joined', { participant: { user_id: 'u1' } }))
+    const response = await post(event('participant_joined', { participant: { user_id: STUDENT } }))
     expect(response.status).toBe(200)
-    expect(mocks.hasAccess).toHaveBeenCalledWith('u1', 's1', 'c1')
+    expect(mocks.hasAccess).toHaveBeenCalledWith(STUDENT, 's1', 'c1')
     expect(calls.filter((call) => call.table === 'attendance_records' && call.op === 'insert')).toHaveLength(0)
   })
 
@@ -76,10 +78,10 @@ describe('PlugNmeet webhook inbox', () => {
     const calls = install((call) => {
       if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'upsert') return { data: { id: 'i1', processed_at: null, attempts: 0 } }
       if (call.table === 'live_classes' && call.op === 'select') return { data: liveClass }
-      if (call.table === 'enrolments') return { data: { student_id: 'u1' } }
+      if (call.table === 'enrolments') return { data: { student_id: STUDENT } }
       return {}
     })
-    const response = await post(event('participant_joined', { participant: { user_id: 'u1' } }))
+    const response = await post(event('participant_joined', { participant: { user_id: STUDENT } }))
     expect(response.status).toBe(200)
     expect(calls.filter((call) => call.table === 'attendance_records' && call.op === 'insert')).toHaveLength(1)
     const done = calls.filter((call) => call.table === 'plugnmeet_webhook_inbox' && call.op === 'update')
@@ -91,11 +93,11 @@ describe('PlugNmeet webhook inbox', () => {
     const calls = install((call) => {
       if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'upsert') return { data: { id: 'i1', processed_at: null, attempts: 1 } }
       if (call.table === 'live_classes' && call.op === 'select') return { data: liveClass }
-      if (call.table === 'enrolments') return { data: { student_id: 'u1' } }
+      if (call.table === 'enrolments') return { data: { student_id: STUDENT } }
       if (call.table === 'attendance_records' && call.op === 'select') return { data: { id: 'open-row' } }
       return {}
     })
-    expect((await post(event('participant_joined', { participant: { user_id: 'u1' } }))).status).toBe(200)
+    expect((await post(event('participant_joined', { participant: { user_id: STUDENT } }))).status).toBe(200)
     expect(calls.filter((call) => call.table === 'attendance_records' && call.op === 'insert')).toHaveLength(0)
   })
 
@@ -103,11 +105,11 @@ describe('PlugNmeet webhook inbox', () => {
     const calls = install((call) => {
       if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'upsert') return { data: { id: 'i1', processed_at: null, attempts: 0 } }
       if (call.table === 'live_classes' && call.op === 'select') return { data: liveClass }
-      if (call.table === 'enrolments') return { data: { student_id: 'u1' } }
+      if (call.table === 'enrolments') return { data: { student_id: STUDENT } }
       if (call.table === 'attendance_records' && call.op === 'insert') return { error: { code: '23505', message: 'duplicate key' } }
       return {}
     })
-    expect((await post(event('participant_joined', { participant: { user_id: 'u1' } }))).status).toBe(200)
+    expect((await post(event('participant_joined', { participant: { user_id: STUDENT } }))).status).toBe(200)
     const done = calls.filter((call) => call.table === 'plugnmeet_webhook_inbox' && call.op === 'update')
     expect(done[0].payload).toMatchObject({ outcome: 'processed', last_error: null })
   })

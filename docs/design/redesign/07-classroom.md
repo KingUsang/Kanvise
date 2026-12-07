@@ -92,26 +92,26 @@ dashboard stays open. On phones it opens in the same tab, so the installed app
 keeps its shell, and **Back to lesson** returns to the lesson page (spec 01,
 SH-16).
 
-A dark, calm full-page screen (matching the room), Kanvise logo top left,
+**Joining goes straight in.** Once the classroom is open for students, opening
+this route starts the lesson and enters the room. The card below shows only
+before that, or when starting failed. The classroom is light only: every screen
+here and the room itself, whatever the device setting.
+
+A light, calm full-page screen (matching the room), Kanvise logo top left,
 **Back to lesson** top right. A centred card:
 
 | State | Card |
 |---|---|
-| Loading | A spinner with **Loading the classroom…** (Bobbin's, `15-tutor-role/screenshots/tutor-classroom-entered.png`), on the dark background instead of Bobbin's white. |
-| Ready, lesson not started | **Start your 4:00 PM lesson** · an inner lesson card (**Today, 4:00 PM - 5:00 PM**, topic) with primary **Start lesson** inside it · below, a full-width secondary **Enter without starting a lesson** (Bobbin's layout and wording). Line: **Students can join once you start.** |
-| Ready, before the classroom opens for students (12 CFG-L **Classroom opens**) | Tutors and admins can always go in. The Ready card with one extra line: **Students can join from 3:45 PM, or as soon as you start.** |
+| Loading | A spinner with **Loading the classroom…** (Bobbin's, `15-tutor-role/screenshots/tutor-classroom-entered.png`). |
+| Ready, lesson not started | **Start your 4:00 PM lesson** · an inner lesson card (**Today, 4:00 PM - 5:00 PM**, topic) with primary **Start lesson** inside it. Line: **Students can join once you start.** |
+| Ready, before the classroom opens for students (12 CFG-L **Classroom opens**) | The only time the Ready card shows by itself, so a lesson is not started days early by opening its page. The Ready card with one extra line: **Students can join from 3:45 PM, or as soon as you start.** |
 | Waking the classroom server | **Getting your classroom ready…** "This can take up to a minute." A progress line. It checks every few seconds and moves on by itself. |
 | Ready, lesson already running (rejoin) | Goes straight into the room. Toast: **Back in your lesson.** |
 | Ended automatically, within 60 minutes | **This lesson ended at 4:42 PM because everyone had left.** · primary **Restart this lesson** · secondary **Open the lesson**. Line: **Restarting carries on the same lesson. Attendance and the recording continue.** (CR-06) |
 | Unavailable | **We can't open the classroom right now.** "Our classroom server isn't responding. Try again in a minute." **Try again** · **Contact support**. |
 | Lesson ended or cancelled | **This lesson has ended.** with **Open the lesson** (or **This lesson was cancelled.**). |
 
-**Enter without starting a lesson** lets the tutor set up (test audio, open the
-whiteboard, upload a PDF) while students still wait. Lesson tools then shows
-**Start** in the Lesson card (CR-03). Starting must not reload the room (see
-Spikes before build).
-
-**Recording line** under the buttons, worked out from consent (00 section 14d)
+**Recording line** under the button, worked out from consent (00 section 14d)
 and the account setting (12 CFG-L **Record lessons**):
 - every student on the lesson has consent: **This lesson will be recorded.**
 - one or more don't: **This lesson won't be recorded: Casey hasn't consented.**
@@ -123,7 +123,7 @@ and the account setting (12 CFG-L **Record lessons**):
 
 ## CR-02 · Waiting for the tutor (student)
 
-Same dark full page. Card:
+Same full page. Card:
 - Tutor's avatar, **Michael hasn't started yet.**
 - "We'll bring you in as soon as the lesson starts. Keep this tab open."
 - Lesson card: time, topic.
@@ -363,7 +363,7 @@ under it:
 |---|---|---|
 | PlugNMeet join token | `is_admin: true`, `is_hidden: false` | `is_admin: false`, `is_hidden: false` |
 | Shown to others | **Chidi Okafor (Admin, leads the room)** | **Chidi Okafor (Admin watching)** |
-| Pre-entry | The tutor's choices (CR-01): **Start lesson** or **Enter without starting a lesson** | Goes straight in. Can't start the lesson without switching to Lead |
+| Pre-entry | Same as the tutor (CR-01): goes straight in and starts once the classroom is open | Goes straight in. Can't start the lesson without switching to Lead |
 | Lesson tools | Full | Read-only: plan, objectives, students. No Notes editing, Set homework or Quick check |
 | Microphone and camera | Off on entry, like everyone | Off, and can't be turned on |
 | Attendance and Activity | **Admin, leads the room**; never counted as the tutor attending | **Admin watching**; never counted |
@@ -542,7 +542,7 @@ Tables are in `20-data-model.md`: lessons and room state DM-06, join links DM-07
 
 - `03-lessons/screenshots/classroom--lesson-ended.png`, `15-tutor-role/screenshots/tutor-classroom-ended.png`:
   **Start your 2:00 AM lesson**, inner card with **Start lesson**,
-  **Enter without starting a lesson** (CR-01). Bobbin returns to this card
+  **Enter without starting a lesson** (not kept: CR-01). Bobbin returns to this card
   after ending; Kanvise goes to CR-07 and restarts only after an automatic
   end.
 - `15-tutor-role/screenshots/tutor-classroom-popup.png`, `tutor-classroom-before-start-retry.png`:

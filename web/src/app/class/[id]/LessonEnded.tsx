@@ -68,7 +68,7 @@ export function TutorLessonEnded({ lessonId, view, onRetry, onClose, onMissed }:
   const isClosed = closed || (view.kind === 'ready' && view.closed)
   return (
     <Page label="Lesson ended">
-      {view.kind === 'loading' ? <div role="status" className="flex items-center justify-center gap-3 py-6 text-sm text-[#474551]"><Spinner light={false} /><span>Loading…</span></div> : null}
+      {view.kind === 'loading' ? <div role="status" className="flex items-center justify-center gap-3 py-6 text-sm text-[#474551]"><Spinner /><span>Loading…</span></div> : null}
       {view.kind === 'error' ? (
         <div role="alert"><h1 className="text-xl font-medium text-[#27242d]">Lesson ended.</h1><p className="mt-2 text-sm text-[#ba1a1a]">{view.message}</p><button type="button" onClick={onRetry} className={`${lightSecondary} mt-4`}>Try again</button></div>
       ) : null}

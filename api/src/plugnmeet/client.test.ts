@@ -39,7 +39,8 @@ describe('PlugNmeet provider contract', () => {
   it('signs and verifies the exact webhook body', () => {
     const body = JSON.stringify({ id: 'event-1', event: 'room_started' })
     const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
-    const payload = Buffer.from(JSON.stringify({ sha256: createHash('sha256').update(body).digest('hex') })).toString('base64url')
+    // The encoding PlugNMeet sends: base64, not hex. Hex here once let every real webhook be rejected unnoticed.
+    const payload = Buffer.from(JSON.stringify({ sha256: createHash('sha256').update(body).digest('base64') })).toString('base64url')
     const signature = createHmac('sha256', 'test-secret').update(`${header}.${payload}`).digest('base64url')
     const authorization = `Bearer ${header}.${payload}.${signature}`
     expect(verifyPlugNmeetWebhook(body, authorization, 'test-secret')).toBe(true)

@@ -304,22 +304,6 @@ paymentLinksRouter.post('/:id/close', adminOnly, async (c) => {
   }
 })
 
-// GET /payment-links/rate?currency=GBP&price=20 : the hint under the price field ----------
-
-paymentLinksRouter.get('/rate', adminOnly, async (c) => {
-  const currency = c.req.query('currency')
-  const minor = toMinor(c.req.query('price'))
-  if (!isPriceCurrency(currency)) return invalid(c, 'currency', 'Choose a currency.')
-  try {
-    const { rate } = await getRateToNaira(currency)
-    const kobo = minor ? Math.round(minor * rate) : null
-    return c.json({ data: { currency, rate, naira: kobo ? formatMinor(kobo, 'NGN') : null } })
-  } catch (error) {
-    if (error instanceof FxUnavailableError) return c.json({ data: { currency, rate: null, naira: null }, code: 'FX_UNAVAILABLE' })
-    return failed(c, error, 'look up the exchange rate')
-  }
-})
-
 // GET /payment-links/orders : the Payments tab ----------------------------------------------
 
 paymentLinksRouter.get('/orders', adminOnly, async (c) => {

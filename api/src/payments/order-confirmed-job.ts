@@ -66,12 +66,12 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
     actionLabel = 'Join your lesson'
     if (lesson) {
       const words = lessonWords(lesson.scheduled_at, lesson.timezone || 'UTC')
-      whenText = `${words.weekday} at ${words.time} (${lesson.timezone || 'UTC'})`
+      const city = (lesson.timezone || 'UTC').split('/').pop()!.replace(/_/g, ' ')
+      whenText = `${words.weekday} at ${words.time} (${city} time)`
     }
   }
 
   const price = formatMinor(Number(order.price_minor), order.price_currency as PriceCurrency)
-  const nairaCharged = order.price_currency === 'NGN' ? null : formatMinor(Number(order.amount_kobo), 'NGN')
   await sendPaymentReceiptEmail({
     to: order.payer_email,
     idempotencyKey: `payment-receipt:${order.id}`,
@@ -80,7 +80,6 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
     schoolName: school?.name || 'Kanvise',
     title: offer.title,
     price,
-    nairaCharged,
     paymentReference: order.reference,
     paidAt: order.paid_at,
     actionUrl,

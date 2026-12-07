@@ -134,11 +134,6 @@ function Checkout({ token, offer }: { token: string; offer: PublicOffer }) {
         </div>
         <div>
           <p className="text-3xl font-medium text-dashboard-foreground">{offer.price}</p>
-          {offer.currency !== 'NGN' ? (
-            <p className="mt-1 text-dashboard-small text-dashboard-muted">
-              {offer.naira_estimate ? `Paid in naira: about ${offer.naira_estimate}. Your bank converts it.` : 'Paid in naira. Your bank converts it.'}
-            </p>
-          ) : null}
           <p className="text-dashboard-small text-dashboard-muted">A card fee is added at payment.</p>
         </div>
       </section>
