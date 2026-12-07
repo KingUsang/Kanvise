@@ -58,8 +58,10 @@ export function StudentMocksClient({ initialGroups, groups: legacyGroups }: { in
     },
   })
   const groups = groupsQuery.data || { available: [], in_progress: [], upcoming: [], completed: [] }
-  const initial = groups.in_progress.length ? 'in_progress' : groups.available.length ? 'available' : 'completed'
-  const [tab, setTab] = useState<Tab>(initial)
+  const defaultTab: Tab = groups.in_progress.length ? 'in_progress' : groups.available.length ? 'available' : groups.upcoming.length ? 'upcoming' : 'completed'
+  const [selectedTab, setSelectedTab] = useState<Tab | null>(seededGroups ? defaultTab : null)
+  const tab = selectedTab ?? defaultTab
+  const setTab = (next: Tab) => setSelectedTab(next)
   const [search, setSearch] = useState('')
   const items = useMemo(() => groups[tab].filter(item => {
     const value = search.trim().toLowerCase()

@@ -110,9 +110,10 @@ export function UnsavedChangesProvider({ children }: { children: React.ReactNode
 
     const handleClick = (event: MouseEvent) => {
       if (!isDirty) return;
-      
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
       const anchor = (event.target as Element | null)?.closest("a");
-      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download") || anchor.hasAttribute("data-bypass-unsaved-guard")) return;
 
       const destination = new URL(anchor.href, window.location.href);
       if (destination.origin !== window.location.origin) return;
@@ -162,16 +163,16 @@ export function UnsavedChangesProvider({ children }: { children: React.ReactNode
     <UnsavedChangesContext.Provider value={{ setDirty, guardNavigation }}>
       {children}
       {pending && (
-        <Dialog labelledBy={titleId} describedBy={descriptionId} onClose={cancelLeave}>
+        <Dialog role="alertdialog" labelledBy={titleId} describedBy={descriptionId} onClose={cancelLeave}>
           <h2 id={titleId} className="text-lg font-medium text-[#1b1c1c]">Unsaved changes</h2>
           <p id={descriptionId} className="mt-2 text-sm leading-6 text-[#474551]">
             You have unsaved changes. Are you sure you want to leave this page? Your changes will be lost.
           </p>
           <div className="mt-6 flex justify-end gap-3">
-            <button type="button" data-autofocus onClick={cancelLeave} className="rounded-lg px-4 py-2.5 text-sm font-medium text-[#474551] hover:bg-[#f5f3f2]">
+            <button type="button" data-autofocus onClick={cancelLeave} className="min-h-11 rounded-lg px-4 py-2.5 text-sm font-medium text-[#474551] hover:bg-[#f5f3f2]">
               Stay here
             </button>
-            <button type="button" onClick={confirmLeave} className="rounded-lg bg-[#ba1a1a] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#931515]">
+            <button type="button" onClick={confirmLeave} className="min-h-11 rounded-lg bg-[#ba1a1a] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#931515]">
               Discard changes and leave
             </button>
           </div>
@@ -188,8 +189,8 @@ export function useGuardedRouter() {
   return React.useMemo(
     () => ({
       ...router,
-      push: (href: string, options?: Parameters<typeof router.push>[1]) => guardNavigation(() => router.push(href, options)),
-      replace: (href: string, options?: Parameters<typeof router.replace>[1]) => guardNavigation(() => router.replace(href, options)),
+      push: (href: string, options?: Parameters<typeof router.push>[1]) => guardNavigation(() => (options !== undefined ? router.push(href, options) : router.push(href))),
+      replace: (href: string, options?: Parameters<typeof router.replace>[1]) => guardNavigation(() => (options !== undefined ? router.replace(href, options) : router.replace(href))),
     }),
     [router, guardNavigation],
   );

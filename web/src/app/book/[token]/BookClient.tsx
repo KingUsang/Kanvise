@@ -39,6 +39,7 @@ export default function BookClient({ token }: { token: string | null }) {
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [justBooked, setJustBooked] = useState(false)
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
 
   const refresh = useCallback(async () => {
     if (!token) return
@@ -162,7 +163,18 @@ export default function BookClient({ token }: { token: string | null }) {
           </dl>
           {failure ? <Alert role="alert">{failure}</Alert> : null}
           {booking.lesson.can_change ? (
-            <Button variant="outline" className="w-full" icon={false} pending={busy} pendingLabel="Cancelling…" onClick={() => void cancel()}>Cancel and pick another time</Button>
+            confirmingCancel ? (
+              <div className="space-y-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface-subtle p-4 text-left">
+                <p className="text-dashboard-small font-medium text-dashboard-foreground">Cancel this time slot?</p>
+                <p className="text-dashboard-small text-dashboard-muted">Your current slot will be released so you can choose a new time.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" className="flex-1" icon={false} disabled={busy} onClick={() => setConfirmingCancel(false)}>Keep this time</Button>
+                  <Button variant="danger" className="flex-1" icon={false} pending={busy} pendingLabel="Cancelling…" onClick={() => { void cancel().then(() => setConfirmingCancel(false)) }}>Yes, cancel time</Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="outline" className="w-full" icon={false} onClick={() => { setFailure(null); setConfirmingCancel(true) }}>Cancel and pick another time</Button>
+            )
           ) : (
             <p className="text-dashboard-small text-dashboard-muted">To change this lesson, contact {booking.tutor_name}.</p>
           )}

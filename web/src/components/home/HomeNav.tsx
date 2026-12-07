@@ -26,10 +26,16 @@ export default function HomeNav() {
       setOpen(false);
       menuButton.current?.focus();
     };
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setOpen(false);
+    };
     document.addEventListener("keydown", onKey);
+    mq.addEventListener?.("change", onDesktop);
     return () => {
       document.body.style.overflow = previous;
       document.removeEventListener("keydown", onKey);
+      mq.removeEventListener?.("change", onDesktop);
     };
   }, [open]);
 

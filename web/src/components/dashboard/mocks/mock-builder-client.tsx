@@ -1526,7 +1526,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
           window.history.replaceState(
             null,
             "",
-            `/dashboard/mocks/${mockId}/edit`,
+            `/dashboard/mocks/builder?id=${encodeURIComponent(mockId)}`,
           );
         }
         return mockId;

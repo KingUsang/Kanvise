@@ -90,7 +90,8 @@ function RegisterContent() {
           if (profileBody?.user?.role !== 'student') {
             await supabase.auth.signOut()
             clearActiveAccountId()
-            throw new Error('This email belongs to a staff account. Use a learner email to continue.')
+            setError('This email belongs to a staff account. Use a student email to continue.')
+            return
           }
           const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession()
           if (refreshError || !refreshed.session) throw refreshError || new Error('Your session could not be refreshed')
