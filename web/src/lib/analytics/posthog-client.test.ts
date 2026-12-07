@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const ph = vi.hoisted(() => ({ init: vi.fn(), register: vi.fn(), capture: vi.fn(), identify: vi.fn(), reset: vi.fn(), set_config: vi.fn(), startSessionRecording: vi.fn(), stopSessionRecording: vi.fn() }))
+const ph = vi.hoisted(() => ({
+  init: vi.fn(), register: vi.fn(), capture: vi.fn(), identify: vi.fn(), reset: vi.fn(), set_config: vi.fn(),
+  setIdentity: vi.fn(), clearIdentity: vi.fn(), startSessionRecording: vi.fn(), stopSessionRecording: vi.fn(),
+  conversations: { isAvailable: vi.fn(() => true), open: vi.fn(), hide: vi.fn() },
+}))
 vi.mock('posthog-js', () => ({ default: ph }))
 
 async function load() {
@@ -9,7 +13,10 @@ async function load() {
 }
 
 describe('product analytics client', () => {
-  beforeEach(() => Object.values(ph).forEach((fn) => fn.mockClear()))
+  beforeEach(() => {
+    Object.values(ph).forEach((fn) => typeof fn === 'function' && fn.mockClear())
+    Object.values(ph.conversations).forEach((fn) => fn.mockClear())
+  })
 
   it('does nothing without a project key', async () => {
     const a = await load()
@@ -44,5 +51,25 @@ describe('product analytics client', () => {
     expect(ph.reset).toHaveBeenCalled()
     expect(ph.stopSessionRecording).toHaveBeenCalled()
     expect(ph.set_config).toHaveBeenLastCalledWith({ persistence: 'memory', disable_session_recording: true, disable_surveys: true })
+  })
+
+  it('themes the Support widget and opens it once PostHog has loaded it', async () => {
+    const a = await load()
+    a.startAnalytics({ NEXT_PUBLIC_POSTHOG_KEY: 'phc_x' } as unknown as NodeJS.ProcessEnv)
+    expect(ph.init.mock.calls[0][1].conversations.theme).toMatchObject({ primary: '#2e2877', colorScheme: 'light' })
+    for (const value of Object.values(a.SUPPORT_WIDGET_THEME)) expect(value).not.toMatch(/[{};<>]/)
+    ph.conversations.isAvailable.mockReturnValueOnce(false)
+    expect(a.openSupportChat()).toBe(false)
+    expect(a.openSupportChat()).toBe(true)
+    expect(ph.conversations.open).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes the server-signed identity to PostHog and clears it on sign-out', async () => {
+    const a = await load()
+    a.startAnalytics({ NEXT_PUBLIC_POSTHOG_KEY: 'phc_x' } as unknown as NodeJS.ProcessEnv)
+    a.setSupportIdentity('user-1', 'abc')
+    expect(ph.setIdentity).toHaveBeenCalledWith('user-1', 'abc')
+    a.resetPerson()
+    expect(ph.clearIdentity).toHaveBeenCalled()
   })
 })

@@ -78,6 +78,28 @@ Added on branch `feat/posthog-consent` (6 December 2026):
   (`api/src/jobs/scheduler.ts`). This is unrelated to analytics, and is listed
   here because it was decided in the same piece of work.
 
+Added on branch `claude/compassionate-brown-e223fq` (6 December 2026), PostHog
+Support (customer support inbox, called Conversations in the SDK):
+
+- **Widget** loads from the same `posthog-js` init (owner decision, 7 December
+  2026) and is themed with Kanvise tokens (`SUPPORT_WIDGET_THEME`). The Help
+  menu item "Chat with support" opens it. Replay still follows the two modes
+  above (signed-in people only), so a ticket carries a replay only when one was
+  recorded.
+- **Verified identity.** `GET /support/identity` (`api/src/routes/support.ts`,
+  signed-in callers only) returns the Supabase user id and its HMAC-SHA256,
+  signed with `POSTHOG_SUPPORT_IDENTITY_SECRET` (PostHog Support settings,
+  "Identity verification secret"; one per project, so staging and production share
+  it; not a project or personal API key). The web
+  app passes them to `posthog.setIdentity` (`web/src/lib/analytics/support-identity.ts`).
+  Without the secret the route answers 503 and the widget stays anonymous.
+- **PostHog settings, not code:** Support enabled and the widget on (done), allowed
+  domains, email channel for the support address, optional SupportHog in Slack.
+- **Still open:** set `POSTHOG_SUPPORT_IDENTITY_SECRET` on the staging API, check a
+  ticket end to end on staging (staging and production share one project, so
+  staging tickets arrive in the same inbox; filter on `environment`), privacy
+  policy wording for tickets, and whether "Share feedback" stays beside the chat.
+
 Not built yet: alerts (declined for now), `recording_started`, the payment
 events (the payment code is the retired programme checkout), launching the
 survey drafts (needs `surveys_opt_in` enabled in the PostHog project and a test

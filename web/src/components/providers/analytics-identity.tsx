@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { identifyPerson, resetPerson } from '@/lib/analytics/posthog-client'
+import { syncSupportIdentity } from '@/lib/analytics/support-identity'
 
 /**
  * Keeps the analytics identity in step with the Supabase session: identify by
@@ -23,6 +24,7 @@ export function AnalyticsIdentity() {
         ...(typeof claim === 'string' ? { role: claim } : {}),
         ...(user.email ? { email: user.email } : {}),
       })
+      void syncSupportIdentity()
     }
 
     void supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => apply(data.session?.user))

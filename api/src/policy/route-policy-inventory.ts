@@ -176,6 +176,9 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/support/feedback', 'feedbackResolutionRouter', 'src/routes/feedback.ts', 'public', [], {
     exception: 'Signed support-token verification owns this public resolution boundary.',
   }),
+  router('/support', 'supportRouter', 'src/routes/support.ts', 'authenticated-pre-account', ['jwtVerificationMiddleware'], {
+    exception: 'Signs only the caller\'s own sign-in id for the PostHog Support widget. It reads no account data, so it needs no profile or account context and works during setup.',
+  }),
   router('/users/me/push', 'pushRouter', 'src/routes/push.ts', 'protected-account', membershipSequence),
   router('/', 'waitlistRouter', 'src/routes/waitlist.ts', 'public', []),
   router('/', 'suggestionsRouter', 'src/routes/suggestions.ts', 'public', []),
