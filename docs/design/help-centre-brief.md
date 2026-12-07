@@ -1,68 +1,131 @@
 # Brief: Kanvise Help Centre
 
-**Status:** Draft brief for the content developer (not engineering authority)
-**Owner:** Kanvise product owner
+**Status:** Draft brief for the engineer (not engineering authority)
+**From:** Kanvise founder
 **Updated:** 2026-12-07
 **Support address:** support@kanvise.com
 
-## 1. The goal
+## 1. Why we are doing this
 
-Kanvise has a first-pass help site at `/help`: 8 short text guides. It works, but it is crude. We want a help centre that feels like it belongs to a mature, trusted product, and that a tutor, an agency admin or a student can use to get unstuck on their own.
+Kanvise is a tool tutors run their income on. When a tutor cannot work out how to schedule a lesson, get paid or fix their camera five minutes before a class, they do not read documentation, they panic, message us, or leave. The help centre is how a small team supports a growing user base without drowning in email, and it is often a new user's first real impression of how much we care.
 
-A new tutor should be able to go from sign-up to their first paid lesson using only the help centre.
+We have a first-pass help site at `/help` (8 text guides). It is crude. We want something a customer would describe as "these people have their act together".
+
+What the business needs from it:
+
+1. **Faster activation.** A new tutor goes from sign-up to first lesson, and first payment, with less friction and fewer drop-offs.
+2. **Fewer repeat support questions.** The same question should not reach us twice.
+3. **Trust.** Clear, honest answers about money, privacy and who can see what make a tutor comfortable putting students and income on the platform.
+4. **Confidence for students.** A student joining their first lesson, often on a phone, needs to feel it is safe and simple.
+5. **A foundation we can grow.** What we build now must carry the next 50 articles without a redesign.
 
 ## 2. Direction
 
-**References, not templates.** Study the help centres of TutorCruncher, Teach 'n Go, TutorBird and LearnCube. Work out what each does well (structure, tone, how they show the product, how quickly you find an answer) and what we should do better. Do not copy their layout, wording or visuals. Include a short write-up of what you took from them and why.
+**References, not templates.** Study TutorCruncher, Teach 'n Go, TutorBird and LearnCube. Work out what each does well and where each frustrates, then do better for our users. Do not copy layout, wording or visuals. Give us a short written read-out of what you learned.
 
-**Great UI, with intent.** The help centre is part of the product and must look like it. Every layout, colour, icon and illustration choice should have a reason you can explain. We do not accept anything that reads as generic, templated or AI-generated: no stock illustrations, no filler hero art, no decorative gradients and icon grids that exist only to fill space. Build on the Kanvise design language (see `docs/design/` and the `/design-system` route).
+**Great UI, with intent.** The help centre is part of the product and must look like it. Every design decision needs a reason you can state. Nothing generic or templated: no stock art, no filler illustrations, no decoration that exists only to fill space. AI slop is not accepted, in design or in writing. Build on the Kanvise design language (`docs/design/` and the `/design-system` route).
 
-**Human, explanatory writing.** Write like a knowledgeable colleague sitting beside the reader. Explain what a feature is *for* and why you would use it, not only which buttons to press. Plain words, short sentences, real examples from tutoring ("you teach Maths to Ada on Tuesdays"). No corporate filler, no padding, no robotic "In this article we will...". Do not use AI to generate the copy or visuals and ship them unedited; everything must be checked against the real product and read by a person.
+**Human, explanatory writing.** Write like a knowledgeable colleague beside the reader. Explain what a feature is *for* and when you would use it, not only which buttons to press. Real tutoring examples, plain words, short sentences. A person must have written it and checked it against the real product.
 
-**Show the product.** Text alone is not enough. Use relevant screenshots and short demo clips. The clips we have in mind play on their own, silently and on a loop, and zoom into the part of the screen that matters so the reader sees exactly where to look. You choose the formats (annotated screenshots, zooming clips, GIF alternatives, anything else) based on what teaches best and stays maintainable. Whatever you choose must:
-- work on phones and slow connections, and respect "reduce motion"
-- not be the only way to understand a step (text and alt text carry the same information)
-- be quick to re-record when the product changes (see section 4)
+**Show the product.** Words alone are not enough. Use screenshots and short demo clips that make it obvious where to look, including clips that play by themselves and zoom into the relevant part of the screen. **The format is your call, per article.** Choose what teaches best and stays maintainable: annotated screenshots, looping clips, step-by-step visual walkthroughs, interactive demos, or something better. Justify the choices and keep them consistent enough to feel like one system.
 
-**Start small, built to scale.** Launch with a focused set that covers the first week of each audience's journey and does it very well, rather than a large, thin set. The structure, templates, asset workflow and design must make adding the next 50 articles easy and keep them consistent.
+**Start small, built to scale.** A focused launch set done to a very high standard beats a large thin one. The structure, templates and asset workflow must make adding articles cheap and keep them consistent.
 
-## 3. What we want delivered
+## 3. Who we are writing for
 
-1. **A launch set of articles** (suggested 10 to 15, you propose the final list) for the three audiences: Independent Tutor, agency Admin, Student. It must cover at least: getting set up, adding students, scheduling a lesson, running the classroom, getting paid, and the student's first lesson and first homework. Existing guides are a starting point and may be rewritten or replaced.
-2. **A getting-started path** for each audience: a short, ordered route, not a pile of articles.
-3. **A help centre experience** that makes answers easy to find: clear structure, good search, and a layout that is a pleasure to read on a phone and a desktop.
-4. **Visuals for every launch article:** screenshots and/or short demo clips, taken from demo data only (never real people's information).
-5. **A reusable article template and style guide** (voice, structure, how to capture visuals, naming, review process), so someone else can add an article in an afternoon and have it match.
-6. **A scale plan:** a short note on how the structure grows to cover the rest of the product (Homework, Quizzes, Mocks, Recordings, Attendance, booking links, Kavi, settings and so on), and which articles come next.
-7. **Links from the app** into the relevant article on the key screens and in the onboarding tour.
-8. **Update the support contact** on the help site to support@kanvise.com (it currently shows a different address).
+Design for real situations, not abstract personas. Confirm the details with us, but expect:
 
-Implementation choices (content format, search approach, hosting inside `/help`, how videos are produced and served) are yours to propose. Explain your choices and their trade-offs before building.
+- **Independent Tutors:** teaching alone, often part-time, mostly on a phone, not technical, short on time, many sharing links with students over WhatsApp. They need quick answers and reassurance about money.
+- **Agency Admins and Tutors:** running a team; they care about who can see and do what, adding people, and keeping students and payments organised.
+- **Students:** often young, often on a phone, joining via a link, possibly with a poor connection. They need to join a lesson and hand in work without help.
 
-## 4. Non-negotiables
+Assume phones first, patchy connections and limited data. A help page that is heavy or slow fails the people it is for.
 
-- **Accurate.** Every button name and step matches the running app exactly. Describe only what works today, never planned features. If the app and our docs disagree, check the app and tell the owner. Anything on hold (parts of payments, for instance) needs owner confirmation before it is written up.
-- **Our vocabulary.** Use Independent Tutor, tutoring agency, Admin, Tutor, Student, Course, Lesson, Homework, Quiz, Lesson summary. Never use learner, live class, class, session, assignment, report (for what a tutor writes after a lesson), observer, parent, guardian, diagnostic or waiting room. The live room button is **Join classroom**. Source: `docs/engineering/standards/01-product-domain-and-terminology.md` and `07-ui-design-accessibility.md`. Do not use `docs/archive/` as a source.
-- **Accessible.** Proper headings, descriptive links, alt text, captions or transcripts for clips, keyboard and screen-reader friendly, readable for a general audience.
-- **Private.** Demo accounts and invented names only. No real emails, phone numbers, payment or student details in any visual.
-- **Maintainable.** Visuals can be refreshed cheaply when the UI changes. Record how.
+## 4. Where the content comes from
 
-## 5. Way of working
+Do not invent topics. Build the content plan from evidence:
 
-1. **Proposal first:** your read of the references, the proposed article list and structure, the format choices (including how the demo clips work) and a design direction. The owner approves before you build.
-2. **One finished sample** article per audience for tone, look and template sign-off.
-3. **Full launch set,** then a final read-through by the owner on a phone.
+1. **Real support history.** We will give you recent support emails and messages. Group them by how often they occur. The top problems get written first.
+2. **The product itself.** Walk every screen as each type of user and make a feature inventory.
+3. **Our flows and rules.** `docs/design/redesign/` and the standards are the source for intended behaviour and wording. The running app is the final judge. Nothing from `docs/archive/` is authority.
+4. **People who have never seen Kanvise.** Watch two or three real tutors or students attempt a task using only your draft help. Where they stumble is your edit list.
 
-Repository rules (see `AGENTS.md`): read the relevant docs under `docs/engineering/` before changing behaviour or UI; branch from `staging` and open pull requests into `staging` (never straight to `main`); do not change the database, API, auth or deployment for this work. If you think something requires it, stop and raise it. Keep content changes and component changes in separate pull requests where practical. Do not run seed or fixture scripts against production.
+## 5. What we want delivered
 
-## 6. How we will judge it
+1. **Research read-out:** the competitor study, the support-question analysis and the feature inventory, in a few pages.
+2. **Proposal:** content plan (launch set and what follows), information structure, design direction, formats you intend to use, and the technical approach with trade-offs. We approve before you build.
+3. **Launch content:** about 10 to 15 articles across Independent Tutor, agency Admin and Student, covering at least setup, adding students, scheduling, the classroom, getting paid, and a student's first lesson and homework. Plus a **getting-started path** for each audience.
+4. **Troubleshooting that people actually use.** The classroom (camera, microphone, browser, bad connection, "I can't hear anything") will probably be our highest-volume topic. Treat it as its own first-class section, written for someone in a hurry.
+5. **Money and trust pages.** Plain explanations of how payment, payouts and fees work, and what students, tutors and admins can each see. Confirm any payments detail with us before publishing it.
+6. **The help centre experience:** structure, search that handles how people actually phrase things, and an excellent reading experience on a phone.
+7. **Help inside the product** (see section 6).
+8. **A style guide and article template** so another person can add a consistent article in an afternoon.
+9. **A maintenance system** (see section 7).
+10. **Measurement** (see section 8).
+11. **A scale plan:** what the next 20 articles are and in what order (Homework, Quizzes, Mocks, Recordings, Attendance, booking links, Kavi and so on).
 
-- A first-time tutor completes setup and runs a first lesson from the help centre alone, with nobody guiding them.
-- A reader finds the right article within about 30 seconds.
-- It looks like a deliberate, designed part of Kanvise and nobody can say it looks generic.
-- The writing sounds like a person who knows the product, and is correct against today's app.
-- A second person can add a new, consistent article using only your template and style guide.
+## 6. Help should meet people where they are
 
-## 7. Out of scope
+The best help is the help nobody has to go looking for. Please propose and prioritise ideas such as:
 
-Marketing site copy, legal pages, email templates, engineering docs, new product features.
+- Links from key screens, empty states and error messages straight to the exact article, not to the help home.
+- Help results inside the app's existing search, and tie-in with the onboarding tour and the "Getting started" card.
+- Short, human wording at the point of confusion (hints and empty states) so the article is the deep dive, not the first stop.
+- A pre-lesson "check your setup" path that connects to the existing classroom test page.
+- **Shareable student guides:** tutors can send a student a short, friendly "how to join your lesson" page (for WhatsApp, for example), so the tutor does not have to explain it each time. This is likely a high-value feature for us.
+- A contact path that gets us what we need the first time: when to email us, and what context to include, without making the user type it all out.
+- Linking help to "What's new" so a product change and its help update ship together.
+
+You are encouraged to bring your own ideas. Tell us which you recommend and why.
+
+## 7. Keeping it true over time
+
+Out-of-date help is worse than none. Treat accuracy as a product requirement:
+
+- Every article has an owner and a "last verified" date, visible to readers.
+- A way to catch drift: when a button, label or flow changes, we find out which articles are affected. Propose the lightest reliable mechanism.
+- Visuals can be refreshed cheaply (so far as practical, regenerate rather than re-do by hand). Describe how.
+- Help changes are part of "done" for product changes that alter what users see.
+- A routine for turning repeated support questions into articles, with a target time.
+- A review process: who approves new articles and how.
+
+## 8. How we will know it works
+
+Propose measurements that fit a small team, then agree them with us. At minimum:
+
+- Which searches return nothing, and the top things people search for.
+- Which articles are read, and whether they helped ("Was this helpful?" or equivalent).
+- Whether support questions on documented topics fall after launch.
+- Whether new tutors reach their first lesson and first payment faster.
+
+Tell us how and where this data is stored and what it does with user privacy. We already use PostHog; confirm with us before wiring anything. We will give you our current support volume as a baseline.
+
+## 9. Non-negotiables
+
+- **Accurate.** Every label and step matches the running app exactly. Describe only what works today, never planned features. If the app and our docs disagree, check the app and tell us. Anything on hold or in flux (parts of payments, for instance) needs our confirmation first.
+- **Our vocabulary.** Independent Tutor, tutoring agency, Admin, Tutor, Student, Course, Lesson, Homework, Quiz, Lesson summary. Never: learner, live class, class, session, assignment, report (for what a tutor writes after a lesson), observer, parent, guardian, diagnostic, waiting room. The classroom button is **Join classroom**. Sources: `docs/engineering/standards/01-product-domain-and-terminology.md` and `07-ui-design-accessibility.md`.
+- **Accessible.** Proper headings, descriptive links, alt text, captions or transcripts for video, keyboard and screen-reader friendly, respects reduced motion. Text carries every instruction even when visuals are present.
+- **Fast and light.** Set and meet a performance budget that works on a mid-range phone on a weak connection.
+- **Private.** Demo accounts and invented names only in every visual and example.
+- **Ready to grow.** Writing and structure should not block translation or a future assistant that answers questions from these articles. We are not building that now; do not make it hard later.
+
+## 10. Way of working
+
+1. Research read-out and proposal, then approval.
+2. One finished sample article per audience for tone, look and template sign-off.
+3. Full launch set, tested with real first-time users, then our read-through on a phone.
+
+Repository rules (see `AGENTS.md`): read the relevant docs under `docs/engineering/` first; branch from `staging` and open pull requests into `staging` (never straight to `main`); no database, API, auth or deployment changes for this work. If you think you need one, stop and raise it. Do not run seed or fixture scripts against production. Keep content and component changes in separate pull requests where practical.
+
+## 11. How we will judge it
+
+- A first-time tutor completes setup and runs a first lesson from the help centre alone.
+- Someone finds the right answer in about 30 seconds on a phone.
+- It looks and feels deliberately designed, and nobody calls it generic.
+- The writing sounds like a person who knows the product, and is right against today's app.
+- A second person can add a consistent article using only your template and style guide.
+- Support questions on documented topics visibly drop.
+
+## 12. Out of scope
+
+Marketing site copy, legal pages, email templates, engineering docs, new core product features. (Small in-app changes that link to help are in scope.)
