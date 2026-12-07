@@ -117,27 +117,11 @@ export function TourProvider({ enabled, children }: { enabled: boolean; children
     toast.undo({ text: 'Getting started hidden. Find it again under Help.', onUndo: () => send('shown_again') })
   }, [data.kind, send])
 
-  const [replayPending, setReplayPending] = useState(false)
-  const replay = useCallback(() => {
+  const showAgain = useCallback(() => {
     track('tour_replayed', { kind: data.kind })
-    if (data.state.hidden) send('shown_again')
+    send('shown_again')
     if (pathname !== '/dashboard') router.push('/dashboard')
-    setReplayPending(true)
-  }, [data.kind, data.state.hidden, pathname, router, send])
-
-  // The walk-through points at things on the home page, so it waits for them (about 3 seconds at most).
-  useEffect(() => {
-    if (!replayPending || !onHome) return
-    let tries = 0
-    const timer = window.setInterval(() => {
-      tries += 1
-      if (!document.querySelector('[aria-labelledby="dashboard-today"]') && tries < 30) return
-      window.clearInterval(timer)
-      setReplayPending(false)
-      setStops(tourStops(data.kind))
-    }, 100)
-    return () => window.clearInterval(timer)
-  }, [replayPending, onHome, data.kind])
+  }, [data.kind, pathname, router, send])
 
   // Show me how points at the next step's button once the home page has drawn it (about 3 seconds at most).
   const [pointing, setPointing] = useState<TourStep['id'] | null>(null)
@@ -212,7 +196,7 @@ export function TourProvider({ enabled, children }: { enabled: boolean; children
   }
 
   const active = moment === 'journey' || moment === 'welcome'
-  const value: TourContextValue = { data, steps, active: active && steps.length > 0, startStep, skipStep, hide, replay, bookingLink: teaches ? () => setBookingOpen(true) : null }
+  const value: TourContextValue = { data, steps, active: active && steps.length > 0, startStep, skipStep, hide, showAgain, bookingLink: teaches ? () => setBookingOpen(true) : null }
 
   return (
     <TourContext.Provider value={value}>

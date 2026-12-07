@@ -8,7 +8,7 @@ and 21 AU-03 (see "What changes elsewhere").
 |---|---|
 | Welcome card for all four roles (TOUR-01) | First-visit tips (TOUR-07) |
 | Getting started card, sidebar pill, finish card (TOUR-04 to TOUR-06) | After and before the first lesson (TOUR-09, TOUR-10) |
-| Walk-through and **Take the tour** (TOUR-02, TOUR-08) | Student touches (TOUR-11) |
+| Walk-through and **Show getting started** (TOUR-02, TOUR-08) | Student touches (TOUR-11) |
 | Lines inside the New lesson wizard (TOUR-03) | Emails that follow progress (TOUR-12) |
 | Help guides at `/help` (TOUR-13) | The one-minute video (the link shows once `NEXT_PUBLIC_INTRO_VIDEO_URL` is set) |
 | Tour state on the server, sign-in redirects, analytics events | Funnel dashboard in PostHog (TOUR-14) |
@@ -33,7 +33,7 @@ and out of the app:
 | 3. Before the lesson | Day before, and when the classroom opens | One reminder to test the classroom, one coach mark on **Join** | TOUR-10 |
 | 4. After the lesson | First lesson ends | The second moment: the first summary, with Kavi | TOUR-09 |
 | 5. Habits | Week one and two | "When you're ready" ideas, first-visit tips, emails that follow progress | TOUR-06, TOUR-07, TOUR-12 |
-| Throughout | Any time | Help guides, a short video, support chat, Take the tour | TOUR-08, TOUR-13 |
+| Throughout | Any time | Help guides, a short video, support chat | TOUR-08, TOUR-13 |
 
 Empty pages already explain themselves and offer their next action (04, 06,
 05). The tour relies on them for anyone who skips it.
@@ -84,7 +84,7 @@ are kept for a short "where things are" walk-through.
 | TOUR-05 | Getting started card | Above Today: the steps side by side (stacked on phones), the next one open with its button, done ones ticked. **Hide** (with Undo) and a link to the help guides |
 | TOUR-06 | Finish card | A short celebration and up to three "when you're ready" ideas |
 | TOUR-07 | First-visit tip | After the tour: one small tip the first time a person opens certain pages (not built) |
-| TOUR-08 | Replay | **Take the tour** in the Help menu (01 SH-04) runs the walk-through again and brings a hidden card back |
+| TOUR-08 | Bring it back | **Show getting started** in the Help menu (01 SH-04), only while the card is hidden. There is no replay of the walk-through: pointing at menu items taught nothing |
 
 ## Independent tutor
 
@@ -105,6 +105,9 @@ form on the same page.
 Starting a lesson, course, student or tutor never moves the person to another
 page first, from anywhere in the dashboard. Choosing several students or tutors
 is a drop-down list, not a long set of checkboxes.
+
+An agency owner is not counted as a tutor until they choose **Add me as a
+tutor**, so their first step is **Add a tutor**.
 
 **Check your classroom** also ticks once the person has been in a real lesson's
 classroom, not only the test room.
@@ -281,7 +284,7 @@ for students, join a lesson and hand in homework.
 - Opens only on `/dashboard`. An agency owner or admin working as a tutor sees no
   admin tour, and the other way round.
 - **Hide getting started** removes the card and pill, with an **Undo** toast.
-  **Take the tour** brings them back.
+  **Show getting started** brings them back.
 - **Any order.** Doing a step elsewhere ticks it the same way.
 - **The sample course never ticks a step.**
 - If tour state cannot be read, nothing shows and the dashboard works as normal.
@@ -343,7 +346,7 @@ something to compare.
 | Spec | Before | With the tour |
 |---|---|---|
 | 01 SH-02 item 3 and Setup row | Setup card and Setup item | Progress pill (TOUR-04); no Setup item |
-| 01 SH-04 | Help guide to an external site | **Take the tour** and **Help guides** (`/help`) |
+| 01 SH-04 | Help guide to an external site | **Show getting started** (while the card is hidden) and **Help guides** (`/help`) |
 | 02 ONB-08 | Answers save and open `/setup` | Answers save and open `/dashboard` with TOUR-01 |
 | 02 SET-01 to SET-03 | `/setup` page is the guide | Replaced; `/setup` redirects to `/dashboard` |
 | 03 DB-02 | Welcome banner for invited tutors and admins | The tour's welcome card |

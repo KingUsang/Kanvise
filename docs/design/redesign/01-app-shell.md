@@ -39,7 +39,7 @@ Where the redesign differs from the standard, the change is listed in
 
 ## SH-02 · Sidebar, top to bottom
 
-> **Amended by `23-onboarding-tour.md` (7 December 2026):** there is no Setup item or setup card. While the tour runs, a **Getting started** pill sits in the card's place. The Help menu (SH-04) adds **Take the tour**, and **Help guides** opens `/help`.
+> **Amended by `23-onboarding-tour.md` (7 December 2026):** there is no Setup item or setup card. While the tour runs, a **Getting started** pill sits in the card's place. The Help menu (SH-04) adds **Show getting started** while that card is hidden, and **Help guides** opens `/help`.
 
 ### 1. Account card
 - **Agency:** the agency's logo or first letter in a rounded square, a small

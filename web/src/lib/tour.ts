@@ -148,7 +148,7 @@ const nav = (href: string) => `nav[aria-label="Main"] a[href="${href}"]`
 
 const LESSONS_STOP: TourStop = { selector: nav('/dashboard/lessons'), title: 'Your lessons', body: 'Everything scheduled, on a list or a calendar. New lesson is at the top.', phone: 'Find them under Lessons.' }
 
-/** The "where things are" walk-through, also what Take the tour replays. */
+/** The "where things are" walk-through for people invited to an agency, and after a first lesson. */
 export function tourStops(kind: TourKind): TourStop[] {
   if (kind === 'invited_admin') return [
     { selector: nav('/dashboard/tutors'), title: "The agency's tutors", body: 'Add them, remove them, or move their courses.', phone: 'Find them under More, then Tutors.' },

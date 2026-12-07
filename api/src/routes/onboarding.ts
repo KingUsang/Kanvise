@@ -133,6 +133,11 @@ onboardingRouter.put('/', async (c) => {
       if (nameError) {
         console.error('[onboarding] Agency name update failed', { code: nameError.code })
         nameSaved = false
+      } else if (becomesAgency) {
+        // The independent account it started as marked the owner as teaching. An agency
+        // owner only teaches after choosing Add me as a tutor (19 TM-10).
+        const { error: teachError } = await db.from('account_memberships').update({ can_teach: false }).eq('school_id', account.id).eq('person_id', user.id).eq('role', 'admin')
+        if (teachError) console.error('[onboarding] Clearing the owner teaching flag failed', { code: teachError.code })
       }
     }
   }

@@ -11,8 +11,8 @@ export type TourContextValue = {
   startStep: (id: TourStep['id']) => void
   skipStep: (id: TourStep['id']) => void
   hide: () => void
-  /** Take the tour (SH-04): the walk-through again. */
-  replay: () => void
+  /** Show getting started (SH-04): brings back a hidden card. */
+  showAgain: () => void
   /** Make a booking link instead of picking a time. Null for people who don't teach. */
   bookingLink: (() => void) | null
 }

@@ -83,19 +83,24 @@ describe('ShellFrame', () => {
     }
   })
 
-  it('shows the getting started pill and Take the tour while the tour runs (23)', () => {
-    const replay = vi.fn()
-    const tour: TourContextValue = {
-      data: { ...NO_TOUR, kind: 'independent' },
-      steps: tourSteps({ ...NO_TOUR, kind: 'independent' }),
-      active: true,
-      startStep: vi.fn(), skipStep: vi.fn(), hide: vi.fn(), replay, bookingLink: null,
-    }
-    renderShell({ data: adminData() }, (children) => <TourContext.Provider value={tour}>{children}</TourContext.Provider>)
+  const tourWith = (hidden: boolean, showAgain = vi.fn()): TourContextValue => {
+    const data = { ...NO_TOUR, kind: 'independent' as const, state: { welcomeSeen: true, hidden, finished: false } }
+    return { data, steps: tourSteps(data), active: !hidden, startStep: vi.fn(), skipStep: vi.fn(), hide: vi.fn(), showAgain, bookingLink: null }
+  }
+
+  it('shows the getting started pill while the tour runs, with nothing extra under Help (23)', () => {
+    renderShell({ data: adminData() }, (children) => <TourContext.Provider value={tourWith(false)}>{children}</TourContext.Provider>)
     expect(sidebar().getByRole('link', { name: /Getting started/ })).toHaveAttribute('href', '/dashboard')
     fireEvent.click(sidebar().getByRole('button', { name: /Help/ }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Take the tour' }))
-    expect(replay).toHaveBeenCalled()
+    expect(screen.queryByRole('menuitem', { name: /getting started|Take the tour/i })).not.toBeInTheDocument()
+  })
+
+  it('offers to bring a hidden getting started card back', () => {
+    const showAgain = vi.fn()
+    renderShell({ data: adminData() }, (children) => <TourContext.Provider value={tourWith(true, showAgain)}>{children}</TourContext.Provider>)
+    fireEvent.click(sidebar().getByRole('button', { name: /Help/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show getting started' }))
+    expect(showAgain).toHaveBeenCalled()
   })
 
   it('shows no pill once there is no tour', () => {
