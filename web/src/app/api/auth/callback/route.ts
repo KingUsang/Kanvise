@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { OAUTH_CONTEXT_COOKIE, readOAuthContext } from '@/lib/auth/oauth-context'
 import { postAuthDestination, type KanviseRole } from '@/lib/auth-continuation'
 import { getApiUrl } from '@/config/api'
+import { signInLandingPath } from '@/lib/landing-path'
 import { safeRedirectPath } from '@/lib/safe-redirect'
 import { ACCOUNT_APP_COOKIE_NAME, ACCOUNT_COOKIE_NAME } from '@/lib/account-cookie'
 
@@ -65,7 +66,8 @@ export async function GET(request: Request) {
   const profileResponse = await fetch(`${getApiUrl()}/auth/me`, { headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: 'no-store', signal: AbortSignal.timeout(PROFILE_INIT_TIMEOUT_MS) }).catch(() => null)
   if (profileResponse?.ok && context.intent === 'login') {
     const body = await profileResponse.json().catch(() => null)
-    const destination = postAuthDestination({ role: body?.user?.role as KanviseRole, schoolId: body?.user?.school_id, redirect: context.returnTo })
+    const role = body?.user?.role as KanviseRole
+    const destination = await signInLandingPath({ destination: postAuthDestination({ role, schoolId: body?.user?.school_id, redirect: context.returnTo }), redirect: context.returnTo, role, accessToken: data.session.access_token, apiUrl: getApiUrl() })
     const response = NextResponse.redirect(new URL(destination, origin))
     response.cookies.delete(OAUTH_CONTEXT_COOKIE)
     // A new sign-in starts without a previously selected account (DEV-SEC-005).

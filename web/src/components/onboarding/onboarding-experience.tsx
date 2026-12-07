@@ -12,13 +12,13 @@ import { OnboardingChat } from './onboarding-chat'
 import { OnboardingForm } from './onboarding-form'
 import { track } from '@/lib/analytics/posthog-client'
 
-export const SETUP_PATH = '/dashboard/setup'
+export const SETUP_PATH = '/dashboard'
 
 type Save = 'idle' | 'saving' | 'failed'
 
 /**
  * ONB-01 to ONB-11: the full-page onboarding with no sidebar. Saves the
- * answers and opens /setup straight away (ONB-08). Skip setup applies the
+ * answers and opens the dashboard straight away, where the tour starts (23). Skip setup applies the
  * ONB-09 defaults.
  */
 export function OnboardingExperience({ firstName, another = false }: { firstName: string; /** ONB-12: a second account for a signed-in person. */ another?: boolean }) {

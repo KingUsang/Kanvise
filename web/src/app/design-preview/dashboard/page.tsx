@@ -16,7 +16,7 @@ function one(value: string | string[] | undefined) {
  * without a network. A 404 unless NEXT_PUBLIC_ENABLE_DESIGN_PREVIEW=1.
  *
  * Query: role=independent|tutor|admin, data=populated|empty|quiet-today|loading|attention (attention adds the Needs attention lesson rows and Suggestions), classroom (a lesson running now, Links to send, Live now for an admin),
- * setup=1 (shows the sidebar setup card), mine=1 (admin, Mine only on).
+ * mine=1 (admin, Mine only on).
  */
 export default async function DashboardPreviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (process.env.NEXT_PUBLIC_ENABLE_DESIGN_PREVIEW !== '1') notFound()
@@ -27,7 +27,6 @@ export default async function DashboardPreviewPage({ searchParams }: { searchPar
     <DashboardPreview
       role={role}
       data={data === 'empty' || data === 'quiet-today' || data === 'loading' || data === 'attention' || data === 'classroom' ? data : 'populated'}
-      setup={one(params.setup) === '1'}
       mine={one(params.mine) === '1'}
     />
   )

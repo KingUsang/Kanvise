@@ -3,8 +3,6 @@ export type DashboardCapabilities = {
   isTutor: boolean
   setupRequired?: boolean
   organisationType?: 'centre' | 'independent'
-  /** The setup checklist has rows to show and is not finished (02 SET-01). */
-  setupVisible?: boolean
 }
 
 export type DashboardAccess = 'all' | 'admin' | 'tutor' | 'shared'
@@ -56,7 +54,6 @@ export const dashboardNavGroupLabels: Record<DashboardNavGroupId, string | null>
  *
  * | Spec item  | Step 1 target            | Shown to                                         |
  * |------------|--------------------------|--------------------------------------------------|
- * | Setup      | /dashboard/setup         | account owner, while the checklist has rows to do |
  * | Dashboard  | /dashboard               | all staff                                        |
  * | Calendar   | /dashboard/schedule      | shared (the new calendar replaces the page at this address in step 4b) |
  * | Lessons    | /dashboard/lessons       | shared: admins see all, agency tutors their own (05) |
@@ -112,22 +109,13 @@ export const setupNavItem: DashboardNavItem = {
   keywords: ['setup', 'agency'],
 }
 
-/** Setup sits above Dashboard while the checklist is unfinished (01 SH-02). */
-export const setupChecklistNavItem: DashboardNavItem = {
-  label: 'Setup',
-  href: '/dashboard/setup',
-  icon: 'setup',
-  group: 'top',
-  access: 'admin',
-  keywords: ['setup', 'checklist', 'get started'],
-}
-
 type RouteRule = { href: string; access: DashboardAccess; agencyOnly?: boolean; title: string }
 
 /** Access rules and phone titles for every staff route, linked or not. */
 export const dashboardRouteRules: RouteRule[] = [
   ...[...dashboardNavItems, ...retiredNavItems].map(({ href, access, agencyOnly, label }) => ({ href, access, agencyOnly, title: label })),
   { href: '/dashboard/lessons/live', access: 'admin', title: 'Live lessons' },
+  // Old links to the checklist; the page sends them to the dashboard, where the tour is (23).
   { href: '/dashboard/setup', access: 'admin', title: 'Setup' },
   { href: '/dashboard/profile', access: 'shared', title: 'My profile' },
   { href: '/dashboard/school-setup', access: 'admin', title: 'Set up tutoring agency' },
@@ -159,8 +147,7 @@ export function canAccessDashboardItem(item: Pick<DashboardNavItem, 'access' | '
 
 export function getDashboardNavItems(capabilities: DashboardCapabilities) {
   if (capabilities.setupRequired) return [setupNavItem]
-  const items = dashboardNavItems.filter((item) => canAccessDashboardItem(item, capabilities))
-  return capabilities.setupVisible && capabilities.isAdmin ? [setupChecklistNavItem, ...items] : items
+  return dashboardNavItems.filter((item) => canAccessDashboardItem(item, capabilities))
 }
 
 /** Visible items in SH-02 groups. A group with no visible items is left out. */

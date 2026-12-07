@@ -4,6 +4,8 @@ import type { ChangelogEntry } from '@/content/changelog'
 import { ShellFrame } from './shell-frame'
 import { NotAvailable } from './not-available'
 import type { ShellActions, ShellData } from './types'
+import { TourContext, type TourContextValue } from '@/components/tour/tour-context'
+import { NO_TOUR, tourSteps } from '@/lib/tour'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/dashboard' }))
 
@@ -48,12 +50,12 @@ function renderShell({ data = adminData(), shellActions = actions(), helpUrl, pa
   helpUrl?: string
   pathname?: string
   initialOverlay?: Parameters<typeof ShellFrame>[0]['initialOverlay']
-} = {}) {
-  return render(
+} = {}, wrap: (children: React.ReactElement) => React.ReactElement = (children) => children) {
+  return render(wrap(
     <ShellFrame shellData={data} actions={shellActions} links={{ helpUrl, changelog: entries }} pathname={pathname} initialOverlay={initialOverlay}>
       <h1>Page</h1>
     </ShellFrame>,
-  )
+  ))
 }
 
 function sidebar() {
@@ -81,21 +83,24 @@ describe('ShellFrame', () => {
     }
   })
 
-  it('shows the setup card with its count until setup is finished (SH-02)', () => {
-    renderShell({ data: adminData({ capabilities: { isAdmin: true, isTutor: true, organisationType: 'centre', setupVisible: true }, setup: { completed: 2, total: 5, label: '2/5 completed' } }) })
-    const card = sidebar().getByRole('link', { name: /Set up your account/ })
-    expect(card).toHaveAttribute('href', '/dashboard/setup')
-    expect(within(card).getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '2')
-    expect(within(card).getByText('2/5 completed')).toBeInTheDocument()
-    expect(sidebar().getByRole('link', { name: 'Setup' })).toHaveAttribute('href', '/dashboard/setup')
+  it('shows the getting started pill and Take the tour while the tour runs (23)', () => {
+    const replay = vi.fn()
+    const tour: TourContextValue = {
+      data: { ...NO_TOUR, kind: 'independent' },
+      steps: tourSteps({ ...NO_TOUR, kind: 'independent' }),
+      active: true,
+      startStep: vi.fn(), skipStep: vi.fn(), hide: vi.fn(), replay, bookingLink: null,
+    }
+    renderShell({ data: adminData() }, (children) => <TourContext.Provider value={tour}>{children}</TourContext.Provider>)
+    expect(sidebar().getByRole('link', { name: /Getting started/ })).toHaveAttribute('href', '/dashboard')
+    fireEvent.click(sidebar().getByRole('button', { name: /Help/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Take the tour' }))
+    expect(replay).toHaveBeenCalled()
   })
 
-  it('shows no setup card for invited staff or once setup is done', () => {
-    renderShell({ data: tutorData() })
-    expect(sidebar().queryByText('Set up your account')).toBeNull()
-    cleanup()
-    renderShell({ data: adminData({ setup: null }) })
-    expect(sidebar().queryByText('Set up your account')).toBeNull()
+  it('shows no pill once there is no tour', () => {
+    renderShell({ data: adminData() })
+    expect(screen.queryByRole('link', { name: /Getting started/ })).not.toBeInTheDocument()
   })
 
   it('renders exactly one main landmark with the skip link target', () => {
