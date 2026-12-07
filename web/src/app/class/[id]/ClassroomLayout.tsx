@@ -30,19 +30,6 @@ html:has([data-classroom-layout]) body {
   min-height: 0 !important;
   max-height: 100% !important;
 }
-body.dark:has([data-classroom-layout]) {
-  color-scheme: dark;
-}
-body.dark:has([data-classroom-layout]) [role="complementary"],
-body.dark:has([data-classroom-layout]) [data-layout^="sheet-"] > div {
-  scrollbar-color: #4a4590 #14112e;
-}
-body.dark:has([data-classroom-layout]) [data-layout^="sheet-"],
-body.dark:has([data-classroom-layout]) [data-layout^="sheet-"] > header {
-  background-color: #14112e !important;
-  border-color: #3a3580 !important;
-  color: #ece9fb !important;
-}
 `
 
 function useMatches(query: string): boolean {
@@ -110,7 +97,7 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
           role="complementary"
           aria-label="Lesson tools"
           hidden={collapsed}
-          className="animate-dashboard-step-back h-full min-h-0 overflow-y-auto border-r border-[#e5e1dd] bg-[#fbf9f8] p-4 font-sans text-[#27242d] dark:border-[#3a3580] dark:bg-[#14112e] dark:text-[#ece9fb]"
+          className="animate-dashboard-step-back h-full min-h-0 overflow-y-auto border-r border-[#e5e1dd] bg-[#fbf9f8] p-4 font-sans text-[#27242d]"
         >
           {tools}
         </section>
@@ -123,7 +110,7 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
               aria-label="Lesson tools"
               aria-haspopup="dialog"
               aria-expanded={toolsOpen}
-              className="dashboard-press inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#3a3580] bg-[#312783] px-3.5 text-sm font-medium text-white shadow-lg hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0] dark:bg-[#5b4fd6] dark:hover:bg-[#6b60e0]"
+              className="dashboard-press inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#3a3580] bg-[#312783] px-3.5 text-sm font-medium text-white shadow-lg hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0]"
             >
               <span className="material-symbols-outlined text-lg" aria-hidden="true">tune</span>
               <span>Tools</span>
@@ -135,7 +122,7 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
         <Tooltip content="Show Lesson tools" side="right" describes={false} className="h-full">
           <button
             key="tab" type="button" onClick={() => setCollapsed(false)} aria-label="Show Lesson tools" aria-expanded={false}
-            className="dashboard-press animate-dashboard-step-back flex h-full min-h-11 w-11 shrink-0 flex-col items-center gap-2 border-r border-[#e5e1dd] bg-[#fbf9f8] pt-3 text-[#27242d] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783] dark:border-[#3a3580] dark:bg-[#1b1840] dark:text-white dark:hover:bg-[#26225a] dark:focus-visible:outline-[#a9a2f0]"
+            className="dashboard-press animate-dashboard-step-back flex h-full min-h-11 w-11 shrink-0 flex-col items-center gap-2 border-r border-[#e5e1dd] bg-[#fbf9f8] pt-3 text-[#27242d] hover:bg-[#f2f0f4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#312783]"
           >
             <span className="material-symbols-outlined text-xl" aria-hidden="true">chevron_right</span>
             <span className="rotate-180 text-[11px] font-medium tracking-wide [writing-mode:vertical-rl]">Tools</span>
@@ -154,7 +141,7 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
       </div>
       {mode === 'drawer' ? (
         <Sheet open={toolsOpen} onClose={() => onToolsOpenChange(false)} title="Lesson tools" hideTitle side={sideDrawer ? 'right' : 'bottom'}>
-          <div className="-m-4 min-h-full bg-[#fbf9f8] p-4 font-sans text-[#27242d] dark:bg-[#14112e] dark:text-[#ece9fb]">
+          <div className="-m-4 min-h-full bg-[#fbf9f8] p-4 font-sans text-[#27242d]">
             {tools}
           </div>
         </Sheet>

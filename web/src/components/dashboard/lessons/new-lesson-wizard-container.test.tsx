@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ session: {} as unknown, fetchLessonOptions: vi.fn(), scheduleLessons: vi.fn(), scheduleOneOffLesson: vi.fn(), checkLessonClashes: vi.fn(), fetchAllStudents: vi.fn(), fetchPayoutAccount: vi.fn(), createPaymentLink: vi.fn(), fetchNairaEstimate: vi.fn(), fetchAvailability: vi.fn() }))
+const mocks = vi.hoisted(() => ({ session: {} as unknown, fetchLessonOptions: vi.fn(), scheduleLessons: vi.fn(), scheduleOneOffLesson: vi.fn(), checkLessonClashes: vi.fn(), fetchAllStudents: vi.fn(), fetchPayoutAccount: vi.fn(), createPaymentLink: vi.fn(), fetchAvailability: vi.fn() }))
 
 vi.mock('@/lib/dashboard-session', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/dashboard-session')>()), useDashboardSession: () => mocks.session }))
 vi.mock('@/lib/account-preference', () => ({ useActiveAccountId: () => 'account-1' }))
@@ -16,7 +16,7 @@ vi.mock('@/lib/lessons-api', async (importOriginal) => ({
   checkLessonClashes: mocks.checkLessonClashes,
 }))
 vi.mock('@/lib/students-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/students-api')>()), fetchAllStudents: mocks.fetchAllStudents }))
-vi.mock('@/lib/payments-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/payments-api')>()), fetchPayoutAccount: mocks.fetchPayoutAccount, createPaymentLink: mocks.createPaymentLink, fetchNairaEstimate: mocks.fetchNairaEstimate, fetchAvailability: mocks.fetchAvailability }))
+vi.mock('@/lib/payments-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/payments-api')>()), fetchPayoutAccount: mocks.fetchPayoutAccount, createPaymentLink: mocks.createPaymentLink, fetchAvailability: mocks.fetchAvailability }))
 
 import { fixtureCourse } from './lesson-fixtures'
 import { NewLessonWizardContainer } from './new-lesson-wizard-container'
@@ -31,7 +31,6 @@ beforeEach(() => {
   mocks.checkLessonClashes.mockResolvedValue({ occurrences: 1, clashes: [] })
   mocks.fetchAllStudents.mockResolvedValue([{ id: 's-1', first_name: 'Ada', last_name: 'Obi', email: 'ada@example.com' }])
   mocks.fetchPayoutAccount.mockResolvedValue({ subaccount_code: 'ACCT_1', business_name: 'ADA OBI', bank_code: '058', account_number: '0123456789' })
-  mocks.fetchNairaEstimate.mockResolvedValue({ rate: 2000, naira: '₦40,000.00' })
   mocks.fetchAvailability.mockResolvedValue({ tutor_id: 't-1', windows: [], settings: { timezone: 'Africa/Lagos', min_notice_minutes: 720, buffer_minutes: 0, horizon_days: 30, cancel_notice_hours: 24 } })
   mocks.createPaymentLink.mockResolvedValue({ id: 'link-1', url: 'https://kanvise.com/pay/abc', price: { minor: 2000, currency: 'GBP', display: '£20.00' }, client_email: 'ada@example.com', emailed: true })
   mocks.scheduleOneOffLesson.mockResolvedValue({ lesson_ids: ['l-1'], first_lesson_id: 'l-1', course_id: 'hidden', count: 1 })
@@ -152,12 +151,13 @@ describe('New lesson wizard container', () => {
     expect(await screen.findByText(/Payments go to ADA OBI/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'GBP' } })
     fireEvent.change(screen.getByLabelText('Price'), { target: { value: '20' } })
-    expect(await screen.findByText(/₦40,000.00 at today's rate/)).toBeInTheDocument()
+    expect(screen.queryByText(/naira/i)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByText('£20.00')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Create and send link|Create and get link/ }))
     await waitFor(() => expect(mocks.createPaymentLink).toHaveBeenCalledWith(expect.objectContaining({ target: 'lesson', lesson_id: 'l-1', currency: 'GBP', price: '20' })))
     expect(await screen.findByDisplayValue('https://kanvise.com/pay/abc')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Preview' })).toHaveAttribute('href', 'https://kanvise.com/pay/abc')
     expect(screen.getByText(/Sent to ada@example.com/)).toBeInTheDocument()
   })
 

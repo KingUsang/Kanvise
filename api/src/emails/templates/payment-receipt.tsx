@@ -8,7 +8,6 @@ export function PaymentReceiptEmail({ logoUrl, footer, timeZone, ...input }: Pay
     <EmailHeading eyebrow="PAYMENT RECEIVED">Thank you, {input.payerName}.</EmailHeading>
     <Text style={templateStyles.copy}>Your payment to <strong>{input.tutorName}</strong> for <strong>{input.title}</strong> was successful.</Text>
     <Text style={templateStyles.detail}><strong>Amount:</strong> {input.price}</Text>
-    {input.nairaCharged ? <Text style={templateStyles.detail}><strong>Charged to your card as:</strong> {input.nairaCharged}. Your bank converts it.</Text> : null}
     <Text style={templateStyles.detail}><strong>Reference:</strong> {input.paymentReference}</Text>
     <Text style={templateStyles.detail}><strong>Paid:</strong> {formatLongEmailDate(input.paidAt, timeZone)}</Text>
     {input.whenText ? <Text style={templateStyles.detail}><strong>When:</strong> {input.whenText}</Text> : null}

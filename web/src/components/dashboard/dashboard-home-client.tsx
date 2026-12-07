@@ -1,5 +1,6 @@
 "use client";
 
+import { viewerZone } from "@/lib/time-zone";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QueryErrorState, QueryFailure } from "@/components/common/query-error-state";
@@ -27,14 +28,6 @@ import type { DashboardOverview } from "@/lib/dashboard-overview";
 import { courseQueryKeys, deleteSampleCourse } from "@/lib/courses-api";
 import { onboardingQueryKeys } from "@/lib/onboarding-api";
 import { useHasRealCourse, useSampleCourse } from "@/lib/use-sample-course";
-
-function browserTimezone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Lagos";
-  } catch {
-    return "Africa/Lagos";
-  }
-}
 
 export function DashboardHomeClient() {
   const sessionQuery = useDashboardSession();
@@ -71,7 +64,7 @@ export function DashboardHomeClient() {
     refetchInterval: 60_000,
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<DashboardOverview> => {
-      const params = new URLSearchParams({ tz: browserTimezone(), week: String(weekOffset) });
+      const params = new URLSearchParams({ tz: viewerZone(), week: String(weekOffset) });
       if (mineOnly) params.set("mine", "1");
       const response = await authenticatedFetch(
         supabase,

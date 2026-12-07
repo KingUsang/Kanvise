@@ -105,12 +105,6 @@ export async function closePaymentLink(id: string) {
   return (await apiRequest<{ data: PaymentLink }>(links(`/${encodeURIComponent(id)}/close`), "We couldn't close the link. Try again.", json('POST', {}))).data
 }
 
-/** What a price is worth in naira today. `naira` is null when the rate is unavailable or the price is empty. */
-export async function fetchNairaEstimate(currency: PriceCurrency, price: string, signal?: AbortSignal) {
-  const query = `?currency=${encodeURIComponent(currency)}&price=${encodeURIComponent(price)}`
-  return (await apiRequest<{ data: { rate: number | null; naira: string | null } }>(links(`/rate${query}`), "We couldn't look up the exchange rate.", { signal })).data
-}
-
 /** The message a tutor shares on WhatsApp. */
 export function whatsappShareUrl(message: string) {
   return `https://wa.me/?text=${encodeURIComponent(message)}`

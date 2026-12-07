@@ -5,16 +5,14 @@ import Link from 'next/link'
 import { Calendar as CalendarIcon, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, List, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
-import { ModalDialog } from '@/components/ui/dialog'
 import { Fab } from '@/components/ui/fab'
 import { ActiveFilterChips } from '@/components/ui/filter-sheet'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
 import { ErrorState, StaleDataNotice } from '@/components/dashboard/async-states'
-import { TimezonePicker } from '@/components/dashboard/settings/timezone-picker'
 import { lessonPersonName, type CalendarData, type CalendarLesson } from '@/lib/lessons-api'
-import { chipStatus, lessonClockText, statusWord, zoneAbbreviation, zoneLabel } from '@/lib/lessons-format'
+import { chipStatus, lessonClockText, statusWord } from '@/lib/lessons-format'
 import { AgendaList, MonthGrid, MoveHelp, TimeGrid } from './calendar-grids'
 import { CalendarFilterMenu, type FilterChoices } from './calendar-filter-menu'
 import { CalendarPopover } from './calendar-popover'
@@ -100,7 +98,6 @@ export type CalendarViewProps = {
   onNew: (date?: string, time?: string) => void
   onRetry: () => void
   onFiltersChange?: (filters: CalendarFilters) => void
-  onZoneChange?: (zone: string) => void
   onShowMore?: () => void
   /** A lesson was dropped, or Enter pressed in a keyboard move, on a new time. */
   onMove?: (lesson: CalendarLesson, target: MoveTarget) => void
@@ -120,11 +117,10 @@ export function CalendarView(props: CalendarViewProps) {
   const {
     state, view, views, month, selected, today, zone, nowLocal, online, showTutor, onViewChange, onNavigate, onSelect, onToday, onOpenDay, onNew, onRetry,
     filters = emptyCalendarFilters, choices = { courses: [], students: [], tutors: [] }, choicesLoading = false, agendaDays = AGENDA_STEP_DAYS,
-    canMove = () => false, onFiltersChange = () => undefined, onZoneChange = () => undefined, onShowMore = () => undefined, onMove = () => undefined,
+    canMove = () => false, onFiltersChange = () => undefined, onShowMore = () => undefined, onMove = () => undefined,
     onReschedule = () => undefined, onCancel = () => undefined, preview,
   } = props
   const [opened, setOpened] = useState<CalendarLesson | null>(() => (preview?.popoverLessonId && state.kind === 'ready' ? state.data.lessons.find((lesson) => lesson.id === preview.popoverLessonId) ?? null : null))
-  const [zoneOpen, setZoneOpen] = useState(false)
   const ready = state.kind === 'ready' ? state.data : null
   const loading = state.kind === 'loading' || (state.kind === 'ready' && Boolean(state.fetching))
   const lessons = useMemo(() => (ready?.lessons ?? []).filter((lesson) => showsLesson(lesson, filters)), [ready, filters])
@@ -192,10 +188,6 @@ export function CalendarView(props: CalendarViewProps) {
           </div>
         </div>
       </div>
-      <p className="text-dashboard-secondary text-dashboard-muted">
-        Times in {zoneLabel(zone)}{zoneAbbreviation(zone) ? ` (${zoneAbbreviation(zone)})` : ''}.{' '}
-        <button type="button" onClick={() => setZoneOpen(true)} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Change</button>
-      </p>
       <ActiveFilterChips
         filters={chips}
         onRemove={(key) => onFiltersChange(key === 'statuses' ? { ...filters, statuses: null } : { ...filters, [key]: '' })}
@@ -286,19 +278,6 @@ export function CalendarView(props: CalendarViewProps) {
         onReschedule={(lesson) => { setOpened(null); onReschedule(lesson) }}
         onCancel={(lesson) => { setOpened(null); onCancel(lesson) }}
       />
-      <ModalDialog
-        open={zoneOpen}
-        onClose={() => setZoneOpen(false)}
-        size="sm"
-        title="Times in"
-        subtitle="This changes how the calendar shows times. It does not change your profile."
-        footer={<Button variant="primary" onClick={() => setZoneOpen(false)}>Done</Button>}
-      >
-        <div className="space-y-3">
-          <TimezonePicker value={zone} onChange={(next) => { if (next) onZoneChange(next) }} label="Calendar time zone" />
-          <p className="text-dashboard-small text-dashboard-muted">To change your own time zone everywhere, use <Link href="/dashboard/settings" className="font-medium text-dashboard-primary hover:underline">Settings</Link>.</p>
-        </div>
-      </ModalDialog>
     </div>
   )
 }

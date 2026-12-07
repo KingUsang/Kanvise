@@ -38,7 +38,7 @@ const data = (selected: string, lessons: CalendarLesson[]): CalendarData => ({ t
 function setup(lessons: CalendarLesson[], over: Partial<CalendarViewProps> = {}) {
   const handlers = {
     onViewChange: vi.fn(), onNavigate: vi.fn(), onSelect: vi.fn(), onToday: vi.fn(), onOpenDay: vi.fn(), onNew: vi.fn(), onRetry: vi.fn(),
-    onFiltersChange: vi.fn(), onZoneChange: vi.fn(), onShowMore: vi.fn(), onMove: vi.fn(), onReschedule: vi.fn(), onCancel: vi.fn(),
+    onFiltersChange: vi.fn(), onShowMore: vi.fn(), onMove: vi.fn(), onReschedule: vi.fn(), onCancel: vi.fn(),
   }
   const selected = over.selected ?? '2037-03-04'
   render(
@@ -405,21 +405,6 @@ describe('Filter menu (CAL-06)', () => {
       expect(handlers.onFiltersChange).toHaveBeenCalledWith(emptyCalendarFilters)
       cleanup()
     }
-  })
-})
-
-describe('Time zone line (CAL-01)', () => {
-  it('has a Change link that opens a picker and changes only the view', () => {
-    const handlers = setup([indices])
-    expect(screen.getByText(/^Times in Lagos time/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
-    const dialog = screen.getByRole('dialog', { name: 'Times in' })
-    expect(dialog).toHaveTextContent('It does not change your profile.')
-    fireEvent.change(within(dialog).getByRole('searchbox', { name: /Search calendar time zone/ }), { target: { value: 'London' } })
-    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Calendar time zone' }), { target: { value: 'Europe/London' } })
-    expect(handlers.onZoneChange).toHaveBeenCalledWith('Europe/London')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 

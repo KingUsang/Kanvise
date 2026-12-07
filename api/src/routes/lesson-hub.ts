@@ -277,7 +277,7 @@ lessonHubRouter.get('/options', staff, async (c) => {
     const studentIds = [...new Set([...people.students.values()].flatMap((list) => list.map((student) => student.id)))]
     for (const part of chunks(studentIds)) {
       for (const row of (rethrow(await db.from('user_profiles').select('id, timezone').in('id', part)) as Array<{ id: string; timezone: string | null }> | null) || []) {
-        studentZones.set(row.id, isValidTimezone(row.timezone) ? (row.timezone as string) : null)
+        studentZones.set(row.id, isValidTimezone(row.timezone) && row.timezone !== 'UTC' ? (row.timezone as string) : null)
       }
     }
     const [school, profile] = await Promise.all([
@@ -285,7 +285,7 @@ lessonHubRouter.get('/options', staff, async (c) => {
       db.from('user_profiles').select('timezone').eq('id', user.id).maybeSingle(),
     ])
     if (school.error || profile.error) throw school.error || profile.error
-    const personZone = isValidTimezone(profile.data?.timezone) ? profile.data.timezone : null
+    const personZone = isValidTimezone(profile.data?.timezone) && profile.data.timezone !== 'UTC' ? profile.data.timezone : null
     const zone = personZone ?? (await accountZone(account.id))
     const minutes = Number(school.data?.default_lesson_minutes)
 

@@ -14,7 +14,6 @@ export type PublicOffer = {
   school_name: string
   price: string
   currency: string
-  naira_estimate: string | null
   rate_unavailable: boolean
   booking: 'fixed' | 'payer_picks'
   duration_minutes: number | null
@@ -28,7 +27,7 @@ export type PublicOffer = {
 }
 
 export type CheckoutInput = { name: string; email: string; phone?: string; student_name?: string; student_email?: string }
-export type OrderStatus = { status: string; title: string | null; price: string; naira: string | null; booking_status: string }
+export type OrderStatus = { status: string; title: string | null; price: string; booking_status: string }
 
 const base = () => `${getApiUrl()}/public/pay`
 

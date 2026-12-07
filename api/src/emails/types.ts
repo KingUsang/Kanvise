@@ -47,8 +47,6 @@ export type PaymentReceiptEmailInput = {
   schoolName: string
   title: string
   price: string
-  /** The naira amount charged, e.g. "₦43,120.00". Null when the price was set in naira. */
-  nairaCharged: string | null
   paymentReference: string
   paidAt: string
   /** The one thing to do next: join the lesson, or pick a time. Always an absolute link. */

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { SignedInDashboardLayout } from "@/components/dashboard/signed-in-layout";
+import { TimeZoneSync } from "@/components/shell/time-zone-sync";
 import { ShellFirstPaintSkeleton } from "@/components/shell/first-paint-skeleton";
 
 /**
@@ -14,7 +15,10 @@ export default function DashboardLayout({
 }) {
   return (
     <Suspense fallback={<ShellFirstPaintSkeleton />}>
-      <SignedInDashboardLayout>{children}</SignedInDashboardLayout>
+      <SignedInDashboardLayout>
+        <TimeZoneSync />
+        {children}
+      </SignedInDashboardLayout>
     </Suspense>
   );
 }

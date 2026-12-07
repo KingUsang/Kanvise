@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, MessageCircle } from 'lucide-react'
+import { Check, Copy, Eye, MessageCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button, LinkButton } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -10,7 +10,7 @@ import { useActiveAccountId } from '@/lib/account-preference'
 import { closePaymentLink, fetchPaidBadge, fetchTargetLinks, paymentTargetKeys, whatsappShareUrl, type PaymentTarget } from '@/lib/payments-api'
 import { LinkStatus } from './payments-view'
 
-/** What an agency tutor sees: a chip that says the lesson or course is paid. No payer, no amounts in naira, no link. */
+/** What an agency tutor sees: a chip that says the lesson or course is paid. No payer, no money received, no link. */
 export function PaidChip({ target }: { target: PaymentTarget }) {
   const accountId = useActiveAccountId()
   const badge = useQuery({ queryKey: paymentTargetKeys.badge(accountId, target), queryFn: () => fetchPaidBadge(target), staleTime: 60_000 })
@@ -77,6 +77,7 @@ export function PaymentLinkCard({ target }: { target: PaymentTarget }) {
               <span className="text-dashboard-small text-dashboard-muted">{summary(link.status, link.paid_count, link.seats_left)}</span>
             </div>
             <div className="flex flex-wrap gap-2">
+              <LinkButton variant="outline" href={link.url} target="_blank" rel="noopener noreferrer" icon={<Eye aria-hidden="true" className="size-4" />}>Preview</LinkButton>
               <Button variant="outline" onClick={() => void copy(link.url, link.id)} icon={copied === link.id ? <Check aria-hidden="true" className="size-4" /> : <Copy aria-hidden="true" className="size-4" />}>{copied === link.id ? 'Copied' : 'Copy link'}</Button>
               <LinkButton variant="outline" href={whatsappShareUrl(`${link.title}: pay ${link.price.display} here ${link.url}`)} target="_blank" rel="noopener noreferrer" icon={<MessageCircle aria-hidden="true" className="size-4" />}>WhatsApp</LinkButton>
               {link.status === 'active' ? <Button variant="quiet" disabled={closing === link.id} onClick={() => void close(link.id)}>Close link</Button> : null}
