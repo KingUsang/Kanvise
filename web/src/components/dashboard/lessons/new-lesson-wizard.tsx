@@ -9,28 +9,31 @@ import { createStudent } from '@/lib/students-api'
 import { createPaymentLink, type NewPaymentLink, type PaymentLink } from '@/lib/payments-api'
 import { PaymentFields, type PayoutState } from '../payments/payment-fields'
 import { PaymentLinkSuccess } from '../payments/payment-link-success'
-import { priceSummary, toLinkInput, toPickLinkInput, validatePayment, type PaymentErrors, type PaymentValues } from '../payments/payment-model'
+import { priceSummary, toLinkInput, toPickLinkInput, validatePayment, type PaymentErrors } from '../payments/payment-model'
 import { viewerZone, weekdayOf } from '@/lib/lessons-format'
 import { useOnline } from '@/lib/offline/use-online'
 import { toast } from '@/lib/toast'
 import {
-  courseDefaults, dayOf, durationOf, emptyWizardValues, prefillValues, toClashInput, toNewLessonInput, toOneOffInput, validateCourseStep, validateTimeStep, WIZARD_STEPS, WIZARD_STEPS_WITH_PAYMENT, wizardIsDirty,
+  courseDefaults, dayOf, durationOf, emptyWizardValues, prefillValues, startsNow, toClashInput, toNewLessonInput, toOneOffInput, validateStudentStep, validateTimeStep, WIZARD_STEPS, WIZARD_STEPS_WITH_PAYMENT, wizardIsDirty,
   type WizardErrors, type WizardPrefill, type WizardValues,
 } from './lesson-wizard-model'
 import { LessonCourseStep, LessonModeCards, LessonOneOffStep, LessonReviewStep, PickTimeChoice, LessonTimeStep, type ClashState, type OneOffStudent } from './lesson-wizard-steps'
 import { useClashCheck } from './use-clash-check'
+import { LessonLinkReady } from './open-link'
+import { fetchOpenLink } from '@/lib/classroom-api'
+import { useTour } from '@/components/tour/tour-context'
+import { TourHint } from '@/components/tour/tour-hint'
 
 const SCHEDULE_OFFLINE = "You're offline. You can schedule this lesson when you're back online."
 
 /** Server answers that explain themselves and are safe to show; everything else gets the one fixed line (LW-3). */
 const SPECIFIC_FAILURES = ['NOT_IN_FUTURE', 'TOO_MANY_LESSONS', 'COURSE_NOT_AVAILABLE', 'COURSE_ARCHIVED', 'SAMPLE_COURSE', 'STUDENT_NOT_ON_COURSE', 'TUTOR_NOT_ON_COURSE', 'TUTOR_TIME_CONFLICT']
 
-const ONE_OFF_SUBTITLE = "Pick who it's for."
 const SUBTITLES: Record<string, string> = {
-  'Course and students': "Pick a course and who's attending.",
-  'Topic and time': "What's this lesson about, and when is it?",
-  Payment: 'Free, or paid by the student or their parent.',
-  'Review and schedule': 'Check the details before scheduling.',
+  Lesson: "What's it about, and when?",
+  'Free or paid': 'Free, or paid by the student or their parent.',
+  Students: "Who's it for?",
+  Review: 'Check the details before creating it.',
 }
 
 export type LessonWizardData = {
@@ -39,7 +42,7 @@ export type LessonWizardData = {
   studentsState?: 'loading' | 'error' | 'ready'
   coursesState: 'loading' | 'error' | 'ready'
   courses: LessonOptionCourse[]
-  defaults: { timezone: string; duration_minutes: number; tutor_id: string; independent: boolean } | null
+  defaults: { timezone: string; duration_minutes: number; tutor_id: string; independent: boolean; record_lessons?: boolean } | null
   plan: LessonPlanOptions | null
   planState: 'loading' | 'ready' | 'error'
 }
@@ -75,6 +78,8 @@ export type NewLessonWizardProps = {
   createOneOff?: (input: OneOffLessonInput) => Promise<{ first_lesson_id: string | null; count: number }>
   createLink?: (input: NewPaymentLink) => Promise<PaymentLink & { emailed: boolean }>
   addStudent?: (input: { first_name: string; last_name: string; email: string }) => Promise<string>
+  /** The one link of a lesson made with nobody on it. */
+  openLink?: (lessonId: string) => Promise<{ url: string | null; record?: boolean }>
   /** A student was made inside the wizard, so the lists read elsewhere are out of date. */
   onStudentAdded?: () => void
   checkClashes?: (input: ClashInput) => Promise<{ occurrences: number; clashes: LessonClash[] }>
@@ -95,10 +100,13 @@ export function NewLessonWizard(props: NewLessonWizardProps) {
 
 function WizardBody({
   onClose, onCreated, data, viewerId, askTutor, canCreateCourse, canOneOff = false, canPrice = false, payout = { state: 'none' }, onAddPayout = () => {}, onRetryPayout = () => {}, onRetryStudents = () => {}, onStudentAdded = () => {}, lockedCourseId, slot, prefill, onCourseChange, onRetryCourses,
-  create = async (input) => scheduleLessons(input), createOneOff = async (input) => scheduleOneOffLesson(input), createLink = createPaymentLink, checkClashes = checkLessonClashes, preview,
-  addStudent = async (input) => (await createStudent({ ...input, phone: '', timezone: '', course_id: '', recording_consent: false })).id,
+  openLink = fetchOpenLink, create = async (input) => scheduleLessons(input), createOneOff = async (input) => scheduleOneOffLesson(input), createLink = createPaymentLink, checkClashes = checkLessonClashes, preview,
+  addStudent = async (input) => (await createStudent({ ...input, phone: '', timezone: '', course_id: '', recording_consent: false, invite: false })).id,
 }: NewLessonWizardProps) {
   const online = useOnline() && !preview?.offline
+  // Guidance for a first lesson (23 TOUR-03). Read once, so it stays up while the lesson that ends it is being made.
+  const tour = useTour()
+  const [firstLesson] = useState(() => Boolean(tour?.active && tour.steps.some((step) => step.id === 'lesson' && step.state === 'todo')))
   const defaults = data.defaults ?? { timezone: viewerZone(), duration_minutes: 60, tutor_id: viewerId, independent: false }
   const [start] = useState<WizardValues>(() => {
     // The course is fixed when the wizard opens from a course or from a course lesson; anywhere else a lesson stands alone.
@@ -106,10 +114,10 @@ function WizardBody({
     return prefill ? { ...opening, ...prefillValues(prefill) } : opening
   })
   const [values, setValues] = useState<WizardValues>(() => ({ ...start, ...preview?.values }))
-  const [step, setStep] = useState<number>(preview?.step ?? (prefill ? 1 : 0))
+  const [step, setStep] = useState<number>(preview?.step ?? 0)
   const [paymentErrors, setPaymentErrors] = useState<PaymentErrors>({})
   // After a paid lesson is made, the dialog shows the payment link instead of the steps.
-  const [done, setDone] = useState<null | { created: { first_lesson_id: string | null; count: number }; link: (PaymentLink & { emailed: boolean }) | null; failure: string | null }>(null)
+  const [done, setDone] = useState<null | { created: { first_lesson_id: string | null; count: number }; link: (PaymentLink & { emailed: boolean }) | null; failure: string | null; share?: boolean }>(null)
   const [retrying, setRetrying] = useState(false)
   const steps = canPrice ? WIZARD_STEPS_WITH_PAYMENT : WIZARD_STEPS
   const stepName: string = steps[step] ?? steps[0]
@@ -180,7 +188,7 @@ function WizardBody({
   }
 
   // The clash check (LW-2): runs a moment after the time, the people or the repeat change, and never blocks.
-  const checkable = step >= 1 && !oneOff && !preview?.clash && online && Boolean(values.courseId) && values.studentIds.length > 0 && Boolean(values.start) && Boolean(values.end) && durationOf(values, values.timezone) >= 15 && durationOf(values, values.timezone) <= 240
+  const checkable = !oneOff && !preview?.clash && online && Boolean(values.courseId) && values.studentIds.length > 0 && Boolean(values.start) && Boolean(values.end) && durationOf(values, values.timezone) >= 15 && durationOf(values, values.timezone) <= 240
     && (values.repeat === 'none' || (values.weekdays.length > 0 && (values.endsMode === 'after' ? values.after >= 1 && values.after <= 52 : Boolean(values.until) && values.until >= dayOf(values.start))))
   const checked = useClashCheck(
     checkable ? JSON.stringify([values.courseId, values.tutorId, values.studentIds, values.timezone, values.start, values.end, values.repeat, values.weekdays, values.everyWeeks, values.endsMode, values.after, values.until]) : null,
@@ -193,34 +201,21 @@ function WizardBody({
     setStep(next)
   }
 
+  // When the payer picks the time nothing is scheduled yet, so there is nobody to choose (an agency still names the tutor).
+  const noStudentStep = picking && !askTutor
+
   function continueFrom() {
-    if (stepName === 'Course and students') {
-      const found = validateCourseStep(values, askTutor, { allowEmpty: canPrice })
-      setErrors(found)
-      if (Object.keys(found).length === 0) go(1, 'forward')
-      return
-    }
-    if (stepName === 'Topic and time') {
-      const found = validateTimeStep(values)
-      setErrors(found)
-      if (Object.keys(found).length === 0) go(2, 'forward')
-      return
-    }
-    if (stepName === 'Payment') {
+    if (step === lastStep) { void submit(); return }
+    if (stepName === 'Free or paid') {
       const found = validatePayment(values.payment)
       setPaymentErrors(found)
+      if (Object.keys(found).length > 0 || (values.payment.paid && payout.state !== 'ready')) return
+    } else {
+      const found = stepName === 'Lesson' ? validateTimeStep(values) : validateStudentStep(values, askTutor)
+      setErrors(found)
       if (Object.keys(found).length > 0) return
-      if (values.payment.paid && payout.state !== 'ready') return
-      // A lesson nobody is on must be paid for by someone: a free one needs its student.
-      if (oneOff && values.studentIds.length === 0 && !values.payment.paid) {
-        setErrors({ students: 'Choose at least one student.' })
-        go(0, 'back')
-        return
-      }
-      go(3, 'forward')
-      return
     }
-    void submit()
+    go(step + (stepName === 'Free or paid' && noStudentStep ? 2 : 1), 'forward')
   }
 
   async function submit() {
@@ -243,6 +238,12 @@ function WizardBody({
         setPending(false)
         return
       }
+      // Nobody on it yet: show the link to share before leaving.
+      if (oneOff && values.studentIds.length === 0 && created.first_lesson_id) {
+        setDone({ created, link: null, failure: null, share: true })
+        setPending(false)
+        return
+      }
       onCreated(created)
     } catch (error) {
       // Everything chosen stays; nothing was saved.
@@ -257,7 +258,8 @@ function WizardBody({
     try {
       const link = await createLink(picking
         ? toPickLinkInput(values.payment, { title: values.topic.trim(), tutorId: askTutor ? values.tutorId : undefined, minutes: values.pickMinutes, source: values.pickSource })
-        : toLinkInput(values.payment, { lessonId: created.first_lesson_id as string }, values.topic.trim()))
+        // With one student whose email is known, "Send by email" afterwards is one tap.
+        : toLinkInput({ ...values.payment, clientEmail: (values.studentIds.length === 1 ? roster.find((student) => student.id === values.studentIds[0])?.email : '') ?? '', emailLink: false }, { lessonId: created.first_lesson_id as string }, values.topic.trim()))
       setDone({ created, link, failure: null })
     } catch (error) {
       setDone({ created, link: null, failure: picking ? (error instanceof Error ? error.message : "We couldn't make the payment link.") : error instanceof Error ? `The lesson is scheduled, but ${error.message.charAt(0).toLowerCase()}${error.message.slice(1)}` : "The lesson is scheduled, but we couldn't make the payment link." })
@@ -269,7 +271,14 @@ function WizardBody({
   const tutor = (oneOff ? tutorChoices : course?.tutors ?? []).find((item) => item.id === values.tutorId)
   const count = clash.kind === 'ready' ? clash.occurrences : values.repeat === 'none' ? 1 : null
   const paidFlow = values.payment.paid
-  const finalLabel = paidFlow ? (values.payment.emailLink && values.payment.clientEmail.trim() ? 'Create and send link' : 'Create and get link') : count && count > 1 ? `Schedule ${count} lessons` : 'Schedule lesson'
+  const finalLabel = paidFlow ? 'Create and get link' : oneOff ? 'Create lesson' : count && count > 1 ? `Schedule ${count} lessons` : 'Schedule lesson'
+  const skipping = stepName === 'Students' && oneOff && values.studentIds.length === 0
+  const stepOf = (part: 'lesson' | 'price' | 'students') => steps.indexOf((part === 'lesson' ? 'Lesson' : part === 'price' ? 'Free or paid' : 'Students') as never)
+
+  const courseProps = {
+    values, errors, courses: data.courses, coursesState: data.coursesState, locked: locked && Boolean(course),
+    onUnlock: () => setLocked(false), onCourse: pickCourse, onChange: change, askTutor, canCreateCourse, onRetry: onRetryCourses,
+  }
 
   if (leaving) return null
   return (
@@ -279,8 +288,8 @@ function WizardBody({
         onClose={leave}
         busy={pending}
         size="sm"
-        title={done ? (picking ? 'Payment link created' : 'Lesson created') : oneOff && step === 0 ? 'Who is it for?' : stepName}
-        subtitle={done ? undefined : oneOff && step === 0 ? ONE_OFF_SUBTITLE : SUBTITLES[stepName]}
+        title={done ? (picking ? 'Payment link created' : 'Lesson created') : step === lastStep ? 'Review' : stepName === 'Lesson' ? 'New lesson' : stepName}
+        subtitle={done ? undefined : SUBTITLES[stepName]}
         onRequestClose={() => {
           if (done) { onCreated(done.created); return true }
           if (!wizardIsDirty(values, start, step)) return true
@@ -291,15 +300,27 @@ function WizardBody({
         footer={done || (!oneOff && data.coursesState === 'ready' && data.courses.length === 0) ? undefined : (
           <WizardNav
             current={step}
-            onBack={() => go(step - 1, 'back')}
+            onBack={() => go(step - (step === lastStep && noStudentStep ? 2 : 1), 'back')}
             onContinue={continueFrom}
-            continueLabel={step === lastStep ? finalLabel : 'Continue'}
+            continueLabel={step === lastStep ? finalLabel : skipping ? 'Skip' : 'Continue'}
             pending={pending}
-            continueDisabledReason={step === lastStep && !online ? SCHEDULE_OFFLINE : stepName === 'Payment' && values.payment.paid && payout.state !== 'ready' ? (payout.state === 'loading' ? 'Checking your bank account…' : payout.state === 'error' ? "We couldn't check your bank account." : 'Add your bank account to continue.') : undefined}
+            continueDisabledReason={step === lastStep && !online ? SCHEDULE_OFFLINE : stepName === 'Free or paid' && values.payment.paid && payout.state !== 'ready' ? (payout.state === 'loading' ? 'Checking your bank account…' : payout.state === 'error' ? "We couldn't check your bank account." : 'Add your bank account to continue.') : undefined}
           />
         )}
       >
-        {done ? (
+        {done?.share ? (
+          <LessonLinkReady
+            lessonId={done.created.first_lesson_id as string}
+            title={values.topic.trim()}
+            now={startsNow(values)}
+            load={openLink}
+            onDone={() => onCreated(done.created)}
+          />
+        ) : done ? (
+          <div className="space-y-4">
+          <TourHint show={firstLesson && Boolean(done.link)}>
+            {picking ? 'Send this link. When they pay and pick a time, the lesson lands on your calendar.' : 'Send this link so they can pay for the lesson.'}
+          </TourHint>
           <PaymentLinkSuccess
             heading={done.link || done.failure ? (picking ? 'Payment link created' : 'Lesson created') : 'Making the payment link…'}
             link={done.link}
@@ -311,59 +332,58 @@ function WizardBody({
             onDone={() => onCreated(done.created)}
             shareMessage={`Pay for ${values.topic.trim()}:`}
           />
+          </div>
         ) : (
         <WizardStep stepKey={step} direction={direction} title={<span className="sr-only">Step {step + 1} of {steps.length}: {stepName}</span>}>
-          {stepName === 'Course and students' && oneOff ? (
-            <div className="space-y-5">
-              {canOneOff && !lockedCourseId ? <LessonModeCards mode={values.mode} onMode={pickMode} /> : null}
-              <LessonOneOffStep
-                values={values}
-                errors={errors}
-                students={roster}
-                studentsState={data.studentsState ?? 'ready'}
-                onChange={change}
-                onRetry={onRetryStudents}
-                onCreateStudent={async (input) => {
-                  const id = await addStudent(input)
-                  setAdded((current) => [...current, { id, first_name: input.first_name, last_name: input.last_name, email: input.email || null }])
-                  onStudentAdded()
-                  return id
-                }}
-                askTutor={askTutor}
-                tutors={tutorChoices.length > 0 ? tutorChoices : [{ id: viewerId, first_name: 'Me', last_name: '' }]}
-                allowEmpty={canPrice}
-              />
-            </div>
-          ) : stepName === 'Course and students' ? (
+          {stepName === 'Lesson' ? (
             <div className="space-y-5">
               {canOneOff && !lockedCourseId && !locked ? <LessonModeCards mode={values.mode} onMode={pickMode} /> : null}
-              <LessonCourseStep
-              values={values}
-              errors={errors}
-              courses={data.courses}
-              coursesState={data.coursesState}
-              locked={locked && Boolean(course)}
-              onUnlock={() => setLocked(false)}
-              onCourse={pickCourse}
-              onChange={change}
-              askTutor={askTutor}
-              canCreateCourse={canCreateCourse}
-              onRetry={onRetryCourses}
-              />
+              {oneOff ? null : <LessonCourseStep {...courseProps} part="course" />}
+              {!oneOff && (data.coursesState !== 'ready' || data.courses.length === 0) ? null : (
+                <LessonTimeStep
+                  values={values}
+                  errors={errors}
+                  plan={data.plan && data.plan.course_id === values.courseId ? data.plan : null}
+                  planState={data.plan && data.plan.course_id !== values.courseId ? 'loading' : data.planState}
+                  studentOptions={course?.students ?? []}
+                  onChange={change}
+                  clash={clash}
+                  viewerId={viewerId}
+                  oneOff={oneOff}
+                />
+              )}
             </div>
-          ) : stepName === 'Topic and time' ? (
-            <LessonTimeStep
+          ) : stepName === 'Students' && oneOff ? (
+            <div className="space-y-5">
+            <TourHint show={firstLesson}>
+              {askTutor
+                ? 'Pick the student and who teaches it. The lesson appears on that tutor’s dashboard.'
+                : tour?.data.hasStudentsAnswer
+                  ? 'Add one student for now, or skip. You can import the rest from Students later.'
+                  : 'Add your student, or skip. A free lesson with nobody on it gets one link you can share.'}
+            </TourHint>
+            <LessonOneOffStep
               values={values}
               errors={errors}
-              plan={data.plan && data.plan.course_id === values.courseId ? data.plan : null}
-              planState={data.plan && data.plan.course_id !== values.courseId ? 'loading' : data.planState}
-              studentOptions={course?.students ?? []}
+              students={roster}
+              studentsState={data.studentsState ?? 'ready'}
               onChange={change}
-              clash={clash}
-              viewerId={viewerId}
-              oneOff={oneOff}
+              onRetry={onRetryStudents}
+              onCreateStudent={async (input) => {
+                const id = await addStudent(input)
+                setAdded((current) => [...current, { id, first_name: input.first_name, last_name: input.last_name, email: input.email || null }])
+                onStudentAdded()
+                return id
+              }}
+              askTutor={askTutor}
+              tutors={tutorChoices.length > 0 ? tutorChoices : [{ id: viewerId, first_name: 'Me', last_name: '' }]}
             />
-          ) : stepName === 'Payment' ? (
+            </div>
+          ) : stepName === 'Students' ? (
+            <LessonCourseStep {...courseProps} part="people" />
+          ) : stepName === 'Free or paid' ? (
+            <div className="space-y-5">
+            <TourHint show={firstLesson && canPrice}>Teaching for free? Carry on. Charging? Choose Paid, and you get a payment link to send.</TourHint>
             <PaymentFields
               values={values.payment}
               errors={paymentErrors}
@@ -375,8 +395,9 @@ function WizardBody({
               extra={oneOff && values.payment.paid && canPrice ? (
                 <PickTimeChoice pickTime={values.pickTime} minutes={values.pickMinutes} source={values.pickSource} tutorId={askTutor ? values.tutorId : undefined} onChange={(patch) => setValues((current) => ({ ...current, ...patch }))} />
               ) : undefined}
-              defaultEmail={values.studentIds.length === 1 ? roster.find((student) => student.id === values.studentIds[0])?.email ?? undefined : undefined}
+              askClient={false}
             />
+            </div>
           ) : (
             <LessonReviewStep
               values={values}
@@ -384,9 +405,11 @@ function WizardBody({
               tutorName={tutor ? lessonPersonName(tutor) : ''}
               askTutor={askTutor}
               failure={failure}
-              onEdit={(target) => go(target, 'back')}
+              onEdit={(part) => go(stepOf(part), 'back')}
               count={count}
               people={roster}
+              // Only a free lesson with nobody on it yet is joined by the shared link.
+              onRecord={oneOff && !values.payment.paid && values.studentIds.length === 0 && defaults.record_lessons !== false ? (record) => change({ record }) : undefined}
               priceText={canPrice ? priceSummary(values.payment) : undefined}
               pickText={picking ? (values.pickSource === 'calendly' ? 'They pick on your Calendly after paying' : `They pick after paying · ${values.pickMinutes} minutes`) : undefined}
             />

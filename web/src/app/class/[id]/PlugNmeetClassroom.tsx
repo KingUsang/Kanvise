@@ -3,7 +3,6 @@
 import { Dialog } from '@/components/ui/dialog'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import ClassroomLayout from './ClassroomLayout'
 import ReportConcern from './ReportConcern'
 import StudentBar from './StudentBar'
@@ -24,7 +23,7 @@ type Props = {
   tools?: ReactNode
   /** Students only (07 CR-04): the slim bar above the room and the Report a concern it opens. */
   studentBar?: { recorded: boolean; adminLine: string | null; toAdmins: boolean; sendConcern: (input: { what_happened: string; send_to: 'admins' | 'support' }) => Promise<unknown> }
-  /** Where Leave class goes. Without it the person goes to their dashboard. */
+  /** What Leave lesson shows. Without it the lesson's own page says they left. */
   onLeft?: () => void
 }
 
@@ -66,7 +65,6 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
   const [concernOpen, setConcernOpen] = useState(false)
   const toolsOpenRef = useRef(false)
   const toolsClosedAt = useRef(0)
-  const router = useRouter()
 
   const changeToolsOpen = (open: boolean) => {
     if (toolsOpenRef.current && !open) toolsClosedAt.current = Date.now()
@@ -92,7 +90,8 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
     track('classroom_left', {})
     try { window.plugNmeet?.leave?.() } catch { /* best effort */ }
     if (onLeft) { onLeft(); return }
-    router.replace(isHost ? '/dashboard' : '/dashboard/student/classes')
+    // The same page PlugNMeet's own Leave lands on. A full load also clears PlugNMeet from the tab.
+    window.location.replace(`/class/${encodeURIComponent(classId)}?left=1`)
   }
 
   useEffect(() => {

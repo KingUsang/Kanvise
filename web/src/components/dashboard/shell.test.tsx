@@ -7,7 +7,9 @@ const mocks = vi.hoisted(() => ({
   session: { data: undefined as unknown, isPending: false, isError: false, isSuccess: false, refetch: vi.fn() },
 }))
 
-vi.mock('next/navigation', () => ({ usePathname: () => mocks.pathname }))
+vi.mock('next/navigation', () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn() }) }))
+// The tour has its own tests; here it stays out of the way of the shell.
+vi.mock('@/lib/tour-api', () => ({ useTourQuery: () => ({ data: undefined }), sendTourEvent: vi.fn(async () => undefined) }))
 vi.mock('@/lib/dashboard-session', () => ({ useDashboardSession: () => mocks.session }))
 vi.mock('@/components/account/account-switcher', () => ({
   AccountSwitcherError: class extends Error {},

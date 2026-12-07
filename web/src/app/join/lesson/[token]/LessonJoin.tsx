@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiRequestError } from '@/lib/api-request'
-import { connectWithLink, disconnectWithLink, fetchLinkState, keepConnection, sendLinkConcern, sendWaiting, type LinkRoom, type StudentLinkState } from '@/lib/classroom-api'
+import { connectWithLink, disconnectWithLink, fetchLinkState, joinOpenLink, keepConnection, sendLinkConcern, sendWaiting, type LinkRoom, type StudentLinkState } from '@/lib/classroom-api'
 import { StudentLessonEnded } from '@/app/class/[id]/LessonEnded'
 import PlugNmeetClassroom from '@/app/class/[id]/PlugNmeetClassroom'
 import StudentWaiting, { type StudentWaitingView } from '@/app/class/[id]/StudentWaiting'
@@ -12,6 +12,13 @@ const POLL_MS = 5_000
 const ENDED_POLL_MS = 20_000
 
 const LINK_PROBLEM = "This link doesn't work. Ask your tutor for a new one."
+
+// A person who joined from a shared link is remembered on their device, so opening it again does not add them twice.
+const joinedKey = (token: string) => `kanvise.open-link.${token}`
+
+function openOwnLink(token: string) {
+  window.location.replace(`/join/lesson/${encodeURIComponent(token)}`)
+}
 
 function connectionIdFor(token: string) {
   // One id per tab. A second tab or device gets its own, so the API can tell them apart (CR-05).
@@ -84,6 +91,12 @@ export default function LessonJoin({ token }: { token: string | null }) {
         if (stopped) return
         setProblem(null)
         setState(current)
+        if (current.state === 'name_needed') {
+          let own: string | null = null
+          try { own = window.localStorage.getItem(joinedKey(token)) } catch { /* private mode */ }
+          if (own) openOwnLink(own)
+          return
+        }
         if (current.state === 'ended') { setEnded(true); return }
         if (current.state === 'waiting') {
           const beat = await sendWaiting(token).catch(() => null)
@@ -156,7 +169,13 @@ export default function LessonJoin({ token }: { token: string | null }) {
   else if (problem) view = { kind: 'error', message: problem.message, canRetry: problem.retry }
   else if (elsewhere) view = { kind: 'open_elsewhere' }
   else if (offline) view = { kind: 'offline' }
-  else view = state ? toView(state, connecting) : { kind: 'loading' }
+  else if (state?.state === 'name_needed' && token) {
+    view = { kind: 'name', record: state.recording, onJoin: async (name, consent) => {
+      const joined = await joinOpenLink(token, name, consent)
+      try { window.localStorage.setItem(joinedKey(token), joined.token) } catch { /* private mode */ }
+      openOwnLink(joined.token)
+    } }
+  } else view = state ? toView(state, connecting) : { kind: 'loading' }
 
   return <StudentWaiting
     lesson={lesson} view={view} dashboardHref={null}

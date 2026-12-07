@@ -975,6 +975,20 @@ html {
   }
 }
 
+/* Onboarding tour finish (23 TOUR-06): confetti thrown once from the tick. */
+@keyframes tour-confetti {
+  from { opacity: 1; transform: translate(-50%, 0) rotate(0deg) scale(0.4); }
+  70% { opacity: 1; }
+  to { opacity: 0; transform: translate(calc(-50% + var(--confetti-x)), var(--confetti-y)) rotate(var(--confetti-rotate)) scale(1); }
+}
+.tour-confetti {
+  opacity: 0;
+  animation: tour-confetti 1.2s cubic-bezier(0.12, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-confetti { display: none; }
+}
+
 /* The one reduced-motion block (SH-11, DEV-UI-017): with reduced motion on,
    everything appears instantly without movement. */
 @media (prefers-reduced-motion: reduce) {
@@ -1108,4 +1122,10 @@ html {
 @layer base {
   th { font-weight: 500; }
   th button { font-weight: inherit; }
+}
+
+/* PostHog's floating chat button covered page controls. Support chat opens from
+   the top bar and sidebar instead; only the closed-state button is hidden. */
+#ph-conversations-widget-container > div:has(button[aria-label^="Open chat"]) {
+  display: none !important;
 }

@@ -10,6 +10,7 @@ import { isReservedSchoolSlug, schoolSlugCandidates } from '../lib/school-profil
 import { ensureSampleCourse } from '../lib/sample-course'
 import { defaultLessonMinutes, onboardingBodySchema, resolveOnboardingAnswers, SKIPPABLE_STEPS, type Audience } from '../lib/onboarding'
 import type { AccountContext, AppVariables } from '../types'
+import { loadTourState, saveTourState, TOUR_EVENTS, tourEventPatch, tourKind } from '../lib/onboarding-tour'
 import { trackForProfile } from '../lib/analytics'
 
 export const onboardingRouter = new Hono<{ Variables: AppVariables }>()
@@ -132,6 +133,11 @@ onboardingRouter.put('/', async (c) => {
       if (nameError) {
         console.error('[onboarding] Agency name update failed', { code: nameError.code })
         nameSaved = false
+      } else if (becomesAgency) {
+        // The independent account it started as marked the owner as teaching. An agency
+        // owner only teaches after choosing Add me as a tutor (19 TM-10).
+        const { error: teachError } = await db.from('account_memberships').update({ can_teach: false }).eq('school_id', account.id).eq('person_id', user.id).eq('role', 'admin')
+        if (teachError) console.error('[onboarding] Clearing the owner teaching flag failed', { code: teachError.code })
       }
     }
   }
@@ -195,6 +201,11 @@ async function countRows(table: string, schoolId: string, filter?: (query: any) 
   return error ? null : (count ?? 0)
 }
 
+// Teaching in a real classroom proves the camera and microphone as well as the test room does, so it ticks the same step.
+async function hasTaughtInClassroom(schoolId: string, personId: string) {
+  return Boolean(await countRows('lesson_presence', schoolId, (q) => q.eq('person_id', personId)))
+}
+
 // SET-01, SET-02: what the checklist is worked out from. Rows are decided in
 // the web app; this returns the facts. Invited tutors and admins have no list.
 onboardingRouter.get('/setup', async (c) => {
@@ -221,7 +232,7 @@ onboardingRouter.get('/setup', async (c) => {
     // Tutors, and admins who added themselves as a tutor (19 TM-10), so Add a tutor counts as done.
     countTutors(account.id),
     // Check your classroom: the owner opened the test classroom once (CR-10). Unreadable leaves the row unticked.
-    classroomCheckedAt(account.id),
+    classroomCheckedAt(account.id).then(async (checked) => (checked || await hasTaughtInClassroom(account.id, user.id) ? true : checked)),
     // Get paid: the account has a payout bank account. Unreadable leaves the row unticked.
     payoutAccountExists(account.id),
   ])
@@ -283,4 +294,79 @@ onboardingRouter.post('/setup/skip', async (c) => {
   const { error } = await db.from('account_onboarding_answers').update({ skipped_steps: next, updated_at: new Date().toISOString() }).eq('school_id', account.id)
   if (error) return unavailable(c)
   return c.json({ data: { skipped_steps: next } })
+})
+
+/** The next lesson on the calendar, for the tour's finish card. Best effort. */
+async function nextLesson(schoolId: string) {
+  const { data, error } = await db.from('live_classes')
+    .select('scheduled_at, timezone')
+    .eq('school_id', schoolId).eq('status', 'scheduled').not('course_id', 'is', null)
+    .gte('scheduled_at', new Date().toISOString())
+    .order('scheduled_at', { ascending: true }).limit(1).maybeSingle()
+  return error ? null : data ?? null
+}
+
+// 23 onboarding tour: which tour this person gets, what they have seen, and the
+// facts its steps tick from. Steps and wording are decided in the web app.
+onboardingRouter.get('/tour', async (c) => {
+  const user = c.get('user')
+  const account = c.get('account') as AccountContext
+  const [owner, loaded, type] = await Promise.all([isAccountOwner(account, user.id), loadAnswers(account.id), loadAccountType(account.id)])
+  if (owner === null || loaded.error || type.error) return unavailable(c)
+  const kind = tourKind({ role: account.role, owner, answered: Boolean(loaded.answers), accountType: type.accountType as 'independent' | 'centre' })
+  if (kind === 'none') return c.json({ data: { kind } })
+
+  const tour = await loadTourState(account.id, user.id)
+  // Without what the person has already seen, showing nothing beats showing it all again.
+  if (tour.error) return unavailable(c)
+  const state = {
+    welcome_seen: Boolean(tour.state?.welcome_seen_at),
+    hidden: Boolean(tour.state?.hidden_at),
+    finished: Boolean(tour.state?.finished_at),
+  }
+  const classroomChecked = Boolean(tour.state?.classroom_checked_at) || await hasTaughtInClassroom(account.id, user.id)
+
+  if (kind === 'invited_admin') return c.json({ data: { kind, state, facts: {} } })
+  if (kind === 'invited_tutor') return c.json({ data: { kind, state, facts: { classroom_checked: classroomChecked } } })
+
+  const [lessons, paymentLinks, bookingLinks, tutors, payoutAccount, ownerChecked, upcoming] = await Promise.all([
+    countRows('live_classes', account.id, (q) => q.not('course_id', 'is', null).neq('status', 'cancelled')),
+    countRows('payment_offers', account.id, (q) => q.neq('status', 'revoked')),
+    countRows('booking_pages', account.id, (q) => q.eq('active', true)),
+    countTutors(account.id),
+    payoutAccountExists(account.id),
+    classroomCheckedAt(account.id),
+    nextLesson(account.id),
+  ])
+  // A count that could not be read would show finished work as unfinished.
+  if (lessons === null || paymentLinks === null || bookingLinks === null || tutors === null || payoutAccount === null) return unavailable(c)
+  return c.json({
+    data: {
+      kind,
+      state,
+      has_students_answer: loaded.answers?.has_students === true,
+      skipped_steps: loaded.answers?.skipped_steps ?? [],
+      next_lesson: upcoming,
+      facts: {
+        lessons, payment_links: paymentLinks, booking_links: bookingLinks, tutors,
+        payout_account: payoutAccount, classroom_checked: classroomChecked || ownerChecked === true,
+      },
+    },
+  })
+})
+
+const tourEventSchema = z.object({ event: z.enum(TOUR_EVENTS) }).strict()
+
+onboardingRouter.post('/tour', async (c) => {
+  const user = c.get('user')
+  const account = c.get('account') as AccountContext
+  if (account.role !== 'admin' && account.role !== 'tutor') return c.json({ error: 'The tour is for tutors and admins', code: 'INSUFFICIENT_ROLE' }, 403)
+  const parsed = tourEventSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Unknown tour event', code: 'VALIDATION_ERROR' }, 400)
+  const error = await saveTourState(account, user.id, tourEventPatch(parsed.data.event))
+  if (error) {
+    console.error('[onboarding] Saving tour state failed', { code: (error as any).code })
+    return unavailable(c)
+  }
+  return c.json({ data: { saved: true } })
 })

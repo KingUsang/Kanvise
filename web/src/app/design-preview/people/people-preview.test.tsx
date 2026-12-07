@@ -1,10 +1,15 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/design-preview/people', useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }))
 vi.mock('@/lib/students-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/students-api')>()) }))
 
 import { PeoplePreview } from './people-preview'
+
+// The import step refreshes the students list when it finishes, so it needs a query client, as under the app's root layout.
+const queryClient = new QueryClient()
+const withQueries = { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider> }
 
 afterEach(cleanup)
 
@@ -67,12 +72,12 @@ const states: Array<[string, RegExp]> = [
 
 describe('design preview: people', () => {
   it.each(states)('renders %s', (state, text) => {
-    render(<PeoplePreview role="independent" state={state} />)
+    render(<PeoplePreview role="independent" state={state} />, withQueries)
     expect(screen.getAllByText(text).length).toBeGreaterThan(0)
   })
 
   it.each([['stu-01-loading', 'Loading students'], ['tm-02-loading', 'Loading tutors'], ['tm-04-loading', 'Loading tutor'], ['tm-07-loading', 'Loading team']])('shows skeleton rows for %s', (state, name) => {
-    render(<PeoplePreview role="admin" state={state} />)
+    render(<PeoplePreview role="admin" state={state} />, withQueries)
     expect(screen.getByRole('status', { name })).toBeInTheDocument()
   })
 
@@ -80,7 +85,7 @@ describe('design preview: people', () => {
     const dialog = () => screen.getByRole('dialog', { name: 'Edit student' })
 
     it.each(['admin', 'independent'] as const)('stu-07-edit-joined-locked for the %s: the note, read-only fields and Close only', (role) => {
-      render(<PeoplePreview role={role} state="stu-07-edit-joined-locked" />)
+      render(<PeoplePreview role={role} state="stu-07-edit-joined-locked" />, withQueries)
       const box = within(dialog())
       expect(box.getByText(/Casey keeps these details up to date on their own Me page, so you can't change them here\./)).toBeInTheDocument()
       for (const label of ['First name (optional)', 'Last name (optional)', 'Email (optional)', 'Phone (optional)']) expect(box.getByLabelText(label)).toBeDisabled()
@@ -93,7 +98,7 @@ describe('design preview: people', () => {
     })
 
     it.each(['admin', 'independent'] as const)('stu-07-edit-unjoined-email for the %s: an invite was sent, so the new-invite line shows', (role) => {
-      render(<PeoplePreview role={role} state="stu-07-edit-unjoined-email" />)
+      render(<PeoplePreview role={role} state="stu-07-edit-unjoined-email" />, withQueries)
       const box = within(dialog())
       expect(box.getByLabelText('Email (optional)')).toHaveValue('casey.davis@example.org')
       expect(box.getByLabelText('Email (optional)')).toBeEnabled()
@@ -102,7 +107,7 @@ describe('design preview: people', () => {
     })
 
     it('stu-07-edit-unjoined-email-no-line: nothing had been sent, so there is no new-invite line', () => {
-      render(<PeoplePreview role="admin" state="stu-07-edit-unjoined-email-no-line" />)
+      render(<PeoplePreview role="admin" state="stu-07-edit-unjoined-email-no-line" />, withQueries)
       const box = within(dialog())
       expect(box.getByLabelText('Email (optional)')).toHaveValue('casey.davis@example.org')
       expect(box.queryByText(/new invite at this address/)).not.toBeInTheDocument()
@@ -110,7 +115,7 @@ describe('design preview: people', () => {
     })
 
     it('stu-07-edit-add-email: an address added to a student with none keeps its own line', () => {
-      render(<PeoplePreview role="admin" state="stu-07-edit-add-email" />)
+      render(<PeoplePreview role="admin" state="stu-07-edit-add-email" />, withQueries)
       const box = within(dialog())
       expect(box.getByText("We'll email Alex an invite to set a password and sign in. Lesson emails reach them once they accept.")).toBeInTheDocument()
       expect(box.queryByText(/new invite at this address/)).not.toBeInTheDocument()
@@ -118,14 +123,14 @@ describe('design preview: people', () => {
   })
 
   it('shows an agency tutor the read-only list, empty state and student page', () => {
-    render(<PeoplePreview role="tutor" state="stu-01" />)
+    render(<PeoplePreview role="tutor" state="stu-01" />, withQueries)
     expect(screen.getAllByText('The students on your courses.').length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /Add student/ })).not.toBeInTheDocument()
     cleanup()
-    render(<PeoplePreview role="tutor" state="stu-02" />)
+    render(<PeoplePreview role="tutor" state="stu-02" />, withQueries)
     expect(screen.getAllByText('No students on your courses yet.').length).toBeGreaterThan(0)
     cleanup()
-    render(<PeoplePreview role="tutor" state="stu-05" />)
+    render(<PeoplePreview role="tutor" state="stu-05" />, withQueries)
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Withdraw consent' })).not.toBeInTheDocument()
   })

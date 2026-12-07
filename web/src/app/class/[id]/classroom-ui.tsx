@@ -81,3 +81,8 @@ export function LessonCard({ when, title, children }: { when: string; title: str
     </div>
   )
 }
+
+/** After a lesson nothing else has to happen here, so the page says it can be closed. */
+export function CloseTabNote({ children = 'You can close this page now.' }: { children?: string }) {
+  return <p className="mt-5 border-t border-[#eeeae6] pt-4 text-sm font-medium text-[#27242d]">{children}</p>
+}

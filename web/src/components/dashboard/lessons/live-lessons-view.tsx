@@ -1,5 +1,6 @@
 'use client'
 
+import { ClassroomLinkButton } from '@/components/classroom/classroom-link'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { Radio, Video } from 'lucide-react'
@@ -54,7 +55,7 @@ function LiveRow({ lesson, zone, online }: { lesson: LiveLesson; zone: string; o
           </p>
         </div>
         <div className="max-md:w-full">
-          <LinkButton
+          <ClassroomLinkButton
             href={`/class/${lesson.lesson_id}`}
             variant="primary"
             aria-label={`Join classroom for ${lesson.title}`}
@@ -64,7 +65,7 @@ function LiveRow({ lesson, zone, online }: { lesson: LiveLesson; zone: string; o
             className={`${online ? '' : 'pointer-events-none opacity-50'} max-md:w-full`}
           >
             <Video aria-hidden="true" className="size-4" />Join
-          </LinkButton>
+          </ClassroomLinkButton>
           {online ? null : <p className="mt-1 text-dashboard-secondary text-dashboard-muted">{OFFLINE_REASON}</p>}
         </div>
       </div>

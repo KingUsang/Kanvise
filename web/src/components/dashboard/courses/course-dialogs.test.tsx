@@ -1,3 +1,4 @@
+import { findPickers, openPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/lib/api-request'
@@ -164,6 +165,7 @@ describe('Add tutors dialog (Bobbin)', () => {
     expect(screen.getByRole('dialog', { name: 'Add tutors' })).toHaveAccessibleDescription('Pick tutors from your agency to add to the course.')
     expect(screen.getByText('0 of 3 selected')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add tutors' })).toBeDisabled()
+    openPickers()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Sam Lee' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Priya Shah' }))
     expect(screen.getByText('2 of 3 selected')).toBeInTheDocument()
@@ -180,6 +182,7 @@ describe('Add tutors dialog (Bobbin)', () => {
 
   it('stays open with the reason when adding fails', async () => {
     const { onClose } = setup(vi.fn().mockRejectedValue(new Error('One of those tutors is not on your team.')))
+    openPickers()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Sam Lee' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add tutors' }))
     expect(await screen.findByText('One of those tutors is not on your team.')).toBeInTheDocument()
@@ -204,6 +207,7 @@ describe('Add students dialog (CRS-03)', () => {
     const { onAdd, onClose } = setup()
     expect(screen.getByRole('dialog', { name: 'Add students' })).toHaveAccessibleDescription('Choose students to add to this course.')
     expect(screen.getByRole('button', { name: 'Add students' })).toBeDisabled()
+    openPickers()
     fireEvent.click(screen.getByRole('checkbox', { name: /Casey Davis/ }))
     expect(screen.getByText('1 of 2 selected')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Add students' }))
@@ -231,11 +235,13 @@ describe('Add students dialog (CRS-03)', () => {
     fireEvent.change(within(form).getByLabelText('First name (optional)'), { target: { value: 'Eli' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Add student' }))
     await waitFor(() => expect(onStudentCreated).toHaveBeenCalled())
+    await findPickers()
     expect(await screen.findByRole('checkbox', { name: /Eli/ })).toBeChecked()
   })
 
   it('stays open with the reason when adding fails, and cannot add while offline', async () => {
     setup({ onAdd: vi.fn().mockRejectedValue(new Error('This course cannot take students now.')) })
+    openPickers()
     fireEvent.click(screen.getByRole('checkbox', { name: /Alex Thompson/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Add students' }))
     expect(await screen.findByText('This course cannot take students now.')).toBeInTheDocument()

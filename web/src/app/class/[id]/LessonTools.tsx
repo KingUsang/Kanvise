@@ -295,6 +295,8 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         ) : null}
         {action.error ? <p role="alert" className="mt-2 text-sm text-[#ba1a1a]">{action.error}</p> : null}
 
+        {readOnly ? null : <LessonLink classId={model.classId} openLink={model.openLink} />}
+
         <div className="mt-3 space-y-1">
           <button type="button" className={row} onClick={() => open('plan')}><span className="material-symbols-outlined text-[#66616c]" aria-hidden="true">menu_book</span><span className="flex-1">Lesson plan</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
           <button type="button" className={row} onClick={() => open('last')}><span className="material-symbols-outlined text-[#66616c]" aria-hidden="true">history</span><span className="flex-1">Last lesson</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
@@ -379,7 +381,18 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
   )
 }
 
-function CopyLink({ url }: { url: string }) {
+/** The link to the lesson itself, for sending to someone while the room is open. */
+function LessonLink({ classId, openLink }: { classId: string; openLink: string | null }) {
+  const url = openLink ?? `${typeof window === 'undefined' ? '' : window.location.origin}/class/${encodeURIComponent(classId)}`
+  return (
+    <div className="mt-3">
+      <CopyLink url={url} label="Copy lesson link" />
+      <p className="mt-1 text-xs leading-5 text-[#66616c]">{openLink ? 'Anyone with this link can join.' : 'Students sign in to use this link.'}</p>
+    </div>
+  )
+}
+
+function CopyLink({ url, label = 'Copy link' }: { url: string; label?: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const copy = async () => {
     try {
@@ -390,5 +403,5 @@ function CopyLink({ url }: { url: string }) {
     }
     window.setTimeout(() => setState('idle'), 2_000)
   }
-  return <button type="button" onClick={() => void copy()} className={smallAction}>{state === 'copied' ? 'Copied' : state === 'failed' ? "Couldn't copy" : 'Copy link'}</button>
+  return <button type="button" onClick={() => void copy()} className={smallAction}>{state === 'copied' ? 'Copied' : state === 'failed' ? "Couldn't copy" : label}</button>
 }

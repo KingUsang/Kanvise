@@ -341,8 +341,9 @@ What the proposal says, for later:
   student into the lesson as themselves, so attendance stays accurate.
 - There is no waiting room. Once the tutor has started the lesson, a student's
   link takes them straight in.
-- No guest flows: share-link assignments and "Anyone with the link" lessons are
-  retired.
+- No guest flows: share-link assignments are retired. One exception (December
+  2026): a free one-off lesson with nobody on it has one shared link; see
+  `22-payments-and-booking.md`, "A free lesson with nobody on it".
 
 ## 14b. Admins in a tutor's lesson
 
@@ -395,7 +396,7 @@ What the proposal says, for later:
 **Retired** (removed from the product; data kept unless stated):
 
 - Priced classes and programmes, and their public enrolment pages.
-- Guest flows and share links: share-link assignments, "Anyone with the link" lessons, guest quiz attempts.
+- Guest flows and share links: share-link assignments, guest quiz attempts. "Anyone with the link" lessons are back only for free one-off lessons (22 payments and booking).
 - Public recording share links (retired; students watch recordings in their app).
 - The question bank and mock-exam PDF import (retired; Kavi generates questions).
 - The avatar builder (retired; a profile photo upload replaces it).

@@ -1,3 +1,4 @@
+import { findPickers, openPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/lib/api-request'
@@ -45,10 +46,27 @@ function pickCourse(name = 'Algebra 1') {
   fireEvent.change(screen.getByLabelText('Course'), { target: { value: name === 'Algebra 1' ? 'c-1' : 'c-2' } })
 }
 
-describe('New lesson wizard: LW-1 Course and students', () => {
+const typeTopic = (topic = 'Quadratic equations') => fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: topic } })
+
+/** The first step is the lesson; students come after it. */
+function toStudents(course = 'Algebra 1') {
+  pickCourse(course)
+  typeTopic()
+  next()
+}
+
+/** From the lesson step, past the students, to the review. */
+async function onToReview() {
+  next()
+  await screen.findByRole('dialog', { name: 'Students' })
+  next()
+  await screen.findByRole('dialog', { name: 'Review' })
+}
+
+describe('New lesson wizard: LW-1 the lesson and its students', () => {
   it('opens as a dialog with the spec title, subtitle and a three-part progress bar', () => {
     setup()
-    expect(screen.getByRole('dialog', { name: 'Course and students' })).toHaveAccessibleDescription("Pick a course and who's attending.")
+    expect(screen.getByRole('dialog', { name: 'New lesson' })).toHaveAccessibleDescription("What's it about, and when?")
     const progress = screen.getByRole('list', { name: 'New lesson progress' })
     expect(within(progress).getAllByRole('listitem')).toHaveLength(3)
     expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
@@ -56,8 +74,9 @@ describe('New lesson wizard: LW-1 Course and students', () => {
 
   it('ticks every student who has joined when a course is picked, and the first tutor', () => {
     const { onCourseChange } = setup()
-    pickCourse()
+    toStudents()
     expect(onCourseChange).toHaveBeenCalledWith('c-1')
+    openPickers()
     expect(screen.getByRole('checkbox', { name: 'Alex Thompson' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /Casey Davis/ })).toBeChecked()
     expect(screen.getByText('2 of 2 selected')).toBeInTheDocument()
@@ -66,7 +85,8 @@ describe('New lesson wizard: LW-1 Course and students', () => {
 
   it('greys a student who has not accepted the invite and does not let them be ticked', () => {
     setup()
-    pickCourse()
+    toStudents()
+    openPickers()
     const pending = screen.getByRole('checkbox', { name: /Dana Lee/ })
     expect(pending).toBeDisabled()
     expect(pending).not.toBeChecked()
@@ -75,7 +95,8 @@ describe('New lesson wizard: LW-1 Course and students', () => {
 
   it('unticks one student and Clear unticks everyone', () => {
     setup()
-    pickCourse()
+    toStudents()
+    openPickers()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Alex Thompson' }))
     expect(screen.getByText('1 of 2 selected')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
@@ -86,23 +107,23 @@ describe('New lesson wizard: LW-1 Course and students', () => {
     setup()
     next()
     expect(screen.getByText('Choose a course.')).toBeInTheDocument()
-    pickCourse()
+    toStudents()
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
     next()
     expect(screen.getByText('Choose at least one student.')).toBeInTheDocument()
-    expect(dialog()).toHaveAccessibleName('Course and students')
+    expect(dialog()).toHaveAccessibleName('Students')
   })
 
   it('asks an admin for a tutor when the course has none', () => {
     setup()
-    pickCourse('Physics 1')
+    toStudents('Physics 1')
     expect(screen.getByText(/No tutor on this course yet/)).toBeInTheDocument()
     expect(screen.getByText('No students on this course yet. Add students on the course page, then come back.')).toBeInTheDocument()
   })
 
   it('does not ask a tutor who is the tutor', () => {
     setup({ askTutor: false })
-    pickCourse()
+    toStudents()
     expect(screen.queryByLabelText('Tutor')).not.toBeInTheDocument()
   })
 
@@ -110,7 +131,11 @@ describe('New lesson wizard: LW-1 Course and students', () => {
     setup({ lockedCourseId: 'c-1' })
     expect(screen.getByText('Algebra 1')).toBeInTheDocument()
     expect(screen.queryByLabelText('Course')).not.toBeInTheDocument()
+    typeTopic()
+    next()
+    openPickers()
     expect(screen.getByRole('checkbox', { name: 'Alex Thompson' })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     fireEvent.click(screen.getByRole('button', { name: 'Change' }))
     expect(screen.getByLabelText('Course')).toHaveValue('c-1')
   })
@@ -140,7 +165,6 @@ describe('New lesson wizard: LW-1 Course and students', () => {
 
 async function toStepTwo() {
   pickCourse()
-  next()
   await screen.findByLabelText('Lesson topic')
 }
 
@@ -148,7 +172,7 @@ describe('New lesson wizard: LW-2 Topic and time', () => {
   it('has the topic field, Starts and Ends date-time pickers, the zone line and Repeat', async () => {
     setup()
     await toStepTwo()
-    expect(dialog()).toHaveAccessibleName('Topic and time')
+    expect(dialog()).toHaveAccessibleName('New lesson')
     expect(screen.getByLabelText('Lesson topic')).toHaveAttribute('placeholder', 'e.g. Quadratic equations')
     for (const label of ['Starts', 'Ends', 'Repeat']) expect(screen.getByLabelText(label)).toBeInTheDocument()
     expect(screen.getByLabelText('Starts')).toHaveAttribute('type', 'datetime-local')
@@ -175,8 +199,7 @@ describe('New lesson wizard: LW-2 Topic and time', () => {
     fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2037-03-03T01:00' } })
     expect(screen.getByText('2 hours · Ends the next day')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Night owl' } })
-    next()
-    expect(await screen.findByRole('dialog', { name: 'Review and schedule' })).toBeInTheDocument()
+    await onToReview()
   })
 
   it('requires a topic, an end after the start and a time in the future', async () => {
@@ -288,8 +311,7 @@ describe('New lesson wizard: LW-2 Topic and time', () => {
     await waitFor(() => expect(checkClashes).toHaveBeenCalled(), { timeout: 2000 })
     expect(await screen.findByText(/You already have Algebra 1 Small Group on 2 Mar 2037, 4:00 to 5:00 PM\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See calendar' })).toBeInTheDocument()
-    next()
-    expect(await screen.findByRole('dialog', { name: 'Review and schedule' })).toBeInTheDocument()
+    await onToReview()
   })
 
   it('says it could not check for clashes and still lets the person go on', async () => {
@@ -310,8 +332,7 @@ async function toReview(over: Partial<NewLessonWizardProps> = {}) {
   const handlers = setup(over)
   await toStepTwo()
   fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Quadratic equations' } })
-  next()
-  await screen.findByRole('dialog', { name: 'Review and schedule' })
+  await onToReview()
   return handlers
 }
 
@@ -323,7 +344,7 @@ describe('New lesson wizard: LW-3 Review and schedule', () => {
     expect(within(review).getByText('Quadratic equations')).toBeInTheDocument()
     expect(within(review).getByText('Alex Thompson and Casey Davis')).toBeInTheDocument()
     expect(within(review).getByText("Doesn't repeat")).toBeInTheDocument()
-    expect(within(review).getByText(/Kanvise doesn't email them the time yet/)).toBeInTheDocument()
+    expect(within(review).getByText(/get their join link by email/)).toBeInTheDocument()
     expect(within(review).getAllByRole('button', { name: /^Edit / }).length).toBeGreaterThanOrEqual(6)
   })
 
@@ -333,8 +354,7 @@ describe('New lesson wizard: LW-3 Review and schedule', () => {
     fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-02T23:00' } })
     fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2037-03-03T01:00' } })
     fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Night owl' } })
-    next()
-    await screen.findByRole('dialog', { name: 'Review and schedule' })
+    await onToReview()
     const review = dialog()
     expect(within(review).getByText(/2 Mar 2037, 11:00 PM/)).toBeInTheDocument()
     expect(within(review).getByText(/3 Mar 2037, 1:00 AM/)).toBeInTheDocument()
@@ -351,12 +371,10 @@ describe('New lesson wizard: LW-3 Review and schedule', () => {
     ] })
     setup({ data: data({ courses: [course] }) })
     pickCourse()
-    next()
     await screen.findByLabelText('Lesson topic')
     fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-24T16:00' } })
     fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Revision' } })
-    next()
-    await screen.findByRole('dialog', { name: 'Review and schedule' })
+    await onToReview()
     expect(within(dialog()).getByText('Casey: 3:00 PM London time.')).toBeInTheDocument()
     expect(within(dialog()).queryByText(/clocks change/)).not.toBeInTheDocument()
   })
@@ -368,14 +386,12 @@ describe('New lesson wizard: LW-3 Review and schedule', () => {
     ] })
     setup({ data: data({ courses: [course] }), checkClashes: vi.fn().mockResolvedValue({ occurrences: 4, clashes: [] }) })
     pickCourse()
-    next()
     await screen.findByLabelText('Lesson topic')
     fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-24T16:00' } })
     fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Revision' } })
     fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'weekly' } })
     fireEvent.change(screen.getByLabelText('Number of lessons'), { target: { value: '4' } })
-    next()
-    await screen.findByRole('dialog', { name: 'Review and schedule' })
+    await onToReview()
     expect(within(dialog()).getByText('London clocks change on 29 Mar. From then on this lesson is at 4:00 PM for Casey (it stays 4:00 PM in Lagos).')).toBeInTheDocument()
   })
 
@@ -402,6 +418,7 @@ describe('New lesson wizard: LW-3 Review and schedule', () => {
     fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'weekly' } })
     await waitFor(() => expect(checkClashes).toHaveBeenCalled(), { timeout: 2000 })
     await waitFor(() => expect(screen.queryByText('Checking for clashes…')).not.toBeInTheDocument(), { timeout: 2000 })
+    next()
     next()
     fireEvent.click(await screen.findByRole('button', { name: 'Schedule 10 lessons' }))
     await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('10 lessons scheduled'))
@@ -434,9 +451,9 @@ describe('New lesson wizard: LW-3 Review and schedule', () => {
 describe('Duplicate (LP-01)', () => {
   const prefill = { courseId: 'c-1', studentIds: ['s-1', 's-2'], tutorId: 't-1', topic: 'Factorising', planTopicId: 'p-1', timezone: 'Africa/Lagos', start: '2037-03-09T16:00', minutes: 90 }
 
-  it('opens on Topic and time with the topic, time and length filled in', () => {
+  it('opens on the lesson with the topic, time and length filled in', () => {
     const { onCourseChange } = setup({ prefill })
-    expect(screen.getByRole('dialog', { name: 'Topic and time' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'New lesson' })).toBeInTheDocument()
     expect(screen.getByLabelText('Lesson topic')).toHaveValue('Factorising')
     expect(screen.getByLabelText('Starts')).toHaveValue('2037-03-09T16:00')
     expect(screen.getByLabelText('Ends')).toHaveValue('2037-03-09T17:30')
@@ -445,10 +462,9 @@ describe('Duplicate (LP-01)', () => {
     expect(onCourseChange).toHaveBeenCalledWith('c-1')
   })
 
-  it('schedules a single lesson for the same course and students, and Back reaches the course step with them ticked', async () => {
+  it('schedules a single lesson for the same course and students, with them ticked on the students step', async () => {
     const { create } = setup({ prefill })
-    next()
-    await screen.findByRole('dialog', { name: 'Review and schedule' })
+    await onToReview()
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Schedule lesson' }))
     await waitFor(() => expect(create).toHaveBeenCalled())
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
@@ -457,7 +473,8 @@ describe('Duplicate (LP-01)', () => {
     }))
     cleanup()
     setup({ prefill })
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Back' }))
+    next()
+    await findPickers()
     expect(await screen.findByRole('checkbox', { name: 'Casey Davis' })).toBeChecked()
   })
 })
@@ -466,13 +483,16 @@ describe('tap targets (R-10)', () => {
   it('gives the day chips, Change and the student rows a 44 px target', async () => {
     setup({ lockedCourseId: 'c-1' })
     expect(screen.getByRole('button', { name: 'Change' })).toHaveClass('min-h-11')
-    expect(screen.getByRole('checkbox', { name: 'Alex Thompson' }).closest('label')).toHaveClass('min-h-11')
-    next()
     await screen.findByLabelText('Lesson topic')
     fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'weekly' } })
     for (const day of screen.getAllByRole('checkbox').filter((box) => /day$/.test(box.getAttribute('aria-label') ?? ''))) {
       expect(day.nextElementSibling).toHaveClass('size-11')
     }
+    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'none' } })
+    typeTopic()
+    next()
+    openPickers()
+    expect(screen.getByRole('checkbox', { name: 'Alex Thompson' }).closest('label')).toHaveClass('min-h-11')
   })
 })
 
@@ -508,14 +528,35 @@ describe('New lesson wizard: a student added inside it', () => {
     const addStudent = vi.fn().mockResolvedValue('s-new')
     const onStudentAdded = vi.fn()
     setup({ canOneOff: true, askTutor: false, data: data({ students: [] }), addStudent, onStudentAdded })
+    typeTopic()
+    next()
     fireEvent.click(screen.getByRole('button', { name: 'New student' }))
-    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Ada' } })
-    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Obi' } })
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ada Obi' } })
     fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'ada@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add student' }))
+    await findPickers()
     expect(await screen.findByRole('checkbox', { name: /Ada Obi/ })).toBeChecked()
     expect(screen.getByText('1 of 1 selected')).toBeInTheDocument()
     expect(screen.getByText('ada@example.com')).toBeInTheDocument()
     expect(onStudentAdded).toHaveBeenCalled()
+    expect(addStudent).toHaveBeenCalledWith({ first_name: 'Ada', last_name: 'Obi', email: 'ada@example.com' })
+  })
+})
+
+describe('New lesson wizard: one lesson with nobody on it', () => {
+  it('skips the students and hands over one link to share', async () => {
+    const createOneOff = vi.fn().mockResolvedValue({ first_lesson_id: 'l-new', count: 1 })
+    const openLink = vi.fn().mockResolvedValue({ url: 'https://kanvise.test/join/lesson/abc' })
+    setup({ canOneOff: true, askTutor: false, createOneOff, openLink, data: data({ students: [] }) })
+    typeTopic('Free taster')
+    fireEvent.click(screen.getByRole('radio', { name: 'Now' }))
+    next()
+    await screen.findByRole('dialog', { name: 'Students' })
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Skip' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Create lesson' }))
+    expect(await screen.findByDisplayValue('https://kanvise.test/join/lesson/abc')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start lesson' })).toHaveAttribute('href', '/class/l-new')
+    expect(createOneOff).toHaveBeenCalledWith(expect.objectContaining({ student_ids: [], allow_empty: true }))
+    expect(openLink).toHaveBeenCalledWith('l-new')
   })
 })

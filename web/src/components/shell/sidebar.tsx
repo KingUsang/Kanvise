@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Check, ChevronRight, ChevronsUpDown, CircleHelp, PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react'
+import { Check, ChevronsUpDown, CircleHelp, PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react'
 import {
   getDashboardNavGroups,
   isActiveNavHref,
@@ -11,11 +11,13 @@ import {
 import { Avatar } from '@/components/ui/avatar'
 import { CountBadge } from '@/components/ui/badge'
 import { Menu, type MenuItem } from '@/components/ui/menu'
-import { SetupProgress } from '@/components/dashboard/setup/setup-view'
+import { useTour } from '@/components/tour/tour-context'
+import { ConnectedTourPill } from '@/components/tour/tour-slots'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { Tooltip } from '@/components/ui/tooltip'
 import { navIcons } from './nav-icons'
 import { PersonHeader, accountMenuItems, helpMenuItems, type RoleSwitch } from './shell-menus'
+import { SupportChatButton } from './support-chat-button'
 import type { ShellAccount, ShellData, ShellLinks, ShellOverlay } from './types'
 
 function cx(...classes: Array<string | false | null | undefined>) {
@@ -132,24 +134,6 @@ function AccountCard({ data, r, defaultOpen, onSwitch, onCreateAccount }: {
   )
 }
 
-/** Setup card (SH-02 item 3): links to /dashboard/setup until setup is finished. */
-function SetupCard({ setup, r, active, onNavigate }: { setup: NonNullable<ShellData['setup']>; r: RailClasses; active: boolean; onNavigate?: () => void }) {
-  return (
-    <Link
-      href="/dashboard/setup"
-      onClick={onNavigate}
-      aria-current={active ? 'page' : undefined}
-      className={cx('block space-y-2 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-3 py-3 hover:bg-dashboard-surface-hover', focusRing, r.hideInRail)}
-    >
-      <span className="flex items-center justify-between gap-2 text-dashboard-small font-medium text-dashboard-foreground">
-        Set up your account
-        <ChevronRight aria-hidden="true" className="size-4 text-dashboard-muted" />
-      </span>
-      <SetupProgress completed={setup.completed} total={setup.total} label={setup.label} />
-    </Link>
-  )
-}
-
 function NavLink({ item, active, r, tooltips, badge, unavailable = false, onNavigate }: {
   item: DashboardNavItem
   active: boolean
@@ -235,8 +219,8 @@ export type SidebarContentProps = {
 }
 
 /**
- * Sidebar content, top to bottom (SH-02): account card, search slot, setup
- * card (until setup is finished), grouped navigation, user card. The
+ * Sidebar content, top to bottom (SH-02): account card, search slot, getting
+ * started pill (while the tour runs, 23), grouped navigation, user card. The
  * phone More sheet shows the same content (SH-16).
  */
 export function SidebarContent({
@@ -258,6 +242,8 @@ export function SidebarContent({
   onOpenFeedback,
   onSignOut,
 }: SidebarContentProps) {
+  const tour = useTour()
+  const showGettingStarted = tour && tour.data.state.hidden && !tour.data.state.finished && tour.steps.length > 0 ? () => { onNavigate?.(); tour.showAgain() } : undefined
   const r = railClasses(variant, rail)
   const groups = getDashboardNavGroups(data.capabilities)
   const independent = data.capabilities.organisationType === 'independent'
@@ -271,8 +257,8 @@ export function SidebarContent({
         {variant === 'sidebar'
           ? (typeof searchSlot === 'function' ? searchSlot({ srInRail: r.srInRail, hideInRail: r.hideInRail, centreInRail: r.centreInRail, tooltips }) : searchSlot)
           : null}
-        {!data.loading && data.setup && !data.capabilities.setupRequired
-          ? <SetupCard setup={data.setup} r={r} active={isActiveNavHref(pathname, '/dashboard/setup')} onNavigate={onNavigate} />
+        {!data.loading && !data.capabilities.setupRequired
+          ? <ConnectedTourPill onNavigate={onNavigate} className={r.hideInRail} />
           : null}
       </div>
 
@@ -328,12 +314,14 @@ export function SidebarContent({
             </>
           }
         />
+        {/* Phones have it in the top bar. */}
+        {variant === 'sidebar' ? <SupportChatButton /> : null}
         <Menu
           label={unread ? 'Help, new updates' : 'Help'}
           placement={tooltips ? 'top-start' : 'top-end'}
           menuClassName="w-60"
           defaultOpen={initialOverlay === 'help'}
-          items={helpMenuItems({ unread, helpUrl: links.helpUrl, onWhatsNew: onOpenWhatsNew, onFeedback: onOpenFeedback })}
+          items={helpMenuItems({ onShowGettingStarted: showGettingStarted, unread, helpUrl: links.helpUrl, onWhatsNew: onOpenWhatsNew, onFeedback: onOpenFeedback })}
           trigger={
             <span className="relative inline-flex">
               <CircleHelp aria-hidden="true" className="size-5" />

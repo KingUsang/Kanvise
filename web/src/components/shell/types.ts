@@ -32,8 +32,6 @@ export type ShellData = {
    * the page is working in.
    */
   roles?: { active: 'admin' | 'tutor'; available: Array<'admin' | 'tutor'> }
-  /** Setup card progress (SH-02 item 3). Null or missing hides the card. */
-  setup?: { completed: number; total: number; label: string } | null
   /** Capabilities still loading: the nav shows skeleton rows. */
   loading?: boolean
 }
@@ -52,7 +50,7 @@ export type ShellActions = {
 }
 
 export type ShellLinks = {
-  /** Help site; the Help guide item is hidden without it. */
+  /** Help guides; the item is hidden without it. */
   helpUrl?: string
   /** Full changelog; the link is hidden without it. */
   changelogUrl?: string

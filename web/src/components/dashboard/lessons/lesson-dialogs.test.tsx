@@ -1,3 +1,4 @@
+import { openPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/lib/api-request'
@@ -244,6 +245,7 @@ describe('Edit students', () => {
 
   it('ticks the students on the lesson and lists only people who have joined', () => {
     edit()
+    openPickers()
     expect(screen.getByRole('checkbox', { name: 'Alex Thompson' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Casey Davis' })).toBeChecked()
     expect(screen.queryByRole('checkbox', { name: /Dana Lee/ })).not.toBeInTheDocument()
@@ -251,6 +253,7 @@ describe('Edit students', () => {
 
   it('saves the ticked students', async () => {
     const { save, onSaved } = edit()
+    openPickers()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Casey Davis' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save students' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
@@ -259,6 +262,7 @@ describe('Edit students', () => {
 
   it('needs at least one student', () => {
     const { save } = edit()
+    openPickers()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Alex Thompson' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Casey Davis' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save students' }))

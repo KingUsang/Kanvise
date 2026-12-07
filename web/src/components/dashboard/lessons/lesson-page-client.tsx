@@ -29,6 +29,8 @@ import { closeLessonWithoutSummary, undoCloseWithoutSummary } from '@/lib/lesson
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from './lesson-people-dialogs'
 import { KaviLessonPlanPanel } from './kavi-lesson-plan-panel'
 import { useLessonLinks } from './student-links'
+import { LessonOpenLink } from './open-link'
+import { createStudent, fetchAllStudents } from '@/lib/students-api'
 
 /** The lesson page at /dashboard/lessons/:id. The tab is in the URL (?tab=notes) so it can be shared. */
 export function LessonPageClient({ lessonId }: { lessonId: string }) {
@@ -88,6 +90,11 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
   })
   const optionCourse = options.data?.courses.find((course) => course.id === courseId)
   const optionState = options.isError && !options.data ? 'error' as const : options.data ? 'ready' as const : 'loading' as const
+
+  // A one-off lesson has no course roster, so an admin picks from every student of the account.
+  const oneOff = lesson?.course?.kind === 'lesson_only'
+  const roster = useQuery({ queryKey: ['lesson-wizard-students', accountId], queryFn: () => fetchAllStudents(), enabled: editingStudents && oneOff && viewerIsAdmin })
+  const anyStudent = oneOff && viewerIsAdmin
 
   const setLesson = (next: LessonDetail | null) => {
     if (next) queryClient.setQueryData(key, next)
@@ -176,6 +183,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
         onTab={setTab}
         plan={options.data?.plan ?? null}
         viewerIsAdmin={viewerIsAdmin}
+        openLinkSlot={lesson && oneOff && showsJoinLinks(lesson.status) && lesson.permissions.can_edit_students ? <LessonOpenLink key={lesson.students.count > 0 ? 'joined' : 'empty'} lessonId={lesson.id} title={lesson.title} /> : undefined}
         paymentSlot={viewerIsAdmin && lessonId ? <PaymentLinkCard target={{ lessonId }} /> : undefined}
         paidChip={lessonId ? <PaidChip target={{ lessonId }} /> : undefined}
         links={lesson?.permissions.can_edit_students ? links : undefined}
@@ -315,8 +323,15 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
             open={editingStudents}
             lesson={lesson}
             course={optionCourse}
-            state={optionState}
-            onRetry={() => void options.refetch()}
+            people={anyStudent ? (roster.data ?? []) : undefined}
+            allowEmpty={oneOff}
+            onCreateStudent={anyStudent ? async (input) => {
+              const created = await createStudent({ ...input, phone: '', timezone: '', course_id: '', recording_consent: false, invite: false })
+              await roster.refetch()
+              return created.id
+            } : undefined}
+            state={anyStudent ? (roster.data ? 'ready' : roster.isError ? 'error' : 'loading') : optionState}
+            onRetry={() => void (anyStudent ? roster.refetch() : options.refetch())}
             onClose={() => setEditingStudents(false)}
             onSaved={(next) => { setLesson(next); toast.success('Students saved.') }}
           />

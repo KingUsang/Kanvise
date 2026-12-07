@@ -31,6 +31,7 @@ conflicts; `16-responsive.md` wins on phone behaviour.
 | 19-tutors-and-team.md | Tutors list and page, add and remove with reassign, Team, adding yourself as a tutor, Switch role, invitations | Draft for review |
 | 20-data-model.md | Product tables mapped to staging (DM-01 to DM-20); Kavi service (DM-21 to DM-30), built last; reserved for billing, not built (DM-31) | Draft for review |
 | 21-sign-in-and-sign-up.md | Sign up, sign in, forgot and reset password, signed-out dialog. Flow and words only; look waits for the owner's screenshots | Draft for review |
+| 23-onboarding-tour.md | The guided tour and help guides that replace the /setup page: independent tutor, agency owner, invited admin, invited tutor | First build, awaiting review |
 
 ## State IDs
 
@@ -58,6 +59,7 @@ retired; a new state takes the next free number or a letter suffix (`SH-04a`).
 | SA | 09 | Student app |
 | HW | 10 | Homework |
 | QZ | 11 | Quizzes |
+| TOUR | 23 | Onboarding tour |
 | CFG | 12 | Settings |
 | BL | 13 | Billing proposal |
 | RS | 15 | Resources |
