@@ -29,6 +29,8 @@ export type WizardValues = {
   mode: LessonMode
   /** One lesson only: it starts as soon as it is made. */
   startNow: boolean
+  /** Record a lesson joined by its shared link. */
+  record: boolean
   payment: PaymentValues
   /** Paid one lesson only: the payer picks the time after paying, from the tutor's hours. */
   pickTime: boolean
@@ -90,6 +92,7 @@ export function emptyWizardValues(input: { zone: string; minutes: number; now?: 
   return {
     mode: input.mode ?? 'course',
     startNow: false,
+    record: false,
     payment: emptyPaymentValues(),
     pickTime: false,
     pickMinutes: 60,
@@ -248,6 +251,7 @@ export function toOneOffInput(chosen: WizardValues, askTutor: boolean): OneOffLe
     title: values.topic.trim(),
     student_ids: values.studentIds,
     ...(allowEmpty ? { allow_empty: true } : {}),
+    ...(allowEmpty && !values.payment.paid && values.record ? { record: true } : {}),
     timezone: values.timezone,
     starts_at_local: startsAtLocal(values),
     duration_minutes: durationOf(values, values.timezone),

@@ -9,7 +9,7 @@ import { createStudent } from '@/lib/students-api'
 import { createPaymentLink, type NewPaymentLink, type PaymentLink } from '@/lib/payments-api'
 import { PaymentFields, type PayoutState } from '../payments/payment-fields'
 import { PaymentLinkSuccess } from '../payments/payment-link-success'
-import { priceSummary, toLinkInput, toPickLinkInput, validatePayment, type PaymentErrors, type PaymentValues } from '../payments/payment-model'
+import { priceSummary, toLinkInput, toPickLinkInput, validatePayment, type PaymentErrors } from '../payments/payment-model'
 import { viewerZone, weekdayOf } from '@/lib/lessons-format'
 import { useOnline } from '@/lib/offline/use-online'
 import { toast } from '@/lib/toast'
@@ -42,7 +42,7 @@ export type LessonWizardData = {
   studentsState?: 'loading' | 'error' | 'ready'
   coursesState: 'loading' | 'error' | 'ready'
   courses: LessonOptionCourse[]
-  defaults: { timezone: string; duration_minutes: number; tutor_id: string; independent: boolean } | null
+  defaults: { timezone: string; duration_minutes: number; tutor_id: string; independent: boolean; record_lessons?: boolean } | null
   plan: LessonPlanOptions | null
   planState: 'loading' | 'ready' | 'error'
 }
@@ -79,7 +79,7 @@ export type NewLessonWizardProps = {
   createLink?: (input: NewPaymentLink) => Promise<PaymentLink & { emailed: boolean }>
   addStudent?: (input: { first_name: string; last_name: string; email: string }) => Promise<string>
   /** The one link of a lesson made with nobody on it. */
-  openLink?: (lessonId: string) => Promise<{ url: string | null }>
+  openLink?: (lessonId: string) => Promise<{ url: string | null; record?: boolean }>
   /** A student was made inside the wizard, so the lists read elsewhere are out of date. */
   onStudentAdded?: () => void
   checkClashes?: (input: ClashInput) => Promise<{ occurrences: number; clashes: LessonClash[] }>
@@ -408,6 +408,8 @@ function WizardBody({
               onEdit={(part) => go(stepOf(part), 'back')}
               count={count}
               people={roster}
+              // Only a free lesson with nobody on it yet is joined by the shared link.
+              onRecord={oneOff && !values.payment.paid && values.studentIds.length === 0 && defaults.record_lessons !== false ? (record) => change({ record }) : undefined}
               priceText={canPrice ? priceSummary(values.payment) : undefined}
               pickText={picking ? (values.pickSource === 'calendly' ? 'They pick on your Calendly after paying' : `They pick after paying · ${values.pickMinutes} minutes`) : undefined}
             />

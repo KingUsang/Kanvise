@@ -170,8 +170,8 @@ export default function LessonJoin({ token }: { token: string | null }) {
   else if (elsewhere) view = { kind: 'open_elsewhere' }
   else if (offline) view = { kind: 'offline' }
   else if (state?.state === 'name_needed' && token) {
-    view = { kind: 'name', onJoin: async (name) => {
-      const joined = await joinOpenLink(token, name)
+    view = { kind: 'name', record: state.recording, onJoin: async (name, consent) => {
+      const joined = await joinOpenLink(token, name, consent)
       try { window.localStorage.setItem(joinedKey(token), joined.token) } catch { /* private mode */ }
       openOwnLink(joined.token)
     } }

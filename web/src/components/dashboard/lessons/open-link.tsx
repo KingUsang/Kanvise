@@ -14,7 +14,7 @@ import { whatsappShareUrl } from '@/lib/payments-api'
 import { toast } from '@/lib/toast'
 
 /** The shared link of a lesson, with Copy and WhatsApp, and the plain truth about who can use it. */
-export function OpenLinkPanel({ url, title, onNewLink }: { url: string; title: string; onNewLink?: () => Promise<void> }) {
+export function OpenLinkPanel({ url, title, record = false, onNewLink }: { url: string; title: string; record?: boolean; onNewLink?: () => Promise<void> }) {
   const [copied, setCopied] = useState(false)
   const [renewing, setRenewing] = useState(false)
   const [pending, setPending] = useState(false)
@@ -39,7 +39,7 @@ export function OpenLinkPanel({ url, title, onNewLink }: { url: string; title: s
         <LinkButton href={whatsappShareUrl(`Join my lesson, ${title}: ${url}`)} variant="outline" target="_blank" rel="noopener noreferrer" className="flex-1"><MessageCircle aria-hidden="true" className="size-4" />WhatsApp</LinkButton>
       </div>
       <p className="sr-only" role="status">{copied ? 'Link copied' : ''}</p>
-      <p className="text-dashboard-secondary text-dashboard-muted">Anyone with this link can join once you start, so share it only with your students. This lesson won&apos;t be recorded.</p>
+      <p className="text-dashboard-secondary text-dashboard-muted">Anyone with this link can join once you start, so share it only with your students. {record ? 'This lesson will be recorded: each person agrees before they join.' : "This lesson won't be recorded."}</p>
       {onNewLink ? (
         <>
           <button type="button" onClick={() => setRenewing(true)} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-small font-medium text-dashboard-primary hover:underline"><RefreshCw aria-hidden="true" className="size-4" />Get a new link</button>
@@ -68,10 +68,10 @@ export function LessonLinkReady({ lessonId, title, now, load = fetchOpenLink, on
   title: string
   /** The lesson starts now, so going in is the main thing to do. */
   now: boolean
-  load?: (lessonId: string) => Promise<{ url: string | null }>
+  load?: (lessonId: string) => Promise<{ url: string | null; record?: boolean }>
   onDone: () => void
 }) {
-  const [state, setState] = useState<{ url: string | null } | 'loading' | 'error'>('loading')
+  const [state, setState] = useState<{ url: string | null; record?: boolean } | 'loading' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let current = true
@@ -95,7 +95,7 @@ export function LessonLinkReady({ lessonId, title, now, load = fetchOpenLink, on
           <p>We couldn&apos;t make the link. The lesson is saved.</p>
           <Button variant="outline" className="mt-2" onClick={() => { setState('loading'); setAttempt((current) => current + 1) }}>Try again</Button>
         </Alert>
-      ) : <OpenLinkPanel url={state.url} title={title} />}
+      ) : <OpenLinkPanel url={state.url} title={title} record={state.record} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={onDone}>Done</Button>
         <LinkButton href={`/class/${lessonId}`}>{now ? 'Start lesson' : 'Open classroom'}</LinkButton>
@@ -111,7 +111,7 @@ export function LessonOpenLink({ lessonId, title }: { lessonId: string; title: s
   if (!query.data?.url) return null
   return (
     <div className="mb-3">
-      <OpenLinkPanel url={query.data.url} title={title} onNewLink={async () => { await renewOpenLink(lessonId); await query.refetch(); toast.success('New link made. The old one no longer works.') }} />
+      <OpenLinkPanel url={query.data.url} title={title} record={query.data.record} onNewLink={async () => { await renewOpenLink(lessonId); await query.refetch(); toast.success('New link made. The old one no longer works.') }} />
     </div>
   )
 }
