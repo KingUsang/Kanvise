@@ -32,6 +32,7 @@ import {
   handleLessonSummaryFinalizedForKaviSafe,
 } from '../kavi/jobs/maintenance'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
+import { saveTourState } from '../lib/onboarding-tour'
 import { trackForProfile } from '../lib/analytics'
 
 /*
@@ -224,6 +225,9 @@ lessonClassroomRouter.post('/test-room', staff, async (c) => {
     // The room is available to staff, but the setup checkpoint belongs to the
     // account owner. An invited/secondary admin must not mutate the owner's
     // onboarding state merely by opening their own device-check room.
+    // The tour's "Check your classroom" is per person (23), so everyone's visit is kept.
+    const tourError = await saveTourState(account, user.id, { classroom_checked_at: new Date().toISOString() })
+    if (tourError) console.error('[lesson-classroom] tour tick failed', { code: (tourError as any).code })
     if (account.role === 'admin' && await isAccountOwner(account.id, user.id)) {
       const { error } = await db.from('account_onboarding_answers').update({ classroom_checked_at: new Date().toISOString() }).eq('school_id', account.id).is('classroom_checked_at', null)
       if (error) console.error('[lesson-classroom] test room tick failed', { code: error.code })

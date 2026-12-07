@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { DashboardHomeSkeleton, DashboardHomeView } from '@/components/dashboard/home/dashboard-home-view'
-import { buildSetupChecklist } from '@/lib/setup-checklist'
 import type { DashboardOverview, LessonDisplayStatus, OverviewLesson } from '@/lib/dashboard-overview'
 import { ShellPreview } from '../shell/shell-preview'
 
@@ -53,7 +52,7 @@ function toLesson(sample: Sample, id: string, date: string): OverviewLesson {
   }
 }
 
-function buildOverview(role: Role, data: DataState, mine: boolean): DashboardOverview {
+export function buildOverview(role: Role, data: DataState, mine: boolean): DashboardOverview {
   const today = lagosDate(0)
   // Monday first, as the API returns it.
   const todayIndex = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7
@@ -118,20 +117,9 @@ function buildOverview(role: Role, data: DataState, mine: boolean): DashboardOve
   }
 }
 
-// Setup card with the step 3 and 4 rows shown, so the card has something to count.
-function sampleSetup(role: Role) {
-  const checklist = buildSetupChecklist({
-    accountType: role === 'independent' ? 'independent' : 'centre',
-    facts: { students: 2, courses: 0, coursePlans: 0, lessons: 0, tutors: 2 },
-    skippedSteps: [],
-    shippedStep: 5,
-  })
-  return { completed: checklist.completed, total: checklist.total, label: checklist.label }
-}
-
 const noop = () => undefined
 
-export function DashboardPreview({ role, data, setup, mine }: { role: Role; data: DataState; setup: boolean; mine: boolean }) {
+export function DashboardPreview({ role, data, mine }: { role: Role; data: DataState; mine: boolean }) {
   const [mineOnly, setMineOnly] = useState(mine)
   // 10:50 local on the sample day, so the greeting and "starting soon" read the same on every run.
   const now = new Date(at(lagosDate(0), '10:50'))
@@ -161,7 +149,6 @@ export function DashboardPreview({ role, data, setup, mine }: { role: Role; data
         badge: '0',
       }}
       content={content}
-      setup={setup ? sampleSetup(role) : null}
     />
   )
 }

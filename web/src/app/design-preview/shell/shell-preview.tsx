@@ -145,12 +145,10 @@ function wait(ms: number) {
 
 const noSubscribe = () => () => undefined
 
-export function ShellPreview({ options, content: contentOverride, setup }: {
+export function ShellPreview({ options, content: contentOverride }: {
   options: PreviewOptions
-  /** Page content that replaces the sample page (used by the dashboard and setup previews). */
+  /** Page content that replaces the sample page (used by the dashboard and tour previews). */
   content?: ReactNode
-  /** Sidebar setup card progress (SH-02 item 3). */
-  setup?: ShellData['setup']
 }) {
   // Render on the client only: overlays that start open are portals, which
   // the server cannot render, so hydrating them would not match.
@@ -163,8 +161,6 @@ export function ShellPreview({ options, content: contentOverride, setup }: {
   const shellData: ShellData = {
     ...data,
     loading,
-    setup: setup ?? null,
-    capabilities: { ...data.capabilities, setupVisible: Boolean(setup) },
   }
   const path = options.path ?? (options.page === 'admin-only' ? '/dashboard/tutors' : '/dashboard')
   // ?read=1 shows the state after What's new was opened. Writing the read

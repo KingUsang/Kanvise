@@ -1,7 +1,6 @@
-import { SetupPageClient } from "@/components/dashboard/setup/setup-page-client";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Setup" };
-
+/** The setup checklist is gone; old links land on the dashboard, where the tour is (23). */
 export default function SetupPage() {
-  return <SetupPageClient />;
+  redirect("/dashboard");
 }
