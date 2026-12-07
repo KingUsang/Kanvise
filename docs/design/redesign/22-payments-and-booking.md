@@ -54,7 +54,8 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 - A one-off lesson does not need a student. It starts **Now** or at a set time.
 - If it is free and empty, it gets one shared link (`lesson_open_links`; only the hash is stored). A person opens it, types a name and becomes a name-only student of that lesson with their own personal link. No account and no email.
 - Anyone holding the link can join once the lesson starts. There is no waiting room yet. **Get a new link** stops the old one. At most 50 people.
-- A paid lesson never has a shared link. A lesson with a shared link is not recorded.
+- A paid lesson never has a shared link.
+- A lesson with a shared link is recorded only if the tutor switched **Record this lesson** on (off by default) when making it, and the account records lessons. Then the name screen asks "I agree to being recorded, or my parent does", nobody joins without ticking it, and the tick is saved as that student's recording consent. A replacement link keeps the choice. Students the tutor adds by hand still need consent on their page.
 - An admin can add or remove any student on a one-off lesson afterwards.
 - Adding a student while making a lesson sends no account invitation. The "Lesson booked", moved and added emails carry the student's personal join link.
 

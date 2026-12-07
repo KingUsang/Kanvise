@@ -229,3 +229,12 @@ describe('Next topics and discard', () => {
     expect(wizardIsDirty({ ...start, studentIds: ['s-1'] }, start, 0)).toBe(true)
   })
 })
+
+describe('Record this lesson', () => {
+  const base = () => ({ ...emptyWizardValues({ zone: 'UTC', minutes: 60, mode: 'one_off' }), topic: 'Taster' })
+  it('is off unless chosen, and only goes with a free lesson that has nobody on it', () => {
+    expect(toOneOffInput(base(), false)).not.toHaveProperty('record')
+    expect(toOneOffInput({ ...base(), record: true }, false)).toMatchObject({ record: true })
+    expect(toOneOffInput({ ...base(), record: true, studentIds: ['a'] }, false)).not.toHaveProperty('record')
+  })
+})

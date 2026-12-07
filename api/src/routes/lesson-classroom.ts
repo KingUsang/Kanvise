@@ -214,8 +214,7 @@ async function openLinkFor(c: any, replace: boolean) {
   try {
     const found = await reach(c)
     if ('error' in found) return found.error
-    const url = await lessonOpenLink({ schoolId: found.lesson.school_id, actorId: userOf(c).id, lessonId: found.lesson.id, replace })
-    return c.json({ data: { url } })
+    return c.json({ data: await lessonOpenLink({ schoolId: found.lesson.school_id, actorId: userOf(c).id, lessonId: found.lesson.id, replace }) })
   } catch (error) {
     return answer(c, error, 'load the lesson link')
   }
@@ -589,6 +588,7 @@ const LINK_MESSAGES: Record<string, string> = {
   paid: 'This lesson is paid for. Ask your tutor for your own link.',
   not_open: "This link doesn't work. Ask your tutor for a new one.",
   full: 'This lesson is full. Ask your tutor.',
+  consent_needed: 'This lesson is recorded. Tick the box to agree before you join.',
 }
 
 function linkProblem(c: any, reason: string) {
@@ -607,7 +607,7 @@ async function openLink(c: any) {
   return { state, lesson }
 }
 
-const nameSchema = z.object({ name: z.string().trim().min(1).max(120) }).strict()
+const nameSchema = z.object({ name: z.string().trim().min(1).max(120), consent: z.boolean().optional() }).strict()
 const joinLimiter = createIpRateLimiter({ limit: 40, windowMs: 10 * 60_000 })
 
 // POST /public/lesson-links/:token/join: a name typed on a lesson's shared link. Answers with the person's own link.
@@ -617,7 +617,7 @@ publicLessonLinksRouter.post('/:token/join', async (c) => {
   if (joinLimiter.hit(clientAddress(c)) !== null) return c.json({ error: 'Too many tries. Wait a few minutes.', code: 'RATE_LIMITED' }, 429)
   try {
     const [firstName, ...rest] = parsed.data.name.split(/\s+/)
-    const joined = await joinByOpenLink(c.req.param('token') as string, firstName, rest.join(' '))
+    const joined = await joinByOpenLink(c.req.param('token') as string, firstName, rest.join(' '), parsed.data.consent === true)
     if (!joined.ok) return linkProblem(c, joined.reason)
     return c.json({ data: { token: joined.token } }, 201)
   } catch (error) {
@@ -635,7 +635,7 @@ async function nameNeeded(c: any) {
   const lesson = await loadClassroomLesson(state.school_id, state.lesson_id)
   if (!lesson) return linkProblem(c, 'unknown')
   const names = await firstNames([lesson.tutor_id])
-  return c.json({ data: { state: 'name_needed', role: 'student', recording: false, concern_to_admins: false, first_name: null, tutor_first_name: names.get(lesson.tutor_id) ?? null, title: lesson.title, scheduled_at: lesson.scheduled_at, timezone: lesson.timezone } })
+  return c.json({ data: { state: 'name_needed', role: 'student', recording: Boolean(state.record), concern_to_admins: false, first_name: null, tutor_first_name: names.get(lesson.tutor_id) ?? null, title: lesson.title, scheduled_at: lesson.scheduled_at, timezone: lesson.timezone } })
 }
 
 // GET /public/lesson-links/:token: what the page shows before the room (SA-02, CR-02).

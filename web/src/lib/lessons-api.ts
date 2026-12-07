@@ -106,6 +106,8 @@ export type OneOffLessonInput = {
   student_ids: string[]
   /** A paid lesson can be made before anyone has paid; the payer becomes the student. */
   allow_empty?: boolean
+  /** Record a lesson joined by its shared link. */
+  record?: boolean
   timezone: string
   starts_at_local: string
   duration_minutes: number
@@ -132,7 +134,7 @@ export type LessonPlanOptions = {
 
 export type LessonOptions = {
   courses: LessonOptionCourse[]
-  defaults: { timezone: string; duration_minutes: number; tutor_id: string; independent: boolean }
+  defaults: { timezone: string; duration_minutes: number; tutor_id: string; independent: boolean; record_lessons?: boolean }
   plan: LessonPlanOptions | null
 }
 

@@ -49,17 +49,20 @@ const linkArgs = (input: { schoolId: string; actorId: string; lessonId: string; 
  * The one shared link of a free one-off lesson with nobody on it. The same address shape as a personal link; the
  * database keeps the two apart. Returns null when the lesson should not have one.
  */
-export async function lessonOpenLink(input: { schoolId: string; actorId: string; lessonId: string; replace: boolean }) {
+export async function lessonOpenLink(input: { schoolId: string; actorId: string; lessonId: string; replace: boolean; record?: boolean }) {
   const parts = newLinkParts()
   const { data, error } = await db.rpc('create_lesson_open_link', {
     p_school_id: input.schoolId, p_actor_id: input.actorId, p_lesson_id: input.lessonId,
     p_link_id: parts.id, p_token_hash: parts.hash, p_replace: input.replace,
+    ...(input.record === undefined ? {} : { p_record: input.record }),
   })
   if (error) throw error
-  return data ? joinUrl(linkToken(data as string)) : null
+  if (!data) return { url: null, record: false }
+  const token = linkToken(data as string)
+  return { url: joinUrl(token), record: Boolean((await openLinkState(token)).record) }
 }
 
-export type OpenLinkState = { valid: boolean; reason: string | null; lesson_id?: string; school_id?: string }
+export type OpenLinkState = { valid: boolean; reason: string | null; lesson_id?: string; school_id?: string; record?: boolean }
 
 export async function openLinkState(token: string): Promise<OpenLinkState> {
   if (!TOKEN_PATTERN.test(token)) return { valid: false, reason: 'unknown' }
@@ -69,11 +72,11 @@ export async function openLinkState(token: string): Promise<OpenLinkState> {
 }
 
 /** A person types their name on the shared link and gets a personal link of their own. */
-export async function joinByOpenLink(token: string, firstName: string, lastName: string) {
+export async function joinByOpenLink(token: string, firstName: string, lastName: string, consent = false) {
   const parts = newLinkParts()
   const { data, error } = await db.rpc('join_lesson_by_open_link', {
     p_token_hash: hashToken(token), p_first_name: firstName, p_last_name: lastName,
-    p_link_id: parts.id, p_link_token_hash: parts.hash,
+    p_link_id: parts.id, p_link_token_hash: parts.hash, p_consent: consent,
   })
   if (error) throw error
   const result = data as { ok: boolean; reason?: string }

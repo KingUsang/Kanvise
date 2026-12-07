@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { CalendarDays, Layers, Link2, Plus, Search, Unlink, Zap } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
+import { Toggle } from '../settings/setting-controls'
 import { Button } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
@@ -398,7 +399,7 @@ function ReviewRow({ label, children, onEdit, editLabel }: { label: string; chil
 }
 
 /** LW-3: the details with Edit links, and what students will and will not get. */
-export function LessonReviewStep({ values, course, tutorName, askTutor, failure, onEdit, count, people, priceText, pickText }: {
+export function LessonReviewStep({ values, course, tutorName, askTutor, failure, onEdit, count, people, priceText, pickText, onRecord }: {
   values: WizardValues
   course: LessonOptionCourse | undefined
   /** One-off lessons: the students chosen from the whole roster. */
@@ -413,6 +414,8 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
   pickText?: string
   /** The number of lessons the repeat makes, when known. */
   count: number | null
+  /** Set when the lesson will be joined by a shared link: shows Record this lesson. */
+  onRecord?: (record: boolean) => void
 }) {
   const oneOff = values.mode === 'one_off'
   const pool = oneOff ? (people ?? []) : (course?.students ?? [])
@@ -453,6 +456,15 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
         <Alert tone="warning" role="status">
           <ul className="space-y-1">{notices.map((notice) => <li key={notice}>{notice}</li>)}</ul>
         </Alert>
+      ) : null}
+      {onRecord ? (
+        <div className={`flex items-center justify-between gap-3 rounded-dashboard-control border px-3 py-2 transition-colors motion-reduce:transition-none ${values.record ? 'border-dashboard-primary/15 bg-dashboard-primary/5' : 'border-dashboard-outline'}`}>
+          <span className="min-w-0">
+            <span className="block text-dashboard-small font-medium text-dashboard-foreground">Record this lesson</span>
+            <span className="block text-dashboard-secondary text-dashboard-muted">{values.record ? 'Each person agrees before they join.' : 'Off. Nothing is recorded.'}</span>
+          </span>
+          <Toggle label="Record this lesson" checked={values.record} onChange={onRecord} />
+        </div>
       ) : null}
       <p className="text-dashboard-small text-dashboard-muted">{names.length > 0
         ? "Students with an email get their join link by email. For anyone else, copy their link from the lesson."

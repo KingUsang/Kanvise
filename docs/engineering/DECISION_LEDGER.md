@@ -126,7 +126,7 @@ owner approved them on 28 Nov 2026, and each row's note records this.
 | PAY-107 | Payments | Only independent tutors, agency admins and owners create paid lessons or courses and manage payouts; agency tutors see a read-only "Paid" chip. | Proposed | Enforced in Hono with membership roles, not only in the UI. |
 | PAY-108 | Payments | The setup checklist gains a skippable sixth step, "Get paid". | Proposed | Amends SET-01 ("total is always 5"). |
 | PAY-109 | Payments | A tutor can share a free booking link. People book with a name and an email, with no account and no payment. A tutor who has set no hours is bookable Monday to Saturday, 9am to 6pm, until they change it. | Proposed | Reverses `00-decisions.md` section 15 ("public booking page later"). Owner approved the plan in conversation; awaiting sign-off with the PR. |
-| PAY-110 | Lessons | A one-off lesson needs no student. A free, empty one has a single shared link where a person types a name and joins, with no account. Adding a student while making a lesson sends no account invitation. | Proposed | Reverses the "no guest flows" line in `00-decisions.md` for this case only. Owner approved in conversation; awaiting sign-off with the PR. |
+| PAY-110 | Lessons | A one-off lesson needs no student. A free, empty one has a single shared link where a person types a name and joins, with no account. Adding a student while making a lesson sends no account invitation. | Proposed | Reverses the "no guest flows" line in `00-decisions.md` for this case only. Recording is a tutor choice made before the link exists; joiners consent by a required tick. Owner approved in conversation; awaiting sign-off with the PR. |
 
 ## Remaining slices
 

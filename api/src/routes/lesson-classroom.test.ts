@@ -576,4 +576,12 @@ describe('the shared link of a lesson with nobody on it', () => {
     mocks.db.rpcHandlers.create_lesson_open_link = () => ({ data: null })
     expect((await staff(`/${LESSON}/open-link`)).body.data.url).toBeNull()
   })
+
+  it('says the lesson is recorded and passes the consent tick on', async () => {
+    mocks.db.rpcHandlers.lesson_open_link_state = () => ({ data: { valid: true, reason: null, lesson_id: LESSON, school_id: A, record: true } })
+    expect((await call(publicLessonLinksRouter, `/${OPEN}`)).body.data.recording).toBe(true)
+    mocks.db.rpcHandlers.join_lesson_by_open_link = () => ({ data: { ok: true } })
+    await call(publicLessonLinksRouter, `/${OPEN}/join`, { method: 'POST', body: { name: 'Ada', consent: true } })
+    expect(mocks.db.rpcCalls.filter((item: any) => item.name === 'join_lesson_by_open_link').at(-1).args.p_consent).toBe(true)
+  })
 })

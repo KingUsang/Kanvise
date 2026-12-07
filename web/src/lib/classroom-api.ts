@@ -75,8 +75,8 @@ export const fetchClassroomLinks = (id: string) => staffCall<{ items: LinkItem[]
 export const fetchNewLink = (id: string, studentId: string) => staffCall<{ student_id: string; url: string }>(`/${enc(id)}/links/${enc(studentId)}/new`, "We couldn't make a new link.", json('POST'))
 /** Copy, WhatsApp or Email was pressed on this link (03 DB-05 Links to send). */
 /** The one link of a free one-off lesson with nobody on it; null for any other lesson. */
-export const fetchOpenLink = (id: string) => staffCall<{ url: string | null }>(`/${enc(id)}/open-link`, "We couldn't load the lesson link.")
-export const renewOpenLink = (id: string) => staffCall<{ url: string | null }>(`/${enc(id)}/open-link`, "We couldn't make a new link.", json('POST'))
+export const fetchOpenLink = (id: string) => staffCall<{ url: string | null; record?: boolean }>(`/${enc(id)}/open-link`, "We couldn't load the lesson link.")
+export const renewOpenLink = (id: string) => staffCall<{ url: string | null; record?: boolean }>(`/${enc(id)}/open-link`, "We couldn't make a new link.", json('POST'))
 export const markLinkShared = (id: string, studentId: string) => staffCall<{ shared: boolean }>(`/${enc(id)}/links/${enc(studentId)}/shared`, "We couldn't save that.", json('POST'))
 
 export type LiveLesson = {
@@ -127,7 +127,7 @@ async function publicCall<T>(token: string, path: string, fallback: string, init
   return body.data
 }
 
-export const joinOpenLink = (token: string, name: string) => publicCall<{ token: string }>(token, '/join', "We couldn't add you to the lesson.", json('POST', { name }))
+export const joinOpenLink = (token: string, name: string, consent = false) => publicCall<{ token: string }>(token, '/join', "We couldn't add you to the lesson.", json('POST', consent ? { name, consent } : { name }))
 export const fetchLinkState = (token: string) => publicCall<StudentLinkState>(token, '', "We couldn't open your link.")
 export const sendWaiting = (token: string) => publicCall<{ state: string }>(token, '/waiting', "We couldn't check the lesson.", json('POST'))
 export const connectWithLink = (token: string, connectionId: string, replace = false) =>

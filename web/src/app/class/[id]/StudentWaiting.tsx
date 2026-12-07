@@ -18,7 +18,8 @@ export type StudentWaitingView =
   | { kind: 'going_in' }
   | { kind: 'open_elsewhere' }
   | { kind: 'left' }
-  | { kind: 'name'; onJoin: (name: string) => Promise<void> }
+  /** `record`: the tutor chose to record, so joining needs the consent tick. */
+  | { kind: 'name'; record?: boolean; onJoin: (name: string, consent: boolean) => Promise<void> }
 
 /** An .ics file the browser can open, so "Add to calendar" needs no server. */
 export function calendarHref(lesson: { title: string; startsAt: string; endsAt?: string | null }) {
@@ -29,7 +30,8 @@ export function calendarHref(lesson: { title: string; startsAt: string; endsAt?:
 }
 
 /** The shared link's one question. No account and no email. */
-function NameForm({ onJoin }: { onJoin: (name: string) => Promise<void> }) {
+function NameForm({ record, onJoin }: { record: boolean; onJoin: (name: string, consent: boolean) => Promise<void> }) {
+  const [agreed, setAgreed] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [joining, setJoining] = useState(false)
@@ -37,10 +39,11 @@ function NameForm({ onJoin }: { onJoin: (name: string) => Promise<void> }) {
     <form className="mt-5 space-y-3" onSubmit={async (event) => {
       event.preventDefault()
       if (!name.trim()) { setError('Type your name to join.'); return }
+      if (record && !agreed) { setError('This lesson is recorded. Tick the box to agree before you join.'); return }
       setJoining(true)
       setError(null)
       try {
-        await onJoin(name.trim())
+        await onJoin(name.trim(), record && agreed)
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "We couldn't add you to the lesson. Try again.")
         setJoining(false)
@@ -49,6 +52,15 @@ function NameForm({ onJoin }: { onJoin: (name: string) => Promise<void> }) {
       <label className="block text-sm font-medium text-[#474551]">Your name
         <input autoFocus autoComplete="name" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} aria-invalid={error ? true : undefined} className="mt-1.5 block min-h-12 w-full rounded-lg border border-[#d8d3d0] bg-white px-3 text-base text-[#1b1c1c] outline-none transition-colors focus:border-[#312783] focus:ring-2 focus:ring-[#312783]/20" />
       </label>
+      {record ? (
+        <div className="animate-dashboard-status-in rounded-lg border border-[#312783]/15 bg-[#312783]/5 px-3 py-2.5">
+          <p className="text-sm font-medium text-[#1b1c1c]"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#ff6b6b]" aria-hidden="true" />This lesson will be recorded.</p>
+          <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 text-sm leading-6 text-[#474551]">
+            <input type="checkbox" checked={agreed} onChange={(event) => { setAgreed(event.target.checked); setError(null) }} className="size-5 shrink-0 accent-[#312783]" />
+            I agree to being recorded, or my parent does
+          </label>
+        </div>
+      ) : null}
       {error ? <p role="alert" className="text-sm text-[#ba1a1a]">{error}</p> : null}
       <button type="submit" disabled={joining} className={`${lightPrimary} w-full disabled:opacity-70`}>{joining ? 'Joining…' : 'Join lesson'}</button>
       <p className="text-center text-sm text-[#66616c]">No account needed.</p>
@@ -95,7 +107,7 @@ export default function StudentWaiting({ lesson, view, dashboardHref = '/dashboa
       body = <>
         <h1 className="text-xl font-medium">Join {lesson?.tutorFirstName ? `${lesson.tutorFirstName}'s` : 'the'} lesson</h1>
         {lessonCard}
-        <NameForm onJoin={view.onJoin} />
+        <NameForm record={Boolean(view.record)} onJoin={view.onJoin} />
       </>
       break
     case 'cancelled':

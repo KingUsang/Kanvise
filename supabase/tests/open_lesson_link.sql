@@ -2,7 +2,7 @@
 -- people on a one-off lesson, recording, and who may call the functions. Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(17);
+SELECT plan(23);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000cc001', 'Open A', 'op-a', 'centre');
@@ -49,8 +49,26 @@ VALUES ('00000000-0000-4000-8000-0000000cc001', '00000000-0000-4000-8000-0000000
 SELECT is(pg_temp.join_as(3, 4, 'Free') ->> 'reason', 'paid', 'a paid lesson cannot be joined by the shared link');
 SELECT is(pg_temp.link(false, 5), NULL, 'and gets no link');
 
-SELECT ok(NOT has_function_privilege('anon', 'public.join_lesson_by_open_link(text,text,text,uuid,text)', 'EXECUTE'), 'visitors cannot call the join function directly');
+SELECT ok(NOT has_function_privilege('anon', 'public.join_lesson_by_open_link(text,text,text,uuid,text,boolean)', 'EXECUTE'), 'visitors cannot call the join function directly');
 SELECT ok(NOT has_table_privilege('authenticated', 'public.lesson_open_links', 'SELECT'), 'nor read the links');
+
+-- A second lesson, with Record this lesson switched on.
+CREATE TEMP TABLE rec AS SELECT ((public.schedule_one_off_lesson(
+  '00000000-0000-4000-8000-0000000cc001', '00000000-0000-4000-8000-0000000cc101', '00000000-0000-4000-8000-0000000cc102',
+  'Recorded', 'UTC', (now() AT TIME ZONE 'UTC') + interval '3 days', 60, '{}'::uuid[], true)) -> 'lesson_ids' ->> 0)::uuid AS lesson;
+SELECT public.create_lesson_open_link('00000000-0000-4000-8000-0000000cc001', '00000000-0000-4000-8000-0000000cc102',
+  (SELECT lesson FROM rec), '00000000-0000-4000-8000-0000000cc306', repeat('6', 64), false, true);
+
+SELECT is((public.lesson_recording_decision('00000000-0000-4000-8000-0000000cc001', (SELECT lesson FROM rec))) ->> 'decision', 'recorded', 'a recorded link is ready to record before anyone joins');
+SELECT is(pg_temp.join_as(6, 6, 'Nope') ->> 'reason', 'consent_needed', 'nobody joins it without agreeing');
+SELECT is(public.join_lesson_by_open_link(repeat('6', 64), 'Yemi', 'Obi', '00000000-0000-4000-8000-0000000cc407', repeat('a7', 32), true) ->> 'ok', 'true', 'agreeing lets them in');
+SELECT results_eq($$ SELECT d.recording_consent, d.recording_consent_by = d.student_id FROM public.student_details d
+  JOIN public.lesson_students ls ON ls.student_id = d.student_id WHERE ls.lesson_id = (SELECT lesson FROM rec) $$,
+  $$ VALUES (true, true) $$, 'and their consent is saved');
+SELECT is((public.lesson_recording_decision('00000000-0000-4000-8000-0000000cc001', (SELECT lesson FROM rec))) ->> 'decision', 'recorded', 'so the lesson is recorded');
+SELECT public.create_lesson_open_link('00000000-0000-4000-8000-0000000cc001', '00000000-0000-4000-8000-0000000cc102',
+  (SELECT lesson FROM rec), '00000000-0000-4000-8000-0000000cc308', repeat('8', 64), true);
+SELECT is(public.lesson_open_link_state(repeat('8', 64)) ->> 'record', 'true', 'a new link keeps the choice');
 
 SELECT * FROM finish();
 ROLLBACK;
