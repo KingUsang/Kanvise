@@ -35,6 +35,23 @@ export interface HomeworkLessonContext {
   } | null
 }
 
+/** Set homework opened from a course, not a lesson (10 HW-01). */
+export interface HomeworkCourseContext {
+  readonly courseId: string
+  readonly schoolId: string
+  readonly courseName: string
+  readonly courseTopics: ReadonlyArray<{ readonly id: string; readonly title: string }>
+  /** The latest lesson with a completed summary, if any. */
+  readonly latestLesson: {
+    readonly lessonId: string
+    readonly title: string
+    readonly whatWentWell: string
+    readonly whatToWorkOn: string
+  } | null
+  /** Topics marked Next or Needs work (one student's when given). */
+  readonly focusTopics: ReadonlyArray<{ readonly id: string; readonly title: string; readonly status: 'next' | 'needs_work' }>
+}
+
 export interface HomeworkSubmissionFileRef {
   readonly fileKey: string
   readonly contentType: string | null
@@ -61,6 +78,7 @@ export type PrivateImageBytesReader = (
 
 export interface HomeworkDataSource {
   authorizeLessonForHomework(actor: KaviActor, lessonId: string): Promise<HomeworkLessonContext>
+  authorizeCourseForHomework(actor: KaviActor, courseId: string, studentId?: string): Promise<HomeworkCourseContext>
   authorizeSubmissionForFeedback(
     actor: KaviActor,
     homeworkId: string,
@@ -91,7 +109,34 @@ export function createHomeworkSuggestionContextBuilder(
 ): KaviContextBuilder<'homework_suggestion'> {
   return async ({ actor, input }): Promise<ContextBuildResult> => {
     const typed: HomeworkSuggestionInput = input
-    const lesson = await dataSource.authorizeLessonForHomework(actor, typed.lesson_id)
+    if (typed.course_id) {
+      const course = await dataSource.authorizeCourseForHomework(actor, typed.course_id, typed.student_id)
+      const brief = typed.brief?.trim() || null
+      if (!course.latestLesson && course.focusTopics.length === 0 && course.courseTopics.length === 0 && countWords(brief ?? '') < 3) {
+        return { kind: 'not_enough', relatedType: 'course', relatedId: course.courseId, reason_code: 'no_summary_or_topic_context' }
+      }
+      const allowedTopicIds = course.courseTopics.map((t) => t.id)
+      return {
+        kind: 'ready',
+        relatedType: 'course',
+        relatedId: course.courseId,
+        promptContext: {
+          course_name: course.courseName,
+          lesson_topic: course.latestLesson?.title ?? null,
+          allowed_topic_ids: allowedTopicIds,
+          course_topics: course.courseTopics,
+          focus_topics: course.focusTopics,
+          what_went_well: course.latestLesson?.whatWentWell ?? null,
+          what_to_work_on: course.latestLesson?.whatToWorkOn ?? null,
+          tutor_brief: brief,
+        },
+        fixtureHints: {
+          courseId: course.courseId,
+          topicIds: allowedTopicIds.length > 0 ? allowedTopicIds : undefined,
+        },
+      }
+    }
+    const lesson = await dataSource.authorizeLessonForHomework(actor, typed.lesson_id ?? '')
 
     let summaryContext: { whatWentWell: string; whatToWorkOn: string } | null =
       lesson.completedSummary
@@ -229,6 +274,7 @@ export function createHomeworkFeedbackContextBuilder(
 
 export class InMemoryHomeworkDataSource implements HomeworkDataSource {
   private readonly lessons = new Map<string, HomeworkLessonContext>()
+  private readonly courses = new Map<string, HomeworkCourseContext>()
   private readonly submissions = new Map<string, HomeworkFeedbackRecord>()
   private readonly courseTutors = new Set<string>()
   private readonly storedFiles = new Map<string, Uint8Array>()
@@ -240,6 +286,20 @@ export class InMemoryHomeworkDataSource implements HomeworkDataSource {
         this.courseTutors.add(`${lesson.schoolId}:${lesson.courseId}:${tid}`)
       }
     }
+  }
+
+  seedCourse(course: HomeworkCourseContext, assignedTutorIds: readonly string[] = []): void {
+    this.courses.set(`${course.schoolId}:${course.courseId}`, course)
+    for (const tid of assignedTutorIds) this.courseTutors.add(`${course.schoolId}:${course.courseId}:${tid}`)
+  }
+
+  async authorizeCourseForHomework(actor: KaviActor, courseId: string): Promise<HomeworkCourseContext> {
+    const course = this.courses.get(`${actor.schoolId}:${courseId}`)
+    if (!course) throw new KaviAccessError(404, 'NOT_FOUND', 'Course not found.')
+    if (actor.role === 'tutor' && !this.courseTutors.has(`${actor.schoolId}:${courseId}:${actor.personId}`)) {
+      throw new KaviAccessError(403, 'FORBIDDEN', 'You cannot set homework for this course.')
+    }
+    return course
   }
 
   seedSubmission(
@@ -336,6 +396,70 @@ export class SupabaseHomeworkDataSource implements HomeworkDataSource {
     }
   }
 
+  private async loadCourseTopics(schoolId: string, courseId: string): Promise<Array<{ id: string; title: string }>> {
+    const { data: plan } = await this.db
+      .from('course_plans')
+      .select('id')
+      .eq('school_id', schoolId)
+      .eq('course_id', courseId)
+      .neq('status', 'archived')
+      .maybeSingle()
+    if (!plan) return []
+    const { data: mods } = await this.db.from('plan_modules').select('id').eq('school_id', schoolId).eq('plan_id', plan.id)
+    const modIds = (Array.isArray(mods) ? mods : []).map((m) => m.id)
+    if (modIds.length === 0) return []
+    const { data: topicsRaw } = await this.db.from('plan_topics').select('id, title').eq('school_id', schoolId).in('module_id', modIds)
+    return (Array.isArray(topicsRaw) ? topicsRaw : []).map((t: any) => ({ id: String(t.id), title: String(t.title ?? '') }))
+  }
+
+  async authorizeCourseForHomework(actor: KaviActor, courseId: string, studentId?: string): Promise<HomeworkCourseContext> {
+    const { data: course, error } = await this.db
+      .from('courses').select('id, name').eq('school_id', actor.schoolId).eq('id', courseId).maybeSingle()
+    if (error) throw new Error(`Failed to load course (${error.code ?? 'db_error'})`)
+    if (!course) throw new KaviAccessError(404, 'NOT_FOUND', 'Course not found.')
+    if (actor.role === 'tutor') await this.assertTutorAssigned(actor.schoolId, courseId, actor.personId)
+
+    const courseTopics = await this.loadCourseTopics(actor.schoolId, courseId)
+    const titleById = new Map(courseTopics.map((t) => [t.id, t.title]))
+
+    // Latest completed summary of the course. Never lesson notes or student notes (00 section 16).
+    const { data: summaries } = await this.db
+      .from('lesson_summaries')
+      .select('lesson_id, went_well, work_on, completed_at')
+      .eq('school_id', actor.schoolId)
+      .eq('course_id', courseId)
+      .eq('status', 'complete')
+      .order('completed_at', { ascending: false })
+      .limit(1)
+    const summary = Array.isArray(summaries) ? summaries[0] : null
+    let latestLesson: HomeworkCourseContext['latestLesson'] = null
+    if (summary && typeof summary.went_well === 'string' && typeof summary.work_on === 'string') {
+      const { data: lesson } = await this.db.from('live_classes').select('*')
+        .eq('school_id', actor.schoolId).eq('id', summary.lesson_id).maybeSingle()
+      latestLesson = {
+        lessonId: String(summary.lesson_id),
+        title: String(lesson?.title ?? lesson?.topic ?? ''),
+        whatWentWell: summary.went_well,
+        whatToWorkOn: summary.work_on,
+      }
+    }
+
+    let statusQuery = this.db.from('topic_statuses').select('topic_id, status')
+      .eq('school_id', actor.schoolId).eq('course_id', courseId).in('status', ['next', 'needs_work'])
+    if (studentId) statusQuery = statusQuery.eq('student_id', studentId)
+    const { data: statuses } = await statusQuery.limit(60)
+    const seen = new Map<string, 'next' | 'needs_work'>()
+    for (const row of Array.isArray(statuses) ? statuses : []) {
+      const id = String(row.topic_id)
+      if (!titleById.has(id)) continue
+      // Needs work outranks Next when students differ.
+      if (seen.get(id) !== 'needs_work') seen.set(id, row.status === 'needs_work' ? 'needs_work' : 'next')
+    }
+    const focusTopics = [...seen.entries()].slice(0, 12).map(([id, status]) => ({ id, title: titleById.get(id) ?? '', status }))
+
+    return { courseId, schoolId: actor.schoolId, courseName: String(course.name ?? ''), courseTopics, latestLesson, focusTopics }
+  }
+
   async authorizeLessonForHomework(
     actor: KaviActor,
     lessonId: string,
@@ -358,35 +482,7 @@ export class SupabaseHomeworkDataSource implements HomeworkDataSource {
       await this.assertTutorAssigned(actor.schoolId, courseId, actor.personId)
     }
 
-    let courseTopics: Array<{ id: string; title: string }> = []
-    if (courseId) {
-      const { data: plan } = await this.db
-        .from('course_plans')
-        .select('id')
-        .eq('school_id', actor.schoolId)
-        .eq('course_id', courseId)
-        .neq('status', 'archived')
-        .maybeSingle()
-      if (plan) {
-        const { data: mods } = await this.db
-          .from('plan_modules')
-          .select('id')
-          .eq('school_id', actor.schoolId)
-          .eq('plan_id', plan.id)
-        const modIds = (Array.isArray(mods) ? mods : []).map((m) => m.id)
-        if (modIds.length > 0) {
-          const { data: topicsRaw } = await this.db
-            .from('plan_topics')
-            .select('id, title')
-            .eq('school_id', actor.schoolId)
-            .in('module_id', modIds)
-          courseTopics = (Array.isArray(topicsRaw) ? topicsRaw : []).map((t: any) => ({
-            id: String(t.id),
-            title: String(t.title ?? ''),
-          }))
-        }
-      }
-    }
+    const courseTopics = courseId ? await this.loadCourseTopics(actor.schoolId, courseId) : []
 
     const { data: summary } = await this.db
       .from('lesson_summaries')

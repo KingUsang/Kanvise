@@ -170,6 +170,21 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
     kind: 'always', ntf: null,
     reason: (input) => `You're getting this because you paid ${clean(input.schoolName)} through Kanvise.`,
   },
+  // Payment links (22 payments and booking). The link is sent because the tutor asked for it; the receipt is essential.
+  payment_link: {
+    kind: 'always', ntf: null,
+    reason: (input) => `You're getting this because ${clean(input.tutorName)} sent you a payment link on Kanvise.`,
+  },
+  payment_booking: {
+    kind: 'always', ntf: null,
+    reason: (input) => input.audience === 'tutor'
+      ? `You're getting this because a lesson you teach was booked or changed through a Kanvise payment link.`
+      : `You're getting this because you paid for a lesson through Kanvise.`,
+  },
+  payment_receipt: {
+    kind: 'always', ntf: null,
+    reason: (input) => `You're getting this because you paid ${clean(input.schoolName)} through Kanvise.`,
+  },
   // NTF-207: students switch it in SA-10 Email reminders.
   live_class_reminder: { kind: 'switchable', ntf: 'NTF-207', row: 'lesson_reminders' },
   // NTF-212: Tutors switch the late-warning email in CFG-N.
@@ -275,6 +290,7 @@ export const notificationChannelRows: Record<NotificationEvent, { push: ChannelR
   student_invitation_reminder: { push: 'always', email: 'always' },
   student_invitation_accepted: { push: 'always', email: 'always' },
   staff_invitation_accepted: { push: 'always', email: 'always' },
+  payment_received: { push: 'always', email: 'always' },
   account_access_removed: { push: 'always', email: 'always' },
   course_assigned: { push: 'courses_given_to_me', email: 'courses_given_to_me' },
   course_tutor_changed: { push: 'always', email: 'always' },

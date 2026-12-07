@@ -115,7 +115,7 @@ export function SessionDetailClient({
       <div className="w-full">
         <Link
           href={backHref}
-          className="inline-flex items-center gap-2 text-sm font-bold text-[#312783]"
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#312783]"
         >
           <ArrowLeft size={16} />
           Back to schedule
@@ -143,7 +143,7 @@ export function SessionDetailClient({
     <div className="w-full pb-20 sm:pb-0">
       <Link
         href={backHref}
-        className="inline-flex items-center gap-2 text-sm font-bold text-[#625e69] hover:text-[#312783]"
+        className="inline-flex items-center gap-2 text-sm font-medium text-[#625e69] hover:text-[#312783]"
       >
         <ArrowLeft size={16} />
         Back to schedule
@@ -155,7 +155,7 @@ export function SessionDetailClient({
       ) : null}
       <header className="mt-4 flex flex-col gap-4 border-b border-dashboard-outline pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-[#180d62] sm:text-2xl">
+          <h1 className="text-xl font-medium tracking-tight text-[#180d62] sm:text-2xl">
             {subject} — {time.format(starts)}
           </h1>
           <p className="mt-1 text-sm text-dashboard-muted">
@@ -171,7 +171,7 @@ export function SessionDetailClient({
                   session.share_url || window.location.origin + "/class/" + session.id,
                 )
               }
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#312783] px-4 text-sm font-bold text-[#312783] hover:bg-[#f1efff]"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#312783] px-4 text-sm font-medium text-[#312783] hover:bg-[#f1efff]"
             >
               <Copy size={16} />
               Copy link
@@ -180,7 +180,7 @@ export function SessionDetailClient({
               target="_blank"
               rel="noopener noreferrer"
               href={session.share_url || `/class/${session.id}`}
-              className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg bg-[#312783] px-4 text-sm font-bold text-white"
+              className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg bg-[#312783] px-4 text-sm font-medium text-white"
             >
               {session.status === "live"
                 ? "Join live class"
@@ -200,7 +200,7 @@ export function SessionDetailClient({
               type="button"
               key={item}
               onClick={() => setTab(item)}
-              className={`shrink-0 border-b-2 py-3 text-sm font-bold capitalize ${tab === item ? "border-[#994704] text-[#211969]" : "border-transparent text-[#625e69]"}`}
+              className={`shrink-0 border-b-2 py-3 text-sm font-medium capitalize ${tab === item ? "border-[#994704] text-[#211969]" : "border-transparent text-[#625e69]"}`}
             >
               {item}
             </button>
@@ -277,7 +277,7 @@ function Details({
           value={`${time.format(starts)} – ${time.format(ends)}${session.duration_minutes ? ` (${session.duration_minutes} min)` : ""} · ${instantTimeZoneLabel(session.timezone, starts)}`}
         />
         <div className="mt-5 border-t border-dashboard-outline pt-4">
-          <p className="text-xs font-bold uppercase tracking-[.12em] text-[#625e69]">
+          <p className="text-xs font-medium uppercase tracking-[.12em] text-[#625e69]">
             Live classroom
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -286,13 +286,13 @@ function Details({
                 target="_blank"
                 rel="noopener noreferrer"
                 href={classroom}
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#312783] px-3.5 text-sm font-bold text-white"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#312783] px-3.5 text-sm font-medium text-white"
               >
                 {session.status === "live" ? "Rejoin session" : "Start session"}
                 <ExternalLink size={16} />
               </a>
             ) : (
-              <span className="text-sm font-semibold text-[#625e69]">
+              <span className="text-sm font-medium text-[#625e69]">
                 This session is {session.status}.
               </span>
             )}
@@ -362,10 +362,10 @@ function DetailRow({
     <div className="flex gap-3 py-3 first:pt-0">
       <span className="mt-0.5 text-[#312783]">{icon}</span>
       <div>
-        <p className="text-xs font-bold uppercase tracking-[.12em] text-[#625e69]">
+        <p className="text-xs font-medium uppercase tracking-[.12em] text-[#625e69]">
           {label}
         </p>
-        <p className="mt-1 text-sm font-semibold text-[#27242d]">{value}</p>
+        <p className="mt-1 text-sm font-medium text-[#27242d]">{value}</p>
       </div>
     </div>
   );
@@ -383,11 +383,11 @@ function DetailCard({
     <article className="rounded-xl border border-dashboard-outline bg-white p-4 shadow-dashboard-card">
       <div className="flex items-center gap-2 text-[#312783]">
         {icon}
-        <p className="text-xs font-bold uppercase tracking-[.12em] text-[#625e69]">
+        <p className="text-xs font-medium uppercase tracking-[.12em] text-[#625e69]">
           {label}
         </p>
       </div>
-      <p className="mt-3 text-sm font-bold text-[#27242d]">{value}</p>
+      <p className="mt-3 text-sm font-medium text-[#27242d]">{value}</p>
     </article>
   );
 }
@@ -432,7 +432,7 @@ function AttendanceList({
     {warning}
     <section className="mt-5 max-w-4xl overflow-hidden rounded-xl border border-dashboard-outline bg-white shadow-dashboard-card">
       <header className="border-b border-dashboard-outline px-5 py-4">
-        <h2 className="text-base font-bold text-[#180d62]">
+        <h2 className="text-base font-medium text-[#180d62]">
           {participantsOnly ? "Participants" : "Attendance"}
         </h2>
       </header>
@@ -442,11 +442,11 @@ function AttendanceList({
             key={row.student_id}
             className="flex items-center gap-3 px-5 py-4"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#eef0ff] text-xs font-bold text-[#312783]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#eef0ff] text-xs font-medium text-[#312783]">
               {row.student_name.slice(0, 2).toUpperCase()}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-[#27242d]">
+              <p className="truncate text-sm font-medium text-[#27242d]">
                 {row.student_name}
               </p>
               <p className="mt-0.5 text-xs text-dashboard-muted">
@@ -457,7 +457,7 @@ function AttendanceList({
             </div>
             {!participantsOnly ? (
               <span
-                className={`rounded-full px-2.5 py-1 text-xs font-bold ${row.status === "Present" ? "bg-[#e7f5eb] text-[#14532d]" : row.status === "Late" ? "bg-[#fff0e3] text-[#7a3903]" : "bg-[#f5f3f2] text-[#625e69]"}`}
+                className={`rounded-full px-2.5 py-1 text-xs font-medium ${row.status === "Present" ? "bg-[#e7f5eb] text-[#14532d]" : row.status === "Late" ? "bg-[#fff0e3] text-[#7a3903]" : "bg-[#f5f3f2] text-[#625e69]"}`}
               >
                 {row.status}
               </span>
@@ -511,7 +511,7 @@ function RecordingPanel({
           <Video size={18} />
         </span>
         <div>
-          <h2 className="font-bold text-[#180d62]">Class recording</h2>
+          <h2 className="font-medium text-[#180d62]">Class recording</h2>
           <p className="mt-0.5 text-sm text-dashboard-muted">
             {recording.status === "ready"
               ? "Ready to watch."
@@ -584,10 +584,10 @@ function RecordingShareControls({ sessionId }: { sessionId: string }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-3 border-t border-dashboard-outline p-4">
-      <button type="button" disabled={busy} onClick={() => void createLink()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#312783] px-4 text-sm font-semibold text-white disabled:opacity-60">
+      <button type="button" disabled={busy} onClick={() => void createLink()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#312783] px-4 text-sm font-medium text-white disabled:opacity-60">
         <Copy size={16} />{shareUrl ? "Copy a new link" : "Share recording"}
       </button>
-      {shareUrl ? <button type="button" disabled={busy} onClick={() => void revokeLink()} className="min-h-10 rounded-lg border border-dashboard-outline px-4 text-sm font-semibold text-[#625e69] disabled:opacity-60">Revoke link</button> : null}
+      {shareUrl ? <button type="button" disabled={busy} onClick={() => void revokeLink()} className="min-h-10 rounded-lg border border-dashboard-outline px-4 text-sm font-medium text-[#625e69] disabled:opacity-60">Revoke link</button> : null}
     </div>
   );
 }

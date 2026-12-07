@@ -366,13 +366,13 @@ export function SearchPalette({
     body = (
       <div className="flex flex-col items-center px-6 py-10 text-center">
         <WifiOff aria-hidden="true" className="size-6 text-dashboard-muted" strokeWidth={1.75} />
-        <p className="mt-3 text-dashboard-small font-semibold text-dashboard-foreground">You&apos;re offline. Search works when you&apos;re back online.</p>
+        <p className="mt-3 text-dashboard-small font-medium text-dashboard-foreground">You&apos;re offline. Search works when you&apos;re back online.</p>
       </div>
     )
   } else if (status === 'error') {
     body = (
       <div className="flex flex-col items-center px-6 py-10 text-center">
-        <p className="text-dashboard-small font-semibold text-dashboard-foreground">We couldn&apos;t search right now.</p>
+        <p className="text-dashboard-small font-medium text-dashboard-foreground">We couldn&apos;t search right now.</p>
         <Button variant="outline" className="mt-4" onClick={() => { setStatus('idle'); setAttempt((value) => value + 1); inputRef.current?.focus() }}>Try again</Button>
       </div>
     )
@@ -393,7 +393,7 @@ export function SearchPalette({
   } else if (noResults) {
     body = (
       <div className="px-6 py-10 text-center">
-        <p className="break-words text-dashboard-small font-semibold text-dashboard-foreground">No matches for &quot;{searchedFor}&quot;.</p>
+        <p className="break-words text-dashboard-small font-medium text-dashboard-foreground">No matches for &quot;{searchedFor}&quot;.</p>
         <p className="mt-1 text-dashboard-small text-dashboard-muted">Try a student&apos;s name, a course or a lesson topic.</p>
       </div>
     )

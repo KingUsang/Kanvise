@@ -22,8 +22,8 @@ export function PhoneBrand({ href, className }: { href: string; className?: stri
   return (
     <Link href={href} className={cx('flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-dashboard-control', focusRing, className)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
-      <img src="/kanvise_logo.jpeg" alt="" className="size-7 shrink-0 rounded-md object-cover" />
-      <span className="truncate text-lg font-bold tracking-tight text-dashboard-primary">Kanvise</span>
+      <img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-7 w-auto shrink-0" />
+      <span className="truncate text-lg font-medium tracking-tight text-dashboard-primary">Kanvise</span>
     </Link>
   )
 }
@@ -91,7 +91,7 @@ export function BottomBar({ capabilities, pathname, moreOpen, onOpenMore, hidden
           const className = cx(
             'relative flex h-full w-full flex-col items-center justify-center gap-1 text-xs',
             focusRing,
-            active ? 'font-bold text-dashboard-foreground' : 'font-medium text-dashboard-muted',
+            active ? 'font-medium text-dashboard-foreground' : 'font-medium text-dashboard-muted',
           )
           const content = (
             <>

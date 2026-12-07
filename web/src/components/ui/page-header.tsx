@@ -33,6 +33,8 @@ export type RedesignPageHeaderProps = {
   tabs?: ReactNode
   /** Heading level of the title. Keep 1 on real pages; 2 only for previews. */
   titleLevel?: 1 | 2
+  /** The thin line under the header. Off when the page draws it under a wider row (Settings). */
+  divider?: boolean
   className?: string
 }
 
@@ -56,14 +58,15 @@ export function PageHeader({
   status,
   facts,
   tabs,
+  divider = true,
   titleLevel = 1,
   className = '',
 }: RedesignPageHeaderProps) {
   const phoneMenu = [...secondaryActions.map(toMenuItem), ...menuItems]
   return (
     <header className={`min-w-0 ${className}`.trim()}>
-      <div className="flex min-w-0 items-start gap-3">
-        {leading ? <div className="mt-1 shrink-0 md:mt-1.5">{leading}</div> : null}
+      <div className={`flex min-w-0 gap-3 ${leading ? 'items-center' : 'items-start'}`}>
+        {leading ? <div className="shrink-0">{leading}</div> : null}
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2 md:flex-wrap">
             <PageTitle level={titleLevel}>{title}</PageTitle>
@@ -86,16 +89,16 @@ export function PageHeader({
       </div>
       {primaryAction && phonePrimary === 'full-width' ? <div className="mt-3 md:hidden [&>*]:w-full">{primaryAction}</div> : null}
       {facts && facts.length > 0 ? (
-        <ul aria-label="Details" className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-dashboard-small text-dashboard-muted">
+        <ul aria-label="Details" className="mt-3 flex flex-col gap-y-1 text-dashboard-small text-dashboard-muted sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
           {facts.map((fact, index) => (
             <li key={index} className="flex items-center gap-2">
-              {index > 0 ? <span aria-hidden="true">·</span> : null}
+              {index > 0 ? <span aria-hidden="true" className="hidden sm:inline">·</span> : null}
               {fact}
             </li>
           ))}
         </ul>
       ) : null}
-      {tabs ? <div className="mt-4">{tabs}</div> : <PageHeaderDivider />}
+      {tabs ? <div className="mt-4">{tabs}</div> : divider ? <PageHeaderDivider /> : null}
     </header>
   )
 }

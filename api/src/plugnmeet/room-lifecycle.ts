@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { plugNmeet } from './client'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 // A starting claim younger than this has not had time to create its room.
 const STARTING_CLAIM_GRACE_MS = 60_000
@@ -8,7 +9,7 @@ const STARTING_CLAIM_GRACE_MS = 60_000
 // Kanvise state machine when a provider delivery is delayed or unavailable.
 export async function reconcileInactivePlugNmeetClasses(now = new Date(), limit = 100) {
   const { data: classes, error } = await (supabase as any).from('live_classes')
-    .select('id, provider_room_id, status, scheduled_at, duration_minutes, start_requested_at')
+    .select('id, school_id, tutor_id, course_id, started_at, provider_room_id, status, scheduled_at, duration_minutes, start_requested_at')
     .eq('classroom_provider', 'plugnmeet')
     .in('status', ['starting', 'ready', 'live', 'ending'])
     .order('scheduled_at', { ascending: true })
@@ -86,6 +87,11 @@ export async function reconcileInactivePlugNmeetClasses(now = new Date(), limit 
           .update({ status: 'completed', ended_at: now.toISOString(), provider_room_status: 'ended', provider_room_checked_at: now.toISOString() })
           .eq('id', liveClass.id).eq('status', liveClass.status)
         if (updateError) throw updateError
+        trackForProfile('lesson_ended', liveClass.tutor_id, {
+          account_id: liveClass.school_id, course_id: liveClass.course_id, lesson_id: liveClass.id,
+          ended_by: liveClass.status === 'ending' ? 'tutor' : 'system',
+          duration_minutes: liveClass.started_at ? Math.max(0, Math.round((now.getTime() - Date.parse(liveClass.started_at)) / 60_000)) : null,
+        }, { uuid: eventUuid('lesson_ended', liveClass.id) })
         completed += 1
       } else {
         const { error: recoveryError } = await (supabase as any).rpc('prepare_live_class_provider_recovery', {

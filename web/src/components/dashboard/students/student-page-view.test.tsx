@@ -58,7 +58,8 @@ describe('Student page (STU-05)', () => {
   it('shows a product course with its own colour and an older programme as text only, which can still be taken off', () => {
     const handlers = setup(ready(student({ courses: [{ id: 'c-1', name: 'Algebra 1 Small Group', colour: 'rose' }, { id: 'p-1', name: 'Old programme', legacy: true }] })))
     const course = screen.getByRole('link', { name: 'Algebra 1 Small Group' })
-    expect(course.closest('li')?.querySelector('[data-course-color]')).toHaveAttribute('data-course-color', 'rose')
+    expect(course.closest('li')?.querySelector('[data-course-color="rose"]')).not.toBeNull()
+    expect(screen.getByText('Old programme').closest('li')?.querySelector('[data-course-color]')).toBeNull()
     expect(screen.queryByRole('link', { name: 'Old programme' })).not.toBeInTheDocument()
     expect(screen.getByText('Old programme')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Old programme' }))

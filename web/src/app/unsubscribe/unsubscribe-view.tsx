@@ -96,7 +96,7 @@ export function UnsubscribeView({ preview, previewLabel }: { preview?: Unsubscri
     <main className="flex min-h-dvh flex-col items-center bg-dashboard-page px-dashboard-gutter py-10 text-dashboard-foreground sm:justify-center sm:py-16">
       <div className="w-full max-w-[440px]">
         <Link href="/" aria-label="Kanvise home" className="mx-auto mb-8 flex min-h-11 min-w-11 w-fit items-center justify-center rounded-dashboard-control">
-          <Image src="/kanvise_logo_small_blue.png" alt="" width={44} height={40} className="h-10 w-auto" priority />
+          <Image src="/brand/kanvise-symbol-indigo.svg" alt="" width={31} height={40} className="h-10 w-auto" priority />
         </Link>
         <section
           aria-live="polite"
@@ -149,7 +149,7 @@ export function UnsubscribeView({ preview, previewLabel }: { preview?: Unsubscri
               <div className="mt-6 flex justify-center">
                 <Link
                   href="/auth/login"
-                  className="dashboard-press inline-flex min-h-11 w-full items-center justify-center rounded-dashboard-control bg-dashboard-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-dashboard-primary/90 sm:w-auto"
+                  className="dashboard-press inline-flex min-h-11 w-full items-center justify-center rounded-dashboard-control bg-dashboard-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-dashboard-primary/90 sm:w-auto"
                 >
                   Sign in
                 </Link>
@@ -191,7 +191,7 @@ function Heading({ children, ref }: { children: ReactNode; ref: Ref<HTMLHeadingE
   return (
     // Focus moves here on each change for screen readers; it needs no ring
     // because it isn't something to press.
-    <h1 ref={ref} tabIndex={-1} style={{ outline: 'none' }} className="text-dashboard-section-title font-semibold leading-snug text-dashboard-foreground outline-none sm:text-xl">
+    <h1 ref={ref} tabIndex={-1} style={{ outline: 'none' }} className="text-dashboard-section-title font-medium leading-snug text-dashboard-foreground outline-none sm:text-xl">
       {children}
     </h1>
   )

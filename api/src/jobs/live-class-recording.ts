@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase'
 import { enqueueKaviRecordingPipelineSafe } from '../kavi/jobs/recording-summary'
 import { plugNmeet } from '../plugnmeet/client'
 import { workerId } from './durable-jobs'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 type RecordingJob = {
   id: string
@@ -32,6 +33,18 @@ async function loadContext(classId: string): Promise<RecordingContext> {
     throw new Error('Only PlugNmeet classes can be processed')
   }
   return data as RecordingContext
+}
+
+/** Reports a recording that has run out of attempts. Best effort, never throws. */
+async function trackRecordingFailed(liveClassId: string, attempts: number) {
+  try {
+    const liveClass = await loadContext(liveClassId)
+    trackForProfile('recording_failed', liveClass.tutor_id, {
+      account_id: liveClass.school_id, course_id: liveClass.course_id, lesson_id: liveClass.id, attempts,
+    }, { uuid: eventUuid('recording_failed', liveClass.id) })
+  } catch {
+    // The failure is already recorded on the job; analytics is optional.
+  }
 }
 
 async function finalizeRecording(job: RecordingJob) {
@@ -66,6 +79,10 @@ async function finalizeRecording(job: RecordingJob) {
       .select('id, recording_version, delete_after')
       .maybeSingle()
     if (recordingError) throw recordingError
+    trackForProfile('recording_saved', liveClass.tutor_id, {
+      account_id: liveClass.school_id, course_id: liveClass.course_id, lesson_id: liveClass.id,
+      size_bytes: typeof segment.file_size_bytes === 'number' ? segment.file_size_bytes : null,
+    }, { uuid: eventUuid('recording_saved', liveClass.id) })
 
     if (liveClass.course_id && savedRecording?.id) {
       await enqueueKaviRecordingPipelineSafe({
@@ -143,6 +160,7 @@ export async function runLiveClassRecordingJob(now = new Date(), limit = 3) {
         .eq('id', job.id)
         .eq('status', 'running')
         .eq('attempts', job.attempts)
+      await trackRecordingFailed(job.live_class_id, job.attempts || 0)
       failures += 1
       continue
     }
@@ -199,6 +217,7 @@ export async function runLiveClassRecordingJob(now = new Date(), limit = 3) {
           available_at: new Date(Date.now() + 5 * 60_000).toISOString(),
         })
         .eq('id', job.id)
+      if (!retryError && attempt >= RECORDING_MAX_ATTEMPTS) await trackRecordingFailed(job.live_class_id, attempt)
       if (retryError) {
         console.error('[recording] could not record job failure', {
           jobId: job.id,

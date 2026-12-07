@@ -21,34 +21,39 @@ export function SetupProgress({ completed, total, label }: { completed: number; 
   )
 }
 
-function Row({ row, busy, onToggleSkip }: { row: SetupRow; busy: boolean; onToggleSkip: (id: SetupStepId, skipped: boolean) => void }) {
+function Row({ row, step, busy, onToggleSkip, onOpenDialog }: { row: SetupRow; step: number; busy: boolean; onToggleSkip: (id: SetupStepId, skipped: boolean) => void; onOpenDialog?: (id: SetupStepId) => void }) {
   const finished = row.state !== 'todo'
+  const circle = row.state === 'done'
+    ? 'animate-dashboard-pop bg-dashboard-success-surface text-dashboard-success'
+    : row.next ? 'border border-dashboard-primary text-dashboard-primary' : 'border border-dashboard-outline text-dashboard-muted'
   return (
     // The status circle stays beside the title on phones; the button moves under the text.
     <li data-state={row.state} className="flex items-start gap-3 py-4 sm:gap-4">
-      <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full ${row.state === 'done' ? 'animate-dashboard-pop bg-dashboard-success-surface text-dashboard-success' : 'bg-dashboard-surface-subtle text-dashboard-muted'}`}>
-        {row.state === 'done' ? <Check className="size-5" /> : <span className="text-sm font-semibold">{row.state === 'skipped' ? '–' : ''}</span>}
+      <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-full ${circle}`}>
+        {row.state === 'done' ? <Check className="size-5" /> : <span className="text-sm font-medium">{row.state === 'skipped' ? '–' : step}</span>}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-10 flex-wrap items-center gap-2">
-            <h3 className={`text-base font-semibold ${finished ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{row.title}</h3>
+            <h3 className={`text-base font-medium ${finished ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{row.title}</h3>
             <span className="rounded-full bg-dashboard-surface-subtle px-2 py-0.5 text-dashboard-secondary text-dashboard-muted">{row.time}</span>
-            {row.next ? <span className="rounded-full bg-dashboard-primary px-2 py-0.5 text-dashboard-secondary font-semibold text-white">Next</span> : null}
-            {row.state === 'skipped' ? <span className="rounded-full bg-dashboard-surface-subtle px-2 py-0.5 text-dashboard-secondary font-semibold text-dashboard-muted">Skipped</span> : null}
+            {row.next ? <span className="rounded-full bg-dashboard-primary px-2 py-0.5 text-dashboard-secondary font-medium text-white">Next</span> : null}
+            {row.state === 'skipped' ? <span className="rounded-full bg-dashboard-surface-subtle px-2 py-0.5 text-dashboard-secondary font-medium text-dashboard-muted">Skipped</span> : null}
           </div>
           <p className={`text-sm ${finished ? 'text-dashboard-muted' : 'text-dashboard-foreground'}`}>{row.reason}</p>
         </div>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           {row.state === 'done' ? (
-            <Link href={row.href} className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-semibold text-dashboard-primary underline underline-offset-2">View<span className="sr-only">, {row.title}</span></Link>
+            <Link href={row.href} className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-medium text-dashboard-primary underline underline-offset-2">View<span className="sr-only">, {row.title}</span></Link>
           ) : row.state === 'skipped' ? (
             <Button variant="outline" disabled={busy} onClick={() => onToggleSkip(row.id, false)}>Do this step</Button>
           ) : row.disabledReason ? (
             <Button variant={row.next ? 'primary' : 'outline'} disabledReason={row.disabledReason}>{row.button}</Button>
           ) : (
             <span className="flex flex-wrap gap-2 sm:justify-end">
-              <LinkButton href={row.href} variant={row.next ? 'primary' : 'outline'}>{row.button}</LinkButton>
+              {row.opensDialog && onOpenDialog
+                ? <Button variant={row.next ? 'primary' : 'outline'} onClick={() => onOpenDialog(row.id)}>{row.button}</Button>
+                : <LinkButton href={row.href} variant={row.next ? 'primary' : 'outline'}>{row.button}</LinkButton>}
               {row.secondary ? <LinkButton href={row.secondary.href} variant="outline">{row.secondary.label}</LinkButton> : null}
             </span>
           )}
@@ -81,7 +86,7 @@ export function DefaultsBanner({ onDismiss }: { onDismiss: () => void }) {
  * SET-01 to SET-03. `checklist` has rows only for steps whose screens have
  * shipped, so the count reads {n}/{rows shown} completed.
  */
-export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showDefaultsBanner, onDismissBanner, onToggleSkip, busyStep, onFinish }: {
+export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showDefaultsBanner, onDismissBanner, onToggleSkip, onOpenDialog, busyStep, onFinish }: {
   firstName: string
   checklist: SetupChecklist
   helpUrl?: string
@@ -90,6 +95,8 @@ export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showD
   showDefaultsBanner: boolean
   onDismissBanner: () => void
   onToggleSkip: (id: SetupStepId, skipped: boolean) => void
+  /** Opens the dialog a step's button needs, in place (Get paid). */
+  onOpenDialog?: (id: SetupStepId) => void
   busyStep: SetupStepId | null
   /** SET-03: Go to dashboard. */
   onFinish: () => void
@@ -103,7 +110,7 @@ export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showD
           {checklist.allDone ? (
             <div className="space-y-4">
               <KaviMark />
-              <h2 className="text-xl font-semibold text-dashboard-foreground">You&apos;re all set.</h2>
+              <h2 className="text-xl font-medium text-dashboard-foreground">You&apos;re all set.</h2>
               <Button onClick={onFinish}>Go to dashboard</Button>
             </div>
           ) : (
@@ -111,13 +118,13 @@ export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showD
               <div className="flex items-start gap-3">
                 <KaviMark />
                 <div>
-                  <h2 className="text-lg font-semibold text-dashboard-foreground sm:text-xl">Let&apos;s get your first lesson on the calendar.</h2>
+                  <h2 className="text-lg font-medium text-dashboard-foreground sm:text-xl">Let&apos;s get your first lesson on the calendar.</h2>
                   <p className="text-sm text-dashboard-muted">A few quick steps and you&apos;re ready to teach.</p>
                 </div>
               </div>
               <SetupProgress completed={checklist.completed} total={checklist.total} label={checklist.label} />
               <ul className="divide-y divide-dashboard-outline">
-                {checklist.rows.map((row) => <Row key={row.id} row={row} busy={busyStep === row.id} onToggleSkip={onToggleSkip} />)}
+                {checklist.rows.map((row, index) => <Row key={row.id} row={row} step={index + 1} busy={busyStep === row.id} onToggleSkip={onToggleSkip} onOpenDialog={onOpenDialog} />)}
               </ul>
             </>
           )}
@@ -126,15 +133,16 @@ export function SetupView({ firstName, checklist, helpUrl, sampleCourseId, showD
           <div className="h-fit space-y-6">
             {helpUrl ? (
               <Card className="h-fit space-y-3">
-                <h2 className="text-base font-semibold text-dashboard-foreground">Get started with confidence</h2>
-                <a href={helpUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dashboard-primary underline underline-offset-2">
+                <h2 className="text-base font-medium text-dashboard-foreground">Get started with confidence</h2>
+                <p className="text-sm text-dashboard-muted">Short guides for each step, from adding a tutor to running your first lesson.</p>
+                <a href={helpUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-dashboard-primary hover:underline">
                   <CircleHelp aria-hidden="true" className="size-4" />Visit the help guide<ExternalLink aria-hidden="true" className="size-4" /><span className="sr-only">(opens in a new tab)</span>
                 </a>
               </Card>
             ) : null}
             {sampleCourseId ? (
               <Card className="h-fit space-y-3" aria-labelledby="setup-sample">
-                <h2 id="setup-sample" className="text-base font-semibold text-dashboard-foreground">Explore the sample course</h2>
+                <h2 id="setup-sample" className="text-base font-medium text-dashboard-foreground">Explore the sample course</h2>
                 <p className="text-sm text-dashboard-muted">See a course with a course plan before you add your own.</p>
                 <LinkButton href={`/dashboard/courses/${sampleCourseId}`} variant="outline">Open sample course</LinkButton>
               </Card>

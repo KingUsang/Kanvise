@@ -40,7 +40,7 @@ export function CalendarPopover({ lesson, zone, showTutor, canMove, canCancel, o
       onClose={onClose}
       size="sm"
       title={lesson.title}
-      subtitle={lesson.course?.name ?? 'No course'}
+      subtitle={lesson.course?.kind === 'lesson_only' ? 'One lesson' : (lesson.course?.name ?? 'No course')}
       footer={(
         <>
           {canMove ? <Button variant="outline" disabledReason={online ? undefined : offline} onClick={() => onReschedule(lesson)}>Reschedule</Button> : null}
@@ -56,17 +56,17 @@ export function CalendarPopover({ lesson, zone, showTutor, canMove, canCancel, o
         </div>
         <dl className="space-y-2 text-dashboard-small">
           <div>
-            <dt className="font-semibold text-dashboard-foreground">Time</dt>
+            <dt className="font-medium text-dashboard-foreground">Time</dt>
             <dd className="text-dashboard-muted">{lessonTimeFact(lesson, zone)}</dd>
           </div>
           {showTutor && lesson.tutor ? (
             <div>
-              <dt className="font-semibold text-dashboard-foreground">Tutor</dt>
+              <dt className="font-medium text-dashboard-foreground">Tutor</dt>
               <dd className="text-dashboard-muted">{lessonPersonName(lesson.tutor)}</dd>
             </div>
           ) : null}
           <div>
-            <dt className="font-semibold text-dashboard-foreground">Students</dt>
+            <dt className="font-medium text-dashboard-foreground">Students</dt>
             <dd className="text-dashboard-muted">{studentsText(lesson)}</dd>
           </div>
         </dl>

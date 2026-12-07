@@ -55,13 +55,13 @@ export function TeamView({ state, agencyName, onAdd, onRetry, onAction }: {
           <div className="hidden overflow-hidden rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface md:block">
             <table className="w-full border-collapse text-left text-dashboard-small">
               <caption className="sr-only">Team</caption>
-              <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle text-dashboard-secondary font-semibold text-dashboard-muted">
+              <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle text-dashboard-secondary font-medium text-dashboard-muted">
                 <tr><th scope="col" className="px-4 py-3">Name</th><th scope="col" className="px-4 py-3">Email</th><th scope="col" className="px-4 py-3 text-right">Actions</th></tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id} className="border-b border-dashboard-outline last:border-b-0">
-                    <td className="px-4 py-3 font-semibold"><StaffNameCell row={{ ...row, email: '' }} page="team" /></td>
+                    <td className="px-4 py-3 font-medium"><StaffNameCell row={{ ...row, email: '' }} page="team" /></td>
                     <td className="px-4 py-3 text-dashboard-muted">{row.email}</td>
                     <td className="px-4 py-3 text-right">
                       <span className="inline-flex flex-wrap justify-end gap-2">
@@ -78,7 +78,7 @@ export function TeamView({ state, agencyName, onAdd, onRetry, onAction }: {
           <ul className="space-y-2 md:hidden" aria-label="Team">
             {rows.map((row) => (
               <li key={row.id} className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4">
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{staffName(row)}<StaffChips row={row} page="team" /></p>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">{staffName(row)}<StaffChips row={row} page="team" /></p>
                 <p className="truncate text-dashboard-small text-dashboard-muted">{row.email}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {teamRowActions(row, adminCount).map((action) => (

@@ -552,6 +552,23 @@ describe('resources library', () => {
       expect(r2.download).not.toHaveBeenCalled()
     })
 
+    it('opens a library file on homework set for them or their whole course, and not homework set for someone else', async () => {
+      state.tables.assignments = [
+        { id: 'hw-all', school_id: 'school-1', course_id: CA, is_published: true, for_student_ids: null },
+        { id: 'hw-other', school_id: 'school-1', course_id: CA, is_published: true, for_student_ids: ['student-2'] },
+        { id: 'hw-draft', school_id: 'school-1', course_id: CA, is_published: false, for_student_ids: null },
+      ]
+      state.tables.assignment_resources = [{ school_id: 'school-1', assignment_id: 'hw-other', note_id: N(2) }]
+      expect((await resourcesRouter.request(`/files/${N(2)}/download`)).status).toBe(404)
+      state.tables.assignment_resources.push({ school_id: 'school-1', assignment_id: 'hw-draft', note_id: N(2) })
+      expect((await resourcesRouter.request(`/files/${N(2)}/download`)).status).toBe(404)
+      state.tables.assignment_resources.push({ school_id: 'school-1', assignment_id: 'hw-all', note_id: N(2) })
+      expect((await resourcesRouter.request(`/files/${N(2)}/download`)).status).toBe(200)
+      state.user = { id: 'student-2', school_id: 'school-1' }
+      state.tables.assignment_resources = [{ school_id: 'school-1', assignment_id: 'hw-other', note_id: N(2) }]
+      expect((await resourcesRouter.request(`/files/${N(2)}/download`)).status).toBe(200)
+    })
+
     it('cannot list the library, upload, attach or delete', async () => {
       expect((await resourcesRouter.request('/library')).status).toBe(403)
       expect((await resourcesRouter.request('/uploads/presign', json({ file_name: 'a.pdf', content_type: 'application/pdf', file_size_bytes: 1 }))).status).toBe(403)

@@ -32,6 +32,7 @@ import {
   handleLessonSummaryFinalizedForKaviSafe,
 } from '../kavi/jobs/maintenance'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
+import { trackForProfile } from '../lib/analytics'
 
 /*
  * The classroom around a lesson (07, 08 SM-07, 17). Two routers:
@@ -685,13 +686,17 @@ publicLessonLinksRouter.post('/:token/connect', async (c) => {
       return c.json({ data: { state: 'open_elsewhere' } }, 409)
     }
     const worker = await ensurePlugNmeetReady()
-    if (worker.state !== 'ready') return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
+    if (worker.state !== 'ready') {
+      trackForProfile('classroom_join_failed', userOf(c).id, { account_id: lesson.school_id ?? null, lesson_id: lesson.id, reason: 'worker_not_ready', role: userOf(c).role })
+      return c.json({ error: worker.message || 'The classroom is taking a little longer to open. Try again in a moment.', code: 'PLUGNMEET_UNAVAILABLE' }, 503)
+    }
     const { data: room } = await db.from('live_classes').select('provider_room_id, access_mode').eq('id', lesson.id).maybeSingle()
     const names = await firstNames([state.person_id as string])
     const config = await getPlugNmeetClientConfig({
       roomId: room?.provider_room_id || lesson.id, userId: state.person_id as string, name: names.get(state.person_id as string) || 'Student',
       isHost: false, isModerator: false, schoolId: lesson.school_id, accessMode: room?.access_mode,
     })
+    trackForProfile('lesson_joined', state.person_id as string, { account_id: lesson.school_id ?? null, course_id: lesson.course_id ?? null, lesson_id: lesson.id, role: 'student' })
     return c.json({ data: { ...config, class_title: lesson.title, recording: lesson.recording_decision === 'recorded', took_over: claim.held } })
   } catch (error) {
     return failed(c, error, 'join the lesson')

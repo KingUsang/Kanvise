@@ -260,6 +260,13 @@ Kavi.
   tab (05 LP-02) and the summary's **Lesson notes** section (08 SM-01); none
   of them keeps its own copy. It is per lesson, not per student. There is no
   separate "notes for Kavi" storage.
+- **Lesson plan:** `lesson_plans` (New, 4 Dec 2026), one row per lesson:
+  account, lesson, plan (objectives, timed structure, activities, check for
+  understanding), source (Kavi or written by the tutor), Kavi draft id,
+  edited, updated by, updated at. Behind the lesson page's **Lesson plan** tab
+  (05 LP-01). Same access as lesson notes: the account's admins and the
+  lesson's tutor; students never read it. It replaces the browser-only copy the
+  web app kept before; that copy is moved up once and then removed.
 - **Private notes rule:** lesson notes are readable only by the course's
   tutors and the account's admins and are never returned by any
   student-facing API, notification or email. They are sent to Kavi only by
@@ -306,6 +313,11 @@ Kavi.
     feedback draft is kept apart from the feedback (`kavi_drafts`, DM-28).
   - Upload counts per account and per student per day (15 Upload limits),
     from `upload_intents`.
+  - `assignment_resources` (New): homework, library file (`notes`), position
+    0 to 9, attached by. Files for students are library files (10 HW-01,
+    owner decision 2026-12-04). Cascades with the homework and with the file's
+    purge; the legacy single `attachment_file_key` stays read-only for old
+    homework.
 - **Owning spec:** 10 (HW-01 to HW-05); limits 15.
 - **Staging:** `assignments`, `submissions`, `upload_intents`,
   `direct_assignments` and `direct_assignment_submissions` (guest homework by
@@ -656,7 +668,8 @@ These apply to every Kavi feature and are tested, not just written down:
 
 ## DM-26 · What Deepgram and Gemini keep
 
-This is what 12 CFG-K **Where your data goes** and 06 STU-11 point to. Read
+This is what the privacy policy and 06 STU-11 point to (12 CFG-K no longer
+lists the services; owner decision 2026-12-04). Read
 from the providers' public terms; lines marked **confirm before launch** must
 be checked against the signed agreements first.
 

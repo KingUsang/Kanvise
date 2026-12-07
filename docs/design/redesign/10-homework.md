@@ -57,6 +57,30 @@ have to remember two different rules. Students never see each other's work.
 | Marking | **Mark out of** a number (default 10) · **Feedback only, no mark** | |
 | Linked lesson | Read-only when set from a lesson or summary: **Set after: Solving Systems of Linear Equations, 27 Nov** | |
 
+**Files for students live in the library** (owner decision, 2026-12-04):
+**Upload files** saves each file to the tutor's library (15), unfiled and not
+shared with a course, then puts it on the homework; **Choose from resources**
+picks files already in the library. The homework links to library files, so a
+worksheet is uploaded once and reused. Students on the homework can open and
+download its files even when the file isn't shared with their course. A file
+deleted from the library disappears from the homework (it can be restored for
+30 days, 15 RS-06); deleting the homework never deletes library files.
+
+**Draft with Kavi** (owner decision, 2026-12-04; Kavi on, 12 CFG-K): a
+button in the dialog, wherever it is opened.
+- Opened from a lesson or its summary: Kavi works from that lesson (its
+  topic, the course plan, and the summary).
+- Opened anywhere else (Homework page, course Homework tab, a student): once a
+  course is chosen, the button shows with an optional line **What should it
+  cover?** (placeholder **e.g. more factorising practice, a bit harder**) and
+  **Kavi also uses this course's last lesson summary and its Next and Needs
+  work topics.** For one-to-one courses those are that student's topics.
+- Kavi fills the title and instructions and links the topics it chose;
+  nothing is set until **Set homework**.
+- Not enough to go on (no summary, no plan topics, and fewer than three words
+  in the line): **Kavi needs a bit more to go on. Say what the homework should
+  cover, or add topics to the course plan.**
+
 **From a Kavi suggestion:** when the tutor presses **Use this** on a homework
 suggestion (08 SM-01 or the dashboard, 03 DB-06), the dialog opens with the
 title and instructions filled in from it and a small **From Kavi's
@@ -113,6 +137,21 @@ allowed (HW-04).
 - **Remind** for students who haven't handed in (in-app and push: **Michael is
   waiting for your Simultaneous equations worksheet.**), once a day at most;
 - tapping a student opens their hand-in (HW-05).
+
+**One student (one-to-one, the common case, 00 decision 1):** when the
+homework is for one student, the page is about that student, not a class.
+Owner decision, 2026-12-04.
+- Under the title: **For Casey Davis**.
+- Primary: **Mark** when work is waiting (not **Mark next**), **Remind Casey**
+  when nothing is handed in yet, nothing once it is marked.
+- Facts strip drops **Handed in 1 of 1**, **To mark** and **Average mark**.
+- The right column is Casey's card instead of the Students list: name and
+  status, when it was handed in, the mark with a bar, the feedback given, and
+  **Open hand-in** or **View marked work**.
+
+**Two or more students:** the Students list above, headed **4 of 7 handed
+in** with a progress bar; marked rows show the mark (**17/20**); the facts
+strip adds **To mark** and **Average mark**.
 
 **Changes to review:** when marking has made topic proposals that are not yet
 accepted, a card shows **3 changes to review** with **Review changes** (04
@@ -179,14 +218,17 @@ stacked.
 
 ### Kavi
 
-- Input: for homework suggestions, the lesson summary draft and the lesson's
-  topics (see 08's Kavi block). For feedback drafts, only when the tutor
+- Input: for homework suggestions from a lesson, the lesson summary draft and
+  the lesson's topics (see 08's Kavi block); from a course, the course's
+  latest completed summary, its Next and Needs work topics (one student's
+  when given), its plan topics and the tutor's optional line. Never lesson
+  notes or student notes. For feedback drafts, only when the tutor
   presses **Draft feedback with Kavi**: the homework title and instructions,
   the student's typed answer and the images they handed in, and the linked
   topics, and only while **Kavi can read handed-in work** is on (12 CFG-K).
   Never private notes (00 section 16), never other students' work. Images of
-  work leave Kanvise for this (named in 12 CFG-K, Where your data goes; what
-  Google keeps is in 20 DM-26).
+  work leave Kanvise for this (named in the privacy policy; what Google keeps
+  is in 20 DM-26).
 - Output: a homework suggestion (title and instructions) that **Use this**
   copies into HW-01; a feedback draft in its own box in HW-05 with a **Kavi's
   pick** badge.

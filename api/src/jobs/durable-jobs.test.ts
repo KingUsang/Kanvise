@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 const rpc = vi.hoisted(() => vi.fn())
 vi.mock('../lib/supabase', () => ({ supabase: { rpc } }))
-import { durableJobStore, retryDelaySeconds, runDurableJobs, type DurableJob, type DurableJobStore } from './durable-jobs'
+import { describeError, durableJobStore, retryDelaySeconds, runDurableJobs, type DurableJob, type DurableJobStore } from './durable-jobs'
 
 function store(jobs: DurableJob[]): DurableJobStore & { complete: any; fail: any } {
   return {
@@ -32,6 +32,30 @@ describe('runDurableJobs', () => {
     expect(s.complete).not.toHaveBeenCalled()
     expect(s.fail).toHaveBeenCalledWith('j1', 'w', 'r2 down', 120)
     expect(result).toMatchObject({ processed: 0, failures: 1 })
+  })
+
+  it('logs and records the message of a PostgREST error object instead of [object Object]', async () => {
+    const s = store([job({ job_type: 'notify_summary_to_write' })])
+    const error = vi.fn()
+    const postgrestError = { message: 'column live_class_recaps.missed_at does not exist', code: '42703', details: null, hint: 'Perhaps you meant another column' }
+    await runDurableJobs({ handlers: { notify_summary_to_write: async () => { throw postgrestError } }, store: s, worker: 'w', logger: { ...logger, error } })
+    expect(error).toHaveBeenCalledWith('durable_job.failed', expect.objectContaining({
+      jobId: 'j1', error: 'column live_class_recaps.missed_at does not exist (42703)', code: '42703', hint: 'Perhaps you meant another column',
+    }))
+    expect(s.fail).toHaveBeenCalledWith('j1', 'w', 'column live_class_recaps.missed_at does not exist (42703)', 30)
+  })
+
+  it('logs the stack of an Error', async () => {
+    const s = store([job()])
+    const error = vi.fn()
+    await runDurableJobs({ handlers: { t: async () => { throw new Error('boom') } }, store: s, worker: 'w', logger: { ...logger, error } })
+    expect(error).toHaveBeenCalledWith('durable_job.failed', expect.objectContaining({ error: 'boom', stack: expect.stringContaining('boom') }))
+  })
+
+  it('describes non-Error values', () => {
+    expect(describeError('plain')).toEqual({ message: 'plain' })
+    expect(describeError({ foo: 1 }).message).toBe('{"foo":1}')
+    expect(describeError(null).message).toBe('null')
   })
 
   it('fails a job with no handler', async () => {

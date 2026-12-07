@@ -56,13 +56,13 @@ function DayLesson({ lesson, showTutor }: { lesson: CalendarLesson; showTutor: b
         href={`/dashboard/lessons/${lesson.id}`}
         className="grid min-h-11 grid-cols-[minmax(0,1fr)] items-start gap-x-4 gap-y-2 py-3 focus-visible:outline-2 focus-visible:outline-dashboard-focus sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-center"
       >
-        <span className="text-dashboard-small font-semibold text-dashboard-foreground">{lessonClockText(lesson.scheduled_at, lesson.timezone)}</span>
+        <span className="text-dashboard-small font-medium text-dashboard-foreground">{lessonClockText(lesson.scheduled_at, lesson.timezone)}</span>
         <span className="flex min-w-0 items-center gap-3">
           {lesson.course ? <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} size="lg" /> : null}
           <span className="min-w-0">
-            <span className={`block truncate font-semibold text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>{lesson.title}</span>
+            <span className={`block truncate font-medium text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>{lesson.title}</span>
             <span className="block truncate text-dashboard-small text-dashboard-muted">
-              {[lesson.course?.name ?? 'No course', students, showTutor && lesson.tutor ? `with ${lessonPersonName(lesson.tutor)}` : null].filter(Boolean).join(' · ')}
+              {[lesson.course?.kind === 'lesson_only' ? 'One lesson' : (lesson.course?.name ?? 'No course'), students, showTutor && lesson.tutor ? `with ${lessonPersonName(lesson.tutor)}` : null].filter(Boolean).join(' · ')}
             </span>
           </span>
         </span>
@@ -166,11 +166,11 @@ export function CalendarView(props: CalendarViewProps) {
         <button type="button" aria-label={`Previous ${UNIT[view]}`} onClick={() => onNavigate(-1)} className={iconButton}>
           <ChevronLeft aria-hidden="true" className="size-5" />
         </button>
-        <button type="button" onClick={onToday} aria-disabled={todayInView} className={`inline-flex min-h-11 items-center rounded-dashboard-control border border-dashboard-outline px-3 text-dashboard-small font-semibold focus-visible:outline-2 focus-visible:outline-dashboard-focus ${todayInView ? 'bg-dashboard-surface-subtle text-dashboard-muted' : 'text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}>Today</button>
+        <button type="button" onClick={onToday} aria-disabled={todayInView} className={`inline-flex min-h-11 items-center rounded-dashboard-control border border-dashboard-outline px-3 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${todayInView ? 'bg-dashboard-surface-subtle text-dashboard-muted' : 'text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}>Today</button>
         <button type="button" aria-label={`Next ${UNIT[view]}`} onClick={() => onNavigate(1)} className={iconButton}>
           <ChevronRight aria-hidden="true" className="size-5" />
         </button>
-        <h2 aria-live="polite" className="min-w-0 text-lg font-semibold text-dashboard-foreground">{title}</h2>
+        <h2 aria-live="polite" className="min-w-0 text-lg font-medium text-dashboard-foreground">{title}</h2>
         <div className="ml-auto flex items-center gap-2">
           <CalendarFilterMenu filters={filters} choices={choices} showTutor={showTutor} choicesLoading={choicesLoading} onChange={onFiltersChange} defaultOpen={Boolean(preview?.filter)} defaultFacet={preview?.filter === 'course' ? 'course' : null} />
           <div role="group" aria-label="Calendar view" className="inline-flex overflow-hidden rounded-dashboard-control border border-dashboard-outline">
@@ -182,7 +182,7 @@ export function CalendarView(props: CalendarViewProps) {
                   type="button"
                   aria-pressed={view === id}
                   onClick={() => onViewChange(id)}
-                  className={`inline-flex min-h-11 items-center gap-1.5 px-3 text-dashboard-small font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-dashboard-focus ${view === id ? 'bg-dashboard-surface-hover text-dashboard-foreground' : 'bg-dashboard-surface text-dashboard-muted hover:bg-dashboard-surface-subtle'}`}
+                  className={`inline-flex min-h-11 items-center gap-1.5 px-3 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-dashboard-focus ${view === id ? 'bg-dashboard-surface-hover text-dashboard-foreground' : 'bg-dashboard-surface text-dashboard-muted hover:bg-dashboard-surface-subtle'}`}
                 >
                   <Icon aria-hidden="true" className="size-4" />
                   {VIEW_LABELS[id]}
@@ -194,7 +194,7 @@ export function CalendarView(props: CalendarViewProps) {
       </div>
       <p className="text-dashboard-secondary text-dashboard-muted">
         Times in {zoneLabel(zone)}{zoneAbbreviation(zone) ? ` (${zoneAbbreviation(zone)})` : ''}.{' '}
-        <button type="button" onClick={() => setZoneOpen(true)} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Change</button>
+        <button type="button" onClick={() => setZoneOpen(true)} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Change</button>
       </p>
       <ActiveFilterChips
         filters={chips}
@@ -237,7 +237,7 @@ export function CalendarView(props: CalendarViewProps) {
             ) : null}
             {view !== 'agenda' && noMatch && !loading ? (
               <div className="mt-2 text-center">
-                {view !== 'month' ? <p className="text-dashboard-small font-semibold text-dashboard-foreground">No lessons match these filters.</p> : null}
+                {view !== 'month' ? <p className="text-dashboard-small font-medium text-dashboard-foreground">No lessons match these filters.</p> : null}
                 <Button variant="outline" onClick={clear}>Clear filters</Button>
               </div>
             ) : null}
@@ -253,8 +253,8 @@ export function CalendarView(props: CalendarViewProps) {
       {view === 'month' ? (
         <section aria-labelledby="calendar-day" className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="calendar-day" className="font-semibold text-dashboard-foreground">{dayTitle(selected)}{selected === today ? ' (today)' : ''}</h2>
-            <Link href="/dashboard/lessons" className="inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">All lessons ›</Link>
+            <h2 id="calendar-day" className="font-medium text-dashboard-foreground">{dayTitle(selected)}{selected === today ? ' (today)' : ''}</h2>
+            <Link href="/dashboard/lessons" className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">All lessons ›</Link>
           </div>
           {state.kind === 'loading' || (state.kind === 'ready' && !dayLessons) ? (
             <Skeleton className="mt-2 h-16 w-full" />
@@ -266,7 +266,7 @@ export function CalendarView(props: CalendarViewProps) {
             </ul>
           ) : (
             <div className="mt-2">
-              <p className="font-semibold text-dashboard-foreground">{filtersOn ? 'No lessons on this day match these filters.' : 'No lessons on this day.'}</p>
+              <p className="font-medium text-dashboard-foreground">{filtersOn ? 'No lessons on this day match these filters.' : 'No lessons on this day.'}</p>
               <div className="mt-3">
                 <Button variant="secondary" disabledReason={online ? undefined : OFFLINE_REASON} onClick={() => onNew(selected)}>Schedule a lesson on this day</Button>
               </div>
@@ -296,7 +296,7 @@ export function CalendarView(props: CalendarViewProps) {
       >
         <div className="space-y-3">
           <TimezonePicker value={zone} onChange={(next) => { if (next) onZoneChange(next) }} label="Calendar time zone" />
-          <p className="text-dashboard-small text-dashboard-muted">To change your own time zone everywhere, use <Link href="/dashboard/settings" className="font-semibold text-dashboard-primary hover:underline">Settings</Link>.</p>
+          <p className="text-dashboard-small text-dashboard-muted">To change your own time zone everywhere, use <Link href="/dashboard/settings" className="font-medium text-dashboard-primary hover:underline">Settings</Link>.</p>
         </div>
       </ModalDialog>
     </div>

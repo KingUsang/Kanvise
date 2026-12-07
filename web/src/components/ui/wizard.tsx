@@ -18,7 +18,7 @@ export function WizardProgress({ steps, current, label = 'Progress' }: {
     <ol aria-label={label} className="flex gap-1.5">
       {steps.map((step, index) => {
         const state = index < current ? 'complete' : index === current ? 'current' : 'upcoming'
-        const color = state === 'complete' ? 'bg-dashboard-primary' : state === 'current' ? 'bg-dashboard-location' : 'bg-dashboard-outline-strong'
+        const color = state === 'complete' ? 'bg-dashboard-primary' : state === 'current' ? 'bg-dashboard-location' : 'bg-dashboard-outline'
         return (
           <li key={step} data-state={state} aria-current={state === 'current' ? 'step' : undefined} className="min-w-0 flex-1">
             <span aria-hidden="true" className={`dashboard-progress-fill block h-1.5 rounded-full ${color}`} />

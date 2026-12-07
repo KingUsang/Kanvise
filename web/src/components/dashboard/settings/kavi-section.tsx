@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Columns2 } from 'lucide-react'
 import { ModalDialog } from '@/components/ui/dialog'
 import {
@@ -129,7 +128,7 @@ export function KaviSection({
           <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
             <div className="overflow-hidden rounded-dashboard-panel border border-dashboard-outline">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-dashboard-outline bg-dashboard-surface-hover text-dashboard-small font-semibold text-dashboard-muted">
+                <thead className="border-b border-dashboard-outline bg-dashboard-surface-hover text-dashboard-small font-medium text-dashboard-muted">
                   <tr>
                     <th className="px-4 py-2.5">Style</th>
                     <th className="px-4 py-2.5">What it means</th>
@@ -138,7 +137,7 @@ export function KaviSection({
                 <tbody className="divide-y divide-dashboard-outline">
                   {STYLE_DETAILS.map((item) => (
                     <tr key={item.value}>
-                      <td className="px-4 py-2.5 font-semibold text-dashboard-foreground">
+                      <td className="px-4 py-2.5 font-medium text-dashboard-foreground">
                         {item.label}
                       </td>
                       <td className="px-4 py-2.5 text-dashboard-muted">{item.description}</td>
@@ -150,10 +149,10 @@ export function KaviSection({
 
             <div className="flex flex-col justify-between gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface-hover/70 p-4">
               <div>
-                <span className="inline-flex rounded-full bg-dashboard-primary/10 px-2.5 py-0.5 text-xs font-semibold text-dashboard-primary">
+                <span className="inline-flex rounded-full bg-dashboard-primary/10 px-2.5 py-0.5 text-xs font-medium text-dashboard-primary">
                   In use
                 </span>
-                <p className="mt-2 text-sm font-semibold text-dashboard-foreground">
+                <p className="mt-2 text-sm font-medium text-dashboard-foreground">
                   {currentStyle.label}
                 </p>
                 <p className="mt-1 text-dashboard-small text-dashboard-muted">
@@ -172,7 +171,7 @@ export function KaviSection({
                   )
                   setCompareOpen(true)
                 }}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-dashboard-control border border-dashboard-outline-strong bg-dashboard-surface px-4 text-sm font-semibold text-dashboard-foreground hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-dashboard-control border border-dashboard-outline-strong bg-dashboard-surface px-4 text-sm font-medium text-dashboard-foreground hover:bg-dashboard-surface-hover focus-visible:outline-2 focus-visible:outline-dashboard-focus"
               >
                 <Columns2 aria-hidden="true" className="size-4" />
                 Compare styles
@@ -237,64 +236,6 @@ export function KaviSection({
         </p>
       </SettingsCard>
 
-      <SettingsCard id="kavi-data" title="Where your data goes">
-        <div
-          id="row-kavi-data"
-          data-highlight={highlight === 'kavi-data' ? 'true' : undefined}
-          className={`space-y-3 px-5 py-4 sm:px-6 ${highlight === 'kavi-data' ? 'bg-dashboard-highlight' : ''}`}
-        >
-          <p className="text-dashboard-small text-dashboard-muted">
-            Kavi runs on two outside services. Named here so tutors and admins know what leaves
-            Kanvise.
-          </p>
-          <div className="overflow-x-auto rounded-dashboard-panel border border-dashboard-outline">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-dashboard-outline bg-dashboard-surface-hover text-dashboard-small font-semibold text-dashboard-muted">
-                <tr>
-                  <th className="px-4 py-2.5">Service</th>
-                  <th className="px-4 py-2.5">What it does</th>
-                  <th className="px-4 py-2.5">What is sent</th>
-                  <th className="px-4 py-2.5">When</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-dashboard-outline">
-                <tr>
-                  <td className="px-4 py-3 font-semibold text-dashboard-foreground">Deepgram</td>
-                  <td className="px-4 py-3 text-dashboard-muted">
-                    Turns lesson audio into a transcript
-                  </td>
-                  <td className="px-4 py-3 text-dashboard-muted">The audio of recorded lessons</td>
-                  <td className="px-4 py-3 text-dashboard-muted">
-                    Only for lessons recorded with every student&apos;s consent
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-3 font-semibold text-dashboard-foreground">
-                    Anthropic Claude
-                  </td>
-                  <td className="px-4 py-3 text-dashboard-muted">Writes Kavi&apos;s drafts</td>
-                  <td className="px-4 py-3 text-dashboard-muted">
-                    Transcript text, a lesson&apos;s lesson notes (only when you press Draft with
-                    Kavi on that lesson&apos;s summary), course plan topics, summaries, topic
-                    statuses, and handed-in work (only when you ask for feedback)
-                  </td>
-                  <td className="px-4 py-3 text-dashboard-muted">Each time Kavi drafts</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="text-dashboard-small text-dashboard-muted">
-            <strong className="text-dashboard-foreground">Never sent:</strong> student notes, lesson
-            notes for anything other than drafting that lesson&apos;s summary, students&apos; email
-            addresses and phone numbers, passwords. Neither service trains on your data.{' '}
-            <Link href="/privacy" className="font-semibold text-dashboard-primary underline">
-              Read our privacy policy
-            </Link>
-            .
-          </p>
-        </div>
-      </SettingsCard>
-
       <ModalDialog
         open={compareOpen}
         onClose={() => setCompareOpen(false)}
@@ -314,7 +255,7 @@ export function KaviSection({
             >
               <ChevronLeft aria-hidden="true" className="size-4" />
             </button>
-            <span className="text-sm font-semibold text-dashboard-foreground">
+            <span className="text-sm font-medium text-dashboard-foreground">
               {STYLE_DETAILS[mobileIndex].label} ({mobileIndex + 1} of {STYLE_DETAILS.length})
             </span>
             <button
@@ -361,11 +302,11 @@ export function KaviSection({
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-dashboard-foreground">
+                      <h3 className="text-sm font-medium text-dashboard-foreground">
                         {style.label}
                       </h3>
                       {isCurrent ? (
-                        <span className="rounded-full bg-dashboard-primary/10 px-2 py-0.5 text-xs font-semibold text-dashboard-primary">
+                        <span className="rounded-full bg-dashboard-primary/10 px-2 py-0.5 text-xs font-medium text-dashboard-primary">
                           In use
                         </span>
                       ) : null}
@@ -376,19 +317,19 @@ export function KaviSection({
 
                     <div className="mt-3 space-y-2.5 border-t border-dashboard-outline pt-3 text-dashboard-small">
                       <div>
-                        <p className="font-semibold text-dashboard-foreground">What we covered</p>
+                        <p className="font-medium text-dashboard-foreground">What we covered</p>
                         <p className="whitespace-pre-line text-dashboard-muted">
                           {style.sample.covered}
                         </p>
                       </div>
                       <div>
-                        <p className="font-semibold text-dashboard-foreground">What went well</p>
+                        <p className="font-medium text-dashboard-foreground">What went well</p>
                         <p className="whitespace-pre-line text-dashboard-muted">
                           {style.sample.wentWell}
                         </p>
                       </div>
                       <div>
-                        <p className="font-semibold text-dashboard-foreground">What to work on</p>
+                        <p className="font-medium text-dashboard-foreground">What to work on</p>
                         <p className="whitespace-pre-line text-dashboard-muted">
                           {style.sample.workOn}
                         </p>
@@ -400,7 +341,7 @@ export function KaviSection({
                     type="button"
                     disabled={isCurrent || !canManageSettings || savingStyle !== null}
                     onClick={() => void chooseStyle(style.value)}
-                    className={`mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-dashboard-control px-3 text-sm font-semibold ${
+                    className={`mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-dashboard-control px-3 text-sm font-medium ${
                       isCurrent
                         ? 'border border-dashboard-outline bg-dashboard-surface-hover text-dashboard-muted'
                         : 'bg-dashboard-primary text-white disabled:opacity-50'

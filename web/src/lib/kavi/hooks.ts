@@ -8,6 +8,7 @@ import {
   fetchKaviSuggestions,
   fetchLatestKaviDraft,
   mapKaviErrorMessage,
+  refreshKaviSuggestions,
   saveKaviSettings,
   stopKaviRequest,
   streamKaviFeature,
@@ -51,6 +52,41 @@ export function useKaviSuggestions(params: {
     staleTime: 60_000,
     retry: false,
   })
+}
+
+// Students whose cards were already asked for in this tab, so a page that has
+// "not enough to go on" yet doesn't ask again on every visit.
+const studentCardsRequested = new Set<string>()
+
+/**
+ * Student-page cards are only made on request (the background job makes the
+ * dashboard's). When a student has none yet, ask Kavi once, then show them
+ * (06 STU-05, Kavi audit 2026-12-04 gap 1).
+ */
+export function useEnsureStudentKaviSuggestions(params: {
+  studentId: string
+  enabled: boolean
+  suggestions: { isSuccess: boolean; data?: { draft_id: string | null } }
+}) {
+  const accountId = useActiveAccountId()
+  const queryClient = useQueryClient()
+  const { studentId, enabled, suggestions } = params
+  const missing = suggestions.isSuccess && suggestions.data?.draft_id === null
+  useEffect(() => {
+    const key = `${accountId ?? ''}:${studentId}`
+    if (!enabled || !missing || studentCardsRequested.has(key)) return
+    studentCardsRequested.add(key)
+    void refreshKaviSuggestions({ scope: 'student', student_id: studentId, mode: 'sync' })
+      .then((result) => {
+        if (result.status !== 'ready' || !result.draft_id) return
+        queryClient.setQueryData(kaviQueryKeys.suggestions(accountId, 'student', studentId), { draft_id: result.draft_id, cards: result.cards })
+      })
+      .catch(() => undefined)
+  }, [accountId, enabled, missing, queryClient, studentId])
+}
+
+export function resetStudentKaviSuggestionRequestsForTests() {
+  studentCardsRequested.clear()
 }
 
 export function useSaveKaviSettings() {

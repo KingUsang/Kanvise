@@ -7,6 +7,7 @@ import { verifyPlugNmeetWebhook } from '../plugnmeet/client'
 import { createPresignedUpload, verifyPrivateUpload } from '../storage/r2'
 import { enqueueKaviRecordingPipelineSafe } from '../kavi/jobs/recording-summary'
 import { handleEmailDeliveryWebhook } from './email-delivery-webhook'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 /**
  * Records the tutor's or an admin's time in the room. An admin's role is the choice they made for this lesson (Lead or
@@ -47,27 +48,6 @@ function validRecorderSignature(body: string, supplied: string | null | undefine
 
 webhooksRouter.post('/supabase/send-email', (c) => handleSupabaseEmailHook(c.req.raw))
 webhooksRouter.post('/email-delivery', (c) => handleEmailDeliveryWebhook(c.req.raw))
-
-// The recorder has no public ingress. After boot, its systemd timer sends this
-// signed, outbound heartbeat only once the capture service is active. This is
-// intentionally a worker-level signal; room-level readiness remains the
-// PlugNmeet recording_proceeded event below.
-webhooksRouter.post('/recorder/heartbeat', async (c) => {
-  const body = await c.req.text()
-  if (!validRecorderSignature(body, c.req.header('X-Kanvise-Recorder-Signature'))) return c.text('Invalid recorder signature', 401)
-  let input: any
-  try { input = JSON.parse(body) } catch { return c.text('Invalid JSON', 400) }
-  if (input.state !== 'healthy') return c.text('Invalid recorder state', 400)
-  const observedAt = new Date().toISOString()
-  const { data: current } = await (supabase as any).from('recorder_fleet_readiness')
-    .select('vm_running_at, service_healthy_at').eq('singleton', true).maybeSingle()
-  const { error } = await (supabase as any).from('recorder_fleet_readiness').upsert({
-    singleton: true, vm_state: 'running', service_state: 'healthy', vm_running_at: current?.vm_running_at || observedAt,
-    service_healthy_at: current?.service_healthy_at || observedAt, last_heartbeat_at: observedAt, updated_at: observedAt,
-  }, { onConflict: 'singleton' })
-  if (error) return c.text('Could not persist recorder heartbeat', 500)
-  return c.text('OK', 200)
-})
 
 // PlugNmeet sends one signed webhook stream for the enrolled-class provider.
 // Persist first, then apply the small amount of synchronous state needed by
@@ -119,7 +99,7 @@ webhooksRouter.post('/plugnmeet', async (c) => {
   try {
     if (!roomId) return await markProcessed('ignored_no_room')
     const { data: liveClass } = check(await db.from('live_classes')
-      .select('id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id')
+      .select('id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id, started_at')
       .or(`provider_room_id.eq.${roomId},id.eq.${roomId}`)
       .maybeSingle())
     if (!liveClass || liveClass.classroom_provider !== 'plugnmeet') return await markProcessed('ignored_unknown_room')
@@ -141,6 +121,11 @@ webhooksRouter.post('/plugnmeet', async (c) => {
       // later participant joins; never overwrite it with a browser click.
       check(await db.from('live_classes').update({ started_at: observedAt })
         .eq('id', liveClass.id).is('started_at', null))
+      if (!liveClass.started_at) {
+        trackForProfile('lesson_started', liveClass.tutor_id, {
+          account_id: liveClass.school_id, course_id: liveClass.course_id, lesson_id: liveClass.id, role: 'tutor',
+        }, { uuid: eventUuid('lesson_started', liveClass.id) })
+      }
     }
     if (eventName === 'participant_joined' && participantIdentity) {
       if (guestMatch && liveClass.course_id === null) {
@@ -200,6 +185,10 @@ webhooksRouter.post('/plugnmeet', async (c) => {
       // Keep the first terminal provider observation when delivery is retried.
       check(await db.from('live_classes').update({ ended_at: endedAt })
         .eq('id', liveClass.id).is('ended_at', null))
+      trackForProfile('lesson_ended', liveClass.tutor_id, {
+        account_id: liveClass.school_id, course_id: liveClass.course_id, lesson_id: liveClass.id, ended_by: 'tutor',
+        duration_minutes: liveClass.started_at ? Math.max(0, Math.round((Date.parse(endedAt) - Date.parse(liveClass.started_at)) / 60_000)) : null,
+      }, { uuid: eventUuid('lesson_ended', liveClass.id) })
     }
     if (eventName === 'room_finished' && liveClass.status !== 'ending') {
       // PlugNmeet rooms are disposable. Network loss can leave an older room

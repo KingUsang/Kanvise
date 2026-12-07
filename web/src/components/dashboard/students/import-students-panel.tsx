@@ -164,13 +164,13 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
           <FileUp aria-hidden="true" className="size-6 text-dashboard-muted" />
           <p className="text-sm text-dashboard-foreground">
             Drop a CSV file here, or{' '}
-            <button type="button" className="font-semibold text-dashboard-primary underline underline-offset-2" onClick={() => fileRef.current?.click()}>choose a file</button>.
+            <button type="button" className="font-medium text-dashboard-primary underline underline-offset-2" onClick={() => fileRef.current?.click()}>choose a file</button>.
           </p>
           <p className="text-xs text-dashboard-muted">A .csv file up to 2 MB and 500 rows.</p>
           <input ref={fileRef} type="file" accept=".csv,text/csv" aria-label="Choose a CSV file" className="sr-only" onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = '' }} />
         </div>
         <div>
-          <label htmlFor="student-import-paste" className="block text-sm font-semibold text-dashboard-foreground">Paste a list</label>
+          <label htmlFor="student-import-paste" className="block text-sm font-medium text-dashboard-foreground">Paste a list</label>
           <p className="mt-0.5 text-xs text-dashboard-muted">You can also copy columns from Google Sheets or Excel and paste them here.</p>
           <textarea id="student-import-paste" rows={4} className={`${fieldControlClassName} mt-2`} value={pasted} onChange={(event) => setPasted(event.target.value)} />
           {pasted.trim() ? <Button className="mt-2" variant="outline" pending={busy} onClick={() => void receive(pasted)}>Use this list</Button> : null}
@@ -187,7 +187,7 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
         <ul className="space-y-3">
           {table.headers.map((header, index) => (
             <li key={`${header}-${index}`} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-              <label htmlFor={`student-import-col-${index}`} className="min-w-0 flex-1 truncate text-sm font-semibold text-dashboard-foreground">{header || `Column ${index + 1}`}</label>
+              <label htmlFor={`student-import-col-${index}`} className="min-w-0 flex-1 truncate text-sm font-medium text-dashboard-foreground">{header || `Column ${index + 1}`}</label>
               <select
                 id={`student-import-col-${index}`}
                 className={`${fieldControlClassName} sm:max-w-56`}
@@ -218,7 +218,7 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
     const hasProblems = check.need_fixing > 0
     return (
       <div className="space-y-4">
-        <p role="status" className="text-sm font-semibold text-dashboard-foreground">{check.ready} ready · {check.need_fixing} need fixing · {check.already_added} already added.</p>
+        <p role="status" className="text-sm font-medium text-dashboard-foreground">{check.ready} ready · {check.need_fixing} need fixing · {check.already_added} already added.</p>
         {phone ? (
           <ul aria-label={`First ${PREVIEW_ROWS} rows of your list`} className="space-y-3">
             {preview.map((row, index) => {
@@ -232,7 +232,7 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-xs text-dashboard-muted">Row {index + 2}</p>
-                          <p className="break-words text-sm font-semibold text-dashboard-foreground">{`${row.first_name} ${row.last_name}`.trim() || <span className="text-dashboard-muted">(blank)</span>}</p>
+                          <p className="break-words text-sm font-medium text-dashboard-foreground">{`${row.first_name} ${row.last_name}`.trim() || <span className="text-dashboard-muted">(blank)</span>}</p>
                           <p className="break-all text-dashboard-small text-dashboard-muted">{row.email || 'No email'}</p>
                         </div>
                         <span className="shrink-0">
@@ -242,7 +242,7 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
                       {entry?.problems.length ? (
                         <>
                           <ul className="mt-2 space-y-1 text-dashboard-small text-dashboard-danger">{entry.problems.map((message) => <li key={message}>{message}</li>)}</ul>
-                          <button type="button" onClick={() => setFixing(index)} className="mt-2 inline-flex min-h-11 min-w-11 items-center gap-1 font-semibold text-dashboard-primary underline underline-offset-2"><Pencil aria-hidden="true" className="size-3.5" />Fix row{' '}<span className="sr-only">{index + 2}</span></button>
+                          <button type="button" onClick={() => setFixing(index)} className="mt-2 inline-flex min-h-11 min-w-11 items-center gap-1 font-medium text-dashboard-primary underline underline-offset-2"><Pencil aria-hidden="true" className="size-3.5" />Fix row{' '}<span className="sr-only">{index + 2}</span></button>
                         </>
                       ) : null}
                     </>
@@ -274,7 +274,7 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
                             {entry?.problems.map((message) => <Badge key={message} tone="danger">{problemLabel(message)}</Badge>)}
                             {entry && !entry.problems.length && entry.duplicate ? <Badge>Already a student</Badge> : null}
                             {entry && !entry.problems.length && !entry.duplicate ? <Badge tone="success">Ready</Badge> : null}
-                            {entry?.problems.length ? <button type="button" onClick={() => setFixing(index)} className="inline-flex min-h-11 min-w-11 items-center gap-1 font-semibold text-dashboard-primary underline underline-offset-2"><Pencil aria-hidden="true" className="size-3.5" />Fix<span className="sr-only"> row {index + 2}</span></button> : null}
+                            {entry?.problems.length ? <button type="button" onClick={() => setFixing(index)} className="inline-flex min-h-11 min-w-11 items-center gap-1 font-medium text-dashboard-primary underline underline-offset-2"><Pencil aria-hidden="true" className="size-3.5" />Fix<span className="sr-only"> row {index + 2}</span></button> : null}
                           </span>
                         </td>
                       </>
@@ -293,14 +293,14 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
             Skip rows with problems
           </label>
         ) : null}
-        <label className="block text-sm font-semibold text-dashboard-foreground">Put everyone on a course
+        <label className="block text-sm font-medium text-dashboard-foreground">Put everyone on a course
           <select className={`${fieldControlClassName} mt-1.5`} value={courseId} onChange={(event) => setCourseId(event.target.value)}>
             <option value="">No course</option>
             {courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
           </select>
         </label>
         <div>
-          <label className="flex items-center gap-3 text-sm font-semibold text-dashboard-foreground">
+          <label className="flex items-center gap-3 text-sm font-medium text-dashboard-foreground">
             <input type="checkbox" className="size-5 accent-[var(--dashboard-primary)]" checked={invite} onChange={(event) => setInvite(event.target.checked)} />
             Send invitations now
           </label>
@@ -325,7 +325,7 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
     const percent = step.total === 0 ? 0 : Math.round((step.done / step.total) * 100)
     return (
       <div className="space-y-3" role="status">
-        <p className="text-sm font-semibold text-dashboard-foreground">Adding {plural(step.total, 'student', 'students')}…</p>
+        <p className="text-sm font-medium text-dashboard-foreground">Adding {plural(step.total, 'student', 'students')}…</p>
         <div role="progressbar" aria-label="Import progress" aria-valuemin={0} aria-valuemax={step.total} aria-valuenow={step.done} className="h-2 overflow-hidden rounded-full bg-dashboard-outline">
           <div className="h-full rounded-full bg-dashboard-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
         </div>
@@ -354,7 +354,7 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
         {result.skipped.length ? (
           <Button variant="outline" onClick={() => downloadCsv(serializeSkippedRows(rows, result.skipped), 'skipped-rows.csv')}>Download the skipped rows</Button>
         ) : null}
-        <Link href="/dashboard/students" onClick={onClose} className="inline-flex min-h-11 items-center justify-center rounded-dashboard-control bg-dashboard-primary px-4 py-2.5 text-sm font-semibold text-white">View students</Link>
+        <Link href="/dashboard/students" onClick={onClose} className="inline-flex min-h-11 items-center justify-center rounded-dashboard-control bg-dashboard-primary px-4 py-2.5 text-sm font-medium text-white">View students</Link>
       </div>
     </div>
   )
@@ -370,7 +370,7 @@ function problemLabel(message: string) {
 function FixRow({ row, onSave, onCancel }: { row: ImportRow; onSave: (row: ImportRow) => void; onCancel: () => void }) {
   const [draft, setDraft] = useState(row)
   const input = (key: keyof ImportRow, label: string) => (
-    <label className="block text-xs font-semibold text-dashboard-foreground">{label}
+    <label className="block text-xs font-medium text-dashboard-foreground">{label}
       <input className={`${fieldControlClassName} mt-1`} value={draft[key]} onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))} />
     </label>
   )

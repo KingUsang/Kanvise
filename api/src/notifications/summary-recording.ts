@@ -119,7 +119,7 @@ type RecordingPayload = { schoolId: string; recordingId: string; status: 'ready'
 
 async function lessonContext(schoolId: string, lessonId: string) {
   const { data, error } = await db.from('live_classes')
-    .select('id, school_id, course_id, title, tutor_id, scheduled_at, ended_at, status, timezone, course:courses(name), tutor:user_profiles(first_name, last_name)')
+    .select('id, school_id, course_id, title, tutor_id, scheduled_at, ended_at, status, timezone, course:courses!live_classes_course_id_fkey(name), tutor:user_profiles!live_classes_tutor_id_fkey(first_name, last_name)')
     .eq('school_id', schoolId).eq('id', lessonId).maybeSingle()
   if (error) throw error
   return data as any

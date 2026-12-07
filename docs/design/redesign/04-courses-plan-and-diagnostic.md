@@ -48,7 +48,7 @@ columns), sortable by Course:
 
 | Column | Content |
 |---|---|
-| Course | The course swatch (a small rounded square in the course colour, 01 SH-15) and the name, for example **Algebra 1 Small Group**, with a **Trial** chip when it is one |
+| Course | The name (no colour in the list table, 01 SH-15, 4 Dec 2026), for example **Algebra 1 Small Group**, with a **Trial** chip when it is one |
 | Subject | For example **Mathematics** |
 | Tutor | Admins only: avatar and name |
 | Students | Avatars (up to 4, then **+2**) and the name when there is one, as in Bobbin |
@@ -115,6 +115,10 @@ three steps. When the switch is on:
   and **Archive trial**.
 
 ### CW-2 · People
+
+> **Amended (PAY-102):** a **paid** course may be created with no students.
+> Students who pay join automatically, and the step says so. Free courses still
+> need at least one student. See `22-payments-and-booking.md`.
 
 Title **People** · subtitle **Add students and tutors to the course.**
 (Independent tutors see **Add students to the course.**)

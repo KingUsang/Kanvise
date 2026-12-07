@@ -38,7 +38,7 @@ function Card({ children }: { children: ReactNode }) {
     <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
       <section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12">
         {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
-        <span className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/kanvise_logo_small_blue.png" alt="" className="h-11 w-11 object-contain" /></span>
+        <span className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-11 w-auto object-contain" /></span>
         {children}
       </section>
     </main>
@@ -48,7 +48,7 @@ function Card({ children }: { children: ReactNode }) {
 function Invitation({ state }: { state: string }) {
   if (state === 'sa-01-welcome') return <Card><StudentWelcome firstName="Casey" tutor="Michael" onContinue={noop} /></Card>
   if (state === 'sa-01-expired') {
-    return <Card><div className="py-5 text-center"><h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{studentExpiredMessage('Michael')}</p><Link href="/auth/login" className={`${authPrimaryButtonClass} mt-7`}>Back to sign in</Link></div></Card>
+    return <Card><div className="py-5 text-center"><h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{studentExpiredMessage('Michael')}</p><Link href="/auth/login" className={`${authPrimaryButtonClass} mt-7`}>Back to sign in</Link></div></Card>
   }
   if (state === 'sa-01-password' || state === 'sa-01-password-error') {
     return (

@@ -1,11 +1,12 @@
 'use client'
 
 import Link from 'next/link'
+import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { Mail } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { staffName, type StaffRow } from '@/lib/team-api'
 import { localTimeIn } from '@/lib/student-format'
@@ -35,7 +36,22 @@ export function TutorPageView({ state, onAction, onRetry }: {
   onRetry: () => void
 }) {
   if (state.kind === 'loading') {
-    return <div role="status" aria-busy="true" aria-label="Loading tutor" className="space-y-4"><div className="h-16 animate-pulse rounded-dashboard-panel bg-dashboard-surface-subtle" /><div className="h-48 animate-pulse rounded-dashboard-panel bg-dashboard-surface-subtle" /></div>
+    return (
+      <SkeletonGroup label="Loading tutor" className="space-y-5">
+        <div className="flex items-center gap-4 border-b border-dashboard-outline pb-5">
+          <Skeleton className="size-14 rounded-full" />
+          <div className="flex-1 space-y-2.5"><Skeleton className="h-7 w-56 max-w-full" /><Skeleton className="h-4 w-72 max-w-full" /></div>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+          {[2, 3].map((lines) => (
+            <div key={lines} className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4">
+              <Skeleton className="mb-4 h-4 w-28" />
+              <div className="space-y-2.5">{Array.from({ length: lines }, (_, i) => <Skeleton key={i} className={`h-4 ${i === lines - 1 ? 'w-2/3' : 'w-full'}`} />)}</div>
+            </div>
+          ))}
+        </div>
+      </SkeletonGroup>
+    )
   }
   if (state.kind === 'error') return <ErrorState message="Couldn't load this tutor. Try again." onRetry={onRetry} />
   const { row } = state
@@ -43,7 +59,7 @@ export function TutorPageView({ state, onAction, onRetry }: {
   const clock = localTimeIn(row.timezone)
   return (
     <div className="space-y-6">
-      <p><Link href="/dashboard/tutors" className="text-dashboard-small font-semibold text-dashboard-primary hover:underline">Tutors</Link></p>
+      <p><Link href="/dashboard/tutors" className="text-dashboard-small font-medium text-dashboard-primary hover:underline">Tutors</Link></p>
       <PageHeader
         title={name}
         leading={<Avatar name={name} size="lg" />}
@@ -54,7 +70,7 @@ export function TutorPageView({ state, onAction, onRetry }: {
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-labelledby="tutor-courses" className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-5">
-          <h2 id="tutor-courses" className="text-dashboard-section-title font-bold text-dashboard-foreground">Courses</h2>
+          <h2 id="tutor-courses" className="text-dashboard-section-title font-medium text-dashboard-foreground">Courses</h2>
           {row.courses.length === 0 ? (
             <p className="mt-3 text-dashboard-small text-dashboard-muted">No courses yet.</p>
           ) : (
@@ -62,14 +78,14 @@ export function TutorPageView({ state, onAction, onRetry }: {
               {row.courses.map((course) => (
                 <li key={course.id} className="flex items-center gap-3 py-3">
                   <CourseSwatch color={courseColorOf(course)} />
-                  <Link href={`/dashboard/courses/${course.id}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">{course.name}</Link>
+                  <Link href={`/dashboard/courses/${course.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{course.name}</Link>
                 </li>
               ))}
             </ul>
           )}
         </section>
         <section aria-labelledby="tutor-contact" className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-5">
-          <h2 id="tutor-contact" className="text-dashboard-section-title font-bold text-dashboard-foreground">Contact</h2>
+          <h2 id="tutor-contact" className="text-dashboard-section-title font-medium text-dashboard-foreground">Contact</h2>
           <p className="mt-3 flex items-center gap-2 text-dashboard-small">
             <Mail aria-hidden="true" className="size-4 text-dashboard-muted" />
             <a href={`mailto:${row.email}`} className="min-w-0 truncate text-dashboard-primary hover:underline">{row.email}</a>

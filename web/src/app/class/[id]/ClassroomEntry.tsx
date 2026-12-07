@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { accountContextHeaders } from "@/lib/account-preference";
@@ -16,10 +16,12 @@ import AdminJoinDialog from "./AdminJoinDialog";
 import LessonTools from "./LessonTools";
 import { markLessonMissed } from "@/lib/lesson-summary-api";
 import { StudentLessonEnded, TutorLessonEnded, type TutorEndedView } from "./LessonEnded";
+import OutOfRoom from "./OutOfRoom";
 import PlugNmeetClassroom from "./PlugNmeetClassroom";
 import PreEntry, { type PreEntryLesson, type PreEntryView } from "./PreEntry";
 import StudentWaiting, { type StudentWaitingView } from "./StudentWaiting";
 import { useLessonTools, type ToolsRole } from "./useLessonTools";
+import { track } from "@/lib/analytics/posthog-client";
 
 const RETRY_MS = 4_000;
 const STUDENT_POLL_MS = 5_000;
@@ -39,6 +41,9 @@ function adminLine(admins: Array<{ name: string; mode: "lead" | "watch" }>) {
  */
 export default function ClassroomEntry({ classId, classTitle }: { classId: string; classTitle: string; courseName: string | null }) {
   const router = useRouter();
+  // PlugNMeet sends people here with ?left=1 when they leave the room or it closes. Don't put them straight back in.
+  const searchParams = useSearchParams();
+  const [outOfRoom, setOutOfRoom] = useState(searchParams.get("left") === "1");
   const [who, setWho] = useState<Who>("unknown");
   const [load, setLoad] = useState<Load>("loading");
   const [retryKey, setRetryKey] = useState(0);
@@ -126,12 +131,12 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
   // ── Staff: a lesson already running goes straight in. An admin chooses first. ─
   const goIn = useCallback(async (takeover: boolean) => {
     setError(null);
-    try { setReady(await openRoom(takeover)); } catch (cause) { setBusy(null); setError(cause instanceof Error ? cause.message : "We could not open the classroom."); }
+    try { setReady(await openRoom(takeover)); } catch (cause) { track("classroom_join_error_shown", {}); setBusy(null); setError(cause instanceof Error ? cause.message : "We could not open the classroom."); }
   }, [openRoom]);
 
   const isAdminViewer = staff?.viewer === "admin";
   useEffect(() => {
-    if (who !== "staff" || !staff || ready || ended) return;
+    if (who !== "staff" || !staff || ready || ended || outOfRoom) return;
     if (isAdminViewer && staff.admin_mode === null && (staff.state === "ready" || staff.state === "running")) { setChoosing(true); return; }
     if (isAdminViewer && staff.admin_mode === "watch" && staff.state === "ready") { setChoosing(true); return; }
     if (staff.state === "running" && !autoEntered.current) {
@@ -139,7 +144,7 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
       toast.info("Back in your lesson.");
       void goIn(isAdminViewer);
     }
-  }, [who, staff, ready, ended, isAdminViewer, goIn]);
+  }, [who, staff, ready, ended, isAdminViewer, goIn, outOfRoom]);
 
   const chooseMode = async (picked: "lead" | "watch") => {
     setChoiceBusy(true);
@@ -184,7 +189,7 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
 
   // ── Student: waiting for the tutor ────────────────────────────────────────
   useEffect(() => {
-    if (who !== "student" || ready || ended) return;
+    if (who !== "student" || ready || ended || outOfRoom) return;
     let stopped = false;
     let timer: number | undefined;
     const tick = async () => {
@@ -214,7 +219,7 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
     const onOnline = () => { window.clearTimeout(timer); void tick(); };
     window.addEventListener("online", onOnline);
     return () => { stopped = true; window.clearTimeout(timer); window.removeEventListener("online", onOnline); };
-  }, [who, classId, ready, ended, requestToken, retryKey]);
+  }, [who, classId, ready, ended, requestToken, retryKey, outOfRoom]);
 
   // A student in the room learns the lesson ended (CR-08).
   useEffect(() => {
@@ -242,6 +247,17 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
   const tools = useLessonTools({ classId, role, enabled: who === "staff" && Boolean(ready) && !ended, onEnded, onRoomClosed });
 
   // ── What to show ──────────────────────────────────────────────────────────
+  if (outOfRoom && !ended) {
+    return <OutOfRoom
+      backHref={who === "student" ? "/dashboard/student/classes" : `/dashboard/lessons/${encodeURIComponent(classId)}`}
+      backLabel={who === "student" ? "Back to my lessons" : "Open the lesson"}
+      onRejoin={() => {
+        autoEntered.current = false;
+        setOutOfRoom(false);
+        router.replace(`/class/${encodeURIComponent(classId)}`);
+      }}
+    />;
+  }
   if (ended) {
     if (who === "staff") return <TutorLessonEnded lessonId={classId} view={endedView} onRetry={() => void loadEnded()} onClose={async (input) => { await closeWithoutSummary(classId, input); }} onMissed={async (letKnow) => { await markLessonMissed(classId, letKnow); }} />;
     return <StudentLessonEnded tutorName={student?.tutor_first_name ?? null} />;

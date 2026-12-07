@@ -124,7 +124,7 @@ export function MarkingSheet({ homework, student, onClose, onNext }: Props) {
 
         {homework.marking_mode === 'mark' ? (
           <div className="space-y-1">
-            <label htmlFor="mark-score" className="block text-dashboard-small font-semibold text-dashboard-foreground">
+            <label htmlFor="mark-score" className="block text-dashboard-small font-medium text-dashboard-foreground">
               Mark (out of {homework.max_mark})
             </label>
             <input
@@ -142,7 +142,7 @@ export function MarkingSheet({ homework, student, onClose, onNext }: Props) {
         ) : null}
 
         <div className="space-y-2">
-          <label htmlFor="mark-feedback" className="block text-dashboard-small font-semibold text-dashboard-foreground">
+          <label htmlFor="mark-feedback" className="block text-dashboard-small font-medium text-dashboard-foreground">
             Feedback <span className="font-normal text-dashboard-muted">(optional)</span>
           </label>
           <textarea
@@ -164,7 +164,7 @@ export function MarkingSheet({ homework, student, onClose, onNext }: Props) {
                 <button
                   type="button"
                   onClick={startFeedbackDraft}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control px-2 text-dashboard-small font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-dashboard-control px-2 text-dashboard-small font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"
                 >
                   <KaviMark />
                   Draft feedback with Kavi

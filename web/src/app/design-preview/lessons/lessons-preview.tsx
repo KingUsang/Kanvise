@@ -1,6 +1,10 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { KaviLessonPlanPanel } from '@/components/dashboard/lessons/kavi-lesson-plan-panel'
+import { getActiveAccountId } from '@/lib/account-preference'
+import { kaviQueryKeys } from '@/lib/kavi/query-keys'
 import { HandOffLessonsDialog } from '@/components/dashboard/lessons/hand-off-lessons-dialog'
 import { fixtureCourse, fixtureDetail, fixtureLesson, fixtureList } from '@/components/dashboard/lessons/lesson-fixtures'
 import { CancelLessonDialog, RescheduleDialog } from '@/components/dashboard/lessons/lesson-dialogs'
@@ -158,7 +162,7 @@ const detail = (over: Partial<LessonDetail> = {}): LessonDetail => fixtureDetail
 
 function pageDetail(state: string): LessonDetail {
   switch (state) {
-    case 'lp-01-objectives': return detail({ topic: { id: 'p-1', title: 'Factorising' }, objectives: [{ id: 'o-1', text: 'Factorise a quadratic with a leading coefficient of 1' }, { id: 'o-2', text: 'Check the factors by expanding' }] })
+    case 'lp-01-plan': case 'lp-01-plan-empty': case 'lp-01-objectives': return detail({ topic: { id: 'p-1', title: 'Factorising' }, objectives: [{ id: 'o-1', text: 'Factorise a quadratic with a leading coefficient of 1' }, { id: 'o-2', text: 'Check the factors by expanding' }] })
     case 'lp-01-series': return detail({ series: { id: 'sr-1', position: 3, total: 10, following: 7 }, occurrence_date: '2037-03-02' })
     case 'lp-01-zones': return detail({ students: { count: 2, items: [{ ...ALEX, has_email: true, timezone: null }, { ...CASEY, has_email: false, timezone: 'Europe/London' }] } })
     case 'lp-01-notes': return detail({ notes: { body: 'Start with the homework from last week.\nCasey finds factorising hard.', updated_at: at(1, 11), updated_by: PRIYA } })
@@ -282,7 +286,7 @@ function StudentSummaryPreview() {
 
 function Page({ role, state, connection }: { role: Role; state: string; connection?: string }) {
   const session = sessionFor(state)
-  const [tab, setTab] = useState<LessonTabId | null>(state === 'lp-01-notes' ? 'notes' : session ? 'session' : null)
+  const [tab, setTab] = useState<LessonTabId | null>(state === 'lp-01-notes' ? 'notes' : state.startsWith('lp-01-plan') ? 'plan' : session ? 'session' : null)
   const summary = summaryFor(state)
   const shown = pageDetail(state)
   const pageState: LessonPageState = state === 'lp-loading' ? { kind: 'loading' } : state === 'lp-error' || state === 'lp-offline' ? { kind: 'error' } : state === 'lp-not-found' ? { kind: 'notFound' } : { kind: 'ready', lesson: shown }
@@ -294,7 +298,8 @@ function Page({ role, state, connection }: { role: Role; state: string; connecti
         actions={actions}
         tab={tab}
         onTab={setTab}
-        plan={state === 'lp-01-objectives' || state === 'lp-01' ? PLAN : null}
+        plan={state === 'lp-01-objectives' || state === 'lp-01' || state.startsWith('lp-01-plan') ? PLAN : null}
+        lessonPlanSlot={state.startsWith('lp-01-plan') ? <PlanPreview empty={state === 'lp-01-plan-empty'} /> : undefined}
         viewerIsAdmin={role !== 'tutor'}
         zone="Europe/London"
         links={linksFor(state)}
@@ -377,4 +382,27 @@ export function LessonsPreview({ role, state, connection }: { role: Role; state:
       />
     </Frame>
   )
+}
+
+const PREVIEW_PLAN = {
+  objectives: ['Factorise quadratics of the form x² + bx + c', 'Check factors by expanding the brackets', 'Spot when a quadratic does not factorise over the integers'],
+  timed_structure: [
+    { title: 'Warm-up', minutes: 10, details: 'Times tables for factor pairs; two quick expand-the-brackets questions.' },
+    { title: 'Worked examples', minutes: 15, details: 'Three examples, building from b and c both positive to a negative c.' },
+    { title: 'Guided practice', minutes: 20, details: 'Students work through six questions; tutor checks after every two.' },
+    { title: 'Exit check', minutes: 15, details: 'Two questions on their own, then pick next topic together.' },
+  ],
+  activities: ['Factor-pair matching cards', 'Error spotting: find the wrong factorisation'],
+  check_for_understanding: ['Factorise x² + 5x + 6', 'Why does x² + x + 1 not factorise?'],
+}
+
+/** Design preview only: the lesson plan panel with Kavi on and a kept plan in this browser. */
+function PlanPreview({ empty }: { empty: boolean }) {
+  const [client] = useState(() => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(kaviQueryKeys.availability(getActiveAccountId()), { configured: true, features: { lesson_plan: true } })
+    queryClient.setQueryData(['lesson-plan', getActiveAccountId() ?? null, 'l-1'], empty ? null : { plan: PREVIEW_PLAN, source: 'kavi', kavi_draft_id: 'd-1', edited: false, updated_at: '2037-03-01T10:00:00Z' })
+    return queryClient
+  })
+  return <QueryClientProvider client={client}><KaviLessonPlanPanel lessonId="l-1" canEdit hasLinkedTopic /></QueryClientProvider>
 }

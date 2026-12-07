@@ -16,6 +16,7 @@ import { CollectionToolbar } from '@/components/dashboard/collection-controls'
 import { School, SearchX } from 'lucide-react'
 import { readApiBody, responseErrorMessage, safeApiErrorMessage } from '@/lib/safe-api-error'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
+import { AlertDialog } from '@/components/ui/dialog'
 
 type Subject = { id: string; name: string; tutor_ids: string[] }
 type Programme = {
@@ -48,6 +49,7 @@ export function ProgrammesClient() {
   const searchParams = useSearchParams()
   const [publishingId, setPublishingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Programme | null>(null)
   const [search, setSearch] = useState(() => searchParams.get('search') || '')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
     const value = searchParams.get('status')
@@ -142,7 +144,6 @@ export function ProgrammesClient() {
   }
 
   const deleteProgramme = async (programme: Programme) => {
-    if (!window.confirm(`Delete “${programme.name}”? This removes its subjects and cannot be undone.`)) return
     setDeletingId(programme.id)
     try {
       const response = await authenticatedApiFetch(`${process.env.NEXT_PUBLIC_API_URL}/classes/${programme.id}`, {
@@ -158,11 +159,21 @@ export function ProgrammesClient() {
       toast.error('Could not delete class', { description: safeApiErrorMessage(error, 'Please try again.', [ACTIVE_ENROLMENT_MESSAGE]) })
     } finally {
       setDeletingId(null)
+      setPendingDelete(null)
     }
   }
 
   return (
     <div className="flex flex-col gap-6">
+      <AlertDialog
+        open={pendingDelete !== null}
+        title={pendingDelete ? `Delete “${pendingDelete.name}”?` : 'Delete class?'}
+        description="This removes its subjects and can't be undone."
+        confirmLabel="Delete class"
+        onConfirm={() => { if (pendingDelete) void deleteProgramme(pendingDelete) }}
+        onCancel={() => setPendingDelete(null)}
+        pending={deletingId !== null}
+      />
       <PageHeader
         title="Classes"
         description="Create the teaching groups where your subjects, learners and sessions live."
@@ -172,9 +183,9 @@ export function ProgrammesClient() {
         <div className="flex flex-col gap-3 rounded-lg border border-[#2e2877]/25 bg-[#f0efff] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="material-symbols-outlined text-[#2e2877]">draft</span>
-            <div><p className="font-semibold text-[#1b1c1c]">Continue setup</p><p className="text-sm text-[#474551]">A class draft is saved on this device.</p></div>
+            <div><p className="font-medium text-[#1b1c1c]">Continue setup</p><p className="text-sm text-[#474551]">A class draft is saved on this device.</p></div>
           </div>
-          <Link href="/dashboard/classes/new" className="text-sm font-semibold text-[#2e2877] hover:underline">Open draft</Link>
+          <Link href="/dashboard/classes/new" className="text-sm font-medium text-[#2e2877] hover:underline">Open draft</Link>
         </div>
       )}
 
@@ -227,15 +238,15 @@ export function ProgrammesClient() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="truncate text-lg font-bold text-[#1b1c1c]">{programme.name}</h2>
-                    <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${programme.is_published ? 'border-[#994704]/20 bg-[#994704]/10 text-[#994704]' : 'border-[#c8c5d2] bg-[#f5f3f2] text-[#474551]'}`}>{programme.is_published ? 'Published' : 'Draft'}</span>
+                    <h2 className="truncate text-lg font-medium text-[#1b1c1c]">{programme.name}</h2>
+                    <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${programme.is_published ? 'border-[#994704]/20 bg-[#994704]/10 text-[#994704]' : 'border-[#c8c5d2] bg-[#f5f3f2] text-[#474551]'}`}>{programme.is_published ? 'Published' : 'Draft'}</span>
                   </div>
-                  <p className="mt-2 text-xl font-bold text-[#1b1c1c]">{Number(programme.price) === 0 ? 'Free' : `₦${Number(programme.price).toLocaleString()}`}</p>
+                  <p className="mt-2 text-xl font-medium text-[#1b1c1c]">{Number(programme.price) === 0 ? 'Free' : `₦${Number(programme.price).toLocaleString()}`}</p>
                   <p className="mt-1 text-xs text-[#474551]">{programme.courses_count} {programme.courses_count === 1 ? 'subject' : 'subjects'} · {programme.tutors_complete ? 'Tutors assigned' : `${programme.assigned_subjects_count}/${programme.courses_count} with tutors`}</p>
                 </div>
               </div>
               <div className="border-y border-[#e4e2e1] bg-[#fbf9f8] px-5 py-3">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#474551]">Subjects</p>
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-[#474551]">Subjects</p>
                 {programme.courses.length ? <div className="flex flex-wrap gap-2">{programme.courses.map(subject => <span key={subject.id} className="rounded border border-[#c8c5d2] bg-white px-2.5 py-1 text-xs font-medium text-[#1b1c1c]">{subject.name}</span>)}</div> : <p className="text-sm text-[#474551]">No subjects added yet.</p>}
               </div>
               <div className="flex flex-wrap gap-2 p-4">
@@ -243,7 +254,7 @@ export function ProgrammesClient() {
                 {schoolSlug && <a href={`/${schoolSlug}/${programme.slug}${programme.is_published ? '' : `?preview=${programme.id}`}`} target="_blank" rel="noreferrer" className={actionControlClassName({ variant: 'secondary' })}>Preview enrolment page</a>}
                 {schoolSlug && programme.is_published && <Button variant="secondary" onClick={() => void copyLink(programme)}>Copy enrolment link</Button>}
                 {canCreate && !programme.is_published && <Button variant="secondary" pending={publishingId === programme.id} pendingLabel="Publishing…" onClick={() => void publish(programme)} className="sm:ml-auto">Publish</Button>}
-                {canCreate && <Button variant="danger" pending={deletingId === programme.id} pendingLabel="Deleting…" onClick={() => void deleteProgramme(programme)} className={programme.is_published ? '' : 'sm:ml-auto'}>Delete</Button>}
+                {canCreate && <Button variant="danger" pending={deletingId === programme.id} pendingLabel="Deleting…" onClick={() => setPendingDelete(programme)} className={programme.is_published ? '' : 'sm:ml-auto'}>Delete</Button>}
               </div>
               </article>
             </li>

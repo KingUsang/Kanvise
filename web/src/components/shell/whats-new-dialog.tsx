@@ -51,13 +51,13 @@ function EntryBody({ entry }: { entry: ChangelogEntry }) {
         const Icon = sectionIcons[section]
         return (
           <section key={section}>
-            <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-dashboard-muted">
+            <h4 className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-dashboard-muted">
               <Icon aria-hidden="true" className="size-4" />
               {changelogSectionLabels[section]}
             </h4>
             <ul className="mt-2 list-disc space-y-2 pl-5 text-dashboard-small leading-6 text-dashboard-muted marker:text-dashboard-outline-strong">
               {items.map((item) => (
-                <li key={item.name}><strong className="font-semibold text-dashboard-foreground">{item.name}</strong> {item.text}</li>
+                <li key={item.name}><strong className="font-medium text-dashboard-foreground">{item.name}</strong> {item.text}</li>
               ))}
             </ul>
           </section>

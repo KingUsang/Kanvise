@@ -30,7 +30,7 @@ export function RecordingNote({ detail, zone }: { detail: LessonRecordingDetail;
         {detail.missing_students.map((student, index) => (
           <span key={`${student.id}-${index}`}>
             {index > 0 ? (index === detail.missing_students.length - 1 ? ' and ' : ', ') : ''}
-            {student.id ? <Link href={`/dashboard/students/${student.id}`} className="font-semibold text-dashboard-primary hover:underline">{student.name}</Link> : student.name}
+            {student.id ? <Link href={`/dashboard/students/${student.id}`} className="font-medium text-dashboard-primary hover:underline">{student.name}</Link> : student.name}
           </span>
         ))}{' '}
         {names.length === 1 ? "hasn't" : "haven't"} consented.
@@ -43,7 +43,7 @@ export function RecordingNote({ detail, zone }: { detail: LessonRecordingDetail;
     <p className="text-dashboard-small text-dashboard-muted">
       {note}
       {state.kind === 'not_recorded_off' && viewer.can_change_recording_setting
-        ? <> <Link href="/dashboard/settings?section=lessons&row=record-lessons" className="font-semibold text-dashboard-primary hover:underline">Change</Link></>
+        ? <> <Link href="/dashboard/settings?section=lessons&row=record-lessons" className="font-medium text-dashboard-primary hover:underline">Change</Link></>
         : null}
     </p>
   )
@@ -76,7 +76,7 @@ export function AttendancePanelView({ state, zone, lessonId, onRetry, onDelete, 
       <AttendanceList rows={detail.rows} zone={zone} />
       <RecordingNote detail={detail} zone={zone} />
       <div className="flex items-center justify-end gap-2">
-        <Link href={`/dashboard/lessons/${lessonId}`} className="inline-flex min-h-11 items-center font-semibold text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Open lesson →</Link>
+        <Link href={`/dashboard/lessons/${lessonId}`} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus">Open lesson →</Link>
         {canDelete ? (
           <Menu
             label="More for this recording"

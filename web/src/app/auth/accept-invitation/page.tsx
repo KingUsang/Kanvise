@@ -91,24 +91,24 @@ export default function AcceptInvitationPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
       <section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12">
-        <Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/kanvise_logo_small_blue.png" alt="" className="h-11 w-11 object-contain" /></Link>
+        <Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-11 w-auto object-contain" /></Link>
         {checking ? (
           <div className="flex items-center justify-center gap-3 py-16 text-[#6a6874]"><Loader2 className="animate-spin" size={20} /> Checking your invitation…</div>
         ) : success ? (
           <div className="py-10 text-center">
-            <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Your account is ready</h1>
+            <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Your account is ready</h1>
             <p className="mt-3 text-sm leading-6 text-[#6a6874]">Taking you to your learning dashboard now.</p>
           </div>
         ) : !ready ? (
           <div className="py-8 text-center">
-            <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Your sign-in didn’t finish</h1>
+            <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Your sign-in didn’t finish</h1>
             <p className="mt-3 text-sm leading-6 text-[#6a6874]">{error}</p>
-            <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#994704] px-6 text-sm font-semibold text-white">Back to sign in</Link>
+            <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#994704] px-6 text-sm font-medium text-white">Back to sign in</Link>
           </div>
         ) : (
           <>
             <header className="mb-7 text-center">
-              <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">Accept your invitation</h1>
+              <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Accept your invitation</h1>
               <p className="mt-3 text-sm leading-6 text-[#6a6874]">
                 Create your profile and password{invitation.programmeName ? ` to access ${invitation.programmeName}` : ""}{invitation.schoolName ? ` at ${invitation.schoolName}` : ""}.
               </p>

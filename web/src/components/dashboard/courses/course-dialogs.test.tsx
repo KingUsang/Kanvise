@@ -37,7 +37,7 @@ describe('Edit course dialog', () => {
     expect(screen.getByLabelText('Subject')).toHaveValue('Mathematics')
     expect(screen.getByLabelText('Description (optional)')).toHaveValue('Weekly sessions.')
     expect(screen.getByRole('radio', { name: 'Cyan' })).toBeChecked()
-    expect(screen.getByText('Used to identify this course at a glance on the calendar and in lists.')).toBeInTheDocument()
+    expect(screen.getByText('Shown next to the course name on its page.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: 'This is a trial' })).not.toBeInTheDocument()
   })

@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { PaidChip, PaymentLinkCard } from '@/components/dashboard/payments/payment-link-card'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AddTutorDialog } from '@/components/dashboard/tutors/tutor-dialogs'
@@ -175,6 +176,8 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
         tab={tab}
         onTab={setTab}
         viewerIsAdmin={viewerIsAdmin}
+        paymentSlot={viewerIsAdmin && courseId ? <PaymentLinkCard target={{ courseId }} /> : undefined}
+        paidChip={courseId ? <PaidChip target={{ courseId }} /> : undefined}
         independent={independent}
         plan={coursePlan}
         resources={detail ? <CourseResourcesTab courseId={detail.id} courseName={detail.name} canEdit={detail.permissions.can_edit} active={tab === 'resources'} /> : undefined}

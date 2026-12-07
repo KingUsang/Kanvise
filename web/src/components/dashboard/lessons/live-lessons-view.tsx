@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Radio, Video } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { LinkButton } from '@/components/ui/button'
-import { CourseSwatch, courseColorFor } from '@/components/ui/course-swatch'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
@@ -44,13 +43,13 @@ function LiveRow({ lesson, zone, online }: { lesson: LiveLesson; zone: string; o
   return (
     <li className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4">
       <div className="flex flex-wrap items-start gap-3">
-        <CourseSwatch color={courseColorFor(lesson.course_id ?? lesson.lesson_id)} size="lg" />
+        
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2">
-            <Link href={`/dashboard/lessons/${lesson.lesson_id}`} className="inline-flex min-h-11 min-w-0 max-w-full items-center font-semibold text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"><span className="truncate">{lesson.title}</span></Link>
+            <Link href={`/dashboard/lessons/${lesson.lesson_id}`} className="inline-flex min-h-11 min-w-0 max-w-full items-center font-medium text-dashboard-foreground hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"><span className="truncate">{lesson.title}</span></Link>
             <StatusChip status="live" />
           </p>
-          <p className="truncate text-dashboard-small text-dashboard-muted">
+          <p className="text-dashboard-small text-dashboard-muted">
             {[lesson.course_name, lesson.tutor_name ? `with ${lesson.tutor_name}` : null, lesson.started_at ? `Started ${formatClock(lesson.started_at, zone)}` : null].filter(Boolean).join(' · ')}
           </p>
         </div>
@@ -70,7 +69,7 @@ function LiveRow({ lesson, zone, online }: { lesson: LiveLesson; zone: string; o
         </div>
       </div>
       <div className="mt-3">
-        <p className="text-dashboard-secondary font-semibold text-dashboard-muted">{people.length === 0 ? 'No students on this lesson' : `${joined} of ${people.length} joined`}</p>
+        <p className="text-dashboard-secondary font-medium text-dashboard-muted">{people.length === 0 ? 'No students on this lesson' : `${joined} of ${people.length} joined`}</p>
         <ul aria-label="Who has joined" className="mt-1.5 flex flex-wrap gap-2">
           {people.map((person, index) => (
             <li key={`${person.name}-${index}`} className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border border-dashboard-outline px-2 py-0.5 text-dashboard-secondary ${person.joined ? 'bg-dashboard-surface text-dashboard-foreground' : 'bg-dashboard-surface-subtle text-dashboard-muted'}`}>
@@ -111,7 +110,7 @@ export function LiveLessonsView({ state, zone, online = true, onRetry }: { state
       <PageHeader
         title="Live lessons"
         description={updated}
-        primaryAction={<LinkButton href="/dashboard" variant="outline">Dashboard ›</LinkButton>}
+        primaryAction={<LinkButton href="/dashboard" variant="quiet" icon={false}>Dashboard ›</LinkButton>}
         phonePrimary="full-width"
       />
       <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
@@ -127,7 +126,7 @@ export function LiveLessonsView({ state, zone, online = true, onRetry }: { state
           {state.items.length === 0 ? (
             <section className="flex min-h-[250px] flex-col items-center justify-center rounded-dashboard-panel border border-dashed border-dashboard-outline bg-dashboard-surface px-5 py-10 text-center">
               <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-full bg-dashboard-status-live/10 text-dashboard-status-live"><Radio className="size-7" /></span>
-              <h2 className="mt-4 text-base font-bold text-dashboard-foreground">No lessons are running right now</h2>
+              <h2 className="mt-4 text-base font-medium text-dashboard-foreground">No lessons are running right now</h2>
               <p className="mt-1 max-w-sm text-sm leading-6 text-dashboard-muted">Lessons show here while they are in progress, with who has joined each one. This page refreshes on its own.</p>
               <LinkButton className="mt-5" href="/dashboard/schedule" variant="secondary">Open calendar</LinkButton>
             </section>

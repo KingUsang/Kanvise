@@ -235,21 +235,11 @@ and `settings-ai-style-compare.png`.
 - Line: **Kavi only drafts. Nothing reaches your students until you complete,
   set or send it.**
 
-**Where your data goes** card (read-only, no controls): Kavi runs on two
-outside services. Named here so tutors and admins know what leaves Kanvise.
-
-| Service | What it does | What is sent | When |
-|---|---|---|---|
-| **Deepgram** | Turns lesson audio into a transcript | The audio of recorded lessons | Only for lessons recorded with every student's consent |
-| **Google Gemini** | Writes Kavi's drafts | Transcript text, a lesson's lesson notes (only when the tutor presses **Draft with Kavi** on that lesson's summary, 08 SM-01), course plan topics and objectives, lesson summaries, topic statuses and results (for suggestions and Ask Kavi), the typed answers and images of handed-in work (only when the tutor asks for feedback) | Each time Kavi drafts something |
-
-Under the table: **Never sent: student notes, lesson notes for anything other
-than drafting that lesson's summary (00 section 16), students' email addresses
-and phone numbers, passwords.** and **What these services keep, and
-for how long, is listed in the data model (20 DM-26).** with a link to
-the privacy policy. In short: Deepgram keeps no audio after the transcript is
-made; Google keeps Kavi's requests for 55 days to check for abuse, and never
-uses them to train its models.
+No **Where your data goes** card. The owner removed it from Kavi settings on
+2026-12-04: it read as legal text in a settings page. Which outside services
+Kavi uses, what they receive and what they keep belongs in the privacy policy
+(web/src/app/privacy, which does not name them yet: to be added before launch)
+and is recorded in 20 DM-26, not in settings.
 
 ### Kavi
 

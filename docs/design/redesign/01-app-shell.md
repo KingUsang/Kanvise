@@ -500,8 +500,14 @@ or the page is for admins only.
 - Green is reserved for Live and success ticks. A finished lesson uses a
   neutral chip with a tick icon and the word **Complete** (spec 05's status
   table follows this rule).
-- A course's own colour is shown as a small rounded square (the course
-  swatch), never a round dot, so it can't be mistaken for a status dot.
+- A course's own colour is a small round dot, as Bobbin shows it (owner
+  decision, 4 Dec 2026; Bobbin wins over the earlier "rounded square, never a
+  dot" rule). It appears on calendar events, in the lesson's Course field, in
+  the course page header, in a file's Shared with list and in the course colour
+  picker, on a student's or tutor's course list, and on lesson and course cards
+  in the student app (owner direction, 4 Dec 2026: colour-coded courses, as
+  Bobbin does). It is not shown in list tables (Courses, Lessons, Students,
+  Tutors, Recordings).
 
 ## SH-16 · Phones
 

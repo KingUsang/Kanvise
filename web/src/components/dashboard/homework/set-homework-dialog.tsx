@@ -10,6 +10,7 @@ import { KaviStreamBanner } from '@/components/kavi/kavi-stream-banner'
 import { KaviMark } from '@/components/onboarding/kavi-line'
 import { setHomework, type SetHomeworkBody } from '@/lib/homework-api'
 import { updateKaviDraftStatus } from '@/lib/kavi/api'
+import { HomeworkFilesField, type HomeworkFile } from './homework-files-field'
 import { useKaviAvailability, useKaviStream } from '@/lib/kavi/hooks'
 import type { HomeworkSuggestionDraft } from '@/lib/kavi/types'
 import { useQuery } from '@tanstack/react-query'
@@ -50,6 +51,8 @@ type Props = {
   /** Pre-fills the linked lesson when opened from a lesson context. */
   lessonId?: string
   lessonTitle?: string
+  /** Kavi's summary draft for that lesson, so the suggestion reads the summary being written (08 SM-02). */
+  summaryDraftId?: string
   initialTitle?: string
   initialDescription?: string
   fromKaviSuggestion?: boolean
@@ -65,13 +68,13 @@ export function SetHomeworkDialog({
   courseName,
   lessonId,
   lessonTitle,
+  summaryDraftId,
   initialTitle,
   initialDescription,
   fromKaviSuggestion = false,
 }: Props) {
   const courses = useCourses()
-  const kaviAvailability = useKaviAvailability(open && Boolean(lessonId))
-  const canSuggestHomework = Boolean(lessonId && kaviAvailability.data?.features.homework_suggestion)
+  const kaviAvailability = useKaviAvailability(open)
   const kaviStream = useKaviStream<HomeworkSuggestionDraft>('homework_suggestion')
 
   const [selectedCourse, setSelectedCourse] = useState(courseId ?? '')
@@ -85,6 +88,16 @@ export function SetHomeworkDialog({
   const [showKaviOrigin, setShowKaviOrigin] = useState(fromKaviSuggestion)
   const [kaviDraftId, setKaviDraftId] = useState<string | null>(null)
   const [editedAfterKavi, setEditedAfterKavi] = useState(false)
+  const [files, setFiles] = useState<HomeworkFile[]>([])
+  const [kaviBrief, setKaviBrief] = useState('')
+  const [kaviTopicIds, setKaviTopicIds] = useState<string[]>([])
+  // From a lesson Kavi works from that lesson; anywhere else, from the chosen course (10 HW-01).
+  const kaviCourseId = lessonId ? null : (selectedCourse || courseId || null)
+  const canSuggestHomework = Boolean(kaviAvailability.data?.features.homework_suggestion && (lessonId || kaviCourseId))
+  const kaviInput = () => (lessonId
+    ? { lesson_id: lessonId, ...(summaryDraftId ? { summary_draft_id: summaryDraftId } : {}) }
+    : { course_id: kaviCourseId, ...(kaviBrief.trim() ? { brief: kaviBrief.trim() } : {}) })
+  const [uploadingFiles, setUploadingFiles] = useState(false)
 
   useEffect(() => {
     if (open) {
@@ -93,6 +106,9 @@ export function SetHomeworkDialog({
       setShowKaviOrigin(fromKaviSuggestion)
       setKaviDraftId(null)
       setEditedAfterKavi(false)
+      setFiles([])
+      setKaviBrief('')
+      setKaviTopicIds([])
       kaviStream.reset()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,6 +139,8 @@ export function SetHomeworkDialog({
       marking_mode: markingMode,
       max_mark: markingMode === 'mark' ? Number(maxMark) || 10 : 10,
       lesson_id: lessonId ?? null,
+      resource_ids: files.map((file) => file.id),
+      ...(kaviTopicIds.length ? { topic_ids: kaviTopicIds } : {}),
     }
 
     setBusy(true)
@@ -137,6 +155,7 @@ export function SetHomeworkDialog({
       setError(
         msg === 'DEADLINE_PASSED' ? 'The due date has already passed.' :
         msg === 'STUDENT_NOT_ON_COURSE' ? 'One or more students are not on this course.' :
+        msg === 'RESOURCE_NOT_ALLOWED' ? "One of those files isn't in your library any more. Remove it and choose it again." :
         'We couldn\'t set the homework. Try again.',
       )
     } finally {
@@ -156,7 +175,7 @@ export function SetHomeworkDialog({
       footer={
         <div className="flex items-center justify-end gap-2">
           <Button variant="outline" type="button" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" form="set-homework-form" disabled={busy}>
+          <Button variant="primary" type="submit" form="set-homework-form" disabled={busy || uploadingFiles}>
             {busy ? 'Setting…' : 'Set homework'}
           </Button>
         </div>
@@ -169,21 +188,67 @@ export function SetHomeworkDialog({
           </div>
         ) : null}
 
+        {kaviDraftId ? (
+          <KaviDraftFooter
+            draftId={kaviDraftId}
+            feature="homework_suggestion"
+            compact
+            onDiscard={() => {
+              setKaviDraftId(null)
+              setShowKaviOrigin(false)
+              kaviStream.reset()
+            }}
+          />
+        ) : null}
+
+        {!courseId ? (
+          <div className="space-y-1">
+            <label htmlFor="hw-course" className="block text-dashboard-small font-medium text-dashboard-foreground">Course</label>
+            <select
+              id="hw-course"
+              className={fieldControlClassName}
+              value={selectedCourse}
+              onChange={(e) => setSelectedCourse(e.target.value)}
+              required
+            >
+              <option value="">Choose a course</option>
+              {(courses.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        ) : null}
+
         {canSuggestHomework && !showKaviOrigin ? (
-          <div className="space-y-2">
+          <div className="space-y-2 rounded-dashboard-panel border border-dashboard-outline p-3">
+            {!lessonId ? (
+              <div className="space-y-1">
+                <label htmlFor="hw-kavi-brief" className="block text-dashboard-small font-medium text-dashboard-foreground">
+                  What should it cover? <span className="font-normal text-dashboard-muted">(optional)</span>
+                </label>
+                <input
+                  id="hw-kavi-brief"
+                  type="text"
+                  maxLength={300}
+                  className={fieldControlClassName}
+                  placeholder="e.g. more factorising practice, a bit harder"
+                  value={kaviBrief}
+                  onChange={(e) => setKaviBrief(e.target.value)}
+                />
+                <p className="text-dashboard-secondary text-dashboard-muted">Kavi also uses this course&apos;s last lesson summary and its Next and Needs work topics.</p>
+              </div>
+            ) : null}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button
                 type="button"
                 variant="outline"
                 disabled={kaviStream.phase === 'preparing' || kaviStream.phase === 'retrying'}
                 onClick={() => {
-                  if (!lessonId) return
                   void kaviStream.start(
-                    { lesson_id: lessonId },
+                    kaviInput(),
                     {
                       onDone: (draft, draftId) => {
                         setTitle(draft.title)
                         setDescription(draft.instructions)
+                        setKaviTopicIds(draft.topic_ids ?? [])
                         setKaviDraftId(draftId)
                         setEditedAfterKavi(false)
                         setShowKaviOrigin(true)
@@ -203,45 +268,13 @@ export function SetHomeworkDialog({
               errorMessage={kaviStream.errorMessage}
               retryable={kaviStream.retryable}
               onStop={() => void kaviStream.stop()}
-              onRetry={() => {
-                if (!lessonId) return
-                void kaviStream.start({ lesson_id: lessonId })
-              }}
+              onRetry={() => { void kaviStream.start(kaviInput()) }}
             />
           </div>
         ) : null}
 
-        {kaviDraftId ? (
-          <KaviDraftFooter
-            draftId={kaviDraftId}
-            feature="homework_suggestion"
-            compact
-            onDiscard={() => {
-              setKaviDraftId(null)
-              setShowKaviOrigin(false)
-              kaviStream.reset()
-            }}
-          />
-        ) : null}
-
-        {!courseId ? (
-          <div className="space-y-1">
-            <label htmlFor="hw-course" className="block text-dashboard-small font-semibold text-dashboard-foreground">Course</label>
-            <select
-              id="hw-course"
-              className={fieldControlClassName}
-              value={selectedCourse}
-              onChange={(e) => setSelectedCourse(e.target.value)}
-              required
-            >
-              <option value="">Choose a course</option>
-              {(courses.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-        ) : null}
-
         <div className="space-y-1">
-          <label htmlFor="hw-title" className="block text-dashboard-small font-semibold text-dashboard-foreground">Title</label>
+          <label htmlFor="hw-title" className="block text-dashboard-small font-medium text-dashboard-foreground">Title</label>
           <input
             id="hw-title"
             type="text"
@@ -259,7 +292,7 @@ export function SetHomeworkDialog({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="hw-deadline" className="block text-dashboard-small font-semibold text-dashboard-foreground">Due</label>
+          <label htmlFor="hw-deadline" className="block text-dashboard-small font-medium text-dashboard-foreground">Due</label>
           <input
             id="hw-deadline"
             type="datetime-local"
@@ -272,7 +305,7 @@ export function SetHomeworkDialog({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="hw-description" className="block text-dashboard-small font-semibold text-dashboard-foreground">Instructions <span className="font-normal text-dashboard-muted">(optional)</span></label>
+          <label htmlFor="hw-description" className="block text-dashboard-small font-medium text-dashboard-foreground">Instructions <span className="font-normal text-dashboard-muted">(optional)</span></label>
           <textarea
             id="hw-description"
             className={`${fieldControlClassName} min-h-24`}
@@ -288,18 +321,20 @@ export function SetHomeworkDialog({
           />
         </div>
 
+        <HomeworkFilesField files={files} onChange={setFiles} disabled={busy} onBusyChange={setUploadingFiles} />
+
         {lessonId ? (
           <p className="text-dashboard-small text-dashboard-muted">Set after: {lessonTitle ?? 'this lesson'}</p>
         ) : null}
 
         {/* More options collapsed: marking */}
         <details className="space-y-3">
-          <summary className="cursor-pointer text-dashboard-small font-semibold text-dashboard-primary hover:underline">
+          <summary className="cursor-pointer text-dashboard-small font-medium text-dashboard-primary hover:underline">
             More options
           </summary>
           <div className="mt-3 space-y-3 rounded-dashboard-panel border border-dashboard-outline p-3">
             <div className="space-y-1">
-              <span className="block text-dashboard-small font-semibold text-dashboard-foreground">Marking</span>
+              <span className="block text-dashboard-small font-medium text-dashboard-foreground">Marking</span>
               <label className="flex items-center gap-2">
                 <input type="radio" name="marking-mode" value="mark" checked={markingMode === 'mark'} onChange={() => setMarkingMode('mark')} />
                 <span className="text-dashboard-small">Mark out of</span>

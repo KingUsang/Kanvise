@@ -1,5 +1,9 @@
 # 13 · Billing (proposal)
 
+> **Superseded for lessons and courses:** the invoice model below is replaced by
+> payment links, checkout and booking in `22-payments-and-booking.md`. Kept as
+> history for monthly billing, which is the next build.
+
 Status: **proposal for discussion, not built.** Billing is out of the build
 (owner: leave it out for now, but design with it in mind). Payments are on
 hold until the owner's payments revamp, and nothing here is built until then.

@@ -77,7 +77,7 @@ export function StartingCheckCard({ courseId, courseName, students, disabled }: 
     <Card aria-labelledby="starting-check-card" className="border-dashboard-primary/30 bg-dashboard-primary/5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h2 id="starting-check-card" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Find out what they know</h2>
+          <h2 id="starting-check-card" className="text-dashboard-section-title font-medium text-dashboard-foreground">Find out what they know</h2>
           <p className="mt-1 max-w-prose text-dashboard-small text-dashboard-muted">Send a short starting check so you can see what each Student already knows before the first lesson.</p>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
@@ -389,8 +389,8 @@ function SendStep({ courseName, students, studentIds, setStudentIds, topics, top
   return <div className="space-y-6">
     {plan.isPending ? <div role="status" aria-busy="true" className="text-dashboard-muted">Loading course topics…</div> : null}
     {plan.isError ? <ErrorState message="We couldn't load the course topics." onRetry={() => void plan.refetch()} /> : null}
-    <fieldset className="space-y-2"><legend className="text-dashboard-small font-semibold text-dashboard-foreground">Students</legend><p className="text-dashboard-small text-dashboard-muted">For {courseName}. All selected Students are on this course.</p>{students.filter((student: CourseStudent) => !student.is_demo).map((student: CourseStudent) => <label key={student.id} className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={studentIds.includes(student.id)} onChange={() => toggle(student.id)} className="size-5" /><span>{[student.first_name, student.last_name].filter(Boolean).join(' ') || 'Student'}</span>{!student.has_email ? <span className="text-dashboard-small text-dashboard-muted">No email · link</span> : null}</label>)}</fieldset>
-    <fieldset className="space-y-2"><legend className="text-dashboard-small font-semibold text-dashboard-foreground">Topics</legend><p className="text-dashboard-small text-dashboard-muted">Choose the topics to check, in course-plan order.</p><div className="max-h-48 space-y-1 overflow-y-auto rounded-dashboard-panel border border-dashboard-outline p-2">{topics.map((topic: Topic) => <label key={topic.id} className="flex min-h-11 items-center gap-3 px-2"><input type="checkbox" checked={topicIds.includes(topic.id)} onChange={() => chooseTopics(topicIds.includes(topic.id) ? topicIds.filter((id: string) => id !== topic.id) : [...topicIds, topic.id])} className="size-5" /><span><span className="block">{topic.title}</span><span className="text-dashboard-small text-dashboard-muted">{topic.module}</span></span></label>)}</div></fieldset>
+    <fieldset className="space-y-2"><legend className="text-dashboard-small font-medium text-dashboard-foreground">Students</legend><p className="text-dashboard-small text-dashboard-muted">For {courseName}. All selected Students are on this course.</p>{students.filter((student: CourseStudent) => !student.is_demo).map((student: CourseStudent) => <label key={student.id} className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={studentIds.includes(student.id)} onChange={() => toggle(student.id)} className="size-5" /><span>{[student.first_name, student.last_name].filter(Boolean).join(' ') || 'Student'}</span>{!student.has_email ? <span className="text-dashboard-small text-dashboard-muted">No email · link</span> : null}</label>)}</fieldset>
+    <fieldset className="space-y-2"><legend className="text-dashboard-small font-medium text-dashboard-foreground">Topics</legend><p className="text-dashboard-small text-dashboard-muted">Choose the topics to check, in course-plan order.</p><div className="max-h-48 space-y-1 overflow-y-auto rounded-dashboard-panel border border-dashboard-outline p-2">{topics.map((topic: Topic) => <label key={topic.id} className="flex min-h-11 items-center gap-3 px-2"><input type="checkbox" checked={topicIds.includes(topic.id)} onChange={() => chooseTopics(topicIds.includes(topic.id) ? topicIds.filter((id: string) => id !== topic.id) : [...topicIds, topic.id])} className="size-5" /><span><span className="block">{topic.title}</span><span className="text-dashboard-small text-dashboard-muted">{topic.module}</span></span></label>)}</div></fieldset>
     <Field label="Check length" hint="Standard checks about 12 topics and 24 questions."><select className={fieldControlClassName} value={length} onChange={(event) => setLength(event.target.value)}><option value="quick">Quick · about 10 minutes</option><option value="standard">Standard · about 20 minutes</option><option value="full">Full · about 35 minutes</option></select></Field>
     {canDraftQuestions ? (
       <p className="text-dashboard-small text-dashboard-muted">
@@ -458,7 +458,7 @@ function QuestionStep({
       </div>
     ) : null}
     <div className="grid gap-4 md:grid-cols-[minmax(180px,0.8fr)_minmax(0,1.4fr)]">
-      <nav aria-label="Questions" className="space-y-1 rounded-dashboard-panel border border-dashboard-outline p-2">{topics.map((topic: Topic) => <div key={topic.id}><p className="px-2 py-1 text-dashboard-small font-semibold text-dashboard-muted">{topic.module} · {topic.title}</p>{questions.filter((question: DraftQuestion) => question.topic_id === topic.id).map((question: DraftQuestion) => { const index = questions.indexOf(question); return <button type="button" key={question.id} onClick={() => setSelectedIndex(index)} className={`flex min-h-11 w-full items-center gap-2 rounded-dashboard-control px-2 text-left text-dashboard-small focus-visible:outline-2 focus-visible:outline-dashboard-focus ${index === selectedIndex ? 'bg-dashboard-primary/10 font-semibold text-dashboard-primary' : 'text-dashboard-foreground'}`}><span className={`size-2 rounded-full ${question.body && question.options.every(Boolean) ? 'bg-dashboard-success' : 'bg-dashboard-warning'}`} aria-hidden="true" />Question {question.position}</button> })}</div>)}</nav>
+      <nav aria-label="Questions" className="space-y-1 rounded-dashboard-panel border border-dashboard-outline p-2">{topics.map((topic: Topic) => <div key={topic.id}><p className="px-2 py-1 text-dashboard-small font-medium text-dashboard-muted">{topic.module} · {topic.title}</p>{questions.filter((question: DraftQuestion) => question.topic_id === topic.id).map((question: DraftQuestion) => { const index = questions.indexOf(question); return <button type="button" key={question.id} onClick={() => setSelectedIndex(index)} className={`flex min-h-11 w-full items-center gap-2 rounded-dashboard-control px-2 text-left text-dashboard-small focus-visible:outline-2 focus-visible:outline-dashboard-focus ${index === selectedIndex ? 'bg-dashboard-primary/10 font-medium text-dashboard-primary' : 'text-dashboard-foreground'}`}><span className={`size-2 rounded-full ${question.body && question.options.every(Boolean) ? 'bg-dashboard-success' : 'bg-dashboard-warning'}`} aria-hidden="true" />Question {question.position}</button> })}</div>)}</nav>
       {selected ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -471,7 +471,7 @@ function QuestionStep({
           </div>
           {regenError ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{regenError}</p> : null}
           <Field label="Question"><textarea className={`${fieldControlClassName} min-h-24`} value={selected.body} onChange={(event) => updateQuestion({ body: event.target.value })} placeholder="What should the Student think about?" /></Field>
-          <fieldset className="space-y-2"><legend className="text-sm font-semibold text-dashboard-foreground">Four answer options</legend>{selected.options.map((option: string, index: number) => <div key={index} className="flex items-center gap-2"><input aria-label={`Answer option ${index + 1}`} className={`${fieldControlClassName} flex-1`} value={option} onChange={(event) => updateOption(index, event.target.value)} /><label className="flex min-h-11 items-center gap-1 text-dashboard-small text-dashboard-muted"><input type="radio" name={`correct-${selected.id}`} checked={selected.correct_option === index} onChange={() => updateQuestion({ correct_option: index })} />Correct</label></div>)}</fieldset>
+          <fieldset className="space-y-2"><legend className="text-sm font-medium text-dashboard-foreground">Four answer options</legend>{selected.options.map((option: string, index: number) => <div key={index} className="flex items-center gap-2"><input aria-label={`Answer option ${index + 1}`} className={`${fieldControlClassName} flex-1`} value={option} onChange={(event) => updateOption(index, event.target.value)} /><label className="flex min-h-11 items-center gap-1 text-dashboard-small text-dashboard-muted"><input type="radio" name={`correct-${selected.id}`} checked={selected.correct_option === index} onChange={() => updateQuestion({ correct_option: index })} />Correct</label></div>)}</fieldset>
           <p className="rounded-dashboard-panel bg-dashboard-surface-subtle p-3 text-dashboard-small text-dashboard-muted"><strong>Not sure</strong> is added automatically for Students.</p>
         </div>
       ) : <p className="text-dashboard-muted">Choose a question to begin.</p>}
@@ -579,7 +579,7 @@ function ResultsStep({
             const link = item.link
             return (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-dashboard-panel border border-dashboard-outline p-3">
-                <span className="font-semibold">{item.name}</span>
+                <span className="font-medium">{item.name}</span>
                 {link ? (
                   <span className="flex flex-wrap items-center gap-2">
                     <button
@@ -613,7 +613,7 @@ function ResultsStep({
       ) : null}
       {reminderError ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{reminderError}</p> : null}
       <section aria-labelledby="starting-results-heading" className="space-y-3">
-        <h3 id="starting-results-heading" className="font-semibold">Results</h3>
+        <h3 id="starting-results-heading" className="font-medium">Results</h3>
         {loading ? (
           <p role="status" aria-busy="true" className="text-dashboard-muted">Waiting for responses…</p>
         ) : error ? (
@@ -635,7 +635,7 @@ function ResultsStep({
               return (
                 <div key={attempt.id} className="space-y-3 rounded-dashboard-panel border border-dashboard-outline p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-dashboard-foreground">{studentName}</p>
+                    <p className="font-medium text-dashboard-foreground">{studentName}</p>
                     <span className="text-dashboard-small text-dashboard-muted">
                       {finished ? 'Finished' : 'In progress'}
                     </span>
@@ -645,7 +645,7 @@ function ResultsStep({
                       {attempt.results.map((res) => (
                         <li key={res.topic_id} className="flex flex-wrap items-center justify-between gap-2">
                           <span>{topicTitleById.get(res.topic_id) ?? 'Topic'}</span>
-                          <span className="rounded-full border border-dashboard-outline px-2.5 py-0.5 text-xs font-semibold text-dashboard-foreground">
+                          <span className="rounded-full border border-dashboard-outline px-2.5 py-0.5 text-xs font-medium text-dashboard-foreground">
                             {outcomeLabel(res.result)}
                           </span>
                         </li>

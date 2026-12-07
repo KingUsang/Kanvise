@@ -32,6 +32,9 @@ below.
   attending, then topic and time, then review.
 - **Every lesson belongs to a course**, as in Bobbin. A trial is a short
   course. There are no one-off lessons and no lessons without a course.
+  > **Amended (paid lessons, PAY-101):** one-off lessons now exist. They sit in a
+  > hidden `lesson_only` course that never appears in course lists. See
+  > `22-payments-and-booking.md`.
 - Kanvise's old Class → Subject → Session structure is replaced in the UI by
   Course → Lesson. The database can follow later; new screens may sit on the
   existing tables first.

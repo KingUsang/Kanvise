@@ -46,7 +46,7 @@ export function StudentNotificationsView({ items, loading, error, onRetry, readE
   now?: Date
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 px-dashboard-gutter py-6 sm:py-8">
+    <div className="w-full max-w-4xl space-y-4 px-dashboard-gutter py-6 sm:py-8">
       <h1 className="text-dashboard-page-title font-medium text-dashboard-foreground md:text-dashboard-page-title-desktop">Notifications</h1>
       {loading ? (
         <SkeletonGroup label="Loading notifications" className="space-y-3">
@@ -61,16 +61,19 @@ export function StudentNotificationsView({ items, loading, error, onRetry, readE
               <li key={item.id} data-unread={item.is_read ? undefined : 'true'} className="flex items-start gap-3 px-5 py-4">
                 <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${item.is_read ? 'bg-transparent' : 'bg-dashboard-primary'}`} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-dashboard-foreground">{item.title}</p>
+                  <p className={`text-sm text-dashboard-foreground ${item.is_read ? '' : 'font-medium'}`}>{item.title}</p>
                   {item.body ? <p className="mt-0.5 text-dashboard-small text-dashboard-muted">{item.body}</p> : null}
                 </div>
-                <time dateTime={item.created_at} className="shrink-0 text-dashboard-small text-dashboard-muted">{notificationTime(item.created_at, now)}</time>
-                {studentNotificationHref(item) ? <a className="shrink-0 self-center rounded-lg px-3 py-2 text-sm font-semibold text-dashboard-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={studentNotificationHref(item)!}>Open</a> : null}
+                {/* Time and Open share one right-hand column so every row's time lines up. */}
+                <div className="flex shrink-0 flex-col items-end">
+                  <time dateTime={item.created_at} className="text-dashboard-small text-dashboard-muted">{notificationTime(item.created_at, now)}</time>
+                  {studentNotificationHref(item) ? <a className="-mr-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-dashboard-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={studentNotificationHref(item)!}>Open</a> : null}
+                </div>
               </li>
             ))}
           </ul>
         )}
-      {readError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-dashboard-panel border border-dashboard-danger/30 bg-dashboard-danger/5 px-4 py-3 text-dashboard-small text-dashboard-danger"><span>Couldn&apos;t mark your notifications as read. Try again.</span><button type="button" onClick={onRetryRead} className="inline-flex min-h-11 items-center rounded-dashboard-control px-3 font-semibold underline underline-offset-2">Try again</button></div> : null}
+      {readError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-dashboard-panel border border-dashboard-danger/30 bg-dashboard-danger/5 px-4 py-3 text-dashboard-small text-dashboard-danger"><span>Couldn&apos;t mark your notifications as read. Try again.</span><button type="button" onClick={onRetryRead} className="inline-flex min-h-11 items-center rounded-dashboard-control px-3 font-medium underline underline-offset-2">Try again</button></div> : null}
     </div>
   )
 }

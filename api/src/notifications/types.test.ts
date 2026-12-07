@@ -34,6 +34,7 @@ describe('notification type contract', () => {
       student_invitation_reminder: 'student_invitation_reminder',
       student_invitation_accepted: null,
       staff_invitation_accepted: null,
+      payment_received: null,
       account_access_removed: 'account_access_removed',
       course_assigned: 'course_assigned',
       course_tutor_changed: 'course_tutor_changed',

@@ -8,7 +8,7 @@ const ORANGE = /#(994704|c2410c|ea580c|f97316|fb923c|b45309|d97706)/i
 describe('PlugNMeet configuration', () => {
   it('uses https addresses for the logo and the style sheet', () => {
     const brand = buildDesignCustomization('https://app.kanvise.com')
-    expect(brand.custom_logo).toBe('https://app.kanvise.com/kanvise_logo_small_blue.png')
+    expect(brand.custom_logo).toBe('https://app.kanvise.com/brand/kanvise-app-icon.svg')
     expect(brand.custom_css_url).toBe('https://app.kanvise.com/plugnmeet-kanvise-dark.css')
     for (const url of [brand.custom_logo, brand.custom_css_url]) expect(url).toMatch(/^https:\/\//)
   })
@@ -38,7 +38,9 @@ describe('PlugNMeet configuration', () => {
     const css = readFileSync(join(__dirname, '../../../../public', ROOM_CSS_PATH), 'utf8')
     expect(css).not.toMatch(ORANGE)
     expect(css).not.toMatch(/\b(display|position|width|height|margin|padding|top|left|right|bottom|visibility)\s*:/i)
-    expect(css).toMatch(/html\.dark/)
+    // PlugNMeet puts its dark class on <body>; an html.dark selector never matches in the room.
+    expect(css).toMatch(/body\.dark/)
+    expect(css).not.toMatch(/html\.dark/)
     expect(css).not.toMatch(/url\(\s*['"]?http:/i)
   })
 })

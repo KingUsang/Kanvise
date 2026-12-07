@@ -47,7 +47,7 @@ function railClasses(variant: 'sidebar' | 'sheet', rail: RailState) {
 
 type RailClasses = ReturnType<typeof railClasses>
 
-const smallCaps = 'text-xs font-semibold uppercase tracking-[0.12em] text-dashboard-muted'
+const smallCaps = 'text-xs font-medium uppercase tracking-[0.12em] text-dashboard-muted'
 const focusRing = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus'
 
 const roleLabels: Record<ShellAccount['role'], string> = { admin: 'Admin', tutor: 'Tutor', learner: 'Student' }
@@ -57,7 +57,7 @@ function AccountMark({ account }: { account: ShellAccount }) {
     // eslint-disable-next-line @next/next/no-img-element -- agency logos come from user storage
     return <img src={account.logoUrl} alt="" className="size-5 rounded object-cover" />
   }
-  return <span className="flex size-5 items-center justify-center rounded bg-dashboard-entity-lesson-tint text-[11px] font-semibold text-dashboard-entity-lesson">{account.name.trim()[0]?.toUpperCase() ?? '?'}</span>
+  return <span className="flex size-5 items-center justify-center rounded bg-dashboard-entity-lesson-tint text-[11px] font-medium text-dashboard-entity-lesson">{account.name.trim()[0]?.toUpperCase() ?? '?'}</span>
 }
 
 function AccountCard({ data, r, defaultOpen, onSwitch, onCreateAccount }: {
@@ -80,8 +80,8 @@ function AccountCard({ data, r, defaultOpen, onSwitch, onCreateAccount }: {
     <>
       {avatar}
       <span className={cx('min-w-0 flex-1 text-left', r.srInRail)}>
-        <span className="block whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.08em] text-dashboard-muted">{independent ? 'Your tutoring' : 'Tutoring agency'}</span>
-        <span className="line-clamp-2 break-words text-dashboard-small font-semibold leading-5 text-dashboard-foreground" title={name}>{name}</span>
+        <span className="block whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.08em] text-dashboard-muted">{independent ? 'Your tutoring' : 'Tutoring agency'}</span>
+        <span className="line-clamp-2 break-words text-dashboard-small font-medium leading-5 text-dashboard-foreground" title={name}>{name}</span>
       </span>
     </>
   )
@@ -141,7 +141,7 @@ function SetupCard({ setup, r, active, onNavigate }: { setup: NonNullable<ShellD
       aria-current={active ? 'page' : undefined}
       className={cx('block space-y-2 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-3 py-3 hover:bg-dashboard-surface-hover', focusRing, r.hideInRail)}
     >
-      <span className="flex items-center justify-between gap-2 text-dashboard-small font-semibold text-dashboard-foreground">
+      <span className="flex items-center justify-between gap-2 text-dashboard-small font-medium text-dashboard-foreground">
         Set up your account
         <ChevronRight aria-hidden="true" className="size-4 text-dashboard-muted" />
       </span>
@@ -170,7 +170,7 @@ function NavLink({ item, active, r, tooltips, badge, unavailable = false, onNavi
         'relative flex min-h-11 w-full items-center gap-3 rounded-dashboard-control px-3 text-dashboard-small',
         focusRing,
         active
-          ? 'bg-dashboard-surface-hover font-semibold text-dashboard-foreground'
+          ? 'bg-dashboard-surface-hover font-medium text-dashboard-foreground'
           : 'font-medium text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground',
         r.centreInRail,
       )}
@@ -185,7 +185,7 @@ function NavLink({ item, active, r, tooltips, badge, unavailable = false, onNavi
       {item.badge === 'ungradedQuizzes' && count > 0 ? <span className={cx('sr-only', r.onlyInRail)}>{`, ${count} to mark`}</span> : null}
       {item.badge === 'ungradedQuizzes' && unavailable ? (
         <>
-          <span data-badge-unavailable="" aria-hidden="true" title="Marking count unavailable" className={cx('inline-flex min-w-5 items-center justify-center rounded-full border border-dashboard-outline-strong px-1.5 text-dashboard-secondary font-bold leading-5 text-dashboard-muted', r.hideInRail)}>?</span>
+          <span data-badge-unavailable="" aria-hidden="true" title="Marking count unavailable" className={cx('inline-flex min-w-5 items-center justify-center rounded-full border border-dashboard-outline-strong px-1.5 text-dashboard-secondary font-medium leading-5 text-dashboard-muted', r.hideInRail)}>?</span>
           <span className="sr-only">, marking count unavailable</span>
         </>
       ) : null}
@@ -322,7 +322,7 @@ export function SidebarContent({
             <>
               <Avatar name={data.person.name} src={data.person.photoUrl} size="md" />
               <span className={cx('min-w-0 flex-1', r.srInRail)}>
-                <span className="block truncate text-dashboard-small font-semibold text-dashboard-foreground">{data.person.name}</span>
+                <span className="block truncate text-dashboard-small font-medium text-dashboard-foreground">{data.person.name}</span>
                 <span className="block truncate text-dashboard-secondary text-dashboard-muted">{secondLine}</span>
               </span>
             </>
@@ -373,8 +373,8 @@ export function DesktopSidebar({ collapsed, tabletExpanded, toggleExpanded, onTo
         <div className={cx('flex h-14 shrink-0 items-center justify-between gap-2 px-4', r.centreInRail)}>
           <Link href="/dashboard" className={cx('flex min-h-11 items-center gap-2 rounded-dashboard-control', focusRing, r.hideInRail)}>
             {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
-            <img src="/kanvise_logo.jpeg" alt="" className="size-7 rounded-md object-cover" />
-            <span className="text-lg font-bold tracking-tight text-dashboard-primary">Kanvise</span>
+            <img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-7 w-auto shrink-0" />
+            <span className="text-lg font-medium tracking-tight text-dashboard-primary">Kanvise</span>
           </Link>
           <button
             type="button"

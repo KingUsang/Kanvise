@@ -22,7 +22,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup()
     render(<LoginPage />)
 
-    expect(screen.getByRole('heading', { name: 'Welcome back to Kanvise' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Continue with Google' })).toBeInTheDocument()
     await user.type(screen.getByLabelText('Email address'), 'student@example.com')
     await user.type(screen.getByLabelText('Password'), 'wrong-password')

@@ -43,13 +43,13 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
   }
   if (view.kind === 'offline') {
     return <DarkScreen label="Classroom"><DarkCard>
-      <h1 className="text-xl font-semibold">You&apos;re offline</h1>
+      <h1 className="text-xl font-medium">You&apos;re offline</h1>
       <p className="mt-2 text-sm leading-6 text-[#cfcaf8]">We&apos;ll open the classroom when your connection returns.</p>
     </DarkCard></DarkScreen>
   }
   if (view.kind === 'unavailable') {
     return <DarkScreen label="Classroom"><DarkCard>
-      <h1 className="text-xl font-semibold">We can&apos;t open the classroom right now.</h1>
+      <h1 className="text-xl font-medium">We can&apos;t open the classroom right now.</h1>
       <p className="mt-2 text-sm leading-6 text-[#cfcaf8]">{view.message || "Our classroom server isn't responding. Try again in a minute."}</p>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <ActionButton className={darkPrimary} onClick={onRetry}>Try again</ActionButton>
@@ -60,13 +60,13 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
   if (view.kind === 'not_found' || view.kind === 'cancelled' || view.kind === 'ended') {
     const text = view.kind === 'not_found' ? "We can't find this lesson." : view.kind === 'cancelled' ? 'This lesson was cancelled.' : 'This lesson has ended.'
     return <DarkScreen label="Classroom"><DarkCard>
-      <h1 className="text-xl font-semibold">{text}</h1>
+      <h1 className="text-xl font-medium">{text}</h1>
       <div className="mt-6"><Link href={view.kind === 'not_found' ? '/dashboard' : lessonPage} className={`${darkPrimary} w-full sm:w-auto`}>{view.kind === 'not_found' ? 'Back to dashboard' : 'Open the lesson'}</Link></div>
     </DarkCard></DarkScreen>
   }
   if (view.kind === 'ended_automatically') {
     return <DarkScreen label="Classroom"><DarkCard>
-      <h1 className="text-xl font-semibold">This lesson ended{view.endedAt ? ` at ${clock(view.endedAt, lesson?.timezone)}` : ''} because everyone had left.</h1>
+      <h1 className="text-xl font-medium">This lesson ended{view.endedAt ? ` at ${clock(view.endedAt, lesson?.timezone)}` : ''} because everyone had left.</h1>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <ActionButton className={darkPrimary} onClick={onRestart} disabled={busy === 'restart'}>{busy === 'restart' ? 'Restarting…' : 'Restart this lesson'}</ActionButton>
         <Link href={lessonPage} className={`${darkSecondary} w-full sm:w-auto`}>Open the lesson</Link>
@@ -80,11 +80,11 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
   return (
     <DarkScreen label="Classroom">
       <DarkCard>
-        <h1 className="text-xl font-semibold">{lesson ? `Start your ${clock(lesson.startsAt, lesson.timezone)} lesson` : 'Start your lesson'}</h1>
+        <h1 className="text-xl font-medium">{lesson ? `Start your ${clock(lesson.startsAt, lesson.timezone)} lesson` : 'Start your lesson'}</h1>
         {lesson ? (
           <div className="mt-5">
             <LessonCard when={range} title={lesson.title}>
-              {view.canStart ? <ActionButton className={`${darkPrimary} w-full`} onClick={onStart} disabled={busy !== null}>{busy === 'start' ? 'Starting…' : 'Start lesson'}</ActionButton> : null}
+              {view.canStart ? <ActionButton className={darkPrimary} onClick={onStart} disabled={busy !== null}>{busy === 'start' ? 'Starting…' : 'Start lesson'}</ActionButton> : null}
             </LessonCard>
           </div>
         ) : null}
@@ -94,13 +94,15 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
         </p>
         {recording?.message ? (
           <div className="mt-3 text-sm leading-6 text-[#e4e1fb]">
-            <p>
-              <span className={`mr-2 inline-block h-2 w-2 rounded-full ${recording.decision === 'recorded' ? 'bg-[#ff6b6b]' : 'bg-[#8d88b8]'}`} aria-hidden="true" />
-              {recording.message}
-              {recording.decision === 'consent_missing' ? (
-                <button type="button" onClick={() => setWhy((value) => !value)} aria-expanded={why} className="ml-2 inline-flex min-h-11 items-center px-1 font-semibold text-[#cfcaf8] underline">Why?</button>
-              ) : null}
-            </p>
+            <div className="flex items-start gap-2">
+              <span className={`mt-2 inline-block h-2 w-2 shrink-0 rounded-full ${recording.decision === 'recorded' ? 'bg-[#ff6b6b]' : 'bg-[#8d88b8]'}`} aria-hidden="true" />
+              <p className="min-w-0">
+                {recording.message}
+                {recording.decision === 'consent_missing' ? (
+                  <>{' '}<button type="button" onClick={() => setWhy((value) => !value)} aria-expanded={why} className="-my-3 inline-flex min-h-11 items-center px-1 align-middle font-medium text-[#cfcaf8] underline underline-offset-2 hover:text-white">Why?</button></>
+                ) : null}
+              </p>
+            </div>
             {why ? <p className="mt-1 text-[#b9b3f0]">Lessons are recorded only when every student has recording consent. You can record consent on the student&apos;s page.</p> : null}
           </div>
         ) : null}

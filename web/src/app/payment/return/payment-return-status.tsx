@@ -87,13 +87,13 @@ export default function PaymentReturnStatus({ reference }: { reference: string }
   return (
     <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
       <section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 text-center sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12">
-        <Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/kanvise_logo_small_blue.png" alt="" className="h-11 w-11 object-contain" /></Link>
-        <h1 className="text-[1.75rem] font-semibold tracking-[-.03em] text-[#211969]">
+        <Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-11 w-auto object-contain" /></Link>
+        <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">
           {state === "success" ? 'You’re enrolled' : state === "failed" ? "Payment incomplete" : "Checking payment"}
         </h1>
         <p className="mt-3 text-sm leading-6 text-[#625e6e]">{message}</p>
         {reference && <p className="mt-5 break-all text-xs text-[#8b8794]">Reference: {reference}</p>}
-        {state === 'success' ? <Link href="/dashboard/student" className="mt-7 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-6 text-sm font-semibold text-white">Open my learning<ArrowRight size={16}/></Link>
+        {state === 'success' ? <Link href="/dashboard/student" className="mt-7 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-6 text-sm font-medium text-white">Open my learning<ArrowRight size={16}/></Link>
           : state === 'failed' || state === 'error' ? <Link href={message.toLowerCase().includes('sign in') ? '/auth/login' : '/dashboard/student'} className="mt-7 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d7d5df] px-6 text-sm font-medium text-[#2e2877]">{message.toLowerCase().includes('sign in') ? 'Sign in' : 'Go to my learning'}<ArrowRight size={16}/></Link> : null}
       </section>
     </main>

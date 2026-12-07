@@ -22,7 +22,7 @@ export function BuildPlanCardSlot({ course }: { course: CourseDetail }) {
   if (course.plan_outline || course.is_trial || course.status !== 'active' || !course.permissions.can_edit) return null
   return (
     <Card data-slot="build-plan-card" aria-labelledby="build-plan-title">
-      <h2 id="build-plan-title" className="text-dashboard-section-title font-semibold text-dashboard-foreground">Build the course plan</h2>
+      <h2 id="build-plan-title" className="text-dashboard-section-title font-medium text-dashboard-foreground">Build the course plan</h2>
       <p className="mt-1 text-dashboard-small text-dashboard-muted">The modules and topics this course will cover. Lessons, summaries, homework and quizzes tick them off, so you can see progress.</p>
       <div data-slot="build-plan-actions" className="mt-4 flex flex-wrap gap-3" />
     </Card>
@@ -36,8 +36,8 @@ export function PlanSummarySlot({ course }: { course: CourseDetail }) {
   const percent = outline.topics === 0 ? 0 : Math.round((outline.covered / outline.topics) * 100)
   return (
     <Card data-slot="plan-summary-card" aria-labelledby="plan-summary-title">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-dashboard-muted">Course plan</p>
-      <h2 id="plan-summary-title" className="mt-1 text-dashboard-section-title font-semibold text-dashboard-foreground">{subjectLevel(course) || course.name}</h2>
+      <p className="text-xs font-medium uppercase tracking-[0.12em] text-dashboard-muted">Course plan</p>
+      <h2 id="plan-summary-title" className="mt-1 text-dashboard-section-title font-medium text-dashboard-foreground">{subjectLevel(course) || course.name}</h2>
       <p className="mt-1 text-dashboard-small text-dashboard-muted">{outline.modules} modules · {outline.topics} topics · {outline.objectives} objectives</p>
       <div className="mt-4">
         <div role="progressbar" aria-label="Topics covered" aria-valuemin={0} aria-valuemax={outline.topics} aria-valuenow={outline.covered} aria-valuetext={`${outline.covered} of ${outline.topics} topics covered`} className="h-2 overflow-hidden rounded-full bg-dashboard-outline">
@@ -48,7 +48,7 @@ export function PlanSummarySlot({ course }: { course: CourseDetail }) {
           <span>{percent}%</span>
         </p>
       </div>
-      <Link href={`?tab=plan`} scroll={false} className="mt-3 inline-flex min-h-11 items-center text-dashboard-small font-semibold text-dashboard-primary hover:underline">Open course plan ›</Link>
+      <Link href={`?tab=plan`} scroll={false} className="mt-3 inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline">Open course plan ›</Link>
     </Card>
   )
 }

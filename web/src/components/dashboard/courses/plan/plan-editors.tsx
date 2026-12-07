@@ -61,7 +61,7 @@ export function InlineAdd({ label, placeholder, hint, maxLength, autoFocus = tru
   const id = `${label.replace(/\W+/g, '-').toLowerCase()}-input`
   return (
     <form onSubmit={(event) => void submit(event)} className={`space-y-1.5 ${className}`.trim()} aria-label={`Add ${label.toLowerCase().replace(/ name$/, '')}`}>
-      {showLabel ? <label htmlFor={id} className="block text-sm font-semibold text-dashboard-foreground">{label}</label> : null}
+      {showLabel ? <label htmlFor={id} className="block text-sm font-medium text-dashboard-foreground">{label}</label> : null}
       <div className="flex flex-wrap items-start gap-2">
         <input
           ref={input}
@@ -138,7 +138,7 @@ export function InlineEdit({ fields, onSave, onCancel, saveLabel = 'Save', disab
     <form onSubmit={(event) => void submit(event)} className="space-y-2" aria-label="Edit">
       {fields.map((field, index) => (
         <label key={field.key} className="block space-y-1">
-          <span className="block text-sm font-semibold text-dashboard-foreground">{field.label}</span>
+          <span className="block text-sm font-medium text-dashboard-foreground">{field.label}</span>
           <input
             ref={index === 0 ? first : undefined}
             value={values[field.key]}

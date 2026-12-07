@@ -58,6 +58,7 @@ import {
 } from './store'
 import type { KaviRelatedResourceAuthorizer } from './resource-auth'
 import { getProviderJsonSchemaForTemplate, getTemplateForFeature } from './templates'
+import { trackForProfile } from '../lib/analytics'
 
 export interface KaviActor {
   readonly personId: string
@@ -183,9 +184,12 @@ function inferRelatedEntityFromInput<K extends KaviStreamFeature>(
       return { relatedType: 'course', relatedId: String(raw.course_id) }
     case 'suggested_topic_order':
       return { relatedType: 'starting_check', relatedId: String(raw.starting_check_id) }
+    case 'homework_suggestion':
+      return typeof raw.course_id === 'string'
+        ? { relatedType: 'course', relatedId: raw.course_id }
+        : { relatedType: 'lesson', relatedId: String(raw.lesson_id) }
     case 'lesson_plan':
     case 'summary_from_notes':
-    case 'homework_suggestion':
       return { relatedType: 'lesson', relatedId: String(raw.lesson_id) }
     case 'homework_feedback':
       return { relatedType: 'submission', relatedId: String(raw.submission_id) }
@@ -1563,6 +1567,11 @@ export class KaviService {
     if (!updated) {
       throw new KaviAccessError(404, 'NOT_FOUND', 'Draft not found.')
     }
+    trackForProfile('kavi_draft_resolved', params.actor.personId, {
+      account_id: params.actor.schoolId,
+      feature: updated.feature,
+      outcome: params.status === 'used' ? 'kept' : params.status === 'partly_used' ? 'edited' : 'discarded',
+    })
     return updated
   }
 

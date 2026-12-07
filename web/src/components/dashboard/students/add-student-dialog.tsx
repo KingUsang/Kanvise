@@ -102,7 +102,7 @@ export function AddStudentDialog({ open, tab, onTabChange, onClose, onAdded, cou
           {duplicate ? (
             <Alert tone="warning">
               {duplicate.name} is already {independent ? 'one of your students' : 'a student in your agency'}.{' '}
-              <Link href={`/dashboard/students/${duplicate.studentId}`} onClick={onClose} className="font-semibold underline underline-offset-2">Open their page</Link>
+              <Link href={`/dashboard/students/${duplicate.studentId}`} onClick={onClose} className="font-medium underline underline-offset-2">Open their page</Link>
             </Alert>
           ) : null}
           {failure ? <Alert>{failure}</Alert> : null}

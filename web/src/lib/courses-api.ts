@@ -99,6 +99,9 @@ export type NewCourseInput = {
   is_trial: boolean
   student_ids: string[]
   tutor_ids: string[]
+  /** A paid course may start with no students; the payers become the students. */
+  paid?: boolean
+  seat_limit?: number | null
 }
 
 export type EditCourseInput = {

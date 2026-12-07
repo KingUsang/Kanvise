@@ -10,6 +10,7 @@ import { useActiveAccountId } from '@/lib/account-preference'
 import { useDashboardSession } from '@/lib/dashboard-session'
 import { buildSetupChecklist, type SetupStepId } from '@/lib/setup-checklist'
 import { useHasRealCourse, useSampleCourse } from '@/lib/use-sample-course'
+import { PayoutAccountDialog } from '@/components/dashboard/payments/payout-account-dialog'
 import { SetupView } from './setup-view'
 
 const helpUrl = process.env.NEXT_PUBLIC_HELP_URL || undefined
@@ -44,6 +45,7 @@ export function SetupPageClient() {
   const [busyStep, setBusyStep] = useState<SetupStepId | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [bannerDismissed, setBannerDismissed] = useState(false)
+  const [bankOpen, setBankOpen] = useState(false)
   const doneKey = `kanvise:setup-done-seen:${accountId ?? 'account'}`
   const bannerKey = `kanvise:setup-defaults-banner:${accountId ?? 'account'}`
 
@@ -83,7 +85,7 @@ export function SetupPageClient() {
   if (!setup.isSuccess || nothingToShow || !checklist) return <PageLoadingState label="Loading your setup" />
 
   async function toggleSkip(id: SetupStepId, skipped: boolean) {
-    if (id !== 'course_plan') return
+    if (id !== 'course_plan' && id !== 'get_paid') return
     setBusyStep(id)
     setActionError(null)
     try {
@@ -111,12 +113,14 @@ export function SetupPageClient() {
       }}
       onToggleSkip={(id, skipped) => void toggleSkip(id, skipped)}
       busyStep={busyStep}
+      onOpenDialog={(id) => { if (id === 'get_paid') setBankOpen(true) }}
       onFinish={() => {
         // The "all set" screen shows once; after this /setup goes to the dashboard (SET-03).
         setStorageFlag(doneKey)
         router.replace('/dashboard')
       }}
     />
+      <PayoutAccountDialog open={bankOpen} onClose={() => setBankOpen(false)} onSaved={() => void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup })} />
     </>
   )
 }

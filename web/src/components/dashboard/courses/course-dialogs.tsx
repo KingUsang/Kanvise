@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { emptyPaymentValues } from '../payments/payment-model'
 import { Plus, Search } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -38,6 +39,8 @@ function EditCourseForm({ course, subjects, onClose, onSaved, save }: { course: 
     isTrial: course.is_trial,
     studentIds: [],
     tutorIds: [],
+    payment: emptyPaymentValues(),
+    seats: 1,
   }))
   const [errors, setErrors] = useState<WizardErrors>({})
   const [failure, setFailure] = useState<string | null>(null)
@@ -142,7 +145,7 @@ export function CourseConfirmDialog({ confirmation, course, pending, failure, fu
     <AlertDialog
       open={Boolean(copy)}
       title={copy?.title ?? ''}
-      description={copy ? <>{copy.description}{failure ? <span role="alert" className="mt-3 block font-semibold text-dashboard-danger">{failure}</span> : null}</> : ''}
+      description={copy ? <>{copy.description}{failure ? <span role="alert" className="mt-3 block font-medium text-dashboard-danger">{failure}</span> : null}</> : ''}
       confirmLabel={copy?.confirm ?? ''}
       tone={copy?.tone}
       pending={pending}
@@ -201,7 +204,7 @@ function AddTutorsForm({ tutors, onClose, onAddTutor, onAdd }: { tutors: WizardT
       <div className="space-y-3">
         {failure ? <Alert>{failure}</Alert> : null}
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-dashboard-foreground">Tutors</h3>
+          <h3 className="text-sm font-medium text-dashboard-foreground">Tutors</h3>
           <p className="text-dashboard-secondary text-dashboard-muted" aria-live="polite">{selectedLabel(chosen.length, tutors.length)}</p>
         </div>
         {tutors.length === 0 ? <p className="text-dashboard-small text-dashboard-muted">Every tutor in your agency is already on this course.</p> : (
@@ -216,7 +219,7 @@ function AddTutorsForm({ tutors, onClose, onAddTutor, onAdd }: { tutors: WizardT
             ))}
           </ul>
         )}
-        <button type="button" onClick={onAddTutor} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary hover:underline">
+        <button type="button" onClick={onAddTutor} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline">
           <Plus aria-hidden="true" className="size-4" />Add a tutor
         </button>
       </div>
@@ -302,11 +305,11 @@ function AddStudentsForm({ students, state, onRetry, onClose, onAdd, defaultTime
       <div className="space-y-3">
         {failure ? <Alert>{failure}</Alert> : null}
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-dashboard-foreground">Students</h3>
+          <h3 className="text-sm font-medium text-dashboard-foreground">Students</h3>
           {state === 'ready' && everyone.length > 0 ? (
             <p className="flex items-center gap-2 text-dashboard-secondary text-dashboard-muted">
               <span aria-live="polite">{selectedLabel(chosen.length, everyone.length)}</span>
-              {chosen.length > 0 ? <button type="button" onClick={() => setChosen([])} className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-dashboard-primary hover:underline">Clear</button> : null}
+              {chosen.length > 0 ? <button type="button" onClick={() => setChosen([])} className="inline-flex min-h-11 min-w-11 items-center justify-center font-medium text-dashboard-primary hover:underline">Clear</button> : null}
             </p>
           ) : null}
         </div>
@@ -318,7 +321,7 @@ function AddStudentsForm({ students, state, onRetry, onClose, onAdd, defaultTime
           <Alert>
             <span className="flex flex-wrap items-center gap-x-2">
               We couldn&apos;t load your students.
-              <button type="button" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2" onClick={onRetry}>Try again</button>
+              <button type="button" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2" onClick={onRetry}>Try again</button>
             </span>
           </Alert>
         ) : everyone.length === 0 ? (
@@ -338,7 +341,7 @@ function AddStudentsForm({ students, state, onRetry, onClose, onAdd, defaultTime
                     <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 hover:bg-dashboard-surface-subtle">
                       <input type="checkbox" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={chosen.includes(student.id)} onChange={() => setChosen((current) => current.includes(student.id) ? current.filter((id) => id !== student.id) : [...current, student.id])} />
                       <span className="min-w-0 flex-1 truncate text-sm">{student.name}</span>
-                      {student.hasEmail ? null : <span className="shrink-0 rounded-full bg-dashboard-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-dashboard-muted">No email</span>}
+                      {student.hasEmail ? null : <span className="shrink-0 rounded-full bg-dashboard-surface-subtle px-2.5 py-0.5 text-xs font-medium text-dashboard-muted">No email</span>}
                     </label>
                   </li>
                 ))}
@@ -362,7 +365,7 @@ function AddStudentsForm({ students, state, onRetry, onClose, onAdd, defaultTime
             }}
           />
         ) : (
-          <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-semibold text-dashboard-primary hover:underline">
+          <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-primary hover:underline">
             <Plus aria-hidden="true" className="size-4" />Add a student
           </button>
         )}

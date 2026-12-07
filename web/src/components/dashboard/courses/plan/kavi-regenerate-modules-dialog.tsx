@@ -104,7 +104,7 @@ export function RegenerateModulesDialog({
     >
       <div className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="kavi-regen-guidance" className="block text-sm font-semibold text-dashboard-foreground">
+          <label htmlFor="kavi-regen-guidance" className="block text-sm font-medium text-dashboard-foreground">
             What should Kavi adjust? (optional)
           </label>
           <textarea
@@ -139,7 +139,7 @@ export function RegenerateModulesDialog({
 
         {draft ? (
           <div className="space-y-3">
-            <p className="text-dashboard-small font-semibold text-dashboard-foreground">
+            <p className="text-dashboard-small font-medium text-dashboard-foreground">
               Kavi redrafted {plural(draft.modules.length, 'module')}.{' '}
               {plural(draft.kept_module_count, 'module')} {draft.kept_module_count === 1 ? 'was' : 'were'} kept because {draft.kept_module_count === 1 ? "it's" : "they're"} in use.
             </p>
@@ -152,10 +152,10 @@ export function RegenerateModulesDialog({
                     key={proposal.source_module_id}
                     className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-3.5"
                   >
-                    <p className="text-xs font-semibold uppercase tracking-wide text-dashboard-muted">
+                    <p className="text-xs font-medium uppercase tracking-wide text-dashboard-muted">
                       Original: {proposal.original_title}
                     </p>
-                    <p className="mt-1 font-semibold text-dashboard-foreground">
+                    <p className="mt-1 font-medium text-dashboard-foreground">
                       Proposed: {proposal.replacement.title}
                     </p>
                     <p className="mt-0.5 text-dashboard-small text-dashboard-muted">

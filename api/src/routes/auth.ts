@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { supabase } from '../lib/supabase'
+import { trackServerEvent } from '../lib/analytics'
 import { jwtVerificationMiddleware, profileResolutionMiddleware, tenantMiddleware, Variables } from '../middleware/auth'
 import { ensureWelcomeEmail } from '../emails/ensure-welcome-email'
 import type { TablesUpdate } from '../lib/database.types'
@@ -182,6 +183,7 @@ authRouter.post('/invitation/decline', async (c) => {
     console.error('[auth/invitation/decline] Decline failed', { code: error.code })
     return c.json(INVITATION_LOOKUP_UNAVAILABLE, 503)
   }
+  trackServerEvent('invitation_declined', `anon:invitation:${lookup.invitation.id}`, { account_id: lookup.invitation.school_id, invitation_type: lookup.invitation.role })
   return c.json({ data: { status: data } })
 })
 

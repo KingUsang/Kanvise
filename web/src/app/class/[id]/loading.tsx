@@ -39,7 +39,7 @@ export default function ClassroomLoading() {
             </span>
           </div>
         </div>
-        <h1 className="mt-6 text-xl font-bold text-white">
+        <h1 className="mt-6 text-xl font-medium text-white">
           Opening your classroom
         </h1>
         <p
