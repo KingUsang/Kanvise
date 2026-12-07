@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Menu, type MenuItem } from '@/components/ui/menu'
 import { navIcons } from './nav-icons'
 import { PersonHeader } from './shell-menus'
+import { SupportChatButton } from './support-chat-button'
 
 function cx(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(' ')
@@ -44,6 +45,7 @@ export function PhoneTopBar({ person, unread, items, searchSlot, defaultMenuOpen
     <header className="sticky top-0 z-30 flex h-dashboard-topbar items-center gap-2 border-b border-dashboard-outline bg-dashboard-page px-dashboard-gutter md:hidden">
       <PhoneBrand href="/dashboard" />
       {searchSlot}
+      <SupportChatButton />
       <Menu
         label={unread ? 'Account and help, new updates' : 'Account and help'}
         placement="bottom-end"

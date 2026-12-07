@@ -5,6 +5,7 @@ import { useSyncExternalStore, type ReactNode } from 'react'
 import { Bell, BookMarked, CalendarDays, ClipboardList, House, UserRound, type LucideIcon } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { PhoneBrand } from '@/components/shell/phone-chrome'
+import { SupportChatButton } from '@/components/shell/support-chat-button'
 
 export type StudentTab = { label: string; href: string; icon: LucideIcon; bottom?: boolean }
 
@@ -112,6 +113,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
               <span className="flex-1">Notifications</span>
               {unread > 0 ? <span className="min-w-5 rounded-full bg-dashboard-primary px-1.5 text-center text-[11px] font-medium leading-5 text-white">{unread > 9 ? '9+' : unread}<span className="sr-only"> new</span></span> : null}
             </Link>
+            <SupportChatButton label="Chat with support" className="w-full px-3 text-sm font-medium" />
             <Link href="/dashboard/student/me" aria-current={onMe ? 'page' : undefined} className={`relative flex min-h-12 items-center gap-3 rounded-dashboard-control px-2 text-sm ${onMe ? 'bg-dashboard-surface-hover' : 'hover:bg-dashboard-surface-hover'} ${focusRing}`}>
               {onMe ? <span data-location-bar="" aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-dashboard-location" /> : null}
               <Avatar name={personName} size="sm" />
@@ -128,6 +130,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
           <PhoneBrand href="/dashboard/student" />
           <span className="flex-1" />
           {wide ? null : accountSwitcher}
+          <SupportChatButton />
           <StudentBell unread={unread} active={onNotifications} />
           <Link href="/dashboard/student/me" aria-label="Open Me" aria-current={onMe ? 'page' : undefined} className={`inline-flex size-11 items-center justify-center rounded-full ${focusRing}`}>
             <Avatar name={personName} size="sm" />
