@@ -40,10 +40,10 @@ export function NewBadge() {
 }
 
 /** Help menu (SH-04). */
-export function helpMenuItems({ unread, helpUrl, onWhatsNew, onFeedback, onTakeTour }: {
+export function helpMenuItems({ unread, helpUrl, onWhatsNew, onFeedback, onShowGettingStarted }: {
   unread: boolean
-  /** Take the tour (23 TOUR-08). Hidden for people the tour has nothing for. */
-  onTakeTour?: () => void
+  /** Show getting started (23 TOUR-08). Only while the card is hidden. */
+  onShowGettingStarted?: () => void
   helpUrl?: string
   onWhatsNew: () => void
   /** Left out when feedback can't be sent yet (no account during setup). */
@@ -52,7 +52,7 @@ export function helpMenuItems({ unread, helpUrl, onWhatsNew, onFeedback, onTakeT
   const items: MenuItem[] = [
     { label: "What's new", onSelect: onWhatsNew, icon: <Megaphone className="size-4" />, detail: unread ? <NewBadge /> : undefined },
   ]
-  if (onTakeTour) items.push({ label: 'Take the tour', onSelect: onTakeTour, icon: <Compass className="size-4" /> })
+  if (onShowGettingStarted) items.push({ label: 'Show getting started', onSelect: onShowGettingStarted, icon: <Compass className="size-4" /> })
   if (helpUrl) items.push({ label: 'Help guides', href: helpUrl, external: true, icon: <BookOpen className="size-4" /> })
   if (onFeedback) items.push({ label: 'Share feedback', onSelect: onFeedback, icon: <MessageSquare className="size-4" /> })
   if (process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()) items.push({ label: 'Chat with support', onSelect: openSupportChatOrExplain, icon: <MessageCircle className="size-4" /> })

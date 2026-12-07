@@ -243,7 +243,7 @@ export function SidebarContent({
   onSignOut,
 }: SidebarContentProps) {
   const tour = useTour()
-  const takeTour = tour && tour.data.kind !== 'none' ? () => { onNavigate?.(); tour.replay() } : undefined
+  const showGettingStarted = tour && tour.data.state.hidden && !tour.data.state.finished && tour.steps.length > 0 ? () => { onNavigate?.(); tour.showAgain() } : undefined
   const r = railClasses(variant, rail)
   const groups = getDashboardNavGroups(data.capabilities)
   const independent = data.capabilities.organisationType === 'independent'
@@ -321,7 +321,7 @@ export function SidebarContent({
           placement={tooltips ? 'top-start' : 'top-end'}
           menuClassName="w-60"
           defaultOpen={initialOverlay === 'help'}
-          items={helpMenuItems({ onTakeTour: takeTour, unread, helpUrl: links.helpUrl, onWhatsNew: onOpenWhatsNew, onFeedback: onOpenFeedback })}
+          items={helpMenuItems({ onShowGettingStarted: showGettingStarted, unread, helpUrl: links.helpUrl, onWhatsNew: onOpenWhatsNew, onFeedback: onOpenFeedback })}
           trigger={
             <span className="relative inline-flex">
               <CircleHelp aria-hidden="true" className="size-5" />

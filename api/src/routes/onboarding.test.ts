@@ -124,11 +124,19 @@ describe('onboarding routes', () => {
     expect(mocks.writes.some((w) => w.table === 'account_onboarding_answers' && w.op === 'upsert')).toBe(true)
   })
 
+  it('does not leave a new agency owner marked as teaching', async () => {
+    await onboardingRouter.request('/', json({ teaching_mode: 'team', audience: 'both', class_format: 'both', has_students: true, agency_name: 'Science Students Academy' }))
+    expect(mocks.writes.find((w) => w.table === 'schools')?.payload).toMatchObject({ account_type: 'centre' })
+    expect(mocks.writes.find((w) => w.table === 'account_memberships')?.payload).toEqual({ can_teach: false })
+  })
+
   it('saves a team and renames the agency', async () => {
     setup({ accountType: 'centre' })
     const res = await onboardingRouter.request('/', json({ teaching_mode: 'team', audience: 'both', class_format: 'both', has_students: true, agency_name: 'Science Students Academy' }))
     expect(res.status).toBe(200)
     expect(mocks.writes.find((w) => w.table === 'schools')?.payload).toEqual({ name: 'Science Students Academy' })
+    // An agency that already is one keeps whatever its admins chose.
+    expect(mocks.writes.some((w) => w.table === 'account_memberships')).toBe(false)
   })
 
   it('reports name_saved false when the agency rename fails', async () => {

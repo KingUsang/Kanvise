@@ -37,7 +37,7 @@ export function TourPreview({ screen, kind }: { screen: TourPreviewScreen; kind:
     facts: { ...NO_TOUR.facts, lessons: progressed ? 1 : 0, tutors: progressed ? 1 : 0, classroomChecked: screen === 'finish', payoutAccount: screen === 'finish' },
   }
   const steps = tourSteps(data)
-  const value: TourContextValue = { data, steps, active: screen !== 'finish' && steps.length > 0, startStep: noop, skipStep: noop, hide: noop, replay: noop, bookingLink: kind === 'independent' ? noop : null }
+  const value: TourContextValue = { data, steps, active: screen !== 'finish' && steps.length > 0, startStep: noop, skipStep: noop, hide: noop, showAgain: noop, bookingLink: kind === 'independent' ? noop : null }
   const now = new Date('2026-12-07T10:50:00+01:00')
   const role = kind === 'independent' ? 'independent' : kind === 'invited_tutor' ? 'tutor' : 'admin'
   const overview = buildOverview(role, 'empty', false)

@@ -243,12 +243,12 @@ export function ShellFrame({
   }
 
   const tour = useTour()
-  const takeTour = tour && tour.data.kind !== 'none' ? tour.replay : undefined
+  const showGettingStarted = tour && tour.data.state.hidden && !tour.data.state.finished && tour.steps.length > 0 ? tour.showAgain : undefined
 
   const phoneMenuItems = [
     ...accountMenuItems({ onSignOut: () => void requestSignOut(), signingOut, roles: roleSwitch }),
     { type: 'separator' as const },
-    ...helpMenuItems({ unread, helpUrl: links.helpUrl, onTakeTour: takeTour, onWhatsNew: openWhatsNew, onFeedback: openFeedback }),
+    ...helpMenuItems({ unread, helpUrl: links.helpUrl, onShowGettingStarted: showGettingStarted, onWhatsNew: openWhatsNew, onFeedback: openFeedback }),
   ]
 
   const railShowing = tier === 'desktop' ? collapsed : tier === 'tablet' ? !tabletExpanded : false

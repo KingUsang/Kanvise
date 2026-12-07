@@ -28,7 +28,7 @@ export const changelog: ChangelogEntry[] = [
     sections: {
       features: [
         { name: 'A guided start', text: 'New accounts get a short Getting started card that ticks itself as you schedule a lesson, test your classroom and add your bank account.' },
-        { name: 'Help guides', text: 'Short, searchable guides are under Help, along with Take the tour.' },
+        { name: 'Help guides', text: 'Short, searchable guides are under Help.' },
       ],
       fixes: [{ name: 'Finishing sign-up', text: 'If you left before answering the first questions, signing in now takes you back to them.' }],
     },
