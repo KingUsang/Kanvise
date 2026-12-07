@@ -5,7 +5,7 @@
 -- The new function arguments have defaults, so the previous API keeps working while it is being replaced.
 --
 -- Rollback: recreate create_lesson_open_link, join_lesson_by_open_link, lesson_open_link_state and
--- lesson_recording_decision from 20270103090900_open_lesson_link.sql (drop the new signatures first);
+-- lesson_recording_decision from 20270103091000_open_lesson_link.sql (drop the new signatures first);
 -- ALTER TABLE public.lesson_open_links DROP COLUMN record.
 
 ALTER TABLE public.lesson_open_links ADD COLUMN record boolean NOT NULL DEFAULT false;
