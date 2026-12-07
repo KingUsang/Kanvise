@@ -1,0 +1,86 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { CheckCircle2, Loader2, XCircle } from 'lucide-react'
+import { fetchOrderStatus, type OrderStatus } from '@/lib/public-payments-api'
+import { PayShell } from '../PayShell'
+
+const POLL_MS = 4_000
+// About two minutes, then the page stops asking and says an email will follow (DEV-PAY-016).
+const MAX_POLLS = 30
+
+type View = { kind: 'checking' } | { kind: 'paid'; order: OrderStatus } | { kind: 'failed' } | { kind: 'review' } | { kind: 'slow' } | { kind: 'unknown' }
+
+export default function PayReturn({ reference }: { reference: string | null }) {
+  const [view, setView] = useState<View>(reference ? { kind: 'checking' } : { kind: 'unknown' })
+
+  useEffect(() => {
+    if (!reference) return
+    let stopped = false
+    let polls = 0
+    let timer: number | undefined
+    const tick = async () => {
+      if (stopped) return
+      polls += 1
+      try {
+        const order = await fetchOrderStatus(reference)
+        if (stopped) return
+        if (order.status === 'successful') { setView({ kind: 'paid', order }); return }
+        if (order.status === 'failed' || order.status === 'expired') { setView({ kind: 'failed' }); return }
+        if (['needs_review', 'no_seat', 'duplicate_payment'].includes(order.status)) { setView({ kind: 'review' }); return }
+      } catch {
+        // A blip while checking is not a failed payment: keep trying until the limit.
+      }
+      if (polls >= MAX_POLLS) { setView({ kind: 'slow' }); return }
+      timer = window.setTimeout(tick, POLL_MS)
+    }
+    void tick()
+    return () => { stopped = true; window.clearTimeout(timer) }
+  }, [reference])
+
+  return (
+    <PayShell>
+      <section className="space-y-4 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-6" aria-live="polite">
+        {view.kind === 'checking' ? (
+          <>
+            <Loader2 aria-hidden="true" className="size-8 animate-spin text-dashboard-primary" />
+            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Confirming your payment…</h1>
+            <p className="text-dashboard-muted">This usually takes a few seconds. Please keep this page open.</p>
+          </>
+        ) : view.kind === 'paid' ? (
+          <>
+            <CheckCircle2 aria-hidden="true" className="size-8 text-dashboard-success" />
+            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Payment received</h1>
+            <p className="text-dashboard-foreground">{view.order.price}{view.order.title ? ` for ${view.order.title}` : ''}</p>
+            <p className="text-dashboard-muted">
+              {view.order.booking_status === 'awaiting'
+                ? 'We emailed you a link to pick your lesson time. It can take a minute to arrive.'
+                : 'We emailed you your receipt and your lesson link. It can take a minute to arrive.'}
+            </p>
+          </>
+        ) : view.kind === 'failed' ? (
+          <>
+            <XCircle aria-hidden="true" className="size-8 text-dashboard-danger" />
+            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Your payment didn&apos;t go through</h1>
+            <p className="text-dashboard-muted">You haven&apos;t been charged. Go back to the link you were sent and try again.</p>
+          </>
+        ) : view.kind === 'review' ? (
+          <>
+            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">We received your payment</h1>
+            <p className="text-dashboard-muted">There is a small problem we need to check, so your tutor will contact you shortly. You don&apos;t need to pay again.</p>
+          </>
+        ) : view.kind === 'slow' ? (
+          <>
+            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">This is taking longer than usual</h1>
+            <p className="text-dashboard-muted">If your payment went through, we&apos;ll email you as soon as it&apos;s confirmed. You don&apos;t need to pay again.</p>
+          </>
+        ) : (
+          <>
+            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">We can&apos;t find this payment</h1>
+            <p className="text-dashboard-muted">Open the payment link you were sent to start again.</p>
+          </>
+        )}
+      </section>
+    </PayShell>
+  )
+}

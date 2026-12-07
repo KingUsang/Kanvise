@@ -1,5 +1,6 @@
 import { getApiUrl } from '@/config/api'
 import { apiRequest } from '@/lib/api-request'
+import { viewerZone } from '@/lib/time-zone'
 
 /*
  * Lessons (05). The staff pages talk to /lesson-hub. Times come as an instant
@@ -23,7 +24,8 @@ export type LessonRow = {
   status: LessonStatus
   starting_soon: boolean
   cancelled_at: string | null
-  course: { id: string; name: string; subject: string | null; colour: string | null } | null
+  /** kind is 'lesson_only' for a one-off lesson: show "One lesson" and no course link. */
+  course: { id: string; name: string; subject: string | null; colour: string | null; kind?: string } | null
   tutor: LessonPerson | null
   students: { count: number; items: LessonPerson[] }
   topic: { id: string; title: string } | null
@@ -98,6 +100,17 @@ export type NewLessonInput = {
   repeat?: RepeatInput | null
 }
 
+export type OneOffLessonInput = {
+  tutor_id?: string
+  title: string
+  student_ids: string[]
+  /** A paid lesson can be made before anyone has paid; the payer becomes the student. */
+  allow_empty?: boolean
+  timezone: string
+  starts_at_local: string
+  duration_minutes: number
+}
+
 export type LessonOptionStudent = LessonPerson & { state: 'enrolled' | 'invite_not_accepted'; timezone?: string | null }
 
 export type LessonOptionCourse = {
@@ -165,14 +178,6 @@ const json = (method: string, body?: unknown): RequestInit => ({
 const send = <T,>(path: string, fallback: string, init?: RequestInit) => apiRequest<T>(`${base()}${path}`, fallback, init)
 const enc = encodeURIComponent
 
-function browserZone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone
-  } catch {
-    return ''
-  }
-}
-
 function queryString(filters: Partial<LessonFilters>) {
   const params = new URLSearchParams()
   if (filters.tab && filters.tab !== 'all') params.set('tab', filters.tab)
@@ -185,7 +190,7 @@ function queryString(filters: Partial<LessonFilters>) {
   if (filters.sort) params.set('sort', filters.sort)
   if (filters.page && filters.page > 1) params.set('page', String(filters.page))
   if (filters.from || filters.to) {
-    const zone = browserZone()
+    const zone = viewerZone()
     if (zone) params.set('tz', zone)
   }
   const text = params.toString()
@@ -231,6 +236,11 @@ export const SCHEDULE_FAILED = "We couldn't schedule the lesson. Nothing was sav
 
 export async function scheduleLessons(input: NewLessonInput) {
   return (await send<{ data: { lesson_ids: string[]; first_lesson_id: string | null; count: number; series_id: string | null } }>('', SCHEDULE_FAILED, json('POST', input))).data
+}
+
+/** One lesson with no visible course (22 payments and booking). */
+export async function scheduleOneOffLesson(input: OneOffLessonInput) {
+  return (await send<{ data: { lesson_ids: string[]; first_lesson_id: string | null; course_id: string | null; count: number } }>('/one-off', SCHEDULE_FAILED, json('POST', input))).data
 }
 
 export async function rescheduleLesson(id: string, input: { starts_at_local: string; duration_minutes?: number; scope: 'this' | 'following' }) {
@@ -301,7 +311,7 @@ export async function fetchCalendar(input: { from: string; to: string; day?: str
   if (input.course_id) params.set('course_id', input.course_id)
   if (input.tutor_id) params.set('tutor_id', input.tutor_id)
   if (input.student_id) params.set('student_id', input.student_id)
-  const zone = input.tz || browserZone()
+  const zone = input.tz || viewerZone()
   if (zone) params.set('tz', zone)
   const body = await send<{ data: { timezone: string; lessons: CalendarLesson[]; days: Record<string, number>; selected_day: CalendarData['selectedDay']; truncated: boolean } }>(
     `/calendar?${params.toString()}`, "We couldn't load your lessons.",

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AddStudentsDialog, AddTutorsDialog, CourseConfirmDialog, EditCourseDialog, type CourseConfirmation } from '@/components/dashboard/courses/course-dialogs'
 import { CoursePageView, type CoursePageActions, type CoursePageState, type CourseTab } from '@/components/dashboard/courses/course-page-view'
 import { CoursesListView, type CoursesListState } from '@/components/dashboard/courses/courses-list-view'
@@ -94,17 +95,19 @@ const WIZARD_STATES: Record<string, { props: Partial<NewCourseWizardProps>; data
   'cw-2-error': { props: { preview: { step: 1, values: { name: 'Algebra 1', subject: 'Mathematics' } } }, data: { studentsState: 'error', students: [] } },
   'cw-2-one-to-one': { props: { preview: { step: 1, values: { name: 'Algebra 1', subject: 'Mathematics', studentIds: ['s-1'] } } }, data: { oneToOne: true } },
   'cw-2-group': { props: { preview: { step: 1, values: { name: 'Algebra 1', subject: 'Mathematics', studentIds: ['s-1', 's-3'] } } }, data: { oneToOne: true } },
-  'cw-3': { props: { preview: { step: 2, values: { name: 'Algebra 1', subject: 'Mathematics', description: 'Weekly paired algebra sessions.', colour: 'teal', studentIds: ['s-1', 's-3'], tutorIds: ['t-1'] } } } },
-  'cw-3-trial': { props: { preview: { step: 2, values: { name: '', subject: 'English', isTrial: true, colour: 'cyan', studentIds: ['s-2'], tutorIds: ['t-1'] } } } },
-  'cw-3-failed': { props: { preview: { step: 2, failure: true, values: { name: 'Algebra 1', subject: 'Mathematics', colour: 'teal', studentIds: ['s-1', 's-3'], tutorIds: ['t-1'] } } } },
-  'cw-3-offline': { props: { preview: { step: 2, offline: true, values: { name: 'Algebra 1', subject: 'Mathematics', colour: 'teal', studentIds: ['s-1', 's-3'], tutorIds: ['t-1'] } } } },
+  'cw-3': { props: { preview: { step: 3, values: { name: 'Algebra 1', subject: 'Mathematics', description: 'Weekly paired algebra sessions.', colour: 'teal', studentIds: ['s-1', 's-3'], tutorIds: ['t-1'] } } } },
+  'cw-3-trial': { props: { preview: { step: 3, values: { name: '', subject: 'English', isTrial: true, colour: 'cyan', studentIds: ['s-2'], tutorIds: ['t-1'] } } } },
+  'cw-3-failed': { props: { preview: { step: 3, failure: true, values: { name: 'Algebra 1', subject: 'Mathematics', colour: 'teal', studentIds: ['s-1', 's-3'], tutorIds: ['t-1'] } } } },
+  'cw-3-offline': { props: { preview: { step: 3, offline: true, values: { name: 'Algebra 1', subject: 'Mathematics', colour: 'teal', studentIds: ['s-1', 's-3'], tutorIds: ['t-1'] } } } },
   'cw-discard': { props: { preview: { step: 0, values: { name: 'Algebra' }, discard: true } } },
 }
 
 function Wizard({ role, state, connection }: { role: Role; state: string; connection?: string }) {
   const config = WIZARD_STATES[state] ?? WIZARD_STATES['cw-1']
   const independent = role !== 'admin'
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }))
   return (
+    <QueryClientProvider client={client}>
     <Frame role={role} path="/dashboard/courses" connection={connection}>
       <CoursesListView
         state={{ kind: 'ready', list: list(ROWS) }} filters={emptyCourseFilters} canCreate showTutors={!independent}
@@ -125,6 +128,7 @@ function Wizard({ role, state, connection }: { role: Role; state: string; connec
         {...config.props}
       />
     </Frame>
+    </QueryClientProvider>
   )
 }
 

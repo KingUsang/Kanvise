@@ -1,8 +1,116 @@
 # Kanvise product analytics (PostHog)
 
-Status: plan agreed in chat with the owner. Nothing is built yet. No PostHog
-account, region or project exists yet. This page is the brief for whoever adds
-the events and builds the dashboards.
+Status: partly built (2026-12-05). A PostHog EU project exists (project
+370713). This page is product reference, not engineering authority
+(`docs/engineering/DOCUMENT_AUTHORITY.md`). See "Built so far" for what is real
+and what is still open.
+
+## Built so far
+
+On branch `claude/posthog-setup-enhance-95dzoa`, not yet merged to `staging`:
+
+- **Web:** `posthog-js` started from `web/instrumentation-client.ts` through the
+  same-origin `/ingest` proxy (`web/next.config.ts`). Autocapture and exception
+  capture off. Replay on for every session with inputs masked and no body or
+  console capture. People identified by Supabase auth user id, with `role` and
+  `email` as person properties. `environment` and `release_sha` on every event.
+  Typed events in `web/src/lib/analytics/events.ts` (only `signed_up` so far).
+- **API:** `api/src/lib/analytics.ts` (typed `ServerEvents`, idempotent uuids,
+  no-op without `POSTHOG_KEY`). Events sent: `lesson_started`, `lesson_ended`,
+  `lesson_scheduled`, `lesson_cancelled`, `course_created`, `recording_saved`, `recording_failed`, `invitation_sent`,
+  `invitation_accepted`, `invitation_declined`, `student_added`,
+  `homework_assigned`, `homework_submitted`, `kavi_generation`,
+  `kavi_draft_resolved` (outcome kept, edited or discarded), `setup_completed`,
+  `classroom_join_failed` (provider or worker failures only),
+  `lesson_notes_saved` (when the summary is completed, not each autosave),
+  `role_switched` (web), `feedback_submitted`.
+- **Identity rule:** the PostHog person id is the Supabase auth user id
+  everywhere. The API maps a profile id to it (`trackForProfile`).
+- **Erasure:** deleting a student's data (settings route
+  `/data/students/:id/delete`) also deletes their PostHog person, events and
+  recordings, but only when the person leaves Kanvise entirely (the same case
+  where their sign-in is deleted). Needs `POSTHOG_PERSONAL_API_KEY`.
+- **Dashboards (PostHog):** all eight: Weekly pulse, Tutor activation, Friction
+  and reliability, Lessons and classroom, After the lesson, Students, Kavi and
+  Agencies. They filter on `environment = production` and stay empty until
+  production sends events.
+
+Added on branch `feat/posthog-gaps` (6 December 2026):
+
+- `lesson_joined` (API, on a successful classroom entry by a tutor, admin or
+  student; needed for attendance).
+- `setup_step_viewed` (web, each setup step shown; the account is saved once at
+  the end, so the server cannot see where people stop). This replaces
+  `setup_step_completed` for drop-off by step.
+- Web events that trigger surveys: `setup_finished`, `classroom_left`,
+  `classroom_join_error_shown`.
+- Five survey drafts in PostHog, not launched: Setup experience (after
+  `setup_finished`, tutors and admins), After a lesson (after `classroom_left`,
+  tutors and admins), Classroom would not open (after
+  `classroom_join_error_shown`), Would you recommend Kanvise (NPS every 90 days
+  on the dashboard, tutors and admins) and a hosted form, Why have you not
+  taught yet, to link from an email. Launch only after the consent banner
+  exists (superseded: there is no banner; signed-in people are covered by the policy).
+- `npm run posthog:backfill` in `api/`: sends past `signed_up` and `lesson_ended`
+  with their original dates. Dry run unless `--apply`; needs `POSTHOG_KEY` and
+  `POSTHOG_ENVIRONMENT`. Re-runnable (stable event ids).
+- Privacy policy: PostHog named as a processor, recordings kept 30 days, and an
+  analytics line in the cookies section. Pending legal review.
+
+Added on branch `feat/posthog-consent` (6 December 2026):
+
+- **No consent banner (removed 6 December 2026).** Two modes instead, set in
+  `web/src/lib/analytics/posthog-client.ts`. Visitors who are not signed in
+  (landing page, sign-in pages) are only counted: identity in memory, nothing
+  stored on the device, no replay, no surveys. Signed-in people get a stored
+  identifier, trigger-based replay and surveys, covered by the privacy policy
+  (analytics row, cookies section and 30-day recording retention), which must
+  be live before this goes to production. Pending legal review.
+- **Error-triggered replay:** replay no longer records every session. It starts
+  on an error event or on setup and classroom URLs, keeping about one minute of
+  recording from before the trigger. Console-log capture is off. These are
+  PostHog project settings (Replay, Triggers), not code, so they are not in the
+  repository.
+- **Staging:** `NEXT_PUBLIC_POSTHOG_KEY` (web, baked at build) and `POSTHOG_KEY`
+  (API) are set on staging only. Production has none, so it sends nothing yet.
+  The one PostHog project holds both environments; filter on `environment`.
+- **Onboarding drip email is paused** unless `ONBOARDING_DRIP_ENABLED=true`
+  (`api/src/jobs/scheduler.ts`). This is unrelated to analytics, and is listed
+  here because it was decided in the same piece of work.
+
+Added on branch `claude/compassionate-brown-e223fq` (6 December 2026), PostHog
+Support (customer support inbox, called Conversations in the SDK):
+
+- **Widget** loads from the same `posthog-js` init (owner decision, 7 December
+  2026) and is themed with Kanvise tokens (`SUPPORT_WIDGET_THEME`). The Help
+  menu item "Chat with support" opens it. Replay still follows the two modes
+  above (signed-in people only), so a ticket carries a replay only when one was
+  recorded.
+- **Verified identity.** `GET /support/identity` (`api/src/routes/support.ts`,
+  signed-in callers only) returns the Supabase user id and its HMAC-SHA256,
+  signed with `POSTHOG_SUPPORT_IDENTITY_SECRET` (PostHog Support settings,
+  "Identity verification secret"; one per project, so staging and production share
+  it; not a project or personal API key). The web
+  app passes them to `posthog.setIdentity` (`web/src/lib/analytics/support-identity.ts`).
+  Without the secret the route answers 503 and the widget stays anonymous.
+- **PostHog settings, not code:** Support enabled and the widget on (done), allowed
+  domains, email channel for the support address, optional SupportHog in Slack.
+- **Still open:** set `POSTHOG_SUPPORT_IDENTITY_SECRET` on the staging API, check a
+  ticket end to end on staging (staging and production share one project, so
+  staging tickets arrive in the same inbox; filter on `environment`), privacy
+  policy wording for tickets, and whether "Share feedback" stays beside the chat.
+
+Not built yet: alerts (declined for now), `recording_started`, the payment
+events (the payment code is the retired programme checkout), launching the
+survey drafts (needs `surveys_opt_in` enabled in the PostHog project and a test
+with a real account), a Kavi survey, product tours (UI-only in PostHog, no code
+here), and the landing-page tracker (left alone on purpose).
+
+Not verified: that switching storage from memory to cookies mid-session takes
+effect on sign-in. Check on staging: sign in and look for a PostHog cookie.
+
+Known difference from the agreed plan, left as it is for now: email is sent as a
+person property.
 
 ## What exists today
 

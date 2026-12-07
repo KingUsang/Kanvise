@@ -158,14 +158,14 @@ describe('Lessons list states', () => {
   it('has an empty state with New lesson when there are courses but no lessons', () => {
     const { onNew } = setup({ state: { kind: 'ready', list: fixtureList([], { hasLessons: false }) } })
     expect(screen.getByText('No lessons yet')).toBeInTheDocument()
-    expect(screen.getByText(/Lessons belong to a course/)).toBeInTheDocument()
+    expect(screen.getByText(/Schedule a one-off lesson or a lesson in a course/)).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'New lesson' }).at(-1) as HTMLElement)
     expect(onNew).toHaveBeenCalled()
   })
 
-  it('sends an admin with no course to Create a course first', () => {
-    const { onNew } = setup({ state: { kind: 'ready', list: fixtureList([], { hasLessons: false, hasCourses: false }) }, canSchedule: false })
-    fireEvent.click(screen.getByRole('button', { name: 'Create a course' }))
+  it('lets an admin with no course start a one-off lesson from New lesson', () => {
+    const { onNew } = setup({ state: { kind: 'ready', list: fixtureList([], { hasLessons: false, hasCourses: false }) }, canSchedule: true })
+    fireEvent.click(screen.getAllByRole('button', { name: 'New lesson' }).at(-1) as HTMLElement)
     expect(onNew).toHaveBeenCalled()
   })
 

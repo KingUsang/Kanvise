@@ -5,6 +5,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useActiveAccountId } from '@/lib/account-preference'
 import { dashboardQueryKeys, useDashboardSession } from '@/lib/dashboard-session'
 import { fetchLessonOptions, lessonQueryKeys } from '@/lib/lessons-api'
+import { fetchAllStudents } from '@/lib/students-api'
+import { fetchPayoutAccount, maskedAccount, paymentQueryKeys } from '@/lib/payments-api'
+import { PayoutAccountDialog } from '../payments/payout-account-dialog'
 import { onboardingQueryKeys } from '@/lib/onboarding-api'
 import { NewLessonWizard } from './new-lesson-wizard'
 import type { WizardPrefill } from './lesson-wizard-model'
@@ -30,8 +33,23 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
   const caps = session.data?.capabilities
   const adminView = Boolean(caps?.isAdmin && session.data?.view.active === 'admin')
   const [planCourse, setPlanCourse] = useState('')
+  const [payoutOpen, setPayoutOpen] = useState(false)
 
   const options = useQuery({ queryKey: lessonQueryKeys.options(accountId), queryFn: () => fetchLessonOptions(), enabled: open && session.isSuccess })
+  // Only admins schedule a lesson with no course, and only they need the whole student list.
+  const canOneOff = adminView && !lockedCourseId && !prefill
+  const students = useQuery({
+    queryKey: ['lesson-wizard-students', accountId],
+    queryFn: () => fetchAllStudents(),
+    enabled: open && session.isSuccess && canOneOff,
+  })
+  // Only admins set prices, so only they read the payout account (agency tutors never see it).
+  const payoutQuery = useQuery({
+    queryKey: paymentQueryKeys.payout(accountId),
+    queryFn: fetchPayoutAccount,
+    enabled: open && session.isSuccess && adminView,
+  })
+  const payout = payoutQuery.isError ? { state: 'error' as const } : payoutQuery.isPending ? { state: 'loading' as const } : payoutQuery.data ? { state: 'ready' as const, label: `${payoutQuery.data.business_name}, ${maskedAccount(payoutQuery.data.account_number)}` } : { state: 'none' as const }
   const plan = useQuery({
     queryKey: lessonQueryKeys.options(accountId, planCourse),
     queryFn: () => fetchLessonOptions(planCourse),
@@ -44,17 +62,21 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
     defaults: options.data?.defaults ?? null,
     plan: plan.data?.plan ?? null,
     planState: plan.isError ? 'error' as const : plan.data ? 'ready' as const : 'loading' as const,
-  }), [options.data, options.isError, plan.data, plan.isError])
+    students: (students.data ?? []).map((row) => ({ id: row.id, first_name: row.first_name, last_name: row.last_name, email: row.email })),
+    studentsState: students.isError && !students.data ? 'error' as const : students.data ? 'ready' as const : 'loading' as const,
+  }), [options.data, options.isError, plan.data, plan.isError, students.data, students.isError])
 
   // Agency admins choose the tutor; an independent tutor and an agency tutor are the tutor.
   const askTutor = adminView && caps?.organisationType === 'centre'
 
   return (
+    <>
     <NewLessonWizard
       open={open}
       onClose={onClose}
       onCreated={(result) => {
         void queryClient.invalidateQueries({ queryKey: lessonQueryKeys.all(accountId) })
+        void queryClient.invalidateQueries({ queryKey: ['lesson-wizard-students', accountId] })
         void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup })
         void queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.summary })
         onCreated(result)
@@ -63,11 +85,24 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
       viewerId={session.data?.user?.id ?? options.data?.defaults.tutor_id ?? ''}
       askTutor={askTutor}
       canCreateCourse={adminView}
+      canOneOff={canOneOff}
+      canPrice={adminView}
+      payout={payout}
+      onAddPayout={() => setPayoutOpen(true)}
+      onRetryPayout={() => void payoutQuery.refetch()}
+      onRetryStudents={() => void students.refetch()}
+      onStudentAdded={() => {
+        void queryClient.invalidateQueries({ queryKey: ['lesson-wizard-students', accountId] })
+        void queryClient.invalidateQueries({ queryKey: ['students', accountId] })
+        void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup })
+      }}
       lockedCourseId={lockedCourseId}
       slot={slot}
       prefill={prefill}
       onCourseChange={setPlanCourse}
       onRetryCourses={() => void options.refetch()}
     />
+    <PayoutAccountDialog open={payoutOpen} onClose={() => setPayoutOpen(false)} existing={payoutQuery.data ?? null} />
+    </>
   )
 }

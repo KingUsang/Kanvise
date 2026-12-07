@@ -154,7 +154,7 @@ describe('New lesson wizard: LW-2 Topic and time', () => {
     expect(screen.getByLabelText('Starts')).toHaveAttribute('type', 'datetime-local')
     expect(screen.getByLabelText('Ends')).toHaveAttribute('type', 'datetime-local')
     expect(screen.queryByLabelText('Date')).not.toBeInTheDocument()
-    expect(screen.getByText(/Times in Lagos time/)).toBeInTheDocument()
+    expect(screen.queryByText(/Times in/)).not.toBeInTheDocument()
     expect(screen.getByText(/1 hour/)).toBeInTheDocument()
   })
 
@@ -473,7 +473,6 @@ describe('tap targets (R-10)', () => {
     for (const day of screen.getAllByRole('checkbox').filter((box) => /day$/.test(box.getAttribute('aria-label') ?? ''))) {
       expect(day.nextElementSibling).toHaveClass('size-11')
     }
-    expect(screen.getByRole('button', { name: 'Change' })).toHaveClass('min-h-11')
   })
 })
 
@@ -503,3 +502,20 @@ describe('closing the wizard', () => {
   })
 })
 
+
+describe('New lesson wizard: a student added inside it', () => {
+  it('lists, counts and ticks a new student before the student list is read again', async () => {
+    const addStudent = vi.fn().mockResolvedValue('s-new')
+    const onStudentAdded = vi.fn()
+    setup({ canOneOff: true, askTutor: false, data: data({ students: [] }), addStudent, onStudentAdded })
+    fireEvent.click(screen.getByRole('button', { name: 'New student' }))
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Ada' } })
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Obi' } })
+    fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'ada@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add student' }))
+    expect(await screen.findByRole('checkbox', { name: /Ada Obi/ })).toBeChecked()
+    expect(screen.getByText('1 of 1 selected')).toBeInTheDocument()
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument()
+    expect(onStudentAdded).toHaveBeenCalled()
+  })
+})

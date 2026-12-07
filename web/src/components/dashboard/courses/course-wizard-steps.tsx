@@ -17,6 +17,7 @@ import {
   effectiveName,
   type WizardErrors, type WizardStudent, type WizardTutor, type WizardValues,
 } from './course-wizard-model'
+import { priceSummary } from '../payments/payment-model'
 
 const ADD_SUBJECT = '__add__'
 
@@ -404,18 +405,19 @@ export function ReviewStep({ values, students, tutors, askTutors, onEdit, failur
   students: WizardStudent[]
   tutors: WizardTutor[]
   askTutors: boolean
-  onEdit: (step: 0 | 1) => void
+  onEdit: (step: 0 | 1 | 2) => void
   failure: string | null
 }) {
   const chosenStudents = values.studentIds.map((id) => students.find((student) => student.id === id)?.name).filter(Boolean) as string[]
   const chosenTutors = values.tutorIds.map((id) => tutors.find((tutor) => tutor.id === id)?.name).filter(Boolean) as string[]
-  const rows: Array<{ key: string; label: string; value: React.ReactNode; step: 0 | 1 }> = [
+  const rows: Array<{ key: string; label: string; value: React.ReactNode; step: 0 | 1 | 2 }> = [
     { key: 'name', label: 'Name', step: 0, value: <span className="inline-flex min-w-0 items-center gap-2"><span className="truncate">{effectiveName(values, students)}</span></span> },
     { key: 'subject', label: 'Subject', step: 0, value: values.subject },
     { key: 'description', label: 'Description', step: 0, value: values.description.trim() || <span className="text-dashboard-muted">None</span> },
-    { key: 'students', label: 'Students', step: 1, value: chosenStudents.join(', ') },
+    { key: 'students', label: 'Students', step: 1, value: chosenStudents.length > 0 ? chosenStudents.join(', ') : values.payment.paid ? 'Whoever pays' : '' },
     ...(askTutors ? [{ key: 'tutors', label: 'Tutors', step: 1 as const, value: chosenTutors.join(', ') }] : []),
     ...(values.isTrial ? [{ key: 'trial', label: 'Trial', step: 0 as const, value: 'Yes' }] : []),
+    { key: 'price', label: 'Price', step: 2 as const, value: values.payment.paid ? `${priceSummary(values.payment)} · ${values.seats === 1 ? 'one-to-one' : `${values.seats} seats`}` : 'Free' },
   ]
   return (
     <div className="space-y-4">

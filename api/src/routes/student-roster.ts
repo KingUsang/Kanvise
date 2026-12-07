@@ -24,6 +24,7 @@ import {
   type StudentInput,
 } from '../lib/student-directory'
 import type { AccountContext, TenantVariables } from '../types'
+import { trackForProfile } from '../lib/analytics'
 
 /*
  * Students (06). One router for the staff Students pages, mounted at
@@ -224,6 +225,8 @@ async function loadCourseLinks(accountId: string, ids: string[]) {
     const subject = one(row.courses)
     const link = programme || (subject?.programme_id ? { id: subject.programme_id, name: subject.name } : null) || sub || subject
     if (!link) continue
+    // A one-off lesson's hidden course is not a course the student is on.
+    if (link === subject && subject?.kind === 'lesson_only') continue
     const list = courses.get(row.student_id) || []
     // Only a link to a product course can be changed from here; the older ones are shown as they were.
     const legacy = !(link === subject && subject?.kind === 'course')
@@ -614,6 +617,7 @@ studentRosterRouter.post('/', adminOnly, async (c) => {
     const courseName = await productCourseName(account.id, courseId)
     if (courseId && !courseName) return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
     const result = await createStudent(ctx, input, { courseId, courseName, invite: true })
+    trackForProfile('student_added', ctx.actorId, { account_id: account.id, course_id: courseId })
     return c.json({ data: result }, 201)
   } catch (error) {
     console.error('[student-roster] create failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })

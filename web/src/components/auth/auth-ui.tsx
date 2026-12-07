@@ -33,7 +33,7 @@ export function AuthLabel({ htmlFor, children }: { htmlFor: string; children: Re
  */
 export function AuthShell({ children }: { children: ReactNode }) {
   return <main className="grid min-h-screen bg-[#f7f5f2] text-[#1b1c1c] lg:grid-cols-[1.05fr_1fr]">
-    <aside aria-hidden className="relative hidden overflow-hidden bg-[#1b1c1c] lg:block">
+    <aside aria-hidden className="relative hidden overflow-hidden bg-[#1b1c1c] lg:sticky lg:top-0 lg:block lg:h-screen lg:self-start">
       <div className="absolute inset-0 bg-gradient-to-br from-[#2e2877] via-[#211969] to-[#1b1c1c]" />
       <div className="absolute inset-x-0 bottom-0 p-12 text-white">
         <p className="max-w-md text-4xl font-medium leading-[1.1] tracking-[-.02em]">Run your tutoring without the busywork.</p>
@@ -43,7 +43,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
     <div className="flex items-center justify-center px-5 py-10 sm:px-10">
       <div className="w-full max-w-[400px]">
         <Link href="/" aria-label="Kanvise home" className="mx-auto mb-8 flex w-fit items-center">
-          <img src="/kanvise_logo_small_blue.png" alt="" className="h-10 w-10 object-contain" />
+          <img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-10 w-auto object-contain" />
         </Link>
         {children}
       </div>

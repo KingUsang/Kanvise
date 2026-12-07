@@ -111,7 +111,8 @@ function verifyWebhookJwt(body: string, authorization: string, secret: string) {
     if (header.alg !== 'HS256' || !payload.sha256 || (payload.exp !== undefined && payload.exp < Math.floor(Date.now() / 1000))) return false
     const expectedSignature = createHmac('sha256', secret).update(`${encodedHeader}.${encodedPayload}`).digest()
     const suppliedSignature = Buffer.from(encodedSignature, 'base64url')
-    const calculatedHash = createHash('sha256').update(body).digest('hex')
+    // PlugNMeet signs the standard base64 of the body's SHA-256, as LiveKit does (plugnmeet-protocol webhook/notifier.go).
+    const calculatedHash = createHash('sha256').update(body).digest('base64')
     return suppliedSignature.length === expectedSignature.length
       && timingSafeEqual(suppliedSignature, expectedSignature)
       && payload.sha256 === calculatedHash
@@ -174,6 +175,21 @@ export function enrolledRoomFeatures(): PlugNmeetRoomFeatures {
   }
 }
 
+/** A room is named `<lesson id>-g<n>` (a new generation after recovery) or the lesson id itself. */
+export function lessonIdOfRoom(roomId: string) {
+  return roomId.replace(/-g\d+$/, '')
+}
+
+/**
+ * Where PlugNMeet sends people when they leave the room or it closes. The
+ * lesson's classroom page, not the dashboard, so Kanvise can say what happened
+ * and offer Rejoin. `left=1` stops the page from putting them straight back in.
+ */
+export function enrolledLogoutUrl(roomId: string) {
+  const frontend = process.env.FRONTEND_URL?.replace(/\/$/, '')
+  return frontend ? `${frontend}/class/${encodeURIComponent(lessonIdOfRoom(roomId))}?left=1` : null
+}
+
 export function createEnrolledRoomRequest(input: {
   roomId: string
   title: string
@@ -192,7 +208,7 @@ export function createEnrolledRoomRequest(input: {
       room_title: input.title,
       welcome_message: 'Welcome to your Kanvise class.',
       ...(process.env.PLUGNMEET_WEBHOOK_URL ? { webhook_url: process.env.PLUGNMEET_WEBHOOK_URL } : {}),
-      ...(process.env.FRONTEND_URL ? { logout_url: `${process.env.FRONTEND_URL.replace(/\/$/, '')}/dashboard` } : {}),
+      ...(enrolledLogoutUrl(input.roomId) ? { logout_url: enrolledLogoutUrl(input.roomId) as string } : {}),
       room_features: enrolledRoomFeatures(),
       copyright_conf: { display: false },
       extra_data: { school_id: input.schoolId, course_id: input.courseId || '' },

@@ -1,3 +1,4 @@
+import { rememberZone } from '@/lib/time-zone'
 import { getApiUrl } from '@/config/api'
 import { apiRequest } from '@/lib/api-request'
 import type { StudentSettings } from '@/lib/student-settings'
@@ -33,6 +34,7 @@ export async function fetchStudentSettings() {
 
 export async function saveStudentProfile(patch: { first_name?: string; last_name?: string; phone?: string; timezone?: string }) {
   const body = await apiRequest<{ data: StudentSettings['profile'] }>(`${getApiUrl()}/students/me/settings`, SAVE_FAILED, { method: 'PATCH', headers: json, body: JSON.stringify(patch) })
+  if ('timezone' in patch) rememberZone(patch.timezone)
   return body.data
 }
 

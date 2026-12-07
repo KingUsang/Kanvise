@@ -6,9 +6,10 @@ const m = vi.hoisted(() => ({
   fetchLesson: vi.fn(),
   saveNotes: vi.fn(),
   enter: vi.fn(),
+  search: '',
 }))
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => '/class/l-1' }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => '/class/l-1', useSearchParams: () => new URLSearchParams(m.search) }))
 vi.mock('@supabase/ssr', () => ({ createBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 't' } } }) } }) }))
 vi.mock('@/lib/authenticated-fetch', () => ({ accountScopedFetch: (...args: unknown[]) => m.enter(...args) }))
 vi.mock('@/lib/account-preference', () => ({ accountContextHeaders: () => ({}) }))
@@ -33,12 +34,13 @@ const lesson = {
 }
 const room = { provider: 'plugnmeet', join_token: 'j', server_url: 'https://pnm.example', client_files: { css_files: [], js_files: [] }, class_title: 'Quadratics', course_name: null }
 const staffState = (over: Record<string, unknown> = {}) => ({
-  state: 'ready', students_can_join_from: null, recording: { decision: 'recorded', missing_names: [], message: 'x' }, waiting: [], admin_mode: null, viewer: 'tutor', concern_to_admins: true, lesson_started_at: null, lesson_ended_at: null, ...over,
+  state: 'ready', students_can_join_from: '2037-03-02T15:45:00Z', recording: { decision: 'recorded', missing_names: [], message: 'x' }, waiting: [], admin_mode: null, viewer: 'tutor', concern_to_admins: true, lesson_started_at: null, lesson_ended_at: null, ...over,
 })
 const ok = (data: unknown, status = 200) => ({ status, ok: status < 300, json: async () => ({ data }) })
 
 beforeEach(() => {
   vi.clearAllMocks()
+  m.search = ''
   window.localStorage.clear()
   window.localStorage.setItem('kanvise.classroom.welcomed', '1')
   window.localStorage.setItem('kanvise.classroom.alerts', 'later')
@@ -65,11 +67,21 @@ describe('ClassroomEntry by role', () => {
     expect(m.enter.mock.calls[0][0]).toMatch(/\/live-classes\/l-1\/enter$/)
     expect(await screen.findByText('Lesson tools')).toBeInTheDocument()
   })
-  it('Enter without starting opens the room and does not start', async () => {
+  it('once the classroom is open, joining goes straight in and starts the lesson', async () => {
+    m.api.fetchClassroomState = vi.fn(async () => staffState({ students_can_join_from: null }))
     open()
-    fireEvent.click(await screen.findByRole('button', { name: 'Enter without starting a lesson' }))
     await screen.findByTestId('room')
-    expect(m.api.startLesson).not.toHaveBeenCalled()
+    expect(m.api.startLesson).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Start lesson' })).toBeNull()
+  })
+  it('when going straight in fails, it shows why and does not try again by itself', async () => {
+    m.api.fetchClassroomState = vi.fn(async () => staffState({ students_can_join_from: null }))
+    m.api.startLesson = vi.fn(async () => { throw new ApiRequestError(409, 'Open the classroom first, then start the lesson.') })
+    open()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Open the classroom first')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
+    expect(m.api.startLesson).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Start lesson' })).toBeInTheDocument()
   })
   it('a lesson already running goes straight in', async () => {
     m.api.fetchClassroomState = vi.fn(async () => staffState({ state: 'running', lesson_started_at: new Date().toISOString() }))
@@ -77,6 +89,19 @@ describe('ClassroomEntry by role', () => {
     await screen.findByTestId('room')
     expect(screen.queryByRole('button', { name: 'Start lesson' })).toBeNull()
   })
+  it('back from the room (?left=1): asks before going in again, and Rejoin goes back into a running lesson', async () => {
+    m.search = 'left=1'
+    m.api.fetchClassroomState = vi.fn(async () => staffState({ state: 'running', lesson_started_at: new Date().toISOString() }))
+    open()
+    expect(await screen.findByRole('heading', { name: "You're out of the classroom" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the lesson' })).toHaveAttribute('href', '/dashboard/lessons/l-1')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
+    expect(screen.queryByTestId('room')).not.toBeInTheDocument()
+    expect(m.enter).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Rejoin' }))
+    expect(await screen.findByTestId('room')).toBeInTheDocument()
+  })
+
   it('shows a start error and stays on the card', async () => {
     m.api.startLesson = vi.fn(async () => { throw new ApiRequestError(409, 'Open the classroom first, then start the lesson.') })
     open()
@@ -87,9 +112,7 @@ describe('ClassroomEntry by role', () => {
   it('when the server closes the room because consent changed, the tutor goes back to the pre-entry screen with the reason', async () => {
     m.api.startLesson = vi.fn(async () => { throw new ApiRequestError(409, 'A student\'s recording consent changed, so the classroom was closed.', { code: 'RECORDING_CHANGED' }) })
     open()
-    fireEvent.click(await screen.findByRole('button', { name: 'Enter without starting a lesson' }))
-    await screen.findByTestId('room')
-    fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start lesson' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('recording consent changed')
     expect(screen.queryByTestId('room')).toBeNull()
     expect(screen.getByRole('button', { name: 'Start lesson' })).toBeInTheDocument()

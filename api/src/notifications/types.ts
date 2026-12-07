@@ -40,6 +40,8 @@ export const notificationEmailEvents = {
   // Acceptance is an in-app staff alert; it intentionally has no email template.
   student_invitation_accepted: null,
   staff_invitation_accepted: null,
+  // A payer paid a payment link: bell and push to the tutor and admins; no email template.
+  payment_received: null,
   account_access_removed: 'account_access_removed',
   course_assigned: 'course_assigned',
   course_tutor_changed: 'course_tutor_changed',

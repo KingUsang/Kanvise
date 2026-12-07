@@ -2,11 +2,13 @@ import { Hono } from 'hono'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { handleSupabaseEmailHook } from './supabase-email-hook'
 import { supabase } from '../lib/supabase'
+import { UUID_PATTERN } from '../lib/product-courses'
 import { studentHasCourseAccess } from '../lib/student-course-access'
 import { verifyPlugNmeetWebhook } from '../plugnmeet/client'
 import { createPresignedUpload, verifyPrivateUpload } from '../storage/r2'
 import { enqueueKaviRecordingPipelineSafe } from '../kavi/jobs/recording-summary'
 import { handleEmailDeliveryWebhook } from './email-delivery-webhook'
+import { eventUuid, trackForProfile } from '../lib/analytics'
 
 /**
  * Records the tutor's or an admin's time in the room. An admin's role is the choice they made for this lesson (Lead or
@@ -47,27 +49,6 @@ function validRecorderSignature(body: string, supplied: string | null | undefine
 
 webhooksRouter.post('/supabase/send-email', (c) => handleSupabaseEmailHook(c.req.raw))
 webhooksRouter.post('/email-delivery', (c) => handleEmailDeliveryWebhook(c.req.raw))
-
-// The recorder has no public ingress. After boot, its systemd timer sends this
-// signed, outbound heartbeat only once the capture service is active. This is
-// intentionally a worker-level signal; room-level readiness remains the
-// PlugNmeet recording_proceeded event below.
-webhooksRouter.post('/recorder/heartbeat', async (c) => {
-  const body = await c.req.text()
-  if (!validRecorderSignature(body, c.req.header('X-Kanvise-Recorder-Signature'))) return c.text('Invalid recorder signature', 401)
-  let input: any
-  try { input = JSON.parse(body) } catch { return c.text('Invalid JSON', 400) }
-  if (input.state !== 'healthy') return c.text('Invalid recorder state', 400)
-  const observedAt = new Date().toISOString()
-  const { data: current } = await (supabase as any).from('recorder_fleet_readiness')
-    .select('vm_running_at, service_healthy_at').eq('singleton', true).maybeSingle()
-  const { error } = await (supabase as any).from('recorder_fleet_readiness').upsert({
-    singleton: true, vm_state: 'running', service_state: 'healthy', vm_running_at: current?.vm_running_at || observedAt,
-    service_healthy_at: current?.service_healthy_at || observedAt, last_heartbeat_at: observedAt, updated_at: observedAt,
-  }, { onConflict: 'singleton' })
-  if (error) return c.text('Could not persist recorder heartbeat', 500)
-  return c.text('OK', 200)
-})
 
 // PlugNmeet sends one signed webhook stream for the enrolled-class provider.
 // Persist first, then apply the small amount of synchronous state needed by
@@ -119,7 +100,7 @@ webhooksRouter.post('/plugnmeet', async (c) => {
   try {
     if (!roomId) return await markProcessed('ignored_no_room')
     const { data: liveClass } = check(await db.from('live_classes')
-      .select('id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id')
+      .select('id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id, started_at')
       .or(`provider_room_id.eq.${roomId},id.eq.${roomId}`)
       .maybeSingle())
     if (!liveClass || liveClass.classroom_provider !== 'plugnmeet') return await markProcessed('ignored_unknown_room')
@@ -129,6 +110,8 @@ webhooksRouter.post('/plugnmeet', async (c) => {
 
     const participantIdentity = String(event.participant?.user_id || event.participant?.identity || '')
     const guestMatch = /^guest_([0-9a-f-]{36})$/i.exec(participantIdentity)
+    // Only a person has attendance or presence. The recorder and other room bots have their own, non-id identities.
+    const isPerson = UUID_PATTERN.test(participantIdentity)
     // A room is only genuinely live when PlugNmeet says the meeting started or
     // somebody joined it. Room creation alone merely makes it ready.
     if (eventName === 'room_started' || (eventName === 'participant_joined' && participantIdentity)) {
@@ -141,6 +124,11 @@ webhooksRouter.post('/plugnmeet', async (c) => {
       // later participant joins; never overwrite it with a browser click.
       check(await db.from('live_classes').update({ started_at: observedAt })
         .eq('id', liveClass.id).is('started_at', null))
+      if (!liveClass.started_at) {
+        trackForProfile('lesson_started', liveClass.tutor_id, {
+          account_id: liveClass.school_id, course_id: liveClass.course_id, lesson_id: liveClass.id, role: 'tutor',
+        }, { uuid: eventUuid('lesson_started', liveClass.id) })
+      }
     }
     if (eventName === 'participant_joined' && participantIdentity) {
       if (guestMatch && liveClass.course_id === null) {
@@ -159,7 +147,7 @@ webhooksRouter.post('/plugnmeet', async (c) => {
         }
       }
       // Canonical access: direct, Sub-programme and Programme enrolments of an active Learner (DEV-ATD-008).
-      const enrolled = liveClass.course_id
+      const enrolled = liveClass.course_id && isPerson
         ? await studentHasCourseAccess(participantIdentity, liveClass.school_id, liveClass.course_id)
         : false
       // attendance_records is deliberately learner-only.
@@ -175,11 +163,11 @@ webhooksRouter.post('/plugnmeet', async (c) => {
         }
       }
     }
-    if ((eventName === 'participant_joined' || eventName === 'participant_left') && participantIdentity && !guestMatch) {
+    if ((eventName === 'participant_joined' || eventName === 'participant_left') && isPerson) {
       // The tutor and admins are not in attendance_records (learner-only). Their time in the room is lesson_presence (17).
       await recordStaffPresence(db, liveClass, participantIdentity, eventName === 'participant_joined' ? 'joined' : 'left')
     }
-    if (eventName === 'participant_left' && participantIdentity) {
+    if (eventName === 'participant_left' && (isPerson || guestMatch)) {
       const leftAt = new Date()
       if (guestMatch) {
         const { data: guestRecord } = check(await db.from('guest_live_class_attendance')
@@ -200,6 +188,10 @@ webhooksRouter.post('/plugnmeet', async (c) => {
       // Keep the first terminal provider observation when delivery is retried.
       check(await db.from('live_classes').update({ ended_at: endedAt })
         .eq('id', liveClass.id).is('ended_at', null))
+      trackForProfile('lesson_ended', liveClass.tutor_id, {
+        account_id: liveClass.school_id, course_id: liveClass.course_id, lesson_id: liveClass.id, ended_by: 'tutor',
+        duration_minutes: liveClass.started_at ? Math.max(0, Math.round((Date.parse(endedAt) - Date.parse(liveClass.started_at)) / 60_000)) : null,
+      }, { uuid: eventUuid('lesson_ended', liveClass.id) })
     }
     if (eventName === 'room_finished' && liveClass.status !== 'ending') {
       // PlugNmeet rooms are disposable. Network loss can leave an older room

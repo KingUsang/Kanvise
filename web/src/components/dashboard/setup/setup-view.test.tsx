@@ -31,8 +31,8 @@ describe('SetupView', () => {
   it('greets by name and reads {n}/{rows shown} completed', () => {
     view({ ...none, students: 1 })
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome to Kanvise, Michael')
-    expect(screen.getByText('1/5 completed')).toBeTruthy()
-    expect(screen.getAllByRole('listitem').filter((item) => item.getAttribute('data-state'))).toHaveLength(5)
+    expect(screen.getByText('1/6 completed')).toBeTruthy()
+    expect(screen.getAllByRole('listitem').filter((item) => item.getAttribute('data-state'))).toHaveLength(6)
   })
 
   it('marks one Next row, ticks finished rows with a View link', () => {
@@ -46,14 +46,14 @@ describe('SetupView', () => {
 
   it('shows why a button is disabled as text', () => {
     view({ ...none, students: 1 })
-    expect(screen.getAllByText('Create a course first.')).toHaveLength(2)
+    expect(screen.getAllByText('Create a course first.')).toHaveLength(1)
     expect((screen.getAllByRole('button', { name: 'Build plan' })[0] as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('skips and undoes the course plan step only', () => {
     const { onToggleSkip } = view({ ...none, courses: 1 })
-    expect(screen.getAllByRole('button', { name: 'Skip this step' })).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Skip this step' }))
+    expect(screen.getAllByRole('button', { name: 'Skip this step' })).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Skip this step' })[0])
     expect(onToggleSkip).toHaveBeenCalledWith('course_plan', true)
     cleanup()
     const undo = view({ ...none, courses: 1 }, {}, ['course_plan'])

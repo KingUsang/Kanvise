@@ -75,8 +75,8 @@ straight in, 00 section 14a), so there is no classroom tip banner of any kind.
 (`15-tutor-role/screenshots/tutor-dashboard--default.png`: **Join** beside the
 **Planned** chip), tutors and admins always see **Join** on a lesson that
 hasn't ended, because their Join classroom is always enabled (05 LP-01; the
-pre-entry screen, 07 CR-01, offers **Enter without starting a lesson** before
-students can join). What changes is the chip and the button's weight. The
+start card, 07 CR-01, asks before starting a lesson that students cannot join
+yet). What changes is the chip and the button's weight. The
 classroom opens for students a set time before the start, from the account's
 **Classroom opens** setting (12 CFG-L: 5, 10, 15 or 30 minutes; 15 by
 default); that moment turns **Planned** into **Starting soon**. Nothing on the

@@ -1,6 +1,6 @@
 import { createHash, createHmac } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createEnrolledRoomRequest, createGuestRoomRequest, enrolledRoomFeatures, plugNmeet, verifyPlugNmeetWebhook } from './client'
+import { createEnrolledRoomRequest, createGuestRoomRequest, enrolledLogoutUrl, enrolledRoomFeatures, lessonIdOfRoom, plugNmeet, verifyPlugNmeetWebhook } from './client'
 
 describe('PlugNmeet provider contract', () => {
   it('creates an uncapped enrolled room with data-saving features', () => {
@@ -22,10 +22,25 @@ describe('PlugNmeet provider contract', () => {
     expect(request.metadata.room_features.insights_features.ai_features?.meeting_summarization_features?.is_allow).toBe(false)
   })
 
+  it('sends people who leave, or whose room closes, to the lesson classroom page, not the dashboard', () => {
+    const before = process.env.FRONTEND_URL
+    process.env.FRONTEND_URL = 'https://app.example.com/'
+    try {
+      expect(lessonIdOfRoom('8d606905-4c20-4f06-a3bd-73c727427378-g2')).toBe('8d606905-4c20-4f06-a3bd-73c727427378')
+      expect(lessonIdOfRoom('8d606905-4c20-4f06-a3bd-73c727427378')).toBe('8d606905-4c20-4f06-a3bd-73c727427378')
+      expect(enrolledLogoutUrl('lesson-1-g3')).toBe('https://app.example.com/class/lesson-1?left=1')
+      expect(createEnrolledRoomRequest({ roomId: 'lesson-1-g1', title: 'Biology', schoolId: 's', courseId: null }).metadata.logout_url).toBe('https://app.example.com/class/lesson-1?left=1')
+    } finally {
+      if (before === undefined) delete process.env.FRONTEND_URL
+      else process.env.FRONTEND_URL = before
+    }
+  })
+
   it('signs and verifies the exact webhook body', () => {
     const body = JSON.stringify({ id: 'event-1', event: 'room_started' })
     const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
-    const payload = Buffer.from(JSON.stringify({ sha256: createHash('sha256').update(body).digest('hex') })).toString('base64url')
+    // The encoding PlugNMeet sends: base64, not hex. Hex here once let every real webhook be rejected unnoticed.
+    const payload = Buffer.from(JSON.stringify({ sha256: createHash('sha256').update(body).digest('base64') })).toString('base64url')
     const signature = createHmac('sha256', 'test-secret').update(`${header}.${payload}`).digest('base64url')
     const authorization = `Bearer ${header}.${payload}.${signature}`
     expect(verifyPlugNmeetWebhook(body, authorization, 'test-secret')).toBe(true)

@@ -58,6 +58,7 @@ import {
 } from './store'
 import type { KaviRelatedResourceAuthorizer } from './resource-auth'
 import { getProviderJsonSchemaForTemplate, getTemplateForFeature } from './templates'
+import { trackForProfile } from '../lib/analytics'
 
 export interface KaviActor {
   readonly personId: string
@@ -1566,6 +1567,11 @@ export class KaviService {
     if (!updated) {
       throw new KaviAccessError(404, 'NOT_FOUND', 'Draft not found.')
     }
+    trackForProfile('kavi_draft_resolved', params.actor.personId, {
+      account_id: params.actor.schoolId,
+      feature: updated.feature,
+      outcome: params.status === 'used' ? 'kept' : params.status === 'partly_used' ? 'edited' : 'discarded',
+    })
     return updated
   }
 

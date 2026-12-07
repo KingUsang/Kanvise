@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), usePathname: () => '/class/l-1' }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), usePathname: () => '/class/l-1', useSearchParams: () => new URLSearchParams() }))
 vi.mock('@/lib/push-notifications', () => ({ enableBrowserPush: vi.fn() }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 't' } } }) } }) }))
 
@@ -29,11 +29,10 @@ const noHidden = () => { for (const pattern of HIDDEN) expect(document.body.text
 const noBanned = () => { expect(document.body.textContent).not.toMatch(/\u2014|\b(learner|live class|observer|waiting room)\b/i) }
 
 describe('CR-01 pre-entry', () => {
-  it('ready: Start lesson, Enter without starting, the join line and the recording line', () => {
+  it('ready: Start lesson, the join line and the recording line', () => {
     view('cr-01')
     expect(screen.getByRole('heading', { name: /Start your .* lesson/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start lesson' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Enter without starting a lesson' })).toBeInTheDocument()
     expect(screen.getByText('Students can join once you start.')).toBeInTheDocument()
     expect(screen.getByText('This lesson will be recorded.')).toBeInTheDocument()
     noHidden(); noBanned()
@@ -76,14 +75,14 @@ describe('CR-01 pre-entry', () => {
     expect(screen.getByRole('button', { name: 'Restart this lesson' })).toBeInTheDocument()
     expect(screen.getByText('Restarting carries on the same lesson. Attendance and the recording continue.')).toBeInTheDocument()
   })
-  it('calls the start and enter handlers, and disables both while busy', () => {
-    const onStart = vi.fn(); const onEnter = vi.fn()
-    const { rerender } = render(<PreEntry lessonId="l-1" lesson={{ title: 'T', startsAt: '2037-03-02T16:00:00Z', endsAt: null, timezone: 'UTC' }} view={{ kind: 'ready', joinFrom: null, recording: null, canStart: true }} onStart={onStart} onEnter={onEnter} />)
+  it('calls the start handler, and disables it while busy', () => {
+    const onStart = vi.fn()
+    const { rerender } = render(<PreEntry lessonId="l-1" lesson={{ title: 'T', startsAt: '2037-03-02T16:00:00Z', endsAt: null, timezone: 'UTC' }} view={{ kind: 'ready', joinFrom: null, recording: null, canStart: true }} onStart={onStart} />)
     fireEvent.click(screen.getByRole('button', { name: 'Start lesson' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Enter without starting a lesson' }))
-    expect(onStart).toHaveBeenCalled(); expect(onEnter).toHaveBeenCalled()
-    rerender(<PreEntry lessonId="l-1" lesson={null} view={{ kind: 'ready', joinFrom: null, recording: null, canStart: true }} busy="start" error="We couldn't start the lesson." />)
-    expect(screen.getByRole('button', { name: 'Enter without starting a lesson' })).toBeDisabled()
+    expect(onStart).toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Enter without starting a lesson' })).toBeNull()
+    rerender(<PreEntry lessonId="l-1" lesson={{ title: 'T', startsAt: '2037-03-02T16:00:00Z', endsAt: null, timezone: 'UTC' }} view={{ kind: 'ready', joinFrom: null, recording: null, canStart: true }} busy="start" error="We couldn't start the lesson." />)
+    expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled()
     expect(screen.getByRole('alert')).toHaveTextContent("We couldn't start the lesson.")
   })
 })

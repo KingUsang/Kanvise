@@ -122,6 +122,11 @@ step 2, and the primary button bottom right.
 
 ### LW-1 · Course and students
 
+> **Amended (PAY-101):** the wizard starts with **One lesson** or **Part of a
+> course**. The course is fixed only when the wizard opens from a course or a
+> course lesson. The one-lesson path adds students or a new client, then a
+> Payment step. See `22-payments-and-booking.md`.
+
 Title **Course and students** · subtitle **Pick a course and who's attending.**
 (Bobbin: "Course & attendees".)
 
@@ -163,9 +168,8 @@ Title **Topic and time** · subtitle **What's this lesson about, and when is it?
   after now (or the slot clicked on the calendar), and the default lesson
   length from 12 CFG-L (set from onboarding). Changing **Starts** moves **Ends**
   with it.
-- **Timezone** line under the pickers: **Times in Lagos time (WAT).** with
-  **Change** (a searchable zone list). The zone chosen here is the lesson's
-  zone (see Timezones and series).
+- No timezone line or picker. Times are in the person's own zone: the one saved
+  in Settings, else the browser's (see Timezones and series).
 - **Repeat** (a Kanvise addition; Bobbin has none): **Doesn't repeat** ·
   **Every week** · **Every 2 weeks** · **Custom…**. Weekly shows day chips (Mon
   to Sun, the start day preselected) and **Ends** **after 10 lessons** / **on a
@@ -209,8 +213,10 @@ lesson. Nothing was saved. Try again.**
 
 ### Timezones and series
 
-- Every lesson stores its timezone: the zone chosen in LW-2, which defaults to
-  the tutor's profile timezone.
+- A person's zone is the one saved in Settings. Someone with none saved (or an
+  old default of UTC) gets their browser's zone saved when they open the
+  dashboard.
+- Every lesson stores its timezone: the zone of the person who scheduled it.
 - A series repeats in that zone. Each lesson keeps the same local wall time
   there (Mondays 4:00 PM Lagos time), so it doesn't drift for the tutor when
   another country's clocks change. LW-3 warns about such changes for students,
@@ -234,9 +240,9 @@ primary **Join classroom** (video camera icon) and **⋯** (Reschedule, Cancel
 lesson, Duplicate).
 
 - **Join classroom** for tutors and admins is always enabled, as in Bobbin.
-  Before the classroom opens for students it still goes in; the pre-entry
-  screen (07 CR-01) offers **Enter without starting a lesson** and says when students
-  can join.
+  Once the classroom is open for students, joining starts the lesson and goes
+  straight in. Earlier than that, the start card (07 CR-01) asks first and says
+  when students can join.
 - Students are gated by the **Classroom opens** setting (12 CFG-L). Their
   pages show **Opens at 3:45 PM** until then (09, 07 CR-02). No spec hard-codes
   the number of minutes.
@@ -472,9 +478,8 @@ Route `/calendar`.
   as Bobbin does (`page--default.png`, `tutor-calendar--default.png`), and
   **Week** on tablets (16 R-07). After that the calendar opens in the view the
   person used last.
-- Under the toolbar, small and grey: **Times in Lagos time (WAT).** with
-  **Change** (the viewer's profile timezone; changing it here only changes the
-  view).
+- No timezone line. The calendar uses the viewer's zone (see Timezones and
+  series).
 - Today's date is marked in orange (the "location" token, 01 SH-15), where
   Bobbin uses a yellow circle.
 - The view, date and filters are kept in the URL, so Back and shared links keep

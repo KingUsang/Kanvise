@@ -1,10 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Dialog } from '@/components/ui/dialog'
 import type { LessonAttendance, NoSummaryReason } from '@/lib/classroom-api'
 import { toast } from '@/lib/toast'
+import { track } from '@/lib/analytics/posthog-client'
 import { lightPrimary, lightSecondary, minutesWords, Spinner } from './classroom-ui'
 
 const REASONS: Array<[NoSummaryReason, string]> = [
@@ -15,6 +16,10 @@ const REASONS: Array<[NoSummaryReason, string]> = [
 ]
 
 function Page({ children, label }: { children: React.ReactNode; label: string }) {
+  // The lesson is over for this person, so the after-lesson survey can ask.
+  useEffect(() => {
+    if (label === 'Lesson ended') track('classroom_left', {})
+  }, [label])
   return (
     <main aria-label={label} className="flex min-h-[100dvh] items-center justify-center bg-[#fbf9f8] px-4 py-10 font-sans text-[#27242d]">
       <section aria-live="polite" className="w-full max-w-md rounded-2xl border border-[#e5e1dd] bg-white p-6 shadow-sm sm:p-8">{children}</section>
@@ -63,7 +68,7 @@ export function TutorLessonEnded({ lessonId, view, onRetry, onClose, onMissed }:
   const isClosed = closed || (view.kind === 'ready' && view.closed)
   return (
     <Page label="Lesson ended">
-      {view.kind === 'loading' ? <div role="status" className="flex items-center justify-center gap-3 py-6 text-sm text-[#474551]"><Spinner light={false} /><span>Loading…</span></div> : null}
+      {view.kind === 'loading' ? <div role="status" className="flex items-center justify-center gap-3 py-6 text-sm text-[#474551]"><Spinner /><span>Loading…</span></div> : null}
       {view.kind === 'error' ? (
         <div role="alert"><h1 className="text-xl font-medium text-[#27242d]">Lesson ended.</h1><p className="mt-2 text-sm text-[#ba1a1a]">{view.message}</p><button type="button" onClick={onRetry} className={`${lightSecondary} mt-4`}>Try again</button></div>
       ) : null}

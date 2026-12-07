@@ -17,7 +17,7 @@ describe('Settings layout (12)', () => {
     expect(screen.getByText('Set up Kanvise the way you teach.')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
     expect(['PERSONAL', 'LESSONS', 'ACCOUNT'].every((label) => within(nav).getByText(label))).toBe(true)
-    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'Notifications', 'How you teach', 'Lessons and classroom', 'Kavi', 'General', 'Data and privacy'])
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'Notifications', 'How you teach', 'Lessons and classroom', 'Availability', 'Kavi', 'General', 'Data and privacy'])
     expect(screen.getByRole('searchbox', { name: 'Find a setting' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Jump to/ })).toBeNull()
     expect(screen.queryByText(/Jump to/)).toBeNull()
@@ -34,8 +34,8 @@ describe('Settings layout (12)', () => {
   it('shows an agency tutor only PERSONAL, and never Billing or Kavi', () => {
     setup({ isAdmin: false })
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
-    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'Notifications'])
-    expect(within(nav).queryByText('LESSONS')).toBeNull()
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['My profile', 'Sign-in and security', 'Notifications', 'Availability'])
+    expect(within(nav).queryByText('ACCOUNT')).toBeNull()
     expect(screen.queryByText(/Billing|Kavi/)).toBeNull()
   })
 

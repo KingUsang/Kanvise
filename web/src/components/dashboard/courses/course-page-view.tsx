@@ -148,7 +148,7 @@ export function courseActionItems(course: CourseDetail, actions: Pick<CoursePage
  * Course page (CRS-03), Summary, Course plan, Homework, Quizzes and Resources tabs. The course plan
  * cards are slots (course-plan-slots). Homework and Quizzes use slot props.
  */
-export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, plan, resources, homework, quizzes, startingCheck }: {
+export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, independent = false, actionsOpen = false, plan, resources, homework, quizzes, startingCheck, paymentSlot, paidChip }: {
   /** The Resources tab body, built by CourseResourcesTab (15). Without it the tab shows nothing. */
   resources?: ReactNode
   /** The plan pieces from useCoursePlan. Without them the page shows the placeholders (tests). */
@@ -165,6 +165,9 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
   onTab: (tab: CourseTab) => void
   /** Admins can open a student who has not accepted yet; agency tutors cannot. */
   viewerIsAdmin: boolean
+  /** The Payment link card (admins) and the Paid chip, passed in by the client so this view needs no data layer. */
+  paymentSlot?: ReactNode
+  paidChip?: ReactNode
   /** An independent tutor is the only tutor, so the Tutor card has no Add and no remove. */
   independent?: boolean
   /** Design preview only: open the Actions menu to start with. */
@@ -195,6 +198,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
       {course.is_trial ? <Badge tone="info">Trial</Badge> : null}
       {course.status === 'archived' ? <Badge>Archived</Badge> : null}
       {course.is_sample ? <Badge>Sample</Badge> : null}
+      {paidChip}
     </span>
   )
   const canNewLesson = course.status === 'active' && !course.is_sample && Boolean(actions.onNewLesson)
@@ -213,7 +217,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
       <PageHeader
         title={course.name}
         leading={<CourseSwatch color={courseColorOf({ id: course.id, colour: course.colour })} size="lg" />}
-        status={course.is_trial || course.status === 'archived' || course.is_sample ? chips : undefined}
+        status={course.is_trial || course.status === 'archived' || course.is_sample || paidChip ? chips : undefined}
         facts={facts}
         primaryAction={actionsMenu}
         phonePrimary="full-width"
@@ -262,6 +266,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
             {startingCheck}
           </div>
           <div className="space-y-4">
+            {paymentSlot}
             <Card aria-labelledby="course-glance">
               <SectionTitle id="course-glance">At a glance</SectionTitle>
               <dl className="grid grid-cols-2 gap-3 text-dashboard-small">

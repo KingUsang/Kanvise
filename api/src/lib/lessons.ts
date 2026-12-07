@@ -14,9 +14,10 @@ import { loadClassroomOpensMinutes } from './account-settings'
 const db = supabase as any
 
 export const LESSON_COLUMNS =
-  'id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, timezone, plan_topic_id, series_id, occurrence_date, cancelled_at, started_at, ended_at, created_at, access_mode, students_managed'
+  'id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, timezone, plan_topic_id, series_id, occurrence_date, cancelled_at, started_at, ended_at, created_at, access_mode, students_managed, lesson_started_at'
 
 export type LessonRow = {
+  lesson_started_at?: string | null
   id: string
   school_id: string
   course_id: string | null
@@ -40,7 +41,7 @@ export type LessonRow = {
 export type PersonOut = { id: string; first_name: string; last_name: string }
 const personOut = (card: PersonCard): PersonOut => ({ id: card.id, first_name: card.first_name, last_name: card.last_name })
 
-export type CourseLite = { id: string; name: string; subject: string | null; colour: string | null; status: string; is_sample: boolean }
+export type CourseLite = { id: string; name: string; subject: string | null; colour: string | null; status: string; is_sample: boolean; kind: string }
 
 export type LessonContext = {
   now: Date
@@ -64,7 +65,7 @@ export async function accountZone(accountId: string) {
 async function loadCourses(accountId: string, ids: string[]) {
   const out = new Map<string, CourseLite>()
   for (const part of chunks([...new Set(ids)])) {
-    for (const row of (rethrow(await db.from('courses').select('id, name, subject, colour, status, is_sample')
+    for (const row of (rethrow(await db.from('courses').select('id, name, subject, colour, status, is_sample, kind')
       .eq('school_id', accountId).in('id', part)) as CourseLite[] | null) || []) out.set(row.id, row)
   }
   return out
@@ -140,7 +141,8 @@ export type LessonOut = {
   status: LessonStatus
   starting_soon: boolean
   cancelled_at: string | null
-  course: { id: string; name: string; subject: string | null; colour: string | null } | null
+  /** kind is 'lesson_only' for a one-off lesson's hidden course: the web shows "One lesson" and no course link. */
+  course: { id: string; name: string; subject: string | null; colour: string | null; kind: string } | null
   tutor: PersonOut | null
   students: { count: number; items: PersonOut[] }
   topic: { id: string; title: string } | null
@@ -164,7 +166,7 @@ export function shapeLesson(row: LessonRow, context: LessonContext, studentItems
     status: derived.status,
     starting_soon: derived.starting_soon,
     cancelled_at: row.cancelled_at,
-    course: course ? { id: course.id, name: course.name, subject: course.subject, colour: course.colour } : null,
+    course: course ? { id: course.id, name: course.name, subject: course.subject, colour: course.colour, kind: course.kind } : null,
     tutor: tutor ? personOut(tutor) : null,
     students: { count: students.length, items: students.slice(0, studentItems).map(personOut) },
     topic: row.plan_topic_id && context.topics.has(row.plan_topic_id) ? { id: row.plan_topic_id, title: (context.topics.get(row.plan_topic_id) as { title: string }).title } : null,
