@@ -149,7 +149,8 @@ describe('New lesson wizard container', () => {
     await toPaymentStep()
     fireEvent.click(screen.getByRole('radio', { name: 'Paid' }))
     expect(await screen.findByText(/Payments go to ADA OBI/)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'GBP' } })
+    fireEvent.click(screen.getByRole('button', { name: /Currency/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Pound|GBP/ }))
     fireEvent.change(screen.getByLabelText('Price'), { target: { value: '20' } })
     expect(screen.queryByText(/naira/i)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -168,7 +169,8 @@ describe('New lesson wizard container', () => {
     await toPaymentStep()
     fireEvent.click(screen.getByRole('radio', { name: 'Paid' }))
     expect(await screen.findByText(/Payments go to ADA OBI/)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'GBP' } })
+    fireEvent.click(screen.getByRole('button', { name: /Currency/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Pound|GBP/ }))
     fireEvent.change(screen.getByLabelText('Price'), { target: { value: '20' } })
     const pick = await screen.findByRole('radio', { name: /Let them pick after paying/ })
     await waitFor(() => expect(pick).not.toBeDisabled())
@@ -182,13 +184,15 @@ describe('New lesson wizard container', () => {
     expect(await screen.findByDisplayValue('https://kanvise.com/pay/pick')).toBeInTheDocument()
   })
 
-  it('keeps "Let them pick" off until the tutor has weekly hours', async () => {
+  it('lets the tutor choose "Let them pick" with no weekly hours and tells them to set hours', async () => {
     renderContainer()
     await toPaymentStep()
     fireEvent.click(screen.getByRole('radio', { name: 'Paid' }))
     const pick = await screen.findByRole('radio', { name: /Let them pick after paying/ })
-    await waitFor(() => expect(screen.getByText(/Set your weekly hours first/)).toBeInTheDocument())
-    expect(pick).toBeDisabled()
+    expect(pick).not.toBeDisabled()
+    fireEvent.click(pick)
+    expect(await screen.findByText(/haven't set your weekly hours yet/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Set your hours' })).toBeInTheDocument()
   })
 
   it('stops a paid lesson until a bank account is added', async () => {

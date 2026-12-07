@@ -105,7 +105,8 @@ export function LessonsClient() {
       <LessonsListView
         state={state}
         filters={filters}
-        canSchedule={Boolean(list.data?.hasCourses)}
+        // An admin can always schedule: with no course the wizard opens as a one-off lesson.
+        canSchedule={adminView || Boolean(list.data?.hasCourses)}
         canCreateCourse={adminView}
         showTutors={showTutors}
         tutors={tutors}
@@ -118,11 +119,7 @@ export function LessonsClient() {
           else update(patch)
         }}
         onRetry={() => void list.refetch()}
-        onNew={() => {
-          // With no course yet the New lesson button sends an admin to create one first.
-          if (list.data && !list.data.hasCourses && adminView) router.push('/dashboard/courses?new=1')
-          else setWizard(true)
-        }}
+        onNew={() => setWizard(true)}
       />
       <NewLessonWizardContainer
         open={wizardOpen}

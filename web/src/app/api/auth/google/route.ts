@@ -21,7 +21,13 @@ export async function GET(request: Request) {
     const callback = new URL('/api/auth/callback', url.origin)
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: callback.toString(), skipBrowserRedirect: true },
+      options: {
+        redirectTo: callback.toString(),
+        skipBrowserRedirect: true,
+        // Signing out of Kanvise does not sign out of Google, so always ask
+        // which Google account to use.
+        queryParams: { prompt: 'select_account' },
+      },
     })
     if (error || !data.url) throw error || new Error('Google sign-in could not be started')
 

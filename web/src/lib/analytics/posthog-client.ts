@@ -16,6 +16,25 @@ import type { AnalyticsEventName, AnalyticsEvents } from './events'
 
 let started = false
 
+/**
+ * Kanvise look for the Support chat (tokens from `globals.css`: blue rose
+ * primary, warm neutral surfaces, Poppins). Light only: the app has no dark
+ * theme to match. Values must not contain `{ } ; < >` or the widget ignores them.
+ */
+export const SUPPORT_WIDGET_THEME = {
+  colorScheme: 'light',
+  primary: '#2e2877',
+  primaryText: '#ffffff',
+  background: '#ffffff',
+  surface: '#f0eded',
+  text: '#1b1c1c',
+  mutedText: '#615e6b',
+  border: '#e4e2e1',
+  agentBubble: '#f0eded',
+  fontFamily: 'Poppins, Arial, sans-serif',
+  borderRadius: '16px',
+} as const
+
 export function analyticsEnabled() {
   return started
 }
@@ -30,7 +49,22 @@ export function analyticsEnabled() {
 const ANONYMOUS = { persistence: 'memory' as const, disable_session_recording: true, disable_surveys: true }
 const SIGNED_IN = { persistence: 'localStorage+cookie' as const, disable_session_recording: false, disable_surveys: false }
 
-export function startAnalytics(env: NodeJS.ProcessEnv = process.env) {
+/**
+ * Next.js puts `NEXT_PUBLIC_*` values into browser code only where each one is
+ * written out as `process.env.NAME`. Reading them from `process.env` passed
+ * around as an object gives nothing in the browser.
+ */
+function publicEnv() {
+  return {
+    NODE_ENV: process.env.NODE_ENV,
+    NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
+    NEXT_PUBLIC_POSTHOG_UI_HOST: process.env.NEXT_PUBLIC_POSTHOG_UI_HOST,
+    NEXT_PUBLIC_POSTHOG_ENVIRONMENT: process.env.NEXT_PUBLIC_POSTHOG_ENVIRONMENT,
+    NEXT_PUBLIC_SENTRY_RELEASE: process.env.NEXT_PUBLIC_SENTRY_RELEASE,
+  }
+}
+
+export function startAnalytics(env: NodeJS.ProcessEnv = publicEnv()) {
   const key = env.NEXT_PUBLIC_POSTHOG_KEY?.trim()
   if (started || !key || typeof window === 'undefined') return
 
@@ -49,6 +83,7 @@ export function startAnalytics(env: NodeJS.ProcessEnv = process.env) {
       recordBody: false,
     },
     enable_recording_console_log: false,
+    conversations: { theme: { ...SUPPORT_WIDGET_THEME } },
     ...ANONYMOUS,
   })
 
@@ -77,4 +112,26 @@ export function resetPerson() {
   posthog.stopSessionRecording()
   posthog.reset()
   posthog.set_config(ANONYMOUS)
+  posthog.clearIdentity?.()
+}
+
+/**
+ * Support widget: proves who the signed-in person is so they only see their own
+ * tickets. `hash` is signed by the API (`GET /support/identity`), never here.
+ */
+export function setSupportIdentity(distinctId: string, hash: string) {
+  if (!started) return
+  posthog.setIdentity(distinctId, hash)
+}
+
+/** True when PostHog has loaded the widget. */
+export function supportChatAvailable() {
+  return started && posthog.conversations?.isAvailable?.() === true
+}
+
+/** Opens the Support chat panel. Returns false when it cannot be shown. */
+export function openSupportChat() {
+  if (!supportChatAvailable()) return false
+  posthog.conversations.open()
+  return true
 }

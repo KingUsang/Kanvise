@@ -13,7 +13,7 @@ import { toast } from '@/lib/toast'
 
 /**
  * Optional: payers pick from the tutor's Calendly instead of their Kanvise hours.
- * Hidden entirely when this Kanvise has no Calendly app set up, so nobody sees a dead button.
+ * When this Kanvise has no Calendly app set up the card says so and offers no button, so nobody meets a dead one.
  */
 export function CalendlyCard() {
   const accountId = useActiveAccountId()
@@ -29,7 +29,17 @@ export function CalendlyCard() {
 
   useEffect(() => { if (result === 'connected') void queryClient.invalidateQueries({ queryKey: key }) }, [result, queryClient, key])
 
-  if (status.isLoading || status.isError || !status.data?.configured) return null
+  if (status.isLoading) return null
+  if (status.isError || !status.data?.configured) {
+    return (
+      <Card className="space-y-2">
+        <h3 className="text-dashboard-section-title font-medium text-dashboard-foreground">Calendly</h3>
+        <p className="text-dashboard-muted">
+          {status.isError ? "We couldn't check Calendly right now. Reload to try again." : "Calendly isn't switched on for Kanvise yet. Once it is, you'll connect it here."}
+        </p>
+      </Card>
+    )
+  }
 
   async function run(action: () => Promise<void>) {
     setBusy(true)

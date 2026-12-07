@@ -1,8 +1,10 @@
 'use client'
 
-import { CheckCircle2, Info, Landmark } from 'lucide-react'
+import { CheckCircle2, ChevronDown, Info, Landmark } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Menu } from '@/components/ui/menu'
+import { actionControlClassName } from '@/components/dashboard/action-controls'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { PRICE_CURRENCIES, CURRENCY_LABELS, type PriceCurrency } from '@/lib/payments-api'
 import { rememberCurrency, type PaymentErrors, type PaymentValues } from './payment-model'
@@ -62,17 +64,23 @@ export function PaymentFields({ values, errors, onChange, payout, onAddPayout, o
           <div className="space-y-1.5">
             <label htmlFor="payment-price" className="block text-sm font-normal text-dashboard-foreground">Price</label>
             <div className="flex gap-2">
-              <select
-                aria-label="Currency"
-                className={`${fieldControlClassName} w-32 shrink-0`}
-                value={values.currency}
-                onChange={(event) => { const currency = event.target.value as PriceCurrency; rememberCurrency(currency); onChange({ currency }) }}
-              >
-                {PRICE_CURRENCIES.map((currency) => <option key={currency} value={currency}>{CURRENCY_LABELS[currency]}</option>)}
-              </select>
+              <Menu
+                label="Currency"
+                iconOnly={false}
+                placement="bottom-start"
+                triggerVariant="outline"
+                triggerClassName={`${actionControlClassName({ variant: 'outline', size: 'default' })} min-h-11 shrink-0 gap-2`}
+                menuClassName="w-56"
+                trigger={<><span className="sr-only">Currency: </span>{values.currency}<ChevronDown aria-hidden="true" className="size-4" /></>}
+                items={PRICE_CURRENCIES.map((currency) => ({
+                  label: CURRENCY_LABELS[currency],
+                  detail: currency === values.currency ? 'Selected' : undefined,
+                  onSelect: () => { rememberCurrency(currency as PriceCurrency); onChange({ currency }) },
+                }))}
+              />
               <input
                 id="payment-price"
-                className={fieldControlClassName}
+                className={`${fieldControlClassName} min-w-0 flex-1`}
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder="0.00"
