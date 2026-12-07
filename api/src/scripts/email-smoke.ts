@@ -26,7 +26,7 @@ export const smokeInputs: { [K in EmailEventName]: EmailTemplateInputs[K] } = {
   },
   payment_receipt: {
     payerName: 'Ada', tutorName: 'Emmanuel Usang', schoolName: 'Kanvise Demo School', title: 'Algebra trial lesson',
-    price: '£20.00', nairaCharged: '₦43,120.00', paymentReference: 'KPL-SMOKE-001', paidAt: '2026-12-06T12:00:00Z',
+    price: '£20.00', paymentReference: 'KPL-SMOKE-001', paidAt: '2026-12-06T12:00:00Z',
     actionUrl: `${baseUrl}/book/SMOKE`, actionLabel: 'Pick your time', whenText: null,
   },
   payment_booking: {

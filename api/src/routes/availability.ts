@@ -80,7 +80,7 @@ availabilityRouter.put('/', staff, async (c) => {
       const inserted = await db.from('tutor_availability').insert(windows.map((window) => ({ school_id: schoolId, tutor_id: tutor, weekday: window.weekday, start_local: window.start, end_local: window.end })))
       if (inserted.error) throw inserted.error
     }
-    const saved = await db.from('booking_settings').upsert({ school_id: schoolId, tutor_id: tutor, ...settings, updated_at: new Date().toISOString() }, { onConflict: 'school_id,tutor_id' })
+    const saved = await db.from('booking_settings').upsert({ school_id: schoolId, tutor_id: tutor, ...settings, hours_are_default: false, updated_at: new Date().toISOString() }, { onConflict: 'school_id,tutor_id' })
     if (saved.error) throw saved.error
     return c.json({ data: { tutor_id: tutor, windows, settings } })
   } catch (error) {

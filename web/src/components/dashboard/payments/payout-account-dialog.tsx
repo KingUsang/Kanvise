@@ -101,7 +101,7 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
       busy={saving}
       size="sm"
       title={changing ? 'Change your bank account' : 'Add your bank account'}
-      subtitle="Payments from your students go here, in naira."
+      subtitle="Payments from your students go here."
       footer={(
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>

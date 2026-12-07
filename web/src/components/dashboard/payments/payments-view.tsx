@@ -69,7 +69,7 @@ export const shortDate = (value: string | null) => value
 /** State A: nothing can be paid until a bank account exists. */
 export function GetPaidIntro({ canEdit, onAddBank }: { canEdit: boolean; onAddBank: () => void }) {
   const steps = [
-    { icon: Landmark, title: 'Add your bank account', body: 'Your payments are sent here, in naira.' },
+    { icon: Landmark, title: 'Add your bank account', body: 'Your payments are sent here.' },
     { icon: Link2, title: 'Create a paid lesson or course', body: 'Set a price in naira, dollars, pounds or euros.' },
     { icon: Share2, title: 'Share the link', body: 'Copy it, or send it by email or WhatsApp.' },
   ]
@@ -79,7 +79,7 @@ export function GetPaidIntro({ canEdit, onAddBank }: { canEdit: boolean; onAddBa
         <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-dashboard-control bg-dashboard-surface-subtle text-dashboard-muted"><Wallet className="size-5" /></span>
         <div>
           <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Get paid through Kanvise</h2>
-          <p className="mt-1 text-dashboard-small text-dashboard-muted">Students and parents pay by card from anywhere. You receive naira in your bank.</p>
+          <p className="mt-1 text-dashboard-small text-dashboard-muted">Students and parents pay by card from anywhere. The money goes to your bank.</p>
         </div>
       </div>
       <ol className="grid gap-3 md:grid-cols-3">
@@ -94,10 +94,6 @@ export function GetPaidIntro({ canEdit, onAddBank }: { canEdit: boolean; onAddBa
         ))}
       </ol>
       {canEdit ? <Button onClick={onAddBank}>Add bank account</Button> : <p className="text-dashboard-small text-dashboard-muted">Ask an admin to add the bank account.</p>}
-      <details className="text-dashboard-small text-dashboard-muted">
-        <summary className="min-h-11 cursor-pointer py-3 font-medium text-dashboard-foreground">How fees work</summary>
-        <p>The payer pays the card fee. You get your full price. Prices in £, $ or € are converted to naira when they pay.</p>
-      </details>
     </Card>
   )
 }
@@ -147,7 +143,7 @@ export function Tiles({ totals, period, onPeriod, onFilter, onLinks }: {
             type="button"
             aria-pressed={period === item.id}
             onClick={() => onPeriod(item.id)}
-            className={`min-h-11 rounded-full px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${period === item.id ? 'bg-dashboard-foreground text-dashboard-surface' : 'text-dashboard-muted hover:bg-dashboard-surface-subtle'}`}
+            className={`min-h-11 rounded-full px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${period === item.id ? 'bg-dashboard-surface-hover text-dashboard-foreground' : 'text-dashboard-muted hover:bg-dashboard-surface-subtle'}`}
           >{item.label}</button>
         ))}
       </div>
@@ -175,7 +171,7 @@ export function OrdersToolbar({ filter, onFilter, search, onSearch }: { filter: 
             type="button"
             aria-pressed={filter === item.id}
             onClick={() => onFilter(item.id)}
-            className={`min-h-11 shrink-0 rounded-full border px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${filter === item.id ? 'border-dashboard-foreground bg-dashboard-foreground text-dashboard-surface' : 'border-dashboard-outline text-dashboard-muted hover:bg-dashboard-surface-subtle'}`}
+            className={`min-h-11 shrink-0 rounded-full border px-4 text-dashboard-small font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${filter === item.id ? 'border-dashboard-outline-strong bg-dashboard-surface-hover text-dashboard-foreground' : 'border-dashboard-outline text-dashboard-muted hover:bg-dashboard-surface-subtle'}`}
           >{item.label}</button>
         ))}
       </div>
@@ -257,7 +253,7 @@ export function LinksList({ links, onCopy, onEmail, onClose, whatsappHref }: {
         { label: 'Copy link', onSelect: () => onCopy(link) },
         { label: 'Send by email', onSelect: () => onEmail(link) },
         { label: 'Share on WhatsApp', href: whatsappHref(link), external: true },
-        { label: 'Open page', href: link.url, external: true },
+        { label: 'Preview', href: link.url, external: true },
         { type: 'separator' },
         { label: 'Close link', tone: 'danger', disabled: link.status !== 'active', onSelect: () => onClose(link) },
       ]}

@@ -66,12 +66,12 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
     actionLabel = 'Join your lesson'
     if (lesson) {
       const words = lessonWords(lesson.scheduled_at, lesson.timezone || 'UTC')
-      whenText = `${words.weekday} at ${words.time} (${lesson.timezone || 'UTC'})`
+      const city = (lesson.timezone || 'UTC').split('/').pop()!.replace(/_/g, ' ')
+      whenText = `${words.weekday} at ${words.time} (${city} time)`
     }
   }
 
   const price = formatMinor(Number(order.price_minor), order.price_currency as PriceCurrency)
-  const nairaCharged = order.price_currency === 'NGN' ? null : formatMinor(Number(order.amount_kobo), 'NGN')
   await sendPaymentReceiptEmail({
     to: order.payer_email,
     idempotencyKey: `payment-receipt:${order.id}`,
@@ -80,7 +80,6 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
     schoolName: school?.name || 'Kanvise',
     title: offer.title,
     price,
-    nairaCharged,
     paymentReference: order.reference,
     paidAt: order.paid_at,
     actionUrl,
@@ -117,68 +116,74 @@ export async function handlePaymentStudentInvitation(orderId: string) {
     .select('id, school_id, offer_id, status, student_id').eq('id', orderId).maybeSingle()
   if (error) throw error
   if (!order || order.status !== 'successful' || !order.student_id) return
+  const { data: offer, error: offerError } = await db.from('payment_offers')
+    .select('title, tutor_id, created_by').eq('id', order.offer_id).maybeSingle()
+  if (offerError) throw offerError
+  if (!offer) return
+  await inviteStudent({
+    schoolId: order.school_id, studentId: order.student_id, invitedBy: offer.created_by, tutorId: offer.tutor_id, title: offer.title,
+    source: { key: 'payment_order_id', id: order.id }, idempotencyKey: `payment-student-invitation:${order.id}`,
+  })
+}
 
+/** One account invitation per `source` (an order or a booking), and none for someone already on Kanvise here. */
+export async function inviteStudent(input: {
+  schoolId: string
+  studentId: string
+  invitedBy: string
+  tutorId: string
+  title: string
+  source: { key: 'payment_order_id' | 'lesson_booking_id'; id: string }
+  idempotencyKey: string
+}) {
   const { data: student, error: studentError } = await db.from('user_profiles')
-    .select('id, first_name, last_name, email, supabase_auth_id, onboarding_status').eq('id', order.student_id).maybeSingle()
+    .select('id, first_name, last_name, email, supabase_auth_id, onboarding_status').eq('id', input.studentId).maybeSingle()
   if (studentError) throw studentError
   const email = typeof student?.email === 'string' ? student.email.trim().toLowerCase() : ''
   if (!student || !email) return
   if (student.supabase_auth_id || student.onboarding_status === 'active') return
 
   const { data: memberships, error: membershipError } = await db.from('account_memberships')
-    .select('id').eq('school_id', order.school_id).eq('person_id', student.id).eq('status', 'active').limit(1)
+    .select('id').eq('school_id', input.schoolId).eq('person_id', student.id).eq('status', 'active').limit(1)
   if (membershipError) throw membershipError
   if ((memberships || []).length > 0) return
 
   const { data: earlier, error: earlierError } = await db.from('account_invitations')
-    .select('id, metadata').eq('school_id', order.school_id).eq('student_profile_id', student.id).eq('role', 'student')
+    .select('id, metadata').eq('school_id', input.schoolId).eq('student_profile_id', student.id).eq('role', 'student')
   if (earlierError) throw earlierError
   const alreadySent = ((earlier || []) as Array<{ metadata: Record<string, unknown> | null }>)
-    .some((row) => row.metadata?.payment_order_id === order.id && Boolean(row.metadata?.email_sent_at))
+    .some((row) => row.metadata?.[input.source.key] === input.source.id && Boolean(row.metadata?.email_sent_at))
   if (alreadySent) return
 
-  const { data: offer, error: offerError } = await db.from('payment_offers')
-    .select('title, tutor_id, created_by').eq('id', order.offer_id).maybeSingle()
-  if (offerError) throw offerError
-  if (!offer) return
   const frontend = (process.env.FRONTEND_URL || '').replace(/\/$/, '')
   if (!frontend) throw new Error('FRONTEND_URL is not configured')
   const [{ data: school }, { data: tutor }] = await Promise.all([
-    db.from('schools').select('name').eq('id', order.school_id).maybeSingle(),
-    db.from('user_profiles').select('first_name, last_name').eq('id', offer.tutor_id).maybeSingle(),
+    db.from('schools').select('name').eq('id', input.schoolId).maybeSingle(),
+    db.from('user_profiles').select('first_name, last_name').eq('id', input.tutorId).maybeSingle(),
   ])
   const invitedByName = [tutor?.first_name, tutor?.last_name].filter(Boolean).join(' ') || 'Your tutor'
   const schoolName = school?.name || 'Kanvise'
+  const metadata = {
+    first_name: student.first_name || '', last_name: student.last_name || '', school_name: schoolName,
+    programme_name: input.title, invited_by_name: invitedByName, app_url: frontend, [input.source.key]: input.source.id,
+  }
 
   const durable = await createAccountInvitation({
-    schoolId: order.school_id,
-    invitedBy: offer.created_by,
-    role: 'student',
-    email,
-    studentProfileId: student.id,
-    metadata: {
-      first_name: student.first_name || '', last_name: student.last_name || '', school_name: schoolName,
-      programme_name: offer.title, invited_by_name: invitedByName, app_url: frontend, payment_order_id: order.id,
-    },
+    schoolId: input.schoolId, invitedBy: input.invitedBy, role: 'student', email, studentProfileId: student.id, metadata,
   })
   await sendStudentInvitation({
     to: email,
     inviteUrl: `${frontend}/invite?token=${encodeURIComponent(durable.token)}`,
-    invitedByName, schoolName, programmeName: offer.title, expiresAt: durable.expiresAt,
-    idempotencyKey: `payment-student-invitation:${order.id}`,
+    invitedByName, schoolName, programmeName: input.title, expiresAt: durable.expiresAt,
+    idempotencyKey: input.idempotencyKey,
   })
   // Only marks the record. If this write fails the invitation was still sent, so it is logged, not retried.
   try {
-    const { error: markError } = await db.from('account_invitations').update({
-      metadata: {
-        first_name: student.first_name || '', last_name: student.last_name || '', school_name: schoolName,
-        programme_name: offer.title, invited_by_name: invitedByName, app_url: frontend, payment_order_id: order.id,
-        email_sent_at: new Date().toISOString(),
-      },
-    }).eq('id', durable.invitation.id)
+    const { error: markError } = await db.from('account_invitations')
+      .update({ metadata: { ...metadata, email_sent_at: new Date().toISOString() } }).eq('id', durable.invitation.id)
     if (markError) throw markError
   } catch (markError) {
-    console.error('[payments] Could not mark the student invitation as sent', { orderId: order.id, message: markError instanceof Error ? markError.message : 'unknown' })
+    console.error('[payments] Could not mark the student invitation as sent', { source: input.source.id, message: markError instanceof Error ? markError.message : 'unknown' })
   }
 }
 
@@ -204,7 +209,7 @@ async function loadBookingContext(orderId: string, lessonId: string) {
   return { order, offer, lesson, tutor, tutorName, whenText: `${words.weekday} at ${words.time} (${zone})` }
 }
 
-function calendarFor(context: NonNullable<BookingContext>, attendeeEmail: string, url: string, cancel: boolean) {
+export function calendarFor(context: { lesson: { id: string; scheduled_at: string; duration_minutes: number }; offer: { title: string }; tutorName: string }, attendeeEmail: string, url: string, cancel: boolean) {
   return buildIcs({
     uid: context.lesson.id, startsAt: new Date(context.lesson.scheduled_at), durationMinutes: context.lesson.duration_minutes,
     title: context.offer.title, description: `Lesson with ${context.tutorName} on Kanvise.`, url,

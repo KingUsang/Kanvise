@@ -84,18 +84,15 @@ describe('payment links (tutor side)', () => {
     expect(data.status).toBe('active')
   })
 
-  it('makes a link whose payer picks the time, but only once the tutor has weekly hours', async () => {
+  it('makes a link whose payer picks the time, giving a tutor with no hours the default ones', async () => {
     const pick = { target: 'lesson', title: 'Algebra trial', price: '20', currency: 'GBP', tutor_id: TUTOR, booking_source: 'kanvise', duration_minutes: 60 }
     mocks.db = seed({ tutor_availability: [] })
-    mocks.db.rpcHandlers.course_tutor_is_eligible = () => ({ data: true })
-    const without = await post(paymentLinksRouter, '/', pick)
-    expect(without.status).toBe(409)
-    expect((await without.json()).code).toBe('HOURS_REQUIRED')
-    mocks.db = seed({ tutor_availability: [{ id: 'h1', school_id: A, tutor_id: TUTOR, weekday: 2, start_local: '14:00:00', end_local: '17:00:00' }] })
     mocks.db.rpcHandlers.course_tutor_is_eligible = () => ({ data: true })
     const made = await post(paymentLinksRouter, '/', pick)
     expect(made.status).toBe(201)
     expect((await made.json()).data.booking).toBe('payer_picks')
+    expect(mocks.db.rows('tutor_availability')).toHaveLength(6)
+    expect(mocks.db.rows('booking_settings')[0]).toMatchObject({ tutor_id: TUTOR, hours_are_default: true })
   })
 
   it('refuses until the account has a payout bank account', async () => {
@@ -249,7 +246,7 @@ describe('payment links (payer side)', () => {
     const response = await publicPaymentsRouter.request('/orders/KPL-00000000-0000-0000-0000-000000000001')
     const text = await response.text()
     expect(response.status).toBe(200)
-    expect(JSON.parse(text).data).toMatchObject({ status: 'successful', price: '£20.00', naira: '₦40,000.00', booking_status: 'awaiting' })
+    expect(JSON.parse(text).data).toMatchObject({ status: 'successful', price: '£20.00', booking_status: 'awaiting' })
     expect(text).not.toMatch(/book\//)
   })
 })

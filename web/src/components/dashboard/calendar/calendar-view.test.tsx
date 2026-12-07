@@ -23,7 +23,7 @@ const MONTH_VIEWS = ['day', 'week', 'month'] as const
 function setup(state: CalendarState, over: Partial<Parameters<typeof CalendarView>[0]> = {}) {
   const handlers = {
     onViewChange: vi.fn(), onNavigate: vi.fn(), onSelect: vi.fn(), onToday: vi.fn(), onOpenDay: vi.fn(), onNew: vi.fn(), onRetry: vi.fn(),
-    onFiltersChange: vi.fn(), onZoneChange: vi.fn(), onShowMore: vi.fn(), onMove: vi.fn(), onReschedule: vi.fn(), onCancel: vi.fn(),
+    onFiltersChange: vi.fn(), onShowMore: vi.fn(), onMove: vi.fn(), onReschedule: vi.fn(), onCancel: vi.fn(),
   }
   render(<CalendarView state={state} view="month" views={[...MONTH_VIEWS]} month="2037-03" selected="2037-03-04" today="2037-03-04" zone="Africa/Lagos" nowLocal="2037-03-04T10:30" online showTutor={false} canMove={() => true} {...handlers} {...over} />)
   return handlers
@@ -44,7 +44,7 @@ describe('Calendar (CAL-01)', () => {
     expect(within(panel).getByRole('link', { name: /Indices/ })).toHaveAttribute('href', '/dashboard/lessons/l-2037-03-04-9')
     // Cancelled lessons are left out unless the Status filter includes them (CAL-06).
     expect(within(panel).queryByText('Cancelled')).not.toBeInTheDocument()
-    expect(screen.getByText(/^Times in Lagos time/)).toBeInTheDocument()
+    expect(screen.queryByText(/Times in/)).not.toBeInTheDocument()
   })
 
   it('selects a day, moves months and goes back to today', () => {

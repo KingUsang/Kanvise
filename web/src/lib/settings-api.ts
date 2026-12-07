@@ -1,3 +1,4 @@
+import { rememberZone } from '@/lib/time-zone'
 import { getApiUrl } from '@/config/api'
 import { apiRequest } from '@/lib/api-request'
 
@@ -90,6 +91,7 @@ export async function fetchMyProfile() {
 
 export async function saveMyProfile(patch: Partial<Pick<MyProfile, 'first_name' | 'last_name' | 'bio' | 'display_name' | 'whatsapp_number' | 'timezone'>>) {
   const body = await apiRequest<{ user: MyProfile }>(`${getApiUrl()}/auth/me`, SAVE_FAILED, { method: 'PATCH', headers: json, body: JSON.stringify(patch) })
+  if ('timezone' in patch) rememberZone(body.user.timezone)
   return body.user
 }
 

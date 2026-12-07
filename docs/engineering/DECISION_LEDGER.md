@@ -119,12 +119,13 @@ owner approved them on 28 Nov 2026, and each row's note records this.
 | ENF-006 | Change evidence | PR and release evidence is proportional to risk and explicitly covers standards, deviations, security, states, compatibility, operations, verification, and worktree scope. | Approved | More review evidence for risky work reduces hidden cross-cutting failures. |
 | PAY-101 | Payments | One-off lessons exist. A new lesson defaults to "Just one lesson", backed by a hidden `lesson_only` course; the course is fixed only when the wizard opens from a course. | Proposed | Reverses `00-decisions.md` section 2 ("no one-off lessons"). Awaiting owner sign-off with the PR. |
 | PAY-102 | Payments | A paid course can be created with no students; payers become students. Seats default from onboarding `class_format`. | Proposed | Reverses CW-2 "at least one student" for paid courses. |
-| PAY-103 | Payments | The tutor sets the lesson time, or the payer picks a slot after paying (Kanvise availability, or the tutor's own Calendly). Google Calendar sync is later. | Proposed | Payer-picked time needs weekly hours or a Calendly event type before the link can be made. |
+| PAY-103 | Payments | The tutor sets the lesson time, or the payer picks a slot after paying (Kanvise availability, or the tutor's own Calendly). Google Calendar sync is later. | Proposed | A tutor with no weekly hours gets default hours when the link is made (see PAY-109). |
 | PAY-104 | Payments | The payer becomes a student of the account by email, enrolled at once on payment, with the join link in the receipt. | Proposed | Account invitation emails after payment are not built yet. |
 | PAY-105 | Payments | No Kanvise fee for now. The tutor receives the full price; the payer pays Paystack's card fee (Paystack "Pass fees to customers"). | Proposed | Resolves DEV-PAY-013 for payment links only. The Paystack setting is account-wide, so it also affects the old course checkout. |
 | PAY-106 | Payments | Prices can be set in NGN, USD, GBP, EUR or CAD and are settled in NGN at a rate locked on the order. | Proposed | Paystack charges NGN only on this account. Both amounts are stored and shown. |
 | PAY-107 | Payments | Only independent tutors, agency admins and owners create paid lessons or courses and manage payouts; agency tutors see a read-only "Paid" chip. | Proposed | Enforced in Hono with membership roles, not only in the UI. |
 | PAY-108 | Payments | The setup checklist gains a skippable sixth step, "Get paid". | Proposed | Amends SET-01 ("total is always 5"). |
+| PAY-109 | Payments | A tutor can share a free booking link. People book with a name and an email, with no account and no payment. A tutor who has set no hours is bookable Monday to Saturday, 9am to 6pm, until they change it. | Proposed | Reverses `00-decisions.md` section 15 ("public booking page later"). Owner approved the plan in conversation; awaiting sign-off with the PR. |
 
 ## Remaining slices
 

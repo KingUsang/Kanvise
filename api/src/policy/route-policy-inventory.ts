@@ -143,12 +143,16 @@ export const routePolicyInventory: readonly RoutePolicyEntry[] = [
   router('/payments', 'paymentsRouter', 'src/routes/payments.ts', 'protected-account', membershipSequence),
   router('/payment-links', 'paymentLinksRouter', 'src/routes/payment-links.ts', 'protected-account', membershipSequence),
   router('/availability', 'availabilityRouter', 'src/routes/availability.ts', 'protected-account', membershipSequence),
+  router('/booking-pages', 'bookingPagesRouter', 'src/routes/booking-pages.ts', 'protected-account', membershipSequence),
   router('/calendly', 'calendlyRouter', 'src/routes/calendly.ts', 'protected-account', membershipSequence),
   router('/calendly/callback', 'calendlyCallbackRouter', 'src/routes/calendly.ts', 'public', [], {
     exception: 'Calendly redirects the browser here. The signed, 15-minute state value names the tutor and account; nothing is trusted without it.',
   }),
   router('/public/pay', 'publicPaymentsRouter', 'src/routes/public-payments.ts', 'public', [], {
     exception: 'The payment link token in the path is the credential (hashed, revocable, closes with the lesson). It opens one checkout only.',
+  }),
+  router('/public/booking-page', 'publicBookingPagesRouter', 'src/routes/public-booking-pages.ts', 'public', [], {
+    exception: 'A booking link is meant to be shared. It shows free times and takes a free booking, rate limited and capped per email.',
   }),
   router('/public/book', 'publicBookingRouter', 'src/routes/public-booking.ts', 'public', [], {
     exception: 'The booking token in the path is the credential (hashed). It can only book or change that one paid lesson.',

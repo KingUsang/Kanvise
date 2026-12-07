@@ -1,4 +1,4 @@
-import { Text } from '@react-email/components'
+import { Link, Text } from '@react-email/components'
 import type { PaymentBookingEmailInput } from '../types'
 import { BrandedLayout } from './branded-layout'
 import { EmailButton, EmailHeading, templateStyles, type EmailChrome } from './shared'
@@ -8,7 +8,7 @@ export function PaymentBookingEmail({ logoUrl, footer, ...input }: PaymentBookin
   if (input.kind === 'cancelled') {
     return <BrandedLayout preview={`${input.title} was cancelled.`} logoUrl={logoUrl} footer={footer}>
       <EmailHeading eyebrow="LESSON CANCELLED">{payer ? 'Your lesson was cancelled.' : `${input.otherName} cancelled their lesson.`}</EmailHeading>
-      <Text style={templateStyles.copy}>{payer ? <>Your booking for <strong>{input.title}</strong> with {input.tutorName} was cancelled. Your payment still counts: pick a new time whenever you are ready.</> : <><strong>{input.title}</strong> was cancelled by {input.otherName}. They can pick a new time. The time is free again.</>}</Text>
+      <Text style={templateStyles.copy}>{payer ? <>Your booking for <strong>{input.title}</strong> with {input.tutorName} was cancelled. {input.free ? 'Pick a new time whenever you are ready.' : 'Your payment still counts: pick a new time whenever you are ready.'}</> : <><strong>{input.title}</strong> was cancelled by {input.otherName}. They can pick a new time. The time is free again.</>}</Text>
       {input.whenText ? <Text style={templateStyles.detail}><strong>Was:</strong> {input.whenText}</Text> : null}
       <EmailButton href={input.actionUrl}>{input.actionLabel}</EmailButton>
     </BrandedLayout>
@@ -25,6 +25,7 @@ export function PaymentBookingEmail({ logoUrl, footer, ...input }: PaymentBookin
     <Text style={templateStyles.copy}>{payer ? <><strong>{input.title}</strong> with {input.tutorName} is on the calendar.</> : <><strong>{input.title}</strong> is on your calendar.</>}</Text>
     {input.whenText ? <Text style={templateStyles.detail}><strong>When:</strong> {input.whenText}</Text> : null}
     <EmailButton href={input.actionUrl}>{input.actionLabel}</EmailButton>
-    <Text style={templateStyles.note}>A calendar invite is attached. {payer ? 'You can cancel or change the time from the link in your receipt, until the notice window closes.' : ''}</Text>
+    <Text style={templateStyles.note}>A calendar invite is attached. {payer && !input.free ? 'You can cancel or change the time from the link in your receipt, until the notice window closes.' : ''}</Text>
+    {payer && input.manageUrl ? <Text style={templateStyles.note}><Link href={input.manageUrl}>Change or cancel this lesson</Link></Text> : null}
   </BrandedLayout>
 }

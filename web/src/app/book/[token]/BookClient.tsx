@@ -1,40 +1,41 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarCheck, CheckCircle2, Loader2 } from 'lucide-react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Check, Loader2 } from 'lucide-react'
+import { BookingFlow, type BookResult } from '@/components/booking/booking-flow'
+import { longMoment, lengthLabel, zoneCity } from '@/components/booking/format'
+import { PublicFrame } from '@/components/booking/frame'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { fieldControlClassName } from '@/components/ui/field'
+import { Skeleton } from '@/components/ui/skeleton'
 import { ApiRequestError } from '@/lib/api-request'
 import { bookSlot, cancelBooking, confirmCalendlyBooking, fetchBooking, fetchSlots, type BookingView } from '@/lib/public-booking-api'
 
-const RANGE_DAYS = 14
+/** How far ahead to ask for times. The API trims this to the tutor's own limit. */
+const RANGE_DAYS = 120
+const TIME_GONE = ['SLOT_TAKEN', 'TOO_SOON', 'TOO_FAR']
 
-const dayKey = (iso: string, zone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))
-const dayLabel = (iso: string, zone: string) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso))
-const clock = (iso: string, zone: string) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso))
-const longMoment = (iso: string, zone: string) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true, timeZoneName: 'short' }).format(new Date(iso))
-const hourIn = (iso: string, zone: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }).format(new Date(iso)))
-
-function groupOf(iso: string, zone: string) {
-  const hour = hourIn(iso, zone)
-  return hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening'
-}
-
-function zones() {
-  try { return (Intl as any).supportedValuesOf('timeZone') as string[] } catch { return [] }
-}
+const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone } catch { return 'UTC' } }
 
 type Load = { kind: 'loading' } | { kind: 'missing' } | { kind: 'error'; message: string } | { kind: 'ready'; booking: BookingView }
 
+function Message({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <PublicFrame>
+      <div className="space-y-3">
+        <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">{title}</h1>
+        {children}
+      </div>
+    </PublicFrame>
+  )
+}
+
 export default function BookClient({ token }: { token: string | null }) {
   const [load, setLoad] = useState<Load>(token ? { kind: 'loading' } : { kind: 'missing' })
-  const [zone, setZone] = useState(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone } catch { return 'UTC' } })
+  const [zone] = useState(deviceZone)
   const [slots, setSlots] = useState<string[] | null>(null)
   const [hasHours, setHasHours] = useState(true)
   const [slotError, setSlotError] = useState<string | null>(null)
-  const [day, setDay] = useState<string | null>(null)
-  const [chosen, setChosen] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [justBooked, setJustBooked] = useState(false)
@@ -85,33 +86,17 @@ export default function BookClient({ token }: { token: string | null }) {
     return () => window.removeEventListener('message', onMessage)
   }, [calendlyUrl, token, refresh])
 
-  const days = useMemo(() => {
-    const map = new Map<string, string[]>()
-    for (const slot of slots ?? []) {
-      const key = dayKey(slot, zone)
-      map.set(key, [...(map.get(key) ?? []), slot])
-    }
-    return map
-  }, [slots, zone])
-  const dayKeys = [...days.keys()]
-  const activeDay = day && days.has(day) ? day : dayKeys[0] ?? null
-
-  async function book() {
-    if (!token || !chosen) return
-    setBusy(true)
-    setFailure(null)
+  async function book(slot: string): Promise<BookResult> {
     try {
-      await bookSlot(token, chosen)
-      setJustBooked(true)
-      setChosen(null)
-      await refresh()
+      await bookSlot(token!, slot)
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : "We couldn't book that time. Try again.")
-      setChosen(null)
       void loadSlots()
-    } finally {
-      setBusy(false)
+      const taken = error instanceof ApiRequestError && TIME_GONE.includes(error.code ?? '')
+      return { ok: false, taken, message: error instanceof Error ? error.message : "We couldn't book that time. Try again." }
     }
+    setJustBooked(true)
+    await refresh()
+    return { ok: true }
   }
 
   async function cancel() {
@@ -130,114 +115,109 @@ export default function BookClient({ token }: { token: string | null }) {
     }
   }
 
-  return (
-    <main className="min-h-dvh bg-dashboard-page px-4 pb-28 pt-8 sm:pb-12 sm:pt-14">
-      <div className="mx-auto w-full max-w-md space-y-6">
-        {load.kind === 'loading' ? <p role="status" className="flex items-center gap-2 text-dashboard-muted"><Loader2 aria-hidden="true" className="size-4 animate-spin" />Opening your booking page…</p> : null}
-        {load.kind === 'missing' ? (
-          <section className="space-y-2 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-6">
-            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">This booking link isn&apos;t available</h1>
-            <p className="text-dashboard-muted">Check the link in your receipt email. If it still doesn&apos;t work, ask your tutor to send it again.</p>
-          </section>
-        ) : null}
-        {load.kind === 'error' ? <Alert role="alert">{load.message} <button type="button" className="underline" onClick={() => void refresh()}>Try again</button></Alert> : null}
+  if (load.kind === 'loading') {
+    return (
+      <PublicFrame>
+        <div role="status" aria-label="Opening your booking page" className="space-y-3">
+          <Skeleton className="h-7 w-2/3 rounded-dashboard-control" />
+          <Skeleton className="h-48 rounded-dashboard-panel" />
+        </div>
+      </PublicFrame>
+    )
+  }
+  if (load.kind === 'missing') {
+    return (
+      <Message title="This booking link isn't available">
+        <p className="text-dashboard-muted">Check the link in your email. If it still doesn&apos;t work, ask your tutor to send it again.</p>
+      </Message>
+    )
+  }
+  if (load.kind === 'error') {
+    return (
+      <Message title="Something went wrong">
+        <Alert role="alert">{load.message}</Alert>
+        <Button icon={false} onClick={() => void refresh()}>Try again</Button>
+      </Message>
+    )
+  }
 
-        {load.kind === 'ready' && load.booking.status === 'booked' && load.booking.lesson ? (
-          <section className="space-y-4 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-6" aria-live="polite">
-            <CheckCircle2 aria-hidden="true" className="size-8 text-dashboard-success" />
-            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">{justBooked ? "You're booked" : 'Your lesson is booked'}</h1>
-            <div className="space-y-1">
-              <p className="font-medium text-dashboard-foreground">{load.booking.title}</p>
-              <p className="text-dashboard-foreground">{longMoment(load.booking.lesson.starts_at, zone)}</p>
-              <p className="text-dashboard-small text-dashboard-muted">With {load.booking.tutor_name} · {load.booking.duration_minutes} minutes</p>
-            </div>
-            <p className="text-dashboard-muted">Your join link and a calendar invite are in your email. It can take a minute to arrive.</p>
-            {load.booking.lesson.can_change ? (
-              <Button variant="outline" disabled={busy} onClick={() => void cancel()}>{busy ? 'Cancelling…' : 'Cancel and pick another time'}</Button>
-            ) : (
-              <p className="text-dashboard-small text-dashboard-muted">To change this lesson, contact {load.booking.tutor_name}.</p>
-            )}
-          </section>
-        ) : null}
+  const { booking } = load
 
-        {awaiting && load.kind === 'ready' && calendlyUrl ? (
-          <>
-            <header className="space-y-1">
-              <h1 className="text-xl font-medium text-dashboard-foreground">Pick a time with {load.booking.tutor_name}</h1>
-              <p className="text-dashboard-muted">{load.booking.title}</p>
-            </header>
-            {failure ? <Alert role="alert">{failure}</Alert> : null}
-            {busy ? <p role="status" className="flex items-center gap-2 text-dashboard-muted"><Loader2 aria-hidden="true" className="size-4 animate-spin" />Confirming your booking…</p> : null}
-            <iframe
-              title={`Book a time with ${load.booking.tutor_name}`}
-              className="h-[700px] w-full rounded-dashboard-panel border border-dashboard-outline bg-white"
-              src={`${calendlyUrl}${calendlyUrl.includes('?') ? '&' : '?'}embed_domain=${encodeURIComponent(typeof window === 'undefined' ? '' : window.location.hostname)}&embed_type=Inline&name=${encodeURIComponent(load.booking.payer_name)}&email=${encodeURIComponent(load.booking.payer_email)}`}
-            />
-          </>
-        ) : null}
-
-        {awaiting && load.kind === 'ready' && !calendlyUrl ? (
-          <>
-            <header className="space-y-1">
-              <h1 className="text-xl font-medium text-dashboard-foreground">Pick a time with {load.booking.tutor_name}</h1>
-              <p className="text-dashboard-muted">{load.booking.title} · {load.booking.duration_minutes} minutes</p>
-            </header>
-            <div className="space-y-1">
-              <label htmlFor="booking-zone" className="text-dashboard-small text-dashboard-muted">Times are shown in</label>
-              <select id="booking-zone" value={zone} onChange={(event) => { setZone(event.target.value); setChosen(null) }} className={fieldControlClassName}>
-                {(zones().includes(zone) ? zones() : [zone, ...zones()]).map((name) => <option key={name} value={name}>{name.replace(/_/g, ' ')}</option>)}
-              </select>
-            </div>
-            {slotError ? <Alert role="alert">{slotError} <button type="button" className="underline" onClick={() => void loadSlots()}>Try again</button></Alert> : null}
-            {failure ? <Alert role="alert">{failure}</Alert> : null}
-            {slots === null && !slotError ? <p role="status" className="flex items-center gap-2 text-dashboard-muted"><Loader2 aria-hidden="true" className="size-4 animate-spin" />Finding free times…</p> : null}
-            {slots !== null && slots.length === 0 ? (
-              <section className="space-y-1 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-5">
-                <p className="font-medium text-dashboard-foreground">{hasHours ? 'No free times in the next two weeks' : `${load.booking.tutor_name} has not set their hours yet`}</p>
-                <p className="text-dashboard-muted">Your payment is safe. {load.booking.tutor_name} has been told, and your link keeps working, so come back to it later.</p>
-              </section>
-            ) : null}
-            {slots && slots.length > 0 && activeDay ? (
-              <>
-                <div role="group" aria-label="Choose a day" className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                  {dayKeys.map((key) => (
-                    <button key={key} type="button" aria-pressed={key === activeDay} onClick={() => { setDay(key); setChosen(null) }}
-                      className={`min-h-11 shrink-0 rounded-dashboard-control border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus ${key === activeDay ? 'border-dashboard-foreground bg-dashboard-foreground text-dashboard-surface' : 'border-dashboard-outline text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}>
-                      {dayLabel(days.get(key)![0], zone)}
-                    </button>
-                  ))}
-                </div>
-                {(['Morning', 'Afternoon', 'Evening'] as const).map((group) => {
-                  const times = (days.get(activeDay) ?? []).filter((slot) => groupOf(slot, zone) === group)
-                  if (times.length === 0) return null
-                  return (
-                    <section key={group} aria-label={group} className="space-y-2">
-                      <h2 className="text-dashboard-small font-medium text-dashboard-muted">{group}</h2>
-                      <div className="flex flex-wrap gap-2">
-                        {times.map((slot) => (
-                          <button key={slot} type="button" aria-pressed={chosen === slot} onClick={() => setChosen(slot)}
-                            className={`min-h-11 min-w-24 rounded-dashboard-control border px-3 text-sm focus-visible:outline-2 focus-visible:outline-dashboard-focus ${chosen === slot ? 'border-dashboard-primary bg-dashboard-primary text-on-primary' : 'border-dashboard-outline text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}>
-                            {clock(slot, zone)}
-                          </button>
-                        ))}
-                      </div>
-                    </section>
-                  )
-                })}
-              </>
-            ) : null}
-            {chosen ? (
-              <div className="fixed inset-x-0 bottom-0 border-t border-dashboard-outline bg-dashboard-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:static sm:rounded-dashboard-panel sm:border">
-                <div className="mx-auto flex max-w-md flex-col gap-3">
-                  <p className="flex items-center gap-2 text-sm text-dashboard-foreground"><CalendarCheck aria-hidden="true" className="size-4 shrink-0" />{longMoment(chosen, zone)}</p>
-                  <Button disabled={busy} onClick={() => void book()}>{busy ? 'Booking…' : 'Book this time'}</Button>
-                </div>
+  if (booking.status === 'booked' && booking.lesson) {
+    return (
+      <PublicFrame>
+        <div className="animate-dashboard-chip-in space-y-5 text-center" aria-live="polite">
+          <span aria-hidden="true" className="animate-dashboard-pop mx-auto flex size-14 items-center justify-center rounded-full bg-dashboard-success-surface text-dashboard-success"><Check className="size-7" /></span>
+          <div className="space-y-1">
+            <h1 className="text-2xl font-medium tracking-[-.02em] text-dashboard-foreground">{justBooked ? "You're booked" : 'Your lesson is booked'}</h1>
+            <p className="text-dashboard-muted">Your lesson link is in your email. It can take a minute to arrive.</p>
+          </div>
+          <dl className="divide-y divide-dashboard-outline rounded-dashboard-panel border border-dashboard-outline text-left text-sm">
+            {[['Lesson', `${booking.title} with ${booking.tutor_name}`], ['When', `${longMoment(booking.lesson.starts_at, zone)} (${zoneCity(zone)} time)`], ['Length', lengthLabel(booking.duration_minutes)]].map(([term, value]) => (
+              <div key={term} className="flex gap-4 px-4 py-3">
+                <dt className="w-16 shrink-0 text-dashboard-muted">{term}</dt>
+                <dd className="min-w-0 text-dashboard-foreground">{value}</dd>
               </div>
-            ) : null}
-          </>
-        ) : null}
-        <p className="text-center text-dashboard-small text-dashboard-muted">Lessons on Kanvise.</p>
-      </div>
-    </main>
+            ))}
+          </dl>
+          {failure ? <Alert role="alert">{failure}</Alert> : null}
+          {booking.lesson.can_change ? (
+            <Button variant="outline" className="w-full" icon={false} pending={busy} pendingLabel="Cancelling…" onClick={() => void cancel()}>Cancel and pick another time</Button>
+          ) : (
+            <p className="text-dashboard-small text-dashboard-muted">To change this lesson, contact {booking.tutor_name}.</p>
+          )}
+        </div>
+      </PublicFrame>
+    )
+  }
+
+  if (calendlyUrl) {
+    return (
+      <PublicFrame wide>
+        <div className="space-y-4">
+          <header className="space-y-1">
+            <h1 className="text-xl font-medium text-dashboard-foreground">Pick a time with {booking.tutor_name}</h1>
+            <p className="text-dashboard-muted">{booking.title}</p>
+          </header>
+          {failure ? <Alert role="alert">{failure}</Alert> : null}
+          {busy ? <p role="status" className="flex items-center gap-2 text-dashboard-muted"><Loader2 aria-hidden="true" className="size-4 animate-spin" />Confirming your booking…</p> : null}
+          <iframe
+            title={`Book a time with ${booking.tutor_name}`}
+            className="h-[700px] w-full rounded-dashboard-panel border border-dashboard-outline bg-white"
+            src={`${calendlyUrl}${calendlyUrl.includes('?') ? '&' : '?'}embed_domain=${encodeURIComponent(typeof window === 'undefined' ? '' : window.location.hostname)}&embed_type=Inline&name=${encodeURIComponent(booking.payer_name)}&email=${encodeURIComponent(booking.payer_email)}`}
+          />
+        </div>
+      </PublicFrame>
+    )
+  }
+
+  if (slotError && slots === null) {
+    return (
+      <Message title={booking.title}>
+        <Alert role="alert">{slotError}</Alert>
+        <Button icon={false} onClick={() => void loadSlots()}>Try again</Button>
+      </Message>
+    )
+  }
+
+  if (slots !== null && slots.length === 0) {
+    return (
+      <Message title={hasHours ? 'No free times right now' : `${booking.tutor_name} has not set their hours yet`}>
+        <p className="text-dashboard-muted">
+          {booking.free ? 'Your link keeps working, so come back to it later.' : `Your payment is safe. ${booking.tutor_name} has been told, and your link keeps working, so come back to it later.`}
+        </p>
+      </Message>
+    )
+  }
+
+  return (
+    <BookingFlow
+      info={{ tutorName: booking.tutor_name, title: booking.title, durationMinutes: booking.duration_minutes, paid: !booking.free }}
+      paidBy={{ name: booking.payer_name, email: booking.payer_email }}
+      slots={slots}
+      zone={zone}
+      today={new Date()}
+      onBook={book}
+    />
   )
 }

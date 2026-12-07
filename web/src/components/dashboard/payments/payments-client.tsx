@@ -208,7 +208,7 @@ export default function PaymentsClient() {
               <Row label="For" value={detail.offer?.title ?? 'Item no longer available'} />
               <Row label="Created" value={shortDate(detail.created_at)} />
               <Row label="Paid" value={shortDate(detail.paid_at)} />
-              <Row label="Received in naira" value={detail.naira.display} />
+              <Row label="Received" value={detail.naira.display} />
               {detail.price.currency === 'NGN' ? null : <Row label="Exchange rate" value={`1 ${detail.price.currency} = ₦${detail.naira.rate.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`} />}
               <Row label="Reference" value={<span className="break-all">{detail.reference}</span>} />
             </dl>

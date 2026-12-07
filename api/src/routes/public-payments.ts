@@ -69,12 +69,10 @@ publicPaymentsRouter.get('/:token', async (c) => {
     if (!ctx) return c.json(NOT_FOUND, 404)
     const { offer } = ctx
     const [availability, who] = await Promise.all([offerAvailability(offer), names(offer)])
-    let nairaEstimate: string | null = null
     let rateUnavailable = false
     if (offer.price_currency !== 'NGN') {
       try {
-        const { rate } = await getRateToNaira(offer.price_currency)
-        nairaEstimate = formatMinor(toKobo(offer.price_minor, rate), 'NGN')
+        await getRateToNaira(offer.price_currency)
       } catch (error) {
         if (!(error instanceof FxUnavailableError)) throw error
         rateUnavailable = true
@@ -89,7 +87,6 @@ publicPaymentsRouter.get('/:token', async (c) => {
         school_name: who.schoolName,
         price: formatMinor(offer.price_minor, offer.price_currency),
         currency: offer.price_currency,
-        naira_estimate: nairaEstimate,
         rate_unavailable: rateUnavailable,
         booking: offer.booking,
         duration_minutes: offer.duration_minutes,
@@ -302,7 +299,6 @@ publicPaymentsRouter.get('/orders/:reference', async (c) => {
         status: order.status,
         title: offer?.title ?? null,
         price: formatMinor(Number(order.price_minor), order.price_currency),
-        naira: order.price_currency === 'NGN' ? null : formatMinor(Number(order.amount_kobo), 'NGN'),
         booking_status: order.booking_status,
         // The page links to the booking page only when this payer must still pick a time.
         // The link itself is emailed, never returned here, so the reference cannot be used to take it.

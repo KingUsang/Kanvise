@@ -47,8 +47,6 @@ export type PaymentReceiptEmailInput = {
   schoolName: string
   title: string
   price: string
-  /** The naira amount charged, e.g. "₦43,120.00". Null when the price was set in naira. */
-  nairaCharged: string | null
   paymentReference: string
   paidAt: string
   /** The one thing to do next: join the lesson, or pick a time. Always an absolute link. */
@@ -71,6 +69,10 @@ export type PaymentBookingEmailInput = {
   /** Join link (confirmed), booking link (cancelled, reminder) or the lesson page (tutor). Always absolute. */
   actionUrl: string
   actionLabel: string
+  /** Booked through a free booking link: nothing was paid. */
+  free?: boolean
+  /** The booker's change-or-cancel link, when there is no receipt that holds it. */
+  manageUrl?: string
 }
 
 export type LiveClassReminderEmailInput = {

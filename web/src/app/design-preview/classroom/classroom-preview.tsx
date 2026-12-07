@@ -144,7 +144,7 @@ const ENDED: Record<string, TutorEndedView> = {
 }
 
 function RoomStub({ label }: { label: string }) {
-  return <div className="flex h-full min-h-[240px] items-center justify-center bg-[#0f0d26] font-sans text-sm text-[#8d88b8]">{label}</div>
+  return <div className="flex h-full min-h-[240px] items-center justify-center bg-[#f2f0f4] font-sans text-sm text-[#66616c]">{label}</div>
 }
 
 function Layout({ tools, open }: { tools: ToolsCase; open: boolean }) {
@@ -193,5 +193,5 @@ export function ClassroomPreview({ role, state, open = false }: { role: Role; st
 }
 
 function PreEntryCase({ view, why }: { view: PreEntryView; why: boolean }) {
-  return <PreEntry lessonId="l-1" lesson={LESSON} view={view} onStart={noop} onEnter={noop} onRestart={noop} onRetry={noop} initialWhy={why} />
+  return <PreEntry lessonId="l-1" lesson={LESSON} view={view} onStart={noop} onRestart={noop} onRetry={noop} initialWhy={why} />
 }

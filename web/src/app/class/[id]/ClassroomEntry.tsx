@@ -51,7 +51,7 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
   const [lesson, setLesson] = useState<LessonDetail | null>(null);
   const [student, setStudent] = useState<StudentLinkState | null>(null);
   const [ready, setReady] = useState<RoomToken | null>(null);
-  const [busy, setBusy] = useState<"start" | "enter" | "restart" | null>(null);
+  const [busy, setBusy] = useState<"start" | "restart" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [choiceBusy, setChoiceBusy] = useState(false);
@@ -128,13 +128,30 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
     return () => { stopped = true; window.removeEventListener("online", onOnline); window.removeEventListener("offline", onOffline); };
   }, [classId, retryKey]);
 
-  // ── Staff: a lesson already running goes straight in. An admin chooses first. ─
+  // ── Staff go straight in once the classroom is open. An admin chooses first. ─
   const goIn = useCallback(async (takeover: boolean) => {
     setError(null);
     try { setReady(await openRoom(takeover)); } catch (cause) { track("classroom_join_error_shown", {}); setBusy(null); setError(cause instanceof Error ? cause.message : "We could not open the classroom."); }
   }, [openRoom]);
 
   const isAdminViewer = staff?.viewer === "admin";
+  const start = useCallback(async () => {
+    setBusy("start");
+    setError(null);
+    try {
+      const token = await openRoom(isAdminViewer);
+      await startLesson(classId);
+      setReady(token);
+    } catch (cause) {
+      setBusy(null);
+      setError(cause instanceof Error ? cause.message : "We couldn't start the lesson.");
+    }
+  }, [classId, isAdminViewer, openRoom]);
+
+  // Joining starts the lesson. Before the join window it waits for a click, so opening the page days early
+  // does not start the lesson and alert students.
+  const startsOnEntry = staff?.state === "ready" && staff.students_can_join_from === null && mode !== "watch";
+
   useEffect(() => {
     if (who !== "staff" || !staff || ready || ended || outOfRoom) return;
     if (isAdminViewer && staff.admin_mode === null && (staff.state === "ready" || staff.state === "running")) { setChoosing(true); return; }
@@ -144,7 +161,11 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
       toast.info("Back in your lesson.");
       void goIn(isAdminViewer);
     }
-  }, [who, staff, ready, ended, isAdminViewer, goIn, outOfRoom]);
+    if (startsOnEntry && !autoEntered.current) {
+      autoEntered.current = true;
+      void start();
+    }
+  }, [who, staff, ready, ended, isAdminViewer, goIn, outOfRoom, startsOnEntry, start]);
 
   const chooseMode = async (picked: "lead" | "watch") => {
     setChoiceBusy(true);
@@ -161,19 +182,6 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
     }
   };
 
-  const start = async () => {
-    setBusy("start");
-    setError(null);
-    try {
-      const token = await openRoom(isAdminViewer);
-      await startLesson(classId);
-      setReady(token);
-    } catch (cause) {
-      setBusy(null);
-      setError(cause instanceof Error ? cause.message : "We couldn't start the lesson.");
-    }
-  };
-  const enterOnly = async () => { setBusy("enter"); await goIn(isAdminViewer); };
   const restart = async () => {
     setBusy("restart");
     setError(null);
@@ -299,11 +307,12 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
     if (staff.state === "cancelled") view = { kind: "cancelled" };
     else if (staff.state === "ended") view = { kind: "ended" };
     else if (staff.state === "ended_automatically") view = { kind: "ended_automatically", endedAt: staff.ended_at };
+    else if (startsOnEntry && !error) view = { kind: "loading" };
     else if (staff.state === "ready") view = { kind: "ready", joinFrom: staff.students_can_join_from, recording: staff.recording, canStart: mode !== "watch" };
     else view = { kind: "loading" };
   }
   return <>
-    <PreEntry lessonId={classId} lesson={preLesson} view={view} busy={busy} error={error} onStart={() => void start()} onEnter={() => void enterOnly()} onRestart={() => void restart()} onRetry={() => setRetryKey((value) => value + 1)} />
+    <PreEntry lessonId={classId} lesson={preLesson} view={view} busy={busy} error={error} onStart={() => void start()} onRestart={() => void restart()} onRetry={() => setRetryKey((value) => value + 1)} />
     {choosing ? <AdminJoinDialog
       tutorName={lesson?.tutor?.first_name ?? null} tutorInRoom={staff?.state === "running"} busy={choiceBusy} error={error}
       onJoin={(picked) => void chooseMode(picked)} onCancel={() => { router.push(`/dashboard/lessons/${encodeURIComponent(classId)}`); }}

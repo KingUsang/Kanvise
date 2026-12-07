@@ -10,11 +10,10 @@ import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { useActiveAccountId } from '@/lib/account-preference'
 import { availabilityKeys, calendlyKeys, fetchAvailability, fetchCalendlyStatus } from '@/lib/payments-api'
-import { TimezonePicker } from '@/components/dashboard/settings/timezone-picker'
 import {
   lessonPersonName, type LessonClash, type LessonOptionCourse, type LessonPlanOptions,
 } from '@/lib/lessons-api'
-import { DAY_LABELS, dayName, durationLabel, endsDayNote, formatClock, formatDay, instantFromWall, lessonRangeText, repeatText, zoneAbbreviation, zoneLabel } from '@/lib/lessons-format'
+import { DAY_LABELS, dayName, durationLabel, endsDayNote, formatClock, formatDay, instantFromWall, lessonRangeText, repeatText } from '@/lib/lessons-format'
 import { LessonTimeFields } from './lesson-time-fields'
 import {
   clockChangeNotices, dayOf, durationOf, moveStart, studentTimeRows, nextTopicsLine, repeatOf, selectedLabel, TITLE_MAX, MAX_SERIES, tickableStudents,
@@ -217,7 +216,6 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
   /** A one-off lesson has no course plan and does not repeat. */
   oneOff?: boolean
 }) {
-  const [changingZone, setChangingZone] = useState(false)
   const [browsing, setBrowsing] = useState(false)
   const chips = (plan?.next ?? []).filter((item) => item.student_ids.some((id) => values.studentIds.includes(id))).slice(0, 3)
   const planActive = plan?.status === 'active'
@@ -286,17 +284,6 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
 
       <div className="space-y-3">
         <LessonTimeFields start={values.start} end={values.end} zone={values.timezone} error={errors.time} onStart={(start) => onChange(moveStart(values, start, values.timezone))} onEnd={(end) => onChange({ end })} />
-        {changingZone ? (
-          <div className="space-y-2">
-            <TimezonePicker value={values.timezone} onChange={(zone) => { if (zone) onChange({ timezone: zone }) }} />
-            <button type="button" onClick={() => setChangingZone(false)} className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline">Done</button>
-          </div>
-        ) : (
-          <p className="text-dashboard-small text-dashboard-muted">
-            Times in {zoneLabel(values.timezone)}{zoneAbbreviation(values.timezone) ? ` (${zoneAbbreviation(values.timezone)})` : ''}.{' '}
-            <button type="button" onClick={() => setChangingZone(true)} className="inline-flex min-h-11 items-center font-medium text-dashboard-primary hover:underline">Change</button>
-          </p>
-        )}
       </div>
 
       {oneOff ? null : <div className="space-y-3">
@@ -362,7 +349,7 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
                 <input type="date" aria-label="End date" className={`${fieldControlClassName} w-auto`} value={values.until} min={dayOf(values.start)} onFocus={() => onChange({ endsMode: 'on' })} onChange={(event) => onChange({ until: event.target.value })} />
               </label>
             </fieldset>
-            <p className="text-dashboard-small text-dashboard-muted">At most {MAX_SERIES} lessons in one series. Each keeps the same time in {zoneLabel(values.timezone)}.</p>
+            <p className="text-dashboard-small text-dashboard-muted">At most {MAX_SERIES} lessons in one series. Each keeps the same time of day.</p>
           </div>
         ) : null}
       </div>}
@@ -423,7 +410,7 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
         <ReviewRow label="Students" onEdit={() => onEdit(0)}>{names.length === 0 ? (values.payment.paid ? 'Whoever pays' : '') : names.length <= 2 ? names.join(' and ') : `${names.length} students`}</ReviewRow>
         {priceText ? <ReviewRow label="Price" onEdit={() => onEdit(2)}>{priceText}{values.payment.paid && values.payment.clientEmail.trim() ? <span className="block text-dashboard-small text-dashboard-muted">Link for {values.payment.clientEmail.trim()}</span> : null}</ReviewRow> : null}
         {pickText ? <ReviewRow label="When" onEdit={() => onEdit(2)}>{pickText}</ReviewRow> : null}
-        {pickText ? null : <ReviewRow label="Starts" onEdit={() => onEdit(1)}>{formatDay(start, values.timezone)}, {formatClock(start, values.timezone)} <span className="text-dashboard-muted">{zoneLabel(values.timezone)}</span></ReviewRow>}
+        {pickText ? null : <ReviewRow label="Starts" onEdit={() => onEdit(1)}>{formatDay(start, values.timezone)}, {formatClock(start, values.timezone)}</ReviewRow>}
         {pickText ? null : <ReviewRow label="Ends" onEdit={() => onEdit(1)}>
           {endsDay ? `${formatDay(end, values.timezone)}, ` : ''}{formatClock(end, values.timezone)} <span className="text-dashboard-muted">{durationLabel(durationOf(values, values.timezone))}</span>
           {endsDay ? <span className="block text-dashboard-small text-dashboard-muted">{endsDay}</span> : null}
@@ -612,8 +599,8 @@ export function LessonOneOffStep(props: {
 export const PICK_MINUTES = [30, 45, 60, 90] as const
 
 /**
- * Paid one lesson: who sets the time. "Let them pick" needs the tutor's weekly
- * hours, so it is off, with a link to set them, until they exist.
+ * Paid one lesson: who sets the time. Never blocked: a tutor with no weekly hours
+ * gets the default ones when the link is made, with a way to change them.
  */
 export function PickTimeChoice({ pickTime, minutes, source = 'kanvise', tutorId, onChange }: {
   pickTime: boolean
@@ -627,8 +614,6 @@ export function PickTimeChoice({ pickTime, minutes, source = 'kanvise', tutorId,
   const calendly = useQuery({ queryKey: calendlyKeys.status(accountId), queryFn: fetchCalendlyStatus, staleTime: 60_000, retry: false, enabled: !tutorId })
   const calendlyReady = !tutorId && Boolean(calendly.data?.connected && calendly.data.event_type)
   const hasHours = hours.data ? hours.data.windows.length > 0 : null
-  // Never disabled: with no hours yet the tutor can still choose it and is shown how to set them.
-  const needsHours = hasHours === false && !calendlyReady
   const useCalendly = calendlyReady && source === 'calendly'
   useEffect(() => { if (calendlyReady && hasHours === false && source !== 'calendly') onChange({ pickSource: 'calendly' }) }, [calendlyReady, hasHours, source, onChange])
   return (
@@ -639,26 +624,21 @@ export function PickTimeChoice({ pickTime, minutes, source = 'kanvise', tutorId,
           <input type="radio" name="pick-time" className="mt-1" checked={!pickTime} onChange={() => onChange({ pickTime: false })} />
           <span><span className="block text-sm font-medium text-dashboard-foreground">I&apos;ll set the time</span><span className="block text-dashboard-small text-dashboard-muted">The time you chose on the last step.</span></span>
         </label>
-        <label className={`flex min-h-11 items-start gap-3 rounded-dashboard-control border p-3 cursor-pointer ${pickTime ? 'border-dashboard-primary' : 'border-dashboard-outline'}`}>
+        <label className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-dashboard-control border p-3 ${pickTime ? 'border-dashboard-primary' : 'border-dashboard-outline'}`}>
           <input type="radio" name="pick-time" className="mt-1" checked={pickTime} onChange={() => onChange({ pickTime: true })} />
           <span>
             <span className="block text-sm font-medium text-dashboard-foreground">Let them pick after paying</span>
             <span className="block text-dashboard-small text-dashboard-muted">
-              {calendlyReady && hasHours !== true ? 'Booked through your Calendly.' : hours.isPending ? 'Checking your hours…' : hours.isError ? "We couldn't check your hours." : hasHours ? 'Uses your weekly hours.' : 'They choose a time inside your weekly hours.'}
+              {calendlyReady && hasHours !== true ? 'Booked through your Calendly.' : hasHours === false ? <>They choose from Monday to Saturday, 9am to 6pm. <a href="/dashboard/settings?section=availability" target="_blank" rel="noopener noreferrer" className="underline">Change hours</a></> : 'They choose from your free times.'}
             </span>
           </span>
         </label>
       </div>
-      {pickTime && needsHours ? (
-        <p role="status" className="text-dashboard-small text-dashboard-muted">
-          You haven&apos;t set your weekly hours yet, so there is nothing for them to pick. <a href="/dashboard/settings?section=availability" target="_blank" rel="noopener noreferrer" className="font-medium underline">Set your hours</a> before you share the link.
-        </p>
-      ) : null}
       {pickTime && calendlyReady ? (
         <div role="radiogroup" aria-label="Where they pick" className="grid gap-2 sm:grid-cols-2">
           {(['kanvise', 'calendly'] as const).map((choice) => (
             <label key={choice} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-dashboard-control border p-3 ${source === choice ? 'border-dashboard-primary' : 'border-dashboard-outline'}`}>
-              <input type="radio" name="pick-source" className="mt-1" checked={source === choice} disabled={choice === 'kanvise' && hasHours === false} onChange={() => onChange({ pickSource: choice })} />
+              <input type="radio" name="pick-source" className="mt-1" checked={source === choice} onChange={() => onChange({ pickSource: choice })} />
               <span className="text-sm font-medium text-dashboard-foreground">{choice === 'kanvise' ? 'My Kanvise hours' : `Calendly · ${calendly.data?.event_type?.name ?? 'event'}`}</span>
             </label>
           ))}

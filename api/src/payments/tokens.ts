@@ -24,6 +24,11 @@ export function bookingToken(orderId: string): string {
   return createHmac('sha256', secret()).update(`payment-booking:${orderId}`).digest('base64url')
 }
 
+/** The change-or-cancel link of a booking made through a free booking link. */
+export function lessonBookingToken(bookingId: string): string {
+  return createHmac('sha256', secret()).update(`lesson-booking:${bookingId}`).digest('base64url')
+}
+
 export function hashPaymentToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
 }
@@ -34,4 +39,5 @@ function origin() {
 
 export const payUrl = (token: string) => `${origin()}/pay/${encodeURIComponent(token)}`
 export const bookUrl = (token: string) => `${origin()}/book/${encodeURIComponent(token)}`
+export const pageUrl = (slug: string) => `${origin()}/b/${slug}`
 export const returnUrl = () => `${origin()}/pay/return`

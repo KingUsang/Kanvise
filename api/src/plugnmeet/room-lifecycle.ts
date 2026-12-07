@@ -5,6 +5,45 @@ import { eventUuid, trackForProfile } from '../lib/analytics'
 // A starting claim younger than this has not had time to create its room.
 const STARTING_CLAIM_GRACE_MS = 60_000
 
+// How long after a started lesson should have finished, with no room, before it counts as ended.
+const CLOSED_LESSON_GRACE_MS = 60 * 60_000
+// A lesson just reset or restarted gets time to be opened again.
+const REOPEN_GRACE_MS = 15 * 60_000
+
+/**
+ * A started lesson whose room closed goes back to `scheduled` so it can be reopened.
+ * If nobody does, nothing else would ever finish it, so complete it here and the
+ * tutor can write the summary.
+ */
+async function completeAbandonedLessons(now: Date, limit: number) {
+  const { data: lessons, error } = await (supabase as any).from('live_classes')
+    .select('id, school_id, tutor_id, course_id, scheduled_at, duration_minutes, started_at, lesson_started_at, provider_room_checked_at')
+    .eq('classroom_provider', 'plugnmeet')
+    .eq('status', 'scheduled')
+    .not('lesson_started_at', 'is', null)
+    .order('scheduled_at', { ascending: true })
+    .limit(limit)
+  if (error) throw error
+
+  let completed = 0
+  for (const lesson of lessons || []) {
+    const length = Number(lesson.duration_minutes || 240) * 60_000
+    const due = Math.max(Date.parse(lesson.scheduled_at), Date.parse(lesson.lesson_started_at)) + length + CLOSED_LESSON_GRACE_MS
+    const closedAt = lesson.provider_room_checked_at ? Date.parse(lesson.provider_room_checked_at) : null
+    if (now.getTime() < due || (closedAt !== null && now.getTime() - closedAt < REOPEN_GRACE_MS)) continue
+    const endedAt = new Date(closedAt ?? now.getTime()).toISOString()
+    const { error: updateError } = await (supabase as any).from('live_classes')
+      .update({ status: 'completed', ended_at: endedAt }).eq('id', lesson.id).eq('status', 'scheduled')
+    if (updateError) throw updateError
+    trackForProfile('lesson_ended', lesson.tutor_id, {
+      account_id: lesson.school_id, course_id: lesson.course_id, lesson_id: lesson.id, ended_by: 'system',
+      duration_minutes: lesson.started_at ? Math.max(0, Math.round((Date.parse(endedAt) - Date.parse(lesson.started_at)) / 60_000)) : null,
+    }, { uuid: eventUuid('lesson_ended', lesson.id) })
+    completed += 1
+  }
+  return completed
+}
+
 // Webhooks are the immediate source of truth. This bounded sweep protects the
 // Kanvise state machine when a provider delivery is delayed or unavailable.
 export async function reconcileInactivePlugNmeetClasses(now = new Date(), limit = 100) {
@@ -127,5 +166,6 @@ export async function reconcileInactivePlugNmeetClasses(now = new Date(), limit 
       })
     }
   }
+  completed += await completeAbandonedLessons(now, limit)
   return { name: 'plugnmeet_room_lifecycle', checked, completed, reset, interrupted, endRetried }
 }

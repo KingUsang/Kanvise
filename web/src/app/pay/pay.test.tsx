@@ -11,7 +11,7 @@ import { ApiRequestError } from '@/lib/api-request'
 const TOKEN = 'a'.repeat(43)
 const offer = (over: Record<string, unknown> = {}) => ({
   title: 'Trial lesson', target: 'lesson', tutor_name: 'Ada Obi', school_name: 'Ada Obi', price: '£20.00', currency: 'GBP',
-  naira_estimate: '₦40,000.00', rate_unavailable: false, booking: 'fixed', duration_minutes: 60, client_name: 'Chidi',
+  rate_unavailable: false, booking: 'fixed', duration_minutes: 60, client_name: 'Chidi',
   open: true, closed_reason: null, closed_message: null, seats_left: null, starts_at: '2037-03-02T15:00:00.000Z', timezone: 'Africa/Lagos', ...over,
 })
 
@@ -33,7 +33,7 @@ describe('Pay checkout', () => {
     mocks.startCheckout.mockResolvedValue({ authorization_url: 'https://checkout.paystack.com/abc', reference: 'KPL-x' })
     render(<PayCheckout token={TOKEN} />)
     expect(await screen.findByText('£20.00')).toBeInTheDocument()
-    expect(screen.getByText(/about ₦40,000.00/)).toBeInTheDocument()
+    expect(screen.queryByText(/naira/i)).toBeNull()
     fillForm()
     fireEvent.click(screen.getByRole('button', { name: /Pay £20.00/ }))
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.paystack.com/abc'))
@@ -72,7 +72,7 @@ describe('Pay checkout', () => {
     render(<PayCheckout token={null} />)
     expect(screen.getByText("This link isn't available")).toBeInTheDocument()
     cleanup()
-    mocks.fetchOffer.mockResolvedValue(offer({ rate_unavailable: true, naira_estimate: null }))
+    mocks.fetchOffer.mockResolvedValue(offer({ rate_unavailable: true }))
     render(<PayCheckout token={TOKEN} />)
     expect(await screen.findByText(/can't be paid right now/)).toBeInTheDocument()
   })
@@ -93,21 +93,21 @@ describe('Pay return', () => {
   const REF = 'KPL-00000000-0000-0000-0000-000000000000'
 
   it('shows the receipt message once Paystack confirms', async () => {
-    mocks.fetchOrderStatus.mockResolvedValue({ status: 'successful', title: 'Trial lesson', price: '£20.00', naira: '₦40,000.00', booking_status: 'awaiting' })
+    mocks.fetchOrderStatus.mockResolvedValue({ status: 'successful', title: 'Trial lesson', price: '£20.00', booking_status: 'awaiting' })
     render(<PayReturn reference={REF} />)
     expect(await screen.findByText('Payment received')).toBeInTheDocument()
     expect(screen.getByText(/pick your lesson time/)).toBeInTheDocument()
   })
 
   it('tells the payer they were not charged when the payment failed', async () => {
-    mocks.fetchOrderStatus.mockResolvedValue({ status: 'failed', title: null, price: '£20.00', naira: null, booking_status: 'not_needed' })
+    mocks.fetchOrderStatus.mockResolvedValue({ status: 'failed', title: null, price: '£20.00', booking_status: 'not_needed' })
     render(<PayReturn reference={REF} />)
     expect(await screen.findByText(/didn't go through/)).toBeInTheDocument()
   })
 
   it('stops asking after about two minutes and says an email will follow', async () => {
     vi.useFakeTimers()
-    mocks.fetchOrderStatus.mockResolvedValue({ status: 'pending', title: null, price: '£20.00', naira: null, booking_status: 'not_needed' })
+    mocks.fetchOrderStatus.mockResolvedValue({ status: 'pending', title: null, price: '£20.00', booking_status: 'not_needed' })
     render(<PayReturn reference={REF} />)
     for (let i = 0; i < 31; i += 1) await act(async () => { await vi.advanceTimersByTimeAsync(4_000) })
     expect(screen.getByText('This is taking longer than usual')).toBeInTheDocument()

@@ -86,9 +86,9 @@ describe('public booking page', () => {
     expect(found.data.slots.length).toBeGreaterThan(0)
   })
 
-  it('refuses a range longer than two weeks', async () => {
+  it('refuses a range longer than four months', async () => {
     const from = new Date().toISOString()
-    const to = new Date(Date.now() + 30 * 86_400_000).toISOString()
+    const to = new Date(Date.now() + 130 * 86_400_000).toISOString()
     expect((await publicBookingRouter.request(`/${token()}/slots?from=${from}&to=${to}`)).status).toBe(400)
   })
 
