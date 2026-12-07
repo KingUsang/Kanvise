@@ -4,7 +4,6 @@ import { useEffect } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { identifyPerson, resetPerson } from '@/lib/analytics/posthog-client'
-import { CONSENT_CHANGED_EVENT } from '@/lib/analytics/consent'
 import { syncSupportIdentity } from '@/lib/analytics/support-identity'
 
 /**
@@ -33,13 +32,7 @@ export function AnalyticsIdentity() {
       if (event === 'SIGNED_OUT') resetPerson()
       else if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') apply(session?.user)
     })
-    // Someone who just chose Allow is already signed in: sign their chat identity now.
-    const onConsent = () => void syncSupportIdentity()
-    window.addEventListener(CONSENT_CHANGED_EVENT, onConsent)
-    return () => {
-      data.subscription.unsubscribe()
-      window.removeEventListener(CONSENT_CHANGED_EVENT, onConsent)
-    }
+    return () => data.subscription.unsubscribe()
   }, [])
 
   return null

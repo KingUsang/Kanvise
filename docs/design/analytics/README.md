@@ -81,11 +81,10 @@ Added on branch `feat/posthog-consent` (6 December 2026):
 Added on branch `claude/compassionate-brown-e223fq` (6 December 2026), PostHog
 Support (customer support inbox, called Conversations in the SDK):
 
-- **Widget** loads from the same `posthog-js` init. It follows the analytics
-  choice: `disable_conversations` is true until the visitor has chosen Allow,
-  because a ticket carries replay, events and identity. PostHog reads the flag
-  when the page loads, so an Allow shows the widget from the next page load.
-  Decline hides it. Help menu item "Chat with support" opens it (only after Allow).
+- **Widget** loads from the same `posthog-js` init and is not tied to the
+  analytics choice (owner decision, 7 December 2026). The Help menu item
+  "Chat with support" opens it. Replay, surveys and storage still follow the
+  consent banner; a ticket attaches replay only when a recording exists.
 - **Verified identity.** `GET /support/identity` (`api/src/routes/support.ts`,
   signed-in callers only) returns the Supabase user id and its HMAC-SHA256,
   signed with `POSTHOG_SUPPORT_IDENTITY_SECRET` (PostHog Support settings,

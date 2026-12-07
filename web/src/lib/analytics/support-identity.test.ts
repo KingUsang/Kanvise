@@ -14,13 +14,7 @@ describe('syncSupportIdentity', () => {
     window.localStorage.clear()
   })
 
-  it('does not call the API without analytics consent', async () => {
-    await syncSupportIdentity()
-    expect(mocks.fetch).not.toHaveBeenCalled()
-  })
-
-  it('hands the signed id to PostHog once allowed', async () => {
-    window.localStorage.setItem('kanvise-analytics-consent', 'granted')
+  it('hands the signed id to PostHog', async () => {
     mocks.fetch.mockResolvedValue(new Response(JSON.stringify({ distinct_id: 'u1', hash: 'h1' })))
     await syncSupportIdentity()
     expect(mocks.fetch).toHaveBeenCalledWith('https://api.test/support/identity', { cache: 'no-store' })
@@ -28,7 +22,6 @@ describe('syncSupportIdentity', () => {
   })
 
   it('stays anonymous when the API has no secret or fails', async () => {
-    window.localStorage.setItem('kanvise-analytics-consent', 'granted')
     mocks.fetch.mockResolvedValueOnce(new Response('{}', { status: 503 }))
     await syncSupportIdentity()
     mocks.fetch.mockRejectedValueOnce(new Error('offline'))

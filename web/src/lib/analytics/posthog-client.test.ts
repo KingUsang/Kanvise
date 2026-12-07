@@ -49,24 +49,14 @@ describe('product analytics client', () => {
     expect(ph.reset).toHaveBeenCalled()
   })
 
-  it('keeps the Support widget off until analytics is allowed, then opens it', async () => {
-    const env = { NEXT_PUBLIC_POSTHOG_KEY: 'phc_x' } as unknown as NodeJS.ProcessEnv
-    const a = await load()
-    a.startAnalytics(env)
-    expect(ph.init.mock.calls[0][1]).toMatchObject({ disable_conversations: true })
-    expect(a.openSupportChat()).toBe(false)
-    expect(ph.conversations.open).not.toHaveBeenCalled()
-
-    window.localStorage.setItem('kanvise-analytics-consent', 'granted')
-    expect(a.openSupportChat()).toBe(true)
-    expect(ph.conversations.open).toHaveBeenCalledTimes(1)
-  })
-
-  it('starts the widget for a returning visitor who already allowed analytics', async () => {
-    window.localStorage.setItem('kanvise-analytics-consent', 'granted')
+  it('opens the Support chat once PostHog has loaded the widget, whatever the analytics choice', async () => {
     const a = await load()
     a.startAnalytics({ NEXT_PUBLIC_POSTHOG_KEY: 'phc_x' } as unknown as NodeJS.ProcessEnv)
-    expect(ph.init.mock.calls[0][1]).toMatchObject({ disable_conversations: false })
+    expect(ph.init.mock.calls[0][1]).not.toHaveProperty('disable_conversations')
+    ph.conversations.isAvailable.mockReturnValueOnce(false)
+    expect(a.openSupportChat()).toBe(false)
+    expect(a.openSupportChat()).toBe(true)
+    expect(ph.conversations.open).toHaveBeenCalledTimes(1)
   })
 
   it('passes the server-signed identity to PostHog and clears it on sign-out', async () => {

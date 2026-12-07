@@ -32,21 +32,13 @@ function consentConfig(consent: AnalyticsConsent | null) {
     persistence: granted ? ('localStorage+cookie' as const) : ('memory' as const),
     disable_session_recording: !granted,
     disable_surveys: !granted,
-    // The Support widget attaches replay, events and identity to a ticket, so it
-    // follows the same choice. PostHog reads this when it loads the widget (at
-    // page load), so an Allow made now shows the widget from the next page.
-    disable_conversations: !granted,
   }
 }
 
 function applyConsent(consent: AnalyticsConsent | null) {
   posthog.set_config(consentConfig(consent))
   if (consent === 'granted') posthog.startSessionRecording()
-  else {
-    posthog.stopSessionRecording()
-    posthog.conversations?.hide?.()
-    posthog.clearIdentity?.()
-  }
+  else posthog.stopSessionRecording()
 }
 
 export function startAnalytics(env: NodeJS.ProcessEnv = process.env) {
@@ -105,9 +97,9 @@ export function setSupportIdentity(distinctId: string, hash: string) {
   posthog.setIdentity(distinctId, hash)
 }
 
-/** True when the visitor allowed analytics and PostHog has loaded the widget. */
+/** True when PostHog has loaded the widget. */
 export function supportChatAvailable() {
-  return started && readConsent() === 'granted' && posthog.conversations?.isAvailable?.() === true
+  return started && posthog.conversations?.isAvailable?.() === true
 }
 
 /** Opens the Support chat panel. Returns false when it cannot be shown. */
