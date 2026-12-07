@@ -23,6 +23,17 @@ export const changelogSectionLabels: Record<ChangelogSection, string> = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: '2026-12-07-getting-started',
+    date: '2026-12-07',
+    sections: {
+      features: [
+        { name: 'A guided start', text: 'New accounts get a short Getting started card that ticks itself as you schedule a lesson, test your classroom and add your bank account.' },
+        { name: 'Help guides', text: 'Short, searchable guides are under Help, along with Take the tour.' },
+      ],
+      fixes: [{ name: 'Finishing sign-up', text: 'If you left before answering the first questions, signing in now takes you back to them.' }],
+    },
+  },
+  {
     id: '2026-11-28-new-shell',
     date: '2026-11-28',
     sections: {

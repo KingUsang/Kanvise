@@ -46,6 +46,8 @@ of Today is the next lesson.
 
 ## DB-02 · Banner area
 
+> **Amended by `23-onboarding-tour.md` (7 December 2026):** invited tutors and admins are welcomed by the tour instead of the Welcome banner, and the Getting started card sits above Today.
+
 Shows at most one banner, in this priority order:
 
 | Banner | When | Content | Actions |

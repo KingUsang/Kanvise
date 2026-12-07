@@ -7,6 +7,7 @@ import { ArrowRight, Eye, EyeOff, Loader2, Mail, Lock } from "lucide-react";
 import Link from "next/link";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 import { getApiUrl } from '@/config/api'
+import { signInLandingPath } from '@/lib/landing-path'
 import { postAuthDestination, studentRegisterHref, type KanviseRole } from '@/lib/auth-continuation'
 import { createStudentRegistrationIntent } from '@/lib/student-registration'
 import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
@@ -68,10 +69,13 @@ function LoginContent() {
       if (!profileResponse.ok || !profileBody.user?.role) throw new Error(profileBody.error || 'Could not load your account')
       const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession()
       if (refreshError || !refreshed.session) throw refreshError || new Error('Your session could not be refreshed')
-      window.location.assign(postAuthDestination({
-        role: profileBody.user.role as KanviseRole,
-        schoolId: profileBody.user.school_id,
+      const role = profileBody.user.role as KanviseRole
+      window.location.assign(await signInLandingPath({
+        destination: postAuthDestination({ role, schoolId: profileBody.user.school_id, redirect: redirectParams }),
         redirect: redirectParams,
+        role,
+        accessToken: refreshed.session.access_token,
+        apiUrl: getApiUrl(),
       }))
     } catch {
       setError(signedIn ? "You're signed in, but Kanvise couldn't finish loading your account. Try again." : signInErrorMessage(null))

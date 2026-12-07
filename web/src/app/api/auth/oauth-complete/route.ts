@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getApiUrl } from '@/config/api'
+import { signInLandingPath } from '@/lib/landing-path'
 import { defaultDestination, postAuthDestination, type KanviseRole } from '@/lib/auth-continuation'
 import { OAUTH_CONTEXT_COOKIE, readOAuthContext } from '@/lib/auth/oauth-context'
 
@@ -22,7 +23,9 @@ export async function POST(request: Request) {
   if (existing.ok && context.intent !== 'invitation') {
     const existingBody = await existing.json()
     if (context.intent === 'student' && existingBody.user.role !== 'student') return NextResponse.json({ error: 'This Google account belongs to a staff account. Use a learner account to continue.' }, { status: 409 })
-    const response = NextResponse.json({ destination: postAuthDestination({ role: existingBody.user.role as KanviseRole, schoolId: existingBody.user.school_id, redirect: context.returnTo }) })
+    const role = existingBody.user.role as KanviseRole
+    const destination = await signInLandingPath({ destination: postAuthDestination({ role, schoolId: existingBody.user.school_id, redirect: context.returnTo }), redirect: context.returnTo, role, accessToken: session.access_token, apiUrl: getApiUrl() })
+    const response = NextResponse.json({ destination })
     response.cookies.delete(OAUTH_CONTEXT_COOKIE)
     return response
   }
@@ -53,7 +56,12 @@ export async function POST(request: Request) {
   } else await supabase.auth.refreshSession()
 
   const role = flow === 'student' ? 'student' : flow === 'tutor' ? 'tutor' : 'admin' // 'team' joins as an admin
-  const response = NextResponse.json({ destination: context.returnTo || defaultDestination(role, schoolId) })
+  // A new account starts at the onboarding questions (02 ONB-01), as with email sign-up. A staff invite link still wins.
+  const newAccount = flow === 'centre' || flow === 'independent'
+  const destination = newAccount
+    ? context.returnTo?.startsWith('/invite') ? context.returnTo : '/onboarding'
+    : context.returnTo || defaultDestination(role, schoolId)
+  const response = NextResponse.json({ destination })
   response.cookies.delete(OAUTH_CONTEXT_COOKIE)
   return response
 }
