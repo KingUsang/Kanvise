@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { ensureLessonLink } from '../lib/lesson-links'
 import { notificationPath } from './routes'
 import { deliverNotification } from './service'
 import {
@@ -28,6 +29,7 @@ type LessonSnapshot = {
   id: string
   school_id: string
   course_id: string | null
+  tutor_id: string
   title: string
   scheduled_at: string
   duration_minutes: number
@@ -104,6 +106,8 @@ function lifecycleRequest(input: {
   relatedEntityId?: string
   seriesCount?: number | null
   previousScheduledAt?: string
+  /** Each student's personal join link, which needs no account. */
+  joinLinks?: Map<string, string>
 }): NotificationRequest<LessonLifecycleEvent> {
   const { event, lesson } = input
   const frontendBase = process.env.FRONTEND_URL?.replace(/\/$/, '')
@@ -128,7 +132,7 @@ function lifecycleRequest(input: {
       classTitle: lesson.title,
       courseName: lesson.course?.name || 'Your course',
       startsAt: lesson.scheduled_at,
-      actionUrl: `${frontendBase}${actionPath}`,
+      actionUrl: (copy.action === 'classroom' && input.joinLinks?.get(recipient.id)) || `${frontendBase}${actionPath}`,
       actionLabel: copy.actionLabel,
       subject: copy.subject,
       message: copy.body,
@@ -137,9 +141,27 @@ function lifecycleRequest(input: {
   } as NotificationRequest<LessonLifecycleEvent>
 }
 
+export type JoinLinkFor = (lesson: { id: string; school_id: string; tutor_id: string }, studentId: string) => Promise<string>
+
+const personalLink: JoinLinkFor = async (lesson, studentId) =>
+  (await ensureLessonLink({ schoolId: lesson.school_id, actorId: lesson.tutor_id, lessonId: lesson.id, personId: studentId, role: 'student' })).url
+
+/** A link that cannot be made leaves that student with the signed-in classroom address rather than no email. */
+async function joinLinksFor(lesson: LessonSnapshot, studentIds: string[], linkFor: JoinLinkFor) {
+  const links = new Map<string, string>()
+  for (const studentId of studentIds) {
+    try {
+      links.set(studentId, await linkFor(lesson, studentId))
+    } catch (error) {
+      console.error('[lesson-lifecycle] join link failed', { lessonId: lesson.id, message: error instanceof Error ? error.message : 'unknown' })
+    }
+  }
+  return links
+}
+
 async function readLesson(lessonId: string, schoolId: string): Promise<LessonSnapshot | null> {
   const { data, error } = await db.from('live_classes')
-    .select('id, school_id, course_id, title, scheduled_at, duration_minutes, status, students_managed, series_id, timezone, course:courses(name)')
+    .select('id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, students_managed, series_id, timezone, course:courses(name)')
     .eq('id', lessonId).eq('school_id', schoolId).maybeSingle()
   if (error) throw error
   return data as LessonSnapshot | null
@@ -185,6 +207,7 @@ export async function buildLessonLifecycleRequest(row: HeldMessageRow): Promise<
     event,
     lesson,
     studentIds,
+    joinLinks: await joinLinksFor(lesson, studentIds ?? [], personalLink),
     relatedEntityId: event === 'lesson_series_changed' ? (lesson.series_id || lesson.id) : lesson.id,
     seriesCount: await seriesSize(row.school_id, lesson.series_id),
     previousScheduledAt: typeof row.params.previousScheduledAt === 'string' ? row.params.previousScheduledAt : undefined,
@@ -198,7 +221,7 @@ export function registerLessonLifecycleHeldBuilders() {
   heldMessageBuilders.student_removed_from_lesson = builder
 }
 
-export async function deliverLessonLifecycleJob(input: LessonLifecycleJob, deliver = deliverNotification): Promise<NotificationResult | null> {
+export async function deliverLessonLifecycleJob(input: LessonLifecycleJob, deliver = deliverNotification, linkFor: JoinLinkFor = personalLink): Promise<NotificationResult | null> {
   const lesson = await readLesson(input.lessonId, input.schoolId)
   if (!lesson || !lesson.course_id) return null
   if (lesson.status !== 'scheduled') return null
@@ -210,6 +233,7 @@ export async function deliverLessonLifecycleJob(input: LessonLifecycleJob, deliv
     lesson,
     studentIds,
     studentId: input.studentId,
+    joinLinks: await joinLinksFor(lesson, input.studentId ? [input.studentId] : studentIds ?? [], linkFor),
     relatedEntityId: input.seriesId && (input.event === 'lesson_scheduled' || input.event === 'lesson_series_changed') ? input.seriesId : lesson.id,
     seriesCount: await seriesSize(input.schoolId, input.seriesId || lesson.series_id),
   }))

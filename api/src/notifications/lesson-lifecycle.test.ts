@@ -92,4 +92,12 @@ describe('lesson lifecycle notifications (NTF-201..206)', () => {
     await deliverLessonLifecycleJob({ event: 'student_added_to_lesson', lessonId: 'lesson-1', schoolId: 'school-1', studentId: 'student-1' }, deliver as any)
     expect(deliver).not.toHaveBeenCalled()
   })
+
+  it('puts each student\'s own join link in the email, so no account is needed', async () => {
+    const deliver = vi.fn(async (request: any) => ({ event: request.event, failures: [] }))
+    const linkFor = vi.fn(async (_lesson: any, studentId: string) => `https://kanvise.test/join/lesson/${studentId}`)
+    await deliverLessonLifecycleJob({ event: 'student_added_to_lesson', lessonId: 'lesson-1', schoolId: 'school-1', studentId: 'student-1' }, deliver as any, linkFor)
+    const email = deliver.mock.calls[0][0].emailInput({ id: 'student-1', firstName: 'Casey' })
+    expect(email.actionUrl).toBe('https://kanvise.test/join/lesson/student-1')
+  })
 })

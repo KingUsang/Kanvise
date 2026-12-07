@@ -112,6 +112,12 @@ filters**.
 
 ## New lesson wizard
 
+**Amended December 2026.** The steps are now **Lesson** (course if any, topic,
+and when: a set time, or **Now** for one lesson) → **Free or paid** →
+**Students** (a one-off lesson can **Skip**) → **Review**. The field rules below
+still apply to each control; where this note and LW-1 to LW-3 disagree about
+order or required students, this note wins. A new student needs only a name.
+
 Checked against `03-lessons/screenshots/new-lesson--step-1.png`,
 `new-lesson--step-2-schedule.png`, `new-lesson--step-2-filled.png` and
 `new-lesson--step-3-review.png`.

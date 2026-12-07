@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useState } from 'react'
 import { ActionButton, clock, dayWord, Card, Screen, lightPrimary, lightSecondary, LessonCard, PulseDot, Spinner, SUPPORT_HREF } from './classroom-ui'
 
 export type WaitingLesson = { title: string; startsAt: string | null; endsAt?: string | null; timezone: string | null; tutorFirstName: string | null; recorded: boolean }
@@ -17,6 +18,7 @@ export type StudentWaitingView =
   | { kind: 'going_in' }
   | { kind: 'open_elsewhere' }
   | { kind: 'left' }
+  | { kind: 'name'; onJoin: (name: string) => Promise<void> }
 
 /** An .ics file the browser can open, so "Add to calendar" needs no server. */
 export function calendarHref(lesson: { title: string; startsAt: string; endsAt?: string | null }) {
@@ -24,6 +26,34 @@ export function calendarHref(lesson: { title: string; startsAt: string; endsAt?:
   const end = lesson.endsAt || new Date(Date.parse(lesson.startsAt) + 3_600_000).toISOString()
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kanvise//Lesson//EN', 'BEGIN:VEVENT', `UID:${stamp(lesson.startsAt)}-${encodeURIComponent(lesson.title)}@kanvise`, `DTSTAMP:${stamp(new Date().toISOString())}`, `DTSTART:${stamp(lesson.startsAt)}`, `DTEND:${stamp(end)}`, `SUMMARY:${lesson.title.replace(/[\n,;]/g, ' ')}`, 'END:VEVENT', 'END:VCALENDAR']
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`
+}
+
+/** The shared link's one question. No account and no email. */
+function NameForm({ onJoin }: { onJoin: (name: string) => Promise<void> }) {
+  const [name, setName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [joining, setJoining] = useState(false)
+  return (
+    <form className="mt-5 space-y-3" onSubmit={async (event) => {
+      event.preventDefault()
+      if (!name.trim()) { setError('Type your name to join.'); return }
+      setJoining(true)
+      setError(null)
+      try {
+        await onJoin(name.trim())
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "We couldn't add you to the lesson. Try again.")
+        setJoining(false)
+      }
+    }}>
+      <label className="block text-sm font-medium text-[#474551]">Your name
+        <input autoFocus autoComplete="name" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} aria-invalid={error ? true : undefined} className="mt-1.5 block min-h-12 w-full rounded-lg border border-[#d8d3d0] bg-white px-3 text-base text-[#1b1c1c] outline-none transition-colors focus:border-[#312783] focus:ring-2 focus:ring-[#312783]/20" />
+      </label>
+      {error ? <p role="alert" className="text-sm text-[#ba1a1a]">{error}</p> : null}
+      <button type="submit" disabled={joining} className={`${lightPrimary} w-full disabled:opacity-70`}>{joining ? 'Joining…' : 'Join lesson'}</button>
+      <p className="text-center text-sm text-[#66616c]">No account needed.</p>
+    </form>
+  )
 }
 
 /**
@@ -60,6 +90,13 @@ export default function StudentWaiting({ lesson, view, dashboardHref = '/dashboa
       break
     case 'sign_in':
       body = <><h1 className="text-xl font-medium">Sign in to join this lesson.</h1><div className="mt-6"><Link href={view.href} className={`${lightPrimary} w-full sm:w-auto`}>Sign in</Link></div></>
+      break
+    case 'name':
+      body = <>
+        <h1 className="text-xl font-medium">Join {lesson?.tutorFirstName ? `${lesson.tutorFirstName}'s` : 'the'} lesson</h1>
+        {lessonCard}
+        <NameForm onJoin={view.onJoin} />
+      </>
       break
     case 'cancelled':
       body = <><h1 className="text-xl font-medium">This lesson was cancelled.</h1>{lessonCard}<p className="mt-4 text-sm leading-6 text-[#66616c]">{tutor} will be in touch about a new time.</p></>

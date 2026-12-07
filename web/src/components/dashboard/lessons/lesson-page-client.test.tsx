@@ -138,19 +138,19 @@ describe('Lesson page client', () => {
     expect(mocks.undo).not.toHaveBeenCalled()
   })
 
-  it('Duplicate opens the wizard on Topic and time, one week later, and opens the new lesson after scheduling', async () => {
+  it('Duplicate opens the wizard on the lesson, one week later, and opens the new lesson after scheduling', async () => {
     mocks.fetchLesson.mockResolvedValue(fixtureDetail({ title: 'Factorising', topic: { id: 'p-1', title: 'Factorising' } }))
     renderClient()
     await screen.findByRole('heading', { level: 1, name: 'Factorising' })
     fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }))
-    const wizard = await screen.findByRole('dialog', { name: 'Topic and time' })
+    const wizard = await screen.findByRole('dialog', { name: 'New lesson' })
     expect(within(wizard).getByLabelText('Lesson topic')).toHaveValue('Factorising')
     expect(within(wizard).getByLabelText('Starts')).toHaveValue('2037-03-09T16:00')
     expect(within(wizard).getByLabelText('Ends')).toHaveValue('2037-03-09T17:00')
     fireEvent.click(within(wizard).getByRole('button', { name: 'Close' }))
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Topic and time' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New lesson' })).not.toBeInTheDocument())
   })
 
   it('links a plan topic from the Lesson plan tab', async () => {

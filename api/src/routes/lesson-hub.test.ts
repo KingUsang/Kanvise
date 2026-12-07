@@ -703,6 +703,8 @@ describe('changing a lesson', () => {
     expect(mocks.db.rpcCalls[0]).toMatchObject({ name: 'set_lesson_students_with_lifecycle_outbox', args: { p_lesson_id: MINE, p_student_ids: [ALEX] } })
     expect((await request(`/${MINE}/tutor`, { method: 'PUT', body: { tutor_id: TUTOR_2 } })).status).toBe(200)
     expect((await request('/change-tutor', { method: 'POST', body: { lesson_ids: [MINE, NEXT], tutor_id: TUTOR_2 } })).body.data.lesson_ids).toEqual([MINE])
+    // A one-off lesson may be emptied; the database refuses it for a course lesson.
+    mocks.db.rpcHandlers.set_lesson_students_with_lifecycle_outbox = () => ({ error: { message: 'STUDENT_REQUIRED' } })
     expect((await request(`/${MINE}/students`, { method: 'PUT', body: { student_ids: [] } })).status).toBe(400)
   })
 

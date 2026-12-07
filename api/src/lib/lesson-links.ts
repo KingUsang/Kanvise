@@ -19,7 +19,13 @@ export async function ensureLessonLink(input: { schoolId: string; actorId: strin
     const token = linkToken(existing.id as string)
     return { id: existing.id as string, token, url: joinUrl(token), created: false }
   }
-  return makeLink(input)
+  // Another message about this lesson may be making the same link now; the database hands both of us the one that won.
+  const parts = newLinkParts()
+  const { data, error: made } = await db.rpc('ensure_lesson_join_link', linkArgs(input, parts))
+  if (made) throw made
+  const id = (data as string | null) || parts.id
+  const token = linkToken(id)
+  return { id, token, url: joinUrl(token), created: id === parts.id }
 }
 
 /** Get a new link: the old one stops working at once (05 LP-05). */
@@ -29,12 +35,49 @@ export async function replaceLessonLink(input: { schoolId: string; actorId: stri
 
 async function makeLink(input: { schoolId: string; actorId: string; lessonId: string; personId: string; role: LinkRole }) {
   const parts = newLinkParts()
-  const { error } = await db.rpc('issue_lesson_join_link', {
-    p_school_id: input.schoolId, p_actor_id: input.actorId, p_lesson_id: input.lessonId, p_person_id: input.personId,
-    p_role: input.role, p_link_id: parts.id, p_token_hash: parts.hash,
-  })
+  const { error } = await db.rpc('issue_lesson_join_link', linkArgs(input, parts))
   if (error) throw error
   return { id: parts.id, token: parts.token, url: joinUrl(parts.token), created: true }
+}
+
+const linkArgs = (input: { schoolId: string; actorId: string; lessonId: string; personId: string; role: LinkRole }, parts: { id: string; hash: string }) => ({
+  p_school_id: input.schoolId, p_actor_id: input.actorId, p_lesson_id: input.lessonId, p_person_id: input.personId,
+  p_role: input.role, p_link_id: parts.id, p_token_hash: parts.hash,
+})
+
+/*
+ * The one shared link of a free one-off lesson with nobody on it. The same address shape as a personal link; the
+ * database keeps the two apart. Returns null when the lesson should not have one.
+ */
+export async function lessonOpenLink(input: { schoolId: string; actorId: string; lessonId: string; replace: boolean }) {
+  const parts = newLinkParts()
+  const { data, error } = await db.rpc('create_lesson_open_link', {
+    p_school_id: input.schoolId, p_actor_id: input.actorId, p_lesson_id: input.lessonId,
+    p_link_id: parts.id, p_token_hash: parts.hash, p_replace: input.replace,
+  })
+  if (error) throw error
+  return data ? joinUrl(linkToken(data as string)) : null
+}
+
+export type OpenLinkState = { valid: boolean; reason: string | null; lesson_id?: string; school_id?: string }
+
+export async function openLinkState(token: string): Promise<OpenLinkState> {
+  if (!TOKEN_PATTERN.test(token)) return { valid: false, reason: 'unknown' }
+  const { data, error } = await db.rpc('lesson_open_link_state', { p_token_hash: hashToken(token) })
+  if (error) throw error
+  return (data as OpenLinkState | null) ?? { valid: false, reason: 'unknown' }
+}
+
+/** A person types their name on the shared link and gets a personal link of their own. */
+export async function joinByOpenLink(token: string, firstName: string, lastName: string) {
+  const parts = newLinkParts()
+  const { data, error } = await db.rpc('join_lesson_by_open_link', {
+    p_token_hash: hashToken(token), p_first_name: firstName, p_last_name: lastName,
+    p_link_id: parts.id, p_link_token_hash: parts.hash,
+  })
+  if (error) throw error
+  const result = data as { ok: boolean; reason?: string }
+  return result.ok ? { ok: true as const, token: parts.token } : { ok: false as const, reason: result.reason || 'unknown' }
 }
 
 export type LinkState = {
