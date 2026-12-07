@@ -42,7 +42,7 @@ export default async function Page({ params, searchParams }: PageProps) {
         <section className="w-full max-w-md rounded-2xl border border-[#e5e1dd] bg-white p-7 shadow-sm text-center">
           <h1 className="text-xl font-medium text-[#27242d]">Use the class link or sign in</h1>
           <p className="mt-3 text-sm leading-6 text-[#66616c]">Ask your tutor for the shared class link, or sign in to join a class you are enrolled in.</p>
-          <Link href="/auth/login" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#994704] px-5 text-sm font-medium text-white">Sign in</Link>
+          <Link href={`/auth/login?redirect=${encodeURIComponent(`/class/${classId}`)}`} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#2e2877] px-5 text-sm font-medium text-white">Sign in</Link>
         </section>
       </main>
     )

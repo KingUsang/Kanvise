@@ -28,6 +28,9 @@ export default function HomeFooter() {
                 <li>
                   <a href="#join">Get early access</a>
                 </li>
+                <li>
+                  <Link href="/auth/login">Sign in</Link>
+                </li>
               </ul>
             </div>
             <div>

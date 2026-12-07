@@ -51,8 +51,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="no-scrollbar">
-      <body className="font-sans antialiased overflow-x-hidden no-scrollbar">
+    <html lang="en">
+      <body className="font-sans antialiased overflow-x-clip">
         <Suspense fallback={null}>
           <NavigationProgress />
         </Suspense>

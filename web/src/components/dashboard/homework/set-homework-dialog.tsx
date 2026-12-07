@@ -77,9 +77,18 @@ export function SetHomeworkDialog({
   const kaviAvailability = useKaviAvailability(open)
   const kaviStream = useKaviStream<HomeworkSuggestionDraft>('homework_suggestion')
 
+  // Default deadline: tomorrow at 6:00 PM in local time (YYYY-MM-DDTHH:mm)
+  function defaultDeadline() {
+    const d = new Date()
+    d.setDate(d.getDate() + 1)
+    d.setHours(18, 0, 0, 0)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+
   const [selectedCourse, setSelectedCourse] = useState(courseId ?? '')
   const [title, setTitle] = useState(initialTitle ?? '')
-  const [deadline, setDeadline] = useState('')
+  const [deadline, setDeadline] = useState(() => defaultDeadline())
   const [description, setDescription] = useState(initialDescription ?? '')
   const [markingMode, setMarkingMode] = useState<'mark' | 'feedback'>('mark')
   const [maxMark, setMaxMark] = useState('10')
@@ -103,6 +112,7 @@ export function SetHomeworkDialog({
     if (open) {
       if (initialTitle !== undefined) setTitle(initialTitle)
       if (initialDescription !== undefined) setDescription(initialDescription)
+      setDeadline(defaultDeadline())
       setShowKaviOrigin(fromKaviSuggestion)
       setKaviDraftId(null)
       setEditedAfterKavi(false)
@@ -113,14 +123,6 @@ export function SetHomeworkDialog({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialTitle, initialDescription, fromKaviSuggestion])
-
-  // Default deadline: tomorrow at 6:00 PM
-  function defaultDeadline() {
-    const d = new Date()
-    d.setDate(d.getDate() + 1)
-    d.setHours(18, 0, 0, 0)
-    return d.toISOString().slice(0, 16)
-  }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -268,7 +270,21 @@ export function SetHomeworkDialog({
               errorMessage={kaviStream.errorMessage}
               retryable={kaviStream.retryable}
               onStop={() => void kaviStream.stop()}
-              onRetry={() => { void kaviStream.start(kaviInput()) }}
+              onRetry={() => {
+                void kaviStream.start(
+                  kaviInput(),
+                  {
+                    onDone: (draft, draftId) => {
+                      setTitle(draft.title)
+                      setDescription(draft.instructions)
+                      setKaviTopicIds(draft.topic_ids ?? [])
+                      setKaviDraftId(draftId)
+                      setEditedAfterKavi(false)
+                      setShowKaviOrigin(true)
+                    },
+                  },
+                )
+              }}
             />
           </div>
         ) : null}
@@ -297,7 +313,7 @@ export function SetHomeworkDialog({
             id="hw-deadline"
             type="datetime-local"
             className={fieldControlClassName}
-            value={deadline || defaultDeadline()}
+            value={deadline}
             onChange={(e) => setDeadline(e.target.value)}
             required
           />

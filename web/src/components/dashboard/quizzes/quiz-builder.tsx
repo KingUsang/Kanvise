@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { Plus, Trash2, ChevronLeft } from 'lucide-react'
 import { KaviDraftFooter } from '@/components/kavi/kavi-draft-footer'
 import { KaviStreamBanner } from '@/components/kavi/kavi-stream-banner'
@@ -9,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { fieldControlClassName } from '@/components/ui/field'
 import { QuizSettings } from './quiz-settings'
-import { saveQuizDraft, validateQuizQuestions, type SaveQuizDraftBody } from '@/lib/quizzes-api'
+import { saveQuizDraft, validateQuizQuestions, type QuizQuestion, type SaveQuizDraftBody } from '@/lib/quizzes-api'
 import { streamKaviFeature, updateKaviDraftStatus } from '@/lib/kavi/api'
 import { useKaviAvailability, useKaviStream } from '@/lib/kavi/hooks'
 import type { QuizQuestionDraft, QuizQuestionsDraft, SkippedTopic } from '@/lib/kavi/types'
@@ -81,10 +82,28 @@ function useTopics(courseId: string) {
   })
 }
 
+const subscribeNothing = () => () => {}
+
+function fromSavedQuestion(q: QuizQuestion): QuestionDraft {
+  return {
+    id: q.id,
+    body: q.body,
+    topic_id: q.topic_id,
+    explanation: q.explanation,
+    kavi_drafted: q.kavi_drafted,
+    checked: q.checked,
+    options: q.options.length > 0
+      ? q.options.map((opt) => ({ id: opt.id, body: opt.body, is_correct: opt.is_correct }))
+      : emptyQuestion().options,
+  }
+}
+
 type Props = {
   quizId: string
   courseId: string
   courseName: string
+  initialTitle?: string
+  initialQuestions?: QuizQuestion[]
   initialKaviGenerate?: {
     topic_ids: string[]
     count: 5 | 10 | 15
@@ -94,14 +113,18 @@ type Props = {
   onCancel: () => void
 }
 
-export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate, onDone, onCancel }: Props) {
+export function QuizBuilder({ quizId, courseId, courseName, initialTitle, initialQuestions, initialKaviGenerate, onDone, onCancel }: Props) {
   const topics = useTopics(courseId)
   const kavi = useKaviAvailability()
   const canUseKavi = Boolean(kavi.data?.features.quiz_questions)
   const kaviStream = useKaviStream<QuizQuestionsDraft, QuizQuestionDraft | SkippedTopic>('quiz_questions')
+  const canPortal = useSyncExternalStore(subscribeNothing, () => true, () => false)
 
-  const [title, setTitle] = useState('')
-  const [questions, setQuestions] = useState<QuestionDraft[]>(() => (initialKaviGenerate ? [] : [emptyQuestion()]))
+  const [title, setTitle] = useState(initialTitle ?? '')
+  const [questions, setQuestions] = useState<QuestionDraft[]>(() => {
+    if (initialQuestions && initialQuestions.length > 0) return initialQuestions.map(fromSavedQuestion)
+    return initialKaviGenerate ? [] : [emptyQuestion()]
+  })
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [step, setStep] = useState<'build' | 'settings'>('build')
   const [saving, setSaving] = useState(false)
@@ -115,7 +138,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
 
   const initialTriggered = useRef(false)
 
-  const persistSnapshot = useCallback(async (nextTitle: string, nextQuestions: QuestionDraft[]) => {
+  const persistSnapshot = useCallback(async (nextTitle: string, nextQuestions: QuestionDraft[]): Promise<boolean> => {
     setSaveError(null)
     try {
       await saveQuizDraft({
@@ -132,8 +155,10 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
           options: q.options,
         })),
       } as SaveQuizDraftBody)
+      return true
     } catch {
-      setSaveError('We couldn\'t save the quiz. Check your connection.')
+      setSaveError("We couldn't save the quiz. Check your connection.")
+      return false
     }
   }, [quizId, courseId])
 
@@ -297,7 +322,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
   }
 
   async function autosave() {
-    await persistSnapshot(title, questions)
+    return persistSnapshot(title, questions)
   }
 
   async function handleContinue() {
@@ -311,26 +336,37 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
     setValidationErrors([])
     setSaving(true)
     try {
-      await autosave()
-      setStep('settings')
+      const saved = await autosave()
+      if (saved) setStep('settings')
     } finally {
       setSaving(false)
     }
   }
 
+  const wrapOverlay = (content: React.ReactNode) => {
+    const overlay = (
+      <div className="fixed inset-0 z-[99990] flex flex-col overflow-y-auto bg-dashboard-page">
+        {content}
+      </div>
+    )
+    return canPortal ? createPortal(overlay, document.body) : overlay
+  }
+
   if (step === 'settings') {
-    return (
-      <QuizSettings
-        quizId={quizId}
-        courseId={courseId}
-        onBack={() => setStep('build')}
-        onSent={(id) => {
-          if (kaviDraftId) {
-            void updateKaviDraftStatus(kaviDraftId, editedAfterKavi ? 'partly_used' : 'used').catch(() => undefined)
-          }
-          onDone(id)
-        }}
-      />
+    return wrapOverlay(
+      <div className="mx-auto w-full max-w-2xl px-4 py-6">
+        <QuizSettings
+          quizId={quizId}
+          courseId={courseId}
+          onBack={() => setStep('build')}
+          onSent={(id) => {
+            if (kaviDraftId) {
+              void updateKaviDraftStatus(kaviDraftId, editedAfterKavi ? 'partly_used' : 'used').catch(() => undefined)
+            }
+            onDone(id)
+          }}
+        />
+      </div>,
     )
   }
 
@@ -343,10 +379,10 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
     !isStreaming &&
     ((questions.some((item) => Boolean(item.topic_id))) || (topics.data?.length ?? 0) > 0)
 
-  return (
-    <div className="flex min-h-screen flex-col">
+  return wrapOverlay(
+    <div className="flex min-h-dvh flex-col">
       {/* Header */}
-      <div className="sticky top-0 z-10 border-b border-dashboard-outline bg-dashboard-surface px-4 py-3 flex items-center gap-3">
+      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-dashboard-outline bg-dashboard-surface px-4 py-3">
         <button type="button" onClick={onCancel} className="inline-flex min-h-11 items-center gap-1 text-dashboard-small font-medium text-dashboard-muted hover:text-dashboard-foreground">
           <ChevronLeft aria-hidden="true" className="size-4" />
           Cancel
@@ -419,6 +455,46 @@ export function QuizBuilder({ quizId, courseId, courseName, initialKaviGenerate,
       ) : null}
 
       {saveError ? <p role="alert" className="bg-red-50 px-4 py-2 text-dashboard-small text-dashboard-danger">{saveError}</p> : null}
+
+      {/* Mobile question switcher & add controls */}
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-dashboard-outline bg-dashboard-surface px-4 py-2 sm:hidden">
+        {questions.map((_, index) => (
+          <button
+            key={index}
+            type="button"
+            onClick={() => {
+              setSelectedIndex(index)
+              setRegenError(null)
+            }}
+            className={`relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-dashboard-control border px-3 text-dashboard-small font-medium ${
+              selectedIndex === index
+                ? 'border-dashboard-primary bg-dashboard-primary/10 text-dashboard-primary'
+                : 'border-dashboard-outline bg-dashboard-surface text-dashboard-foreground'
+            }`}
+          >
+            {index + 1}
+            {hasErrors(index) ? <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-amber-500" /> : null}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={addQuestion}
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-dashboard-control border border-dashed border-dashboard-outline px-3 text-dashboard-small font-medium text-dashboard-primary"
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          Add
+        </button>
+        {canAddFiveMore ? (
+          <button
+            type="button"
+            onClick={addFiveMoreWithKavi}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-dashboard-control border border-dashboard-outline px-3 text-dashboard-small font-medium text-dashboard-primary"
+          >
+            <KaviMark />
+            +5 Kavi
+          </button>
+        ) : null}
+      </div>
 
       <div className="flex flex-1">
         {/* Question list */}

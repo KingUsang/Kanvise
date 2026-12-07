@@ -143,6 +143,28 @@ async function quizQuestions(schoolId: string, quizId: string) {
   return (questions || []).map((q: any) => ({ ...q, options: optionsByQ.get(q.id) ?? [] }))
 }
 
+async function quizReviewQuestions(schoolId: string, quizId: string, attemptId: string | null | undefined) {
+  const questions = await quizQuestions(schoolId, quizId)
+  const { data: answers } = attemptId
+    ? await db.from('quiz_answers').select('question_id, option_id').eq('attempt_id', attemptId)
+    : { data: [] }
+  const chosenMap = new Map((answers || []).map((a: any) => [a.question_id, a.option_id]))
+  return questions.map((q: any) => {
+    const correctOpt = q.options.find((o: any) => o.is_correct)
+    const chosenId = chosenMap.get(q.id)
+    return {
+      id: q.id,
+      body: q.body,
+      chosen_option_id: chosenId ?? null,
+      correct_option_id: correctOpt?.id ?? null,
+      correct_option_body: correctOpt?.body ?? '',
+      is_correct: chosenId === correctOpt?.id,
+      explanation: q.explanation,
+      options: q.options,
+    }
+  })
+}
+
 // ----------------------------------------------------------------------------
 // GET /quizzes  --  list (tutor/admin)
 // ----------------------------------------------------------------------------
@@ -398,6 +420,9 @@ quizzesRouter.get('/:id', async (c) => {
   // Return question count and quiz metadata; questions revealed after start
   const { count: qCount } = await db.from('quiz_questions').select('id', { count: 'exact', head: true }).eq('quiz_id', id)
   const { data: attempt } = await db.from('quiz_attempts').select('id, started_at, finished_at, score, total').eq('quiz_id', id).eq('student_id', user.id).maybeSingle()
+  const reviewQuestions = quiz.show_answers && attempt?.finished_at
+    ? await quizReviewQuestions(user.school_id, id, attempt.id)
+    : undefined
 
   return c.json({
     data: {
@@ -415,6 +440,7 @@ quizzesRouter.get('/:id', async (c) => {
         score: quiz.show_answers && attempt.finished_at ? attempt.score : null,
         total: quiz.show_answers && attempt.finished_at ? attempt.total : null,
       } : null,
+      ...(reviewQuestions ? { review_questions: reviewQuestions } : {}),
     },
   })
 })
@@ -597,24 +623,8 @@ quizzesRouter.post('/:id/finish', async (c) => {
 
   // If show_answers, load per-question result
   if (quiz?.show_answers) {
-    const questions = await quizQuestions(user.school_id, id)
     const { data: attempt } = await db.from('quiz_attempts').select('id, score, total').eq('quiz_id', id).eq('student_id', user.id).maybeSingle()
-    const { data: answers } = attempt ? await db.from('quiz_answers').select('question_id, option_id').eq('attempt_id', attempt.id) : { data: [] }
-    const chosenMap = new Map((answers || []).map((a: any) => [a.question_id, a.option_id]))
-    const questionResults = questions.map((q: any) => {
-      const correctOpt = q.options.find((o: any) => o.is_correct)
-      const chosenId = chosenMap.get(q.id)
-      return {
-        id: q.id,
-        body: q.body,
-        chosen_option_id: chosenId ?? null,
-        correct_option_id: correctOpt?.id ?? null,
-        correct_option_body: correctOpt?.body ?? '',
-        is_correct: chosenId === correctOpt?.id,
-        explanation: q.explanation,
-        options: q.options,
-      }
-    })
+    const questionResults = await quizReviewQuestions(user.school_id, id, attempt?.id)
     return c.json({
       data: {
         ...result,

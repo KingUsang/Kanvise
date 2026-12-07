@@ -80,6 +80,7 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const pendingRef = useRef(false)
   // One key per attempt: a double click reuses the same checkout, a changed form gets a new one.
   const key = useRef<string>(crypto.randomUUID())
 
@@ -98,7 +99,8 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
   }
 
   async function pay(second = false) {
-    if (pending || blocked || !validate()) return
+    if ((!second && pendingRef.current) || blocked || !validate()) return
+    pendingRef.current = true
     setPending(true)
     setFailure(null)
     try {
@@ -110,12 +112,12 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === 'RETRY_WITH_NEW_KEY' && !second) {
         key.current = crypto.randomUUID()
-        setPending(false)
         return pay(true)
       }
       setFailure(error instanceof Error ? error.message : "We couldn't start your payment. Try again.")
       // A failed attempt may not be repeated with the same key.
       key.current = crypto.randomUUID()
+      pendingRef.current = false
       setPending(false)
     }
   }

@@ -125,8 +125,25 @@ export function LessonNotes({ lessonId, initial, save = saveLessonNotes, delayMs
   const [savedAt, setSavedAt] = useState<Date | null>(null)
   /** Something typed has not been saved yet. */
   const [dirty, setDirty] = useState(false)
+  const dirtyRef = useRef(false)
   const latest = useRef(initial)
+  const saveRef = useRef(save)
+  const onlineRef = useRef(online)
   const attempt = useRef(0)
+
+  useEffect(() => {
+    saveRef.current = save
+    onlineRef.current = online
+  }, [save, online])
+
+  useEffect(() => {
+    return () => {
+      if (dirtyRef.current && onlineRef.current) {
+        dirtyRef.current = false
+        void saveRef.current(lessonId, latest.current).catch(() => undefined)
+      }
+    }
+  }, [lessonId])
 
   async function flush() {
     const text = latest.current
@@ -135,6 +152,7 @@ export function LessonNotes({ lessonId, initial, save = saveLessonNotes, delayMs
     try {
       await save(lessonId, text)
       if (mine === attempt.current && text === latest.current) {
+        dirtyRef.current = false
         setDirty(false)
         setState('saved')
         setSavedAt(new Date())
@@ -168,6 +186,7 @@ export function LessonNotes({ lessonId, initial, save = saveLessonNotes, delayMs
         value={body}
         onChange={(event) => {
           latest.current = event.target.value
+          dirtyRef.current = true
           setDirty(true)
           setBody(event.target.value)
           onBodyChange?.(event.target.value)
@@ -342,6 +361,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   lessonPlanSlot?: ReactNode
 }) {
   const online = useOnline()
+  const [notesDraftByLesson, setNotesDraftByLesson] = useState<Record<string, string>>({})
   if (state.kind === 'loading') return <LessonPageSkeleton />
   if (state.kind === 'error') {
     return (
@@ -456,7 +476,12 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
           </TabPanel>
           <TabPanel idPrefix="lesson" id="notes" active={activeTab === 'notes'}>
             <Card>
-              <LessonNotes lessonId={lesson.id} initial={lesson.notes.body} />
+              <LessonNotes
+                key={lesson.id}
+                lessonId={lesson.id}
+                initial={notesDraftByLesson[lesson.id] ?? lesson.notes.body}
+                onBodyChange={(next) => setNotesDraftByLesson((prev) => ({ ...prev, [lesson.id]: next }))}
+              />
             </Card>
           </TabPanel>
         </div>
