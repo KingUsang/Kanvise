@@ -27,7 +27,7 @@ export default async function CourseMarketingPage({ params }: { params: Promise<
   const { course, school, tutor } = data;
 
   return (
-    <div className="bg-background text-on-surface font-body-md overflow-x-hidden min-h-screen scroll-smooth">
+    <div className="bg-background text-on-surface font-body-md overflow-x-clip min-h-screen scroll-smooth">
       <style dangerouslySetInnerHTML={{ __html: `
         .material-symbols-outlined {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;

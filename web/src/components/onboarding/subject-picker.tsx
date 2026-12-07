@@ -44,21 +44,32 @@ export function SubjectPicker({ subjects, onChange }: { subjects: string[]; onCh
       ) : (
         <>
           <label htmlFor={inputId} className="sr-only">Add a subject</label>
-          <input
-            id={inputId}
-            value={draft}
-            maxLength={40}
-            placeholder="Type a subject"
-            autoComplete="off"
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                if (draft.trim()) commit(draft)
-              }
-            }}
-            className={fieldControlClassName}
-          />
+          <div className="flex gap-2">
+            <input
+              id={inputId}
+              value={draft}
+              maxLength={40}
+              placeholder="Type a subject"
+              autoComplete="off"
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  if (draft.trim()) commit(draft)
+                }
+              }}
+              className={`${fieldControlClassName} min-w-0 flex-1`}
+            />
+            {draft.trim() ? (
+              <button
+                type="button"
+                onClick={() => commit(draft)}
+                className="inline-flex min-h-11 shrink-0 items-center rounded-dashboard-control bg-dashboard-primary px-4 text-sm font-medium text-white hover:bg-dashboard-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dashboard-focus"
+              >
+                Add
+              </button>
+            ) : null}
+          </div>
           <ul aria-label="Suggested subjects" className="flex flex-wrap gap-2">
             {suggestions.map((name) => (
               <li key={name}>

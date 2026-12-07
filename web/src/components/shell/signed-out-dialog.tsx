@@ -30,7 +30,7 @@ export function SignedOutDialog({ open, signInHref }: { open: boolean; signInHre
         For your security, sign-ins end after a while. Sign in again to carry on. Anything you typed is kept on this device.
       </p>
       <div className="mt-6 flex md:justify-end">
-        <LinkButton href={signInHref} data-autofocus="" className="max-md:w-full">Sign in again</LinkButton>
+        <LinkButton href={signInHref} data-autofocus="" data-bypass-unsaved-guard="" className="max-md:w-full">Sign in again</LinkButton>
       </div>
     </Dialog>
   )

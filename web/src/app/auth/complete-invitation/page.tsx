@@ -2,10 +2,10 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react"
+import { ArrowRight, Check, Eye, EyeOff, Loader2 } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS } from "@/lib/password-policy"
+import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS, passwordChecks } from "@/lib/password-policy"
 import { AuthAlert, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { passwordUpdateErrorMessage } from '@/lib/auth-error-message'
 import { StudentSetPassword, StudentWelcome } from '@/components/student/student-invitation-flow'
@@ -25,6 +25,8 @@ function CompleteInvitationContent() {
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmation, setShowConfirmation] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [nameTouched, setNameTouched] = useState(false)
   const [welcome, setWelcome] = useState<{ firstName: string; tutor: string } | null>(null)
 
   useEffect(() => {
@@ -58,9 +60,18 @@ function CompleteInvitationContent() {
   const goHome = () => window.location.assign('/dashboard/student')
   const { firstName, lastName } = splitFullName(fullName)
   const isStudent = invitation?.role === 'student'
-  const valid = firstName && lastName && meetsPasswordPolicy(password) && (isStudent || password === confirmation)
+  const checks = passwordChecks(password)
+  const nameInvalid = !firstName || !lastName
+  const passwordInvalid = !meetsPasswordPolicy(password)
+  const confirmationInvalid = !isStudent && password !== confirmation
+  const valid = !nameInvalid && !passwordInvalid && !confirmationInvalid
+  const showNameError = nameInvalid && (submitted || nameTouched)
+  const showPasswordError = passwordInvalid && submitted
+  const showConfirmError = confirmationInvalid && (submitted || confirmation.length > 0)
+
   async function complete(event: React.FormEvent) {
     event.preventDefault()
+    setSubmitted(true)
     if (!invitation || !valid) return
     setSaving(true); setError('')
     try {
@@ -100,13 +111,58 @@ function CompleteInvitationContent() {
   return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8"><section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12"><Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-11 w-auto object-contain" /></Link>
     {loading ? <div className="flex justify-center gap-3 py-16"><Loader2 className="animate-spin"/>Checking invitation…</div>
       : welcome ? <StudentWelcome firstName={welcome.firstName} tutor={welcome.tutor} onContinue={goHome} />
-      : !invitation ? <div className="py-6 text-center"><h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mt-3 text-sm leading-6 text-[#625e6e]">{error}</p><Link href={token ? `/invite?token=${encodeURIComponent(token)}` : '/auth/login'} className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#994704] px-6 text-sm font-medium text-white">{token ? 'Return to invitation' : 'Back to sign in'}</Link></div>
+      : !invitation ? <div className="py-6 text-center"><h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mt-3 text-sm leading-6 text-[#625e6e]">{error}</p><Link href={token ? `/invite?token=${encodeURIComponent(token)}` : '/auth/login'} className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#2e2877] px-6 text-sm font-medium text-white hover:bg-[#241f60]">{token ? 'Return to invitation' : 'Back to sign in'}</Link></div>
       : isStudent ? <StudentSetPassword email={invitation.email} fullName={fullName} onFullName={setFullName} password={password} onPassword={setPassword} error={error} saving={saving} valid={Boolean(valid)} onSubmit={complete} />
-      : <><header className="mb-7 text-center"><h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Complete your account creation</h1><p className="mt-3 text-sm leading-6 text-[#625e6e]">Create your password to join {invitation.school_name}.</p></header>{error && <AuthAlert>{error}</AuthAlert>}<form onSubmit={complete} className="space-y-5"><Field label="Full name" value={fullName} onChange={setFullName}/><PasswordField label="Create password" value={password} onChange={setPassword} visible={showPassword} onToggle={() => setShowPassword(value => !value)}/><p className="-mt-3 text-xs leading-5 text-[#716d78]">{PASSWORD_REQUIREMENTS}</p><PasswordField label="Confirm password" value={confirmation} onChange={setConfirmation} visible={showConfirmation} onToggle={() => setShowConfirmation(value => !value)}/>{confirmation && password !== confirmation && <p className="text-sm text-[#a33a2b]">Passwords do not match.</p>}<button disabled={!valid || saving} className={authPrimaryButtonClass}>{saving ? <><Loader2 className="animate-spin" size={18}/>Completing account…</> : <>Complete account<ArrowRight size={16}/></>}</button></form></>}
+      : <><header className="mb-7 text-center"><h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Complete your account creation</h1><p className="mt-3 text-sm leading-6 text-[#625e6e]">Create your password to join {invitation.school_name}.</p></header>{error && <AuthAlert>{error}</AuthAlert>}<form onSubmit={complete} noValidate className="space-y-5">
+        <Field label="Full name" value={fullName} onChange={setFullName} onBlur={() => setNameTouched(true)} error={showNameError ? 'Enter both your first and last name.' : undefined} errorId="complete-invite-name-error" />
+        <div>
+          <PasswordField label="Create password" value={password} onChange={setPassword} visible={showPassword} onToggle={() => setShowPassword(value => !value)} invalid={showPasswordError} describedBy="complete-invite-password-hint" />
+          {showPasswordError || password.length > 0 ? (
+            <ul id="complete-invite-password-hint" className="mt-2 space-y-1 rounded-lg border border-[#e4e2e1] bg-[#f9f7f4] p-3 text-xs text-[#6a6874]">
+              {[
+                { ok: checks.hasMinLength, label: 'At least 8 characters' },
+                { ok: checks.hasLowercase, label: 'One lowercase letter' },
+                { ok: checks.hasUppercase, label: 'One uppercase letter' },
+                { ok: checks.hasNumber, label: 'One number' },
+              ].map((item) => (
+                <li key={item.label} className={`flex items-center gap-1.5 ${item.ok ? 'text-green-700' : showPasswordError ? 'text-[#a33a2b]' : ''}`}>
+                  {item.ok ? <Check aria-hidden="true" className="size-3.5 shrink-0" /> : <span aria-hidden="true" className="inline-block w-3.5 text-center">•</span>}
+                  <span>{item.label}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p id="complete-invite-password-hint" className="mt-2 text-xs leading-5 text-[#716d78]">{PASSWORD_REQUIREMENTS}</p>
+          )}
+        </div>
+        <div>
+          <PasswordField label="Confirm password" value={confirmation} onChange={setConfirmation} visible={showConfirmation} onToggle={() => setShowConfirmation(value => !value)} invalid={showConfirmError} describedBy={showConfirmError ? 'complete-invite-confirm-error' : undefined} />
+          {showConfirmError ? <p id="complete-invite-confirm-error" role="alert" className="mt-1.5 text-sm text-[#a33a2b]">Passwords do not match.</p> : null}
+        </div>
+        <button type="submit" disabled={saving} className={authPrimaryButtonClass}>{saving ? <><Loader2 className="animate-spin" size={18}/>Completing account…</> : <>Complete account<ArrowRight size={16}/></>}</button>
+      </form></>}
   </section></main>
 }
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) { return <label className="block text-sm font-medium text-[#302c39]">{label}<input required value={value} onChange={event => onChange(event.target.value)} className={`${authInputClass} mt-2`}/></label> }
-function PasswordField({ label, value, onChange, visible, onToggle }: { label: string; value: string; onChange: (value: string) => void; visible: boolean; onToggle: () => void }) { return <label className="block text-sm font-medium text-[#302c39]">{label}<span className="relative mt-2 block"><input required autoComplete="new-password" type={visible ? 'text' : 'password'} value={value} onChange={event => onChange(event.target.value)} className={`${authInputClass} pr-12`}/><button type="button" onClick={onToggle} aria-label={visible ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7]">{visible ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span></label> }
+function Field({ label, value, onChange, onBlur, error, errorId }: { label: string; value: string; onChange: (value: string) => void; onBlur?: () => void; error?: string; errorId?: string }) {
+  return (
+    <div>
+      <label className="block text-sm font-medium text-[#302c39]">{label}
+        <input required autoComplete="name" value={value} aria-invalid={Boolean(error) || undefined} aria-describedby={error ? errorId : undefined} onBlur={onBlur} onChange={event => onChange(event.target.value)} className={`${authInputClass} mt-2`} />
+      </label>
+      {error ? <p id={errorId} role="alert" className="mt-1.5 text-xs leading-5 text-[#a33a2b]">{error}</p> : null}
+    </div>
+  )
+}
+function PasswordField({ label, value, onChange, visible, onToggle, invalid, describedBy }: { label: string; value: string; onChange: (value: string) => void; visible: boolean; onToggle: () => void; invalid?: boolean; describedBy?: string }) {
+  return (
+    <label className="block text-sm font-medium text-[#302c39]">{label}
+      <span className="relative mt-2 block">
+        <input required autoComplete="new-password" type={visible ? 'text' : 'password'} value={value} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={event => onChange(event.target.value)} className={`${authInputClass} pr-12`} />
+        <button type="button" onClick={onToggle} aria-label={visible ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7]">{visible ? <EyeOff size={18}/> : <Eye size={18}/>}</button>
+      </span>
+    </label>
+  )
+}
 
 export default function CompleteInvitationPage() { return <Suspense fallback={<main className="min-h-screen bg-[#f7f5f3]"/>}><CompleteInvitationContent/></Suspense> }

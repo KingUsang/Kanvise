@@ -42,6 +42,14 @@ describe('StudentSetPassword (SA-01)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Create account/ }))
     expect(onSubmit).toHaveBeenCalledOnce()
   })
+
+  it('explains why Create account is disabled when name is a single word or password is incomplete', () => {
+    render(<StudentSetPassword {...props} fullName="Casey" password="weak" />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter both your first and last name.')
+    expect(screen.getByText('At least 8 characters')).toBeInTheDocument()
+    expect(screen.getByText('One uppercase letter')).toBeInTheDocument()
+    expect(screen.getByText('One number')).toBeInTheDocument()
+  })
 })
 
 describe('StudentWelcome (SA-01)', () => {

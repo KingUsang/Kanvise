@@ -14,12 +14,20 @@ const CODE_LENGTH = 6
 
 export function VerificationCodeInput({ id, value, onChange, label, disabled = false }: VerificationCodeInputProps) {
   const inputs = useRef<Array<HTMLInputElement | null>>([])
-  const digits = Array.from({ length: CODE_LENGTH }, (_, index) => value[index] || '')
+  const digits = Array.from({ length: CODE_LENGTH }, (_, index) => {
+    const ch = value[index]
+    return ch && /\d/.test(ch) ? ch : ''
+  })
+
+  function emit(next: string[]) {
+    const trimmed = next.map((d) => (d && /\d/.test(d) ? d : ' ')).join('').trimEnd()
+    onChange(trimmed)
+  }
 
   function setDigit(index: number, digit: string) {
     const next = [...digits]
     next[index] = digit
-    onChange(next.join(''))
+    emit(next)
   }
 
   function fillCode(rawValue: string, startIndex = 0) {
@@ -27,7 +35,7 @@ export function VerificationCodeInput({ id, value, onChange, label, disabled = f
     if (!pastedDigits.length) return
     const next = [...digits]
     pastedDigits.forEach((digit, offset) => { next[startIndex + offset] = digit })
-    onChange(next.join(''))
+    emit(next)
     inputs.current[Math.min(startIndex + pastedDigits.length, CODE_LENGTH - 1)]?.focus()
   }
 
@@ -42,17 +50,25 @@ export function VerificationCodeInput({ id, value, onChange, label, disabled = f
         inputMode="numeric"
         autoComplete={index === 0 ? 'one-time-code' : 'off'}
         pattern="[0-9]*"
-        maxLength={1}
         value={digit}
+        onFocus={event => event.currentTarget.select()}
         onChange={event => {
           const nextValue = event.target.value
-          if (nextValue.length > 1) {
-            fillCode(nextValue, index)
+          const clean = nextValue.replace(/\D/g, '')
+          if (clean.length > 1) {
+            // If the user overtyped a single filled box (e.g. "3" -> "37"), take the newly typed digit;
+            // if it's a multi-digit autofill/paste (e.g. 6 digits), fill across boxes.
+            if (digit && clean.length === 2) {
+              const replacement = clean[0] === digit ? clean[1] : clean[0]
+              setDigit(index, replacement)
+              if (index < CODE_LENGTH - 1) inputs.current[index + 1]?.focus()
+            } else {
+              fillCode(clean, index)
+            }
             return
           }
-          const nextDigit = nextValue.replace(/\D/g, '')
-          setDigit(index, nextDigit)
-          if (nextDigit && index < CODE_LENGTH - 1) inputs.current[index + 1]?.focus()
+          setDigit(index, clean)
+          if (clean && index < CODE_LENGTH - 1) inputs.current[index + 1]?.focus()
         }}
         onPaste={event => {
           event.preventDefault()

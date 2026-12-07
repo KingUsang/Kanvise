@@ -37,7 +37,7 @@ describe('StudentShellFrame (SA-03)', () => {
   it('links to Home, Lessons, Homework, Courses, Me and notifications', () => {
     frame('/dashboard/student')
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(new Set(hrefs)).toEqual(new Set(['/dashboard/student', '/dashboard/student/lessons', '/dashboard/student/homework', '/dashboard/student/courses', '/dashboard/student/me', '/dashboard/student/notifications']))
+    expect(new Set(hrefs)).toEqual(new Set(['#main-content', '/dashboard/student', '/dashboard/student/lessons', '/dashboard/student/homework', '/dashboard/student/courses', '/dashboard/student/me', '/dashboard/student/notifications']))
   })
 
   it('shows the tutor name, the bell with its count and the avatar that opens Me', () => {

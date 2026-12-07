@@ -33,6 +33,35 @@ function formatDue(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso))
 }
 
+const pendingStorageKey = (quizId: string) => `kanvise_quiz_pending_v1_${quizId}`
+
+function readPendingOffline(quizId: string): Record<string, string> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = window.localStorage.getItem(pendingStorageKey(quizId))
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const out: Record<string, string> = {}
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v === 'string') out[k] = v
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+function writePendingOffline(quizId: string, next: Record<string, string>) {
+  if (typeof window === 'undefined') return
+  try {
+    if (Object.keys(next).length === 0) window.localStorage.removeItem(pendingStorageKey(quizId))
+    else window.localStorage.setItem(pendingStorageKey(quizId), JSON.stringify(next))
+  } catch {
+    // Storage quota or private browsing — keep in-memory state.
+  }
+}
+
 /** QZ-05: Start screen -> one question per screen -> unanswered check -> confirm -> result. */
 export function StudentQuizClient({ quizId }: { quizId: string }) {
   const accountId = useActiveAccountId()
@@ -46,33 +75,65 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
 
   const [questions, setQuestions] = useState<StudentQuizQuestion[] | null>(null)
   const [answers, setAnswers] = useState<Record<string, string>>({})
-  const [pendingOffline, setPendingOffline] = useState<Record<string, string>>({})
+  const [pendingOffline, setPendingOffline] = useState<Record<string, string>>(() => readPendingOffline(quizId))
+  const [syncError, setSyncError] = useState(false)
   const [index, setIndex] = useState(0)
   const [reviewing, setReviewing] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [result, setResult] = useState<StudentQuizFinishResult | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const syncingRef = useRef(false)
+  const pendingRef = useRef(pendingOffline)
+  const inFlightSavesRef = useRef<Set<Promise<void>>>(new Set())
 
-  useEffect(() => {
-    if (!online || syncingRef.current) return
-    const entries = Object.entries(pendingOffline)
-    if (!entries.length) return
+  const updatePendingOffline = (updater: (prev: Record<string, string>) => Record<string, string>) => {
+    setPendingOffline((prev) => {
+      const next = updater(prev)
+      pendingRef.current = next
+      writePendingOffline(quizId, next)
+      return next
+    })
+  }
+
+  const flushPendingAnswers = async (): Promise<boolean> => {
+    if (inFlightSavesRef.current.size > 0) {
+      await Promise.allSettled(Array.from(inFlightSavesRef.current))
+    }
+    const entries = Object.entries(pendingRef.current)
+    if (!entries.length) {
+      setSyncError(false)
+      return true
+    }
+    if (syncingRef.current) return false
     syncingRef.current = true
-    void (async () => {
-      const remaining = { ...pendingOffline }
+    try {
+      const remaining = { ...pendingRef.current }
+      let failed = false
       for (const [qId, optId] of entries) {
         try {
           await saveStudentQuizAnswer(quizId, qId, optId)
-          delete remaining[qId]
+          if (remaining[qId] === optId) delete remaining[qId]
         } catch {
+          failed = true
           break
         }
       }
+      pendingRef.current = remaining
+      writePendingOffline(quizId, remaining)
       setPendingOffline(remaining)
+      setSyncError(failed)
+      return !failed && Object.keys(remaining).length === 0
+    } finally {
       syncingRef.current = false
-    })()
-  }, [online, pendingOffline, quizId])
+    }
+  }
+
+  useEffect(() => {
+    if (!online || syncError) return
+    if (Object.keys(pendingRef.current).length === 0) return
+    void flushPendingAnswers()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- flush only when coming online or new answers are queued without a sync failure
+  }, [online, quizId, syncError])
 
   const startMutation = useMutation({
     mutationFn: () => startStudentQuiz(quizId),
@@ -86,6 +147,7 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
       for (const q of data.questions) {
         if (q.saved_option_id) initial[q.id] = q.saved_option_id
       }
+      Object.assign(initial, readPendingOffline(quizId))
       setAnswers(initial)
       setQuestions(data.questions)
       setIndex(0)
@@ -97,12 +159,19 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
   })
 
   const finishMutation = useMutation({
-    mutationFn: () => finishStudentQuiz(quizId),
+    mutationFn: async () => {
+      const synced = await flushPendingAnswers()
+      if (!synced) {
+        throw new Error('Some answers have not finished saving. Check your connection and try handing in again.')
+      }
+      return finishStudentQuiz(quizId)
+    },
     onSuccess: (res) => {
       setConfirmOpen(false)
       setActionError(null)
       setResult(res)
       setQuestions(null)
+      writePendingOffline(quizId, {})
       void queryClient.invalidateQueries({ queryKey: studentQuizKeys.all })
     },
     onError: (err) => {
@@ -144,19 +213,35 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
   async function selectOption(questionId: string, optionId: string) {
     setAnswers((prev) => ({ ...prev, [questionId]: optionId }))
     if (!online) {
-      setPendingOffline((prev) => ({ ...prev, [questionId]: optionId }))
+      updatePendingOffline((prev) => ({ ...prev, [questionId]: optionId }))
       return
     }
+    const savePromise = (async () => {
+      try {
+        await saveStudentQuizAnswer(quizId, questionId, optionId)
+        updatePendingOffline((prev) => {
+          if (prev[questionId] !== optionId) return prev
+          const next = { ...prev }
+          delete next[questionId]
+          return next
+        })
+      } catch {
+        updatePendingOffline((prev) => ({ ...prev, [questionId]: optionId }))
+        setSyncError(true)
+      }
+    })()
+    inFlightSavesRef.current.add(savePromise)
     try {
-      await saveStudentQuizAnswer(quizId, questionId, optionId)
-    } catch {
-      setPendingOffline((prev) => ({ ...prev, [questionId]: optionId }))
+      await savePromise
+    } finally {
+      inFlightSavesRef.current.delete(savePromise)
     }
   }
 
   if (result || quiz.attempt?.finished_at) {
     const score = result?.score ?? quiz.attempt?.score ?? null
     const total = result?.total ?? quiz.attempt?.total ?? quiz.question_count
+    const reviewQuestions = result?.questions ?? quiz.review_questions
     return frame(
       <div className="space-y-4">
         <Card className="space-y-2">
@@ -173,32 +258,51 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
           )}
         </Card>
 
-        {quiz.show_answers && result?.questions?.length ? (
+        {quiz.show_answers && reviewQuestions?.length ? (
           <ul className="space-y-3">
-            {result.questions.map((q, idx) => (
-              <li key={q.id}>
-                <Card className="space-y-2">
-                  <div className="flex items-start gap-2">
+            {reviewQuestions.map((q, idx) => {
+              const chosenOption = q.chosen_option_id
+                ? q.options?.find((opt) => opt.id === q.chosen_option_id)
+                : null
+              return (
+                <li key={q.id}>
+                  <Card className="space-y-2">
+                    <div className="flex items-start gap-2">
+                      {q.is_correct ? (
+                        <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dashboard-success" />
+                      ) : (
+                        <XCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dashboard-danger" />
+                      )}
+                      <p className="font-medium text-dashboard-foreground">
+                        {idx + 1}. {q.body}
+                      </p>
+                    </div>
                     {q.is_correct ? (
-                      <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dashboard-success" />
+                      chosenOption ? (
+                        <p className="text-dashboard-small text-dashboard-muted">
+                          Your answer: <span className="text-dashboard-foreground">{chosenOption.body}</span>
+                        </p>
+                      ) : null
                     ) : (
-                      <XCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dashboard-danger" />
+                      <div className="space-y-1 text-dashboard-small">
+                        <p className="text-dashboard-muted">
+                          Your answer:{' '}
+                          <span className="text-dashboard-foreground">
+                            {chosenOption ? chosenOption.body : 'Not answered'}
+                          </span>
+                        </p>
+                        <p className="text-dashboard-foreground">
+                          Correct answer: <span className="font-medium">{q.correct_option_body}</span>
+                        </p>
+                      </div>
                     )}
-                    <p className="font-medium text-dashboard-foreground">
-                      {idx + 1}. {q.body}
-                    </p>
-                  </div>
-                  {!q.is_correct ? (
-                    <p className="text-dashboard-small text-dashboard-foreground">
-                      Correct answer: <span className="font-medium">{q.correct_option_body}</span>
-                    </p>
-                  ) : null}
-                  {q.explanation ? (
-                    <p className="text-dashboard-small text-dashboard-muted">{q.explanation}</p>
-                  ) : null}
-                </Card>
-              </li>
-            ))}
+                    {q.explanation ? (
+                      <p className="text-dashboard-small text-dashboard-muted">{q.explanation}</p>
+                    ) : null}
+                  </Card>
+                </li>
+              )
+            })}
           </ul>
         ) : null}
       </div>,
@@ -211,14 +315,27 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
     const unanswered = questions.map((q, i) => ({ q, i })).filter(({ q }) => !answers[q.id])
     const current = questions[index]
     const pct = totalQ > 0 ? Math.round(((index + 1) / totalQ) * 100) : 0
-    const offlineSaved = !online || Object.keys(pendingOffline).length > 0
+    const pendingCount = Object.keys(pendingOffline).length
 
     return frame(
       <div className="space-y-4">
         {actionError ? <Alert role="alert">{actionError}</Alert> : null}
-        {offlineSaved ? (
+        {!online ? (
           <Alert tone="warning">
-            You&apos;re offline. Your answers are saved and will send when you&apos;re back.
+            You&apos;re offline. Your answers are saved on this device and will send when you&apos;re back.
+          </Alert>
+        ) : pendingCount > 0 && syncError ? (
+          <Alert tone="warning">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{pendingCount} {pendingCount === 1 ? 'answer hasn\'t' : 'answers haven\'t'} saved yet.</span>
+              <button
+                type="button"
+                onClick={() => { setSyncError(false); void flushPendingAnswers() }}
+                className="font-medium underline underline-offset-2"
+              >
+                Retry saving
+              </button>
+            </div>
           </Alert>
         ) : null}
 

@@ -1,10 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Bell, BookMarked, CalendarDays, ClipboardList, House, UserRound, type LucideIcon } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
+import { SkipLink } from '@/components/ui/live-region'
+import { OfflineBanner, type OfflineBannerMode } from '@/components/ui/offline-banner'
 import { PhoneBrand } from '@/components/shell/phone-chrome'
+import { SignedOutDialog } from '@/components/shell/signed-out-dialog'
 
 export type StudentTab = { label: string; href: string; icon: LucideIcon; bottom?: boolean }
 
@@ -48,6 +51,7 @@ function SideLink({ tab, active }: { tab: StudentTab; active: boolean }) {
 }
 
 const WIDE_QUERY = '(min-width: 768px)'
+const KEYBOARD_THRESHOLD_PX = 140
 function subscribeWide(listener: () => void) {
   if (typeof window === 'undefined' || !window.matchMedia) return () => undefined
   const query = window.matchMedia(WIDE_QUERY)
@@ -62,19 +66,57 @@ function useWide() {
     () => true,
   )
 }
+function isTextEntry(element: Element | null) {
+  if (!element) return false
+  if (element instanceof HTMLTextAreaElement) return true
+  if (element instanceof HTMLInputElement) return !['button', 'checkbox', 'radio', 'submit', 'reset', 'range', 'color', 'file'].includes(element.type)
+  return (element as HTMLElement).isContentEditable === true
+}
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const check = () => setOpen(window.innerHeight - viewport.height > KEYBOARD_THRESHOLD_PX && isTextEntry(document.activeElement))
+    viewport.addEventListener('resize', check)
+    document.addEventListener('focusin', check)
+    document.addEventListener('focusout', check)
+    return () => {
+      viewport.removeEventListener('resize', check)
+      document.removeEventListener('focusin', check)
+      document.removeEventListener('focusout', check)
+    }
+  }, [])
+  return open
+}
 
 /**
  * The student shell (09 SA-03): top bar with the tutor's or agency's name, the
  * bell and the avatar (which opens Me); a bottom bar on phones and a light
  * sidebar on desktop with the same orange "you are here" marker.
  */
-export function StudentShellFrame({ accountName, personName, unread, pathname, accountSwitcher, children }: {
+export function StudentShellFrame({
+  accountName,
+  personName,
+  unread,
+  pathname,
+  accountSwitcher,
+  offlineMode = null,
+  offlineCount = 0,
+  signedOut = false,
+  signInHref = '/auth/login',
+  children,
+}: {
   accountName: string
   personName: string
   unread: number
   pathname: string
   /** The account switcher, for a person who belongs to more than one tutoring account. */
   accountSwitcher?: ReactNode
+  offlineMode?: OfflineBannerMode
+  offlineCount?: number
+  signedOut?: boolean
+  signInHref?: string
   children: ReactNode
 }) {
   const top = STUDENT_TABS.filter((tab) => !tab.bottom)
@@ -82,8 +124,18 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
   const onNotifications = pathname.startsWith('/dashboard/student/notifications')
   // The switcher holds its own open state and ids, so it renders once: in the sidebar from 768px, in the top bar below.
   const wide = useWide()
+  const keyboardOpen = useKeyboardOpen()
+  const showBottomBar = !wide && !keyboardOpen
+
+  useEffect(() => {
+    if (showBottomBar) document.documentElement.dataset.shellBottomBar = 'visible'
+    else delete document.documentElement.dataset.shellBottomBar
+    return () => { delete document.documentElement.dataset.shellBottomBar }
+  }, [showBottomBar])
+
   return (
     <div className="min-h-dvh bg-dashboard-page font-sans text-dashboard-foreground">
+      <SkipLink href="#main-content" />
       {/* Desktop: one sidebar carries the brand, the tutor's name, the tabs, notifications and Me. No second header. */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-dashboard-outline bg-dashboard-page md:flex">
         <div className="flex h-14 shrink-0 items-center px-4">
@@ -93,7 +145,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
             <span className="text-lg font-medium tracking-tight text-dashboard-primary">Kanvise</span>
           </Link>
         </div>
-        <div className="space-y-2 px-3">
+        <div className="shrink-0 space-y-2 px-3">
           <div className="flex min-h-14 items-center gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-3 py-2">
             <Avatar name={accountName} size="md" shape="square" />
             <span className="min-w-0 flex-1">
@@ -103,7 +155,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
           </div>
           {accountSwitcher && wide ? <div className="flex justify-end">{accountSwitcher}</div> : null}
         </div>
-        <nav aria-label="Student navigation" className="flex flex-1 flex-col justify-between px-3 py-4">
+        <nav aria-label="Student navigation" className="min-h-0 flex-1 flex flex-col justify-between overflow-y-auto px-3 py-4">
           <div className="space-y-1">{top.map((tab) => <SideLink key={tab.href} tab={tab} active={isStudentTabActive(tab.href, pathname)} />)}</div>
           <div className="space-y-1 border-t border-dashboard-outline pt-3">
             <Link href="/dashboard/student/notifications" aria-current={onNotifications ? 'page' : undefined} className={`relative flex min-h-11 items-center gap-3 rounded-dashboard-control px-3 text-sm font-medium ${onNotifications ? 'bg-dashboard-surface-hover text-dashboard-foreground' : 'text-dashboard-muted hover:bg-dashboard-surface-hover hover:text-dashboard-foreground'} ${focusRing}`}>
@@ -133,9 +185,10 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
             <Avatar name={personName} size="sm" />
           </Link>
         </header>
-        <main className="min-w-0 max-w-full pb-24 md:pb-8">{children}</main>
+        <OfflineBanner mode={offlineMode} count={offlineCount} />
+        <main id="main-content" tabIndex={-1} className="min-w-0 max-w-full pb-24 outline-none md:pb-8">{children}</main>
       </div>
-      <nav aria-label="Student bottom bar" className="fixed inset-x-0 bottom-0 z-40 border-t border-dashboard-outline bg-dashboard-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Student bottom bar" hidden={keyboardOpen} className="fixed inset-x-0 bottom-0 z-40 border-t border-dashboard-outline bg-dashboard-surface pb-[env(safe-area-inset-bottom)] md:hidden">
         <ul className="mx-auto flex h-16 max-w-lg items-stretch">
           {STUDENT_TABS.map((tab) => {
             const active = isStudentTabActive(tab.href, pathname)
@@ -151,6 +204,7 @@ export function StudentShellFrame({ accountName, personName, unread, pathname, a
           })}
         </ul>
       </nav>
+      <SignedOutDialog open={signedOut} signInHref={signInHref} />
     </div>
   )
 }

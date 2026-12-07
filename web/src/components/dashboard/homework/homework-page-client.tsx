@@ -231,6 +231,7 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
 
       {markingStudent ? (
         <MarkingSheet
+          key={markingStudent.id}
           homework={homework}
           student={markingStudent}
           onClose={() => { setMarkingStudent(null); onRefetch() }}

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { meetsPasswordPolicy, passwordChecks } from "@/lib/password-policy";
 import { AuthAlert, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { passwordUpdateErrorMessage } from '@/lib/auth-error-message'
+import { splitFullName } from '@/lib/student-invitation'
 
 export default function AcceptInvitationPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -18,6 +19,8 @@ export default function AcceptInvitationPage() {
   const [checking, setChecking] = useState(true);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [nameTouched, setNameTouched] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [invitation, setInvitation] = useState({ firstName: "", lastName: "", schoolName: "", programmeName: "" });
@@ -50,11 +53,18 @@ export default function AcceptInvitationPage() {
   }, [supabase]);
 
   const checks = passwordChecks(password);
-  const nameParts = fullName.trim().split(/\s+/), parsedFirstName = nameParts.slice(0, -1).join(' '), parsedLastName = nameParts.at(-1) || ''
-  const valid = Boolean(parsedFirstName && parsedLastName) && meetsPasswordPolicy(password) && password === confirmation;
+  const { firstName: parsedFirstName, lastName: parsedLastName } = splitFullName(fullName);
+  const nameInvalid = !parsedFirstName || !parsedLastName;
+  const passwordInvalid = !meetsPasswordPolicy(password);
+  const confirmationInvalid = password !== confirmation;
+  const valid = !nameInvalid && !passwordInvalid && !confirmationInvalid;
+  const showNameError = nameInvalid && (submitted || nameTouched);
+  const showPasswordError = passwordInvalid && submitted;
+  const showConfirmError = confirmationInvalid && (submitted || confirmation.length > 0);
 
   async function acceptInvitation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSubmitted(true);
     if (!ready || !valid) return;
     setSaving(true);
     setError(null);
@@ -103,7 +113,7 @@ export default function AcceptInvitationPage() {
           <div className="py-8 text-center">
             <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Your sign-in didn’t finish</h1>
             <p className="mt-3 text-sm leading-6 text-[#6a6874]">{error}</p>
-            <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#994704] px-6 text-sm font-medium text-white">Back to sign in</Link>
+            <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#2e2877] px-6 text-sm font-medium text-white hover:bg-[#241f60]">Back to sign in</Link>
           </div>
         ) : (
           <>
@@ -114,18 +124,55 @@ export default function AcceptInvitationPage() {
               </p>
             </header>
             {error && <AuthAlert>{error}</AuthAlert>}
-            <form onSubmit={acceptInvitation} className="space-y-5">
-              <TextField id="full-name" label="Full name" value={fullName} autoComplete="name" onChange={setFullName} />
-              <PasswordField id="password" label="Create password" value={password} onChange={setPassword} shown={showPassword} onToggle={() => setShowPassword(value => !value)} />
-              <div className="rounded-lg border border-[#e4e2e1] bg-[#f9f7f4] p-4 text-sm text-[#6a6874]">
-                <p className={checks.hasMinLength ? "text-green-700" : ""}>• At least 8 characters</p>
-                <p className={checks.hasLowercase ? "mt-2 text-green-700" : "mt-2"}>• One lowercase letter</p>
-                <p className={checks.hasUppercase ? "mt-2 text-green-700" : "mt-2"}>• One uppercase letter</p>
-                <p className={checks.hasNumber ? "mt-2 text-green-700" : "mt-2"}>• One number</p>
+            <form onSubmit={acceptInvitation} noValidate className="space-y-5">
+              <TextField
+                id="full-name"
+                label="Full name"
+                value={fullName}
+                autoComplete="name"
+                onChange={setFullName}
+                onBlur={() => setNameTouched(true)}
+                error={showNameError ? "Enter both your first and last name." : undefined}
+              />
+              <div>
+                <PasswordField
+                  id="password"
+                  label="Create password"
+                  value={password}
+                  onChange={setPassword}
+                  shown={showPassword}
+                  onToggle={() => setShowPassword(value => !value)}
+                  invalid={showPasswordError}
+                  describedBy="accept-invite-password-rules"
+                />
+                <ul id="accept-invite-password-rules" className="mt-3 space-y-2 rounded-lg border border-[#e4e2e1] bg-[#f9f7f4] p-4 text-sm text-[#6a6874]">
+                  {[
+                    { ok: checks.hasMinLength, label: "At least 8 characters" },
+                    { ok: checks.hasLowercase, label: "One lowercase letter" },
+                    { ok: checks.hasUppercase, label: "One uppercase letter" },
+                    { ok: checks.hasNumber, label: "One number" },
+                  ].map((item) => (
+                    <li key={item.label} className={`flex items-center gap-2 ${item.ok ? "text-green-700" : showPasswordError ? "text-[#a33a2b]" : ""}`}>
+                      {item.ok ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <span aria-hidden="true" className="inline-block w-4 text-center">•</span>}
+                      <span>{item.label}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <PasswordField id="password-confirmation" label="Confirm password" value={confirmation} onChange={setConfirmation} shown={showConfirmation} onToggle={() => setShowConfirmation(value => !value)} />
-              {confirmation && password !== confirmation && <p className="text-sm text-red-600">Passwords do not match.</p>}
-              <button type="submit" disabled={!valid || saving} className={authPrimaryButtonClass}>
+              <div>
+                <PasswordField
+                  id="password-confirmation"
+                  label="Confirm password"
+                  value={confirmation}
+                  onChange={setConfirmation}
+                  shown={showConfirmation}
+                  onToggle={() => setShowConfirmation(value => !value)}
+                  invalid={showConfirmError}
+                  describedBy={showConfirmError ? "accept-invite-confirm-error" : undefined}
+                />
+                {showConfirmError && <p id="accept-invite-confirm-error" role="alert" className="mt-1.5 text-sm text-[#a33a2b]">Passwords do not match.</p>}
+              </div>
+              <button type="submit" disabled={saving} className={authPrimaryButtonClass}>
                 {saving ? <><Loader2 className="animate-spin" size={18}/>Activating account…</> : <>Accept invitation<ArrowRight size={16}/></>}
               </button>
             </form>
@@ -136,10 +183,25 @@ export default function AcceptInvitationPage() {
   );
 }
 
-function TextField({ id, label, value, autoComplete, onChange }: { id: string; label: string; value: string; autoComplete: string; onChange: (value: string) => void }) {
-  return <div><label htmlFor={id} className="mb-2 block text-sm font-medium text-[#302c39]">{label}</label><input id={id} required autoComplete={autoComplete} value={value} onChange={event => onChange(event.target.value)} className={authInputClass} /></div>;
+function TextField({ id, label, value, autoComplete, onChange, onBlur, error }: { id: string; label: string; value: string; autoComplete: string; onChange: (value: string) => void; onBlur?: () => void; error?: string }) {
+  const errorId = `${id}-error`;
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block text-sm font-medium text-[#302c39]">{label}</label>
+      <input id={id} required autoComplete={autoComplete} value={value} aria-invalid={Boolean(error) || undefined} aria-describedby={error ? errorId : undefined} onBlur={onBlur} onChange={event => onChange(event.target.value)} className={authInputClass} />
+      {error ? <p id={errorId} role="alert" className="mt-1.5 text-xs leading-5 text-[#a33a2b]">{error}</p> : null}
+    </div>
+  );
 }
 
-function PasswordField({ id, label, value, onChange, shown, onToggle }: { id: string; label: string; value: string; onChange: (value: string) => void; shown: boolean; onToggle: () => void }) {
-  return <div><label htmlFor={id} className="mb-2 block text-sm font-medium text-[#302c39]">{label}</label><div className="relative"><input id={id} required autoComplete="new-password" type={shown ? "text" : "password"} value={value} onChange={event => onChange(event.target.value)} className={`${authInputClass} pr-12`} /><button type="button" onClick={onToggle} className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7]" aria-label={shown ? "Hide password" : "Show password"}>{shown ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></div>;
+function PasswordField({ id, label, value, onChange, shown, onToggle, invalid, describedBy }: { id: string; label: string; value: string; onChange: (value: string) => void; shown: boolean; onToggle: () => void; invalid?: boolean; describedBy?: string }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block text-sm font-medium text-[#302c39]">{label}</label>
+      <div className="relative">
+        <input id={id} required autoComplete="new-password" type={shown ? "text" : "password"} value={value} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={event => onChange(event.target.value)} className={`${authInputClass} pr-12`} />
+        <button type="button" onClick={onToggle} className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7]" aria-label={shown ? "Hide password" : "Show password"}>{shown ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+      </div>
+    </div>
+  );
 }

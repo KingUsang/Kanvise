@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getApiUrl } from "@/config/api";
-import { authenticatedFetch } from "@/lib/authenticated-fetch";
+import { authenticatedFetch, SESSION_ENDED_EVENT } from "@/lib/authenticated-fetch";
 import { createClient } from "@/lib/supabase/client";
 import type { DashboardCapabilities } from "@/config/dashboard-navigation";
 
@@ -42,8 +42,10 @@ export function useDashboardSession(enabled = true) {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      if (!session?.access_token)
+      if (!session?.access_token) {
+        if (typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
         throw new Error("Your session has ended. Please sign in again.");
+      }
 
       const response = await authenticatedFetch(
         supabase,

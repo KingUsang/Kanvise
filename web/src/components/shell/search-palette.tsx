@@ -13,7 +13,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
-import { useRouter } from 'next/navigation'
+import { useGuardedRouter } from '@/components/navigation/UnsavedChangesContext'
 import { ArrowDown, ArrowUp, CornerDownLeft, Search, WifiOff, X } from 'lucide-react'
 import type { DashboardCapabilities } from '@/config/dashboard-navigation'
 import { Button, IconButton } from '@/components/dashboard/action-controls'
@@ -251,7 +251,7 @@ export function SearchPalette({
   initialQuery?: string
   previewState?: SearchPreviewState
 }) {
-  const router = useRouter()
+  const router = useGuardedRouter()
   const id = useId()
   const listboxId = `${id}-listbox`
   const optionId = (index: number) => `${id}-option-${index}`

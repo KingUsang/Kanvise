@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { CourseSwatch, courseColorOf } from '@/components/ui/course-swatch'
-import { CalendarDays, ChevronLeft } from 'lucide-react'
+import { CalendarDays, ChevronLeft, Video } from 'lucide-react'
+import { LinkButton } from '@/components/dashboard/action-controls'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { StatusChip } from '@/components/ui/status-chip'
@@ -81,6 +82,11 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
       <PageHeader
         title={<span className={cancelled ? 'line-through' : ''}>{lesson.topic?.title ?? lesson.title}</span>}
         status={<StatusChip status={chipStatus(lesson)} />}
+        primaryAction={lesson.status === 'live' && online ? (
+          <LinkButton href={`/class/${encodeURIComponent(lesson.id)}`} variant="primary">
+            <Video aria-hidden="true" className="mr-1.5 size-4" />Join lesson
+          </LinkButton>
+        ) : undefined}
       />
       {note ? (
         <Card role="status" aria-label={note.title} className="space-y-1">

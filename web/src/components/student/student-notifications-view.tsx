@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Bell } from 'lucide-react'
 import { EmptyState, ErrorState } from '@/components/dashboard/async-states'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
@@ -31,6 +32,19 @@ export function studentNotificationHref(item: Pick<StudentNotification, 'type' |
     case 'starting_check_sent':
     case 'starting_check_reminder':
       return id ? `/dashboard/student/starting-check/${encodeURIComponent(id)}` : null
+    case 'homework_set':
+    case 'homework_due_changed':
+    case 'homework_reminded':
+    case 'homework_marked':
+    case 'homework_redo':
+      return id ? `/dashboard/student/homework/${encodeURIComponent(id)}` : '/dashboard/student/homework'
+    case 'quiz_set':
+      return id ? `/dashboard/student/quizzes/${encodeURIComponent(id)}` : null
+    case 'lesson_summary_completed':
+    case 'lesson_summary_edited':
+    case 'lesson_missed':
+    case 'recording_ready':
+      return id ? `/dashboard/student/lessons/${encodeURIComponent(id)}` : null
     default:
       return null
   }
@@ -67,7 +81,7 @@ export function StudentNotificationsView({ items, loading, error, onRetry, readE
                 {/* Time and Open share one right-hand column so every row's time lines up. */}
                 <div className="flex shrink-0 flex-col items-end">
                   <time dateTime={item.created_at} className="text-dashboard-small text-dashboard-muted">{notificationTime(item.created_at, now)}</time>
-                  {studentNotificationHref(item) ? <a className="-mr-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-dashboard-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={studentNotificationHref(item)!}>Open</a> : null}
+                  {studentNotificationHref(item) ? <Link className="-mr-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-dashboard-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={studentNotificationHref(item)!}>Open</Link> : null}
                 </div>
               </li>
             ))}

@@ -38,6 +38,8 @@ export function inertSiblings(root: HTMLElement, body: HTMLElement = document.bo
 /** Mounted dialogs, oldest first. Only the last one handles Escape and Tab. */
 const dialogStack: symbol[] = [];
 const dialogRoots = new Map<symbol, HTMLElement>();
+let savedBodyOverflow: string | null = null;
+let activeInertRestore: (() => void) | null = null;
 /**
  * Only the top dialog is visible, with a single scrim (as in Bobbin, where a
  * dialog opened from a wizard replaces it on screen). Covered dialogs stay
@@ -51,16 +53,38 @@ function syncCovered() {
     else root.removeAttribute("data-covered");
   });
 }
+function syncBodyAndInert() {
+  if (typeof document === "undefined" || !document.body) return;
+  activeInertRestore?.();
+  activeInertRestore = null;
+  if (dialogStack.length === 0) {
+    if (savedBodyOverflow !== null) {
+      document.body.style.overflow = savedBodyOverflow;
+      savedBodyOverflow = null;
+    }
+    return;
+  }
+  const topRoot = dialogRoots.get(dialogStack[dialogStack.length - 1]);
+  if (topRoot) {
+    if (savedBodyOverflow === null) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    activeInertRestore = inertSiblings(topRoot);
+  }
+}
 export function pushDialog(token: symbol, root?: HTMLElement | null) {
   dialogStack.push(token);
   if (root) dialogRoots.set(token, root);
   syncCovered();
+  syncBodyAndInert();
 }
 export function removeDialog(token: symbol) {
   const index = dialogStack.indexOf(token);
   if (index >= 0) dialogStack.splice(index, 1);
   dialogRoots.delete(token);
   syncCovered();
+  syncBodyAndInert();
 }
 export function isTopDialog(token: symbol) {
   return dialogStack[dialogStack.length - 1] === token;
@@ -179,20 +203,20 @@ export function Dialog({ closeOnBack = false, onBack, label, labelledBy, describ
     pushDialog(token, rootRef.current);
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const restoreInert = rootRef.current ? inertSiblings(rootRef.current) : () => {};
     const first = panel?.querySelector<HTMLElement>("[data-autofocus], [data-dialog-initial-focus]") ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? panel)?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isTopDialog(token)) return;
+      const openOverlay = document.querySelector('[data-keep-interactive][role="menu"], [data-keep-interactive][role="listbox"]');
       if (event.key === "Escape" && onCloseRef.current) {
+        if (openOverlay) return;
         event.stopPropagation();
         onCloseRef.current();
         return;
       }
       if (event.key !== "Tab" || !panel) return;
+      if (openOverlay && openOverlay.contains(document.activeElement)) return;
       const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
       const target = nextTrapIndex(items.length, items.indexOf(document.activeElement as HTMLElement), event.shiftKey);
       if (target === null && panel.contains(document.activeElement)) return;
@@ -212,8 +236,6 @@ export function Dialog({ closeOnBack = false, onBack, label, labelledBy, describ
       back?.unregister();
       document.removeEventListener("keydown", onKeyDown, true);
       removeDialog(token);
-      restoreInert();
-      document.body.style.overflow = previousOverflow;
       if (previous && document.contains(previous)) previous.focus();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- set up once per mount

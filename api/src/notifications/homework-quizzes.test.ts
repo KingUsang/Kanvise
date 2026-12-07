@@ -46,10 +46,10 @@ describe('Homework and Quiz notification contract', () => {
     expect(request).toMatchObject({
       event: 'homework_set', recipients: { recipientIds: ['student-1'] },
       title: expect.stringMatching(/^New homework: Simultaneous equations worksheet, due /),
-      push: { title: 'New homework from Michael Chen', url: 'https://kanvise.test/dashboard/student/assignments' },
+      push: { title: 'New homework from Michael Chen', url: 'https://kanvise.test/dashboard/student/homework' },
     })
     expect(request.emailInput({ id: 'student-1', firstName: 'Ada', schoolId: 'school-1', email: 'ada@example.com' })).toMatchObject({
-      homeworkTitle: 'Simultaneous equations worksheet', homeworkUrl: 'https://kanvise.test/dashboard/student/assignments',
+      homeworkTitle: 'Simultaneous equations worksheet', homeworkUrl: 'https://kanvise.test/dashboard/student/homework',
     })
   })
 
