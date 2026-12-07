@@ -148,6 +148,8 @@ Kavi: **What's your agency called?**
 
 ## ONB-08 · Saving the answers
 
+> **Amended by `23-onboarding-tour.md` (7 December 2026):** saved answers open `/dashboard`, where the tour starts, not `/setup`.
+
 There is no "building your setup" screen. The checklist is a fixed list, so
 nothing pretends to build it.
 
@@ -232,6 +234,8 @@ For people who prefer it, and for anyone using a screen reader who chooses it.
 ---
 
 ## SET-01 · The `/setup` page
+
+> **Amended by `23-onboarding-tour.md` (7 December 2026):** SET-01 to SET-03 are replaced by the tour. `/setup` redirects to `/dashboard`.
 
 **Shell:** the normal app shell (spec 01). **Setup** is the active sidebar item.
 

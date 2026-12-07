@@ -17,6 +17,13 @@ export type AnalyticsEvents = {
   classroom_left: Record<string, never>
   classroom_join_error_shown: Record<string, never>
   role_switched: { account_id: string; view: 'admin' | 'tutor' }
+  tour_shown: { kind: string }
+  tour_step_started: { kind: string; step: string }
+  tour_step_completed: { kind: string; step: string }
+  tour_step_skipped: { kind: string; step: string }
+  tour_hidden: { kind: string }
+  tour_finished: { kind: string }
+  tour_replayed: { kind: string }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEvents

@@ -21,6 +21,8 @@ import { LessonCourseStep, LessonModeCards, LessonOneOffStep, LessonReviewStep, 
 import { useClashCheck } from './use-clash-check'
 import { LessonLinkReady } from './open-link'
 import { fetchOpenLink } from '@/lib/classroom-api'
+import { useTour } from '@/components/tour/tour-context'
+import { TourHint } from '@/components/tour/tour-hint'
 
 const SCHEDULE_OFFLINE = "You're offline. You can schedule this lesson when you're back online."
 
@@ -102,6 +104,9 @@ function WizardBody({
   addStudent = async (input) => (await createStudent({ ...input, phone: '', timezone: '', course_id: '', recording_consent: false, invite: false })).id,
 }: NewLessonWizardProps) {
   const online = useOnline() && !preview?.offline
+  // Guidance for a first lesson (23 TOUR-03). Read once, so it stays up while the lesson that ends it is being made.
+  const tour = useTour()
+  const [firstLesson] = useState(() => Boolean(tour?.active && tour.steps.some((step) => step.id === 'lesson' && step.state === 'todo')))
   const defaults = data.defaults ?? { timezone: viewerZone(), duration_minutes: 60, tutor_id: viewerId, independent: false }
   const [start] = useState<WizardValues>(() => {
     // The course is fixed when the wizard opens from a course or from a course lesson; anywhere else a lesson stands alone.
@@ -312,6 +317,10 @@ function WizardBody({
             onDone={() => onCreated(done.created)}
           />
         ) : done ? (
+          <div className="space-y-4">
+          <TourHint show={firstLesson && Boolean(done.link)}>
+            {picking ? 'Send this link. When they pay and pick a time, the lesson lands on your calendar.' : 'Send this link so they can pay for the lesson.'}
+          </TourHint>
           <PaymentLinkSuccess
             heading={done.link || done.failure ? (picking ? 'Payment link created' : 'Lesson created') : 'Making the payment link…'}
             link={done.link}
@@ -323,6 +332,7 @@ function WizardBody({
             onDone={() => onCreated(done.created)}
             shareMessage={`Pay for ${values.topic.trim()}:`}
           />
+          </div>
         ) : (
         <WizardStep stepKey={step} direction={direction} title={<span className="sr-only">Step {step + 1} of {steps.length}: {stepName}</span>}>
           {stepName === 'Lesson' ? (
@@ -344,6 +354,14 @@ function WizardBody({
               )}
             </div>
           ) : stepName === 'Students' && oneOff ? (
+            <div className="space-y-5">
+            <TourHint show={firstLesson}>
+              {askTutor
+                ? 'Pick the student and who teaches it. The lesson appears on that tutor’s dashboard.'
+                : tour?.data.hasStudentsAnswer
+                  ? 'Add one student for now, or skip. You can import the rest from Students later.'
+                  : 'Add your student, or skip. A free lesson with nobody on it gets one link you can share.'}
+            </TourHint>
             <LessonOneOffStep
               values={values}
               errors={errors}
@@ -360,9 +378,12 @@ function WizardBody({
               askTutor={askTutor}
               tutors={tutorChoices.length > 0 ? tutorChoices : [{ id: viewerId, first_name: 'Me', last_name: '' }]}
             />
+            </div>
           ) : stepName === 'Students' ? (
             <LessonCourseStep {...courseProps} part="people" />
           ) : stepName === 'Free or paid' ? (
+            <div className="space-y-5">
+            <TourHint show={firstLesson && canPrice}>Teaching for free? Carry on. Charging? Choose Paid, and you get a payment link to send.</TourHint>
             <PaymentFields
               values={values.payment}
               errors={paymentErrors}
@@ -376,6 +397,7 @@ function WizardBody({
               ) : undefined}
               askClient={false}
             />
+            </div>
           ) : (
             <LessonReviewStep
               values={values}

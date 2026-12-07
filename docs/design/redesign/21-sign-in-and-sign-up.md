@@ -50,6 +50,8 @@ Session runs out → 01 SH-14b → back to the same page
 
 ## AU-03 · Sign in
 
+> **Amended by `23-onboarding-tour.md` (7 December 2026):** sign-in lands on `/dashboard`; an account owner who has not answered Kavi's questions goes to `/onboarding` first. There is no `/setup` landing.
+
 - Title **Welcome back**. Fields **Email**, **Password**. Button **Sign in**. Links
   **Forgot password?** and, for tutors, **New here? Create an account.**
 - A wrong email or password says **That email or password isn't right.** It never

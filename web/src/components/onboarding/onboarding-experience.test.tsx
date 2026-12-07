@@ -60,7 +60,7 @@ describe('OnboardingExperience with plain text (reduced motion)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mathematics' }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     click('Not yet')
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/setup'))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'))
     expect(saveOnboarding).toHaveBeenCalledWith({
       teaching_mode: 'solo', audience: 'children_teens', class_format: 'small_groups', subjects: ['Mathematics'], has_students: false,
     })
@@ -80,7 +80,7 @@ describe('OnboardingExperience with plain text (reduced motion)', () => {
     expect(saveOnboarding).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText('Agency name'), { target: { value: 'Science Students Academy' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/setup'))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'))
     expect(saveOnboarding).toHaveBeenCalledWith({
       teaching_mode: 'team', audience: 'adults', class_format: 'one_to_one', subjects: [], has_students: true, agency_name: 'Science Students Academy',
     })
@@ -89,7 +89,7 @@ describe('OnboardingExperience with plain text (reduced motion)', () => {
   it('applies the defaults from Skip setup (ONB-09)', async () => {
     mount()
     click('Skip setup')
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/setup'))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'))
     expect(saveOnboarding).toHaveBeenCalledWith({ use_defaults: true })
   })
 
@@ -117,7 +117,7 @@ describe('OnboardingExperience with plain text (reduced motion)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe("We couldn't save your answers. Your choices are still here.")
     expect(replace).not.toHaveBeenCalled()
     click('Try again')
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/setup'))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'))
     expect(saveOnboarding).toHaveBeenCalledTimes(2)
     expect(saveOnboarding.mock.calls[1][0]).toEqual(saveOnboarding.mock.calls[0][0])
   })
@@ -131,7 +131,7 @@ describe('OnboardingExperience with plain text (reduced motion)', () => {
     click('Not yet')
     await screen.findByRole('alert')
     click('Continue with defaults')
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/setup'))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'))
     expect(saveOnboarding).toHaveBeenLastCalledWith({ use_defaults: true })
   })
 
@@ -149,7 +149,7 @@ describe('OnboardingExperience with plain text (reduced motion)', () => {
     fireEvent.change(screen.getByLabelText('Agency name'), { target: { value: 'Maple Tutors' } })
     fireEvent.click(screen.getByLabelText('Adults'))
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/setup'))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'))
     // Unanswered questions are left out so the API uses the defaults.
     expect(saveOnboarding).toHaveBeenCalledWith({ teaching_mode: 'team', audience: 'adults', agency_name: 'Maple Tutors' })
   })
@@ -252,7 +252,7 @@ describe('Create another account (ONB-12)', () => {
     click('Not yet')
     fireEvent.change(screen.getByLabelText('Agency name'), { target: { value: 'Bright Path Tutors' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('/dashboard/setup'))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/dashboard'))
     expect(createAnotherAccount).toHaveBeenCalledWith(expect.objectContaining({ teaching_mode: 'team', agency_name: 'Bright Path Tutors' }))
     expect(saveOnboarding).not.toHaveBeenCalled()
     expect(document.cookie).toContain('kanvise_account=22222222-2222-4222-8222-222222222222')

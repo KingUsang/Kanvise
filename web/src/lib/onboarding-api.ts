@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getApiUrl } from '@/config/api'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
-import type { SetupAccountType, SetupFacts, SetupState } from '@/lib/setup-checklist'
 
 export const onboardingQueryKeys = {
   state: ['onboarding-state'] as const,
@@ -17,6 +16,8 @@ export type OnboardingSavedAnswers = {
   used_defaults: boolean
   skipped_steps: string[]
 }
+
+export type SetupAccountType = 'independent' | 'centre'
 
 export type OnboardingState = {
   isOwner: boolean
@@ -58,34 +59,6 @@ export async function saveOnboarding(payload: Record<string, unknown>): Promise<
   return { usedDefaults: body?.data?.used_defaults === true }
 }
 
-function toFact(value: unknown) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-export async function fetchSetupState(): Promise<SetupState> {
-  const response = await authenticatedApiFetch(`${getApiUrl()}/onboarding/setup`)
-  const body = await readJson(response)
-  if (!response.ok || !body?.data) throw new Error('Could not load your setup')
-  const data = body.data
-  if (data.eligible !== true) return { eligible: false }
-  const facts: SetupFacts = {
-    students: toFact(data.facts?.students),
-    courses: toFact(data.facts?.courses),
-    coursePlans: toFact(data.facts?.course_plans),
-    lessons: toFact(data.facts?.lessons),
-    tutors: toFact(data.facts?.tutors),
-    classroomChecked: data.facts?.classroom_checked === true,
-    payoutAccount: data.facts?.payout_account === true,
-  }
-  return {
-    eligible: true,
-    accountType: data.account_type === 'independent' ? 'independent' : 'centre',
-    skippedSteps: Array.isArray(data.skipped_steps) ? data.skipped_steps.filter((step: unknown): step is string => typeof step === 'string') : [],
-    hasStudentsAnswer: data.has_students_answer === true,
-    facts,
-  }
-}
-
 export async function setStepSkipped(step: 'course_plan' | 'get_paid', skipped: boolean) {
   const response = await authenticatedApiFetch(`${getApiUrl()}/onboarding/setup/skip`, {
     method: 'POST',
@@ -93,17 +66,6 @@ export async function setStepSkipped(step: 'course_plan' | 'get_paid', skipped: 
     body: JSON.stringify({ step, skipped }),
   })
   if (!response.ok) throw new Error('Could not update this step')
-}
-
-/** The setup facts, shared by the /setup page and the sidebar card. */
-export function useSetupState(enabled = true) {
-  return useQuery({
-    queryKey: onboardingQueryKeys.setup,
-    queryFn: fetchSetupState,
-    enabled,
-    staleTime: 30_000,
-    retry: 1,
-  })
 }
 
 export function useOnboardingState(enabled = true) {

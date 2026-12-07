@@ -85,21 +85,11 @@ describe('dashboard navigation groups (SH-02)', () => {
       for (const route of laterStepRoutes) expect(hrefs).not.toContain(route)
       expect(hrefs.every((href) => href === '/dashboard' || href.startsWith('/dashboard/'))).toBe(true)
       const labels = getDashboardNavItems(capabilities).map((item) => item.label)
-      // Recordings ships in step 5 (spec 17); Setup only shows while the checklist has rows.
+      // Recordings ships in step 5 (spec 17); the old setup checklist is gone (23).
       expect(labels).not.toContain('Setup')
     }
   })
 
-  it('puts Setup above Dashboard for the account owner while the checklist has rows to do (SH-02)', () => {
-    const owner: DashboardCapabilities = { ...independentTutor, setupVisible: true }
-    expect(getDashboardNavItems(owner).slice(0, 2).map((item) => [item.label, item.href])).toEqual([['Setup', '/dashboard/setup'], ['Dashboard', '/dashboard']])
-    expect(getDashboardNavGroups(owner)[0].items[0].label).toBe('Setup')
-    expect(getDashboardNavItems(independentTutor).map((item) => item.label)).not.toContain('Setup')
-    // A tutor has no checklist even if the flag leaked through.
-    expect(getDashboardNavItems({ ...agencyTutor, setupVisible: true }).map((item) => item.label)).not.toContain('Setup')
-    expect(canAccessDashboardPath('/dashboard/setup', owner)).toBe(true)
-    expect(canAccessDashboardPath('/dashboard/setup', agencyTutor)).toBe(false)
-  })
 
   it('points Courses at the new Courses page for every role that sees it, and keeps the old Classes page out of the sidebar', () => {
     for (const capabilities of [agencyAdmin, agencyAdminTutor, agencyTutor, independentTutor]) {

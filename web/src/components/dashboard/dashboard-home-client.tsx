@@ -4,6 +4,8 @@ import { viewerZone } from "@/lib/time-zone";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookingLinks } from "@/components/dashboard/booking/booking-links";
+import { useTour } from "@/components/tour/tour-context";
+import { TourJourney } from "@/components/tour/tour-slots";
 import { QueryErrorState, QueryFailure } from "@/components/common/query-error-state";
 import {
   DashboardHomeSkeleton,
@@ -35,6 +37,9 @@ export function DashboardHomeClient() {
   const activeAccountId = useActiveAccountId();
   const supabase = createClient();
   const queryClient = useQueryClient();
+  // The tour welcomes invited staff itself (23), so the older Welcome banner stays out of its way.
+  const tourKind = useTour()?.data.kind;
+  const tourWelcomes = tourKind === "invited_admin" || tourKind === "invited_tutor";
   // The sample course banner is for admins in the admin view. Agency tutors never get a sample.
   const adminView = Boolean(sessionQuery.data?.capabilities.isAdmin && sessionQuery.data.view.active === "admin");
   const sampleQuery = useSampleCourse(adminView);
@@ -98,7 +103,8 @@ export function DashboardHomeClient() {
     <div>
       <QueryFailure query={overviewQuery} />
       <DashboardHomeView
-        overview={overviewQuery.data}
+        overview={tourWelcomes ? { ...overviewQuery.data, welcome: null } : overviewQuery.data}
+        journey={<TourJourney />}
         firstName={sessionQuery.data.user.first_name}
         agencyName={sessionQuery.data.account.name ?? ""}
         welcomeKey={`${sessionQuery.data.user.id}:${activeAccountId ?? ""}`}
