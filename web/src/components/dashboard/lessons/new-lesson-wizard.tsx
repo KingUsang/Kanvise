@@ -119,6 +119,10 @@ function WizardBody({
   const [failure, setFailure] = useState<string | null>(preview?.failure ? SCHEDULE_FAILED : null)
   const [pending, setPending] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(Boolean(preview?.discard))
+  // Open comes from the URL, which takes a moment to change: hide at once so the
+  // dialog doesn't linger behind a closing confirmation.
+  const [leaving, setLeaving] = useState(false)
+  const leave = () => { setLeaving(true); onClose() }
   const [locked, setLocked] = useState(Boolean(lockedCourseId))
 
   const oneOff = values.mode === 'one_off'
@@ -267,11 +271,12 @@ function WizardBody({
   const paidFlow = values.payment.paid
   const finalLabel = paidFlow ? (values.payment.emailLink && values.payment.clientEmail.trim() ? 'Create and send link' : 'Create and get link') : count && count > 1 ? `Schedule ${count} lessons` : 'Schedule lesson'
 
+  if (leaving) return null
   return (
     <>
       <ModalDialog
         open
-        onClose={onClose}
+        onClose={leave}
         busy={pending}
         size="sm"
         title={done ? (picking ? 'Payment link created' : 'Lesson created') : oneOff && step === 0 ? 'Who is it for?' : stepName}
@@ -396,7 +401,7 @@ function WizardBody({
         confirmLabel="Discard"
         cancelLabel="Keep editing"
         onCancel={() => setConfirmDiscard(false)}
-        onConfirm={() => { setConfirmDiscard(false); onClose() }}
+        onConfirm={() => { setConfirmDiscard(false); leave() }}
       />
     </>
   )

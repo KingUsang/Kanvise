@@ -36,7 +36,7 @@ const chipBase = 'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 
 /** The chip itself: icon and word. */
 export function TopicChip({ status, className = '' }: { status: TopicStatus; className?: string }) {
   return (
-    <span data-status={status} className={`${chipBase} ${STATUS_CHIP_CLASS[status]} ${className}`.trim()}>
+    <span key={status} data-status={status} className={`${chipBase} ${STATUS_CHIP_CLASS[status]} animate-dashboard-status-in ${className}`.trim()}>
       <StatusIcon status={status} />
       {STATUS_LABEL[status]}
     </span>
@@ -52,7 +52,8 @@ export function StudentChip({ student, status }: { student: PlanStudent; status:
         role="img"
         aria-label={word}
         data-status={status}
-        className={`inline-flex h-7 min-w-7 items-center justify-center gap-0.5 rounded-full px-1.5 text-xs font-medium ${STATUS_CHIP_CLASS[status]}`}
+        key={status}
+        className={`inline-flex h-7 min-w-7 items-center justify-center gap-0.5 rounded-full px-1.5 text-xs font-medium animate-dashboard-status-in ${STATUS_CHIP_CLASS[status]}`}
       >
         {initialsOf(student)}
         <StatusIcon status={status} className="size-3" />
@@ -71,7 +72,7 @@ const MODULE_CHIP_CLASS: Record<ModuleState, string> = {
 export function ModuleStateChip({ state }: { state: ModuleState }) {
   const Icon = state === 'complete' ? Check : state === 'in_progress' ? Contrast : Circle
   return (
-    <span data-state={state} className={`${chipBase} ${MODULE_CHIP_CLASS[state]}`}>
+    <span key={state} data-state={state} className={`${chipBase} ${MODULE_CHIP_CLASS[state]} animate-dashboard-status-in`}>
       <Icon aria-hidden="true" className={iconClass} strokeWidth={2.25} />
       {MODULE_STATE_LABEL[state]}
     </span>
@@ -106,7 +107,7 @@ export function MiniBar({ covered, count }: { covered: number; count: number }) 
   return (
     <span aria-hidden="true" className="flex h-1.5 w-16 shrink-0 gap-0.5">
       {Array.from({ length: 6 }, (_, index) => (
-        <span key={index} className={`h-full flex-1 rounded-full ${index < filled ? 'bg-dashboard-primary' : 'bg-dashboard-outline'}`} />
+        <span key={index} className={`h-full flex-1 rounded-full transition-colors duration-500 motion-reduce:transition-none ${index < filled ? 'bg-dashboard-primary' : 'bg-dashboard-outline'}`} />
       ))}
     </span>
   )

@@ -25,6 +25,7 @@ import { useCoursePlan } from './plan/use-course-plan'
 import { CourseHomeworkTab } from './course-homework-tab'
 import { CourseQuizzesTab } from './course-quizzes-tab'
 import { HandOffLessonsDialog } from '@/components/dashboard/lessons/hand-off-lessons-dialog'
+import { NewLessonWizardContainer } from '@/components/dashboard/lessons/new-lesson-wizard-container'
 import { subjectOptions } from './course-wizard-model'
 import { CoursePageView, parseCourseTab, type CoursePageState, type CourseTab } from './course-page-view'
 import { StartingCheckCard } from './starting-check-tutor'
@@ -162,6 +163,7 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
     }
   }
 
+  const [newLesson, setNewLesson] = useState(false)
   const coursePlan = useCoursePlan({ course: detail, active: true, onOpenPlan: () => setTab('plan') })
 
   const everyone = (students.data ?? []).map((student) => ({ id: student.id, name: [student.first_name, student.last_name].filter(Boolean).join(' ') || 'Student', hasEmail: Boolean(student.email) }))
@@ -195,11 +197,22 @@ export function CoursePageClient({ courseId }: { courseId: string }) {
           onRemoveStudent: (student) => setConfirmation({ kind: 'removeStudent', student }),
           onRemoveTutor: (tutor) => setConfirmation({ kind: 'removeTutor', tutor }),
           onRetry: () => void course.refetch(),
+          onNewLesson: () => setNewLesson(true),
         }}
       />
       {detail ? (
         <>
           {coursePlan.dialogs}
+          <NewLessonWizardContainer
+            open={newLesson}
+            lockedCourseId={detail.id}
+            onClose={() => setNewLesson(false)}
+            onCreated={(result) => {
+              setNewLesson(false)
+              void course.refetch()
+              if (result.first_lesson_id) router.push(`/dashboard/lessons/${result.first_lesson_id}`)
+            }}
+          />
           <EditCourseDialog
             open={editing}
             course={detail}

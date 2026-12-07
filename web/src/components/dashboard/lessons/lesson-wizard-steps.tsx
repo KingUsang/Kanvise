@@ -264,15 +264,13 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
             {differing ? <p className="text-dashboard-small text-dashboard-muted">{differing}</p> : null}
             {(plan?.topics.length ?? 0) > 0 ? (
               browsing ? (
-                <label className="block text-dashboard-small font-medium text-dashboard-foreground">Browse the plan
-                  <select className={`${fieldControlClassName} mt-1.5`} value="" onChange={(event) => {
-                    const topic = plan?.topics.find((item) => item.id === event.target.value)
-                    if (topic) { link(topic.id, topic.title); setBrowsing(false) }
-                  }}>
-                    <option value="">Choose a topic</option>
-                    {plan?.topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.module_title ? `${topic.module_title}: ${topic.title}` : topic.title}</option>)}
-                  </select>
-                </label>
+                <PlanTopicBrowser
+                  topics={plan?.topics ?? []}
+                  nextIds={new Set((plan?.next ?? []).filter((item) => item.student_ids.some((id) => values.studentIds.includes(id))).map((item) => item.topic_id))}
+                  linkedId={values.planTopicId}
+                  onPick={(topic) => { link(topic.id, topic.title); setBrowsing(false) }}
+                  onClose={() => setBrowsing(false)}
+                />
               ) : (
                 <button type="button" onClick={() => setBrowsing(true)} className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline">Browse the plan</button>
               )
@@ -432,6 +430,74 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
   )
 }
 
+type PlanTopicOption = { id: string; title: string; module_title: string }
+
+/**
+ * Browse the plan (05 LW-2): the plan's topics by module, searchable, with the
+ * students' Next topics marked. Choosing one fills the topic and links it.
+ */
+export function PlanTopicBrowser({ topics, nextIds, linkedId, onPick, onClose }: {
+  topics: PlanTopicOption[]
+  nextIds: Set<string>
+  linkedId: string | null
+  onPick: (topic: PlanTopicOption) => void
+  onClose: () => void
+}) {
+  const [query, setQuery] = useState('')
+  const needle = query.trim().toLowerCase()
+  const shown = needle ? topics.filter((topic) => `${topic.title} ${topic.module_title}`.toLowerCase().includes(needle)) : topics
+  const modules: Array<{ title: string; topics: PlanTopicOption[] }> = []
+  for (const topic of shown) {
+    const last = modules[modules.length - 1]
+    if (last && last.title === topic.module_title) last.topics.push(topic)
+    else modules.push({ title: topic.module_title, topics: [topic] })
+  }
+  return (
+    <div className="animate-dashboard-menu-in overflow-hidden rounded-dashboard-control border border-dashboard-outline">
+      <div className="flex items-center gap-2 border-b border-dashboard-outline px-3">
+        <Search aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" />
+        <input
+          type="search"
+          aria-label="Search the plan's topics"
+          placeholder="Search topics"
+          autoFocus
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } }}
+          className="min-h-11 min-w-0 flex-1 bg-transparent text-dashboard-small text-dashboard-foreground outline-none placeholder:text-dashboard-muted"
+        />
+        <button type="button" onClick={onClose} className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary hover:underline">Close</button>
+      </div>
+      <div className="max-h-64 overflow-y-auto py-1" role="group" aria-label="Topics in the course plan">
+        {modules.length === 0 ? <p className="px-3 py-3 text-dashboard-small text-dashboard-muted">No topic matches “{query.trim()}”.</p> : null}
+        {modules.map((module, index) => (
+          <div key={`${module.title}-${index}`}>
+            {module.title ? <p className="px-3 pb-1 pt-2 text-dashboard-secondary text-dashboard-muted">{module.title}</p> : null}
+            <ul>
+              {module.topics.map((topic) => {
+                const linked = topic.id === linkedId
+                return (
+                  <li key={topic.id}>
+                    <button
+                      type="button"
+                      onClick={() => onPick(topic)}
+                      aria-current={linked ? 'true' : undefined}
+                      className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-dashboard-small text-dashboard-foreground transition-colors hover:bg-dashboard-surface-hover focus-visible:bg-dashboard-surface-hover focus-visible:outline-none"
+                    >
+                      <span className="min-w-0 flex-1 truncate">{topic.title}</span>
+                      {nextIds.has(topic.id) ? <span className="shrink-0 rounded-full bg-dashboard-surface-subtle px-2 py-0.5 text-dashboard-secondary text-dashboard-muted">Next</span> : null}
+                      {linked ? <Link2 aria-label="Linked" className="size-4 shrink-0 text-dashboard-primary" /> : null}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 // ---------------------------------------------------------------------------
 // One lesson or part of a course (22 payments and booking)

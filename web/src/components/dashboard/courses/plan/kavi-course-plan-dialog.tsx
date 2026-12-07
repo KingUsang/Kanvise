@@ -9,6 +9,7 @@ import { ModalDialog } from '@/components/ui/dialog'
 import { fieldControlClassName } from '@/components/ui/field'
 import { LiveRegion } from '@/components/ui/live-region'
 import {
+  deleteCoursePlan,
   saveKaviCoursePlanDraft,
   type CoursePlan,
 } from '@/lib/course-plan-api'
@@ -16,6 +17,24 @@ import { stopKaviRequest } from '@/lib/kavi/api'
 import { useKaviStream } from '@/lib/kavi/hooks'
 import type { CoursePlanDraft, CoursePlanModuleDraft } from '@/lib/kavi/types'
 import { countsLine, plural } from './plan-model'
+
+/** Kavi's floor for a course plan (04 CRS-06, the API's checkCoursePlanPromptEnough). */
+export const PLAN_PROMPT_MIN_CHARS = 20
+export const PLAN_PROMPT_MIN_WORDS = 3
+
+/** What's still missing, in words, or null when Kavi has enough. */
+export function promptShortfall(prompt: string): string | null {
+  const text = prompt.trim()
+  const words = text ? text.split(/\s+/).length : 0
+  const moreWords = Math.max(0, PLAN_PROMPT_MIN_WORDS - words)
+  const moreChars = Math.max(0, PLAN_PROMPT_MIN_CHARS - text.length)
+  if (!moreWords && !moreChars) return null
+  const parts = [
+    moreWords ? `${moreWords} more ${moreWords === 1 ? 'word' : 'words'}` : null,
+    moreChars ? `${moreChars} more ${moreChars === 1 ? 'character' : 'characters'}` : null,
+  ].filter(Boolean)
+  return `Kavi needs at least ${PLAN_PROMPT_MIN_WORDS} words and ${PLAN_PROMPT_MIN_CHARS} characters to draft a plan: ${parts.join(' and ')}.`
+}
 
 function initialPromptFor(course: { subject: string | null; description: string | null; name: string }) {
   const parts = [course.subject || course.name, course.description].filter(Boolean)
@@ -32,6 +51,7 @@ export function CoursePlanDraftDialog({
   onClose,
   onSaved,
   onStartBlank,
+  replaceEmptyPlan = false,
 }: {
   open: boolean
   course: { id: string; name: string; subject: string | null; level: string | null; description: string | null }
@@ -42,6 +62,8 @@ export function CoursePlanDraftDialog({
   onClose: () => void
   onSaved: (plan: CoursePlan) => void
   onStartBlank: () => void
+  /** The course has a blank plan (Start blank, nothing added): keeping the draft replaces it. */
+  replaceEmptyPlan?: boolean
 }) {
   const [prompt, setPrompt] = useState(() => initialPromptFor(course))
   const [level, setLevel] = useState(course.level ?? '')
@@ -67,7 +89,8 @@ export function CoursePlanDraftDialog({
   const activeDraftId = stream.draftId ?? (recoveredDraftId !== discardedId ? recoveredDraftId : null)
   const completedDraft = stream.draft ?? (recoveredDraft && activeDraftId ? recoveredDraft : null)
   const visibleModules = completedDraft?.modules ?? stream.items
-  const promptTooShort = prompt.trim().length < 20
+  const shortfall = promptShortfall(prompt)
+  const promptTooShort = shortfall !== null
   const isBackgroundRunning =
     Boolean(inProgressRequestId) && !stoppedBackground && stream.phase === 'idle' && !completedDraft
   const isStreaming = stream.phase === 'preparing' || stream.phase === 'retrying' || isBackgroundRunning
@@ -97,6 +120,7 @@ export function CoursePlanDraftDialog({
     setSaving(true)
     setSaveError(null)
     try {
+      if (replaceEmptyPlan) await deleteCoursePlan(course.id)
       const saved = await saveKaviCoursePlanDraft(course.id, {
         draft_id: activeDraftId,
         modules: completedDraft.modules,
@@ -184,14 +208,15 @@ export function CoursePlanDraftDialog({
               type="button"
               variant="primary"
               disabled={promptTooShort}
+              aria-describedby={shortfall ? 'kavi-course-plan-shortfall' : undefined}
               onClick={generate}
               className="gap-2"
             >
               <KaviMark />
               Generate plan
             </Button>
-            {promptTooShort ? (
-              <span className="text-dashboard-small text-dashboard-muted">Write a little more first.</span>
+            {shortfall ? (
+              <span id="kavi-course-plan-shortfall" className="text-dashboard-small text-dashboard-muted">{shortfall}</span>
             ) : null}
           </div>
         ) : null}
@@ -207,7 +232,7 @@ export function CoursePlanDraftDialog({
           onRetry={generate}
         />
 
-        {stream.phase === 'error' ? (
+        {stream.phase === 'error' && !replaceEmptyPlan ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" onClick={onStartBlank}>
               Start blank instead
