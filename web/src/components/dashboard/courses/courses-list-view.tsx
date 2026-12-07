@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -92,6 +92,11 @@ export type CoursesListViewProps = {
 /** Courses list (CRS-01) with its empty (CRS-02), loading, error and no-results states. */
 export function CoursesListView({ state, filters, canCreate, showTutors, tutors = [], students, pathname, search, onFiltersChange, onRetry, onNew }: CoursesListViewProps) {
   const [draft, setDraft] = useState({ student_id: filters.student_id, tutor_id: filters.tutor_id, subject: filters.subject, status: filters.status })
+  const [searchValue, setSearchValue] = useState(filters.q)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (document.activeElement !== searchInputRef.current) setSearchValue(filters.q)
+  }, [filters.q])
   const ready = state.kind === 'ready' ? state.list : null
   const subjects = ready?.subjects ?? []
   const studentName = students.find((student) => student.id === filters.student_id)?.name
@@ -137,6 +142,7 @@ export function CoursesListView({ state, filters, canCreate, showTutors, tutors 
   const sortDirection = filters.sort === 'course' ? 'asc' : filters.sort === '-course' ? 'desc' : null
   const nextSort = (): CourseFilters['sort'] => (filters.sort === 'course' ? '-course' : filters.sort === '-course' ? '' : 'course')
   const clearAll = () => {
+    setSearchValue('')
     setDraft({ student_id: '', tutor_id: '', subject: '', status: 'all' })
     onFiltersChange({ q: '', student_id: '', tutor_id: '', subject: '', status: 'all', page: 1 })
   }
@@ -149,11 +155,16 @@ export function CoursesListView({ state, filters, canCreate, showTutors, tutors 
         <div className="relative min-w-0 flex-1 basis-full sm:max-w-md sm:basis-56">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
           <input
+            ref={searchInputRef}
             type="search"
             aria-label="Search courses"
             placeholder="Search courses…"
-            defaultValue={filters.q}
-            onChange={(event) => onFiltersChange({ q: event.target.value, page: 1 })}
+            value={searchValue}
+            onChange={(event) => {
+              const next = event.target.value
+              setSearchValue(next)
+              onFiltersChange({ q: next, page: 1 })
+            }}
             className={`${fieldControlClassName} min-h-11 pl-9`}
           />
         </div>

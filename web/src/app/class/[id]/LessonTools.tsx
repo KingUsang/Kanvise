@@ -70,7 +70,7 @@ function Welcome({ onClose }: { onClose: () => void }) {
     ['assignment', 'Everything comes back to the lesson page', 'Attendance, your notes and the recording are there when the lesson ends.'],
   ]
   return (
-    <Dialog labelledBy={titleId} onClose={onClose} className="animate-dashboard-scrim-in fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" panelClassName="animate-dashboard-dialog-in w-full max-w-md outline-none">
+    <Dialog labelledBy={titleId} onClose={onClose} className="animate-dashboard-scrim-in fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" panelClassName="animate-dashboard-dialog-in w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl outline-none">
       <div className="rounded-2xl bg-white p-6 font-sans text-[#27242d] shadow-2xl">
         <h1 id={titleId} className="text-lg font-medium text-[#27242d]">Welcome to your classroom</h1>
         <ul className="mt-4 space-y-4">

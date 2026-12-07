@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
 import { AuthAlert, AuthHeading, authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { AlertDialog } from '@/components/ui/dialog'
 import { InviteFrame, Recovery, acceptFailureMessage, invitationStatusMessage, roleLabel } from '@/components/auth/invite-frame'
 import { SignInInvitation, signInInvitationTitle, type InvitationViewer } from '@/components/auth/sign-in-invitation'
 import { inviterFirstName, studentExpiredMessage, studentInvitationLine, type StudentInviteMetadata } from '@/lib/student-invitation'
@@ -40,6 +41,7 @@ function InviteContent() {
   const [canRetry, setCanRetry] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
   const [declining, setDeclining] = useState(false)
+  const [confirmDecline, setConfirmDecline] = useState(false)
   const [declined, setDeclined] = useState(false)
   // Only used when the invitation needs a sign-in (sign_in_required).
   const [viewer, setViewer] = useState<InvitationViewer>({ kind: 'signed-out' })
@@ -147,6 +149,7 @@ function InviteContent() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'We could not decline this invitation right now. Try again.')
     } finally {
+      setConfirmDecline(false)
       setDeclining(false)
     }
   }
@@ -209,14 +212,24 @@ function InviteContent() {
         : declined ? <Recovery message="You've declined this invitation." noAction />
         : failure ? <Recovery message={failure} signedIn={viewer.kind !== 'signed-out'} />
         : unavailable && invitation ? <Recovery message={invitationStatusMessage(invitation.status, invitation)} />
-        : invitation && signInRequired ? <SignInInvitation invitation={invitation} viewer={viewer} signInHref={returnHref} accepting={accepting} declining={declining} error={error} conflict={conflict} onAccept={() => void acceptInvitation()} onDecline={() => void declineInvitation()} onSignOut={() => void signOutAndContinue()} />
+        : invitation && signInRequired ? <SignInInvitation invitation={invitation} viewer={viewer} signInHref={returnHref} accepting={accepting} declining={declining} error={error} conflict={conflict} onAccept={() => void acceptInvitation()} onDecline={() => setConfirmDecline(true)} onSignOut={() => void signOutAndContinue()} />
         : invitation ? <>
           <div className="text-center [&_p]:mx-auto"><AuthHeading title={signInInvitationTitle(invitation)} description={<>{invitation.role === 'student' ? <>{studentInvitationLine(inviterFirstName(invitation.metadata))}{' '}</> : null}Continue with <span className="font-medium text-[#302c39]">{invitation.email}</span>.</>}/></div>
           <div className="mb-6 rounded-xl border border-[#dedbea] bg-[#faf9ff] p-4 lg:hidden"><p className="font-medium text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</p>{invitation.metadata?.programme_name ? <p className="mt-1 text-sm text-[#625e6e]">{invitation.school_name}</p> : null}<p className="mt-3 text-sm text-[#625e6e]">Joining as {roleLabel(invitation.role)}</p></div>
           {error && <AuthAlert>{error}</AuthAlert>}
           <GoogleAuthButton href={`/api/auth/google?intent=invitation&invitation_token=${encodeURIComponent(token)}`} label="Continue with Google"/><AuthMethodDivider/><button onClick={() => void continueInvitation()} disabled={starting} className={authPrimaryButtonClass}>{starting ? <><Loader2 className="animate-spin" size={18}/>Preparing…</> : <>Continue with email<ArrowRight size={16}/></>}</button>
-          {staff ? <p className="mt-3 text-center"><button type="button" onClick={() => void declineInvitation()} disabled={declining} className="text-sm font-medium text-[#625e6e] underline underline-offset-2 hover:text-[#302c39] disabled:opacity-60">{declining ? 'Declining…' : 'Decline'}</button></p> : null}
+          {staff ? <p className="mt-3 text-center"><button type="button" onClick={() => setConfirmDecline(true)} disabled={declining} className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-[#625e6e] underline underline-offset-2 hover:text-[#302c39] disabled:opacity-60">{declining ? 'Declining…' : 'Decline'}</button></p> : null}
         </> : null}
+      <AlertDialog
+        open={confirmDecline}
+        title="Decline this invitation?"
+        description="This link will no longer work if you decline it. You will need a new invitation to join later."
+        confirmLabel="Decline invitation"
+        tone="danger"
+        pending={declining}
+        onConfirm={() => void declineInvitation()}
+        onCancel={() => setConfirmDecline(false)}
+      />
   </InviteFrame>
 }
 

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Pin, PinOff } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { AlertDialog } from '@/components/ui/dialog'
 import { fieldControlClassName } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { formatShortDate } from '@/lib/student-format'
@@ -26,6 +27,7 @@ export function StudentNotesPanel({ open, onClose, notes, onAdd, onEdit, onPin, 
 }) {
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null)
+  const [noteToDelete, setNoteToDelete] = useState<StudentNote | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -83,11 +85,11 @@ export function StudentNotesPanel({ open, onClose, notes, onAdd, onEdit, onPin, 
                     </p>
                     {note.can_change ? (
                       <div className="mt-1 flex flex-wrap gap-x-4">
-                        <button type="button" className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-primary underline underline-offset-2" onClick={() => setEditing({ id: note.id, body: note.body })}>Edit<span className="sr-only"> note</span></button>
-                        <button type="button" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-dashboard-primary underline underline-offset-2" onClick={() => void run(() => onPin(note, !note.pinned))}>
+                        <button type="button" disabled={busy} className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-primary underline underline-offset-2 disabled:opacity-50" onClick={() => setEditing({ id: note.id, body: note.body })}>Edit<span className="sr-only"> note</span></button>
+                        <button type="button" disabled={busy} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-dashboard-primary underline underline-offset-2 disabled:opacity-50" onClick={() => void run(() => onPin(note, !note.pinned))}>
                           {note.pinned ? <PinOff aria-hidden="true" className="size-4" /> : <Pin aria-hidden="true" className="size-4" />}{note.pinned ? 'Unpin' : 'Pin'}<span className="sr-only"> note</span>
                         </button>
-                        <button type="button" className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-danger underline underline-offset-2" onClick={() => void run(() => onDelete(note))}>Delete<span className="sr-only"> note</span></button>
+                        <button type="button" disabled={busy} className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-danger underline underline-offset-2 disabled:opacity-50" onClick={() => setNoteToDelete(note)}>Delete<span className="sr-only"> note</span></button>
                       </div>
                     ) : null}
                   </>
@@ -97,6 +99,23 @@ export function StudentNotesPanel({ open, onClose, notes, onAdd, onEdit, onPin, 
           </ul>
         )}
       </div>
+      <AlertDialog
+        open={noteToDelete !== null}
+        title="Delete this note?"
+        description="This permanently removes the note for everyone."
+        confirmLabel="Delete note"
+        tone="danger"
+        pending={busy}
+        onConfirm={() => {
+          if (!noteToDelete) return
+          const target = noteToDelete
+          void run(async () => {
+            await onDelete(target)
+            setNoteToDelete(null)
+          })
+        }}
+        onCancel={() => setNoteToDelete(null)}
+      />
     </Sheet>
   )
 }

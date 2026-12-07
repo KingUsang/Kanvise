@@ -30,10 +30,11 @@ export function Dialog({
 
   return (
     <BaseDialog
+      closeOnBack
       labelledBy={titleId}
       describedBy={descriptionId}
       onClose={busy ? undefined : onClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-dashboard-foreground/40 p-0 outline-none sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-dashboard-foreground/40 p-0 outline-none sm:items-center sm:p-4"
       panelClassName="max-h-[calc(100dvh-1rem)] w-full overflow-y-auto rounded-t-2xl bg-dashboard-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-dashboard-card outline-none motion-safe:transition-[transform,opacity] motion-safe:duration-150 motion-reduce:transition-none sm:max-w-lg sm:rounded-dashboard-panel sm:p-6 sm:pb-6"
     >
       <header className="flex items-start justify-between gap-4">

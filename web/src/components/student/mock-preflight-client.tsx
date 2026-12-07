@@ -44,8 +44,8 @@ export function MockPreflightClient({ data, startPath, backHref = '/dashboard/st
         if (!selection.ok) throw new Error(selectionBody?.error || 'Could not save your subject combination')
       }
       const response = await authenticatedApiFetch(`${getApiUrl()}${startPath || `/mocks/${mock.id}/attempts`}`, { method: 'POST' })
-      const body = await response.json()
-      if (!response.ok) throw new Error(body.error || 'Could not start this quiz')
+      const body = await response.json().catch(() => null)
+      if (!response.ok || !body?.data?.attempt_id) throw new Error(body?.error || 'Could not start this quiz')
       startNavigationProgress(); router.push(`/dashboard/student/mocks/attempt/${body.data.attempt_id}`)
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not start this quiz') }
     finally { setStarting(false) }
@@ -67,7 +67,10 @@ export function MockPreflightClient({ data, startPath, backHref = '/dashboard/st
         <aside className="rounded-2xl bg-[#f7f4f1] p-5"><h2 className="font-medium">Quiz details</h2><dl className="mt-4 space-y-4 text-sm"><div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-2 text-[#716c76]"><FileQuestion size={16} />Questions</dt><dd className="font-medium">{data.version.total_questions}</dd></div><div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-2 text-[#716c76]"><Clock3 size={16} />Time</dt><dd className="font-medium">{mock.time_limit_minutes ? `${mock.time_limit_minutes} mins` : 'Untimed'}</dd></div><div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-2 text-[#716c76]"><Calculator size={16} />Calculator</dt><dd className="font-medium capitalize">{mock.calculator_mode}</dd></div><div className="flex items-center justify-between gap-3"><dt className="text-[#716c76]">Attempts</dt><dd className="font-medium">{data.attempts_used} of {data.attempts_allowed} used</dd></div></dl>
           {data.availability === 'upcoming' && <p className="mt-5 rounded-lg bg-[#fff4e8] p-3 text-xs font-medium text-[#994704]">This quiz has not opened yet.</p>}
           {data.availability === 'closed' && <p className="mt-5 rounded-lg bg-[#fdeae7] p-3 text-xs font-medium text-[#9b2f20]">This quiz has closed.</p>}
-          <button onClick={start} disabled={starting || (!data.resumable_attempt && (!canStart || !accepted || Boolean(data.subject_combination && subjectCourseIds.length !== data.subject_combination.required_count)))} className="mt-5 min-h-12 w-full rounded-xl bg-[#994704] px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-45">{starting ? 'Starting…' : data.resumable_attempt ? 'Continue attempt' : 'Start quiz'}</button>
+          {data.availability === 'open' && !data.resumable_attempt && data.attempts_used >= data.attempts_allowed && (
+            <p className="mt-5 rounded-lg bg-[#fdeae7] p-3 text-xs font-medium text-[#9b2f20]">You have used all allowed attempts for this quiz.</p>
+          )}
+          <button onClick={start} disabled={starting || (!data.resumable_attempt && (!canStart || !accepted || Boolean(data.subject_combination && subjectCourseIds.length !== data.subject_combination.required_count)))} className="mt-5 min-h-12 w-full rounded-xl bg-[#2e2877] px-4 py-3 text-sm font-medium text-white hover:bg-[#241f60] disabled:cursor-not-allowed disabled:opacity-45">{starting ? 'Starting…' : data.resumable_attempt ? 'Continue attempt' : 'Start quiz'}</button>
         </aside>
       </div>
     </section>

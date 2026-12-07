@@ -254,14 +254,14 @@ function RegisterContent() {
             <AuthMethodDivider />
 
             <form onSubmit={handleRegister} className="space-y-5">
-              <Field label="Full name" icon={<User size={18} />} value={fullName} onChange={setFullName} placeholder="John Doe" />
-              <Field label="Email address" icon={<Mail size={18} />} type="email" value={email} onChange={setEmail} placeholder="you@example.com" />
+              <Field label="Full name" icon={<User size={18} />} autoComplete="name" value={fullName} onChange={setFullName} placeholder="John Doe" />
+              <Field label="Email address" icon={<Mail size={18} />} type="email" autoComplete="email" value={email} onChange={setEmail} placeholder="you@example.com" />
               <div>
                 <label htmlFor="password" className="mb-2 block text-sm font-medium text-[#302c39]">Password</label>
                 <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9b98a3]" size={18} />
-                  <input id="password" type={showPassword ? "text" : "password"} required minLength={PASSWORD_MIN_LENGTH} pattern={PASSWORD_PATTERN} title={PASSWORD_REQUIREMENTS} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Create a secure password" className={`${authInputClass} pl-11 pr-12`} />
-                  <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#9b98a3] hover:text-[#2e2877]" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9b98a3]" size={18} aria-hidden="true" />
+                  <input id="password" type={showPassword ? "text" : "password"} required autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} pattern={PASSWORD_PATTERN} title={PASSWORD_REQUIREMENTS} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Create a secure password" className={`${authInputClass} pl-11 pr-12`} />
+                  <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7] hover:text-[#2e2877]" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
                 </div>
                 <p className="mt-1.5 text-[11px] text-[#6a6874]">{PASSWORD_REQUIREMENTS}</p>
               </div>
@@ -275,7 +275,7 @@ function RegisterContent() {
               <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">Enter the six-digit code sent to <span className="font-medium text-[#302c39]">{maskEmail(email)}</span>.</p>
             </header>
 
-            {error && <div className="mb-5 rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-600">{error}</div>}
+            {error && <AuthAlert>{error}</AuthAlert>}
 
             <form onSubmit={handleVerifyCode} className="space-y-4">
               <VerificationCodeInput id="verification-code" label="Verification code" value={verificationCode} onChange={setVerificationCode} disabled={loading} />
@@ -297,14 +297,14 @@ function RegisterContent() {
   );
 }
 
-function Field({ label, icon, type = "text", value, onChange, placeholder }: { label: string; icon: ReactNode; type?: string; value: string; onChange: (value: string) => void; placeholder: string }) {
+function Field({ label, icon, type = "text", autoComplete, value, onChange, placeholder }: { label: string; icon: ReactNode; type?: string; autoComplete?: string; value: string; onChange: (value: string) => void; placeholder: string }) {
   const fieldId = `registration-${label.toLowerCase().replace(/\s+/g, '-')}`;
   return (
     <div>
       <label htmlFor={fieldId} className="mb-2 block text-sm font-medium text-[#302c39]">{label}</label>
       <div className="relative">
-        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9b98a3]">{icon}</span>
-        <input id={fieldId} type={type} required value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className={`${authInputClass} pl-11`} />
+        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9b98a3]" aria-hidden="true">{icon}</span>
+        <input id={fieldId} type={type} required autoComplete={autoComplete} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className={`${authInputClass} pl-11`} />
       </div>
     </div>
   );

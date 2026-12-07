@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Ellipsis, Search, Upload, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
@@ -100,6 +100,11 @@ export function StudentsListView({
   state, filters, canManage, tutors = [], courses, pathname, search, onFiltersChange, onRetry, onAdd, onImport, onExport, highlightId,
 }: StudentsListViewProps) {
   const [draft, setDraft] = useState({ course_id: filters.course_id, tutor_id: filters.tutor_id })
+  const [searchValue, setSearchValue] = useState(filters.q)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (document.activeElement !== searchInputRef.current) setSearchValue(filters.q)
+  }, [filters.q])
   const ready = state.kind === 'ready' ? state.list : null
   const accountEmpty = Boolean(ready && !ready.hasStudents)
   const courseName = courses.find((course) => course.id === filters.course_id)?.name
@@ -153,11 +158,16 @@ export function StudentsListView({
         <div className="relative min-w-0 flex-1 basis-full sm:max-w-md sm:basis-56">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
           <input
+            ref={searchInputRef}
             type="search"
             aria-label="Search students"
             placeholder="Search by name or email…"
-            defaultValue={filters.q}
-            onChange={(event) => onFiltersChange({ q: event.target.value, page: 1 })}
+            value={searchValue}
+            onChange={(event) => {
+              const next = event.target.value
+              setSearchValue(next)
+              onFiltersChange({ q: next, page: 1 })
+            }}
             className={`${fieldControlClassName} min-h-11 pl-9`}
           />
         </div>
@@ -205,7 +215,7 @@ export function StudentsListView({
         ) : state.list.rows.length === 0 ? (
           <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
             <p className="font-medium text-dashboard-foreground">{filters.q ? `No students match "${filters.q}".` : filtering ? 'No students match these filters.' : 'No students here.'}</p>
-            <Button className="mt-4" variant="outline" onClick={() => { setDraft({ course_id: '', tutor_id: '' }); onFiltersChange({ q: '', status: 'all', course_id: '', tutor_id: '', page: 1 }) }}>
+            <Button className="mt-4" variant="outline" onClick={() => { setSearchValue(''); setDraft({ course_id: '', tutor_id: '' }); onFiltersChange({ q: '', status: 'all', course_id: '', tutor_id: '', page: 1 }) }}>
               {filters.q ? 'Clear search' : 'Clear filters'}
             </Button>
           </section>

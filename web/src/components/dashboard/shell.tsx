@@ -223,8 +223,11 @@ export function DashboardShell({
     window.location.assign(destination ?? "/dashboard");
   }, [queryClient, selected?.school_id]);
 
+  const switchingAccountRef = React.useRef(false);
   const actions: ShellActions = {
     switchAccount: async (account) => {
+      if (switchingAccountRef.current) return;
+      switchingAccountRef.current = true;
       try {
         await switchAccountOnServer(account.id, account.role);
         rememberAccountSwitch(account.name);
@@ -234,6 +237,7 @@ export function DashboardShell({
         // A student account opens the student app, any other role opens /dashboard.
         window.location.assign(appHome(appForMembershipRole(account.role)));
       } catch (error) {
+        switchingAccountRef.current = false;
         if (error instanceof AccountSwitcherError && error.code === "SESSION_EXPIRED") {
           setSignedOut(true);
           return;
@@ -301,22 +305,28 @@ export function DashboardShell({
   } else if (!allowed && !loading) {
     content = <NotAvailable reason={deniedReason(pathname, capabilities)} independent={capabilities.organisationType === "independent"} />;
   } else if (!allowed && loading) {
-    // A tutor is never an admin, so admin-only pages can be refused at once.
-    // Anyone else waits for their real access before the page code runs.
-    content = user.role === "tutor"
+    // A single-account tutor is never an admin, so admin-only pages can be refused at once.
+    // Multi-account users wait for sessionQuery so we never flash an admin-only error when
+    // the active account grants admin access.
+    const definitelyTutorOnly =
+      user.role === "tutor" &&
+      selected?.role !== "admin" &&
+      (memberships.data?.length ?? 0) <= 1;
+    content = definitelyTutorOnly
       ? <NotAvailable reason={deniedReason(pathname, fallbackCapabilities)} />
       : <PageLoadingState label="Loading this page" />;
   }
 
   // Search needs an account; a new admin setting up their agency has none yet.
   const searchReady = !setupRequired && !failed;
+  const redirectTarget = typeof window !== "undefined" ? `${pathname}${window.location.search}` : pathname;
   const frame = (
     <ShellFrame
       shellData={shellData}
       actions={actions}
       links={links}
       signedOut={signedOut}
-      signInHref={loginHref({ redirect: pathname })}
+      signInHref={loginHref({ redirect: redirectTarget })}
       onSignOutStart={() => { signingOutRef.current = true; }}
       searchSlot={searchReady ? (rail) => <SearchTrigger variant="sidebar" rail={rail} /> : undefined}
       phoneSearchSlot={searchReady ? <SearchTrigger variant="phone" /> : undefined}

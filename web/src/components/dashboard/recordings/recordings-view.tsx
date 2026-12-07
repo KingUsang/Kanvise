@@ -246,7 +246,7 @@ export function RecordingsView({ state, filters, choices, zone, pathname, search
         </section>
       ) : (
         <>
-          <div className="hidden overflow-hidden rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface md:block">
+          <div className="hidden overflow-x-auto rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface md:block">
             <table className="w-full border-collapse text-left text-dashboard-small">
               <caption className="sr-only">Recordings</caption>
               <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle text-dashboard-secondary font-medium text-dashboard-muted">

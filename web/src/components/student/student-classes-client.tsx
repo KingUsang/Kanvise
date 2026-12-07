@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { getApiUrl } from "@/config/api";
+import { useActiveAccountId } from "@/lib/account-preference";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import type { StudentClass } from "@/lib/student-classes";
 import { instantTimeZoneLabel } from "@/lib/viewer-timezone";
@@ -50,8 +51,9 @@ function tutorName(item: StudentClass) {
 }
 
 export function StudentClassesClient() {
+  const accountId = useActiveAccountId();
   const classesQuery = useQuery<StudentClass[]>({
-    queryKey: ["student-classes"],
+    queryKey: ["student-classes", accountId ?? null],
     queryFn: async () => {
       const client = createClient();
       return fetchAllPages<StudentClass>(

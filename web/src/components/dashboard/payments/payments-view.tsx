@@ -202,7 +202,7 @@ export function OrdersList({ orders, onOpen, emptyText }: { orders: PaymentOrder
           </li>
         ))}
       </ul>
-      <div className="hidden overflow-hidden rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface md:block">
+      <div className="hidden overflow-x-auto rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface md:block">
         <table className="w-full border-collapse text-left text-dashboard-small">
           <caption className="sr-only">Payments</caption>
           <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle text-dashboard-muted">

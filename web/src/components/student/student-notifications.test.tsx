@@ -28,7 +28,7 @@ describe('StudentNotificationsView (SA-09)', () => {
     expect(rows[1]).toHaveTextContent('Yesterday')
     expect(rows[1]).not.toHaveAttribute('data-unread')
     expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(2)
-    expect(screen.getAllByRole('link', { name: 'Open' })[0]).toHaveAttribute('href', '/class/class%2F1')
+    expect(screen.getAllByRole('link', { name: 'Open' })[0]).toHaveAttribute('href', '/dashboard/student/lessons/class%2F1')
     expect(screen.getAllByRole('link', { name: 'Open' })[1]).toHaveAttribute('href', '/dashboard/student/mocks/b')
   })
 
@@ -44,7 +44,7 @@ describe('StudentNotificationsView (SA-09)', () => {
   })
 
   it('links known notifications to their destination and leaves unknown legacy types readable', () => {
-    expect(studentNotificationHref({ type: 'class_cancelled', related_entity_id: 'class/1' })).toBe('/class/class%2F1')
+    expect(studentNotificationHref({ type: 'class_cancelled', related_entity_id: 'class/1' })).toBe('/dashboard/student/lessons/class%2F1')
     expect(studentNotificationHref({ type: 'class_recap_ready', related_entity_id: 'class-1' })).toBe('/dashboard/student/classes/class-1/recording')
     expect(studentNotificationHref({ type: 'starting_check_sent', related_entity_id: 'check-1' })).toBe('/dashboard/student/starting-check/check-1')
     expect(studentNotificationHref({ type: 'homework_set', related_entity_id: 'hw-1' })).toBe('/dashboard/student/homework/hw-1')

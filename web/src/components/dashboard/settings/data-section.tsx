@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import type { DeletionPreview, StudentChoice } from '@/lib/settings-api'
+import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from './setting-controls'
 
 export type DataApi = {
@@ -84,6 +85,7 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
 }) {
   const [preview, setPreview] = useState<DeletionPreview | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [typed, setTyped] = useState(initialTyped)
   const [pending, setPending] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -92,9 +94,13 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
   useEffect(() => {
     if (!open) return
     let current = true
+    setPreview(null)
+    setLoadFailed(false)
+    setFailure(initialFailure ?? null)
+    setTyped(initialTyped)
     api.preview(student.id).then((found) => { if (current) setPreview(found) }).catch(() => { if (current) setLoadFailed(true) })
     return () => { current = false }
-  }, [open, student.id, api])
+  }, [open, student.id, api, reloadKey, initialFailure, initialTyped])
 
   const first = student.name.split(' ')[0] || student.name
   const matches = typed.trim().toLowerCase() === student.name.trim().toLowerCase()
@@ -120,6 +126,7 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
       const request = api.requestExport || api.download
       if (!request) throw new Error("We couldn't request the export. Try again.")
       await request(student.id)
+      toast.success("Export requested. We'll email you a link when it's ready.")
     } catch (error) { setFailure(error instanceof Error ? error.message : "We couldn't request the export. Try again.") } finally { setExporting(false) }
   }
 
@@ -135,7 +142,16 @@ export function DeleteStudentDataDialog({ open, student, api, onClose, onDeleted
     >
       <div className="space-y-4 text-sm">
         {failure ? <Alert>{failure}</Alert> : null}
-        {loadFailed ? <Alert>We couldn&apos;t load what would be deleted. Close this and try again.</Alert> : null}
+        {loadFailed ? (
+          <Alert>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>We couldn&apos;t load what would be deleted.</span>
+              <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="font-medium underline underline-offset-2">
+                Try again
+              </button>
+            </div>
+          </Alert>
+        ) : null}
         <section aria-labelledby="deleted-heading">
           <h3 id="deleted-heading" className="font-medium">Deleted straight away</h3>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-dashboard-muted">
@@ -178,6 +194,7 @@ export function DataSection({ api, onDeleted, highlight }: { api: DataApi; onDel
       const request = api.requestExport || api.download
       if (!request) throw new Error("We couldn't request the export. Try again.")
       await request(exportStudent.id)
+      toast.success("Export requested. We'll email you a link when it's ready.")
     } catch (error) { setExportError(error instanceof Error ? error.message : "We couldn't request the export. Try again.") } finally { setExporting(false) }
   }
 

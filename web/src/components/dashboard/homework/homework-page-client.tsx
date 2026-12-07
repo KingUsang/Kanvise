@@ -28,12 +28,13 @@ function studentStatusText(status: StudentStatus, isLate: boolean, days: number)
   return isLate ? `Handed in · ${days} day${days !== 1 ? 's' : ''} late` : 'Handed in · on time'
 }
 
-function StudentRow({ student, deadlineAt, maxMark, onMark, onRemind, homeworkClosed }: {
+function StudentRow({ student, deadlineAt, maxMark, onMark, onRemind, reminding, homeworkClosed }: {
   student: HomeworkDetail['students'][number]
   deadlineAt: string
   maxMark: number | null
   onMark: () => void
   onRemind: () => void
+  reminding: boolean
   homeworkClosed: boolean
 }) {
   const name = `${student.first_name} ${student.last_name}`.trim() || 'A student'
@@ -56,7 +57,7 @@ function StudentRow({ student, deadlineAt, maxMark, onMark, onRemind, homeworkCl
           <Button variant="outline" onClick={onMark}>Mark</Button>
         ) : null}
         {student.status === 'not_handed_in' && !homeworkClosed ? (
-          <Button variant="outline" onClick={onRemind}>Remind</Button>
+          <Button variant="outline" pending={reminding} onClick={onRemind}>Remind</Button>
         ) : null}
       </div>
     </li>
@@ -124,12 +125,18 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
     }
   }
 
+  const [remindingId, setRemindingId] = useState<string | null>(null)
+
   async function handleRemind(studentId: string) {
+    if (remindingId === studentId) return
+    setRemindingId(studentId)
     try {
       await remindStudent(homework.id, studentId)
       toast.success('Reminder sent.')
     } catch {
       toast.error('We couldn\'t send the reminder. Try again.')
+    } finally {
+      setRemindingId((current) => (current === studentId ? null : current))
     }
   }
 
@@ -152,7 +159,7 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
         primaryAction={nextUnmarked
           ? <Button variant="primary" onClick={() => setMarkingStudent(nextUnmarked)}>{solo ? 'Mark' : 'Mark next'}</Button>
           : solo && solo.status === 'not_handed_in' && !isClosed
-            ? <Button variant="primary" onClick={() => void handleRemind(solo.id)}>Remind {solo.first_name || 'them'}</Button>
+            ? <Button variant="primary" pending={remindingId === solo.id} onClick={() => void handleRemind(solo.id)}>Remind {solo.first_name || 'them'}</Button>
             : undefined}
         menuItems={!isClosed ? [{ label: 'Close', onSelect: () => setConfirmClose(true) }] : []}
       />
@@ -219,6 +226,7 @@ function HomeworkPageReady({ homework, onRefetch }: { homework: HomeworkDetail; 
                     maxMark={maxMark}
                     onMark={() => setMarkingStudent(student)}
                     onRemind={() => void handleRemind(student.id)}
+                    reminding={remindingId === student.id}
                     homeworkClosed={isClosed}
                   />
                 ))}

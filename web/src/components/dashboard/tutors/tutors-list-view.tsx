@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import { Ellipsis, Search, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ResponsiveTable } from '@/components/ui/data-list'
@@ -54,6 +55,11 @@ export type TutorsListViewProps = {
 
 /** Tutors list (TM-01) with its empty, loading, error and no-results states (TM-02). */
 export function TutorsListView({ state, status, q, onStatusChange, onSearch, onAdd, onAddMe, onRetry, onClear, onAction }: TutorsListViewProps) {
+  const [searchValue, setSearchValue] = useState(q)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (document.activeElement !== searchInputRef.current) setSearchValue(q)
+  }, [q])
   const ready = state.kind === 'ready' ? state.list : null
   const canAddMe = Boolean(ready && !ready.youTeach)
   const header = (
@@ -94,11 +100,16 @@ export function TutorsListView({ state, status, q, onStatusChange, onSearch, onA
       <div className="relative">
         <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
         <input
+          ref={searchInputRef}
           type="search"
           aria-label="Search tutors"
           placeholder="Search tutors…"
-          defaultValue={q}
-          onChange={(event) => onSearch(event.target.value)}
+          value={searchValue}
+          onChange={(event) => {
+            const next = event.target.value
+            setSearchValue(next)
+            onSearch(next)
+          }}
           className={`${fieldControlClassName} min-h-11 pl-9`}
         />
       </div>
@@ -112,7 +123,7 @@ export function TutorsListView({ state, status, q, onStatusChange, onSearch, onA
         ) : state.list.rows.length === 0 ? (
           <section className="rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface px-4 py-14 text-center">
             <p className="font-medium text-dashboard-foreground">{q ? `No tutors match "${q}".` : 'No tutors here.'}</p>
-            <Button className="mt-4" variant="outline" onClick={onClear}>Clear search</Button>
+            <Button className="mt-4" variant="outline" onClick={() => { setSearchValue(''); onClear() }}>Clear search</Button>
           </section>
         ) : (
           <ResponsiveTable<StaffRow>

@@ -88,7 +88,7 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
       style={mode === 'docked' ? { gridTemplateColumns: collapsed ? '44px minmax(0, 1fr)' : `${TOOLS_PANEL_WIDTH_PX}px minmax(0, 1fr)` } : undefined}
       className={mode === 'docked'
         ? 'grid h-[100dvh] w-full overflow-hidden transition-[grid-template-columns] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
-        : 'grid h-[100dvh] w-full grid-rows-[minmax(0,1fr)] overflow-hidden'}
+        : 'grid h-[100dvh] w-full grid-rows-[auto_minmax(0,1fr)] overflow-hidden'}
     >
       <style>{ROOM_CONTAINMENT_CSS}</style>
       {mode === 'docked' ? (
@@ -102,21 +102,22 @@ export default function ClassroomLayout({ tools, toolsOpen, onToolsOpenChange, b
           {tools}
         </section>
       ) : (
-        <div key="bar" className="fixed bottom-20 right-3 z-[55]">
-          <Tooltip content="Lesson tools" side="top" describes={false}>
+        <header key="bar" className="flex items-center justify-between border-b border-[#e5e1dd] bg-[#fbf9f8] px-3 py-1.5 font-sans text-[#27242d]">
+          <span className="text-sm font-medium text-[#27242d]">Classroom</span>
+          <Tooltip content="Lesson tools" side="bottom" describes={false}>
             <button
               type="button"
               onClick={() => onToolsOpenChange(true)}
               aria-label="Lesson tools"
               aria-haspopup="dialog"
               aria-expanded={toolsOpen}
-              className="dashboard-press inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#3a3580] bg-[#312783] px-3.5 text-sm font-medium text-white shadow-lg hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0]"
+              className="dashboard-press inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#3a3580] bg-[#312783] px-3.5 text-sm font-medium text-white shadow-sm hover:bg-[#3a2f95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a9a2f0]"
             >
               <span className="material-symbols-outlined text-lg" aria-hidden="true">tune</span>
               <span>Tools</span>
             </button>
           </Tooltip>
-        </div>
+        </header>
       )}
       {mode === 'docked' && collapsed ? (
         <Tooltip content="Show Lesson tools" side="right" describes={false} className="h-full">

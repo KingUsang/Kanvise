@@ -9,6 +9,7 @@ import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/dashboard/async-states'
 import { RecordingPlayerDialog } from '@/components/dashboard/recordings/recording-player'
 import { formatClock } from '@/lib/lessons-format'
+import { useActiveAccountId } from '@/lib/account-preference'
 import { useOnline } from '@/lib/offline/use-online'
 import { fetchMyLessonRecording, recordingQueryKeys, type MyLessonRecording } from '@/lib/recordings-api'
 import { lengthText } from '@/lib/recordings-format'
@@ -64,9 +65,10 @@ export function StudentRecordingCardView({ state, zone, online = true, onRetry, 
 }
 
 export function StudentRecordingCard({ lessonId, title, courseName, scheduledAt, zone }: { lessonId: string; title: string; courseName: string | null; scheduledAt: string; zone: string }) {
+  const accountId = useActiveAccountId()
   const online = useOnline()
   const [watching, setWatching] = useState(false)
-  const query = useQuery({ queryKey: recordingQueryKeys.mine(null, lessonId), queryFn: () => fetchMyLessonRecording(lessonId) })
+  const query = useQuery({ queryKey: recordingQueryKeys.mine(accountId, lessonId), queryFn: () => fetchMyLessonRecording(lessonId) })
   const state: StudentRecordingState = query.data ? { kind: 'ready', data: query.data } : query.isError ? { kind: 'error' } : { kind: 'loading' }
   const day = new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'short' }).format(new Date(scheduledAt))
   return (

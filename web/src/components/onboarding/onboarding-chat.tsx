@@ -97,6 +97,7 @@ export function OnboardingChat({ firstName, skipHello = false, saving, saveError
     const [first, second] = GREETING_LINES(firstName)
     return (
       <div className="space-y-6">
+        <h1 className="sr-only">Set up your account</h1>
         <KaviMark wave />
         <div className="space-y-2">
           <KaviLine text={first} onShown={() => setLineShown(true)} />
@@ -119,8 +120,9 @@ export function OnboardingChat({ firstName, skipHello = false, saving, saveError
 
   return (
     <div className="space-y-6">
+      <h1 className="sr-only">{skipHello ? 'Create another tutoring account' : 'Set up your account'}</h1>
       <Progress current={index ?? QUESTION_ORDER.length - 1} />
-      {(index !== null && index > 0) || step === 'agency' ? (
+      {(index !== null && index > 0) || step === 'agency' || (step === 'saving' && saveError) ? (
         <button type="button" onClick={() => dispatch({ type: 'back' })} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-dashboard-muted hover:text-dashboard-foreground">
           <ArrowLeft aria-hidden="true" className="size-4" />Back
         </button>
@@ -158,9 +160,16 @@ export function OnboardingChat({ firstName, skipHello = false, saving, saveError
             </ul>
           )}
           {current === 'teaching_mode' ? <p className="text-sm text-dashboard-muted">{ACCOUNT_TYPE_LINE}</p> : null}
-          <button type="button" onClick={() => dispatch({ type: 'skip-question' })} className="inline-flex min-h-11 items-center text-sm text-dashboard-muted underline underline-offset-2 hover:text-dashboard-foreground">
-            Skip this question
-          </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" onClick={() => dispatch({ type: 'skip-question' })} className="inline-flex min-h-11 items-center text-sm text-dashboard-muted underline underline-offset-2 hover:text-dashboard-foreground">
+              Skip this question
+            </button>
+            {skipHello && current === 'teaching_mode' ? (
+              <button type="button" onClick={onUseForm} className="inline-flex min-h-11 items-center text-sm text-dashboard-muted underline underline-offset-2 hover:text-dashboard-foreground">
+                Answer as a form instead
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
 

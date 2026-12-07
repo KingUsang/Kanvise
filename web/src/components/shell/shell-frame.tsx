@@ -129,6 +129,7 @@ export function ShellFrame({
   const [hideRequests, setHideRequests] = useState(0)
   const keyboardOpen = useKeyboardOpen()
   const toggleRef = useRef<HTMLElement | null>(null)
+  const contentWrapperRef = useRef<HTMLDivElement>(null)
 
   const newestEntryId = links.changelog[0]?.id
   const unread = useWhatsNewUnread(shellData.person.id, newestEntryId)
@@ -143,13 +144,47 @@ export function ShellFrame({
 
   useEffect(() => {
     if (tier !== 'tablet' || !tabletExpanded) return
+    const sidebarEl = document.getElementById('dashboard-sidebar')
+    const contentEl = contentWrapperRef.current as (HTMLDivElement & { inert?: boolean }) | null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    if (contentEl) contentEl.inert = true
+
+    const focusables = () =>
+      Array.from(
+        sidebarEl?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement)
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setTabletExpanded(false)
-      toggleRef.current?.focus()
+      if (event.key === 'Escape') {
+        setTabletExpanded(false)
+        toggleRef.current?.focus()
+        return
+      }
+      if (event.key === 'Tab' && sidebarEl) {
+        const items = focusables()
+        if (items.length === 0) return
+        const first = items[0]
+        const last = items[items.length - 1]
+        if (event.shiftKey) {
+          if (document.activeElement === first || !sidebarEl.contains(document.activeElement)) {
+            event.preventDefault()
+            last.focus()
+          }
+        } else if (document.activeElement === last || !sidebarEl.contains(document.activeElement)) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+      if (contentEl) contentEl.inert = false
+    }
   }, [tier, tabletExpanded])
 
   const toggleSidebar = () => {
@@ -263,7 +298,7 @@ export function ShellFrame({
           onToggle={toggleSidebar}
           onCloseTablet={() => setTabletExpanded(false)}
         />
-        <div className={`md:ml-dashboard-rail ${collapsed ? 'lg:ml-dashboard-rail' : 'lg:ml-dashboard-sidebar'}`}>
+        <div ref={contentWrapperRef} className={`md:ml-dashboard-rail ${collapsed ? 'lg:ml-dashboard-rail' : 'lg:ml-dashboard-sidebar'}`}>
           <PhoneTopBar
             person={shellData.person}
             unread={unread}

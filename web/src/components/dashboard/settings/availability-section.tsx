@@ -17,7 +17,7 @@ export function AvailabilitySection({ tutorId }: { tutorId?: string }) {
   const accountId = useActiveAccountId()
   const queryClient = useQueryClient()
   const key = availabilityKeys.mine(accountId, tutorId)
-  const query = useQuery({ queryKey: key, queryFn: () => fetchAvailability(tutorId) })
+  const query = useQuery({ queryKey: key, queryFn: () => fetchAvailability(tutorId), refetchOnWindowFocus: false })
   const [failure, setFailure] = useState<string | null>(null)
 
   if (query.isError && !query.data) {
