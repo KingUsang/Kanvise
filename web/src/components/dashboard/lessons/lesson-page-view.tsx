@@ -331,7 +331,7 @@ function BeforeHomeworkCard({ homework, zone }: { homework: LessonDetail['before
  * Lesson page (LP-01, LP-02). Before this lesson and anything Kavi are not
  * here: they are left out until their steps, never disabled.
  */
-export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session, summary, banner, beforeHomework, lessonPlanSlot, paymentSlot, paidChip }: {
+export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin, zone = viewerZone(), links, session, summary, banner, beforeHomework, lessonPlanSlot, paymentSlot, paidChip, openLinkSlot }: {
   state: LessonPageState
   actions: LessonPageActions
   /** The tab named in the address, or null: then the page opens on its default tab for the status. */
@@ -342,6 +342,8 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   viewerIsAdmin: boolean
   /** The Payment link card (admins) and the Paid chip, passed in by the client so this view needs no data layer. */
   paymentSlot?: ReactNode
+  /** The shared link of a one-off lesson, above its students. */
+  openLinkSlot?: ReactNode
   paidChip?: ReactNode
   /** The viewer's own zone, for the "your time" part of the Time fact. */
   zone?: string
@@ -504,7 +506,8 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
             <SectionTitle id="lesson-students" action={permissions.can_edit_students ? (
               <button type="button" onClick={actions.onEditStudents} aria-label="Edit students" className={quietButton}><Pencil aria-hidden="true" className="size-4" />Edit</button>
             ) : undefined}>Students</SectionTitle>
-            {lesson.students.items.length === 0 ? <p className="text-dashboard-muted">No students on this lesson.</p> : (
+            {openLinkSlot}
+            {lesson.students.items.length === 0 ? <p className="text-dashboard-muted">No students on this lesson{openLinkSlot ? ' yet' : ''}.</p> : (
               <ul>
                 {lesson.students.items.map((student) => {
                   const differs = student.timezone && student.timezone !== own

@@ -23,6 +23,7 @@ export type StudentLinkState = { first_name: string | null; tutor_first_name: st
   | { role: 'student'; state: 'opens_later'; starts_at: string; opens_at: string }
   | { role: 'student'; state: 'waiting'; running_late: boolean }
   | { role: string; state: 'sign_in' }
+  | { role: 'student'; state: 'name_needed' }
 )
 
 export type LinkItem = { student_id: string; name: string; url: string; message?: string; whatsapp_url: string | null; email_url: string | null; other_device_opened_at: string | null; shared_at?: string | null }
@@ -73,6 +74,9 @@ export const fetchStudentState = (id: string) => staffCall<StudentLinkState>(`/$
 export const fetchClassroomLinks = (id: string) => staffCall<{ items: LinkItem[] }>(`/${enc(id)}/links`, "We couldn't load the student links.")
 export const fetchNewLink = (id: string, studentId: string) => staffCall<{ student_id: string; url: string }>(`/${enc(id)}/links/${enc(studentId)}/new`, "We couldn't make a new link.", json('POST'))
 /** Copy, WhatsApp or Email was pressed on this link (03 DB-05 Links to send). */
+/** The one link of a free one-off lesson with nobody on it; null for any other lesson. */
+export const fetchOpenLink = (id: string) => staffCall<{ url: string | null }>(`/${enc(id)}/open-link`, "We couldn't load the lesson link.")
+export const renewOpenLink = (id: string) => staffCall<{ url: string | null }>(`/${enc(id)}/open-link`, "We couldn't make a new link.", json('POST'))
 export const markLinkShared = (id: string, studentId: string) => staffCall<{ shared: boolean }>(`/${enc(id)}/links/${enc(studentId)}/shared`, "We couldn't save that.", json('POST'))
 
 export type LiveLesson = {
@@ -123,6 +127,7 @@ async function publicCall<T>(token: string, path: string, fallback: string, init
   return body.data
 }
 
+export const joinOpenLink = (token: string, name: string) => publicCall<{ token: string }>(token, '/join', "We couldn't add you to the lesson.", json('POST', { name }))
 export const fetchLinkState = (token: string) => publicCall<StudentLinkState>(token, '', "We couldn't open your link.")
 export const sendWaiting = (token: string) => publicCall<{ state: string }>(token, '/waiting', "We couldn't check the lesson.", json('POST'))
 export const connectWithLink = (token: string, connectionId: string, replace = false) =>

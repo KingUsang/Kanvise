@@ -5,12 +5,21 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
+import { NewStudentForm } from './lesson-wizard-steps'
 import { OnlineOnlyButton } from '@/components/ui/online-only-button'
 import { ApiRequestError } from '@/lib/api-request'
 import { lessonPersonName, setLessonStudents, setLessonTutor, type LessonDetail, type LessonOptionCourse } from '@/lib/lessons-api'
 
-/** Edit students: untick someone who is away (05 LW-1). Only people already on the course can be ticked. */
-export function EditLessonStudentsDialog({ open, lesson, course, state, onRetry, onClose, onSaved, save = setLessonStudents }: {
+type StudentChoices = {
+  /** A one-off lesson: every student of the account, instead of the course's students. */
+  people?: Array<{ id: string; first_name: string; last_name: string }>
+  /** A one-off lesson may be left with nobody on it. */
+  allowEmpty?: boolean
+  onCreateStudent?: (input: { first_name: string; last_name: string; email: string }) => Promise<string>
+}
+
+/** Edit students: untick someone who is away (05 LW-1). On a course lesson only people on the course can be ticked. */
+export function EditLessonStudentsDialog({ open, lesson, course, state, onRetry, onClose, onSaved, save = setLessonStudents, people, allowEmpty, onCreateStudent }: StudentChoices & {
   open: boolean
   lesson: LessonDetail
   course: LessonOptionCourse | undefined
@@ -20,10 +29,10 @@ export function EditLessonStudentsDialog({ open, lesson, course, state, onRetry,
   onSaved: (lesson: LessonDetail) => void
   save?: typeof setLessonStudents
 }) {
-  return open ? <StudentsForm lesson={lesson} course={course} state={state} onRetry={onRetry} onClose={onClose} onSaved={onSaved} save={save} /> : null
+  return open ? <StudentsForm lesson={lesson} course={course} state={state} onRetry={onRetry} onClose={onClose} onSaved={onSaved} save={save} people={people} allowEmpty={allowEmpty} onCreateStudent={onCreateStudent} /> : null
 }
 
-function StudentsForm({ lesson, course, state, onRetry, onClose, onSaved, save }: {
+function StudentsForm({ lesson, course, state, onRetry, onClose, onSaved, save, people: everyone, allowEmpty = false, onCreateStudent }: StudentChoices & {
   lesson: LessonDetail
   course: LessonOptionCourse | undefined
   state: 'loading' | 'error' | 'ready'
@@ -36,10 +45,10 @@ function StudentsForm({ lesson, course, state, onRetry, onClose, onSaved, save }
   const [error, setError] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const people = (course?.students ?? []).filter((student) => student.state === 'enrolled')
+  const people = everyone ?? (course?.students ?? []).filter((student) => student.state === 'enrolled')
 
   async function submit() {
-    if (ticked.length === 0) { setError('Choose at least one student.'); return }
+    if (ticked.length === 0 && !allowEmpty) { setError('Choose at least one student.'); return }
     setPending(true)
     setFailure(null)
     try {
@@ -58,7 +67,7 @@ function StudentsForm({ lesson, course, state, onRetry, onClose, onSaved, save }
       busy={pending}
       size="sm"
       title="Edit students"
-      subtitle="Untick anyone who is away for this lesson."
+      subtitle={allowEmpty ? "Tick who's in this lesson." : 'Untick anyone who is away for this lesson.'}
       footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><OnlineOnlyButton offlineReason="You're offline. You can save this when you're back online." variant="primary" pending={pending} disabled={state !== 'ready'} onClick={() => void submit()}>Save students</OnlineOnlyButton></>}
     >
       <div className="space-y-3">
@@ -86,6 +95,10 @@ function StudentsForm({ lesson, course, state, onRetry, onClose, onSaved, save }
               ))}
             </ul>
             {error ? <p role="alert" className="mt-1 text-dashboard-small text-dashboard-danger">{error}</p> : null}
+            {onCreateStudent ? <div className="mt-2"><NewStudentForm onCreate={async (input) => {
+              const id = await onCreateStudent(input)
+              setTicked((current) => [...current, id])
+            }} /></div> : null}
           </fieldset>
         ) : null}
       </div>

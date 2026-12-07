@@ -16,7 +16,7 @@ export type PayoutState = { state: 'loading' } | { state: 'error' } | { state: '
  * course wizards. A tutor who has no bank account yet is stopped here with a
  * button that opens the bank dialog in place, so nothing they chose is lost.
  */
-export function PaymentFields({ values, errors, onChange, payout, onAddPayout, onRetryPayout, canPrice = true, adminName, noun = 'lesson', defaultEmail, extra }: {
+export function PaymentFields({ values, errors, onChange, payout, onAddPayout, onRetryPayout, canPrice = true, adminName, noun = 'lesson', defaultEmail, extra, askClient = true }: {
   values: PaymentValues
   errors: PaymentErrors
   onChange: (patch: Partial<PaymentValues>) => void
@@ -31,6 +31,8 @@ export function PaymentFields({ values, errors, onChange, payout, onAddPayout, o
   defaultEmail?: string
   /** Extra fields shown under the price, for example who sets the time. */
   extra?: React.ReactNode
+  /** False where the next screen offers to send the link, so nothing is asked up front. */
+  askClient?: boolean
 }) {
   if (!canPrice) {
     return (
@@ -95,7 +97,7 @@ export function PaymentFields({ values, errors, onChange, payout, onAddPayout, o
 
           {extra}
 
-          <div className="space-y-3">
+          {askClient ? <div className="space-y-3">
             <Field label="Client name (optional)" hint="Who the payment link is for.">
               <input className={fieldControlClassName} autoComplete="off" value={values.clientName} onChange={(event) => onChange({ clientName: event.target.value })} />
             </Field>
@@ -106,7 +108,7 @@ export function PaymentFields({ values, errors, onChange, payout, onAddPayout, o
               <input type="checkbox" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={values.emailLink} onChange={(event) => onChange({ emailLink: event.target.checked })} />
               <span className="text-dashboard-foreground">Email the payment link to the client</span>
             </label>
-          </div>
+          </div> : null}
         </>
       ) : null}
     </div>

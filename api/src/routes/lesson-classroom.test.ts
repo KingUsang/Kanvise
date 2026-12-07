@@ -84,6 +84,8 @@ function seed(over: Record<string, any[]> = {}) {
     rows.push({ id: args.p_link_id, school_id: args.p_school_id, lesson_id: args.p_lesson_id, person_id: args.p_person_id, role: args.p_role, token_hash: args.p_token_hash, revoked_at: null, created_at: new Date().toISOString() })
     return { data: args.p_link_id }
   }
+  db.rpcHandlers.ensure_lesson_join_link = (args) => db.rpcHandlers.issue_lesson_join_link(args)
+  db.rpcHandlers.lesson_open_link_state = () => ({ data: { valid: false, reason: 'unknown' } })
   db.rpcHandlers.decide_lesson_recording = () => ({ data: { decision: 'consent_missing', missing_student_ids: [CASEY] } })
   db.rpcHandlers.lesson_link_state = (args) => {
     const row = db.tables.lesson_links_override ?? null
@@ -211,7 +213,7 @@ describe('links', () => {
     expect(first.email_url).toContain('mailto:casey@example.com')
     const second = (await staff(`/${LESSON}/links`)).body.data.items[0]
     expect(second.url).toBe(first.url)
-    expect(mocks.db.rpcCalls.filter((call: any) => call.name === 'issue_lesson_join_link')).toHaveLength(1)
+    expect(mocks.db.rpcCalls.filter((call: any) => call.name === 'ensure_lesson_join_link')).toHaveLength(1)
   })
   it('Get a new link makes a different link', async () => {
     as('tutor', TUTOR)
@@ -536,5 +538,42 @@ describe('Test classroom (CR-10)', () => {
     mocks.ready.mockResolvedValueOnce({ state: 'starting' } as any)
     expect((await staff('/test-room', { method: 'POST' })).status).toBe(503)
     expect(mocks.db.tables.account_onboarding_answers[0].classroom_checked_at).toBeNull()
+  })
+})
+
+describe('the shared link of a lesson with nobody on it', () => {
+  const OPEN = 'o'.repeat(43)
+  beforeEach(() => {
+    mocks.db.rpcHandlers.lesson_link_state = () => ({ data: { valid: false, reason: 'unknown' } })
+    mocks.db.rpcHandlers.lesson_open_link_state = () => ({ data: { valid: true, reason: null, lesson_id: LESSON, school_id: A } })
+  })
+
+  it('asks the visitor for a name', async () => {
+    const { status, body } = await call(publicLessonLinksRouter, `/${OPEN}`)
+    expect(status).toBe(200)
+    expect(body.data).toMatchObject({ state: 'name_needed', tutor_first_name: 'Michael', first_name: null })
+  })
+
+  it('splits the name and answers with a personal link of their own', async () => {
+    mocks.db.rpcHandlers.join_lesson_by_open_link = () => ({ data: { ok: true } })
+    const { status, body } = await call(publicLessonLinksRouter, `/${OPEN}/join`, { method: 'POST', body: { name: '  Ada Ngozi Obi ' } })
+    expect(status).toBe(201)
+    expect(body.data.token).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(mocks.db.rpcCalls.find((item: any) => item.name === 'join_lesson_by_open_link').args).toMatchObject({ p_first_name: 'Ada', p_last_name: 'Ngozi Obi', p_token_hash: hashToken(OPEN) })
+  })
+
+  it('needs a name, and says why a paid lesson cannot be joined', async () => {
+    expect((await call(publicLessonLinksRouter, `/${OPEN}/join`, { method: 'POST', body: { name: ' ' } })).status).toBe(400)
+    mocks.db.rpcHandlers.join_lesson_by_open_link = () => ({ data: { ok: false, reason: 'paid' } })
+    const { status, body } = await call(publicLessonLinksRouter, `/${OPEN}/join`, { method: 'POST', body: { name: 'Ada' } })
+    expect(status).toBe(410)
+    expect(body.code).toBe('LINK_PAID')
+  })
+
+  it('gives staff the link, or null for a lesson that has none', async () => {
+    mocks.db.rpcHandlers.create_lesson_open_link = (args: any) => ({ data: args.p_link_id })
+    expect((await staff(`/${LESSON}/open-link`)).body.data.url).toContain('/join/lesson/')
+    mocks.db.rpcHandlers.create_lesson_open_link = () => ({ data: null })
+    expect((await staff(`/${LESSON}/open-link`)).body.data.url).toBeNull()
   })
 })

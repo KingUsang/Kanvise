@@ -125,7 +125,8 @@ function payload(values: Partial<StudentFormValues>) {
   return { ...values, course_id: values.course_id || undefined }
 }
 
-export async function createStudent(values: StudentFormValues) {
+/** `invite: false` adds the person without emailing them an account invitation. */
+export async function createStudent(values: StudentFormValues & { invite?: boolean }) {
   return (await send<{ data: { id: string; invited: boolean; created?: boolean; invitation_failed?: boolean } }>('', "We couldn't add this student. Try again.", json('POST', payload(values)))).data
 }
 

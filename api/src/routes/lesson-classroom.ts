@@ -3,8 +3,9 @@ import { z } from 'zod'
 import { supabase } from '../lib/supabase'
 import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireMembershipRole } from '../middleware/auth'
 import { UUID_PATTERN } from '../lib/product-courses'
-import { claimConnection, ensureLessonLink, lessonLinkState, releaseConnection, replaceLessonLink, touchConnection, type LinkRole } from '../lib/lesson-links'
+import { claimConnection, ensureLessonLink, joinByOpenLink, lessonLinkState, lessonOpenLink, openLinkState, releaseConnection, replaceLessonLink, touchConnection, type LinkRole } from '../lib/lesson-links'
 import { lessonShareMessage, whatsAppUrl, lessonWords } from '../lib/join-links'
+import { clientAddress, createIpRateLimiter } from '../lib/ip-rate-limit'
 import {
   adminModeFor,
   adminsInRoom,
@@ -207,6 +208,21 @@ lessonClassroomRouter.post('/:id/links/:studentId/shared', staff, async (c) => {
     return answer(c, error, 'save that')
   }
 })
+
+// GET /lesson-classroom/:id/open-link: the one link of a free one-off lesson with nobody on it, made the first time.
+// `url` is null for every other lesson. POST makes a new one and stops the old.
+async function openLinkFor(c: any, replace: boolean) {
+  try {
+    const found = await reach(c)
+    if ('error' in found) return found.error
+    const url = await lessonOpenLink({ schoolId: found.lesson.school_id, actorId: userOf(c).id, lessonId: found.lesson.id, replace })
+    return c.json({ data: { url } })
+  } catch (error) {
+    return answer(c, error, 'load the lesson link')
+  }
+}
+lessonClassroomRouter.get('/:id/open-link', staff, (c) => openLinkFor(c, false))
+lessonClassroomRouter.post('/:id/open-link', staff, (c) => openLinkFor(c, true))
 
 // CR-10, the Check your classroom step: a private room for the person alone. Nothing is written about a lesson:
 // no lesson row, no attendance, no recording, no notification. The only thing kept is the date the account owner
@@ -574,6 +590,13 @@ const LINK_MESSAGES: Record<string, string> = {
   cancelled: 'This lesson was cancelled.',
   removed: "You're not on this lesson. Ask your tutor if this looks wrong.",
   expired: 'This link has expired. Ask your tutor for a new one.',
+  paid: 'This lesson is paid for. Ask your tutor for your own link.',
+  not_open: "This link doesn't work. Ask your tutor for a new one.",
+  full: 'This lesson is full. Ask your tutor.',
+}
+
+function linkProblem(c: any, reason: string) {
+  return c.json({ error: LINK_MESSAGES[reason] ?? LINK_MESSAGES.unknown, code: `LINK_${reason.toUpperCase()}` }, reason === 'unknown' ? 404 : 410) as Response
 }
 
 async function openLink(c: any) {
@@ -581,16 +604,49 @@ async function openLink(c: any) {
   const state = await lessonLinkState(token)
   if (!state.valid || !state.lesson_id || !state.school_id || !state.person_id || !state.link_id) {
     const reason = state.reason || 'unknown'
-    return { response: c.json({ error: LINK_MESSAGES[reason] ?? LINK_MESSAGES.unknown, code: `LINK_${reason.toUpperCase()}` }, reason === 'unknown' ? 404 : 410) as Response }
+    return { response: linkProblem(c, reason) }
   }
   const lesson = await loadClassroomLesson(state.school_id, state.lesson_id)
   if (!lesson) return { response: c.json({ error: LINK_MESSAGES.unknown, code: 'LINK_UNKNOWN' }, 404) as Response }
   return { state, lesson }
 }
 
+const nameSchema = z.object({ name: z.string().trim().min(1).max(120) }).strict()
+const joinLimiter = createIpRateLimiter({ limit: 40, windowMs: 10 * 60_000 })
+
+// POST /public/lesson-links/:token/join: a name typed on a lesson's shared link. Answers with the person's own link.
+publicLessonLinksRouter.post('/:token/join', async (c) => {
+  const parsed = nameSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'Type your name to join.', code: 'VALIDATION_ERROR' }, 400)
+  if (joinLimiter.hit(clientAddress(c)) !== null) return c.json({ error: 'Too many tries. Wait a few minutes.', code: 'RATE_LIMITED' }, 429)
+  try {
+    const [firstName, ...rest] = parsed.data.name.split(/\s+/)
+    const joined = await joinByOpenLink(c.req.param('token') as string, firstName, rest.join(' '))
+    if (!joined.ok) return linkProblem(c, joined.reason)
+    return c.json({ data: { token: joined.token } }, 201)
+  } catch (error) {
+    return failed(c, error, 'join the lesson')
+  }
+})
+
+/** A shared link has no person yet: the page asks for a name. Null when the token is not a shared link either. */
+async function nameNeeded(c: any) {
+  const token = c.req.param('token') as string
+  if ((await lessonLinkState(token)).reason !== 'unknown') return null
+  const state = await openLinkState(token)
+  if (state.reason === 'unknown') return null
+  if (!state.valid || !state.lesson_id || !state.school_id) return linkProblem(c, state.reason || 'unknown')
+  const lesson = await loadClassroomLesson(state.school_id, state.lesson_id)
+  if (!lesson) return linkProblem(c, 'unknown')
+  const names = await firstNames([lesson.tutor_id])
+  return c.json({ data: { state: 'name_needed', role: 'student', recording: false, concern_to_admins: false, first_name: null, tutor_first_name: names.get(lesson.tutor_id) ?? null, title: lesson.title, scheduled_at: lesson.scheduled_at, timezone: lesson.timezone } })
+}
+
 // GET /public/lesson-links/:token: what the page shows before the room (SA-02, CR-02).
 publicLessonLinksRouter.get('/:token', async (c) => {
   try {
+    const shared = await nameNeeded(c)
+    if (shared) return shared
     const opened = await openLink(c)
     if ('response' in opened) return opened.response
     const { state, lesson } = opened

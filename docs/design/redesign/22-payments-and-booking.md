@@ -49,6 +49,15 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 - A payer can cancel until `cancel_notice_hours` before the lesson; the order returns to `awaiting`, no automatic refund.
 - Emails carry an `.ics` (UID = lesson id; `METHOD:CANCEL` on cancel). An hourly job sends one reminder if the payer has not picked a time after 24 hours.
 
+## A free lesson with nobody on it
+
+- A one-off lesson does not need a student. It starts **Now** or at a set time.
+- If it is free and empty, it gets one shared link (`lesson_open_links`; only the hash is stored). A person opens it, types a name and becomes a name-only student of that lesson with their own personal link. No account and no email.
+- Anyone holding the link can join once the lesson starts. There is no waiting room yet. **Get a new link** stops the old one. At most 50 people.
+- A paid lesson never has a shared link. A lesson with a shared link is not recorded.
+- An admin can add or remove any student on a one-off lesson afterwards.
+- Adding a student while making a lesson sends no account invitation. The "Lesson booked", moved and added emails carry the student's personal join link.
+
 ## Free booking links
 
 - Anyone who teaches can make links, each with a lesson name and a length of 15 minutes to 4 hours. They are free. Priced links come later.
@@ -56,6 +65,7 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 - The booker gives a name and an email and becomes a student of the account. Teaching-team emails are refused. At most two upcoming bookings per email per link, plus an IP rate limit. The email is not verified first.
 - `book_free_lesson` and `book_paid_lesson` share `create_booked_lesson`, so both obey the same notice, hours, overlap and horizon rules.
 - Booker and tutor get emails with an `.ics`. The booker's email holds the change-or-cancel link (`/book/[token]`). Turning a link off stops new bookings only.
+- Booking a free link sends no account invitation; the join link in the email needs no account.
 - A student booked this way has given no recording consent, so recording follows the usual consent rules.
 - Calendly and Google Calendar busy times do not apply to booking links yet.
 

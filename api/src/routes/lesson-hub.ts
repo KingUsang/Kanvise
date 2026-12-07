@@ -884,7 +884,7 @@ lessonHubRouter.post('/:id/cancel', staff, async (c) => {
   }
 })
 
-const studentsBodySchema = z.object({ student_ids: z.array(uuid).min(1).max(50) }).strict()
+const studentsBodySchema = z.object({ student_ids: z.array(uuid).max(50) }).strict()
 
 // PUT /lesson-hub/:id/students: who is in this lesson (untick someone who is away).
 lessonHubRouter.put('/:id/students', staff, async (c) => {

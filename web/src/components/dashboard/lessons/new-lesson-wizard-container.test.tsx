@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ session: {} as unknown, fetchLessonOptions: vi.fn(), scheduleLessons: vi.fn(), scheduleOneOffLesson: vi.fn(), checkLessonClashes: vi.fn(), fetchAllStudents: vi.fn(), fetchPayoutAccount: vi.fn(), createPaymentLink: vi.fn(), fetchAvailability: vi.fn() }))
+const mocks = vi.hoisted(() => ({ session: {} as unknown, fetchLessonOptions: vi.fn(), scheduleLessons: vi.fn(), scheduleOneOffLesson: vi.fn(), checkLessonClashes: vi.fn(), fetchAllStudents: vi.fn(), fetchPayoutAccount: vi.fn(), createPaymentLink: vi.fn(), fetchAvailability: vi.fn(), fetchOpenLink: vi.fn() }))
 
 vi.mock('@/lib/dashboard-session', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/dashboard-session')>()), useDashboardSession: () => mocks.session }))
 vi.mock('@/lib/account-preference', () => ({ useActiveAccountId: () => 'account-1' }))
@@ -15,6 +15,7 @@ vi.mock('@/lib/lessons-api', async (importOriginal) => ({
   scheduleOneOffLesson: mocks.scheduleOneOffLesson,
   checkLessonClashes: mocks.checkLessonClashes,
 }))
+vi.mock('@/lib/classroom-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/classroom-api')>()), fetchOpenLink: mocks.fetchOpenLink }))
 vi.mock('@/lib/students-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/students-api')>()), fetchAllStudents: mocks.fetchAllStudents }))
 vi.mock('@/lib/payments-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/payments-api')>()), fetchPayoutAccount: mocks.fetchPayoutAccount, createPaymentLink: mocks.createPaymentLink, fetchAvailability: mocks.fetchAvailability }))
 
@@ -32,7 +33,8 @@ beforeEach(() => {
   mocks.fetchAllStudents.mockResolvedValue([{ id: 's-1', first_name: 'Ada', last_name: 'Obi', email: 'ada@example.com' }])
   mocks.fetchPayoutAccount.mockResolvedValue({ subaccount_code: 'ACCT_1', business_name: 'ADA OBI', bank_code: '058', account_number: '0123456789' })
   mocks.fetchAvailability.mockResolvedValue({ tutor_id: 't-1', windows: [], settings: { timezone: 'Africa/Lagos', min_notice_minutes: 720, buffer_minutes: 0, horizon_days: 30, cancel_notice_hours: 24 } })
-  mocks.createPaymentLink.mockResolvedValue({ id: 'link-1', url: 'https://kanvise.com/pay/abc', price: { minor: 2000, currency: 'GBP', display: '£20.00' }, client_email: 'ada@example.com', emailed: true })
+  mocks.createPaymentLink.mockResolvedValue({ id: 'link-1', url: 'https://kanvise.com/pay/abc', price: { minor: 2000, currency: 'GBP', display: '£20.00' }, client_email: 'ada@example.com', emailed: false })
+  mocks.fetchOpenLink.mockResolvedValue({ url: 'https://kanvise.com/join/lesson/abc' })
   mocks.scheduleOneOffLesson.mockResolvedValue({ lesson_ids: ['l-1'], first_lesson_id: 'l-1', course_id: 'hidden', count: 1 })
 })
 afterEach(cleanup)
@@ -43,9 +45,20 @@ function renderContainer(props: Partial<React.ComponentProps<typeof NewLessonWiz
   return handlers
 }
 
+const next = () => fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+const typeTopic = () => fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Trial lesson' } })
+
 /** An admin's wizard opens on One lesson; these tests are about the course path. */
 async function chooseCourse() {
   fireEvent.click(await screen.findByRole('radio', { name: /Part of a course/ }))
+}
+
+async function toStudentsOfCourse() {
+  fireEvent.change(await screen.findByLabelText('Course'), { target: { value: 'c-1' } })
+  typeTopic()
+  next()
+  if (screen.queryByText('Is this lesson free or paid?')) next()
+  await screen.findByRole('dialog', { name: 'Students' })
 }
 
 describe('New lesson wizard container', () => {
@@ -62,18 +75,18 @@ describe('New lesson wizard container', () => {
   it('asks an agency admin for a tutor, and nobody else', async () => {
     renderContainer()
     await chooseCourse()
-    fireEvent.change(await screen.findByLabelText('Course'), { target: { value: 'c-1' } })
+    await toStudentsOfCourse()
     expect(screen.getByLabelText('Tutor')).toBeInTheDocument()
     cleanup()
     mocks.session = session({ isAdmin: true, isTutor: true, organisationType: 'independent' })
     renderContainer()
     await chooseCourse()
-    fireEvent.change(await screen.findByLabelText('Course'), { target: { value: 'c-1' } })
+    await toStudentsOfCourse()
     expect(screen.queryByLabelText('Tutor')).not.toBeInTheDocument()
     cleanup()
     mocks.session = session({ isAdmin: false, isTutor: true, organisationType: 'centre' }, 'tutor')
     renderContainer()
-    fireEvent.change(await screen.findByLabelText('Course'), { target: { value: 'c-1' } })
+    await toStudentsOfCourse()
     expect(screen.queryByLabelText('Tutor')).not.toBeInTheDocument()
   })
 
@@ -100,28 +113,30 @@ describe('New lesson wizard container', () => {
   it('opens an admin on One lesson with the student list, and schedules it without a course', async () => {
     renderContainer()
     expect(await screen.findByRole('radio', { name: /One lesson/ })).toBeChecked()
-    fireEvent.click(await screen.findByLabelText(/Ada Obi/))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    fireEvent.change(await screen.findByLabelText('Lesson topic'), { target: { value: 'Trial lesson' } })
+    typeTopic()
     expect(screen.queryByLabelText('Repeat')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    next()
     await screen.findByText('Is this lesson free or paid?')
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Schedule lesson' }))
+    next()
+    fireEvent.click(await screen.findByLabelText(/Ada Obi/))
+    next()
+    fireEvent.click(await screen.findByRole('button', { name: 'Create lesson' }))
     await waitFor(() => expect(mocks.scheduleOneOffLesson).toHaveBeenCalledWith(expect.objectContaining({ title: 'Trial lesson', student_ids: ['s-1'] })))
     expect(mocks.scheduleLessons).not.toHaveBeenCalled()
   })
 
-  it('asks for a student when a free one-off lesson has nobody on it', async () => {
+  it('lets a free one-off lesson have nobody on it, and gives the link to share', async () => {
     renderContainer()
-    expect(await screen.findByText(/Whoever pays becomes the student/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    fireEvent.change(await screen.findByLabelText('Lesson topic'), { target: { value: 'Trial lesson' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('radio', { name: /One lesson/ })
+    typeTopic()
+    next()
     await screen.findByText('Is this lesson free or paid?')
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findByText('Choose at least one student.')).toBeInTheDocument()
-    expect(mocks.scheduleOneOffLesson).not.toHaveBeenCalled()
+    next()
+    expect(await screen.findByText(/You'll get one link to share instead/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Create lesson' }))
+    expect(await screen.findByDisplayValue('https://kanvise.com/join/lesson/abc')).toBeInTheDocument()
+    expect(mocks.scheduleOneOffLesson).toHaveBeenCalledWith(expect.objectContaining({ student_ids: [], allow_empty: true }))
   })
 
   it('does not offer One lesson to a tutor, or when a course is fixed', async () => {
@@ -137,11 +152,16 @@ describe('New lesson wizard container', () => {
   })
 
   async function toPaymentStep() {
-    fireEvent.click(await screen.findByLabelText(/Ada Obi/))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    fireEvent.change(await screen.findByLabelText('Lesson topic'), { target: { value: 'Trial lesson' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('radio', { name: /One lesson/ })
+    typeTopic()
+    next()
     await screen.findByText('Is this lesson free or paid?')
+  }
+
+  /** After the price: choose Ada, then go to the review. */
+  async function chooseAda() {
+    fireEvent.click(await screen.findByLabelText(/Ada Obi/))
+    next()
   }
 
   it('creates a paid one-off lesson and shows the payment link to copy', async () => {
@@ -153,13 +173,16 @@ describe('New lesson wizard container', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: /Pound|GBP/ }))
     fireEvent.change(screen.getByLabelText('Price'), { target: { value: '20' } })
     expect(screen.queryByText(/naira/i)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    next()
+    // Nothing about the client is asked: the link screen offers to send it.
+    expect(screen.queryByLabelText(/Client email/)).not.toBeInTheDocument()
+    await chooseAda()
     expect(await screen.findByText('£20.00')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Create and send link|Create and get link/ }))
-    await waitFor(() => expect(mocks.createPaymentLink).toHaveBeenCalledWith(expect.objectContaining({ target: 'lesson', lesson_id: 'l-1', currency: 'GBP', price: '20' })))
+    await waitFor(() => expect(mocks.createPaymentLink).toHaveBeenCalledWith(expect.objectContaining({ target: 'lesson', lesson_id: 'l-1', currency: 'GBP', price: '20', client_email: 'ada@example.com' })))
     expect(await screen.findByDisplayValue('https://kanvise.com/pay/abc')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Preview' })).toHaveAttribute('href', 'https://kanvise.com/pay/abc')
-    expect(screen.getByText(/Sent to ada@example.com/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send by email' })).toBeInTheDocument()
   })
 
   it('lets the payer pick the time: no lesson is made now, only a link', async () => {
@@ -176,7 +199,10 @@ describe('New lesson wizard container', () => {
     await waitFor(() => expect(pick).not.toBeDisabled())
     fireEvent.click(pick)
     fireEvent.change(screen.getByLabelText('Lesson length'), { target: { value: '45' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    next()
+    // An agency still names the tutor; an independent tutor goes straight to the review.
+    expect(await screen.findByLabelText('Tutor')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
     expect(await screen.findByText(/They pick after paying · 45 minutes/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Create and send link|Create and get link/ }))
     await waitFor(() => expect(mocks.createPaymentLink).toHaveBeenCalledWith(expect.objectContaining({ target: 'lesson', booking: 'payer_picks', booking_source: 'kanvise', duration_minutes: 45, price: '20' })))
@@ -211,7 +237,8 @@ describe('New lesson wizard container', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Paid' }))
     await screen.findByText(/Payments go to ADA OBI/)
     fireEvent.change(await screen.findByLabelText('Price'), { target: { value: '5000' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    next()
+    await chooseAda()
     fireEvent.click(await screen.findByRole('button', { name: /Create and (get|send) link/ }))
     expect(await screen.findByText(/The lesson is scheduled, but/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
