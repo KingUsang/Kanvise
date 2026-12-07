@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import * as Sentry from '@sentry/nextjs'
 import { getCurrentAccessToken, refreshAccessToken } from './auth-session'
-import { ACCOUNT_CONTEXT_HEADER, getActiveAccountId } from './account-preference'
+import { ACCOUNT_CONTEXT_HEADER, bindAccountToUser, getActiveAccountId, userIdFromAccessToken } from './account-preference'
 import { ACCOUNT_PICKER_PATH, ACCOUNT_SELECTION_REQUIRED, accountPickerHref } from './account-cookie'
 import { createClient } from './supabase/client'
 import { clearStoredView, getStoredView, VIEW_HEADER, viewHeadersFor } from './view-preference'
@@ -89,6 +89,7 @@ export async function authenticatedFetch(
     delete headers.authorization
     delete headers[ACCOUNT_CONTEXT_HEADER.toLowerCase()]
     delete headers[VIEW_HEADER.toLowerCase()]
+    bindAccountToUser(userIdFromAccessToken(token))
     const activeAccountId = getActiveAccountId()
     if (activeAccountId) headers[ACCOUNT_CONTEXT_HEADER] = activeAccountId
     if (!skipView) Object.assign(headers, viewHeadersFor(activeAccountId))

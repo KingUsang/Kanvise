@@ -144,4 +144,42 @@ describe('AccountSwitcher', () => {
     await waitFor(() => expect(getActiveAccountApp()).toBe('staff'))
     expect(mocks.assign).not.toHaveBeenCalled()
   })
+
+  it('portals the dropdown to document.body and keeps it inside the viewport from a left sidebar', async () => {
+    mocks.authenticatedApiFetch.mockImplementationOnce(() => response({ data: [firstAccount, secondAccount] }))
+    const { container } = renderSwitcher()
+    const button = await screen.findByRole('button', { name: 'Choose tutoring account' })
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({
+      top: 120, bottom: 164, left: 100, right: 244, width: 144, height: 44, x: 100, y: 120, toJSON: () => ({}),
+    })
+
+    fireEvent.click(button)
+
+    const listbox = await screen.findByRole('listbox', { name: 'Tutoring accounts' })
+    expect(container.contains(listbox)).toBe(false)
+    expect(listbox.parentElement).toBe(document.body)
+    expect(listbox.className).toContain('fixed')
+    expect(listbox.className).not.toContain('right-0')
+    expect(Number.parseFloat(listbox.style.left)).toBeGreaterThanOrEqual(8)
+    expect(Number.parseFloat(listbox.style.top)).toBe(168)
+  })
+
+  it('closes on Escape (restoring focus) and on outside pointerdown', async () => {
+    mocks.authenticatedApiFetch.mockImplementationOnce(() => response({ data: [firstAccount, secondAccount] }))
+    renderSwitcher()
+    const button = await screen.findByRole('button', { name: 'Choose tutoring account' })
+
+    fireEvent.click(button)
+    expect(await screen.findByRole('listbox', { name: 'Tutoring accounts' })).toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('listbox', { name: 'Tutoring accounts' })).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(button)
+
+    fireEvent.click(button)
+    expect(await screen.findByRole('listbox', { name: 'Tutoring accounts' })).toBeInTheDocument()
+
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('listbox', { name: 'Tutoring accounts' })).not.toBeInTheDocument()
+  })
 })

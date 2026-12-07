@@ -186,7 +186,7 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
       {mounting && !issue ? (
         <main className="absolute inset-0 z-20 flex min-h-full items-center justify-center bg-[#14112e] px-6 font-sans text-white" aria-live="polite">
           <section className="w-full max-w-sm text-center">
-            <img src="/kanvise_logo_small_blue.png" alt="Kanvise" width="48" height="48" className="mx-auto h-12 w-12 rounded-md bg-white object-contain p-0.5" />
+            <img src="/brand/kanvise-symbol-white.svg" alt="Kanvise" width="37" height="48" className="mx-auto h-12 w-auto object-contain" />
             <h1 className="mt-6 text-xl font-medium text-white">{classTitle}</h1>
             <div className="mt-8 flex items-center justify-center gap-3 text-sm font-medium text-[#cfcaf8]">
               <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/25 border-t-white motion-reduce:animate-none" aria-hidden="true" />

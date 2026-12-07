@@ -62,7 +62,7 @@ function DayLesson({ lesson, showTutor }: { lesson: CalendarLesson; showTutor: b
           <span className="min-w-0">
             <span className={`block truncate font-medium text-dashboard-foreground ${lesson.status === 'cancelled' ? 'line-through' : ''}`}>{lesson.title}</span>
             <span className="block truncate text-dashboard-small text-dashboard-muted">
-              {[lesson.course?.name ?? 'No course', students, showTutor && lesson.tutor ? `with ${lessonPersonName(lesson.tutor)}` : null].filter(Boolean).join(' · ')}
+              {[lesson.course?.kind === 'lesson_only' ? 'One lesson' : (lesson.course?.name ?? 'No course'), students, showTutor && lesson.tutor ? `with ${lessonPersonName(lesson.tutor)}` : null].filter(Boolean).join(' · ')}
             </span>
           </span>
         </span>

@@ -2,6 +2,7 @@ import { courseColors, type CourseColor } from '@/components/ui/course-swatch'
 import { SUBJECT_SUGGESTIONS } from '@/lib/onboarding-script'
 import type { NewCourseInput } from '@/lib/courses-api'
 import { trialName } from '@/lib/courses-format'
+import { emptyPaymentValues, validatePayment, type PaymentValues } from '../payments/payment-model'
 
 /*
  * The New course wizard's data and rules (04 CW-1 to CW-3), kept apart from
@@ -9,7 +10,8 @@ import { trialName } from '@/lib/courses-format'
  * tested on their own.
  */
 
-export const WIZARD_STEPS = ['Name and presentation', 'People', 'Review and create'] as const
+export const WIZARD_STEPS = ['Name and presentation', 'People', 'Price', 'Review and create'] as const
+export const MAX_SEATS = 500
 
 export const NAME_MAX = 80
 export const DESCRIPTION_MAX = 500
@@ -25,6 +27,9 @@ export type WizardValues = {
   isTrial: boolean
   studentIds: string[]
   tutorIds: string[]
+  payment: PaymentValues
+  /** Seats for a paid course. 1 is one-to-one. */
+  seats: number
 }
 
 export type WizardStudent = { id: string; name: string; hasEmail: boolean }
@@ -35,6 +40,9 @@ export type WizardErrors = {
   subject?: string
   students?: string
   tutors?: string
+  seats?: string
+  price?: string
+  clientEmail?: string
 }
 
 /** Wording from 04 CW-1 and CW-2. */
@@ -45,8 +53,13 @@ export const WIZARD_MESSAGES = {
   tutors: 'Choose at least one tutor.',
 } as const
 
-export function emptyWizardValues(colour: CourseColor): WizardValues {
-  return { name: '', subject: '', description: '', colour, isTrial: false, studentIds: [], tutorIds: [] }
+export function emptyWizardValues(colour: CourseColor, seats = 1): WizardValues {
+  return { name: '', subject: '', description: '', colour, isTrial: false, studentIds: [], tutorIds: [], payment: emptyPaymentValues(), seats }
+}
+
+/** Seats a paid course opens with, from the onboarding answer: one-to-one is 1, small groups 5, both starts at 1. */
+export function defaultSeats(classFormat: string | null | undefined) {
+  return classFormat === 'small_groups' ? 5 : 1
 }
 
 /** CW-1 rules: a trial can leave the name empty, because it becomes "Trial: {student}". */
@@ -59,10 +72,26 @@ export function validateNameStep(values: Pick<WizardValues, 'name' | 'subject' |
 }
 
 /** CW-2 rules. Independent tutors have no Tutors section, so they are never asked for one. */
-export function validatePeopleStep(values: Pick<WizardValues, 'studentIds' | 'tutorIds'>, askTutors: boolean): WizardErrors {
+export function validatePeopleStep(values: Pick<WizardValues, 'studentIds' | 'tutorIds'>, askTutors: boolean, options: { allowEmpty?: boolean } = {}): WizardErrors {
   const errors: WizardErrors = {}
-  if (values.studentIds.length === 0) errors.students = WIZARD_MESSAGES.students
+  // A course that will be paid for may start with nobody: the payers become its students.
+  if (values.studentIds.length === 0 && !options.allowEmpty) errors.students = WIZARD_MESSAGES.students
   if (askTutors && values.tutorIds.length === 0) errors.tutors = WIZARD_MESSAGES.tutors
+  return errors
+}
+
+/** The Price step: a free course needs its students, a paid one needs a price and enough seats. */
+export function validatePriceStep(values: Pick<WizardValues, 'payment' | 'seats' | 'studentIds'>): WizardErrors {
+  const errors: WizardErrors = {}
+  if (!values.payment.paid) {
+    if (values.studentIds.length === 0) errors.students = WIZARD_MESSAGES.students
+    return errors
+  }
+  const found = validatePayment(values.payment)
+  if (found.price) errors.price = found.price
+  if (found.clientEmail) errors.clientEmail = found.clientEmail
+  if (!Number.isInteger(values.seats) || values.seats < 1 || values.seats > MAX_SEATS) errors.seats = `Seats are a whole number from 1 to ${MAX_SEATS}.`
+  else if (values.studentIds.length > values.seats) errors.seats = `${values.studentIds.length} students are already on this course.`
   return errors
 }
 
@@ -76,6 +105,7 @@ export function wizardIsDirty(values: WizardValues, start: WizardValues, step: n
     || values.colour !== start.colour
     || values.studentIds.length > 0
     || values.tutorIds.length > 0
+    || values.payment.paid
 }
 
 /**
@@ -128,6 +158,7 @@ export function toNewCourseInput(values: WizardValues, students: WizardStudent[]
     student_ids: values.studentIds,
     // An independent tutor is the tutor, and the API says so; an agency admin chooses.
     tutor_ids: askTutors ? values.tutorIds : [],
+    ...(values.payment.paid ? { paid: true, seat_limit: values.seats } : {}),
   }
 }
 

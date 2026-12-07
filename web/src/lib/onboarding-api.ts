@@ -75,6 +75,7 @@ export async function fetchSetupState(): Promise<SetupState> {
     lessons: toFact(data.facts?.lessons),
     tutors: toFact(data.facts?.tutors),
     classroomChecked: data.facts?.classroom_checked === true,
+    payoutAccount: data.facts?.payout_account === true,
   }
   return {
     eligible: true,
@@ -85,7 +86,7 @@ export async function fetchSetupState(): Promise<SetupState> {
   }
 }
 
-export async function setStepSkipped(step: 'course_plan', skipped: boolean) {
+export async function setStepSkipped(step: 'course_plan' | 'get_paid', skipped: boolean) {
   const response = await authenticatedApiFetch(`${getApiUrl()}/onboarding/setup/skip`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

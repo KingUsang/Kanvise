@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { isUnsafeSecret } from '../config/payment-secrets'
 import { ensurePaymentConfirmationEmail } from '../emails/ensure-payment-confirmation'
 import { supabase } from '../lib/supabase'
+import { recordPaystackEvent, type PaystackEvent } from '../payments/paystack-events'
 
 export const internalPaymentsRouter = new Hono()
 
@@ -11,6 +12,31 @@ function secretsMatch(provided: string, expected: string): boolean {
   const right = Buffer.from(expected)
   return left.length === right.length && crypto.timingSafeEqual(left, right)
 }
+
+/**
+ * Called by the Next.js webhook after it has checked Paystack's signature.
+ * The event is stored once (a repeat is a no-op) and processed by a durable
+ * job. For an older course checkout reference the answer says `legacy`, and
+ * the caller keeps using /confirm for charge.success.
+ */
+internalPaymentsRouter.post('/events', async (c) => {
+  const expectedSecret = process.env.KANVISE_INTERNAL_SECRET
+  if (isUnsafeSecret(expectedSecret)) return c.json({ error: 'Internal payment events are not configured' }, 503)
+  if (!secretsMatch(c.req.header('X-Kanvise-Internal-Secret') || '', expectedSecret!)) {
+    return c.json({ error: 'Unauthorised internal request' }, 401)
+  }
+  const event = await c.req.json().catch(() => null)
+  if (!event || typeof event !== 'object') return c.json({ error: 'Invalid event' }, 400)
+  try {
+    const result = await recordPaystackEvent(event as PaystackEvent)
+    if (!result.accepted) return c.json({ accepted: false, route: 'ignored' })
+    return c.json({ accepted: true, route: result.route, duplicate: result.duplicate })
+  } catch (error) {
+    console.error('[internal-payments] Could not store the Paystack event', { message: error instanceof Error ? error.message : 'unknown' })
+    // Paystack redelivers when the web route answers 500.
+    return c.json({ error: 'Could not store the event', retryable: true }, 503)
+  }
+})
 
 internalPaymentsRouter.post('/confirm', async (c) => {
   const expectedSecret = process.env.KANVISE_INTERNAL_SECRET

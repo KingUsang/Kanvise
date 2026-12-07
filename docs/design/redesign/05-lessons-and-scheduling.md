@@ -122,6 +122,11 @@ step 2, and the primary button bottom right.
 
 ### LW-1 · Course and students
 
+> **Amended (PAY-101):** the wizard starts with **One lesson** or **Part of a
+> course**. The course is fixed only when the wizard opens from a course or a
+> course lesson. The one-lesson path adds students or a new client, then a
+> Payment step. See `22-payments-and-booking.md`.
+
 Title **Course and students** · subtitle **Pick a course and who's attending.**
 (Bobbin: "Course & attendees".)
 

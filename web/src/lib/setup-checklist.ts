@@ -4,7 +4,7 @@
  * "Build order", hidden-links table). Counts read {n}/{rows shown} completed.
  */
 
-export type SetupStepId = 'add_tutor' | 'add_students' | 'create_course' | 'course_plan' | 'schedule_lesson' | 'check_classroom'
+export type SetupStepId = 'add_tutor' | 'add_students' | 'create_course' | 'course_plan' | 'schedule_lesson' | 'check_classroom' | 'get_paid'
 export type SetupAccountType = 'independent' | 'centre'
 
 /** Lessons ship after courses (4b). Kept as a named value so the rows and SETUP_SHIPPED_STEP read the same. */
@@ -30,6 +30,8 @@ export type SetupFacts = {
   tutors: number | null
   /** The owner opened the test classroom once. Null or missing leaves the row unticked. */
   classroomChecked?: boolean | null
+  /** The account has a payout bank account. Null or missing leaves the row unticked. */
+  payoutAccount?: boolean | null
 }
 
 export type SetupRowDefinition = {
@@ -46,6 +48,8 @@ export type SetupRowDefinition = {
   secondary?: { label: string; href: string }
   /** Only the course plan can be skipped. */
   skippable?: boolean
+  /** The button opens a dialog on this page instead of going to another page. */
+  opensDialog?: boolean
   /** Disabled until a course exists. */
   needsCourse?: boolean
 }
@@ -62,6 +66,7 @@ export const independentSetupRows: SetupRowDefinition[] = [
   { id: 'course_plan', title: 'Build the course plan', time: '2 mins', ships: 4, href: '/dashboard/courses', reason: "The topics you'll teach, so every lesson and summary ticks them off.", button: 'Build plan', skippable: true, needsCourse: true },
   { id: 'schedule_lesson', title: 'Schedule your first lesson', time: '1 min', ships: LESSONS_SHIP_STEP, href: '/dashboard/lessons?new=1', reason: 'Put it on the calendar so your student can see it.', button: 'Schedule lesson', needsCourse: true },
   { id: 'check_classroom', title: 'Check your classroom', time: '1 min', ships: 5, href: '/class/test', reason: 'Test your camera, microphone and speakers before a student is waiting.', button: 'Test classroom' },
+  { id: 'get_paid', title: 'Get paid', time: '1 min', ships: 5, href: '/dashboard/payments', reason: "Add the bank account your students' payments go to.", button: 'Add bank account', skippable: true, opensDialog: true },
 ]
 
 export const agencySetupRows: SetupRowDefinition[] = [
@@ -70,6 +75,7 @@ export const agencySetupRows: SetupRowDefinition[] = [
   { id: 'create_course', title: 'Create a course', time: '2 mins', ships: 4, href: '/dashboard/courses?new=1', reason: 'A course pairs a student with a tutor over time.', button: 'Create course' },
   { id: 'course_plan', title: 'Build the course plan', time: '2 mins', ships: 4, href: '/dashboard/courses', reason: 'The topics the course will cover, so lessons and summaries tick them off.', button: 'Build plan', skippable: true, needsCourse: true },
   { id: 'schedule_lesson', title: 'Schedule the first lesson', time: '1 min', ships: LESSONS_SHIP_STEP, href: '/dashboard/lessons?new=1', reason: 'Put it on the calendar; the tutor and students get their links.', button: 'Schedule lesson', needsCourse: true },
+  { id: 'get_paid', title: 'Get paid', time: '1 min', ships: 5, href: '/dashboard/payments', reason: "Add the bank account your students' payments go to.", button: 'Add bank account', skippable: true, opensDialog: true },
 ]
 
 export type SetupRowState = 'done' | 'skipped' | 'todo'
@@ -105,6 +111,7 @@ function isDone(id: SetupStepId, facts: SetupFacts) {
     case 'course_plan': return (facts.coursePlans ?? 0) > 0
     // Ticks once the test classroom has been opened (07 CR-10). It stays ticked on another visit.
     case 'check_classroom': return facts.classroomChecked === true
+    case 'get_paid': return facts.payoutAccount === true
   }
 }
 

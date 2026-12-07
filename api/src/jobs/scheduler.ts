@@ -1,4 +1,5 @@
 import cron, { type ScheduledTask } from 'node-cron'
+import { runBookingReminders } from '../payments/order-confirmed-job'
 import { runAssignmentDeadlineJob, runMockPublicationJob, runSummaryToWriteJob, runTimetableMaterializationJob, runTutorLessonStartReminderJob } from './runners'
 import { runLessonAlertsJob } from './lesson-alerts'
 import { runLessonAutoEnd, runRecordingRetention } from './lesson-auto-end'
@@ -7,6 +8,8 @@ import { runKaviDailyUsageRollup, runKaviExpiredDraftSweep } from '../kavi/jobs/
 import { runKaviRecordingDurableJobs } from '../kavi/jobs/recording-summary'
 import { reconcileInactivePlugNmeetClasses } from '../plugnmeet/room-lifecycle'
 import { runGeneralDurableJobs } from './general-jobs'
+import { runPaymentReconciliation } from '../payments/reconcile'
+import { getRateToNaira } from '../payments/fx'
 import { runUploadOrphanSweep } from './storage-cleanup'
 import { runOnboardingDripJob } from './onboarding-drip'
 import { createLeasedJob, databaseSchedulerLease } from './scheduler-lease'
@@ -33,6 +36,9 @@ export function startScheduledJobs() {
     { expression: '* * * * *', guarded: createGuardedJob('lesson_auto_end', () => runLessonAutoEnd()) },
     { expression: '41 * * * *', guarded: createGuardedJob('recording_retention', () => runRecordingRetention()) },
     { expression: '* * * * *', guarded: createGuardedJob('durable_jobs', () => runGeneralDurableJobs()) },
+    { expression: '*/10 * * * *', guarded: createGuardedJob('payment_reconcile', () => runPaymentReconciliation()) },
+    { expression: '30 * * * *', guarded: createGuardedJob('payment_booking_reminder', () => runBookingReminders()) },
+    { expression: '5 6 * * *', guarded: createGuardedJob('fx_refresh', async () => { for (const c of ['USD', 'GBP', 'EUR', 'CAD'] as const) await getRateToNaira(c) }) },
     { expression: '23 3 * * *', guarded: createGuardedJob('unsubscribe_token_purge', () => purgeUnsubscribeTokens()) },
     { expression: '*/15 * * * *', guarded: createGuardedJob('upload_orphan_sweep', () => runUploadOrphanSweep()) },
     { expression: '*/30 * * * *', guarded: createGuardedJob('assignment_deadline', () => runAssignmentDeadlineJob()) },

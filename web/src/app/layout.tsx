@@ -12,7 +12,6 @@ import NavigationProgress from "@/components/navigation/NavigationProgress";
 import { AppToaster } from "@/components/ui/toaster";
 import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
-import { AnalyticsConsentBanner } from "@/components/privacy/analytics-consent-banner";
 import { BrowserPushEngagementTracker } from "@/components/pwa/browser-push-engagement-tracker";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { UnsavedChangesProvider } from "@/components/navigation/UnsavedChangesContext";
@@ -32,7 +31,10 @@ export const metadata: Metadata = {
   description:
     "Teach live, manage learners, assess learning and see who needs attention in one connected tutoring workspace.",
   icons: {
-    icon: "/kanvise_logo_small_blue.png",
+    icon: [
+      { url: "/brand/kanvise-app-icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
     apple: "/icons/apple-touch-icon.png",
   },
   manifest: "/manifest.webmanifest",
@@ -59,7 +61,6 @@ export default function RootLayout({
         </UnsavedChangesProvider>
         <ServiceWorkerRegistration />
         <InstallPrompt />
-        <AnalyticsConsentBanner />
         <BrowserPushEngagementTracker />
         <Analytics />
         <AnalyticsIdentity />

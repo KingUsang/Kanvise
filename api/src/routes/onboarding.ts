@@ -209,7 +209,7 @@ onboardingRouter.get('/setup', async (c) => {
   // An account that never answered the questions has no checklist.
   if (!loaded.answers) return c.json({ data: { eligible: false } })
 
-  const [students, courses, coursePlans, lessons, tutors, classroomChecked] = await Promise.all([
+  const [students, courses, coursePlans, lessons, tutors, classroomChecked, payoutAccount] = await Promise.all([
     // Real students only. The sample course's students are never stored, so they are never counted.
     countRows('account_memberships', account.id, (q) => q.eq('role', 'learner').eq('status', 'active')),
     // Courses the owner made: not the sample, not the older subjects. Archived ones still count.
@@ -222,6 +222,8 @@ onboardingRouter.get('/setup', async (c) => {
     countTutors(account.id),
     // Check your classroom: the owner opened the test classroom once (CR-10). Unreadable leaves the row unticked.
     classroomCheckedAt(account.id),
+    // Get paid: the account has a payout bank account. Unreadable leaves the row unticked.
+    payoutAccountExists(account.id),
   ])
   return c.json({
     data: {
@@ -230,10 +232,15 @@ onboardingRouter.get('/setup', async (c) => {
       has_students_answer: loaded.answers.has_students === true,
       skipped_steps: loaded.answers.skipped_steps ?? [],
       // null means that count could not be read; the row stays unticked.
-      facts: { students, courses, course_plans: coursePlans, lessons, tutors, classroom_checked: classroomChecked },
+      facts: { students, courses, course_plans: coursePlans, lessons, tutors, classroom_checked: classroomChecked, payout_account: payoutAccount },
     },
   })
 })
+
+async function payoutAccountExists(schoolId: string) {
+  const { count, error } = await db.from('paystack_subaccounts').select('school_id', { count: 'exact', head: true }).eq('school_id', schoolId)
+  return error ? null : (count ?? 0) > 0
+}
 
 async function classroomCheckedAt(schoolId: string) {
   const { data, error } = await db.from('account_onboarding_answers').select('classroom_checked_at').eq('school_id', schoolId).maybeSingle()
@@ -256,7 +263,7 @@ async function countTutors(schoolId: string) {
 
 const skipSchema = z.object({ step: z.enum(SKIPPABLE_STEPS), skipped: z.boolean() }).strict()
 
-// SET-01 rules: only the course plan step can be skipped, and undone.
+// SET-01 rules: only the course plan and Get paid steps can be skipped, and undone.
 onboardingRouter.post('/setup/skip', async (c) => {
   const user = c.get('user')
   const account = c.get('account') as AccountContext
@@ -264,7 +271,7 @@ onboardingRouter.post('/setup/skip', async (c) => {
   if (owner === null) return unavailable(c)
   if (!owner) return c.json({ error: 'Only the person who created this account can change setup', code: 'INSUFFICIENT_ROLE' }, 403)
   const parsed = skipSchema.safeParse(await c.req.json().catch(() => null))
-  if (!parsed.success) return c.json({ error: 'Only the course plan step can be skipped', code: 'VALIDATION_ERROR' }, 400)
+  if (!parsed.success) return c.json({ error: 'Only the course plan and Get paid steps can be skipped', code: 'VALIDATION_ERROR' }, 400)
 
   const loaded = await loadAnswers(account.id)
   if (loaded.error) return unavailable(c)

@@ -5,7 +5,7 @@ describe('Settings groups and sections (D-17 to D-19)', () => {
   it('lists PERSONAL, LESSONS and ACCOUNT with the spec section names for an admin or independent tutor', () => {
     expect(groupedSettingsSections(true).map((group) => [group.label, group.sections.map((section) => section.label)])).toEqual([
       ['PERSONAL', ['My profile', 'Sign-in and security', 'Notifications']],
-      ['LESSONS', ['How you teach', 'Lessons and classroom', 'Kavi']],
+      ['LESSONS', ['How you teach', 'Lessons and classroom', 'Availability', 'Kavi']],
       ['ACCOUNT', ['General', 'Data and privacy']],
     ])
   })
@@ -13,15 +13,15 @@ describe('Settings groups and sections (D-17 to D-19)', () => {
   it('hides Kavi when showKavi is false (Without Kavi)', () => {
     expect(groupedSettingsSections(true, false).map((group) => [group.label, group.sections.map((section) => section.label)])).toEqual([
       ['PERSONAL', ['My profile', 'Sign-in and security', 'Notifications']],
-      ['LESSONS', ['How you teach', 'Lessons and classroom']],
+      ['LESSONS', ['How you teach', 'Lessons and classroom', 'Availability']],
       ['ACCOUNT', ['General', 'Data and privacy']],
     ])
     expect(findSettingRows('writing style', true, false)).toEqual([])
   })
 
   it('shows an agency tutor only the PERSONAL group', () => {
-    expect(groupedSettingsSections(false).map((group) => group.label)).toEqual(['PERSONAL'])
-    expect(visibleSettingsSections(false).map((section) => section.id)).toEqual(['profile', 'security', 'notifications'])
+    expect(groupedSettingsSections(false).map((group) => group.label)).toEqual(['PERSONAL', 'LESSONS'])
+    expect(visibleSettingsSections(false).map((section) => section.id)).toEqual(['profile', 'security', 'notifications', 'availability'])
   })
 
   it('has no Billing or team setting, and keeps the current Kavi/Notifications sections', () => {

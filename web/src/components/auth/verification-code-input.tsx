@@ -32,7 +32,7 @@ export function VerificationCodeInput({ id, value, onChange, label, disabled = f
   }
 
   return <fieldset disabled={disabled} className="border-0 p-0">
-    <legend className="mb-2 block text-sm font-medium text-[#302c39]">{label}</legend>
+    <legend className="sr-only">{label}</legend>
     <div className="grid grid-cols-6 gap-2 sm:gap-3" role="group" aria-label={label}>
       {digits.map((digit, index) => <input
         key={index}

@@ -24,12 +24,20 @@ describe('setup checklist', () => {
   })
 
   it('shows Check your classroom last for an independent tutor, and not for an agency', () => {
-    expect(build().rows.map((row) => row.id)).toEqual(['add_students', 'create_course', 'course_plan', 'schedule_lesson', 'check_classroom'])
-    expect(build({ accountType: 'centre' }).rows.map((row) => row.id)).toEqual(['add_tutor', 'add_students', 'create_course', 'course_plan', 'schedule_lesson'])
-    expect(build().label).toBe('0/5 completed')
-    expect(build({ accountType: 'centre' }).label).toBe('0/5 completed')
+    expect(build().rows.map((row) => row.id)).toEqual(['add_students', 'create_course', 'course_plan', 'schedule_lesson', 'check_classroom', 'get_paid'])
+    expect(build({ accountType: 'centre' }).rows.map((row) => row.id)).toEqual(['add_tutor', 'add_students', 'create_course', 'course_plan', 'schedule_lesson', 'get_paid'])
+    expect(build().label).toBe('0/6 completed')
+    expect(build({ accountType: 'centre' }).label).toBe('0/6 completed')
     expect(build().rows.find((row) => row.id === 'schedule_lesson')?.ships).toBeLessThanOrEqual(SETUP_SHIPPED_STEP)
     expect(build().rows.find((row) => row.id === 'check_classroom')?.href).toBe('/class/test')
+  })
+
+  it('ticks Get paid once the account has a payout bank account, and it can be skipped', () => {
+    const row = (facts: Partial<SetupFacts>, skippedSteps: string[] = []) => build({ facts: { ...none, ...facts }, skippedSteps }).rows.find((item) => item.id === 'get_paid')
+    expect(row({})?.state).toBe('todo')
+    expect(row({ payoutAccount: true })?.state).toBe('done')
+    expect(row({}, ['get_paid'])?.state).toBe('skipped')
+    expect(row({})?.opensDialog).toBe(true)
   })
 
   it('ticks Check your classroom only once the test classroom has been opened', () => {
@@ -77,7 +85,7 @@ describe('setup checklist', () => {
     expect(tutor.href).toBe('/dashboard/tutors?add=tutor')
   })
 
-  it('counts n of the rows shown, not of five', () => {
+  it('counts n of the rows shown, not of six', () => {
     const checklist = build({ shippedStep: 3, facts: { ...none, students: 2 } })
     expect(checklist.label).toBe('1/1 completed')
     expect(checklist.allDone).toBe(true)
@@ -86,10 +94,10 @@ describe('setup checklist', () => {
     expect(partial.rows.map((row) => [row.id, row.state, row.next])).toEqual([['add_tutor', 'done', false], ['add_students', 'todo', true]])
   })
 
-  it('lists five rows for each account type once every step has shipped', () => {
-    expect(build({ shippedStep: 5 }).rows.map((row) => row.id)).toEqual(['add_students', 'create_course', 'course_plan', 'schedule_lesson', 'check_classroom'])
-    expect(build({ accountType: 'centre', shippedStep: 5 }).rows.map((row) => row.id)).toEqual(['add_tutor', 'add_students', 'create_course', 'course_plan', 'schedule_lesson'])
-    expect(build({ shippedStep: 5 }).label).toBe('0/5 completed')
+  it('lists six rows for each account type once every step has shipped', () => {
+    expect(build({ shippedStep: 5 }).rows.map((row) => row.id)).toEqual(['add_students', 'create_course', 'course_plan', 'schedule_lesson', 'check_classroom', 'get_paid'])
+    expect(build({ accountType: 'centre', shippedStep: 5 }).rows.map((row) => row.id)).toEqual(['add_tutor', 'add_students', 'create_course', 'course_plan', 'schedule_lesson', 'get_paid'])
+    expect(build({ shippedStep: 5 }).label).toBe('0/6 completed')
   })
 
   it('marks the first unfinished row Next and explains disabled buttons in text', () => {
