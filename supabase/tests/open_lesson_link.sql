@@ -1,4 +1,4 @@
--- The shared lesson link (20270103090900_open_lesson_link.sql): who gets one, joining by name, adding and removing
+-- The shared lesson link (20270103091000_open_lesson_link.sql): who gets one, joining by name, adding and removing
 -- people on a one-off lesson, recording, and who may call the functions. Runs with `supabase test db` in CI.
 BEGIN;
 
