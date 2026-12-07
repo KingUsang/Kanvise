@@ -51,7 +51,7 @@ function model(over: Partial<LessonToolsModel> & { role?: ToolsRole } = {}): Les
   const role = over.role ?? 'tutor'
   return {
     classId: 'l-1', role, readOnly: role === 'watch', online: true,
-    lesson: ready(detail()), state: stateOf(), attendance: attendance(), links: links(), refreshFailed: false,
+    lesson: ready(detail()), state: stateOf(), attendance: attendance(), links: links(), openLink: null, refreshFailed: false,
     lastLesson: { status: 'idle', data: null, error: null }, loadLast: asyncNoop, action: { busy: null, error: null }, reminded: {},
     notes: { text: '', status: 'idle', set: noop, retry: asyncNoop },
     ticks: new Set<string>(), toggleTick: noop, start: async () => true, end: asyncNoop, remind: async () => true, newLink: async () => true, leadTheRoom: asyncNoop,

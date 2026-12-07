@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { supabase } from '../lib/supabase'
+import { lessonOpenLink } from '../lib/lesson-links'
 import {
   accountContextMiddleware,
   jwtVerificationMiddleware,
@@ -281,7 +282,7 @@ lessonHubRouter.get('/options', staff, async (c) => {
       }
     }
     const [school, profile] = await Promise.all([
-      db.from('schools').select('account_type, timezone, default_lesson_minutes').eq('id', account.id).maybeSingle(),
+      db.from('schools').select('account_type, timezone, default_lesson_minutes, record_lessons').eq('id', account.id).maybeSingle(),
       db.from('user_profiles').select('timezone').eq('id', user.id).maybeSingle(),
     ])
     if (school.error || profile.error) throw school.error || profile.error
@@ -310,6 +311,7 @@ lessonHubRouter.get('/options', staff, async (c) => {
           duration_minutes: Number.isInteger(minutes) && minutes >= 15 && minutes <= 240 ? minutes : 60,
           tutor_id: user.id,
           independent: school.data?.account_type === 'independent',
+          record_lessons: school.data?.record_lessons ?? true,
         },
         plan,
       },
@@ -609,6 +611,8 @@ const oneOffBodySchema = z.object({
   // A paid lesson may be made before anyone has paid; the payer becomes the student.
   student_ids: z.array(uuid).max(50).default([]),
   allow_empty: z.boolean().optional(),
+  /** Record a lesson joined by its shared link. Each joiner agrees first. */
+  record: z.boolean().optional(),
   timezone: timeFields.timezone,
   starts_at_local: timeFields.starts_at_local,
   duration_minutes: timeFields.duration_minutes,
@@ -637,6 +641,12 @@ lessonHubRouter.post('/one-off', adminOnly, async (c) => {
     })
     if (error) return answer(c, error, 'schedule the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
+    // The choice is stored on the shared link, so the link is made here. If that fails the lesson is still saved; a
+    // link made later is not recorded, and says so.
+    if (input.record && studentIds.length === 0 && ids[0]) {
+      await lessonOpenLink({ schoolId: account.id, actorId: user.id, lessonId: ids[0], replace: false, record: true })
+        .catch((cause) => console.error('open_link_record_failed', cause instanceof Error ? cause.message : cause))
+    }
     return c.json({
       data: { lesson_ids: ids, first_lesson_id: ids[0] ?? null, course_id: (data as any)?.course_id ?? null, count: ids.length },
       message: 'Lesson scheduled',
@@ -884,7 +894,7 @@ lessonHubRouter.post('/:id/cancel', staff, async (c) => {
   }
 })
 
-const studentsBodySchema = z.object({ student_ids: z.array(uuid).min(1).max(50) }).strict()
+const studentsBodySchema = z.object({ student_ids: z.array(uuid).max(50) }).strict()
 
 // PUT /lesson-hub/:id/students: who is in this lesson (untick someone who is away).
 lessonHubRouter.put('/:id/students', staff, async (c) => {

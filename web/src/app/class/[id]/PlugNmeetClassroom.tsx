@@ -3,7 +3,6 @@
 import { Dialog } from '@/components/ui/dialog'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import ClassroomLayout from './ClassroomLayout'
 import ReportConcern from './ReportConcern'
 import StudentBar from './StudentBar'
@@ -24,7 +23,7 @@ type Props = {
   tools?: ReactNode
   /** Students only (07 CR-04): the slim bar above the room and the Report a concern it opens. */
   studentBar?: { recorded: boolean; adminLine: string | null; toAdmins: boolean; sendConcern: (input: { what_happened: string; send_to: 'admins' | 'support' }) => Promise<unknown> }
-  /** Where Leave class goes. Without it the person goes to their dashboard. */
+  /** What Leave lesson shows. Without it the lesson's own page says they left. */
   onLeft?: () => void
 }
 
@@ -66,7 +65,6 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
   const [concernOpen, setConcernOpen] = useState(false)
   const toolsOpenRef = useRef(false)
   const toolsClosedAt = useRef(0)
-  const router = useRouter()
 
   const changeToolsOpen = (open: boolean) => {
     if (toolsOpenRef.current && !open) toolsClosedAt.current = Date.now()
@@ -92,7 +90,8 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
     track('classroom_left', {})
     try { window.plugNmeet?.leave?.() } catch { /* best effort */ }
     if (onLeft) { onLeft(); return }
-    router.replace(isHost ? '/dashboard' : '/dashboard/student/classes')
+    // The same page PlugNMeet's own Leave lands on. A full load also clears PlugNMeet from the tab.
+    window.location.replace(`/class/${encodeURIComponent(classId)}?left=1`)
   }
 
   useEffect(() => {
@@ -130,19 +129,29 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
         return
       }
       try {
+        const mountId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
         for (const file of clientFiles.js_files) {
           // PlugNmeet is an ES module. A dynamically injected module tag can
-          // finish downloading without evaluating in a Next client boundary;
-          // importing it explicitly guarantees execution and gives us an
-          // actionable failure instead of a silent blank classroom.
-          await import(/* webpackIgnore: true */ assetUrl(serverUrl, 'js', file))
+          // finish downloading without evaluating in a Next client boundary, and
+          // browsers cache ES modules by URL across SPA navigations — appending a
+          // mount token ensures re-entering a classroom re-evaluates and mounts.
+          const url = assetUrl(serverUrl, 'js', file)
+          const sep = url.includes('?') ? '&' : '?'
+          await import(/* webpackIgnore: true */ `${url}${sep}kanvise_mount=${mountId}`)
         }
+        const startedAt = Date.now()
+        const MOUNT_TIMEOUT_MS = 20_000
         const announceReady = () => {
           if (disposed) return
           if (root.childElementCount > 0) {
             window.__kanvisePlugNmeetReady = true
             window.dispatchEvent(new Event('kanvise:plugnmeet-ready'))
             setMounting(false)
+            return
+          }
+          if (Date.now() - startedAt > MOUNT_TIMEOUT_MS) {
+            setMounting(false)
+            setIssue('The classroom is taking longer than expected to start. Reload to try again.')
             return
           }
           readyTimer = window.setTimeout(announceReady, 100)
@@ -195,7 +204,7 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
           </section>
         </main>
       ) : null}
-      {issue ? <section className="absolute inset-x-4 top-24 z-20 mx-auto max-w-md rounded-xl bg-white p-6 text-center text-[#27242d] shadow-xl"><h1 className="text-lg font-medium">Couldn&apos;t load the classroom</h1><p className="mt-2 text-sm text-slate-600">{issue}</p><Link href={isHost ? '/dashboard' : '/dashboard/student/classes'} className="mt-5 inline-flex rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-medium text-white">Back to classes</Link></section> : null}
+      {issue ? <section className="absolute inset-x-4 top-24 z-20 mx-auto max-w-md rounded-xl bg-white p-6 text-center text-[#27242d] shadow-xl"><h1 className="text-lg font-medium">Couldn&apos;t load the classroom</h1><p className="mt-2 text-sm text-slate-600">{issue}</p><div className="mt-5 flex flex-wrap justify-center gap-3"><button type="button" onClick={() => window.location.reload()} className="inline-flex min-h-11 items-center rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-medium text-white hover:bg-[#3a2f95]">Reload classroom</button><Link href={isHost ? '/dashboard' : '/dashboard/student/lessons'} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-[#27242d] hover:bg-slate-50">Back to lessons</Link></div></section> : null}
       {confirmLeave ? <Dialog labelledBy="leave-class-title" onClose={() => setConfirmLeave(false)} className="animate-dashboard-scrim-in fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-5 backdrop-blur-sm" panelClassName="animate-dashboard-dialog-in w-full max-w-sm outline-none"><div className="w-full rounded-2xl bg-white p-6 shadow-2xl"><h1 id="leave-class-title" className="text-lg font-medium text-[#27242d]">Leave lesson?</h1><p className="mt-2 text-sm text-slate-600">You will leave the classroom. You can come back while the lesson is running.</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setConfirmLeave(false)} className="dashboard-press min-h-11 rounded-lg px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">Stay</button><button type="button" onClick={leaveClass} className="dashboard-press min-h-11 rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-medium text-white hover:bg-[#3a2f95]">Leave lesson</button></div></div></Dialog> : null}
     </ClassroomLayout>
   )

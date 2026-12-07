@@ -119,6 +119,15 @@ export function StudentHome() {
     ? { kind: 'loading' }
     : homeworkQuery.isError && quizzesQuery.isError
       ? { kind: 'error', onRetry: () => { void homeworkQuery.refetch(); void quizzesQuery.refetch() } }
-      : { kind: 'ready', items: todoItems }
+      : {
+          kind: 'ready',
+          items: todoItems,
+          partialError: homeworkQuery.isError || quizzesQuery.isError
+            ? () => {
+                if (homeworkQuery.isError) void homeworkQuery.refetch()
+                if (quizzesQuery.isError) void quizzesQuery.refetch()
+              }
+            : undefined,
+        }
   return <StudentHomeView firstName={dashboard.data.student.first_name} tutor={tutor} today={new Date()} timeZone={dashboard.data.timezone} reminder={reminder} lessons={view} todos={todos} />
 }

@@ -4,7 +4,7 @@ import { ensureLessonLink } from '../lib/lesson-links'
 import { lessonWords } from '../lib/join-links'
 import type { DurableJobHandlers } from '../jobs/durable-jobs'
 import { bookUrl, lessonBookingToken } from './tokens'
-import { calendarFor, inviteStudent } from './order-confirmed-job'
+import { calendarFor } from './order-confirmed-job'
 
 /** Emails for lessons booked through a free booking link (queued by book_free_lesson and cancel_free_booking). */
 
@@ -46,11 +46,6 @@ export async function handleFreeBookingConfirmed(bookingId: string, lessonId: st
       actionUrl: url, actionLabel: 'Open lesson', attachments: [calendarFor(context, context.tutor.email, url, false)],
     })
   }
-  // The invitation to a Kanvise account is last: the lesson link above works without one.
-  await inviteStudent({
-    schoolId: booking.school_id, studentId: booking.student_id, invitedBy: offer.created_by, tutorId: offer.tutor_id, title: offer.title,
-    source: { key: 'lesson_booking_id', id: bookingId }, idempotencyKey: `free-booking-invitation:${bookingId}`,
-  })
 }
 
 export async function handleFreeBookingCancelled(bookingId: string, lessonId: string) {

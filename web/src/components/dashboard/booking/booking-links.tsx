@@ -99,7 +99,7 @@ export function BookingLinks({ compact = false }: { compact?: boolean }) {
         <Card className="animate-dashboard-chip-in flex flex-wrap items-center gap-4 border-[#dedbec] bg-[#f4f3fa]">
           <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-dashboard-surface text-dashboard-entity-lesson"><CalendarPlus className="size-5" /></span>
           <div className="min-w-48 flex-1">
-            <h2 className="font-medium text-dashboard-foreground">Let students book you</h2>
+            <h2 className="font-medium text-dashboard-foreground">Let students book a lesson with you</h2>
             <p className="text-dashboard-small text-dashboard-muted">Share one link. They pick a time, no account needed.</p>
           </div>
           <Button fullWidthMobile icon={<Plus aria-hidden="true" className="size-4" />} onClick={open}>New booking link</Button>

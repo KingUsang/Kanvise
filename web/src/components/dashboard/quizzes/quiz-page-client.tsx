@@ -19,6 +19,7 @@ import { useKaviAvailability } from '@/lib/kavi/hooks'
 import { getQuiz, closeQuiz, type QuizDetail } from '@/lib/quizzes-api'
 import { toast } from '@/lib/toast'
 import { useActiveAccountId } from '@/lib/account-preference'
+import { QuizBuilder } from './quiz-builder'
 import { QuizSettings } from './quiz-settings'
 
 /*
@@ -63,6 +64,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
   const [dismissedTopics, setDismissedTopics] = useState<Set<string>>(() => new Set())
   const [makingNext, setMakingNext] = useState(false)
   const [sending, setSending] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [closing, setClosing] = useState(false)
 
@@ -115,13 +117,27 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
     }
   }
 
-  // A draft has no results yet: show its questions and the way to send it (11 QZ-04), not empty results.
+  // A draft has no results yet: show its questions and the way to edit or send it (11 QZ-04), not empty results.
   if (quiz.status === 'draft') {
+    if (editing) {
+      return (
+        <QuizBuilder
+          quizId={quiz.id}
+          courseId={quiz.course_id}
+          courseName=""
+          initialTitle={quiz.title}
+          initialQuestions={quiz.questions}
+          onDone={() => { setEditing(false); onRefetch() }}
+          onCancel={() => { setEditing(false); onRefetch() }}
+        />
+      )
+    }
     return (
       <div className="space-y-5">
         <PageHeader
           title={quiz.title || 'Untitled quiz'}
           status={<Badge tone="neutral">Draft</Badge>}
+          secondaryActions={sending ? undefined : [{ label: 'Edit draft', onSelect: () => setEditing(true) }]}
           primaryAction={sending ? undefined : <Button onClick={() => setSending(true)} disabled={quiz.questions.length === 0}>Send to students</Button>}
         />
         {sending ? (

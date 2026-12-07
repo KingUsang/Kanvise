@@ -1,4 +1,4 @@
-import { BookOpen, Check, LogOut, Megaphone, MessageCircle, MessageSquare, User } from 'lucide-react'
+import { BookOpen, Check, Compass, LogOut, Megaphone, MessageCircle, MessageSquare, User } from 'lucide-react'
 import type { MenuItem } from '@/components/ui/menu'
 import { openSupportChatOrExplain } from './support-chat-button'
 
@@ -39,9 +39,11 @@ export function NewBadge() {
   return <span className="rounded-full bg-dashboard-info-surface px-2 py-0.5 text-dashboard-secondary font-medium text-dashboard-info">New</span>
 }
 
-/** Help menu (SH-04). Help guide is hidden until the help site exists. */
-export function helpMenuItems({ unread, helpUrl, onWhatsNew, onFeedback }: {
+/** Help menu (SH-04). */
+export function helpMenuItems({ unread, helpUrl, onWhatsNew, onFeedback, onShowGettingStarted }: {
   unread: boolean
+  /** Show getting started (23 TOUR-08). Only while the card is hidden. */
+  onShowGettingStarted?: () => void
   helpUrl?: string
   onWhatsNew: () => void
   /** Left out when feedback can't be sent yet (no account during setup). */
@@ -50,7 +52,8 @@ export function helpMenuItems({ unread, helpUrl, onWhatsNew, onFeedback }: {
   const items: MenuItem[] = [
     { label: "What's new", onSelect: onWhatsNew, icon: <Megaphone className="size-4" />, detail: unread ? <NewBadge /> : undefined },
   ]
-  if (helpUrl) items.push({ label: 'Help guide', href: helpUrl, external: true, icon: <BookOpen className="size-4" /> })
+  if (onShowGettingStarted) items.push({ label: 'Show getting started', onSelect: onShowGettingStarted, icon: <Compass className="size-4" /> })
+  if (helpUrl) items.push({ label: 'Help guides', href: helpUrl, external: true, icon: <BookOpen className="size-4" /> })
   if (onFeedback) items.push({ label: 'Share feedback', onSelect: onFeedback, icon: <MessageSquare className="size-4" /> })
   if (process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()) items.push({ label: 'Chat with support', onSelect: openSupportChatOrExplain, icon: <MessageCircle className="size-4" /> })
   items.push({ type: 'separator' })

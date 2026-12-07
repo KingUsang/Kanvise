@@ -75,4 +75,21 @@ describe('stacked dialogs show one scrim and keep data', () => {
     expect(wizardRoot).not.toHaveAttribute('inert')
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Ada')
   })
+
+  it('restores document.body overflow when stacked dialogs unmount together', () => {
+    document.body.style.overflow = ''
+    function Stacked({ open }: { open: boolean }) {
+      if (!open) return null
+      return (
+        <>
+          <Dialog label="Wizard"><button>first</button></Dialog>
+          <Dialog label="Discard confirmation"><button>discard</button></Dialog>
+        </>
+      )
+    }
+    const { rerender } = render(<Stacked open />)
+    expect(document.body.style.overflow).toBe('hidden')
+    rerender(<Stacked open={false} />)
+    expect(document.body.style.overflow).toBe('')
+  })
 })

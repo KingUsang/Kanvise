@@ -2,7 +2,7 @@ export function uploadFileWithProgress(url: string, file: File, onProgress: (pro
   return new Promise<void>((resolve, reject) => {
     const request = new XMLHttpRequest()
     request.open('PUT', url)
-    request.setRequestHeader('Content-Type', file.type)
+    request.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
     request.upload.addEventListener('progress', (event) => {
       onProgress(event.lengthComputable && event.total > 0 ? Math.round((event.loaded / event.total) * 100) : null)
     })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fixtureCourse } from './lesson-fixtures'
 import {
   clockChangeNotices, courseDefaults, duplicateStart, durationOf, emptyWizardValues, moveStart, nextTopicsLine, prefillValues, repeatOf, seriesStarts, studentTimeRows,
-  tickableStudents, toClashInput, toNewLessonInput, validateCourseStep, validateTimeStep,
+  tickableStudents, toClashInput, toNewLessonInput, toOneOffInput, validateStudentStep, validateTimeStep,
   WIZARD_MESSAGES, wizardIsDirty, type WizardValues,
 } from './lesson-wizard-model'
 
@@ -73,11 +73,18 @@ describe('LW-1 course and students', () => {
     expect(courseDefaults(undefined, 't-1', 't-1')).toEqual({ studentIds: [], tutorId: '' })
   })
 
-  it('asks for a course, then students, then a tutor (admins), with the spec words', () => {
-    expect(validateCourseStep({ courseId: '', studentIds: [], tutorId: '' }, true)).toEqual({ course: 'Choose a course.' })
-    expect(validateCourseStep({ courseId: 'c-1', studentIds: [], tutorId: '' }, true)).toEqual({ students: 'Choose at least one student.', tutor: 'Choose a tutor.' })
-    expect(validateCourseStep({ courseId: 'c-1', studentIds: ['s-1'], tutorId: '' }, false)).toEqual({})
-    expect(validateCourseStep({ courseId: 'c-1', studentIds: ['s-1'], tutorId: 't-1' }, true)).toEqual({})
+  it('asks for the course with the lesson, then students and a tutor (admins)', () => {
+    expect(validateTimeStep(values({ courseId: '' }), NOW)).toEqual({ course: 'Choose a course.' })
+    expect(validateStudentStep({ studentIds: [], tutorId: '' }, true)).toEqual({ students: 'Choose at least one student.', tutor: 'Choose a tutor.' })
+    expect(validateStudentStep({ studentIds: ['s-1'], tutorId: '' }, false)).toEqual({})
+  })
+
+  it('lets a one-off lesson have nobody on it, and start now without a time', () => {
+    expect(validateStudentStep({ mode: 'one_off', studentIds: [], tutorId: '' }, false)).toEqual({})
+    const now = values({ mode: 'one_off', startNow: true, studentIds: [], start: '2001-01-01T09:00', end: '2001-01-01T10:00' })
+    expect(validateTimeStep(now, NOW)).toEqual({})
+    expect(toOneOffInput(now, false)).toMatchObject({ allow_empty: true, duration_minutes: 60 })
+    expect(toOneOffInput(now, false).starts_at_local > '2001-01-01T09:00').toBe(true)
   })
 })
 
@@ -220,5 +227,14 @@ describe('Next topics and discard', () => {
     expect(wizardIsDirty({ ...start, courseId: 'c-1' }, start, 0)).toBe(true)
     expect(wizardIsDirty({ ...start, topic: 'x' }, start, 0)).toBe(true)
     expect(wizardIsDirty({ ...start, studentIds: ['s-1'] }, start, 0)).toBe(true)
+  })
+})
+
+describe('Record this lesson', () => {
+  const base = () => ({ ...emptyWizardValues({ zone: 'UTC', minutes: 60, mode: 'one_off' }), topic: 'Taster' })
+  it('is off unless chosen, and only goes with a free lesson that has nobody on it', () => {
+    expect(toOneOffInput(base(), false)).not.toHaveProperty('record')
+    expect(toOneOffInput({ ...base(), record: true }, false)).toMatchObject({ record: true })
+    expect(toOneOffInput({ ...base(), record: true, studentIds: ['a'] }, false)).not.toHaveProperty('record')
   })
 })

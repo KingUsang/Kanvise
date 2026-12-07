@@ -176,6 +176,17 @@ export type StudentQuizListItem = {
   } | null
 }
 
+export type StudentQuizReviewQuestion = {
+  id: string
+  body: string
+  chosen_option_id: string | null
+  correct_option_id: string | null
+  correct_option_body: string
+  is_correct: boolean
+  explanation: string
+  options: Array<{ id: string; body: string; is_correct?: boolean }>
+}
+
 export type StudentQuizDetail = {
   id: string
   course_id: string
@@ -191,6 +202,7 @@ export type StudentQuizDetail = {
     score: number | null
     total: number | null
   } | null
+  review_questions?: StudentQuizReviewQuestion[]
 }
 
 export type StudentQuizQuestion = {
@@ -205,16 +217,7 @@ export type StudentQuizFinishResult = {
   score?: number | null
   total?: number | null
   is_late?: boolean
-  questions?: Array<{
-    id: string
-    body: string
-    chosen_option_id: string | null
-    correct_option_id: string | null
-    correct_option_body: string
-    is_correct: boolean
-    explanation: string
-    options: Array<{ id: string; body: string; is_correct?: boolean }>
-  }>
+  questions?: StudentQuizReviewQuestion[]
 }
 
 export const studentQuizKeys = {

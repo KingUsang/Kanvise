@@ -16,7 +16,7 @@ vi.mock('../lib/supabase', () => ({
     rpc: async (name: string, args: any) => { mocks.rpcCalls.push({ name, args }); return mocks.rpcResult },
     from: (table: string) => {
       const builder: any = {}
-      for (const op of ['select', 'order', 'limit', 'neq', 'not']) builder[op] = vi.fn(() => builder)
+      for (const op of ['select', 'order', 'limit', 'neq', 'not', 'gte']) builder[op] = vi.fn(() => builder)
       builder.eq = vi.fn((column: string, value: unknown) => { mocks.eqCalls.push({ table, column, value }); return builder })
       for (const op of ['upsert', 'update', 'insert']) {
         builder[op] = vi.fn((payload: any) => {
@@ -124,11 +124,19 @@ describe('onboarding routes', () => {
     expect(mocks.writes.some((w) => w.table === 'account_onboarding_answers' && w.op === 'upsert')).toBe(true)
   })
 
+  it('does not leave a new agency owner marked as teaching', async () => {
+    await onboardingRouter.request('/', json({ teaching_mode: 'team', audience: 'both', class_format: 'both', has_students: true, agency_name: 'Science Students Academy' }))
+    expect(mocks.writes.find((w) => w.table === 'schools')?.payload).toMatchObject({ account_type: 'centre' })
+    expect(mocks.writes.find((w) => w.table === 'account_memberships')?.payload).toEqual({ can_teach: false })
+  })
+
   it('saves a team and renames the agency', async () => {
     setup({ accountType: 'centre' })
     const res = await onboardingRouter.request('/', json({ teaching_mode: 'team', audience: 'both', class_format: 'both', has_students: true, agency_name: 'Science Students Academy' }))
     expect(res.status).toBe(200)
     expect(mocks.writes.find((w) => w.table === 'schools')?.payload).toEqual({ name: 'Science Students Academy' })
+    // An agency that already is one keeps whatever its admins chose.
+    expect(mocks.writes.some((w) => w.table === 'account_memberships')).toBe(false)
   })
 
   it('reports name_saved false when the agency rename fails', async () => {
@@ -229,5 +237,40 @@ describe('onboarding routes', () => {
     setup()
     mocks.tables.account_memberships = { data: null, error: { code: 'XX000' } }
     expect((await onboardingRouter.request('/')).status).toBe(503)
+  })
+})
+
+describe('onboarding tour routes', () => {
+  const post = (body: unknown) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+  beforeEach(() => setup({ saved: answers() }))
+
+  it('returns the independent tutor tour with the facts its steps tick from', async () => {
+    mocks.tables.payment_offers = { data: null, error: null, count: 1 }
+    const body = (await (await onboardingRouter.request('/tour')).json()).data
+    expect(body).toMatchObject({ kind: 'independent', state: { welcome_seen: false, hidden: false, finished: false } })
+    expect(body.facts).toMatchObject({ lessons: 0, payment_links: 1, booking_links: 0 })
+  })
+
+  it('gives an invited tutor only their classroom fact', async () => {
+    setup({ role: 'tutor', owner: false, accountType: 'centre', saved: answers() })
+    const body = (await (await onboardingRouter.request('/tour')).json()).data
+    expect(body).toMatchObject({ kind: 'invited_tutor', facts: { classroom_checked: false } })
+  })
+
+  it('shows nothing rather than a wrong tour when the state cannot be read', async () => {
+    mocks.tables.onboarding_tour_state = { data: null, error: { code: 'XX000' } }
+    expect((await onboardingRouter.request('/tour')).status).toBe(503)
+  })
+
+  it('saves what the person did, for this person in this account only', async () => {
+    expect((await onboardingRouter.request('/tour', post({ event: 'hidden' }))).status).toBe(200)
+    const write = mocks.writes.find((item) => item.table === 'onboarding_tour_state')
+    expect(write?.payload).toMatchObject({ school_id: 'account-1', person_id: 'person-1' })
+    expect(write?.payload.hidden_at).toBeTruthy()
+  })
+
+  it('refuses an unknown event', async () => {
+    expect((await onboardingRouter.request('/tour', post({ event: 'reset_everything' }))).status).toBe(400)
   })
 })

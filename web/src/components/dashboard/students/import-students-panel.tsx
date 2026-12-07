@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
+import { useQueryClient } from '@tanstack/react-query'
 import { Download, FileUp, Pencil } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -55,12 +56,14 @@ function plural(count: number, one: string, many: string) {
  * match the template), Check, then Importing in batches so progress shows and
  * a retry never adds anyone twice.
  */
-export function ImportStudentsPanel({ courses, onClose, initialStep }: {
+export function ImportStudentsPanel({ courses, onClose, onImported, initialStep }: {
   courses: Array<{ id: string; name: string }>
   onClose: () => void
+  onImported?: () => void
   /** Design preview only: start on a later step with a sample list. */
   initialStep?: { step: Step; table: ImportTable; mapping: ImportColumn[]; check?: ImportCheck; result?: { added: number; skipped: Array<{ row: number; reason: string }> } }
 }) {
+  const queryClient = useQueryClient()
   const phone = useIsPhone()
   const [step, setStep] = useState<Step>(initialStep?.step ?? { kind: 'upload' })
   const [table, setTable] = useState<ImportTable | null>(initialStep?.table ?? null)
@@ -142,6 +145,11 @@ export function ImportStudentsPanel({ courses, onClose, initialStep }: {
     }
     setResult({ added, skipped })
     setStep({ kind: 'done' })
+    if (added > 0) {
+      void queryClient.invalidateQueries({ queryKey: ['students'] })
+      if (courseId) void queryClient.invalidateQueries({ queryKey: ['courses'] })
+      onImported?.()
+    }
     toast.success(`${plural(added, 'student', 'students')} added.${skipped.length ? ` ${skipped.length} skipped.` : ''}`)
   }
 

@@ -9,7 +9,15 @@ export default function AuthServiceUnavailablePage() {
       <Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-11 w-auto object-contain" /></Link>
       <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Kanvise is temporarily unavailable</h1>
       <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">We couldn’t complete that step right now. Please try again.</p>
-      <div className="mt-7 space-y-3"><button type="button" onClick={() => window.location.reload()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-5 text-sm font-medium text-white hover:bg-[#7d3903]"><RefreshCw aria-hidden size={16}/>Try again</button><Link href="/auth/login" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d7d5df] px-5 text-sm font-medium text-[#2e2877] hover:bg-[#fafafa]"><ArrowLeft aria-hidden size={16}/>Back to sign in</Link></div>
+      {/* The middleware shows this page in place of the one asked for, so the address is unchanged and reloading retries it. */}
+      <div className="mt-7 space-y-3">
+        <button type="button" onClick={() => window.location.reload()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2e2877] px-5 text-sm font-medium text-white hover:bg-[#211969]">
+          <RefreshCw aria-hidden size={16} />Try again
+        </button>
+        <Link href="/auth/login" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d7d5df] px-5 text-sm font-medium text-[#2e2877] hover:bg-[#fafafa]">
+          <ArrowLeft aria-hidden size={16} />Back to sign in
+        </Link>
+      </div>
     </section>
   </main>
 }

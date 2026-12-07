@@ -31,6 +31,8 @@ export async function createPlugNmeetRoom(input: { roomId: string; title: string
 export async function createTestRoom(input: { roomId: string; schoolId: string }) {
   const request = createEnrolledRoomRequest({ roomId: input.roomId, title: 'Classroom check', schoolId: input.schoolId, courseId: null })
   delete request.metadata.webhook_url
+  // The room id is not a lesson id, so leaving goes back to the check's own page.
+  if (request.metadata.logout_url) request.metadata.logout_url = `${process.env.FRONTEND_URL!.replace(/\/$/, '')}/class/test?left=1`
   request.empty_timeout = 60
   request.max_participants = 2
   request.metadata.welcome_message = 'This is a private room to check your camera, microphone and speakers.'

@@ -66,8 +66,10 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
   const [editing, setEditing] = useState(false)
   const [answerText, setAnswerText] = useState<string | null>(null)
   const [files, setFiles] = useState<StudentSubmissionFile[] | null>(null)
+  const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const [openingFileKey, setOpeningFileKey] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -128,33 +130,52 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
   const isClosed = hw.status === 'closed'
   const canEdit = !isMarked && !isClosed && (hw.submission_status !== 'handed_in' || editing)
 
-  async function handleFileSelect(selected: FileList | null) {
+  async function handleFileSelect(selected: FileList | null, input?: HTMLInputElement | null) {
     if (!selected?.length) return
+    const picked = Array.from(selected)
+    if (input) input.value = ''
     setUploadError(null)
     setFormError(null)
+    setUploading(true)
     const nextList = [...currentFiles]
-    for (const file of Array.from(selected)) {
-      if (nextList.length >= 10) {
-        setUploadError('You can attach up to 10 files.')
-        break
+    try {
+      for (const file of picked) {
+        if (nextList.length >= 10) {
+          setUploadError('You can attach up to 10 files.')
+          break
+        }
+        try {
+          setUploadProgress(0)
+          const presign = await presignHomeworkSubmission(hw.id, file)
+          await uploadFileWithProgress(presign.presigned_url, file, (pct) => setUploadProgress(pct))
+          nextList.push({
+            file_key: presign.file_key,
+            file_name: file.name,
+            content_type: file.type || 'application/octet-stream',
+            size_bytes: file.size,
+          })
+          setFiles([...nextList])
+        } catch {
+          setUploadError(`Couldn't upload "${file.name}". Check your connection and try again.`)
+          break
+        } finally {
+          setUploadProgress(null)
+        }
       }
-      try {
-        setUploadProgress(0)
-        const presign = await presignHomeworkSubmission(hw.id, file)
-        await uploadFileWithProgress(presign.presigned_url, file, (pct) => setUploadProgress(pct))
-        nextList.push({
-          file_key: presign.file_key,
-          file_name: file.name,
-          content_type: file.type || 'application/octet-stream',
-          size_bytes: file.size,
-        })
-        setFiles([...nextList])
-      } catch {
-        setUploadError("That didn't upload. Check your connection and try again.")
-        break
-      } finally {
-        setUploadProgress(null)
-      }
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  async function openSubmittedFile(fileKey: string) {
+    setOpeningFileKey(fileKey)
+    try {
+      const url = await presignHomeworkDownload(fileKey)
+      window.open(url, '_blank', 'noopener,noreferrer')
+    } catch {
+      toast.info("We couldn't open that file. Try again.")
+    } finally {
+      setOpeningFileKey(null)
     }
   }
 
@@ -259,7 +280,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
         </Card>
       ) : null}
 
-      {isHandedIn && sub ? (
+      {(isHandedIn || isMarked) && sub ? (
         <Card aria-label="Your submission" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -268,7 +289,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
                 Handed in · {formatMoment(sub.submitted_at)}{sub.is_late ? ' · Late' : ''}
               </p>
             </div>
-            {!isClosed ? (
+            {isHandedIn && !isClosed ? (
               <Button variant="secondary" onClick={() => setEditing(true)}>Change my work</Button>
             ) : null}
           </div>
@@ -280,9 +301,14 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
           {sub.files?.length ? (
             <ul className="space-y-2">
               {sub.files.map((f) => (
-                <li key={f.file_key} className="flex items-center gap-2 rounded-dashboard-control border border-dashboard-outline px-3 py-2 text-dashboard-small">
-                  <FileText aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" />
-                  <span className="truncate">{f.file_name}</span>
+                <li key={f.file_key} className="flex items-center justify-between gap-2 rounded-dashboard-control border border-dashboard-outline px-3 py-2 text-dashboard-small">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <FileText aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" />
+                    <span className="truncate">{f.file_name}</span>
+                  </span>
+                  <Button variant="secondary" disabled={openingFileKey === f.file_key} onClick={() => void openSubmittedFile(f.file_key)}>
+                    <Download aria-hidden="true" className="mr-1.5 size-4" />Open
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -321,24 +347,26 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
                   accept="image/*"
                   capture="environment"
                   className="sr-only"
-                  onChange={(e) => void handleFileSelect(e.target.files)}
+                  onChange={(e) => void handleFileSelect(e.target.files, e.currentTarget)}
                 />
                 <input
                   ref={fileInputRef}
                   type="file"
                   multiple
                   className="sr-only"
-                  onChange={(e) => void handleFileSelect(e.target.files)}
+                  onChange={(e) => void handleFileSelect(e.target.files, e.currentTarget)}
                 />
-                <Button variant="secondary" onClick={() => photoInputRef.current?.click()} disabled={uploadProgress !== null}>
+                <Button variant="secondary" onClick={() => photoInputRef.current?.click()} disabled={uploading}>
                   <Camera aria-hidden="true" className="mr-1.5 size-4" />Take a photo
                 </Button>
-                <Button variant="secondary" onClick={() => fileInputRef.current?.click()} disabled={uploadProgress !== null}>
+                <Button variant="secondary" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                   <Upload aria-hidden="true" className="mr-1.5 size-4" />Choose files
                 </Button>
               </div>
-              {uploadProgress !== null ? (
-                <p className="text-dashboard-small text-dashboard-muted">Uploading… {uploadProgress}%</p>
+              {uploading ? (
+                <p className="text-dashboard-small text-dashboard-muted">
+                  {uploadProgress !== null ? `Uploading… ${uploadProgress}%` : 'Uploading…'}
+                </p>
               ) : null}
               {currentFiles.length > 0 ? (
                 <ul className="space-y-2">
@@ -352,7 +380,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
                         type="button"
                         aria-label={`Remove ${f.file_name}`}
                         onClick={() => setFiles(currentFiles.filter((_, i) => i !== idx))}
-                        className="inline-flex size-9 items-center justify-center rounded-dashboard-control text-dashboard-muted hover:text-dashboard-danger"
+                        className="inline-flex size-11 items-center justify-center rounded-dashboard-control text-dashboard-muted hover:text-dashboard-danger"
                       >
                         <Trash2 aria-hidden="true" className="size-4" />
                       </button>
@@ -373,7 +401,7 @@ export function StudentHomeworkDetailClient({ homeworkId }: { homeworkId: string
               variant="primary"
               offlineReason="You're offline. Connect to hand in your work."
               pending={submitMutation.isPending}
-              disabled={uploadProgress !== null}
+              disabled={uploading}
               onClick={requestHandIn}
             >
               Hand in

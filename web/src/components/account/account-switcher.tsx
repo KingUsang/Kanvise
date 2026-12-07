@@ -207,8 +207,9 @@ export function AccountSwitcher({
         <div
           ref={panelRef}
           id={listboxId}
+          data-keep-interactive=""
           style={{ top: position?.top ?? 0, left: position?.left ?? 0, maxHeight: position?.maxHeight }}
-          className="fixed z-50 flex w-72 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border border-[#e3ded9] bg-white shadow-xl"
+          className="fixed z-[100001] flex w-72 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border border-[#e3ded9] bg-white shadow-xl"
           role="listbox"
           aria-label="Tutoring accounts"
         >

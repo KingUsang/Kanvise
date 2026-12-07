@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { PeoplePicker } from '@/components/ui/people-picker'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { fieldControlClassName } from '@/components/ui/field'
@@ -52,20 +53,15 @@ export function QuizSettings({ quizId, courseId, onBack, onSent }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const didInitSelection = useRef(false)
   // Pre-select all students with email once loaded
   const studentsReady = students.data
-  if (studentsReady && selectedIds.size === 0 && studentsReady.some((s) => s.has_email)) {
-    setSelectedIds(new Set(studentsReady.filter((s) => s.has_email).map((s) => s.id)))
-  }
-
-  function toggleStudent(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
+  useEffect(() => {
+    if (didInitSelection.current || !studentsReady) return
+    didInitSelection.current = true
+    const withEmail = studentsReady.filter((s) => s.has_email).map((s) => s.id)
+    if (withEmail.length > 0) setSelectedIds(new Set(withEmail))
+  }, [studentsReady])
 
   async function handleSend() {
     setError(null)
@@ -107,26 +103,13 @@ export function QuizSettings({ quizId, courseId, onBack, onSent }: Props) {
           <div className="space-y-1">
             <span className="block text-dashboard-small font-medium text-dashboard-foreground">Students</span>
             {students.isLoading ? <p className="text-dashboard-small text-dashboard-muted">Loading…</p> : (
-              <ul className="max-h-56 overflow-y-auto space-y-1">
-                {(students.data ?? []).map((student) => {
-                  const name = `${student.first_name} ${student.last_name}`.trim() || 'A student'
-                  return (
-                    <li key={student.id}>
-                      <label className="flex min-h-11 items-center gap-3 text-dashboard-small">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.has(student.id)}
-                          disabled={!student.has_email}
-                          onChange={() => toggleStudent(student.id)}
-                          className="size-4 accent-dashboard-primary"
-                        />
-                        <span className={!student.has_email ? 'text-dashboard-muted' : 'text-dashboard-foreground'}>{name}</span>
-                        {!student.has_email ? <span className="text-dashboard-secondary text-dashboard-muted">No email</span> : null}
-                      </label>
-                    </li>
-                  )
-                })}
-              </ul>
+              <PeoplePicker
+                label="Students"
+                noun="student"
+                selected={[...selectedIds]}
+                onChange={(ids) => setSelectedIds(new Set(ids))}
+                options={(students.data ?? []).map((student) => ({ id: student.id, name: `${student.first_name} ${student.last_name}`.trim() || 'A student', disabled: !student.has_email, tag: student.has_email ? undefined : 'No email' }))}
+              />
             )}
           </div>
 

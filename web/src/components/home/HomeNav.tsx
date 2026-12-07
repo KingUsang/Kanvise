@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 /** Top bar: transparent over the hero glow, white once you scroll, full-screen menu on phones. */
@@ -25,10 +26,16 @@ export default function HomeNav() {
       setOpen(false);
       menuButton.current?.focus();
     };
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setOpen(false);
+    };
     document.addEventListener("keydown", onKey);
+    mq.addEventListener?.("change", onDesktop);
     return () => {
       document.body.style.overflow = previous;
       document.removeEventListener("keydown", onKey);
+      mq.removeEventListener?.("change", onDesktop);
     };
   }, [open]);
 
@@ -51,6 +58,9 @@ export default function HomeNav() {
             </li>
             <li>
               <a href="#faq">FAQs</a>
+            </li>
+            <li>
+              <Link href="/auth/login" data-track="nav_signin">Sign in</Link>
             </li>
           </ul>
           <a className="kv-btn kv-btn--small btn-dark" href="#join" data-track="nav_cta">
@@ -80,6 +90,7 @@ export default function HomeNav() {
         <a href="#how" onClick={close}>How it works</a>
         <a href="#story" onClick={close}>Our story</a>
         <a href="#faq" onClick={close}>FAQs</a>
+        <Link href="/auth/login" data-track="menu_signin" onClick={close}>Sign in</Link>
         <a className="kv-btn btn-dark" href="#join" data-track="menu_cta" onClick={close}>
           Get early access
         </a>

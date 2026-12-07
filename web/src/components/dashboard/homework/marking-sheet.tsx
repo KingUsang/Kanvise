@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { FileText, ExternalLink } from 'lucide-react'
 import { KaviDraftFooter } from '@/components/kavi/kavi-draft-footer'
 import { KaviStreamBanner } from '@/components/kavi/kavi-stream-banner'
 import { KaviMark } from '@/components/onboarding/kavi-line'
@@ -8,7 +10,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { fieldControlClassName } from '@/components/ui/field'
-import { markHomework, type HomeworkDetail } from '@/lib/homework-api'
+import { getHomeworkSubmission, markHomework, presignHomeworkDownload, type HomeworkDetail } from '@/lib/homework-api'
+import { useActiveAccountId } from '@/lib/account-preference'
 import { updateKaviDraftStatus } from '@/lib/kavi/api'
 import { useKaviAvailability, useKaviStream, useLatestKaviDraft } from '@/lib/kavi/hooks'
 import type { HomeworkFeedbackDraft } from '@/lib/kavi/types'
@@ -26,14 +29,34 @@ type Props = {
 }
 
 export function MarkingSheet({ homework, student, onClose, onNext }: Props) {
+  const accountId = useActiveAccountId()
   const name = `${student.first_name} ${student.last_name}`.trim() || 'A student'
-  const [mark, setMark] = useState('')
+  const [mark, setMark] = useState(student.score != null ? String(student.score) : '')
   const [feedback, setFeedback] = useState(student.feedback ?? '')
   const [busy, setBusy] = useState(false)
+  const [openingFile, setOpeningFile] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [usedDraftId, setUsedDraftId] = useState<string | null>(null)
   const [editedAfterUse, setEditedAfterUse] = useState(false)
   const [dismissedDraftId, setDismissedDraftId] = useState<string | null>(null)
+
+  const submissionQuery = useQuery({
+    queryKey: ['homework-submission', accountId ?? null, homework.id, student.id],
+    queryFn: () => getHomeworkSubmission(homework.id, student.id),
+    enabled: Boolean(student.submission_id || student.submitted_at),
+  })
+
+  async function openSubmittedFile(fileKey: string) {
+    setOpeningFile(fileKey)
+    try {
+      const url = await presignHomeworkDownload(fileKey)
+      window.open(url, '_blank', 'noopener,noreferrer')
+    } catch {
+      toast.error("We couldn't open that file. Try again.")
+    } finally {
+      setOpeningFile(null)
+    }
+  }
 
   const kavi = useKaviAvailability()
   const canDraftFeedback = Boolean(
@@ -121,6 +144,51 @@ export function MarkingSheet({ homework, student, onClose, onNext }: Props) {
           Handed in {student.submitted_at ? new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(student.submitted_at)) : ''}
           {student.is_late ? ' · late' : ''}
         </p>
+
+        <div className="space-y-2 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface-subtle p-3">
+          <p className="text-xs font-medium uppercase tracking-wide text-dashboard-muted">Student&apos;s work</p>
+          {submissionQuery.isPending ? (
+            <p className="text-dashboard-small text-dashboard-muted">Loading submission…</p>
+          ) : submissionQuery.isError ? (
+            <div className="flex items-center justify-between gap-2 text-dashboard-small text-dashboard-danger">
+              <span>We couldn&apos;t load the student&apos;s work.</span>
+              <button type="button" onClick={() => void submissionQuery.refetch()} className="font-medium underline underline-offset-2">
+                Try again
+              </button>
+            </div>
+          ) : submissionQuery.data ? (
+            <div className="space-y-2.5">
+              {submissionQuery.data.answer_text ? (
+                <p className="whitespace-pre-wrap break-words text-dashboard-small text-dashboard-foreground">
+                  {submissionQuery.data.answer_text}
+                </p>
+              ) : null}
+              {(submissionQuery.data.files ?? []).length > 0 ? (
+                <ul className="space-y-1.5">
+                  {(submissionQuery.data.files ?? []).map((file) => (
+                    <li key={file.file_key}>
+                      <button
+                        type="button"
+                        disabled={openingFile === file.file_key}
+                        onClick={() => void openSubmittedFile(file.file_key)}
+                        className="flex min-h-11 w-full items-center gap-2 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface px-3 py-2 text-left text-dashboard-small text-dashboard-foreground hover:bg-dashboard-surface-hover disabled:opacity-60"
+                      >
+                        <FileText aria-hidden="true" className="size-4 shrink-0 text-dashboard-primary" />
+                        <span className="min-w-0 flex-1 truncate">{file.file_name}</span>
+                        <ExternalLink aria-hidden="true" className="size-4 shrink-0 text-dashboard-muted" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {!submissionQuery.data.answer_text && (submissionQuery.data.files ?? []).length === 0 ? (
+                <p className="text-dashboard-small text-dashboard-muted">No written answer or files attached.</p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-dashboard-small text-dashboard-muted">No written answer or files attached.</p>
+          )}
+        </div>
 
         {homework.marking_mode === 'mark' ? (
           <div className="space-y-1">

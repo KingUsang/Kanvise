@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/design-preview/courses', useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }))
 
+import { openPickers } from '@/test/open-pickers'
 import { CoursesPreview } from './courses-preview'
 
 afterEach(cleanup)
@@ -93,6 +94,8 @@ const states: Array<[string, RegExp | { status: string }]> = [
 describe('Courses design preview', () => {
   it.each(states)('renders %s', async (state, text) => {
     render(<CoursesPreview role="admin" state={state} />)
+    // The long list is inside the Students drop-down.
+    if (state === 'cw-2-search') openPickers()
     if (text instanceof RegExp) expect(screen.getAllByText(text).length).toBeGreaterThan(0)
     else expect(await screen.findByRole('status', { name: text.status })).toHaveAttribute('aria-busy', 'true')
   })

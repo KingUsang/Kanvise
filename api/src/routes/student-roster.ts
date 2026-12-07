@@ -592,6 +592,8 @@ const createBodySchema = z.object({
   timezone: z.unknown().optional(),
   recording_consent: z.unknown().optional(),
   course_id: z.string().regex(UUID_PATTERN).nullish(),
+  // False when the student is added while making a lesson: their join link needs no account.
+  invite: z.boolean().optional(),
 })
 
 async function existingIndex(accountId: string) {
@@ -607,7 +609,8 @@ studentRosterRouter.post('/', adminOnly, async (c) => {
   if (problems.length) return c.json({ error: problems[0].message, code: 'VALIDATION_ERROR', problems }, 400)
   try {
     const account = c.get('account') as AccountContext
-    const ctx = await invitationContext(c, Boolean(input.email))
+    const invite = parsed.data.invite ?? true
+    const ctx = await invitationContext(c, invite && Boolean(input.email))
     if ('error' in ctx) return ctx.error
     const duplicateOf = (await existingIndex(account.id)).find(input)
     if (duplicateOf) {
@@ -616,7 +619,7 @@ studentRosterRouter.post('/', adminOnly, async (c) => {
     const courseId = parsed.data.course_id ?? null
     const courseName = await productCourseName(account.id, courseId)
     if (courseId && !courseName) return c.json({ error: 'That course is not in your account', code: 'COURSE_NOT_FOUND' }, 400)
-    const result = await createStudent(ctx, input, { courseId, courseName, invite: true })
+    const result = await createStudent(ctx, input, { courseId, courseName, invite })
     trackForProfile('student_added', ctx.actorId, { account_id: account.id, course_id: courseId })
     return c.json({ data: result }, 201)
   } catch (error) {

@@ -110,7 +110,39 @@ export async function closeHomework(id: string): Promise<void> {
 }
 
 export async function remindStudent(homeworkId: string, studentId: string): Promise<void> {
-  await authenticatedApiFetch(`${getApiUrl()}/homework/${encodeURIComponent(homeworkId)}/remind/${encodeURIComponent(studentId)}`, { method: 'POST' })
+  const response = await authenticatedApiFetch(`${getApiUrl()}/homework/${encodeURIComponent(homeworkId)}/remind/${encodeURIComponent(studentId)}`, { method: 'POST' })
+  if (!response.ok) throw new Error('Failed to send reminder')
+}
+
+export type HomeworkSubmissionDetail = {
+  id: string
+  student_id: string
+  submitted_at: string | null
+  is_late: boolean
+  score: number | null
+  feedback: string | null
+  reviewed_at: string | null
+  redo_asked_at: string | null
+  answer_text: string | null
+  version: number
+  changed_at: string | null
+  files: Array<{
+    position: number
+    file_key: string
+    file_name: string
+    content_type: string
+    size_bytes: number
+  }>
+}
+
+export async function getHomeworkSubmission(homeworkId: string, studentId: string): Promise<HomeworkSubmissionDetail | null> {
+  const response = await authenticatedApiFetch(
+    `${getApiUrl()}/homework/${encodeURIComponent(homeworkId)}/submission/${encodeURIComponent(studentId)}`,
+  )
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error('Failed to load submission')
+  const body = await response.json()
+  return body.data ?? null
 }
 
 export type MarkBody = {

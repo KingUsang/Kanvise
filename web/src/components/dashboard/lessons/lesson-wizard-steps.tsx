@@ -1,9 +1,11 @@
 'use client'
 
+import { PeoplePicker } from '@/components/ui/people-picker'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { CalendarDays, Layers, Link2, Plus, Search, Unlink } from 'lucide-react'
+import { CalendarDays, Layers, Link2, Plus, Search, Unlink, Zap } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
+import { Toggle } from '../settings/setting-controls'
 import { Button } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
@@ -13,19 +15,16 @@ import { availabilityKeys, calendlyKeys, fetchAvailability, fetchCalendlyStatus 
 import {
   lessonPersonName, type LessonClash, type LessonOptionCourse, type LessonPlanOptions,
 } from '@/lib/lessons-api'
-import { DAY_LABELS, dayName, durationLabel, endsDayNote, formatClock, formatDay, instantFromWall, lessonRangeText, repeatText } from '@/lib/lessons-format'
+import { DAY_LABELS, dayName, durationLabel, endsDayNote, formatClock, formatDay, instantFromWall, lessonRangeText, repeatText, wallAfter } from '@/lib/lessons-format'
 import { LessonTimeFields } from './lesson-time-fields'
 import {
-  clockChangeNotices, dayOf, durationOf, moveStart, studentTimeRows, nextTopicsLine, repeatOf, selectedLabel, TITLE_MAX, MAX_SERIES, tickableStudents,
+  clockChangeNotices, dayOf, durationOf, moveStart, studentTimeRows, nextTopicsLine, repeatOf, selectedLabel, TITLE_MAX, MAX_SERIES, tickableStudents, NOW_LENGTHS, startsNow,
   type RepeatKind, type WizardErrors, type WizardValues,
 } from './lesson-wizard-model'
 
-const SEARCH_THRESHOLD = 8
-
-const rowClass = 'flex min-h-11 cursor-pointer items-center gap-3 rounded-dashboard-control px-2 py-1.5 hover:bg-dashboard-surface-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-dashboard-focus'
-
-/** LW-1: course, students, and for admins the tutor. */
+/** The course of a course lesson (part "course"), then its students and, for admins, the tutor (part "people"). */
 export function LessonCourseStep(props: {
+  part: 'course' | 'people'
   values: WizardValues
   errors: WizardErrors
   courses: LessonOptionCourse[]
@@ -38,8 +37,7 @@ export function LessonCourseStep(props: {
   canCreateCourse: boolean
   onRetry: () => void
 }) {
-  const { values, errors, courses, coursesState, locked, onUnlock, onCourse, onChange, askTutor, canCreateCourse, onRetry } = props
-  const [term, setTerm] = useState('')
+  const { part, values, errors, courses, coursesState, locked, onUnlock, onCourse, onChange, askTutor, canCreateCourse, onRetry } = props
   const course = courses.find((item) => item.id === values.courseId)
 
   if (coursesState === 'loading') {
@@ -76,12 +74,10 @@ export function LessonCourseStep(props: {
 
   const everyone = course?.students ?? []
   const people = tickableStudents(course)
-  const shown = term.trim() ? everyone.filter((student) => lessonPersonName(student).toLowerCase().includes(term.trim().toLowerCase())) : everyone
-  const toggle = (id: string) => onChange({ studentIds: values.studentIds.includes(id) ? values.studentIds.filter((item) => item !== id) : [...values.studentIds, id] })
 
   return (
     <div className="space-y-5">
-      {locked && course ? (
+      {part !== 'course' ? null : locked && course ? (
         <div>
           <p className="text-sm font-medium text-dashboard-foreground">Course</p>
           <div className="flex min-h-11 items-center gap-3">
@@ -104,7 +100,7 @@ export function LessonCourseStep(props: {
         </div>
       )}
 
-      {course ? (
+      {part === 'people' && course ? (
         <fieldset aria-describedby={errors.students ? 'lesson-students-error' : undefined}>
           <legend className="flex w-full items-center justify-between gap-2 text-sm font-medium text-dashboard-foreground">
             <span>Students</span>
@@ -116,43 +112,26 @@ export function LessonCourseStep(props: {
           {everyone.length === 0 ? (
             <p className="mt-2 text-dashboard-muted">No students on this course yet. Add students on the course page, then come back.</p>
           ) : (
-            <>
-              {everyone.length > SEARCH_THRESHOLD ? (
-                <div className="relative mt-2">
-                  <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
-                  <input type="search" aria-label="Search students" placeholder="Search students…" value={term} onChange={(event) => setTerm(event.target.value)} className={`${fieldControlClassName} pl-9`} />
-                </div>
-              ) : null}
-              <ul className="mt-2 max-h-64 overflow-y-auto">
-                {shown.map((student) => {
-                  const pending = student.state !== 'enrolled'
-                  return (
-                    <li key={student.id}>
-                      <label className={`${rowClass} ${pending ? 'cursor-not-allowed opacity-70' : ''}`}>
-                        <input
-                          type="checkbox"
-                          className="size-5 shrink-0 accent-[var(--dashboard-primary)]"
-                          checked={values.studentIds.includes(student.id)}
-                          disabled={pending}
-                          onChange={() => toggle(student.id)}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-dashboard-foreground">{lessonPersonName(student)}</span>
-                          {pending ? <span className="block text-dashboard-secondary text-dashboard-muted">Invite not accepted. They can join a lesson once they accept.</span> : null}
-                        </span>
-                      </label>
-                    </li>
-                  )
-                })}
-                {shown.length === 0 ? <li className="px-2 py-3 text-dashboard-muted">No students match.</li> : null}
-              </ul>
-            </>
+            <div className="mt-2">
+              <PeoplePicker
+                label="Students"
+                noun="student"
+                selected={values.studentIds}
+                onChange={(studentIds) => onChange({ studentIds })}
+                options={everyone.map((student) => ({
+                  id: student.id,
+                  name: lessonPersonName(student),
+                  disabled: student.state !== 'enrolled',
+                  detail: student.state !== 'enrolled' ? 'Invite not accepted. They can join a lesson once they accept.' : undefined,
+                }))}
+              />
+            </div>
           )}
           {errors.students ? <p id="lesson-students-error" role="alert" className="mt-1 text-dashboard-small text-dashboard-danger">{errors.students}</p> : null}
         </fieldset>
       ) : null}
 
-      {course && askTutor ? (
+      {part === 'people' && course && askTutor ? (
         course.tutors.length === 0 ? (
           <p className="text-dashboard-muted">No tutor on this course yet. Add one on the course page.</p>
         ) : (
@@ -197,6 +176,22 @@ export function ClashWarning({ state, zone, viewerId }: { state: ClashState; zon
       {state.clashes.length > shown.length ? <p className="mt-1">and {state.clashes.length - shown.length} more.</p> : null}
       <p className="mt-1">You can still schedule this lesson. <Link href="/dashboard/schedule" className="font-medium underline underline-offset-2">See calendar</Link></p>
     </Alert>
+  )
+}
+
+function WhenChoice({ now, onChange }: { now: boolean; onChange: (now: boolean) => void }) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-medium text-dashboard-foreground">When</legend>
+      <div className="mt-2 grid grid-cols-2 gap-1 rounded-dashboard-control border border-dashboard-outline p-1">
+        {([[false, 'Pick a time', CalendarDays], [true, 'Now', Zap]] as const).map(([value, label, Icon]) => (
+          <label key={label} className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[calc(var(--dashboard-radius-control,8px)-2px)] font-medium transition-colors duration-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-dashboard-focus ${now === value ? 'bg-dashboard-primary text-on-primary' : 'text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}>
+            <input type="radio" name="lesson-when" className="sr-only" checked={now === value} onChange={() => onChange(value)} />
+            <Icon aria-hidden="true" className="size-4" />{label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
@@ -281,7 +276,18 @@ export function LessonTimeStep({ values, errors, plan, planState, studentOptions
       </div>
 
       <div className="space-y-3">
-        <LessonTimeFields start={values.start} end={values.end} zone={values.timezone} error={errors.time} onStart={(start) => onChange(moveStart(values, start, values.timezone))} onEnd={(end) => onChange({ end })} />
+        {oneOff ? <WhenChoice now={values.startNow} onChange={(startNow) => onChange({ startNow })} /> : null}
+        {oneOff && values.startNow ? (
+          <div className="animate-dashboard-expand-in">
+            <Field label="How long">
+              <select className={fieldControlClassName} value={durationOf(values, values.timezone)} onChange={(event) => onChange({ end: wallAfter(values.start, Number(event.target.value), values.timezone) })}>
+                {[...new Set([...NOW_LENGTHS, durationOf(values, values.timezone)])].filter(Boolean).sort((a, b) => a - b).map((minutes) => <option key={minutes} value={minutes}>{durationLabel(minutes)}</option>)}
+              </select>
+            </Field>
+          </div>
+        ) : (
+          <LessonTimeFields start={values.start} end={values.end} zone={values.timezone} error={errors.time} onStart={(start) => onChange(moveStart(values, start, values.timezone))} onEnd={(end) => onChange({ end })} />
+        )}
       </div>
 
       {oneOff ? null : <div className="space-y-3">
@@ -370,7 +376,7 @@ function ReviewRow({ label, children, onEdit, editLabel }: { label: string; chil
 }
 
 /** LW-3: the details with Edit links, and what students will and will not get. */
-export function LessonReviewStep({ values, course, tutorName, askTutor, failure, onEdit, count, people, priceText, pickText }: {
+export function LessonReviewStep({ values, course, tutorName, askTutor, failure, onEdit, count, people, priceText, pickText, onRecord }: {
   values: WizardValues
   course: LessonOptionCourse | undefined
   /** One-off lessons: the students chosen from the whole roster. */
@@ -378,13 +384,15 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
   tutorName: string
   askTutor: boolean
   failure: string | null
-  onEdit: (step: 0 | 1 | 2) => void
+  onEdit: (part: 'lesson' | 'price' | 'students') => void
   /** "Free" or the price, shown with an Edit link when the wizard has a Payment step. */
   priceText?: string
   /** Set when the payer picks the time: shown instead of Starts and Ends. */
   pickText?: string
   /** The number of lessons the repeat makes, when known. */
   count: number | null
+  /** Set when the lesson will be joined by a shared link: shows Record this lesson. */
+  onRecord?: (record: boolean) => void
 }) {
   const oneOff = values.mode === 'one_off'
   const pool = oneOff ? (people ?? []) : (course?.students ?? [])
@@ -399,17 +407,18 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
     <div className="space-y-4">
       {failure ? <Alert role="alert">{failure}</Alert> : null}
       <dl className="rounded-dashboard-control border border-dashboard-outline">
-        <ReviewRow label="Topic" onEdit={() => onEdit(1)}>
+        <ReviewRow label="Topic" onEdit={() => onEdit('lesson')}>
           {values.topic.trim()}
           {!oneOff && values.planTopicId ? <span className="block text-dashboard-small text-dashboard-muted">From the course plan</span> : null}
         </ReviewRow>
-        <ReviewRow label={oneOff ? 'Type' : 'Course'} onEdit={() => onEdit(0)}>{oneOff ? 'One lesson' : (course?.name ?? '')}</ReviewRow>
-        {askTutor ? <ReviewRow label="Tutor" onEdit={() => onEdit(0)}>{tutorName}</ReviewRow> : null}
-        <ReviewRow label="Students" onEdit={() => onEdit(0)}>{names.length === 0 ? (values.payment.paid ? 'Whoever pays' : '') : names.length <= 2 ? names.join(' and ') : `${names.length} students`}</ReviewRow>
-        {priceText ? <ReviewRow label="Price" onEdit={() => onEdit(2)}>{priceText}{values.payment.paid && values.payment.clientEmail.trim() ? <span className="block text-dashboard-small text-dashboard-muted">Link for {values.payment.clientEmail.trim()}</span> : null}</ReviewRow> : null}
-        {pickText ? <ReviewRow label="When" onEdit={() => onEdit(2)}>{pickText}</ReviewRow> : null}
-        {pickText ? null : <ReviewRow label="Starts" onEdit={() => onEdit(1)}>{formatDay(start, values.timezone)}, {formatClock(start, values.timezone)}</ReviewRow>}
-        {pickText ? null : <ReviewRow label="Ends" onEdit={() => onEdit(1)}>
+        <ReviewRow label={oneOff ? 'Type' : 'Course'} onEdit={() => onEdit('lesson')}>{oneOff ? 'One lesson' : (course?.name ?? '')}</ReviewRow>
+        {askTutor ? <ReviewRow label="Tutor" onEdit={() => onEdit('students')}>{tutorName}</ReviewRow> : null}
+        <ReviewRow label="Students" onEdit={() => onEdit('students')}>{names.length === 0 ? (values.payment.paid ? 'Whoever pays' : 'Anyone with the lesson link') : names.length <= 2 ? names.join(' and ') : `${names.length} students`}</ReviewRow>
+        {priceText ? <ReviewRow label="Price" onEdit={() => onEdit('price')}>{priceText}</ReviewRow> : null}
+        {pickText ? <ReviewRow label="When" onEdit={() => onEdit('price')}>{pickText}</ReviewRow> : null}
+        {!pickText && startsNow(values) ? <ReviewRow label="When" onEdit={() => onEdit('lesson')}>Now, for {durationLabel(durationOf(values, values.timezone))}</ReviewRow> : null}
+        {pickText || startsNow(values) ? null : <ReviewRow label="Starts" onEdit={() => onEdit('lesson')}>{formatDay(start, values.timezone)}, {formatClock(start, values.timezone)}</ReviewRow>}
+        {pickText || startsNow(values) ? null : <ReviewRow label="Ends" onEdit={() => onEdit('lesson')}>
           {endsDay ? `${formatDay(end, values.timezone)}, ` : ''}{formatClock(end, values.timezone)} <span className="text-dashboard-muted">{durationLabel(durationOf(values, values.timezone))}</span>
           {endsDay ? <span className="block text-dashboard-small text-dashboard-muted">{endsDay}</span> : null}
         </ReviewRow>}
@@ -418,14 +427,27 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
             <span className="block space-y-0.5">{zoneRows.map((row) => <span key={row} className="block">{row}</span>)}</span>
           </ReviewRow>
         ) : null}
-        {oneOff ? null : <ReviewRow label="Repeats" onEdit={() => onEdit(1)}>{repeat || "Doesn't repeat"}{count && count > 1 ? <span className="block text-dashboard-small text-dashboard-muted">{count} lessons</span> : null}</ReviewRow>}
+        {oneOff ? null : <ReviewRow label="Repeats" onEdit={() => onEdit('lesson')}>{repeat || "Doesn't repeat"}{count && count > 1 ? <span className="block text-dashboard-small text-dashboard-muted">{count} lessons</span> : null}</ReviewRow>}
       </dl>
       {notices.length > 0 ? (
         <Alert tone="warning" role="status">
           <ul className="space-y-1">{notices.map((notice) => <li key={notice}>{notice}</li>)}</ul>
         </Alert>
       ) : null}
-      <p className="text-dashboard-small text-dashboard-muted">Students see this lesson on their Lessons page. Kanvise doesn&apos;t email them the time yet, so tell them yourself.</p>
+      {onRecord ? (
+        <div className={`flex items-center justify-between gap-3 rounded-dashboard-control border px-3 py-2 transition-colors motion-reduce:transition-none ${values.record ? 'border-dashboard-primary/15 bg-dashboard-primary/5' : 'border-dashboard-outline'}`}>
+          <span className="min-w-0">
+            <span className="block text-dashboard-small font-medium text-dashboard-foreground">Record this lesson</span>
+            <span className="block text-dashboard-secondary text-dashboard-muted">{values.record ? 'Each person agrees before they join.' : 'Off. Nothing is recorded.'}</span>
+          </span>
+          <Toggle label="Record this lesson" checked={values.record} onChange={onRecord} />
+        </div>
+      ) : null}
+      <p className="text-dashboard-small text-dashboard-muted">{names.length > 0
+        ? "Students with an email get their join link by email. For anyone else, copy their link from the lesson."
+        : values.payment.paid
+          ? 'Whoever pays becomes the student and gets their join link by email.'
+          : "Next you'll get one link to share. People type their name to join."}</p>
     </div>
   )
 }
@@ -545,34 +567,9 @@ export function LessonOneOffStep(props: {
   onCreateStudent: (input: { first_name: string; last_name: string; email: string }) => Promise<string>
   askTutor: boolean
   tutors: Array<{ id: string; first_name: string; last_name: string }>
-  /** Admins who can price may leave the list empty for a paid lesson. */
-  allowEmpty?: boolean
 }) {
-  const { values, errors, students, studentsState, onChange, onRetry, onCreateStudent, askTutor, tutors, allowEmpty } = props
-  const [term, setTerm] = useState('')
-  const [adding, setAdding] = useState(false)
-  const [form, setForm] = useState({ first_name: '', last_name: '', email: '' })
-  const [formError, setFormError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+  const { values, errors, students, studentsState, onChange, onRetry, onCreateStudent, askTutor, tutors } = props
 
-  const shown = term.trim() ? students.filter((student) => lessonPersonName(student).toLowerCase().includes(term.trim().toLowerCase())) : students
-  const toggle = (id: string) => onChange({ studentIds: values.studentIds.includes(id) ? values.studentIds.filter((item) => item !== id) : [...values.studentIds, id] })
-
-  async function add() {
-    if (!form.first_name.trim()) { setFormError('Add a first name.'); return }
-    setSaving(true)
-    setFormError(null)
-    try {
-      const id = await onCreateStudent({ first_name: form.first_name.trim(), last_name: form.last_name.trim(), email: form.email.trim() })
-      onChange({ studentIds: [...values.studentIds, id] })
-      setForm({ first_name: '', last_name: '', email: '' })
-      setAdding(false)
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "We couldn't add this student. Try again.")
-    } finally {
-      setSaving(false)
-    }
-  }
 
   if (studentsState === 'loading') {
     return (
@@ -601,54 +598,27 @@ export function LessonOneOffStep(props: {
             {values.studentIds.length > 0 ? <button type="button" onClick={() => onChange({ studentIds: [] })} className="inline-flex min-h-11 items-center px-2 font-medium text-dashboard-primary hover:underline">Clear</button> : null}
           </span>
         </legend>
-        {students.length > SEARCH_THRESHOLD ? (
-          <div className="relative mt-2">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
-            <input type="search" aria-label="Search students" placeholder="Search students…" value={term} onChange={(event) => setTerm(event.target.value)} className={`${fieldControlClassName} pl-9`} />
-          </div>
-        ) : null}
         {students.length === 0 ? (
-          <p className="mt-2 text-dashboard-muted">No students yet. Add the first one below.</p>
+          <p className="mt-2 text-dashboard-muted">No students yet.</p>
         ) : (
-          <ul className="mt-2 max-h-56 overflow-y-auto">
-            {shown.map((student) => (
-              <li key={student.id}>
-                <label className={rowClass}>
-                  <input type="checkbox" className="size-5 shrink-0 accent-[var(--dashboard-primary)]" checked={values.studentIds.includes(student.id)} onChange={() => toggle(student.id)} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-dashboard-foreground">{lessonPersonName(student)}</span>
-                    <span className="block truncate text-dashboard-secondary text-dashboard-muted">{student.email || 'No email'}</span>
-                  </span>
-                </label>
-              </li>
-            ))}
-            {shown.length === 0 ? <li className="px-2 py-3 text-dashboard-muted">No students match.</li> : null}
-          </ul>
+          <div className="mt-2">
+            <PeoplePicker
+              label="Students"
+              noun="student"
+              selected={values.studentIds}
+              onChange={(studentIds) => onChange({ studentIds })}
+              options={students.map((student) => ({ id: student.id, name: lessonPersonName(student), detail: student.email || 'No email' }))}
+            />
+          </div>
         )}
         {errors.students ? <p id="lesson-students-error" role="alert" className="mt-1 text-dashboard-small text-dashboard-danger">{errors.students}</p> : null}
-        {allowEmpty && values.studentIds.length === 0 && !errors.students ? <p className="mt-1 text-dashboard-small text-dashboard-muted">Leave this empty for a paid lesson. Whoever pays becomes the student.</p> : null}
+        {values.studentIds.length === 0 ? <p className="mt-2 rounded-dashboard-control bg-dashboard-surface-subtle px-3 py-2 text-dashboard-small text-dashboard-foreground">{values.payment.paid ? 'You can skip this. Whoever pays becomes the student.' : "You can skip this. You'll get one link to share instead."}</p> : null}
       </fieldset>
 
-      {adding ? (
-        <div className="space-y-3 rounded-dashboard-control border border-dashboard-outline p-3">
-          <p className="font-medium text-dashboard-foreground">New student</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="First name"><input className={fieldControlClassName} autoComplete="off" value={form.first_name} onChange={(event) => setForm({ ...form, first_name: event.target.value })} data-autofocus="" /></Field>
-            <Field label="Last name"><input className={fieldControlClassName} autoComplete="off" value={form.last_name} onChange={(event) => setForm({ ...form, last_name: event.target.value })} /></Field>
-          </div>
-          <Field label="Email (optional)"><input type="email" inputMode="email" className={fieldControlClassName} autoComplete="off" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></Field>
-          <p className="text-dashboard-small text-dashboard-muted">We&apos;ll send their join link and payment link here.</p>
-          {formError ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{formError}</p> : null}
-          <div className="flex gap-2">
-            <Button onClick={() => void add()} disabled={saving}>{saving ? 'Adding…' : 'Add student'}</Button>
-            <Button variant="outline" onClick={() => { setAdding(false); setFormError(null) }} disabled={saving}>Cancel</Button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-small font-medium text-dashboard-primary hover:underline">
-          <Plus aria-hidden="true" className="size-4" />New student
-        </button>
-      )}
+      <NewStudentForm onCreate={async (input) => {
+        const id = await onCreateStudent(input)
+        onChange({ studentIds: [...values.studentIds, id] })
+      }} />
 
       {askTutor ? (
         <Field label="Tutor" error={errors.tutor}>
@@ -719,5 +689,56 @@ export function PickTimeChoice({ pickTime, minutes, source = 'kanvise', tutorId,
         </div>
       ) : null}
     </fieldset>
+  )
+}
+
+/** "Ada Obi" is Ada, then Obi. Kanvise keeps the two apart so a message can say "Hi Ada". */
+export function splitName(name: string) {
+  const [first = '', ...rest] = name.trim().split(/\s+/)
+  return { first_name: first, last_name: rest.join(' ') }
+}
+
+/** Add someone without leaving what you are doing: a name, and an email only if you have one. */
+export function NewStudentForm({ onCreate }: { onCreate: (input: { first_name: string; last_name: string; email: string }) => Promise<void> }) {
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  async function add() {
+    if (!name.trim()) { setError('Add their name.'); return }
+    setSaving(true)
+    setError(null)
+    try {
+      await onCreate({ ...splitName(name), email: email.trim() })
+      setName('')
+      setEmail('')
+      setAdding(false)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "We couldn't add this student. Try again.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!adding) {
+    return (
+      <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-small font-medium text-dashboard-primary hover:underline">
+        <Plus aria-hidden="true" className="size-4" />New student
+      </button>
+    )
+  }
+  return (
+    <div className="animate-dashboard-expand-in space-y-3 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface p-3">
+      <p className="font-medium text-dashboard-foreground">New student</p>
+      <Field label="Name"><input className={fieldControlClassName} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} data-autofocus="" /></Field>
+      <Field label="Email (optional)" hint="We'll email their join link. No account needed."><input type="email" inputMode="email" className={fieldControlClassName} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
+      {error ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{error}</p> : null}
+      <div className="flex gap-2">
+        <Button onClick={() => void add()} disabled={saving}>{saving ? 'Adding…' : 'Add student'}</Button>
+        <Button variant="outline" onClick={() => { setAdding(false); setError(null) }} disabled={saving}>Cancel</Button>
+      </div>
+    </div>
   )
 }

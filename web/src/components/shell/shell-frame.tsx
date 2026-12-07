@@ -7,6 +7,7 @@ import { AlertDialog } from '@/components/ui/dialog'
 import { SkipLink } from '@/components/ui/live-region'
 import { OfflineBanner, type OfflineBannerMode } from '@/components/ui/offline-banner'
 import { Sheet } from '@/components/ui/sheet'
+import { useTour } from '@/components/tour/tour-context'
 import { markWhatsNewRead, setSidebarCollapsed, useSidebarCollapsed, useWhatsNewUnread } from '@/lib/shell-preferences'
 import { BottomBar, PhoneTopBar } from './phone-chrome'
 import { ShellChromeProvider, type ShellChrome } from './shell-context'
@@ -241,10 +242,13 @@ export function ShellFrame({
     onSignOut: () => void requestSignOut(),
   }
 
+  const tour = useTour()
+  const showGettingStarted = tour && tour.data.state.hidden && !tour.data.state.finished && tour.steps.length > 0 ? tour.showAgain : undefined
+
   const phoneMenuItems = [
     ...accountMenuItems({ onSignOut: () => void requestSignOut(), signingOut, roles: roleSwitch }),
     { type: 'separator' as const },
-    ...helpMenuItems({ unread, helpUrl: links.helpUrl, onWhatsNew: openWhatsNew, onFeedback: openFeedback }),
+    ...helpMenuItems({ unread, helpUrl: links.helpUrl, onShowGettingStarted: showGettingStarted, onWhatsNew: openWhatsNew, onFeedback: openFeedback }),
   ]
 
   const railShowing = tier === 'desktop' ? collapsed : tier === 'tablet' ? !tabletExpanded : false

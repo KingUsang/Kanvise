@@ -10,9 +10,11 @@ import {
  * the screens so the wording and the checks can be tested on their own.
  */
 
-export const WIZARD_STEPS = ['Course and students', 'Topic and time', 'Review and schedule'] as const
-/** Admins who can set prices get a Payment step before the review. */
-export const WIZARD_STEPS_WITH_PAYMENT = ['Course and students', 'Topic and time', 'Payment', 'Review and schedule'] as const
+// The lesson itself first, then its price, then who is on it (which a one-off lesson may skip).
+export const WIZARD_STEPS = ['Lesson', 'Students', 'Review'] as const
+/** Admins who can set prices are asked Free or paid before the students. */
+export const WIZARD_STEPS_WITH_PAYMENT = ['Lesson', 'Free or paid', 'Students', 'Review'] as const
+export const NOW_LENGTHS = [30, 45, 60, 90, 120] as const
 
 export const TITLE_MAX = 160
 export const MAX_SERIES = 52
@@ -25,6 +27,10 @@ export type LessonMode = 'course' | 'one_off'
 
 export type WizardValues = {
   mode: LessonMode
+  /** One lesson only: it starts as soon as it is made. */
+  startNow: boolean
+  /** Record a lesson joined by its shared link. */
+  record: boolean
   payment: PaymentValues
   /** Paid one lesson only: the payer picks the time after paying, from the tutor's hours. */
   pickTime: boolean
@@ -85,6 +91,8 @@ export function emptyWizardValues(input: { zone: string; minutes: number; now?: 
   const start = `${date}T${input.start ?? next.time}`
   return {
     mode: input.mode ?? 'course',
+    startNow: false,
+    record: false,
     payment: emptyPaymentValues(),
     pickTime: false,
     pickMinutes: 60,
@@ -170,18 +178,11 @@ export function courseDefaults(course: LessonOptionCourse | undefined, tutorId: 
   }
 }
 
-export function validateCourseStep(values: Pick<WizardValues, 'courseId' | 'studentIds' | 'tutorId'> & { mode?: LessonMode }, askTutor: boolean, options: { allowEmpty?: boolean } = {}): WizardErrors {
+/** Who is on the lesson. A one-off lesson may have nobody; an agency still needs its tutor. */
+export function validateStudentStep(values: Pick<WizardValues, 'studentIds' | 'tutorId'> & { mode?: LessonMode }, askTutor: boolean): WizardErrors {
   const errors: WizardErrors = {}
-  if (values.mode === 'one_off') {
-    // A one-off lesson has no course: it needs students, and in an agency a tutor.
-    // Someone who can set prices may leave it empty: the payer of a paid lesson becomes the student.
-    if (values.studentIds.length === 0 && !options.allowEmpty) errors.students = WIZARD_MESSAGES.students
-    if (askTutor && !values.tutorId) errors.tutor = WIZARD_MESSAGES.tutor
-    return errors
-  }
-  if (!values.courseId) errors.course = WIZARD_MESSAGES.course
-  else if (values.studentIds.length === 0) errors.students = WIZARD_MESSAGES.students
-  if (askTutor && values.courseId && !values.tutorId) errors.tutor = WIZARD_MESSAGES.tutor
+  if (values.mode !== 'one_off' && values.studentIds.length === 0) errors.students = WIZARD_MESSAGES.students
+  if (askTutor && !values.tutorId) errors.tutor = WIZARD_MESSAGES.tutor
   return errors
 }
 
@@ -195,10 +196,22 @@ export function repeatOf(values: WizardValues): RepeatInput | null {
   }
 }
 
+export const startsNow = (values: Pick<WizardValues, 'mode' | 'startNow'>) => values.mode === 'one_off' && values.startNow
+
+/** A lesson starting now is given a start two minutes ahead, so it is still ahead when it reaches the server. */
+export function timedNow(values: WizardValues, now: Date = new Date()): WizardValues {
+  if (!startsNow(values)) return values
+  const length = durationOf(values, values.timezone) || 60
+  const start = wallLocal(new Date(now.getTime() + 2 * 60_000), values.timezone)
+  return { ...values, start, end: wallAfter(start, length, values.timezone) }
+}
+
 /** "Now" in the lesson's zone as a wall string, so the future check follows the lesson's zone. */
 export function validateTimeStep(values: WizardValues, now: Date = new Date()): WizardErrors {
   const errors: WizardErrors = {}
+  if (values.mode !== 'one_off' && !values.courseId) errors.course = WIZARD_MESSAGES.course
   if (!values.topic.trim()) errors.topic = WIZARD_MESSAGES.topic
+  if (startsNow(values)) return errors
   const length = durationOf(values, values.timezone)
   if (!values.start) errors.time = WIZARD_MESSAGES.date
   else if (!values.end) errors.time = WIZARD_MESSAGES.endMissing
@@ -230,13 +243,15 @@ export function toClashInput(values: WizardValues, tutorId: string): ClashInput 
 }
 
 /** The one-off request: one lesson, never a repeat. */
-export function toOneOffInput(values: WizardValues, askTutor: boolean): OneOffLessonInput {
-  const allowEmpty = values.payment.paid && values.studentIds.length === 0
+export function toOneOffInput(chosen: WizardValues, askTutor: boolean): OneOffLessonInput {
+  const values = timedNow(chosen)
+  const allowEmpty = values.studentIds.length === 0
   return {
     ...(askTutor && values.tutorId ? { tutor_id: values.tutorId } : {}),
     title: values.topic.trim(),
     student_ids: values.studentIds,
     ...(allowEmpty ? { allow_empty: true } : {}),
+    ...(allowEmpty && !values.payment.paid && values.record ? { record: true } : {}),
     timezone: values.timezone,
     starts_at_local: startsAtLocal(values),
     duration_minutes: durationOf(values, values.timezone),

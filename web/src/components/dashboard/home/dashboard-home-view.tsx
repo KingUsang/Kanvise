@@ -1,5 +1,6 @@
 'use client'
 
+import { ClassroomLink, ClassroomLinkButton } from '@/components/classroom/classroom-link'
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 import { CalendarX, ChevronLeft, ChevronRight, ClipboardPen, FileWarning, Link2, UserRoundCheck, UserRoundX, Users, Video, X } from 'lucide-react'
@@ -85,7 +86,7 @@ function JoinButton({ lesson, online }: { lesson: OverviewLesson; online: boolea
   const quiet = lesson.status === 'planned'
   return (
     <div className="relative z-10">
-      <Link
+      <ClassroomLink
         href={`/class/${lesson.id}`}
         aria-label={`Join classroom for ${lesson.title}`}
         aria-disabled={!online}
@@ -95,7 +96,7 @@ function JoinButton({ lesson, online }: { lesson: OverviewLesson; online: boolea
       >
         <Video aria-hidden="true" className="size-4" />
         Join
-      </Link>
+      </ClassroomLink>
       {online ? null : <p className="mt-1 text-dashboard-secondary text-dashboard-muted">You&apos;re offline.</p>}
     </div>
   )
@@ -561,7 +562,7 @@ function WelcomeBanner({ kind, agencyName, dismissKey }: { kind: 'tutor' | 'admi
             ? 'Your admin has given you access to your courses. Test your classroom before your first lesson.'
             : 'You can manage everything in the agency. Add tutors and team members, then students and courses.'}
         </p>
-        {kind === 'tutor' ? <LinkButton href="/class/test" variant="secondary" className="mt-3">Test classroom</LinkButton> : null}
+        {kind === 'tutor' ? <ClassroomLinkButton href="/class/test" variant="secondary" className="mt-3">Test classroom</ClassroomLinkButton> : null}
         {kind === 'admin' ? (
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-dashboard-small font-medium">
             <Link href="/dashboard/tutors" className="text-dashboard-primary hover:underline">Open Tutors ›</Link>
@@ -624,7 +625,9 @@ function SampleCourseBanner({ courseId, onDelete }: { courseId: string; onDelete
   )
 }
 
-export function DashboardHomeView({ overview, firstName, agencyName = '', welcomeKey = 'device', now, mineOnly, onMineOnlyChange, onWeekChange, sampleCourse = null, sampleLoading = false, onDeleteSample, online = true, onUseSuggestion, kaviSuggestionsEnabled = false, kaviCards = [], kaviDraftId = null, onUseKaviCard, onDismissSuggestion, bookingLinks = null }: {
+export function DashboardHomeView({ overview, firstName, agencyName = '', welcomeKey = 'device', now, mineOnly, onMineOnlyChange, onWeekChange, sampleCourse = null, sampleLoading = false, onDeleteSample, online = true, onUseSuggestion, kaviSuggestionsEnabled = false, kaviCards = [], kaviDraftId = null, onUseKaviCard, onDismissSuggestion, bookingLinks = null, journey = null }: {
+  /** The getting-started card (23), above everything about the day. */
+  journey?: ReactNode
   /** The tutor's booking link, for people who teach. */
   bookingLinks?: ReactNode
   overview: DashboardOverview
@@ -685,6 +688,7 @@ export function DashboardHomeView({ overview, firstName, agencyName = '', welcom
         <SampleCourseBanner courseId={sampleCourse.id} onDelete={async () => { await onDeleteSample(); setSampleDeleted(true) }} />
       ) : null}
       {showWelcome && overview.welcome ? <WelcomeBanner kind={overview.welcome} agencyName={agencyName} dismissKey={welcomeKey} /> : null}
+      {journey}
       <TodayPanel overview={overview} timezone={timezone} showTutor={showTutor} toggle={toggle} online={online} />
       {bookingLinks}
       {overview.needs_attention || overview.links_to_send || overview.summaries_to_write || overview.summaries_overdue ? <NeedsAttentionPanel toWrite={overview.summaries_to_write} overdue={overview.summaries_overdue} students={overview.needs_attention?.students_not_joined} tutors={overview.needs_attention?.tutors_not_joined} notStarted={overview.needs_attention?.lessons_not_started} withoutTutor={overview.needs_attention?.lessons_without_tutor} links={overview.links_to_send} timezone={timezone} now={now} /> : null}
