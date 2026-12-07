@@ -10,8 +10,9 @@ import type { AppVariables } from '../types'
  * The id is the Supabase auth user id (the JWT `sub`), the same id the web app
  * uses to identify the person in PostHog.
  *
- * The secret is the "Secret API key" under PostHog Support settings, Identity
- * verification. It is not a project API key or a personal API key.
+ * The secret is the "Identity verification secret" under PostHog Support >
+ * Settings (one per project). It is not a project API key or a personal API key.
+ * Rotating it keeps the old one valid for 48 hours, so update every API first.
  */
 export const supportRouter = new Hono<{ Variables: AppVariables }>()
 

@@ -88,7 +88,8 @@ Support (customer support inbox, called Conversations in the SDK):
 - **Verified identity.** `GET /support/identity` (`api/src/routes/support.ts`,
   signed-in callers only) returns the Supabase user id and its HMAC-SHA256,
   signed with `POSTHOG_SUPPORT_IDENTITY_SECRET` (PostHog Support settings,
-  Identity verification, "Secret API key"; not a project or personal key). The web
+  "Identity verification secret"; one per project, so staging and production share
+  it; not a project or personal API key). The web
   app passes them to `posthog.setIdentity` (`web/src/lib/analytics/support-identity.ts`).
   Without the secret the route answers 503 and the widget stays anonymous.
 - **PostHog settings, not code:** Support enabled and the widget on (done), allowed
