@@ -18,8 +18,8 @@ const TIMEOUT_MS = 10_000
 
 export type TokenSet = { accessToken: string; refreshToken: string; expiresAt: Date; ownerUri: string | null; organizationUri: string | null }
 
-export function authorizeUrl(state: string, redirectUri: string) {
-  const query = new URLSearchParams({ client_id: process.env.CALENDLY_CLIENT_ID || '', response_type: 'code', redirect_uri: redirectUri, state })
+export function authorizeUrl(state: string, redirectUri: string, codeChallenge: string) {
+  const query = new URLSearchParams({ client_id: process.env.CALENDLY_CLIENT_ID || '', response_type: 'code', redirect_uri: redirectUri, state, code_challenge: codeChallenge, code_challenge_method: 'S256' })
   return `${AUTH}/oauth/authorize?${query}`
 }
 
@@ -44,20 +44,24 @@ function tokens(body: any): TokenSet {
   }
 }
 
-const form = (values: Record<string, string>): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(values).toString() })
+/** The client secret travels in the Basic header, the client id in the body (Calendly's OAuth docs). */
+const form = (values: Record<string, string>): RequestInit => ({
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Authorization: `Basic ${Buffer.from(`${process.env.CALENDLY_CLIENT_ID || ''}:${process.env.CALENDLY_CLIENT_SECRET || ''}`).toString('base64')}`,
+  },
+  body: new URLSearchParams({ client_id: process.env.CALENDLY_CLIENT_ID || '', ...values }).toString(),
+})
 
-export async function exchangeCode(code: string, redirectUri: string, fetchImpl: Fetch = fetch) {
+export async function exchangeCode(code: string, redirectUri: string, codeVerifier: string, fetchImpl: Fetch = fetch) {
   return tokens(await request(fetchImpl, `${AUTH}/oauth/token`, form({
-    grant_type: 'authorization_code', code, redirect_uri: redirectUri,
-    client_id: process.env.CALENDLY_CLIENT_ID || '', client_secret: process.env.CALENDLY_CLIENT_SECRET || '',
+    grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: codeVerifier,
   }), 'finish connecting'))
 }
 
 export async function refreshTokens(refreshToken: string, fetchImpl: Fetch = fetch) {
-  return tokens(await request(fetchImpl, `${AUTH}/oauth/token`, form({
-    grant_type: 'refresh_token', refresh_token: refreshToken,
-    client_id: process.env.CALENDLY_CLIENT_ID || '', client_secret: process.env.CALENDLY_CLIENT_SECRET || '',
-  }), 'renew the connection'))
+  return tokens(await request(fetchImpl, `${AUTH}/oauth/token`, form({ grant_type: 'refresh_token', refresh_token: refreshToken }), 'renew the connection'))
 }
 
 const authed = (token: string, extra: RequestInit = {}): RequestInit => ({ ...extra, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(extra.headers || {}) } })
