@@ -187,6 +187,7 @@ export default function PaymentsClient() {
                 <span className="text-right tabular-nums">
                   <span className="block text-dashboard-muted">Student paid ₦{payment.amount?.toLocaleString()}</span>
                   <span className="block font-medium text-dashboard-foreground">You receive ₦{payment.centre_amount?.toLocaleString()}</span>
+                  <span className="block text-dashboard-small text-dashboard-muted">less Paystack&apos;s charge</span>
                 </span>
               </li>
             ))}

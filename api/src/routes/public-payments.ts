@@ -263,6 +263,8 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
           reference,
           callback_url: returnUrl(),
           subaccount: subaccount.subaccount_code,
+          // Paystack takes its charge from the tutor's share; without this it comes out of Kanvise's account.
+          bearer: 'subaccount',
           metadata: JSON.stringify({ order_id: orderId, offer_id: offer.id, school_id: offer.school_id }),
         }),
       })
