@@ -67,7 +67,7 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 - The link is never blocked by setup. A tutor with no weekly hours gets Monday to Saturday, 9am to 6pm in their time zone, marked as defaults until they save their own. A payment link where the payer picks the time does the same.
 - The booker gives a name and an email and becomes a student of the account. Teaching-team emails are refused. At most two upcoming bookings per email per link, plus an IP rate limit. The email is not verified first.
 - `book_free_lesson` and `book_paid_lesson` share `create_booked_lesson`, so both obey the same notice, hours, overlap and horizon rules.
-- Booker and tutor get emails with an `.ics`. The booker's email holds the change-or-cancel link (`/book/[token]`). Turning a link off stops new bookings only.
+- The booker gets one email: the booking with join link, `.ics`, change-or-cancel link and, when paid, the amount and reference (no separate receipt, "Lesson booked" or account invitation). Booker and tutor get emails with an `.ics`. The booker's email holds the change-or-cancel link (`/book/[token]`). Turning a link off stops new bookings only.
 - Booking a free link sends no account invitation; the join link in the email needs no account.
 - A student booked this way has given no recording consent, so recording follows the usual consent rules.
 - Calendly and Google Calendar busy times do not apply to booking links yet.
