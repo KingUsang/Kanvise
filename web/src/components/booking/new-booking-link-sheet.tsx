@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { PRICE_CURRENCIES, type PriceCurrency } from '@/lib/payments-api'
+import { PayoutGate, type PayoutState } from '@/components/dashboard/payments/payment-fields'
 import { lastCurrency, rememberCurrency } from '@/components/dashboard/payments/payment-model'
 
 export type NewBookingLink = {
@@ -23,18 +24,23 @@ const PRESETS = [30, 60, 90]
 const choice = (on: boolean) => `dashboard-press min-h-11 rounded-dashboard-control border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-dashboard-focus transition-colors ${on ? 'border-dashboard-primary bg-dashboard-entity-lesson-tint text-dashboard-primary' : 'border-dashboard-outline text-dashboard-foreground hover:border-dashboard-primary'}`
 
 /**
- * One sheet, three questions. `canCharge` is false for tutors who may only make
- * free links.
+ * The questions behind a booking link: name, length and price. Shared by the
+ * sheet below and the New lesson window ("The student" picks the time).
+ * `canCharge` is false for tutors who may only make free links.
  */
-export function NewBookingLinkSheet({ open, onClose, onCreate, canCharge, pending = false, failure = null }: {
-  open: boolean
-  onClose: () => void
+export function BookingLinkForm({ id, title, onTitleChange, onCreate, canCharge, failure = null, payout, onAddPayout = () => {}, onRetryPayout = () => {}, note }: {
+  id: string
+  title: string
+  onTitleChange: (title: string) => void
   onCreate: (link: NewBookingLink) => void
   canCharge: boolean
-  pending?: boolean
   failure?: string | null
+  /** When known, a paid link waits for a bank account here instead of failing on create. */
+  payout?: PayoutState
+  onAddPayout?: () => void
+  onRetryPayout?: () => void
+  note?: ReactNode
 }) {
-  const [title, setTitle] = useState('')
   const [preset, setPreset] = useState<number | 'custom'>(60)
   const [custom, setCustom] = useState('45')
   const [paid, setPaid] = useState(false)
@@ -50,18 +56,16 @@ export function NewBookingLinkSheet({ open, onClose, onCreate, canCharge, pendin
   function submit(event: FormEvent) {
     event.preventDefault()
     setTried(true)
-    if (titleError || lengthError || priceError) return
+    if (titleError || lengthError || priceError || (paid && payout && payout.state !== 'ready')) return
     if (paid) rememberCurrency(currency)
     onCreate({ title: title.trim(), durationMinutes: minutes, price: paid ? Number(price) : null, ...(paid ? { currency } : {}) })
   }
 
   return (
-    <ModalDialog open={open} onClose={onClose} title="New booking link" subtitle="Share it and students choose a time. They don't need an account." phoneLayout="sheet"
-      footer={<Button type="submit" form="new-booking-link" className="w-full" icon={false} pending={pending} pendingLabel="Creating…">Create link</Button>}>
-      <form id="new-booking-link" noValidate onSubmit={submit} className="space-y-5">
+      <form id={id} noValidate onSubmit={submit} className="space-y-5">
         {failure ? <Alert role="alert">{failure}</Alert> : null}
         <Field label="Lesson name" error={tried ? titleError : null}>
-          <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Trial lesson" maxLength={80} data-autofocus className={fieldControlClassName} />
+          <input value={title} onChange={(event) => onTitleChange(event.target.value)} placeholder="Trial lesson" maxLength={80} data-autofocus className={fieldControlClassName} />
         </Field>
         <fieldset className="space-y-2">
           <legend className="text-sm text-dashboard-foreground">Length</legend>
@@ -96,10 +100,27 @@ export function NewBookingLinkSheet({ open, onClose, onCreate, canCharge, pendin
                 </Field>
               </div>
             ) : null}
-            {paid ? <p className="text-dashboard-small text-dashboard-muted">Students pay first, then pick their time.</p> : null}
+            {paid && payout ? <PayoutGate payout={payout} onAdd={onAddPayout} onRetry={onRetryPayout} /> : null}
           </fieldset>
         ) : null}
+        {note}
       </form>
+  )
+}
+
+export function NewBookingLinkSheet({ open, onClose, onCreate, canCharge, pending = false, failure = null }: {
+  open: boolean
+  onClose: () => void
+  onCreate: (link: NewBookingLink) => void
+  canCharge: boolean
+  pending?: boolean
+  failure?: string | null
+}) {
+  const [title, setTitle] = useState('')
+  return (
+    <ModalDialog open={open} onClose={onClose} title="New booking link" subtitle="Share it and students choose a time. They don't need an account." phoneLayout="sheet"
+      footer={<Button type="submit" form="new-booking-link" className="w-full" icon={false} pending={pending} pendingLabel="Creating…">Create link</Button>}>
+      <BookingLinkForm id="new-booking-link" title={title} onTitleChange={setTitle} onCreate={onCreate} canCharge={canCharge} failure={failure} />
     </ModalDialog>
   )
 }

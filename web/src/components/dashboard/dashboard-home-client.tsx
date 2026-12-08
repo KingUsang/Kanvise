@@ -128,7 +128,7 @@ export function DashboardHomeClient() {
           });
         }}
         onDismissSuggestion={dismissKaviSuggestion}
-        bookingLinks={sessionQuery.data.capabilities.isTutor || sessionQuery.data.view.canTeach ? <BookingLinks /> : null}
+        bookingLinks={sessionQuery.data.capabilities.isTutor || sessionQuery.data.view.canTeach ? <BookingLinks compact /> : null}
         onUseSuggestion={async (suggestion) => {
           try {
             await setLessonTopic(suggestion.lesson_id, { plan_topic_id: suggestion.topic.id });

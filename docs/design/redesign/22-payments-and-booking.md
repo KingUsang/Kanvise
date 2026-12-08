@@ -31,15 +31,15 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 | PAY-02 | Payments page, bank added | payout strip, four tiles, tabs Payments / Payment links, row sheet |
 | PAY-03 | Payout dialog | bank, 10-digit account, automatic name check, change variant; opens in place from wizards, Payments, Setup |
 | PAY-04 | Setup step 6 "Get paid" | opens the payout dialog; skippable |
-| PAY-10 | Lesson wizard: One lesson or Part of a course | default from the entry point |
-| PAY-11 | Lesson wizard: Payment step | Free/Paid, price, currency, client email, "I'll set the time" or "Let them pick" |
+| PAY-10 | New lesson: **Who picks the time?** then One lesson or Part of a course | "I do" is preselected. "The student" is one screen (name, length, Free or Paid) that makes a booking link; only for people who teach, not from a course, a duplicate or a calendar slot |
+| PAY-11 | Lesson wizard: Payment step | Free/Paid, price, currency. An agency admin can also choose "Let them pick after paying" for another tutor |
 | PAY-12 | Course wizard: Price and seats | seats default from onboarding `class_format` |
 | PAY-13 | Payment link card on lesson and course pages | copy, email, WhatsApp, close |
 | PAY-14 | Public checkout `/pay/[token]` | mobile first; closed, full, ended, paused, no-rate states |
 | PAY-15 | Return `/pay/return` | bounded polling, then paid / failed / slow |
 | PAY-20 | Settings, Availability | a switch per day with time ranges; time zone and notice; rarer rules under "More options"; Calendly card |
 | PAY-21 | Public booking `/book/[token]` | month calendar and times, confirm; booked view with cancel until the notice window; Calendly embed variant |
-| PAY-22 | Booking link card on Home, one line on Lessons | copy, WhatsApp, preview, turn off; says which hours apply |
+| PAY-22 | Lessons, **Booking links** view; one slim line on Home | cards with copy, WhatsApp, preview, turn off and which hours apply; Home shows the main link and Copy |
 | PAY-23 | Public booking link `/b/[slug]` | pick a time, name and email, done; no account |
 
 ## Booking

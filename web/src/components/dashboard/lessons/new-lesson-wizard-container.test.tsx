@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ session: {} as unknown, fetchLessonOptions: vi.fn(), scheduleLessons: vi.fn(), scheduleOneOffLesson: vi.fn(), checkLessonClashes: vi.fn(), fetchAllStudents: vi.fn(), fetchPayoutAccount: vi.fn(), createPaymentLink: vi.fn(), fetchAvailability: vi.fn(), fetchOpenLink: vi.fn() }))
+const mocks = vi.hoisted(() => ({ session: {} as unknown, fetchLessonOptions: vi.fn(), scheduleLessons: vi.fn(), scheduleOneOffLesson: vi.fn(), checkLessonClashes: vi.fn(), fetchAllStudents: vi.fn(), fetchPayoutAccount: vi.fn(), createPaymentLink: vi.fn(), fetchAvailability: vi.fn(), fetchOpenLink: vi.fn(), fetchBookingPages: vi.fn(), createBookingPage: vi.fn() }))
 
 vi.mock('@/lib/dashboard-session', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/dashboard-session')>()), useDashboardSession: () => mocks.session }))
 vi.mock('@/lib/account-preference', () => ({ useActiveAccountId: () => 'account-1' }))
@@ -19,6 +19,8 @@ vi.mock('@/lib/lessons-api', async (importOriginal) => ({
 vi.mock('@/lib/classroom-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/classroom-api')>()), fetchOpenLink: mocks.fetchOpenLink }))
 vi.mock('@/lib/students-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/students-api')>()), fetchAllStudents: mocks.fetchAllStudents }))
 vi.mock('@/lib/payments-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/payments-api')>()), fetchPayoutAccount: mocks.fetchPayoutAccount, createPaymentLink: mocks.createPaymentLink, fetchAvailability: mocks.fetchAvailability }))
+
+vi.mock('@/lib/booking-pages-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/booking-pages-api')>()), fetchBookingPages: mocks.fetchBookingPages, createBookingPage: mocks.createBookingPage }))
 
 import { fixtureCourse } from './lesson-fixtures'
 import { NewLessonWizardContainer } from './new-lesson-wizard-container'
@@ -37,6 +39,8 @@ beforeEach(() => {
   mocks.createPaymentLink.mockResolvedValue({ id: 'link-1', url: 'https://kanvise.com/pay/abc', price: { minor: 2000, currency: 'GBP', display: '£20.00' }, client_email: 'ada@example.com', emailed: false })
   mocks.fetchOpenLink.mockResolvedValue({ url: 'https://kanvise.com/join/lesson/abc' })
   mocks.scheduleOneOffLesson.mockResolvedValue({ lesson_ids: ['l-1'], first_lesson_id: 'l-1', course_id: 'hidden', count: 1 })
+  mocks.fetchBookingPages.mockResolvedValue({ pages: [], hours: 'default' })
+  mocks.createBookingPage.mockResolvedValue({ id: 'bp-1', url: 'https://kanvise.com/b/trial' })
 })
 afterEach(cleanup)
 
@@ -248,5 +252,50 @@ describe('New lesson wizard container', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByDisplayValue('https://kanvise.com/pay/abc')).toBeInTheDocument()
     expect(mocks.scheduleOneOffLesson).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('New lesson, when the student picks the time', () => {
+  const solo = () => { mocks.session = session({ isAdmin: true, isTutor: true, organisationType: 'independent' }) }
+
+  it('makes a booking link on one screen, keeping the name, and schedules nothing', async () => {
+    solo()
+    const handlers = renderContainer()
+    fireEvent.change(await screen.findByLabelText('Lesson topic'), { target: { value: 'Trial lesson' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'The student' }))
+    expect(screen.getByLabelText('Lesson name')).toHaveValue('Trial lesson')
+    expect(await screen.findByText(/Monday to Saturday, 9am to 6pm/)).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Part of a course/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '30 min' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }))
+    expect(await screen.findByDisplayValue('https://kanvise.com/b/trial')).toBeInTheDocument()
+    expect(mocks.createBookingPage).toHaveBeenCalledWith({ title: 'Trial lesson', duration_minutes: 30 })
+    expect(mocks.scheduleOneOffLesson).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(handlers.onClose).toHaveBeenCalled()
+    expect(handlers.onCreated).not.toHaveBeenCalled()
+  })
+
+  it('holds a paid link until there is a bank account', async () => {
+    solo()
+    mocks.fetchPayoutAccount.mockResolvedValue(null)
+    renderContainer({ startWho: 'student' })
+    fireEvent.change(await screen.findByLabelText('Lesson name'), { target: { value: 'Trial lesson' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Paid' }))
+    expect(await screen.findByRole('button', { name: 'Add bank account' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '5000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }))
+    expect(mocks.createBookingPage).not.toHaveBeenCalled()
+  })
+
+  it('is not offered to someone who does not teach, or from a calendar slot', async () => {
+    renderContainer()
+    await screen.findByLabelText('Lesson topic')
+    expect(screen.queryByRole('radio', { name: 'The student' })).not.toBeInTheDocument()
+    cleanup()
+    solo()
+    renderContainer({ slot: { date: '2027-01-12', start: '14:00' } })
+    await screen.findByLabelText('Lesson topic')
+    expect(screen.queryByRole('radio', { name: 'The student' })).not.toBeInTheDocument()
   })
 })

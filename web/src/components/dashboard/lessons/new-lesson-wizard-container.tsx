@@ -9,6 +9,8 @@ import { fetchAllStudents } from '@/lib/students-api'
 import { fetchPayoutAccount, maskedAccount, paymentQueryKeys } from '@/lib/payments-api'
 import { PayoutAccountDialog } from '../payments/payout-account-dialog'
 import { onboardingQueryKeys } from '@/lib/onboarding-api'
+import { bookingPageKeys, fetchBookingPages } from '@/lib/booking-pages-api'
+import type { WhoPicks } from './who-picks'
 import { NewLessonWizard } from './new-lesson-wizard'
 import type { WizardPrefill } from './lesson-wizard-model'
 
@@ -18,7 +20,7 @@ import type { WizardPrefill } from './lesson-wizard-model'
  * picked. Opened from the Lessons list, a course page and (FEAT-004) the
  * dashboard and calendar.
  */
-export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCourseId, slot, prefill }: {
+export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCourseId, slot, prefill, startWho }: {
   open: boolean
   onClose: () => void
   onCreated: (result: { first_lesson_id: string | null; count: number }) => void
@@ -26,6 +28,8 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
   slot?: { date: string; start: string }
   /** Duplicate: the wizard opens on Topic and time with another lesson's details. */
   prefill?: WizardPrefill
+  /** Opens on "The student" picks the time, from the Booking links tab. */
+  startWho?: WhoPicks
 }) {
   const queryClient = useQueryClient()
   const accountId = useActiveAccountId()
@@ -43,11 +47,14 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
     queryFn: () => fetchAllStudents(),
     enabled: open && session.isSuccess && canOneOff,
   })
+  // A booking link is for the signed-in person's own time, so it is offered to people who teach.
+  const canBook = Boolean(caps?.isTutor || session.data?.view.canTeach)
+  const bookingPages = useQuery({ queryKey: bookingPageKeys.list(accountId), queryFn: fetchBookingPages, enabled: open && session.isSuccess && canBook, retry: false, staleTime: 60_000 })
   // Only admins set prices, so only they read the payout account (agency tutors never see it).
   const payoutQuery = useQuery({
     queryKey: paymentQueryKeys.payout(accountId),
     queryFn: fetchPayoutAccount,
-    enabled: open && session.isSuccess && adminView,
+    enabled: open && session.isSuccess && Boolean(caps?.isAdmin && (adminView || canBook)),
   })
   const payout = payoutQuery.isError ? { state: 'error' as const } : payoutQuery.isPending ? { state: 'loading' as const } : payoutQuery.data ? { state: 'ready' as const, label: `${payoutQuery.data.business_name}, ${maskedAccount(payoutQuery.data.account_number)}` } : { state: 'none' as const }
   const plan = useQuery({
@@ -87,6 +94,14 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
       canCreateCourse={adminView}
       canOneOff={canOneOff}
       canPrice={adminView}
+      canBook={canBook}
+      startWho={startWho}
+      bookingHours={bookingPages.data?.hours}
+      canChargeBooking={Boolean(caps?.isAdmin)}
+      onBookingCreated={() => {
+        void queryClient.invalidateQueries({ queryKey: bookingPageKeys.all })
+        void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup })
+      }}
       payout={payout}
       onAddPayout={() => setPayoutOpen(true)}
       onRetryPayout={() => void payoutQuery.refetch()}
