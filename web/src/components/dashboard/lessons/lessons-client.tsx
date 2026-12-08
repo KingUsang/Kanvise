@@ -95,7 +95,8 @@ export function LessonsClient() {
   }
   // From the Booking links tab, New lesson opens on "The student".
   const setWizard = (open: boolean) => replaceParams(open ? { new: '1', who: view === 'links' ? 'student' : null } : { new: null, course: null, who: null })
-  const teaches = Boolean(session.data?.capabilities.isTutor || session.data?.view.canTeach)
+  // People who teach, and agency admins who make links for their tutors.
+  const hasLinks = Boolean(session.data?.capabilities.isTutor || session.data?.view.canTeach || (adminView && session.data?.capabilities.organisationType === 'centre'))
 
   if (session.isPending) return <LessonsListSkeleton />
 
@@ -109,12 +110,12 @@ export function LessonsClient() {
     <>
       <LessonsListView
         state={state}
-        bookingLinks={teaches ? <BookingLinks onNew={() => setWizard(true)} /> : null}
+        bookingLinks={hasLinks ? <BookingLinks onNew={() => setWizard(true)} /> : null}
         view={view}
         onViewChange={(next) => replaceParams({ view: next === 'links' ? 'links' : null })}
         filters={filters}
         // An admin can always schedule: with no course the wizard opens as a one-off lesson.
-        canSchedule={adminView || Boolean(list.data?.hasCourses) || teaches}
+        canSchedule={adminView || Boolean(list.data?.hasCourses) || hasLinks}
         canCreateCourse={adminView}
         showTutors={showTutors}
         tutors={tutors}

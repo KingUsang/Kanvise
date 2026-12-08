@@ -28,7 +28,7 @@ const choice = (on: boolean) => `dashboard-press min-h-11 rounded-dashboard-cont
  * sheet below and the New lesson window ("The student" picks the time).
  * `canCharge` is false for tutors who may only make free links.
  */
-export function BookingLinkForm({ id, title, onTitleChange, onCreate, canCharge, failure = null, payout, onAddPayout = () => {}, onRetryPayout = () => {}, note }: {
+export function BookingLinkForm({ id, title, onTitleChange, onCreate, canCharge, failure = null, payout, onAddPayout = () => {}, onRetryPayout = () => {}, note, extra }: {
   id: string
   title: string
   onTitleChange: (title: string) => void
@@ -40,6 +40,8 @@ export function BookingLinkForm({ id, title, onTitleChange, onCreate, canCharge,
   onAddPayout?: () => void
   onRetryPayout?: () => void
   note?: ReactNode
+  /** Asked right after the name. */
+  extra?: ReactNode
 }) {
   const [preset, setPreset] = useState<number | 'custom'>(60)
   const [custom, setCustom] = useState('45')
@@ -67,6 +69,7 @@ export function BookingLinkForm({ id, title, onTitleChange, onCreate, canCharge,
         <Field label="Lesson name" error={tried ? titleError : null}>
           <input value={title} onChange={(event) => onTitleChange(event.target.value)} placeholder="Trial lesson" maxLength={80} data-autofocus className={fieldControlClassName} />
         </Field>
+        {extra}
         <fieldset className="space-y-2">
           <legend className="text-sm text-dashboard-foreground">Length</legend>
           <div className="flex flex-wrap gap-2">

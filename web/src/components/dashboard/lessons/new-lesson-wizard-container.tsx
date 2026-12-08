@@ -6,6 +6,7 @@ import { useActiveAccountId } from '@/lib/account-preference'
 import { dashboardQueryKeys, useDashboardSession } from '@/lib/dashboard-session'
 import { fetchLessonOptions, lessonQueryKeys } from '@/lib/lessons-api'
 import { fetchAllStudents } from '@/lib/students-api'
+import { fetchTutors, staffName } from '@/lib/team-api'
 import { fetchPayoutAccount, maskedAccount, paymentQueryKeys } from '@/lib/payments-api'
 import { PayoutAccountDialog } from '../payments/payout-account-dialog'
 import { onboardingQueryKeys } from '@/lib/onboarding-api'
@@ -47,8 +48,11 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
     queryFn: () => fetchAllStudents(),
     enabled: open && session.isSuccess && canOneOff,
   })
-  // A booking link is for the signed-in person's own time, so it is offered to people who teach.
-  const canBook = Boolean(caps?.isTutor || session.data?.view.canTeach)
+  // People who teach make booking links for their own time; agency admins also for their tutors.
+  const teaches = Boolean(caps?.isTutor || session.data?.view.canTeach)
+  const forTutors = adminView && caps?.organisationType === 'centre'
+  const canBook = teaches || forTutors
+  const tutors = useQuery({ queryKey: ['lesson-wizard-tutors', accountId], queryFn: () => fetchTutors({ status: 'active', q: '' }), enabled: open && session.isSuccess && forTutors, retry: false })
   const bookingPages = useQuery({ queryKey: bookingPageKeys.list(accountId), queryFn: fetchBookingPages, enabled: open && session.isSuccess && canBook, retry: false, staleTime: 60_000 })
   // Only admins set prices, so only they read the payout account (agency tutors never see it).
   const payoutQuery = useQuery({
@@ -95,6 +99,7 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
       canOneOff={canOneOff}
       canPrice={adminView}
       canBook={canBook}
+      bookingTutors={forTutors ? (tutors.data?.rows ?? []).map((row) => ({ id: row.id, name: staffName(row) })) : undefined}
       startWho={startWho}
       bookingHours={bookingPages.data?.hours}
       canChargeBooking={Boolean(caps?.isAdmin)}

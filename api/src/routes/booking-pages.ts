@@ -11,7 +11,8 @@ import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
 /*
  * Booking links, the tutor side (22 payments and booking, Booking links).
- * A tutor makes and turns off their own. An admin sees every link of the account.
+ * A tutor makes and turns off their own. An admin sees every link of the account
+ * and can make one for any tutor in it.
  * Only owners and admins put a price on one, as with payment links.
  */
 
@@ -25,7 +26,7 @@ const userOf = (c: any) => c.get('user') as TenantUser
 const COLUMNS = 'id, tutor_id, slug, title, duration_minutes, active, created_at, offer_id'
 
 type PageRow = { id: string; tutor_id: string; slug: string; title: string; duration_minutes: number; active: boolean; offer_id?: string | null }
-const pageOut = (page: PageRow, price: string | null = null) => ({ id: page.id, tutor_id: page.tutor_id, title: page.title, duration_minutes: page.duration_minutes, active: page.active, url: pageUrl(page.slug), price })
+const pageOut = (page: PageRow, price: string | null = null, tutorName: string | null = null) => ({ id: page.id, tutor_id: page.tutor_id, tutor_name: tutorName, title: page.title, duration_minutes: page.duration_minutes, active: page.active, url: pageUrl(page.slug), price })
 
 /** "₦5,000" for each priced page, by offer id. */
 async function prices(schoolId: string, pages: PageRow[]) {
@@ -49,7 +50,14 @@ bookingPagesRouter.get('/', staff, async (c) => {
     if (error) throw error
     const rows = (data || []) as PageRow[]
     const priced = await prices(accountOf(c).id, rows)
-    return c.json({ data: { pages: rows.map((page) => pageOut(page, priced.get(page.offer_id ?? '') ?? null)), hours: await hoursSource(accountOf(c).id, userOf(c).id) } })
+    const names = new Map<string, string>()
+    const others = [...new Set(rows.map((page) => page.tutor_id).filter((id) => id !== userOf(c).id))]
+    if (others.length > 0) {
+      const profiles = await db.from('user_profiles').select('id, first_name, last_name').in('id', others)
+      if (profiles.error) throw profiles.error
+      for (const row of profiles.data || []) names.set(row.id, [row.first_name, row.last_name].filter(Boolean).join(' '))
+    }
+    return c.json({ data: { pages: rows.map((page) => pageOut(page, priced.get(page.offer_id ?? '') ?? null, names.get(page.tutor_id) ?? null)), hours: await hoursSource(accountOf(c).id, userOf(c).id) } })
   } catch (error) {
     return failed(c, error, 'load your booking links')
   }
@@ -67,6 +75,7 @@ const createSchema = z.object({
   duration_minutes: z.number().int().min(15).max(240),
   price: z.number().positive().optional(),
   currency: z.enum(PRICE_CURRENCIES).optional(),
+  tutor_id: z.string().regex(UUID_PATTERN).optional(),
 }).strict()
 
 bookingPagesRouter.post('/', staff, async (c) => {
@@ -83,7 +92,10 @@ bookingPagesRouter.post('/', staff, async (c) => {
   try {
     const account = accountOf(c)
     const user = userOf(c)
-    const { data: eligible, error: eligibleError } = await db.rpc('course_tutor_is_eligible', { p_school_id: account.id, p_person_id: user.id })
+    const tutorId = parsed.data.tutor_id ?? user.id
+    if (tutorId !== user.id && account.role !== 'admin') return c.json({ error: 'Ask an admin to make a link for another tutor.', code: 'FORBIDDEN' }, 403)
+    // Checked within this account, so a person from another account is refused too.
+    const { data: eligible, error: eligibleError } = await db.rpc('course_tutor_is_eligible', { p_school_id: account.id, p_person_id: tutorId })
     if (eligibleError) throw eligibleError
     if (!eligible) return c.json({ error: 'Only people who teach can have a booking link.', code: 'NOT_A_TUTOR' }, 409)
     // No payout account, no price: the money would have nowhere to go.
@@ -92,12 +104,12 @@ bookingPagesRouter.post('/', staff, async (c) => {
       if (subError) throw subError
       if (!subaccount) return c.json({ error: 'Add your bank account on the Payments page first.', code: 'PAYOUT_REQUIRED' }, 409)
     }
-    await ensureDefaultHours(account.id, user.id)
-    const { data: profile } = await db.from('user_profiles').select('first_name').eq('id', user.id).maybeSingle()
+    await ensureDefaultHours(account.id, tutorId)
+    const { data: profile } = await db.from('user_profiles').select('first_name').eq('id', tutorId).maybeSingle()
     const offerId = priceMinor === null ? null : randomUUID()
     if (offerId) {
       const { error } = await db.from('payment_offers').insert({
-        id: offerId, school_id: account.id, created_by: user.id, tutor_id: user.id, target: 'lesson', title: parsed.data.title,
+        id: offerId, school_id: account.id, created_by: user.id, tutor_id: tutorId, target: 'lesson', title: parsed.data.title,
         price_minor: priceMinor, price_currency: currency, booking: 'payer_picks', booking_source: 'kanvise',
         duration_minutes: parsed.data.duration_minutes, token_hash: hashPaymentToken(offerToken(offerId)), status: 'active',
       })
@@ -105,7 +117,7 @@ bookingPagesRouter.post('/', staff, async (c) => {
     }
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const { data, error } = await db.from('booking_pages')
-        .insert({ school_id: account.id, tutor_id: user.id, created_by: user.id, slug: slugFor(profile?.first_name ?? '', attempt > 0), title: parsed.data.title, duration_minutes: parsed.data.duration_minutes, active: true, offer_id: offerId })
+        .insert({ school_id: account.id, tutor_id: tutorId, created_by: user.id, slug: slugFor(profile?.first_name ?? '', attempt > 0), title: parsed.data.title, duration_minutes: parsed.data.duration_minutes, active: true, offer_id: offerId })
         .select(COLUMNS).single()
       if (!error && data) return c.json({ data: pageOut(data as PageRow, priceMinor === null ? null : formatMinor(priceMinor, currency)) }, 201)
       if (error?.code !== '23505') throw error

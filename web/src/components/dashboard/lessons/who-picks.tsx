@@ -28,7 +28,14 @@ export function WhoPicksSwitch({ value, onChange }: { value: WhoPicks; onChange:
   )
 }
 
-export function BookingTimesNote({ hours }: { hours?: BookingPages['hours'] }) {
+export function BookingTimesNote({ hours, tutorName }: { hours?: BookingPages['hours']; /** Set when the link is for another tutor. */ tutorName?: string }) {
+  if (tutorName) {
+    return (
+      <p className="rounded-dashboard-control bg-[#f4f3fa] px-3 py-2.5 text-dashboard-small text-dashboard-muted">
+        They pick from {tutorName}&apos;s free hours (Monday to Saturday, 9am to 6pm until changed).<br />Each booking makes a new lesson.
+      </p>
+    )
+  }
   return (
     <p className="rounded-dashboard-control bg-[#f4f3fa] px-3 py-2.5 text-dashboard-small text-dashboard-muted">
       {hours === 'default' ? 'They pick from Monday to Saturday, 9am to 6pm. ' : 'They pick from your free hours. '}

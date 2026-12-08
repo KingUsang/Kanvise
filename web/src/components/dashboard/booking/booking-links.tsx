@@ -55,8 +55,8 @@ export function BookingLinks({ compact = false, onNew }: { compact?: boolean; on
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: bookingPageKeys.list(accountId), queryFn: fetchBookingPages, retry: false, staleTime: 60_000 })
   if (!query.data?.pages) return null
-  // An admin's list holds the whole account's links; this card is about their own.
-  const mine = query.data.pages.filter((page) => page.tutor_id === userId)
+  // An admin's list holds the whole account's links. Home is about their own.
+  const mine = compact ? query.data.pages.filter((page) => page.tutor_id === userId) : query.data.pages
   const refresh = () => queryClient.invalidateQueries({ queryKey: bookingPageKeys.all })
 
   async function toggle(page: BookingPage) {
@@ -95,9 +95,9 @@ export function BookingLinks({ compact = false, onNew }: { compact?: boolean; on
       ) : (
         <div className="grid items-start gap-3 lg:grid-cols-2">
           {mine.map((page, at) => (
-            <BookingLinkCard key={page.id} title={page.title} durationMinutes={page.duration_minutes} priceLabel={page.price} url={page.url}
+            <BookingLinkCard key={page.id} title={page.tutor_id !== userId && page.tutor_name ? `${page.title} · ${page.tutor_name}` : page.title} durationMinutes={page.duration_minutes} priceLabel={page.price} url={page.url}
               active={page.active} onToggle={() => void toggle(page)}
-              readiness={at === 0 ? { source: query.data.hours } : undefined} onSetHours={() => router.push(HOURS_HREF)} />
+              readiness={at === 0 && page.tutor_id === userId ? { source: query.data.hours } : undefined} onSetHours={() => router.push(HOURS_HREF)} />
           ))}
         </div>
       )}

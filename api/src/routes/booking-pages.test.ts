@@ -69,6 +69,19 @@ describe('booking links, tutor side', () => {
     expect(list.data.pages).toHaveLength(2)
   })
 
+  it('lets an admin make a link for another tutor, but not a tutor', async () => {
+    const body = { title: 'Trial lesson', duration_minutes: 60, tutor_id: TUTOR }
+    mocks.user = { id: OTHER_TUTOR }
+    expect((await send(bookingPagesRouter, 'POST', '/', body)).status).toBe(403)
+    expect(mocks.db.tables.booking_pages).toHaveLength(0)
+    mocks.user = { id: ADMIN }
+    mocks.account = { id: A, role: 'admin' }
+    expect((await send(bookingPagesRouter, 'POST', '/', body)).status).toBe(201)
+    expect(mocks.db.tables.booking_pages[0]).toMatchObject({ tutor_id: TUTOR, created_by: ADMIN, slug: 'tess' })
+    const list = await (await bookingPagesRouter.request('/')).json()
+    expect(list.data.pages[0].tutor_name).toBe('Tess Tutor')
+  })
+
   it("shows and changes only a tutor's own links", async () => {
     mocks.db = seed({ booking_pages: [{ ...page, tutor_id: OTHER_TUTOR }] })
     expect((await (await bookingPagesRouter.request('/')).json()).data.pages).toEqual([])
