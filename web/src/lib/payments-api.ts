@@ -218,7 +218,7 @@ export async function fetchPaidBadge(target: PaymentTarget): Promise<{ paid: boo
 
 export type HoursWindow = { weekday: number; start: string; end: string }
 export type BookingRules = { timezone: string; min_notice_minutes: number; buffer_minutes: number; horizon_days: number; cancel_notice_hours: number }
-export type Availability = { tutor_id: string; windows: HoursWindow[]; settings: BookingRules; calendly?: boolean }
+export type Availability = { tutor_id: string; windows: HoursWindow[]; settings: BookingRules }
 
 export const availabilityKeys = {
   mine: (accountId: string | null | undefined, tutorId?: string) => ['availability', accountId ?? null, tutorId ?? 'me'] as const,

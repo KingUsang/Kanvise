@@ -48,7 +48,6 @@ export function AvailabilitySection({ tutorId }: { tutorId?: string }) {
   return (
     <div className="space-y-4">
       <p className="text-dashboard-muted">Students can book you inside these hours. Your other lessons are left out for you.</p>
-      {query.data.calendly ? <Alert role="status">Synced with {tutorId ? 'their' : 'your'} Calendly: change days, times or time zone in either place. The booking rules below are for Kanvise links only.</Alert> : null}
       {failure ? <Alert role="alert">{failure}</Alert> : null}
       <HoursEditor key={`${tutorId ?? 'me'}:${query.data.settings.timezone}:${hoursKey(query.data.windows)}`} initialWindows={query.data.windows} initialRules={query.data.settings} onSave={save} />
       {tutorId ? null : <CalendlyCard />}

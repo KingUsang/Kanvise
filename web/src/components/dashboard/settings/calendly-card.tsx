@@ -58,7 +58,6 @@ export function CalendlyCard() {
       ) : (
         <div className="space-y-4">
           <p className="text-dashboard-foreground">Connected{status.data.email ? ` as ${status.data.email}` : ''}.</p>
-          <p className="text-dashboard-small text-dashboard-muted">Change your days and times in Calendly. Bookings made there arrive here, and lessons made here are blocked there.</p>
           <Button variant="outline" disabled={busy} onClick={() => void run(async () => { await disconnectCalendly(); await queryClient.invalidateQueries({ queryKey: key }); toast.success('Calendly disconnected.') })}>Disconnect Calendly</Button>
         </div>
       )}
