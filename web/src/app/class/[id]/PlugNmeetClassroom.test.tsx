@@ -84,3 +84,12 @@ describe('PlugNmeetClassroom with Lesson tools', () => {
     expect(screen.queryByText('Plan')).toBeNull()
   })
 })
+
+// Last, because a non-configurable property cannot be removed again.
+describe('PlugNmeetClassroom cleanup', () => {
+  it('leaves quietly when the config cannot be deleted', () => {
+    const view = render(<PlugNmeetClassroom {...props} />)
+    Object.defineProperty(window, 'plugNmeetConfig', { configurable: false })
+    expect(() => view.unmount()).not.toThrow()
+  })
+})

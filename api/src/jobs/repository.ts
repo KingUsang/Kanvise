@@ -167,6 +167,8 @@ export const jobsRepository: JobsRepository = {
       .in('status', ['completed', 'interrupted'])
       .not('ended_at', 'is', null)
       .lte('ended_at', cutoff.toISOString())
+      // One day's worth: older lessons were already queued, and would otherwise fill the limit for ever.
+      .gt('ended_at', new Date(cutoff.getTime() - 24 * 60 * 60_000).toISOString())
       .order('ended_at', { ascending: true })
       .limit(limit)
     if (error) throw error

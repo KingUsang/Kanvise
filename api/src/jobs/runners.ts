@@ -247,7 +247,8 @@ export async function runSummaryToWriteJob(now = new Date(), dependencies = defa
       await dependencies.enqueue({
         jobType: SUMMARY_TO_WRITE_NOTIFY_JOB,
         dedupeKey: `${SUMMARY_TO_WRITE_NOTIFY_JOB}:${lesson.schoolId}:${lesson.id}`,
-        payload: lesson,
+        // The handler (loadSummaryToWrite) reads `lessonId`.
+        payload: { schoolId: lesson.schoolId, lessonId: lesson.id },
       })
     } catch (error) {
       failures += 1
