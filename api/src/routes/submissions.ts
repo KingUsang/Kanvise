@@ -39,7 +39,7 @@ submissionsRouter.patch('/:id/review', requireMembershipRole('tutor', 'admin'), 
   const { score, feedback } = parsed.data
 
   const { data: submission, error: fetchError } = await supabase.from('submissions')
-    .select('*, assignment:assignments(id, title, tutor_id, course_id)')
+    .select('*, assignment:assignments!submissions_assignment_id_fkey(id, title, tutor_id, course_id)')
     .eq('id', id)
     .eq('school_id', user.school_id)
     .single()

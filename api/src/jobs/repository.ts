@@ -134,7 +134,7 @@ export const jobsRepository: JobsRepository = {
 
   async findDueAssignments(windowStart, windowEnd, limit) {
     const { data, error } = await supabase.from('assignments')
-      .select('id, school_id, course_id, title, deadline_at, course:courses(name)')
+      .select('id, school_id, course_id, title, deadline_at, course:courses!assignments_course_id_fkey(name)')
       .eq('is_published', true)
       .gte('deadline_at', windowStart.toISOString())
       .lt('deadline_at', windowEnd.toISOString())

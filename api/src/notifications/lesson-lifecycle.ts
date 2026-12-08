@@ -161,7 +161,7 @@ async function joinLinksFor(lesson: LessonSnapshot, studentIds: string[], linkFo
 
 async function readLesson(lessonId: string, schoolId: string): Promise<LessonSnapshot | null> {
   const { data, error } = await db.from('live_classes')
-    .select('id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, students_managed, series_id, timezone, course:courses(name)')
+    .select('id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, students_managed, series_id, timezone, course:courses!live_classes_course_id_fkey(name)')
     .eq('id', lessonId).eq('school_id', schoolId).maybeSingle()
   if (error) throw error
   return data as LessonSnapshot | null
