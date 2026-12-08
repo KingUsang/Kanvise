@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertDialog, ModalDialog } from '@/components/ui/dialog'
 import { WizardNav, WizardProgress, WizardStep } from '@/components/ui/wizard'
 import { Field, fieldControlClassName } from '@/components/ui/field'
@@ -153,6 +153,9 @@ function WizardBody({
   // "The student" picks the time: one screen that ends in a booking link, with no lesson made yet.
   const offerBooking = canBook && !lockedCourseId && !prefill && !slot
   const [who, setWho] = useState<WhoPicks>(offerBooking ? startWho : 'me')
+  // The session can finish loading after the wizard opens from a link, so booking is offered late: apply the requested tab then, unless they have already chosen one.
+  const pickedWho = useRef(false)
+  useEffect(() => { if (offerBooking && !pickedWho.current) setWho(startWho) }, [offerBooking, startWho])
   const booking = offerBooking && who === 'student' && step === 0
   const [bookingLink, setBookingLink] = useState<null | { url: string; title: string }>(null)
   const [bookingFailure, setBookingFailure] = useState<string | null>(null)
@@ -372,7 +375,7 @@ function WizardBody({
         <WizardStep stepKey={step} direction={direction} title={<span className="sr-only">Step {step + 1} of {steps.length}: {stepName}</span>}>
           {stepName === 'Lesson' ? (
             <div className="space-y-5">
-              {offerBooking ? <WhoPicksSwitch value={who} onChange={(next) => { setWho(next); setBookingFailure(null) }} /> : null}
+              {offerBooking ? <WhoPicksSwitch value={who} onChange={(next) => { pickedWho.current = true; setWho(next); setBookingFailure(null) }} /> : null}
               {booking ? (
                 <div key="student" className="animate-dashboard-step-forward">
                   <BookingLinkForm
