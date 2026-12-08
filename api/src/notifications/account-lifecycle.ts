@@ -231,11 +231,12 @@ async function loadCourseAssignments(payload: AccountLifecycleJob): Promise<Cour
   const courseIds = [...new Set(eligibleAssignments
     .map((assignment: any) => assignment.course_id)
     .filter((id: unknown): id is string => typeof id === 'string'))]
-  const { data: courses, error: courseError } = await db.from('courses').select('id, name, status, is_sample')
+  const { data: courses, error: courseError } = await db.from('courses').select('id, name, kind, status, is_sample')
     .eq('school_id', payload.schoolId).in('id', courseIds)
   if (courseError) throw courseError
+  // A one-off lesson sits on a hidden course with no page of its own: the lesson's own notices cover it.
   const availableCourses = (courses || []).filter((course: any): course is { id: string; name: string; status?: string; is_sample?: boolean } =>
-    typeof course.id === 'string' && typeof course.name === 'string' && course.status !== 'archived' && !course.is_sample)
+    typeof course.id === 'string' && typeof course.name === 'string' && course.status !== 'archived' && !course.is_sample && (course as any).kind !== 'lesson_only')
   if (!availableCourses.length) return null
   const courseInputs = await Promise.all(availableCourses.map(async (course: any) => {
     const { count, error } = await db.from('live_classes').select('id', { count: 'exact', head: true })

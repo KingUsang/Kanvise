@@ -255,4 +255,25 @@ describe('NTF-101–111 account lifecycle contracts', () => {
       event: 'course_tutor_changed', recipients: { recipientIds: ['student-active'] },
     }))
   })
+
+  it('says nothing about the hidden course behind a one-off lesson', async () => {
+    deliverNotification.mockClear()
+    listCourseLearnerIds.mockResolvedValue(['student-active'])
+    const rows: Record<string, unknown> = {
+      tutor_course_assignments: [{ id: 'assignment-1', tutor_id: 'tutor-1', course_id: 'course-1', assigned_by: 'admin-1' }],
+      account_memberships: [{ person_id: 'tutor-1' }],
+      courses: [{ id: 'course-1', name: 'Trial', kind: 'lesson_only', status: 'active', is_sample: false }],
+    }
+    from.mockImplementation((table: string) => {
+      const value: any = {
+        select: () => value, eq: () => value, in: () => value, gte: () => value, maybeSingle: () => value,
+        then: (resolve: (result: unknown) => unknown) => Promise.resolve(resolve({ data: rows[table] ?? [], error: null })),
+      }
+      return value
+    })
+    for (const kind of ['course_assigned', 'course_tutor_changed'] as const) {
+      await deliverAccountLifecycleJob({ kind, schoolId: 'school-1', courseId: 'course-1', tutorId: 'tutor-1' })
+    }
+    expect(deliverNotification).not.toHaveBeenCalled()
+  })
 })
