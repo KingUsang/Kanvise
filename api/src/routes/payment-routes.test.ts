@@ -261,6 +261,8 @@ describe('payment links (payer side)', () => {
     expect(urls[0]).toContain('/subaccount/ACCT_1')
     expect(JSON.parse(String((fetchSpy.mock.calls[0][1] as any).body))).toEqual({ percentage_charge: 0 })
     expect(urls[1]).toContain('/transaction/initialize')
+    // The tutor pays Paystack's charge.
+    expect(JSON.parse(String((fetchSpy.mock.calls[1][1] as any).body))).toMatchObject({ subaccount: 'ACCT_1', bearer: 'subaccount' })
     fetchSpy.mockRestore()
   })
 

@@ -20,7 +20,7 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 ## Money
 
 - Price is set in NGN, USD, GBP, EUR or CAD. Paystack charges NGN only, so the order stores the price, the rate and the NGN amount (`amount_kobo`). The rate is locked for 30 minutes.
-- No Kanvise fee. The tutor gets the full price; the payer pays the card fee (Paystack setting "Pass fees to customers", account-wide).
+- No Kanvise fee. The tutor pays Paystack's charge (`bearer: subaccount` on every checkout), so they receive the price less that charge and the payer pays the listed price. The Paystack dashboard setting "Pass fees to customers" must stay off, or the payer is charged it instead.
 - Confirmation is one idempotent path (`confirm_payment_order`) shared by the webhook, the return page and reconciliation. Amount and currency are checked against Paystack before anything is granted.
 
 ## Screens
@@ -63,7 +63,6 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 
 - Anyone who teaches can make links, each with a lesson name and a length of 15 minutes to 4 hours. Only owners and admins can price one, and only with a payout bank account.
 - A priced link owns one "they pick after paying" payment offer. On `/b/[slug]` the visitor sees the free times, picks one, gives name and email and pays. The time is held for 20 minutes (`hold_booking_time`) and booked when the payment is confirmed. If it has gone by then the payment stands and they pick another, from the return page or the email. It is bought again for each lesson; only a second payment while the last one still has no time is refused or flagged. Turning the link off also closes its offer.
-- Who pays Paystack's fee is not a setting yet.
 - The link is never blocked by setup. A tutor with no weekly hours gets Monday to Saturday, 9am to 6pm in their time zone, marked as defaults until they save their own. A payment link where the payer picks the time does the same.
 - The booker gives a name and an email and becomes a student of the account. Teaching-team emails are refused. At most two upcoming bookings per email per link, plus an IP rate limit. The email is not verified first.
 - `book_free_lesson` and `book_paid_lesson` share `create_booked_lesson`, so both obey the same notice, hours, overlap and horizon rules.
