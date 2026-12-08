@@ -1,3 +1,4 @@
+import { runSummaryToWriteJob } from './runners'
 import { describe, expect, it, vi } from 'vitest'
 import type { JobsRepository } from './repository'
 vi.mock('../lib/supabase', () => ({ supabase: {} }))
@@ -202,5 +203,14 @@ describe('scheduled notification jobs', () => {
     expect(logger.warn).toHaveBeenCalledWith('job.overlap_skipped', { name: 'test' })
     release()
     await guarded.waitForIdle()
+  })
+})
+
+describe('summary still to write', () => {
+  it('queues the lesson under the name the handler reads', async () => {
+    const enqueue = vi.fn(async () => 'job-1')
+    const repository = { findDueSummaryToWrite: async () => [{ id: 'lesson-1', schoolId: 'school-1' }] }
+    await runSummaryToWriteJob(new Date(), { repository, enqueue, logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } } as any)
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ payload: { schoolId: 'school-1', lessonId: 'lesson-1' } }))
   })
 })
