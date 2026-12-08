@@ -1,11 +1,9 @@
 'use client'
 
-import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { CalendarPlus, Check, Copy, Link2, Plus } from 'lucide-react'
+import { CalendarPlus, Plus } from 'lucide-react'
 import { BookingLinkCard } from '@/components/booking/booking-link-card'
-import { lengthLabel } from '@/components/booking/format'
 import { Button, LinkButton } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useActiveAccountId } from '@/lib/account-preference'
@@ -15,32 +13,11 @@ import { toast } from '@/lib/toast'
 
 const HOURS_HREF = '/dashboard/settings?section=availability'
 
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
-  }
-}
-
 /** Where Home sends someone who has no link yet. */
 const NEW_LINK_HREF = '/dashboard/lessons?view=links&new=1&who=student'
 
-/** One line on Home: the main link and a way to copy it. */
-function CompactLink({ page }: { page: BookingPage }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-dashboard-panel border border-[#dedbec] bg-[#f4f3fa] px-4 py-3">
-      <Link2 aria-hidden="true" className="size-4 shrink-0 text-dashboard-entity-lesson" />
-      <p className="min-w-0 flex-1 text-sm text-dashboard-foreground">
-        <span className="font-medium">{page.title}</span>
-        <span className="text-dashboard-muted"> · {lengthLabel(page.duration_minutes)} · {page.price || 'Free'}</span>
-      </p>
-      <Button variant="outline" onClick={() => void copyText(page.url).then(setCopied)} icon={copied ? <Check aria-hidden="true" className="animate-dashboard-pop size-4" /> : <Copy aria-hidden="true" className="size-4" />}>{copied ? 'Link copied' : 'Copy link'}</Button>
-    </div>
-  )
-}
+/** Where Home sends someone to see the links they have. */
+const LINKS_HREF = '/dashboard/lessons?view=links'
 
 /**
  * The signed-in person's booking links: all of them under Lessons, and one slim
@@ -70,12 +47,12 @@ export function BookingLinks({ compact = false, onNew }: { compact?: boolean; on
   }
 
   if (compact) {
-    const firstActive = mine.find((page) => page.active)
-    if (firstActive) return <CompactLink page={firstActive} />
+    // Home: always the way to make a link, with a way on to the ones already made.
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-dashboard-panel border border-[#dedbec] bg-[#f4f3fa] px-4 py-3">
         <CalendarPlus aria-hidden="true" className="size-4 shrink-0 text-dashboard-entity-lesson" />
         <p className="min-w-0 flex-1 text-sm text-dashboard-foreground">Let students book a lesson with you</p>
+        {mine.length > 0 ? <LinkButton href={LINKS_HREF} variant="quiet">See booking links</LinkButton> : null}
         <LinkButton href={NEW_LINK_HREF} variant="outline">New booking link</LinkButton>
       </div>
     )
@@ -93,6 +70,11 @@ export function BookingLinks({ compact = false, onNew }: { compact?: boolean; on
           <Button fullWidthMobile icon={<Plus aria-hidden="true" className="size-4" />} onClick={onNew}>New booking link</Button>
         </Card>
       ) : (
+        <>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Booking links</h2>
+          <Button variant="outline" icon={<Plus aria-hidden="true" className="size-4" />} onClick={onNew}>New booking link</Button>
+        </div>
         <div className="grid items-start gap-3 lg:grid-cols-2">
           {mine.map((page, at) => (
             <BookingLinkCard key={page.id} title={page.tutor_id !== userId && page.tutor_name ? `${page.title} · ${page.tutor_name}` : page.title} durationMinutes={page.duration_minutes} priceLabel={page.price} url={page.url}
@@ -100,6 +82,7 @@ export function BookingLinks({ compact = false, onNew }: { compact?: boolean; on
               readiness={at === 0 && page.tutor_id === userId ? { source: query.data.hours } : undefined} onSetHours={() => router.push(HOURS_HREF)} />
           ))}
         </div>
+        </>
       )}
     </section>
   )
