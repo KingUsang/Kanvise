@@ -72,7 +72,45 @@ describe('Calendly decides when a connected tutor is free', () => {
   })
 })
 
+// Calendly's free plan allows 50 requests a minute for each tutor.
+describe('many visitors at once', () => {
+  const month = () => [new Date(), new Date(Date.now() + 30 * DAY)] as const
+
+  it('200 visitors opening a link together cost Calendly no more than one visitor', async () => {
+    seed()
+    const [from, to] = month()
+    const all = await Promise.all(Array.from({ length: 200 }, () => calendlyAvailability(SCHOOL, TUTOR, from, to)))
+    expect(all.every((found) => found?.windows.length === 7)).toBe(true)
+    expect(calls.length).toBeLessThanOrEqual(6)
+    expect(mocks.db.tables.tutor_availability).toHaveLength(7)
+  })
+
+  it('keeps showing times it read a few minutes ago when Calendly says slow down', async () => {
+    vi.useFakeTimers({ now: Date.now(), toFake: ['Date'] })
+    seed()
+    const [from, to] = month()
+    await calendlyAvailability(SCHOOL, TUTOR, from, to)
+    vi.setSystemTime(Date.now() + 6 * 60_000)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 429 })))
+    expect((await calendlyAvailability(SCHOOL, TUTOR, from, to))?.windows).toHaveLength(7)
+    vi.setSystemTime(Date.now() + 20 * 60_000)
+    // Too old to trust: better no times than a double booking.
+    await expect(calendlyAvailability(SCHOOL, TUTOR, from, to)).rejects.toThrow()
+    vi.useRealTimers()
+  })
+})
+
 describe('Kanvise lessons are blocked in Calendly', () => {
+  it('does not run through a long list of lessons Calendly keeps refusing', async () => {
+    seed({ live_classes: Array.from({ length: 60 }, (_, i) => lesson({ id: `lesson-${i}`, scheduled_at: soon(1 + (i % 50), 9 + (i % 8)) })) })
+    refuse = 400
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await runCalendlySync()
+    expect(calls.length).toBeLessThanOrEqual(20)
+    expect(mocks.db.tables.calendly_blocks).toHaveLength(0)
+    vi.restoreAllMocks()
+  })
+
   it('books each lesson once, under Kanvise\'s own address', async () => {
     seed({ live_classes: [lesson()] })
     await runCalendlySync()
