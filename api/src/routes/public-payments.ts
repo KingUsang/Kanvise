@@ -1,3 +1,4 @@
+import { freeOnCalendly } from '../calendly/availability'
 import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -211,6 +212,12 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
       // A parallel request with the same key won the insert: the caller retries and gets its checkout.
       if (insertError.code === '23505') return c.json({ error: 'Your payment is being set up. Try again in a moment.', code: 'PAYMENT_INITIALIZING' }, 409)
       throw insertError
+    }
+
+    // The database does not know what is on the tutor's Calendly, so that is asked first.
+    if (input.starts_at && !(await freeOnCalendly(offer.school_id, offer.tutor_id, new Date(input.starts_at), Number(offer.duration_minutes)))) {
+      await db.from('payment_orders').update({ status: 'failed', updated_at: new Date().toISOString() }).eq('id', orderId)
+      return c.json({ error: 'Someone just took that time. Pick another.', code: 'SLOT_TAKEN' }, 409)
     }
 
     // Held before Paystack is asked, so nobody pays for a time someone else is already paying for.

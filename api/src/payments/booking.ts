@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { freeSlots, type SlotSettings, type Window } from './slots'
+import { calendlyAvailability } from '../calendly/availability'
 
 const db = supabase as any
 
@@ -68,7 +69,10 @@ async function loadHeldTimes(schoolId: string, tutorId: string, now: Date) {
 
 /** Free times for a tutor between two instants, as the payer would be offered them. */
 export async function loadFreeSlots(input: { schoolId: string; tutorId: string; durationMinutes: number; from: Date; to: Date; now?: Date }) {
-  const [settings, windows] = await Promise.all([loadBookingSettings(input.schoolId, input.tutorId), loadWindows(input.schoolId, input.tutorId)])
+  // First, because it brings Kanvise's copy of the hours up to date.
+  const calendly = await calendlyAvailability(input.schoolId, input.tutorId, input.from, input.to)
+  const [settings, saved] = await Promise.all([loadBookingSettings(input.schoolId, input.tutorId), loadWindows(input.schoolId, input.tutorId)])
+  const windows = calendly?.windows ?? saved
   const { data, error } = await db.from('live_classes').select('scheduled_at, duration_minutes')
     .eq('school_id', input.schoolId).eq('tutor_id', input.tutorId).in('status', ['scheduled', 'live'])
     .gte('scheduled_at', new Date(input.from.getTime() - 86_400_000).toISOString())
@@ -77,6 +81,8 @@ export async function loadFreeSlots(input: { schoolId: string; tutorId: string; 
   const lessons = ((data || []) as Array<{ scheduled_at: string; duration_minutes: number }>).map((row) => ({ startsAt: new Date(row.scheduled_at), durationMinutes: row.duration_minutes }))
   lessons.push(...await loadHeldTimes(input.schoolId, input.tutorId, input.now ?? new Date()))
   const slotSettings: SlotSettings = { timezone: settings.timezone, minNoticeMinutes: settings.min_notice_minutes, bufferMinutes: settings.buffer_minutes, horizonDays: settings.horizon_days }
-  const slots = freeSlots({ now: input.now ?? new Date(), from: input.from, to: input.to, durationMinutes: input.durationMinutes, windows, lessons, settings: slotSettings })
+  if (calendly) lessons.push(...calendly.busy)
+  const open = freeSlots({ now: input.now ?? new Date(), from: input.from, to: input.to, durationMinutes: input.durationMinutes, windows, lessons, settings: slotSettings })
+  const slots = calendly ? open.filter((slot) => calendly.allows(slot, input.durationMinutes)) : open
   return { slots, settings, hasHours: windows.length > 0 }
 }
