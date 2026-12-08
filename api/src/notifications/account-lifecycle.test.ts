@@ -152,7 +152,7 @@ describe('NTF-101–111 account lifecycle contracts', () => {
   it('rotates the Student invitation token in-process and marks the reminder after accepted delivery', async () => {
     const invitation = {
       id: 'inv-4', school_id: 'school-1', invited_by: 'admin-1', role: 'student', status: 'pending',
-      expires_at: '2026-12-08T00:00:00Z', reminder_sent_at: null, student_profile_id: 'student-1',
+      expires_at: '2099-01-01T00:00:00Z', reminder_sent_at: null, student_profile_id: 'student-1',
       email: 'student@example.com', metadata: { programme_name: 'Physics' },
     }
     const values: Record<string, unknown> = {

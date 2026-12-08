@@ -85,6 +85,46 @@ describe('booking links, tutor side', () => {
   })
 })
 
+describe('paid booking links', () => {
+  const body = { title: 'Maths', duration_minutes: 60, price: 5000, currency: 'NGN' }
+  const asAdmin = () => { mocks.account = { id: A, role: 'admin' } }
+  const payout = { paystack_subaccounts: [{ school_id: A, subaccount_code: 'ACCT_x' }], payment_offers: [], payment_orders: [] }
+
+  it('takes an admin and a bank account', async () => {
+    mocks.db = seed(payout)
+    expect((await send(bookingPagesRouter, 'POST', '/', body)).status).toBe(403)
+    asAdmin()
+    mocks.db = seed({ paystack_subaccounts: [], payment_offers: [] })
+    expect((await (await send(bookingPagesRouter, 'POST', '/', body)).json()).code).toBe('PAYOUT_REQUIRED')
+    expect(mocks.db.rows('payment_offers')).toHaveLength(0)
+  })
+
+  it('sends the visitor to pay, never books for free, and stops taking money when turned off', async () => {
+    asAdmin()
+    mocks.db = seed({ ...payout, tutor_availability: everyDay })
+    const made = (await (await send(bookingPagesRouter, 'POST', '/', body)).json()).data
+    expect(made.price).toContain('5,000')
+    expect(mocks.db.rows('payment_offers')[0]).toMatchObject({ booking: 'payer_picks', price_minor: 500000, status: 'active' })
+    const view = (await (await publicBookingPagesRouter.request('/tess')).json()).data
+    expect(view).toMatchObject({ currency: 'NGN', price: expect.stringContaining('5,000') })
+    expect(view.pay_token).toBeTruthy()
+    expect(view.slots.length).toBeGreaterThan(1)
+    // A time someone is paying for is no longer offered; an expired hold gives it back.
+    const offerId = mocks.db.rows('payment_offers')[0].id
+    mocks.db.rows('payment_offers')[0].school_id = A
+    const held = { school_id: A, offer_id: offerId, requested_start: view.slots[0], status: 'pending', held_until: new Date(Date.now() + 600_000).toISOString() }
+    mocks.db.rows('payment_orders').push(held)
+    const during = (await (await publicBookingPagesRouter.request('/tess')).json()).data.slots
+    expect(during).not.toContain(view.slots[0])
+    held.held_until = new Date(Date.now() - 1000).toISOString()
+    expect((await (await publicBookingPagesRouter.request('/tess')).json()).data.slots).toContain(view.slots[0])
+    const booked = await send(publicBookingPagesRouter, 'POST', '/tess', { starts_at: new Date(Date.now() + 86_400_000).toISOString(), name: 'Ada', email: 'ada@example.com' })
+    expect((await booked.json()).code).toBe('PAYMENT_REQUIRED')
+    await send(bookingPagesRouter, 'PATCH', `/${mocks.db.rows('booking_pages')[0].id}`, { active: false })
+    expect(mocks.db.rows('payment_offers')[0].status).toBe('closed')
+  })
+})
+
 describe('public booking link', () => {
   beforeEach(() => { mocks.db = seed({ booking_pages: [page], tutor_availability: everyDay }) })
 

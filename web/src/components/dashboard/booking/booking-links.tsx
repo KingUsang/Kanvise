@@ -33,7 +33,7 @@ function CompactLink({ page }: { page: BookingPage }) {
       <Link2 aria-hidden="true" className="size-4 shrink-0 text-dashboard-entity-lesson" />
       <p className="min-w-0 flex-1 text-sm text-dashboard-foreground">
         <span className="font-medium">{page.title}</span>
-        <span className="text-dashboard-muted"> · {lengthLabel(page.duration_minutes)} · Free</span>
+        <span className="text-dashboard-muted"> · {lengthLabel(page.duration_minutes)} · {page.price || 'Free'}</span>
       </p>
       <Button variant="outline" onClick={() => void copyText(page.url).then(setCopied)} icon={copied ? <Check aria-hidden="true" className="animate-dashboard-pop size-4" /> : <Copy aria-hidden="true" className="size-4" />}>{copied ? 'Link copied' : 'Copy link'}</Button>
     </div>
@@ -47,7 +47,9 @@ function CompactLink({ page }: { page: BookingPage }) {
 export function BookingLinks({ compact = false }: { compact?: boolean }) {
   const router = useRouter()
   const accountId = useActiveAccountId()
-  const userId = useDashboardSession().data?.user?.id
+  const session = useDashboardSession().data
+  const userId = session?.user?.id
+  const canCharge = Boolean(session?.capabilities?.isAdmin)
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: bookingPageKeys.list(accountId), queryFn: fetchBookingPages, retry: false, staleTime: 60_000 })
   const [creating, setCreating] = useState(false)
@@ -64,7 +66,7 @@ export function BookingLinks({ compact = false }: { compact?: boolean }) {
     setPending(true)
     setFailure(null)
     try {
-      const page = await createBookingPage({ title: link.title, duration_minutes: link.durationMinutes })
+      const page = await createBookingPage({ title: link.title, duration_minutes: link.durationMinutes, ...(link.price !== null ? { price: link.price, currency: link.currency } : {}) })
       setCreated({ id: page.id, copied: await copyText(page.url) })
       await refresh()
       setCreating(false)
@@ -86,7 +88,7 @@ export function BookingLinks({ compact = false }: { compact?: boolean }) {
   }
 
   const open = () => { setFailure(null); setCreating(true) }
-  const sheet = creating ? <NewBookingLinkSheet open onClose={() => setCreating(false)} onCreate={(link) => void create(link)} canCharge={false} currency="NGN" pending={pending} failure={failure} /> : null
+  const sheet = creating ? <NewBookingLinkSheet open onClose={() => setCreating(false)} onCreate={(link) => void create(link)} canCharge={canCharge} pending={pending} failure={failure} /> : null
   const firstActive = mine.find((page) => page.active)
 
   if (compact) {
@@ -112,7 +114,7 @@ export function BookingLinks({ compact = false }: { compact?: boolean }) {
           </div>
           <div className="grid items-start gap-3 lg:grid-cols-2">
             {mine.map((page, at) => (
-              <BookingLinkCard key={`${page.id}:${created?.id === page.id}`} title={page.title} durationMinutes={page.duration_minutes} url={page.url}
+              <BookingLinkCard key={`${page.id}:${created?.id === page.id}`} title={page.title} durationMinutes={page.duration_minutes} priceLabel={page.price} url={page.url}
                 active={page.active} onToggle={() => void toggle(page)} justCreated={created?.id === page.id && created.copied}
                 readiness={at === 0 ? { source: query.data.hours } : undefined} onSetHours={() => router.push(HOURS_HREF)} />
             ))}

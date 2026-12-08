@@ -81,6 +81,8 @@ describe('tutor and team invitation page (AU-07)', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(<InvitePage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Decline' }))
+    // Declining is final, so it is confirmed first.
+    fireEvent.click(await screen.findByRole('button', { name: 'Decline invitation' }))
     expect(await screen.findByText("You've declined this invitation.")).toBeInTheDocument()
     const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/auth/invitation/decline')) as unknown as [string, { body: string }]
     expect(JSON.parse(call[1].body)).toEqual({ token: 'valid-invitation-token' })

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookingFlow, BookingOff, type BookResult, type Booker } from '@/components/booking/booking-flow'
 import { PublicFrame } from '@/components/booking/frame'
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApiRequestError } from '@/lib/api-request'
 import { useOnline } from '@/lib/offline/use-online'
 import { bookFreeLesson, fetchBookingPage, type BookingPageView } from '@/lib/public-booking-api'
+import { rememberBookingPass, startCheckout } from '@/lib/public-payments-api'
 
 type Load = { kind: 'loading' } | { kind: 'off' } | { kind: 'error'; message: string } | { kind: 'ready'; page: BookingPageView }
 
@@ -19,6 +20,8 @@ const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().
 export default function BookingPageClient({ slug }: { slug: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
   const online = useOnline()
+  // One key per choice: a double click reuses the same checkout, another time or person gets a new one.
+  const attempt = useRef({ choice: '', key: '' })
 
   const refresh = useCallback(async () => {
     try {
@@ -31,8 +34,25 @@ export default function BookingPageClient({ slug }: { slug: string }) {
 
   useEffect(() => { void refresh() }, [refresh])
 
+  async function pay(token: string, slot: string, booker: Booker, second = false): Promise<BookResult> {
+    const choice = JSON.stringify([slot, booker.name, booker.email])
+    if (attempt.current.choice !== choice) attempt.current = { choice, key: crypto.randomUUID() }
+    try {
+      const checkout = await startCheckout(token, { starts_at: slot, ...booker }, attempt.current.key)
+      if (checkout.booking_token) rememberBookingPass(checkout.reference, checkout.booking_token)
+      window.location.assign(checkout.authorization_url)
+      return { ok: true, redirecting: true }
+    } catch (error) {
+      attempt.current.choice = ''
+      if (!second && error instanceof ApiRequestError && error.code === 'RETRY_WITH_NEW_KEY') return pay(token, slot, booker, true)
+      throw error
+    }
+  }
+
   async function book(slot: string, booker: Booker): Promise<BookResult> {
     try {
+      const payToken = load.kind === 'ready' ? load.page.pay_token : undefined
+      if (payToken) return await pay(payToken, slot, booker)
       const booked = await bookFreeLesson(slug, { starts_at: slot, ...booker })
       return { ok: true, manageUrl: booked.manage_url }
     } catch (error) {
@@ -66,7 +86,8 @@ export default function BookingPageClient({ slug }: { slug: string }) {
 
   return (
     <BookingFlow
-      info={{ tutorName: load.page.tutor_name, title: load.page.title, durationMinutes: load.page.duration_minutes }}
+      info={{ tutorName: load.page.tutor_name, title: load.page.title, durationMinutes: load.page.duration_minutes, priceLabel: load.page.price }}
+      payFirst={load.page.pay_token ? { price: load.page.price ?? '', inNaira: load.page.currency !== 'NGN' } : undefined}
       slots={load.page.slots}
       zone={deviceZone()}
       today={new Date()}

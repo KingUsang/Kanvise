@@ -26,8 +26,8 @@ export type PublicOffer = {
   timezone: string | null
 }
 
-export type CheckoutInput = { name: string; email: string; phone?: string; student_name?: string; student_email?: string }
-export type OrderStatus = { status: string; title: string | null; price: string; booking_status: string }
+export type CheckoutInput = { name: string; email: string; phone?: string; student_name?: string; student_email?: string; starts_at?: string }
+export type OrderStatus = { status: string; title: string | null; price: string; booking_status: string; starts_at?: string | null; time_lost?: boolean }
 
 const base = () => `${getApiUrl()}/public/pay`
 
@@ -46,11 +46,20 @@ export async function fetchOffer(token: string) {
 }
 
 export async function startCheckout(token: string, input: CheckoutInput, idempotencyKey: string) {
-  return (await call<{ data: { authorization_url: string; reference: string } }>(`/${encodeURIComponent(token)}/checkout`, "We couldn't start your payment. Try again.", {
+  return (await call<{ data: { authorization_url: string; reference: string; booking_token?: string } }>(`/${encodeURIComponent(token)}/checkout`, "We couldn't start your payment. Try again.", {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(input),
   })).data
+}
+
+/** The pass to the booking page stays in the tab that paid, for the return from Paystack. */
+const passKey = (reference: string) => `kanvise.booking.${reference}`
+export function rememberBookingPass(reference: string, token: string) {
+  try { window.sessionStorage.setItem(passKey(reference), token) } catch { /* private window: the email has the link */ }
+}
+export function bookingPass(reference: string) {
+  try { return window.sessionStorage.getItem(passKey(reference)) } catch { return null }
 }
 
 export async function fetchOrderStatus(reference: string) {
