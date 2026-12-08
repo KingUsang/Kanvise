@@ -4,7 +4,7 @@ import { handleSupabaseEmailHook } from './supabase-email-hook'
 import { supabase } from '../lib/supabase'
 import { UUID_PATTERN } from '../lib/product-courses'
 import { studentHasCourseAccess } from '../lib/student-course-access'
-import { verifyPlugNmeetWebhook } from '../plugnmeet/client'
+import { lessonIdOfRoom, verifyPlugNmeetWebhook } from '../plugnmeet/client'
 import { createPresignedUpload, verifyPrivateUpload } from '../storage/r2'
 import { enqueueKaviRecordingPipelineSafe } from '../kavi/jobs/recording-summary'
 import { handleEmailDeliveryWebhook } from './email-delivery-webhook'
@@ -99,10 +99,19 @@ webhooksRouter.post('/plugnmeet', async (c) => {
 
   try {
     if (!roomId) return await markProcessed('ignored_no_room')
-    const { data: liveClass } = check(await db.from('live_classes')
+    // Rooms are named `<lesson id>-gN`. Only a bare uuid can be compared with `id`, which is a uuid column; a
+    // suffixed name matches the current room alone, so a late event from an earlier room changes nothing.
+    const lookup = () => db.from('live_classes')
       .select('id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id, started_at')
-      .or(`provider_room_id.eq.${roomId},id.eq.${roomId}`)
-      .maybeSingle())
+    let { data: liveClass } = check(await (UUID_PATTERN.test(roomId)
+      ? lookup().or(`provider_room_id.eq.${roomId},id.eq.${roomId}`)
+      : lookup().eq('provider_room_id', roomId)
+    ).maybeSingle())
+    // A recording is processed after its room closes, possibly once the lesson has moved to a new room. It only
+    // adds a segment, so it still belongs to the lesson.
+    if (!liveClass && eventName === 'recording_proceeded' && UUID_PATTERN.test(lessonIdOfRoom(roomId))) {
+      liveClass = check(await lookup().eq('id', lessonIdOfRoom(roomId)).maybeSingle()).data
+    }
     if (!liveClass || liveClass.classroom_provider !== 'plugnmeet') return await markProcessed('ignored_unknown_room')
     console.info('live_class.plugnmeet_webhook_matched', {
       event_id: eventId, event_name: eventName, room_id: roomId, class_id: liveClass.id, class_status: liveClass.status,

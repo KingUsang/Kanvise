@@ -83,6 +83,8 @@ pinned plugNmeet server version. Do not derive REST paths from SDK method names.
 
 `room_id` is reusable once a session ends — confirms the plan to set it to `live_class.id` directly, no separate mapping table needed.
 
+**Current behaviour:** Kanvise names rooms `<live_class.id>-gN` and stores the name in `live_classes.provider_room_id`. A suffixed name is not a uuid, so never compare it with `live_classes.id`.
+
 The current PlugNmeet room-create validator rejects `max_participants: 0`.
 Kanvise therefore uses `max_participants: 1000` as an infrastructure safety
 ceiling rather than a product admission cap; there is no
