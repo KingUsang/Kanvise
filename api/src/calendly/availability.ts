@@ -1,12 +1,13 @@
 import { supabase } from '../lib/supabase'
-import { busyTimes, CalendlyError, defaultSchedule, type ScheduleRule } from './client'
+import { busyTimes, CalendlyError, defaultSchedule, updateSchedule, type ScheduleRule } from './client'
 import { calendlyConfigured } from './crypto'
 import { loadConnection, validAccessToken, type Connection } from './connection'
 import { wallClock, type Window } from '../payments/slots'
 
 /*
  * When a tutor has connected Calendly, Calendly decides when they are free
- * (22 payments and booking, Calendly). Their weekly hours are copied into
+ * (22 payments and booking, Calendly). Saving hours in Kanvise writes them there,
+ * and their weekly hours are copied back into
  * Kanvise, so the database checks bookings against the same hours, and
  * Calendly's busy times are taken out of what is offered.
  */
@@ -113,12 +114,49 @@ function hoursFor(connection: Connection, token: string): Promise<Hours | null> 
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
+const dateIn = (zone: string, at: Date) => { const wall = wallClock(at, zone); return `${wall.year}-${pad(wall.month)}-${pad(wall.day)}` }
+
+async function connected(schoolId: string, tutorId: string) {
+  if (!calendlyConfigured()) return null
+  const connection = await loadConnection(schoolId, tutorId)
+  if (!connection) return null
+  const token = await validAccessToken(connection)
+  return token ? { connection, token } : null
+}
+
+/** Copies the tutor's Calendly hours as they are now into Kanvise. False when they do not use Calendly. */
+export async function refreshHours(schoolId: string, tutorId: string) {
+  const found = await connected(schoolId, tutorId)
+  if (!found) return false
+  const kept = hoursCache.get(`${schoolId}:${tutorId}`)?.good
+  if (kept) kept.at = Math.min(kept.at, Date.now() - HOURS_TTL_MS)
+  return Boolean(await hoursFor(found.connection, found.token))
+}
+
+const sorted = (windows: Window[]) => [...windows].sort((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start))
+
+/** Writes hours saved in Kanvise to Calendly. Dates the tutor changed by hand there are kept. */
+export async function saveHoursToCalendly(schoolId: string, tutorId: string, timezone: string, windows: Window[]) {
+  const found = await connected(schoolId, tutorId)
+  if (!found) return
+  const schedule = await defaultSchedule(found.token, found.connection.calendly_user_uri)
+  if (!schedule) return
+  const today = dateIn(timezone, new Date())
+  await updateSchedule(found.token, schedule.uri, {
+    timezone,
+    rules: [
+      ...WEEKDAYS.map((wday, weekday) => ({ type: 'wday', wday, intervals: sorted(windows).filter((window) => window.weekday === weekday).map((window) => ({ from: window.start, to: window.end })) })),
+      ...schedule.rules.filter((rule) => rule.type === 'date' && rule.date && rule.date >= today),
+    ],
+  })
+  hoursCache.delete(`${schoolId}:${tutorId}`)
+}
 
 /** A date Calendly has changed by hand only allows what it says for that day. */
 function allowedOn(hours: Hours, start: Date, durationMinutes: number) {
-  const wall = wallClock(start, hours.timezone)
-  const intervals = hours.dates.get(`${wall.year}-${pad(wall.month)}-${pad(wall.day)}`)
+  const intervals = hours.dates.get(dateIn(hours.timezone, start))
   if (!intervals) return true
+  const wall = wallClock(start, hours.timezone)
   const from = wall.hour * 60 + wall.minute
   const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5))
   return intervals.some((interval) => from >= minutes(interval.from) && from + durationMinutes <= minutes(interval.to))
@@ -130,11 +168,9 @@ function allowedOn(hours: Hours, start: Date, durationMinutes: number) {
  * answer to fall back on, is an error: offering times without it could double book.
  */
 export async function calendlyAvailability(schoolId: string, tutorId: string, from: Date, to: Date) {
-  if (!calendlyConfigured()) return null
-  const connection = await loadConnection(schoolId, tutorId)
-  if (!connection) return null
-  const token = await validAccessToken(connection)
-  if (!token) return null
+  const found = await connected(schoolId, tutorId)
+  if (!found) return null
+  const { connection, token } = found
   const hours = await hoursFor(connection, token)
   if (!hours) return null
   const day = (value: Date) => value.toISOString().slice(0, 13)

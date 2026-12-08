@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useActiveAccountId } from '@/lib/account-preference'
 import { bookingPageKeys } from '@/lib/booking-pages-api'
-import { availabilityKeys, calendlyKeys, fetchAvailability, fetchCalendlyStatus, saveAvailability, type BookingRules, type HoursWindow } from '@/lib/payments-api'
+import { availabilityKeys, fetchAvailability, saveAvailability, type BookingRules, type HoursWindow } from '@/lib/payments-api'
 import { toast } from '@/lib/toast'
 import { CalendlyCard } from './calendly-card'
+
+const hoursKey = (windows: HoursWindow[]) => windows.map((window) => `${window.weekday} ${window.start} ${window.end}`).sort().join()
 
 /** Weekly hours and booking rules (22 PAY-20). Everything is in the tutor's own time zone; the student sees it in theirs. */
 export function AvailabilitySection({ tutorId }: { tutorId?: string }) {
@@ -19,7 +21,6 @@ export function AvailabilitySection({ tutorId }: { tutorId?: string }) {
   const key = availabilityKeys.mine(accountId, tutorId)
   const query = useQuery({ queryKey: key, queryFn: () => fetchAvailability(tutorId), refetchOnWindowFocus: false })
   const [failure, setFailure] = useState<string | null>(null)
-  const calendly = useQuery({ queryKey: calendlyKeys.status(accountId), queryFn: fetchCalendlyStatus, retry: false, enabled: !tutorId })
 
   if (query.isError && !query.data) {
     return (
@@ -34,7 +35,9 @@ export function AvailabilitySection({ tutorId }: { tutorId?: string }) {
   async function save(windows: HoursWindow[], settings: BookingRules) {
     setFailure(null)
     try {
-      queryClient.setQueryData(key, await saveAvailability({ tutor_id: tutorId, windows, settings }))
+      const loaded = query.data!
+      const hoursChanged = settings.timezone !== loaded.settings.timezone || hoursKey(windows) !== hoursKey(loaded.windows)
+      queryClient.setQueryData(key, await saveAvailability({ tutor_id: tutorId, windows, settings, hours_changed: hoursChanged }))
       void queryClient.invalidateQueries({ queryKey: bookingPageKeys.all })
       toast.success('Hours saved.')
     } catch (error) {
@@ -45,9 +48,8 @@ export function AvailabilitySection({ tutorId }: { tutorId?: string }) {
   return (
     <div className="space-y-4">
       <p className="text-dashboard-muted">Students can book you inside these hours. Your other lessons are left out for you.</p>
-      {!tutorId && calendly.data?.connected ? <Alert role="status">Your days and times come from Calendly, so change them there. Notice and the other rules below still apply.</Alert> : null}
       {failure ? <Alert role="alert">{failure}</Alert> : null}
-      <HoursEditor key={tutorId ?? 'me'} initialWindows={query.data.windows} initialRules={query.data.settings} onSave={save} />
+      <HoursEditor key={`${tutorId ?? 'me'}:${query.data.settings.timezone}:${hoursKey(query.data.windows)}`} initialWindows={query.data.windows} initialRules={query.data.settings} onSave={save} />
       {tutorId ? null : <CalendlyCard />}
     </div>
   )

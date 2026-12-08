@@ -229,7 +229,7 @@ export async function fetchAvailability(tutorId?: string): Promise<Availability>
   return (await apiRequest<{ data: Availability }>(`${getApiUrl()}/availability${query}`, "We couldn't load your hours.")).data
 }
 
-export async function saveAvailability(input: { tutor_id?: string; windows: HoursWindow[]; settings: BookingRules }): Promise<Availability> {
+export async function saveAvailability(input: { tutor_id?: string; windows: HoursWindow[]; settings: BookingRules; hours_changed?: boolean }): Promise<Availability> {
   return (await apiRequest<{ data: Availability }>(`${getApiUrl()}/availability`, "We couldn't save your hours. Try again.", json('PUT', input))).data
 }
 

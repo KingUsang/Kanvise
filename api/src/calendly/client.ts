@@ -19,7 +19,7 @@ const TIMEOUT_MS = 10_000
 export type TokenSet = { accessToken: string; refreshToken: string; expiresAt: Date; ownerUri: string | null; organizationUri: string | null }
 
 /** A new Calendly app is granted nothing it does not ask for here. Each must also be ticked on the app itself. */
-export const SCOPES = ['users:read', 'event_types:read', 'event_types:write', 'availability:read', 'scheduled_events:read', 'scheduled_events:write', 'webhooks:write']
+export const SCOPES = ['users:read', 'event_types:read', 'event_types:write', 'availability:read', 'availability:write', 'scheduled_events:read', 'scheduled_events:write', 'webhooks:write']
 
 export function authorizeUrl(state: string, redirectUri: string, codeChallenge: string) {
   const query = new URLSearchParams({ client_id: process.env.CALENDLY_CLIENT_ID || '', response_type: 'code', redirect_uri: redirectUri, state, code_challenge: codeChallenge, code_challenge_method: 'S256', scope: SCOPES.join(' ') })
@@ -109,11 +109,16 @@ export async function getInviteeEmails(token: string, eventUri: string, fetchImp
 export type ScheduleRule = { type: string; wday?: string; date?: string; intervals?: Array<{ from: string; to: string }> }
 
 /** The working hours Calendly applies by default, with the time zone they are written in. */
-export async function defaultSchedule(token: string, userUri: string, fetchImpl: Fetch = fetch): Promise<{ timezone: string; rules: ScheduleRule[] } | null> {
-  const body = await request<{ collection: Array<{ default?: boolean; timezone: string; rules?: ScheduleRule[] }> }>(
+export async function defaultSchedule(token: string, userUri: string, fetchImpl: Fetch = fetch): Promise<{ uri: string; timezone: string; rules: ScheduleRule[] } | null> {
+  const body = await request<{ collection: Array<{ uri: string; default?: boolean; timezone: string; rules?: ScheduleRule[] }> }>(
     fetchImpl, `${API}/user_availability_schedules?${new URLSearchParams({ user: userUri })}`, authed(token), 'read your hours')
   const schedule = (body.collection || []).find((item) => item.default) ?? body.collection?.[0]
-  return schedule ? { timezone: schedule.timezone, rules: schedule.rules || [] } : null
+  return schedule ? { uri: schedule.uri, timezone: schedule.timezone, rules: schedule.rules || [] } : null
+}
+
+/** Replaces every rule of a schedule, so the caller sends all seven weekdays and any dates to keep. */
+export async function updateSchedule(token: string, scheduleUri: string, input: { timezone: string; rules: ScheduleRule[] }, fetchImpl: Fetch = fetch) {
+  await request(fetchImpl, `${API}/user_availability_schedules/${encodeURIComponent(lastSegment(scheduleUri))}`, authed(token, { method: 'PATCH', body: JSON.stringify(input) }), 'change your hours')
 }
 
 const WEEK_MS = 7 * 86_400_000

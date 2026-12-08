@@ -5,7 +5,7 @@ import { getEvent } from '../calendly/client'
 import { decryptSecret } from '../calendly/crypto'
 import { validAccessToken, type Connection } from '../calendly/connection'
 import { clientAddress, createIpRateLimiter } from '../lib/ip-rate-limit'
-import { bookFromCalendly, cancelFromCalendly } from '../calendly/inbound'
+import { bookFromCalendly, cancelFromCalendly, moveFromCalendly } from '../calendly/inbound'
 
 /*
  * Calendly's webhook (22 payments and booking, section 5). It is the safety net
@@ -25,7 +25,7 @@ type CalendlyWebhook = {
   event?: string
   created_at?: string
   payload?: {
-    uri?: string; email?: string; name?: string; old_invitee?: string | null
+    uri?: string; email?: string; name?: string; old_invitee?: string | null; rescheduled?: boolean
     scheduled_event?: { uri?: string; name?: string; event_type?: string; status?: string; start_time?: string; event_memberships?: Array<{ user?: string }> }
   }
 }
@@ -87,7 +87,7 @@ async function handle(body: CalendlyWebhook, connection: Connection): Promise<st
   if (!event?.uri) return 'ignored'
 
   if (body.event === 'invitee.canceled') {
-    const synced = await cancelFromCalendly(event.uri)
+    const synced = await cancelFromCalendly(event.uri, body.payload!.rescheduled)
     // Older bookings made through a payment link live on the order instead.
     const { data, error } = await db.rpc('cancel_paid_booking_external', { p_event_uri: event.uri })
     if (error) throw error
@@ -97,6 +97,8 @@ async function handle(body: CalendlyWebhook, connection: Connection): Promise<st
   if (body.event === 'invitee.created') {
     // A reschedule: the old booking goes first, so the time and any order are free for the new one.
     if (body.payload!.old_invitee) {
+      const moved = await moveFromCalendly(connection, eventOfInvitee(body.payload!.old_invitee), event.uri)
+      if (moved) return moved
       await cancelFromCalendly(eventOfInvitee(body.payload!.old_invitee))
       const { error } = await db.rpc('cancel_paid_booking_external', { p_event_uri: eventOfInvitee(body.payload!.old_invitee) })
       if (error) throw error
