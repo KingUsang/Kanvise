@@ -18,8 +18,11 @@ const TIMEOUT_MS = 10_000
 
 export type TokenSet = { accessToken: string; refreshToken: string; expiresAt: Date; ownerUri: string | null; organizationUri: string | null }
 
+/** A new Calendly app is granted nothing it does not ask for here. Each must also be ticked on the app itself. */
+export const SCOPES = ['users:read', 'event_types:read', 'event_types:write', 'availability:read', 'scheduled_events:read', 'scheduled_events:write', 'webhooks:write']
+
 export function authorizeUrl(state: string, redirectUri: string, codeChallenge: string) {
-  const query = new URLSearchParams({ client_id: process.env.CALENDLY_CLIENT_ID || '', response_type: 'code', redirect_uri: redirectUri, state, code_challenge: codeChallenge, code_challenge_method: 'S256' })
+  const query = new URLSearchParams({ client_id: process.env.CALENDLY_CLIENT_ID || '', response_type: 'code', redirect_uri: redirectUri, state, code_challenge: codeChallenge, code_challenge_method: 'S256', scope: SCOPES.join(' ') })
   return `${AUTH}/oauth/authorize?${query}`
 }
 
