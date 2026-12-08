@@ -39,6 +39,24 @@ export async function recordStaffPresence(db: any, liveClass: { id: string; scho
   return role
 }
 
+// Rooms are named `<lesson id>-gN`. Only a bare uuid can be compared with `id`, which is a uuid column; a
+// suffixed name matches the current room alone.
+const findByRoom = (roomId: string, columns: string) => {
+  const query = (supabase as any).from('live_classes').select(columns)
+  return (UUID_PATTERN.test(roomId)
+    ? query.or(`provider_room_id.eq.${roomId},id.eq.${roomId}`)
+    : query.eq('provider_room_id', roomId)
+  ).maybeSingle()
+}
+
+// The lesson a room name belongs to, even after the lesson has moved to a newer room. Only for what must not be
+// lost with the old room: its recording, and people leaving it.
+const findByEarlierRoom = async (roomId: string, columns: string) => {
+  const lessonId = lessonIdOfRoom(roomId)
+  if (!UUID_PATTERN.test(lessonId)) return { data: null, error: null }
+  return (supabase as any).from('live_classes').select(columns).eq('id', lessonId).maybeSingle()
+}
+
 export const webhooksRouter = new Hono()
 
 function validRecorderSignature(body: string, supplied: string | null | undefined) {
@@ -99,28 +117,31 @@ webhooksRouter.post('/plugnmeet', async (c) => {
 
   try {
     if (!roomId) return await markProcessed('ignored_no_room')
-    // Rooms are named `<lesson id>-gN`. Only a bare uuid can be compared with `id`, which is a uuid column; a
-    // suffixed name matches the current room alone, so a late event from an earlier room changes nothing.
-    const lookup = () => db.from('live_classes')
-      .select('id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id, started_at')
-    let { data: liveClass } = check(await (UUID_PATTERN.test(roomId)
-      ? lookup().or(`provider_room_id.eq.${roomId},id.eq.${roomId}`)
-      : lookup().eq('provider_room_id', roomId)
-    ).maybeSingle())
-    // A recording is processed after its room closes, possibly once the lesson has moved to a new room. It only
-    // adds a segment, so it still belongs to the lesson.
-    if (!liveClass && eventName === 'recording_proceeded' && UUID_PATTERN.test(lessonIdOfRoom(roomId))) {
-      liveClass = check(await lookup().eq('id', lessonIdOfRoom(roomId)).maybeSingle()).data
+    const participantIdentity = String(event.participant?.user_id || event.participant?.identity || '')
+    const guestMatch = /^guest_([0-9a-f-]{36})$/i.exec(participantIdentity)
+    // Only a person has attendance or presence. The recorder and other room bots have their own, non-id identities.
+    const isPerson = UUID_PATTERN.test(participantIdentity)
+
+    const columns = 'id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id, started_at'
+    let { data: liveClass } = check(await findByRoom(roomId, columns))
+    // Anything else from an earlier room is stale and changes nothing.
+    if (!liveClass && eventName === 'recording_proceeded') {
+      liveClass = check(await findByEarlierRoom(roomId, columns)).data
+    }
+    if (!liveClass && eventName === 'participant_left' && (isPerson || guestMatch)) {
+      const earlier = check(await findByEarlierRoom(roomId, columns)).data
+      // Their time stays open if they have since joined the newer room, and closes when they leave that one.
+      const rejoined = earlier?.provider_room_id ? check(await db.from('plugnmeet_webhook_inbox').select('id')
+        .eq('room_id', earlier.provider_room_id).eq('event_name', 'participant_joined')
+        .or(`payload->participant->>user_id.eq.${participantIdentity},payload->participant->>identity.eq.${participantIdentity}`)
+        .limit(1).maybeSingle()).data : null
+      if (!rejoined) liveClass = earlier
     }
     if (!liveClass || liveClass.classroom_provider !== 'plugnmeet') return await markProcessed('ignored_unknown_room')
     console.info('live_class.plugnmeet_webhook_matched', {
       event_id: eventId, event_name: eventName, room_id: roomId, class_id: liveClass.id, class_status: liveClass.status,
     })
 
-    const participantIdentity = String(event.participant?.user_id || event.participant?.identity || '')
-    const guestMatch = /^guest_([0-9a-f-]{36})$/i.exec(participantIdentity)
-    // Only a person has attendance or presence. The recorder and other room bots have their own, non-id identities.
-    const isPerson = UUID_PATTERN.test(participantIdentity)
     // A room is only genuinely live when PlugNmeet says the meeting started or
     // somebody joined it. Room creation alone merely makes it ready.
     if (eventName === 'room_started' || (eventName === 'participant_joined' && participantIdentity)) {
@@ -300,8 +321,8 @@ webhooksRouter.post('/plugnmeet-recording-upload/prepare', async (c) => {
   const contentType = String(input.content_type || 'video/mp4')
   const fileSizeBytes = Number(input.file_size_bytes)
   if (!roomId || !recordingId || !Number.isInteger(fileSizeBytes) || fileSizeBytes <= 0) return c.text('Invalid recording upload payload', 400)
-  const { data: liveClass } = await (supabase as any).from('live_classes')
-    .select('id, school_id, classroom_provider').eq('provider_room_id', roomId).maybeSingle()
+  const columns = 'id, school_id, classroom_provider'
+  const liveClass = (await findByRoom(roomId, columns)).data || (await findByEarlierRoom(roomId, columns)).data
   if (!liveClass || liveClass.classroom_provider !== 'plugnmeet') return c.text('Unknown room', 404)
   const extension = contentType === 'video/webm' ? 'webm' : 'mp4'
   const upload = await createPresignedUpload({ schoolId: liveClass.school_id, entityType: 'live_class_recording', contextId: liveClass.id, fileName: `recording.${extension}`, contentType, fileSizeBytes })
@@ -319,8 +340,8 @@ webhooksRouter.post('/plugnmeet-recording-upload', async (c) => {
   const contentType = String(input.content_type || 'video/mp4')
   const fileSizeBytes = Number(input.file_size_bytes)
   if (!roomId || !recordingId || !fileKey || !Number.isInteger(fileSizeBytes) || fileSizeBytes <= 0) return c.text('Invalid recording upload payload', 400)
-  const { data: liveClass } = await (supabase as any).from('live_classes')
-    .select('id, school_id, course_id, status, classroom_provider').eq('provider_room_id', roomId).maybeSingle()
+  const columns = 'id, school_id, course_id, status, classroom_provider'
+  const liveClass = (await findByRoom(roomId, columns)).data || (await findByEarlierRoom(roomId, columns)).data
   if (!liveClass || liveClass.classroom_provider !== 'plugnmeet') return c.text('Unknown room', 404)
   const verified = await verifyPrivateUpload({ fileKey, schoolId: liveClass.school_id, entityType: 'live_class_recording', contextId: liveClass.id, contentType, fileSizeBytes })
   const { error } = await (supabase as any).from('live_class_recording_segments').upsert({
