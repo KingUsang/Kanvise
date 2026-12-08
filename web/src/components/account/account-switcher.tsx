@@ -20,6 +20,7 @@ import {
 import { loginHref } from '@/lib/auth-continuation'
 import { appForMembershipRole, appHome, isStudentAppPath } from '@/lib/account-cookie'
 import { rememberAccountSwitch } from '@/lib/shell-preferences'
+import { toast } from '@/lib/toast'
 import { accountRoleWord } from './account-role-word'
 
 export type AccountMembership = {
@@ -141,10 +142,28 @@ export function AccountSwitcher({
       if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      setOpen(false)
-      buttonRef.current?.focus()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+        buttonRef.current?.focus()
+        return
+      }
+      if (event.key === 'Tab') {
+        setOpen(false)
+        return
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+        const options = Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? [])
+        if (options.length === 0) return
+        event.preventDefault()
+        const currentIndex = options.findIndex((el) => el === document.activeElement)
+        let nextIndex = 0
+        if (event.key === 'Home') nextIndex = 0
+        else if (event.key === 'End') nextIndex = options.length - 1
+        else if (event.key === 'ArrowDown') nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % options.length
+        else if (event.key === 'ArrowUp') nextIndex = currentIndex <= 0 ? options.length - 1 : currentIndex - 1
+        options[nextIndex]?.focus()
+      }
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -168,9 +187,16 @@ export function AccountSwitcher({
       queryClient.clear()
       setOpen(false)
       // The other app (student or staff) is a different page tree: load its home in full.
-      if (target && (appForMembershipRole(target.role) === 'student') !== isStudentAppPath(pathname || '')) {
+      const targetIsStudent = Boolean(target && appForMembershipRole(target.role) === 'student')
+      const onStudentApp = isStudentAppPath(pathname || '')
+      if (target && targetIsStudent !== onStudentApp) {
         rememberAccountSwitch(target.school?.name || 'your tutoring account')
         window.location.assign(appHome(appForMembershipRole(target.role)))
+      } else if (target && targetIsStudent && onStudentApp) {
+        toast.success(`Switched to ${target.school?.name || 'your tutoring account'}.`)
+        if (pathname && pathname !== '/dashboard/student') {
+          router.replace('/dashboard/student')
+        }
       }
     } catch (error) {
       if (error instanceof AccountSwitcherError && error.code === 'SESSION_EXPIRED') {
@@ -198,6 +224,12 @@ export function AccountSwitcher({
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         onClick={() => setOpen(value => !value)}
+        onKeyDown={(event) => {
+          if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            event.preventDefault()
+            setOpen(true)
+          }
+        }}
         className={`flex min-h-11 max-w-64 items-center gap-2 rounded-xl border border-[#ded9d4] bg-white px-3 text-left text-sm text-[#2e2877] hover:bg-[#f8f6f3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e2877] ${compact ? 'max-w-48' : ''}`}
       >
         {isLoading ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : null}

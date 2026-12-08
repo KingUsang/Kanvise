@@ -15,6 +15,7 @@ describe('CreateInPlace', () => {
 
   it('knows which addresses mean a new one', () => {
     expect(at('/dashboard/lessons?new=1&course=c-1')).toEqual({ kind: 'lesson', courseId: 'c-1' })
+    expect(at('/dashboard/lessons?view=links&new=1&who=student')).toEqual({ kind: 'lesson', who: 'student' })
     expect(at('/dashboard/courses?new=1')).toEqual({ kind: 'course' })
     expect(at('/dashboard/students?add=import')).toEqual({ kind: 'student', tab: 'import' })
     expect(at('/dashboard/tutors?add=tutor')).toEqual({ kind: 'tutor' })

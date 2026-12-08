@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { QueryErrorState, RefreshWarning } from '@/components/common/query-error-state'
 import { createClient } from '@/lib/supabase/client'
 import { getApiUrl } from '@/config/api'
+import { useActiveAccountId } from '@/lib/account-preference'
 import type { StudentMockCard, StudentMockGroups } from '@/lib/student-mocks'
 import { authenticatedFetch } from '@/lib/authenticated-fetch'
 
@@ -46,9 +47,10 @@ function Card({ item, state }: { item: StudentMockCard; state: Tab }) {
 }
 
 export function StudentMocksClient({ initialGroups, groups: legacyGroups }: { initialGroups?: StudentMockGroups; groups?: StudentMockGroups }) {
+  const accountId = useActiveAccountId()
   const seededGroups = initialGroups || legacyGroups
   const groupsQuery = useQuery<StudentMockGroups>({
-    queryKey: ['student-mocks'],
+    queryKey: ['student-mocks', accountId ?? null],
     initialData: seededGroups,
     queryFn: async () => {
       const response = await authenticatedFetch(createClient(), `${getApiUrl()}/students/me/mocks`, { cache: 'no-store' })

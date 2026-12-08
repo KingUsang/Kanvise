@@ -3,7 +3,7 @@ import { apiRequest } from '@/lib/api-request'
 
 /** The tutor's own booking links (22 payments and booking, Free booking links). */
 
-export type BookingPage = { id: string; tutor_id: string; title: string; duration_minutes: number; active: boolean; url: string }
+export type BookingPage = { id: string; tutor_id: string; tutor_name?: string | null; title: string; duration_minutes: number; active: boolean; url: string; price?: string | null }
 /** `hours` says whether the times are the defaults or the tutor's own. */
 export type BookingPages = { pages: BookingPage[]; hours: 'default' | 'own' }
 
@@ -16,7 +16,7 @@ export async function fetchBookingPages(): Promise<BookingPages> {
   return (await apiRequest<{ data: BookingPages }>(url(), "We couldn't load your booking links.")).data
 }
 
-export async function createBookingPage(input: { title: string; duration_minutes: number }) {
+export async function createBookingPage(input: { title: string; duration_minutes: number; price?: number; currency?: string; tutor_id?: string }) {
   return (await apiRequest<{ data: BookingPage }>(url(), "We couldn't make the booking link. Try again.", json('POST', input))).data
 }
 

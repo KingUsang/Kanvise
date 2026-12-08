@@ -1674,7 +1674,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
       )}
 
       {subjectToDelete && (
-        <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1] outline-none" label="Confirm deleting Subject" onClose={() => setSubjectToDelete(null)}>
+        <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-full max-w-[400px] max-h-[90dvh] overflow-y-auto shadow-xl border border-[#e4e2e1] outline-none" label="Confirm deleting Subject" onClose={() => setSubjectToDelete(null)}>
           <div>
             <h3 className="text-[18px] font-medium text-[#1b1c1c] mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#ba1a1a]">
@@ -1704,7 +1704,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
         </Dialog>
       )}
       {setupChangeToConfirm && (
-        <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1] outline-none" label="Confirm changing setup" onClose={() => setSetupChangeToConfirm(null)}>
+        <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-full max-w-[400px] max-h-[90dvh] overflow-y-auto shadow-xl border border-[#e4e2e1] outline-none" label="Confirm changing setup" onClose={() => setSetupChangeToConfirm(null)}>
           <div>
             <h3 className="text-[18px] font-medium text-[#1b1c1c] mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#ba1a1a]">
@@ -1736,7 +1736,7 @@ export function MockBuilderClient({ embedded = false }: { embedded?: boolean }) 
       )}
       {/* Delete Confirmation Modal */}
       {questionToDelete && (
-        <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-[400px] shadow-xl border border-[#e4e2e1] outline-none" label="Confirm deleting question" onClose={() => setQuestionToDelete(null)}>
+        <Dialog className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4 backdrop-blur-sm" panelClassName="bg-white rounded-lg p-6 w-full max-w-[400px] max-h-[90dvh] overflow-y-auto shadow-xl border border-[#e4e2e1] outline-none" label="Confirm deleting question" onClose={() => setQuestionToDelete(null)}>
           <div>
             <h3 className="text-[18px] font-medium text-[#1b1c1c] mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#ba1a1a]">

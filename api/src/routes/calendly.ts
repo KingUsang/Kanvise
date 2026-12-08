@@ -137,7 +137,7 @@ calendlyCallbackRouter.get('/', async (c) => {
     if (error) throw error
     return back('connected')
   } catch (error) {
-    console.error('[calendly] callback failed', { message: error instanceof Error ? error.message : 'unknown' })
+    console.error('[calendly] callback failed', { message: error instanceof Error ? error.message : 'unknown', status: error instanceof CalendlyError ? error.status : null })
     return back('failed')
   }
 })

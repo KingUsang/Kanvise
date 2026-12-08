@@ -147,6 +147,10 @@ function QuizzesTab({ quizzes, tutor }: { quizzes?: StudentCourseQuizzesState; t
   }
   const toTake = quizzes.rows.filter((q) => !q.attempt?.finished_at && q.status === 'sent')
   const done = quizzes.rows.filter((q) => Boolean(q.attempt?.finished_at))
+  const closed = quizzes.rows.filter((q) => !q.attempt?.finished_at && q.status === 'closed')
+  if (toTake.length === 0 && done.length === 0 && closed.length === 0) {
+    return <EmptyState entity="quiz" title="No quizzes yet." body={`Quizzes ${tutor} sets on this course show up here.`} />
+  }
   const renderSection = (heading: string, list: StudentQuizListItem[]) =>
     list.length === 0 ? null : (
       <section aria-label={heading} className="space-y-2">
@@ -165,6 +169,8 @@ function QuizzesTab({ quizzes, tutor }: { quizzes?: StudentCourseQuizzesState; t
                       <Badge tone="success">
                         {q.show_answers && q.attempt.score != null ? `Done · ${q.attempt.score}/${q.attempt.total}` : 'Done'}
                       </Badge>
+                    ) : q.status === 'closed' ? (
+                      <Badge tone="neutral">Closed</Badge>
                     ) : (
                       <Badge tone="info">{q.attempt?.started_at ? 'In progress' : 'To take'}</Badge>
                     )}
@@ -182,6 +188,7 @@ function QuizzesTab({ quizzes, tutor }: { quizzes?: StudentCourseQuizzesState; t
     <div className="space-y-5">
       {renderSection('To take', toTake)}
       {renderSection('Done', done)}
+      {renderSection('Closed', closed)}
     </div>
   )
 }

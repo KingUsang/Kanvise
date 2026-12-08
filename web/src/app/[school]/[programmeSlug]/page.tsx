@@ -76,8 +76,8 @@ export default async function ProgrammePage({
     <div className="min-h-screen bg-[#fbf9f8] text-[#1b1c1c]">
       <header className="sticky top-0 z-40 border-b border-[#e4e2e1] bg-[#fbf9f8]/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 lg:px-8">
-          <Link href={`/${schoolSlug}`} className="flex items-center gap-2 text-sm font-medium text-[#2e2877]">
-            <span className="material-symbols-outlined text-[20px]">arrow_back</span>
+          <Link href={`/${schoolSlug}`} className="flex min-h-11 items-center gap-2 text-sm font-medium text-[#2e2877]">
+            <span aria-hidden="true" className="material-symbols-outlined text-[20px]">arrow_back</span>
             {school?.logo_url ? (
               <img src={school.logo_url} alt="" className="h-7 w-7 rounded object-contain" />
             ) : (
@@ -87,7 +87,7 @@ export default async function ProgrammePage({
             )}
             <span>{school?.name || "All classes"}</span>
           </Link>
-          {isDraftPreview ? <span className="rounded-lg bg-[#f0efff] px-4 py-2 text-sm font-medium text-[#2e2877]">Draft preview</span> : <Link href="#enrol" className="rounded-lg bg-[#994704] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#753400]">
+          {isDraftPreview ? <span className="rounded-lg bg-[#f0efff] px-4 py-2 text-sm font-medium text-[#2e2877]">Draft preview</span> : <Link href="#enrol" className="inline-flex min-h-11 items-center rounded-lg bg-[#2e2877] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#241f60]">
             Join programme
           </Link>}
         </div>
@@ -115,13 +115,13 @@ export default async function ProgrammePage({
               <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-[#474551]">
                 {itemCount > 0 && (
                   <span className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[19px] text-[#994704]">menu_book</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[19px] text-[#994704]">menu_book</span>
                     {itemCount} {itemCount === 1 ? "subject" : "subjects"}
                   </span>
                 )}
                 {tutors.length > 0 && (
                   <span className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[19px] text-[#994704]">person</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[19px] text-[#994704]">person</span>
                     {tutors.length} {tutors.length === 1 ? "instructor" : "instructors"}
                   </span>
                 )}
@@ -138,7 +138,7 @@ export default async function ProgrammePage({
                 price={price}
                 programmeSlug={programmeSlug}
               /><p className="mt-3 text-center text-xs leading-5 text-[#6a6874]">
-                {isFree ? "Create a learner account or sign in to join." : "You’ll be asked to sign in or create a learner account before payment."}
+                {isFree ? "Create a student account or sign in to join." : "You’ll be asked to sign in or create a student account before payment."}
               </p></>}
             </aside>
           </div>
@@ -159,7 +159,7 @@ export default async function ProgrammePage({
                 <div className="divide-y divide-[#e4e2e1] rounded-xl border border-[#e4e2e1] bg-white">
                   {directCourses.map((course: any) => (
                     <div key={`course-${course.id}`} className="flex gap-4 p-5">
-                      <span className="material-symbols-outlined mt-0.5 text-[#994704]">play_lesson</span>
+                      <span aria-hidden="true" className="material-symbols-outlined mt-0.5 text-[#994704]">play_lesson</span>
                       <div className="min-w-0">
                         <h3 className="font-medium text-[#1b1c1c]">{course.name}</h3>
                         {course.description && <p className="mt-1 text-sm leading-6 text-[#6a6874]">{course.description}</p>}
@@ -169,7 +169,7 @@ export default async function ProgrammePage({
                   {/* Sub-programme Subjects are listed without their section name (DEV-SUB-006). */}
                   {sub_programmes.map((sub: any) => sub.courses?.map((course: any) => (
                     <div key={`course-${course.id}`} className="flex gap-4 p-5">
-                      <span className="material-symbols-outlined mt-0.5 text-[#994704]">play_lesson</span>
+                      <span aria-hidden="true" className="material-symbols-outlined mt-0.5 text-[#994704]">play_lesson</span>
                       <div className="min-w-0">
                         <h3 className="font-medium text-[#1b1c1c]">{course.name}</h3>
                         {course.description && <p className="mt-1 text-sm leading-6 text-[#6a6874]">{course.description}</p>}

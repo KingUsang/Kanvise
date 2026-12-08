@@ -13,7 +13,6 @@ import type { StudentNotification } from '@/lib/student-app-api'
 export function studentNotificationHref(item: Pick<StudentNotification, 'type' | 'related_entity_id'>): string | null {
   const id = item.related_entity_id
   switch (item.type) {
-    case 'class_cancelled':
     case 'live_class_reminder':
     case 'lesson_reminder':
     case 'lesson_reminder_day':
@@ -40,6 +39,7 @@ export function studentNotificationHref(item: Pick<StudentNotification, 'type' |
       return id ? `/dashboard/student/homework/${encodeURIComponent(id)}` : '/dashboard/student/homework'
     case 'quiz_set':
       return id ? `/dashboard/student/quizzes/${encodeURIComponent(id)}` : null
+    case 'class_cancelled':
     case 'lesson_summary_completed':
     case 'lesson_summary_edited':
     case 'lesson_missed':

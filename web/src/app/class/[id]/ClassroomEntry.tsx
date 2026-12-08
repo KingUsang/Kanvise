@@ -256,8 +256,18 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
 
   // ── What to show ──────────────────────────────────────────────────────────
   if (outOfRoom && !ended) {
+    if (who === "unknown") {
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-[#fbf9f8] px-6 font-sans text-[#27242d]" aria-live="polite">
+          <div className="flex items-center gap-3 text-sm font-medium text-[#66616c]">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#d9d5e8] border-t-[#312783] motion-reduce:animate-none" aria-hidden="true" />
+            <span>Loading lesson…</span>
+          </div>
+        </main>
+      );
+    }
     return <OutOfRoom
-      backHref={who === "student" ? "/dashboard/student/classes" : `/dashboard/lessons/${encodeURIComponent(classId)}`}
+      backHref={who === "student" ? "/dashboard/student/lessons" : `/dashboard/lessons/${encodeURIComponent(classId)}`}
       backLabel={who === "student" ? "Back to my lessons" : "Open the lesson"}
       onRejoin={() => {
         autoEntered.current = false;

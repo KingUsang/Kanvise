@@ -1,3 +1,4 @@
+import { authorizeUrl } from './client'
 import { createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { decryptSecret, encryptSecret, readState, signState } from './crypto'
@@ -34,6 +35,11 @@ describe('calendly secrets', () => {
 })
 
 describe('calendly client', () => {
+  it('asks for the permissions it needs when connecting', () => {
+    const scope = new URL(authorizeUrl('state', 'https://api.test/calendly/callback', 'challenge')).searchParams.get('scope')
+    expect(scope?.split(' ')).toEqual(expect.arrayContaining(['users:read', 'scheduled_events:write', 'event_types:write', 'availability:read', 'webhooks:write']))
+  })
+
   it('asks for a link that works once', async () => {
     const fetchImpl = vi.fn(async () => json({ resource: { booking_url: 'https://calendly.com/d/abc' } })) as any
     expect(await createSingleUseLink('tok', 'https://api.calendly.com/event_types/E1', fetchImpl)).toBe('https://calendly.com/d/abc')

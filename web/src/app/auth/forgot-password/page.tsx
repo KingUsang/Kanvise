@@ -90,7 +90,7 @@ export default function ForgotPasswordPage() {
             {error && <AuthAlert>{error}</AuthAlert>}
             <button disabled={loading || code.length !== 6} type="submit" className={authPrimaryButtonClass}>{loading ? <><Loader2 className="h-5 w-5 animate-spin" />Verifying…</> : <>Verify code<Check size={16}/></>}</button>
           </form>
-          <div className="mt-6 text-center text-sm text-[#625e6e]">{resendIn ? <span>Resend code in 0:{String(resendIn).padStart(2, '0')}</span> : <button type="button" onClick={() => void sendCode()} className="font-medium text-[#2e2877] hover:underline">Resend code</button>}</div>
+          <div className="mt-6 text-center text-sm text-[#625e6e]">{resendIn ? <span>Resend code in 0:{String(resendIn).padStart(2, '0')}</span> : <button type="button" disabled={loading} onClick={() => void sendCode()} className="inline-flex min-h-11 items-center font-medium text-[#2e2877] hover:underline disabled:cursor-not-allowed disabled:opacity-50">{loading ? 'Sending…' : 'Resend code'}</button>}</div>
           <button type="button" onClick={() => { setStep("email"); setError(null); setCode("") }} className="mt-4 w-full text-sm font-medium text-[#625e6e] hover:text-[#2e2877]">Use a different email</button>
         </>}
         <footer className="mt-8 border-t border-[#e8e5ee] pt-6 text-center"><Link href="/auth/login" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#2e2877] hover:underline"><ArrowLeft size={15}/>Back to sign in</Link></footer>

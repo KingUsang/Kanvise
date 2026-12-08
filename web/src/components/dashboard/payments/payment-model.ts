@@ -77,23 +77,6 @@ export function toLinkInput(values: PaymentValues, target: { lessonId: string } 
   }
 }
 
-/** A payment link for one lesson the payer will time after paying. No lesson exists until they pick. */
-export function toPickLinkInput(values: PaymentValues, input: { title: string; tutorId?: string; minutes: number; source?: 'kanvise' | 'calendly' }) {
-  const email = values.clientEmail.trim()
-  return {
-    target: 'lesson' as const,
-    title: input.title,
-    price: values.price.trim().replace(/,/g, ''),
-    currency: values.currency,
-    ...(input.tutorId ? { tutor_id: input.tutorId } : {}),
-    booking: 'payer_picks' as const,
-    booking_source: input.source ?? ('kanvise' as const),
-    duration_minutes: input.minutes,
-    ...(values.clientName.trim() ? { client_name: values.clientName.trim() } : {}),
-    ...(email ? { client_email: email, send_email: values.emailLink } : {}),
-  }
-}
-
 /** The line shown under the price: "Payment link: £20.00". */
 export function priceSummary(values: PaymentValues) {
   const amount = parsePrice(values.price)

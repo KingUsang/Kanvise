@@ -9,6 +9,7 @@ import { runKaviRecordingDurableJobs } from '../kavi/jobs/recording-summary'
 import { reconcileInactivePlugNmeetClasses } from '../plugnmeet/room-lifecycle'
 import { runGeneralDurableJobs } from './general-jobs'
 import { runPaymentReconciliation } from '../payments/reconcile'
+import { runCalendlySync } from '../calendly/push'
 import { getRateToNaira } from '../payments/fx'
 import { runUploadOrphanSweep } from './storage-cleanup'
 import { runOnboardingDripJob } from './onboarding-drip'
@@ -37,6 +38,7 @@ export function startScheduledJobs() {
     { expression: '41 * * * *', guarded: createGuardedJob('recording_retention', () => runRecordingRetention()) },
     { expression: '* * * * *', guarded: createGuardedJob('durable_jobs', () => runGeneralDurableJobs()) },
     { expression: '*/10 * * * *', guarded: createGuardedJob('payment_reconcile', () => runPaymentReconciliation()) },
+    { expression: '* * * * *', guarded: createGuardedJob('calendly_sync', () => runCalendlySync()) },
     { expression: '30 * * * *', guarded: createGuardedJob('payment_booking_reminder', () => runBookingReminders()) },
     { expression: '5 6 * * *', guarded: createGuardedJob('fx_refresh', async () => { for (const c of ['USD', 'GBP', 'EUR', 'CAD'] as const) await getRateToNaira(c) }) },
     { expression: '23 3 * * *', guarded: createGuardedJob('unsubscribe_token_purge', () => purgeUnsubscribeTokens()) },

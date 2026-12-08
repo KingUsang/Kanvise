@@ -266,6 +266,8 @@ paymentsRouter.post("/checkout", enforceLearner, async (c) => {
           reference,
           callback_url: checkoutCallbackUrl(frontendUrl),
           subaccount: subaccount.subaccount_code,
+          // The tutor pays Paystack's charge.
+          bearer: "subaccount",
           transaction_charge: Math.round(breakdown.kanviseFee * 100),
           metadata: JSON.stringify({ student_id: user.id, school_id: target.school_id, ...targetColumns }),
         }),

@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { getApiUrl } from '@/config/api'
+import { useActiveAccountId } from '@/lib/account-preference'
 import { authenticatedFetch } from '@/lib/authenticated-fetch'
 import type { StudentMaterial } from '@/lib/student-materials'
 import { fetchAllPages } from "@/lib/fetch-all-pages";
@@ -33,11 +34,12 @@ export function filterMaterials(materials: StudentMaterial[], query: string, cou
 }
 
 export function StudentMaterialsClient() {
+  const accountId = useActiveAccountId()
   const [query, setQuery] = useState('')
   const [course, setCourse] = useState('')
   const [type, setType] = useState('')
   const materialsQuery = useQuery<StudentMaterial[]>({
-    queryKey: ['student-materials'],
+    queryKey: ['student-materials', accountId ?? null],
     queryFn: async () => {
       const client = createClient()
       return fetchAllPages<StudentMaterial>(

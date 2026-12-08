@@ -2,14 +2,18 @@
 
 import { useEffect, useState } from 'react'
 import { Check, Loader2, X } from 'lucide-react'
-import { fetchOrderStatus, type OrderStatus } from '@/lib/public-payments-api'
+import { actionControlClassName } from '@/components/ui/button'
+import { longMoment, zoneCity } from '@/components/booking/format'
+import { bookingPass, fetchOrderStatus, type OrderStatus } from '@/lib/public-payments-api'
 import { PayShell } from '../PayShell'
 
 const POLL_MS = 4_000
 // About two minutes, then the page stops asking and says an email will follow (DEV-PAY-016).
 const MAX_POLLS = 30
 
-type View = { kind: 'checking' } | { kind: 'paid'; order: OrderStatus } | { kind: 'failed' } | { kind: 'review' } | { kind: 'slow' } | { kind: 'unknown' }
+const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone } catch { return 'UTC' } }
+
+type View = { kind: 'checking' } | { kind: 'paid'; order: OrderStatus; pass?: string | null } | { kind: 'failed' } | { kind: 'review' } | { kind: 'slow' } | { kind: 'unknown' }
 
 export default function PayReturn({ reference }: { reference: string | null }) {
   const [view, setView] = useState<View>(reference ? { kind: 'checking' } : { kind: 'unknown' })
@@ -25,7 +29,7 @@ export default function PayReturn({ reference }: { reference: string | null }) {
       try {
         const order = await fetchOrderStatus(reference)
         if (stopped) return
-        if (order.status === 'successful') { setView({ kind: 'paid', order }); return }
+        if (order.status === 'successful') { setView({ kind: 'paid', order, pass: bookingPass(reference) }); return }
         if (order.status === 'failed' || order.status === 'expired') { setView({ kind: 'failed' }); return }
         if (['needs_review', 'no_seat', 'duplicate_payment'].includes(order.status)) { setView({ kind: 'review' }); return }
       } catch {
@@ -54,13 +58,17 @@ export function PayResult({ view }: { view: View }) {
         ) : view.kind === 'paid' ? (
           <>
             <span aria-hidden="true" className="animate-dashboard-pop flex size-14 items-center justify-center rounded-full bg-dashboard-success-surface text-dashboard-success"><Check className="size-7" /></span>
-            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Payment received</h1>
+            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">{view.order.starts_at ? "You're booked" : 'Payment received'}</h1>
             <p className="text-dashboard-foreground">{view.order.price}{view.order.title ? ` for ${view.order.title}` : ''}</p>
+            {view.order.starts_at ? <p className="font-medium text-dashboard-foreground">{longMoment(view.order.starts_at, deviceZone())} ({zoneCity(deviceZone())} time)</p> : null}
             <p className="text-dashboard-muted">
-              {view.order.booking_status === 'awaiting'
-                ? 'We emailed you a link to pick your lesson time. It can take a minute to arrive.'
-                : 'We emailed you your receipt and your lesson link. It can take a minute to arrive.'}
+              {view.order.time_lost
+                ? 'That time was taken while you were paying. Your payment is safe: pick another.'
+                : view.order.booking_status === 'awaiting'
+                  ? 'We emailed you a link to pick your lesson time. It can take a minute to arrive.'
+                  : 'We emailed you your receipt and your lesson link. It can take a minute to arrive.'}
             </p>
+            {view.order.booking_status === 'awaiting' && view.pass ? <a href={`/book/${view.pass}`} className={actionControlClassName({ className: 'w-full' })}>Pick a time</a> : null}
           </>
         ) : view.kind === 'failed' ? (
           <>

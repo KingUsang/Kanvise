@@ -254,7 +254,7 @@ assignmentsRouter.get('/', requireMembershipRole('tutor', 'admin'), async (c) =>
   }
 
   let query = supabase.from('assignments')
-    .select('*, course:courses(id, name), submissions(count)', { count: 'exact' })
+    .select('*, course:courses!assignments_course_id_fkey(id, name), submissions!submissions_assignment_id_fkey(count)', { count: 'exact' })
     .eq('school_id', user.school_id)
   if (courseIds) query = query.in('course_id', courseIds)
   const courseId = c.req.query('course_id')
@@ -306,7 +306,7 @@ assignmentsRouter.post('/:id{[0-9a-fA-F-]{36}}/publish', requireMembershipRole('
 assignmentsRouter.get('/:id{[0-9a-fA-F-]{36}}', async (c) => {
   const user = c.get('user')
   const id = c.req.param('id')!
-  const { data: assignment, error: assignmentError } = await supabase.from('assignments').select('*, course:courses(id, name)')
+  const { data: assignment, error: assignmentError } = await supabase.from('assignments').select('*, course:courses!assignments_course_id_fkey(id, name)')
     .eq('id', id).eq('school_id', user.school_id).maybeSingle()
   if (assignmentError) return safeReadFailure(c, 'ASSIGNMENT_LOOKUP_FAILED', assignmentError)
   if (!assignment) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
@@ -390,7 +390,7 @@ assignmentsRouter.get('/me', requireMembershipRole('learner'), async (c) => {
   if (!courseIds.length) return c.json({ data: [], pagination: paginationMeta(pagination, 0, 0) })
 
   const { data, error, count } = await supabase.from('assignments')
-    .select('*, course:courses(id, name)', { count: 'exact' })
+    .select('*, course:courses!assignments_course_id_fkey(id, name)', { count: 'exact' })
     .eq('school_id', user.school_id)
     .eq('is_published', true)
     .in('course_id', courseIds)

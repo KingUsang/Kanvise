@@ -56,7 +56,7 @@ export const emailSubjects = {
   account_access_removed: (input: EmailTemplateInputs['account_access_removed']) =>
     `You no longer have access to ${subjectValue(input.schoolName)}`,
   course_assigned: (input: EmailTemplateInputs['course_assigned']) =>
-    input.courseCount && input.courseCount > 1
+    input.lessonWhen ? `New lesson: ${subjectValue(input.courseName)}` : input.courseCount && input.courseCount > 1
       ? `You're now teaching ${input.courseCount} courses: ${subjectValue(input.courseName)}`
       : `You're now teaching ${subjectValue(input.courseName)}`,
   course_tutor_changed: (input: EmailTemplateInputs['course_tutor_changed']) =>

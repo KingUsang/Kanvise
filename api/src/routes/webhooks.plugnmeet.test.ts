@@ -1,10 +1,11 @@
+import { createHmac } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), hasAccess: vi.fn() }))
 vi.mock('../lib/student-course-access', () => ({ studentHasCourseAccess: mocks.hasAccess }))
 vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc } }))
-vi.mock('../plugnmeet/client', () => ({ verifyPlugNmeetWebhook: () => true }))
-vi.mock('../storage/r2', () => ({ createPresignedUpload: vi.fn(), verifyPrivateUpload: vi.fn() }))
+vi.mock('../plugnmeet/client', () => ({ verifyPlugNmeetWebhook: () => true, lessonIdOfRoom: (roomId: string) => roomId.replace(/-g\d+$/, '') }))
+vi.mock('../storage/r2', () => ({ createPresignedUpload: vi.fn(async () => ({ fileKey: 'key-1', presignedUrl: 'https://r2.example/put', expiresInSeconds: 900 })), verifyPrivateUpload: vi.fn() }))
 vi.mock('./supabase-email-hook', () => ({ handleSupabaseEmailHook: vi.fn() }))
 
 import { webhooksRouter } from './webhooks'
@@ -112,6 +113,108 @@ describe('PlugNmeet webhook inbox', () => {
     expect((await post(event('participant_joined', { participant: { user_id: STUDENT } }))).status).toBe(200)
     const done = calls.filter((call) => call.table === 'plugnmeet_webhook_inbox' && call.op === 'update')
     expect(done[0].payload).toMatchObject({ outcome: 'processed', last_error: null })
+  })
+
+  // The fake answers like Postgres: a room name compared with the uuid `id` column is an error.
+  const roomLookup = (current: string | null, rejoined = false) => {
+    const writes: string[] = []
+    const filters: string[] = []
+    const inboxUpdates: any[] = []
+    mocks.from.mockImplementation((table: string) => {
+      let op = 'select'
+      let payload: any
+      let found = false
+      let error: any = null
+      const builder: any = new Proxy({}, {
+        get(_target, prop: string) {
+          if (prop === 'then') {
+            return (resolve: any, reject: any) => {
+              if (table === 'plugnmeet_webhook_inbox' && op === 'update') inboxUpdates.push(payload)
+              if (op !== 'select' && table !== 'plugnmeet_webhook_inbox') writes.push(`${table}.${op}`)
+              const data = table === 'plugnmeet_webhook_inbox' && op === 'upsert' ? { id: 'i1', processed_at: null, attempts: 0 }
+                : table === 'plugnmeet_webhook_inbox' && op === 'select' && rejoined ? { id: 'i2' }
+                : table === 'attendance_records' && op === 'select' ? { id: 'a1', joined_at: new Date().toISOString() }
+                : table === 'live_classes' && found ? { ...liveClass, provider_room_id: current } : null
+              return Promise.resolve({ data, error }).then(resolve, reject)
+            }
+          }
+          return (...args: any[]) => {
+            if (['insert', 'update', 'upsert'].includes(prop)) { op = prop; payload = args[0] }
+            if (table === 'live_classes' && prop === 'or') {
+              filters.push(args[0])
+              const id = /,id\.eq\.(.*)$/.exec(args[0])?.[1] || ''
+              if (!/^[0-9a-f-]{36}$/i.test(id)) error = { message: `invalid input syntax for type uuid: "${id}"` }
+              else found = true
+            }
+            if (table === 'live_classes' && prop === 'eq' && args[0] === 'id' && op === 'select') {
+              filters.push(`id.eq.${args[1]}`)
+              found = true
+            }
+            if (table === 'live_classes' && prop === 'eq' && args[0] === 'provider_room_id') {
+              filters.push(`provider_room_id.eq.${args[1]}`)
+              found = args[1] === current
+            }
+            return builder
+          }
+        },
+      })
+      return builder
+    })
+    return { filters, inboxUpdates, writes }
+  }
+  const LESSON = '22222222-2222-4222-8222-222222222222'
+  const roomStarted = (roomId: string) => post(JSON.stringify({ id: 'evt-1', event: 'room_started', room: { room_id: roomId } }))
+
+  it('finds the lesson for a suffixed room without comparing it with the uuid id', async () => {
+    const { filters, inboxUpdates } = roomLookup(`${LESSON}-g1`)
+    expect((await roomStarted(`${LESSON}-g1`)).status).toBe(200)
+    expect(filters).toEqual([`provider_room_id.eq.${LESSON}-g1`])
+    expect(inboxUpdates[0]).toMatchObject({ outcome: 'processed', last_error: null })
+  })
+
+  it('ignores a late event from an earlier room of the same lesson', async () => {
+    const { inboxUpdates } = roomLookup(`${LESSON}-g2`)
+    expect((await roomStarted(`${LESSON}-g1`)).status).toBe(200)
+    expect(inboxUpdates[0]).toMatchObject({ outcome: 'ignored_unknown_room' })
+  })
+
+  it('keeps a recording from an earlier room with its lesson', async () => {
+    const { filters } = roomLookup(`${LESSON}-g2`)
+    const response = await post(JSON.stringify({ id: 'evt-1', event: 'recording_proceeded', room: { room_id: `${LESSON}-g1` }, recording_info: { record_id: 'rec-1' } }))
+    expect(response.status).toBe(200)
+    expect(filters).toEqual([`provider_room_id.eq.${LESSON}-g1`, `id.eq.${LESSON}`])
+  })
+
+  const leftEarlierRoom = () => post(JSON.stringify({ id: 'evt-1', event: 'participant_left', room: { room_id: `${LESSON}-g1` }, participant: { user_id: STUDENT } }))
+
+  it.each([null, `${LESSON}-g2`])('closes attendance when someone leaves an earlier room (current room %s)', async (current) => {
+    const { writes, inboxUpdates } = roomLookup(current)
+    expect((await leftEarlierRoom()).status).toBe(200)
+    expect(writes).toContain('attendance_records.update')
+    expect(inboxUpdates[0]).toMatchObject({ outcome: 'processed' })
+  })
+
+  it('keeps attendance open when they have already joined the newer room', async () => {
+    const { writes, inboxUpdates } = roomLookup(`${LESSON}-g2`, true)
+    expect((await leftEarlierRoom()).status).toBe(200)
+    expect(writes).toEqual([])
+    expect(inboxUpdates[0]).toMatchObject({ outcome: 'ignored_unknown_room' })
+  })
+
+  it('accepts a recording upload for an earlier room', async () => {
+    process.env.RECORDER_CALLBACK_SECRET = 'recorder-secret'
+    roomLookup(`${LESSON}-g2`)
+    const body = JSON.stringify({ room_id: `${LESSON}-g1`, recording_id: 'rec-1', file_size_bytes: 10 })
+    const signature = createHmac('sha256', 'recorder-secret').update(body).digest('hex')
+    const response = await webhooksRouter.request('/plugnmeet-recording-upload/prepare', { method: 'POST', body, headers: { 'X-Kanvise-Recorder-Signature': signature } })
+    expect(response.status).toBe(200)
+    delete process.env.RECORDER_CALLBACK_SECRET
+  })
+
+  it('still matches a room named with the bare lesson id', async () => {
+    const { filters } = roomLookup(LESSON)
+    expect((await roomStarted(LESSON)).status).toBe(200)
+    expect(filters).toEqual([`provider_room_id.eq.${LESSON},id.eq.${LESSON}`])
   })
 
   it('records an explicit ignored outcome for events without a known room', async () => {

@@ -136,7 +136,7 @@ export function NoSummaryDialog({ onCancel, onConfirm }: { onCancel: () => void;
     }
   }
   return (
-    <Dialog labelledBy={titleId} onClose={onCancel} closeOnBack className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm outline-none">
+    <Dialog labelledBy={titleId} onClose={onCancel} closeOnBack className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-2xl outline-none">
       <div className="rounded-2xl bg-white p-6 text-[#27242d] shadow-2xl">
         <h1 id={titleId} className="text-lg font-medium text-[#27242d]">Close this lesson without a summary?</h1>
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Reason (optional)">
@@ -177,7 +177,7 @@ export function MarkMissedDialog({ who, onCancel, onConfirm }: { who: string; on
     }
   }
   return (
-    <Dialog labelledBy={titleId} onClose={onCancel} closeOnBack className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm outline-none">
+    <Dialog labelledBy={titleId} onClose={onCancel} closeOnBack className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/60 p-4" panelClassName="w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-2xl outline-none">
       <div className="rounded-2xl bg-white p-6 text-[#27242d] shadow-2xl">
         <h1 id={titleId} className="text-lg font-medium text-[#27242d]">Mark this lesson as missed?</h1>
         <p className="mt-2 text-sm text-[#474551]">It gets no summary and counts on attendance.</p>

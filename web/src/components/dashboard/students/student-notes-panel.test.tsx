@@ -42,6 +42,8 @@ describe('Student notes (STU-06)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Pin/ }))
     await waitFor(() => expect(onPin).toHaveBeenCalledWith(expect.objectContaining({ id: 'n-1' }), true))
     fireEvent.click(screen.getByRole('button', { name: /^Delete/ }))
+    expect(onDelete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete note' }))
     await waitFor(() => expect(onDelete).toHaveBeenCalled())
   })
 

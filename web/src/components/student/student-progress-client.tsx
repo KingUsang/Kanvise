@@ -7,6 +7,7 @@ import type { ProgressMetrics, StudentProgress } from '@/lib/student-progress'
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { getApiUrl } from '@/config/api'
+import { useActiveAccountId } from '@/lib/account-preference'
 import { authenticatedFetch } from '@/lib/authenticated-fetch'
 
 function Metric({ label, value, detail, icon: Icon }: { label: string; value: string; detail: string; icon: typeof CalendarCheck2 }) {
@@ -26,8 +27,9 @@ function CourseProgress({ course }: { course: ProgressMetrics & { id: string; na
 }
 
 export function StudentProgressClient() {
+  const accountId = useActiveAccountId()
   const progressQuery = useQuery<StudentProgress>({
-    queryKey: ['student-progress'],
+    queryKey: ['student-progress', accountId ?? null],
     queryFn: async () => {
       const response = await authenticatedFetch(createClient(), `${getApiUrl()}/dashboard/student/progress`, { cache: 'no-store' })
       const body = await response.json().catch(() => null)

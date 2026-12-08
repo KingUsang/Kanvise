@@ -13,8 +13,8 @@ import { TimePicker } from './time-picker'
 /** `paid`: money already changed hands but the amount is not shown (the change-your-time page). */
 export type BookingPageInfo = { tutorName: string; title: string; durationMinutes: number; priceLabel?: string | null; paid?: boolean }
 export type Booker = { name: string; email: string }
-/** `taken` sends the booker back to the calendar. */
-export type BookResult = { ok: true; manageUrl?: string } | { ok: false; taken?: boolean; message: string }
+/** `taken` sends the booker back to the calendar. `redirecting`: they are on their way to pay. */
+export type BookResult = { ok: true; manageUrl?: string; redirecting?: boolean } | { ok: false; taken?: boolean; message: string }
 
 export function BookingOff({ tutorName }: { tutorName?: string }) {
   return (
@@ -29,15 +29,17 @@ export function BookingOff({ tutorName }: { tutorName?: string }) {
 
 /**
  * The public booking page: pick a time, give name and email, done. No account
- * needed. With `paidBy` the lesson is already paid for, so only the time is asked.
+ * needed. With `payFirst` the last button goes to payment; with `paidBy` the
+ * lesson is already paid for, so only the time is asked.
  */
-export function BookingFlow({ info, slots, zone: startZone, today, online = true, onBook, initial, paidBy }: {
+export function BookingFlow({ info, slots, zone: startZone, today, online = true, onBook, initial, paidBy, payFirst }: {
   info: BookingPageInfo
   slots: string[] | null
   zone: string
   today: Date
   online?: boolean
   paidBy?: Booker
+  payFirst?: { price: string; inNaira: boolean }
   onBook: (slot: string, booker: Booker) => Promise<BookResult>
   initial?: { day?: string; slot?: string; step?: 'pick' | 'details' | 'done'; failure?: string; manageUrl?: string }
 }) {
@@ -58,6 +60,8 @@ export function BookingFlow({ info, slots, zone: startZone, today, online = true
     setFailure(null)
     const result = await onBook(slot, { name: booker.name.trim(), email: booker.email.trim() })
       .catch((): BookResult => ({ ok: false, message: "We couldn't book that time. Try again." }))
+    // The button stays busy while the payment page opens.
+    if (result.ok && result.redirecting) return
     setBusy(false)
     if (result.ok) {
       setManageUrl(result.manageUrl)
@@ -127,12 +131,13 @@ export function BookingFlow({ info, slots, zone: startZone, today, online = true
                 <Field label="Your name">
                   <input required autoComplete="name" value={booker.name} onChange={(event) => setBooker({ ...booker, name: event.target.value })} className={fieldControlClassName} />
                 </Field>
-                <Field label="Email" hint="We'll email your lesson link here.">
+                <Field label="Email" hint={payFirst ? "We'll email your receipt and lesson link here." : "We'll email your lesson link here."}>
                   <input required type="email" autoComplete="email" value={booker.email} onChange={(event) => setBooker({ ...booker, email: event.target.value })} className={fieldControlClassName} />
                 </Field>
               </>
             )}
-            <Button type="submit" className="w-full" icon={false} pending={busy} pendingLabel="Booking…" disabled={!online}>Book lesson</Button>
+            <Button type="submit" className="w-full" icon={false} pending={busy} pendingLabel={payFirst ? 'Opening payment…' : 'Booking…'} disabled={!online}>{payFirst ? `Pay ${payFirst.price} and book` : 'Book lesson'}</Button>
+            {payFirst ? <p className="text-center text-dashboard-small text-dashboard-muted">We hold this time for 20 minutes while you pay.{payFirst.inNaira ? " You'll be charged in naira." : ''}</p> : null}
           </form>
         )}
       </div>

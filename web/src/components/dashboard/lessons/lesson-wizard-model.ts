@@ -33,9 +33,6 @@ export type WizardValues = {
   record: boolean
   payment: PaymentValues
   /** Paid one lesson only: the payer picks the time after paying, from the tutor's hours. */
-  pickTime: boolean
-  pickMinutes: number
-  pickSource: 'kanvise' | 'calendly'
   courseId: string
   studentIds: string[]
   tutorId: string
@@ -94,9 +91,6 @@ export function emptyWizardValues(input: { zone: string; minutes: number; now?: 
     startNow: false,
     record: false,
     payment: emptyPaymentValues(),
-    pickTime: false,
-    pickMinutes: 60,
-    pickSource: 'kanvise',
     courseId: input.courseId ?? '',
     studentIds: input.studentIds ?? [],
     tutorId: input.tutorId ?? '',
@@ -367,5 +361,3 @@ export function clockChangeNotices(values: WizardValues, students: ZoneStudent[]
   }
   return notices
 }
-
-export const PICK_MINUTES = [30, 45, 60, 90] as const

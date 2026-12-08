@@ -181,6 +181,8 @@ is the starting value of a switch. **Setting** names where the switch is.
 
 #### NTF-110 · A course is given to a tutor
 
+*One-off lessons:* the hidden course behind them sends no course notice (NTF-110 or NTF-111). A tutor someone else gave the lesson to gets "New lesson" with its time and a link to the lesson; nothing when a student booked it, because the booking email already told the tutor.
+
 - **Fires:** immediately, when the tutor is saved on a course: creating the
   course (04 CW-3), **Courses** in Add tutor (19 TM-03), or **Remove and
   reassign** (19 TM-06).

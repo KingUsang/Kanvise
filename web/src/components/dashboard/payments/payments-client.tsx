@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Card } from '@/components/ui/card'
+import { AlertDialog } from '@/components/ui/dialog'
 import { LinkButton } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { Sheet } from '@/components/ui/sheet'
@@ -31,6 +32,8 @@ export default function PaymentsClient() {
   const [page, setPage] = useState(1)
   const [bankOpen, setBankOpen] = useState(false)
   const [detail, setDetail] = useState<PaymentOrder | null>(null)
+  const [linkToClose, setLinkToClose] = useState<PaymentLink | null>(null)
+  const [closingLink, setClosingLink] = useState(false)
 
   const overview = useQuery({ queryKey: paymentsPageKeys.overview(accountId), queryFn: fetchPaymentsOverview })
   const account = overview.data?.subaccount ?? null
@@ -71,12 +74,17 @@ export default function PaymentsClient() {
   }
 
   async function closeLink(link: PaymentLink) {
+    if (closingLink) return
+    setClosingLink(true)
     try {
       await closePaymentLink(link.id)
+      setLinkToClose(null)
       toast.success('Link closed.')
       refreshAll()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "We couldn't close the link. Try again.")
+    } finally {
+      setClosingLink(false)
     }
   }
 
@@ -153,7 +161,7 @@ export default function PaymentsClient() {
                     links={links.data}
                     onCopy={(link) => void copy(link)}
                     onEmail={(link) => { window.location.href = `mailto:${link.client_email ?? ''}?subject=${encodeURIComponent(link.title)}&body=${encodeURIComponent(shareText(link))}` }}
-                    onClose={(link) => void closeLink(link)}
+                    onClose={(link) => setLinkToClose(link)}
                     whatsappHref={(link) => whatsappShareUrl(shareText(link))}
                   />
                 ) : <Skeleton className="h-48 rounded-dashboard-panel" />}
@@ -179,6 +187,7 @@ export default function PaymentsClient() {
                 <span className="text-right tabular-nums">
                   <span className="block text-dashboard-muted">Student paid ₦{payment.amount?.toLocaleString()}</span>
                   <span className="block font-medium text-dashboard-foreground">You receive ₦{payment.centre_amount?.toLocaleString()}</span>
+                  <span className="block text-dashboard-small text-dashboard-muted">less Paystack&apos;s charge</span>
                 </span>
               </li>
             ))}
@@ -221,6 +230,17 @@ export default function PaymentsClient() {
       </Sheet>
 
       <PayoutAccountDialog open={bankOpen} onClose={() => setBankOpen(false)} existing={account} onSaved={refreshAll} />
+
+      <AlertDialog
+        open={linkToClose !== null}
+        title="Close this payment link?"
+        description={linkToClose ? `People with "${linkToClose.title}" will no longer be able to pay through it.` : ''}
+        confirmLabel="Close link"
+        tone="danger"
+        pending={closingLink}
+        onConfirm={() => { if (linkToClose) void closeLink(linkToClose) }}
+        onCancel={() => setLinkToClose(null)}
+      />
     </div>
   )
 }

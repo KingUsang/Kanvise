@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, ChevronDown, Loader2, Search } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
+import { useAnchoredPosition } from '@/components/ui/anchored-position'
 import { Button } from '@/components/ui/button'
 import { ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
@@ -43,6 +45,10 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const request = useRef(0)
+  const comboAnchorRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const listOpen = open && menuOpen && !banks.isPending
+  const listPosition = useAnchoredPosition(listOpen, comboAnchorRef, listRef, 'bottom-start')
 
   const shown = useMemo(() => {
     const term = query.trim().toLocaleLowerCase()
@@ -126,7 +132,7 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
 
         <div className="space-y-1.5">
           <label htmlFor={`${listId}-input`} className="block text-sm font-normal text-dashboard-foreground">Bank</label>
-          <div className="relative">
+          <div ref={comboAnchorRef} className="relative">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
             <input
               id={`${listId}-input`}
@@ -152,8 +158,22 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
               }}
             />
             <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
-            {menuOpen && !banks.isPending ? (
-              <ul id={listId} role="listbox" aria-label="Banks" className="absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface py-1 shadow-lg">
+            {listOpen && typeof document !== 'undefined' ? createPortal(
+              <ul
+                ref={listRef}
+                id={listId}
+                role="listbox"
+                aria-label="Banks"
+                style={{
+                  position: 'fixed',
+                  top: listPosition?.top ?? 0,
+                  left: listPosition?.left ?? 0,
+                  width: comboAnchorRef.current?.offsetWidth || undefined,
+                  maxHeight: listPosition ? Math.min(224, Math.max(120, listPosition.maxHeight)) : 224,
+                  visibility: listPosition ? 'visible' : 'hidden',
+                }}
+                className="z-[70] overflow-y-auto rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface py-1 shadow-lg"
+              >
                 {shown.length > 0 ? shown.map((item, index) => (
                   <li
                     key={item.id}
@@ -168,7 +188,8 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
                     {item.name}
                   </li>
                 )) : <li className="px-3 py-3 text-dashboard-muted">No bank matches that search.</li>}
-              </ul>
+              </ul>,
+              document.body,
             ) : null}
           </div>
         </div>

@@ -14,7 +14,7 @@ import { fetchCourseChoices } from '@/lib/team-api'
 import { toast } from '@/lib/toast'
 
 export type Creating =
-  | { kind: 'lesson'; courseId?: string }
+  | { kind: 'lesson'; courseId?: string; who?: 'student' }
   | { kind: 'course' }
   | { kind: 'student'; tab: AddStudentTab }
   | { kind: 'tutor' }
@@ -22,7 +22,7 @@ export type Creating =
 /** The addresses that mean "make a new one". Each page still opens its own from the same address. */
 export function creatingFrom(url: URL): Creating | null {
   const query = url.searchParams
-  if (url.pathname === '/dashboard/lessons' && query.get('new') === '1') return { kind: 'lesson', courseId: query.get('course') ?? undefined }
+  if (url.pathname === '/dashboard/lessons' && query.get('new') === '1') return { kind: 'lesson', courseId: query.get('course') ?? undefined, ...(query.get('who') === 'student' ? { who: 'student' as const } : {}) }
   if (url.pathname === '/dashboard/courses' && query.get('new') === '1') return { kind: 'course' }
   const add = query.get('add')
   if (url.pathname === '/dashboard/students' && (add === 'one' || add === 'import')) return { kind: 'student', tab: add }
@@ -100,7 +100,7 @@ function CreateForm({ creating, onChange }: { creating: Creating; onChange: (nex
   // Whatever the page behind shows may now be out of date.
   const refresh = () => void queryClient.invalidateQueries()
 
-  if (creating.kind === 'lesson') return <NewLessonWizardContainer open lockedCourseId={creating.courseId} onClose={close} onCreated={() => { close(); refresh() }} />
+  if (creating.kind === 'lesson') return <NewLessonWizardContainer open lockedCourseId={creating.courseId} startWho={creating.who} onClose={close} onCreated={() => { close(); refresh() }} />
   if (creating.kind === 'course') return <NewCourseWizardContainer open onClose={close} onCreated={(course) => { close(); refresh(); router.push(`/dashboard/courses/${course.id}`) }} />
   if (creating.kind === 'student') {
     return <AddStudentDialog

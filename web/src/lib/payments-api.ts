@@ -229,12 +229,11 @@ export async function fetchAvailability(tutorId?: string): Promise<Availability>
   return (await apiRequest<{ data: Availability }>(`${getApiUrl()}/availability${query}`, "We couldn't load your hours.")).data
 }
 
-export async function saveAvailability(input: { tutor_id?: string; windows: HoursWindow[]; settings: BookingRules }): Promise<Availability> {
+export async function saveAvailability(input: { tutor_id?: string; windows: HoursWindow[]; settings: BookingRules; hours_changed?: boolean }): Promise<Availability> {
   return (await apiRequest<{ data: Availability }>(`${getApiUrl()}/availability`, "We couldn't save your hours. Try again.", json('PUT', input))).data
 }
 
 export type CalendlyStatus = { configured: boolean; connected: boolean; email: string | null; event_type: { uri: string; name: string | null } | null }
-export type CalendlyEventType = { uri: string; name: string; duration: number }
 export const calendlyKeys = { status: (accountId: string | null | undefined) => ['calendly', accountId ?? null, 'status'] as const }
 
 export async function fetchCalendlyStatus(): Promise<CalendlyStatus> {
@@ -242,12 +241,6 @@ export async function fetchCalendlyStatus(): Promise<CalendlyStatus> {
 }
 export async function startCalendlyConnect(): Promise<string> {
   return (await apiRequest<{ data: { url: string } }>(`${getApiUrl()}/calendly/connect`, "We couldn't start the Calendly connection. Try again.", json('POST', {}))).data.url
-}
-export async function fetchCalendlyEventTypes(): Promise<CalendlyEventType[]> {
-  return (await apiRequest<{ data: CalendlyEventType[] }>(`${getApiUrl()}/calendly/event-types`, "We couldn't load your Calendly event types.")).data
-}
-export async function chooseCalendlyEventType(input: { uri: string; name: string }) {
-  return (await apiRequest<{ data: { uri: string; name: string } }>(`${getApiUrl()}/calendly/event-type`, "We couldn't save that event type. Try again.", json('PUT', input))).data
 }
 export async function disconnectCalendly() {
   await apiRequest(`${getApiUrl()}/calendly`, "We couldn't disconnect Calendly. Try again.", { method: 'DELETE' })

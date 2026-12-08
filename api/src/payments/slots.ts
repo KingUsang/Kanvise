@@ -16,6 +16,8 @@ const partsOf = (at: Date, timeZone: string) => {
   return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute'), second: get('second') }
 }
 
+export { partsOf as wallClock }
+
 /** The UTC instant at which a wall-clock time happens in `timeZone`. Skipped (spring forward) times return null. */
 export function zonedToUtc(date: string, time: string, timeZone: string): Date | null {
   const [year, month, day] = date.split('-').map(Number)

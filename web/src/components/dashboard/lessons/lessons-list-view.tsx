@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -106,8 +106,10 @@ export type LessonsListViewProps = {
   onFiltersChange: (next: Partial<LessonFilters>) => void
   onRetry: () => void
   onNew: () => void
-  /** The tutor's booking link, for people who teach. */
+  /** The tutor's booking links, for people who teach. Without it there is no switch. */
   bookingLinks?: ReactNode
+  view?: 'lessons' | 'links'
+  onViewChange?: (view: 'lessons' | 'links') => void
 }
 
 function sortOf(filters: LessonFilters, key: string) {
@@ -125,8 +127,13 @@ function nextSort(filters: LessonFilters, key: string): LessonFilters['sort'] {
 }
 
 /** Lessons list (LL-01) with its empty, loading, error and no-results states. */
-export function LessonsListView({ state, filters, canSchedule, canCreateCourse, showTutors, tutors = [], students, courses, pathname, search, onFiltersChange, onRetry, onNew, bookingLinks = null }: LessonsListViewProps) {
+export function LessonsListView({ state, filters, canSchedule, canCreateCourse, showTutors, tutors = [], students, courses, pathname, search, onFiltersChange, onRetry, onNew, bookingLinks = null, view = 'lessons', onViewChange = () => {} }: LessonsListViewProps) {
   const [draft, setDraft] = useState({ student_id: filters.student_id, course_id: filters.course_id, tutor_id: filters.tutor_id, from: filters.from, to: filters.to })
+  const [searchValue, setSearchValue] = useState(filters.q)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (document.activeElement !== searchInputRef.current) setSearchValue(filters.q)
+  }, [filters.q])
   const ready = state.kind === 'ready' ? state.list : null
   const studentName = students.find((student) => student.id === filters.student_id)?.name
   const courseName = courses.find((course) => course.id === filters.course_id)?.name
@@ -148,9 +155,27 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
       primaryAction={newAction}
       phonePrimary="full-width"
     />
-    {bookingLinks}
+    {bookingLinks ? (
+      <div role="group" aria-label="Show" className="inline-flex gap-1 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface p-1">
+        {([['lessons', 'Lessons'], ['links', 'Booking links']] as const).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={view === id} onClick={() => onViewChange(id)}
+            className={`dashboard-press min-h-11 rounded-dashboard-control px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-dashboard-focus ${view === id ? 'bg-dashboard-entity-lesson-tint text-dashboard-primary' : 'text-dashboard-muted hover:text-dashboard-foreground'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+    ) : null}
     </>
   )
+
+  if (bookingLinks && view === 'links') {
+    return (
+      <div className="space-y-4">
+        {header}
+        <div className="animate-dashboard-chip-in">{bookingLinks}</div>
+      </div>
+    )
+  }
 
   if (ready && !ready.hasLessons) {
     return (
@@ -171,6 +196,7 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
   }
 
   const clearAll = () => {
+    setSearchValue('')
     setDraft({ student_id: '', course_id: '', tutor_id: '', from: '', to: '' })
     onFiltersChange({ q: '', student_id: '', course_id: '', tutor_id: '', from: '', to: '', page: 1 })
   }
@@ -197,11 +223,16 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
         <div className="relative min-w-0 flex-1 basis-full sm:max-w-md sm:basis-56">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
           <input
+            ref={searchInputRef}
             type="search"
             aria-label="Search lessons"
             placeholder="Search lessons…"
-            defaultValue={filters.q}
-            onChange={(event) => onFiltersChange({ q: event.target.value, page: 1 })}
+            value={searchValue}
+            onChange={(event) => {
+              const next = event.target.value
+              setSearchValue(next)
+              onFiltersChange({ q: next, page: 1 })
+            }}
             className={`${fieldControlClassName} min-h-11 pl-9`}
           />
         </div>

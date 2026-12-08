@@ -178,6 +178,31 @@ describe('payment links (payer side)', () => {
     fetchSpy.mockRestore()
   })
 
+  it('holds the chosen time before asking Paystack, and hands that browser its booking pass', async () => {
+    const start = '2037-03-04T09:00:00.000Z'
+    const picks = { lesson_id: null, course_id: null, booking: 'payer_picks', booking_source: 'kanvise', duration_minutes: 60, price_currency: 'NGN' }
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ status: true, data: { authorization_url: 'https://checkout.paystack.com/x' } }), { status: 200 }))
+
+    // An ordinary payment link takes no time with the payment.
+    let token = await offerWithToken(picks)
+    expect((await post(publicPaymentsRouter, `/${token}/checkout`, { ...payer, starts_at: start }, { 'Idempotency-Key': KEY })).status).toBe(400)
+
+    token = await offerWithToken(picks)
+    mocks.db.rows('booking_pages').push({ id: 'page-1', offer_id: OFFER })
+    mocks.db.rpcHandlers.hold_booking_time = () => ({ error: { message: 'SLOT_TAKEN' } })
+    const taken = await post(publicPaymentsRouter, `/${token}/checkout`, { ...payer, starts_at: start }, { 'Idempotency-Key': KEY })
+    expect((await taken.json()).code).toBe('SLOT_TAKEN')
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    token = await offerWithToken(picks)
+    mocks.db.rows('booking_pages').push({ id: 'page-1', offer_id: OFFER })
+    mocks.db.rpcHandlers.hold_booking_time = () => ({ data: null })
+    const held = await post(publicPaymentsRouter, `/${token}/checkout`, { ...payer, starts_at: start }, { 'Idempotency-Key': KEY })
+    expect((await held.json()).data.booking_token).toBeTruthy()
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    fetchSpy.mockRestore()
+  })
+
   it('needs an Idempotency-Key and valid details, and never calls Paystack without them', async () => {
     const token = await offerWithToken()
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
@@ -236,6 +261,8 @@ describe('payment links (payer side)', () => {
     expect(urls[0]).toContain('/subaccount/ACCT_1')
     expect(JSON.parse(String((fetchSpy.mock.calls[0][1] as any).body))).toEqual({ percentage_charge: 0 })
     expect(urls[1]).toContain('/transaction/initialize')
+    // The tutor pays Paystack's charge.
+    expect(JSON.parse(String((fetchSpy.mock.calls[1][1] as any).body))).toMatchObject({ subaccount: 'ACCT_1', bearer: 'subaccount' })
     fetchSpy.mockRestore()
   })
 

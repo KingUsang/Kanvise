@@ -244,7 +244,7 @@ export function KaviSection({
         size="lg"
       >
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2 md:hidden">
+          <div className={`flex items-center justify-between gap-2 ${mobileSingleView ? '' : 'md:hidden'}`}>
             <button
               type="button"
               onClick={() =>

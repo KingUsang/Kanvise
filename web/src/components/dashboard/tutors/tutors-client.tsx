@@ -130,7 +130,7 @@ export function TutorsClient() {
         onAdd={() => setAdding(true)}
         onAddMe={() => setAddingMe(true)}
         onRetry={() => void list.refetch()}
-        onClear={() => router.replace(pathname, { scroll: false })}
+        onClear={() => { setTyped(null); lastQ.current = ''; router.replace(pathname, { scroll: false }) }}
         onAction={(action, row) => void onAction(action, row)}
       />
       <AddTutorDialog

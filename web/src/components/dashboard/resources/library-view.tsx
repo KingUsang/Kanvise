@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Folder as FolderIcon, MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Menu, type MenuItem } from '@/components/ui/menu'
@@ -87,7 +87,7 @@ function FileTable({ files, filters, onFilters, onAction }: {
   const sortState = (sort: LibraryFilters['sort']) => (filters.sort === sort ? (filters.dir === 'asc' ? 'ascending' : 'descending') : 'none')
   return (
     <div className="min-w-0">
-      <div className="hidden overflow-hidden rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface md:block">
+      <div className="hidden overflow-x-auto rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface md:block">
         <table className="w-full border-collapse text-left text-dashboard-small">
           <caption className="sr-only">Files</caption>
           <thead className="border-b border-dashboard-outline bg-dashboard-surface-subtle text-dashboard-secondary font-medium text-dashboard-muted">
@@ -180,6 +180,11 @@ export type LibraryViewProps = {
 /** Library (RS-01): folders, files, search, filters, and every state. */
 export function LibraryView({ state, filters, courses, agency, onFilters, onUpload, onNewFolder, onFileAction, onFolderAction, onRetry, deleted }: LibraryViewProps) {
   const [draft, setDraft] = useState({ type: filters.type, visibility: filters.visibility, course: filters.course, from: filters.from, to: filters.to })
+  const [searchValue, setSearchValue] = useState(filters.q)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (document.activeElement !== searchInputRef.current) setSearchValue(filters.q)
+  }, [filters.q])
   const library = state.kind === 'ready' ? state.library : null
   const inFolder = library?.folder ?? null
   const courseName = courses.find((course) => course.id === filters.course)?.name
@@ -207,7 +212,7 @@ export function LibraryView({ state, filters, courses, agency, onFilters, onUplo
   if (state.kind === 'error') return <div className="space-y-6">{header}<ErrorState message="We couldn't load your files." onRetry={onRetry} /></div>
   const { library: ready } = state
   const showFolders = !inFolder && ready.folders.length > 0
-  const clearAll = () => { setDraft({ type: '', visibility: '', course: '', from: '', to: '' }); onFilters({ q: '', type: '', visibility: '', course: '', from: '', to: '', page: 1 }) }
+  const clearAll = () => { setSearchValue(''); setDraft({ type: '', visibility: '', course: '', from: '', to: '' }); onFilters({ q: '', type: '', visibility: '', course: '', from: '', to: '', page: 1 }) }
 
   let list: ReactNode
   if (ready.files.length === 0) {
@@ -255,7 +260,7 @@ export function LibraryView({ state, filters, courses, agency, onFilters, onUplo
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="relative min-w-0 flex-1 basis-full sm:basis-56">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dashboard-muted" />
-            <input type="search" aria-label="Search files" placeholder="Search files…" defaultValue={filters.q} onChange={(event) => onFilters({ q: event.target.value, page: 1 })} className={`${fieldControlClassName} pl-9`} />
+            <input ref={searchInputRef} type="search" aria-label="Search files" placeholder="Search files…" value={searchValue} onChange={(event) => { const next = event.target.value; setSearchValue(next); onFilters({ q: next, page: 1 }) }} className={`${fieldControlClassName} pl-9`} />
           </div>
           {!inFolder ? (
             <label className="flex min-h-11 items-center gap-2 text-dashboard-small font-medium text-dashboard-foreground">

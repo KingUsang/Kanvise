@@ -177,7 +177,8 @@ export default function PlugNmeetClassroom({ roomId, joinToken, serverUrl, clien
       for (const node of cssNodes) node.remove()
       for (const node of scriptNodes) node.remove()
       document.cookie = `pnm_access_token=; Path=/; Max-Age=0; SameSite=Strict${window.location.protocol === 'https:' ? '; Secure' : ''}`
-      delete window.plugNmeetConfig
+      // PlugNmeet can leave this property non-deletable, which makes `delete` throw.
+      Reflect.deleteProperty(window, 'plugNmeetConfig')
       delete window.__kanvisePlugNmeetReady
     }
   }, [clientFiles.css_files, clientFiles.js_files, joinToken, roomId, serverUrl, shareUrl])

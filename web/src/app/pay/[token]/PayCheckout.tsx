@@ -81,6 +81,7 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
   const [failure, setFailure] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const pendingRef = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
   // One key per attempt: a double click reuses the same checkout, a changed form gets a new one.
   const key = useRef<string>(crypto.randomUUID())
 
@@ -95,7 +96,13 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
       if (studentEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail.trim())) found.studentEmail = 'Enter a valid email address.'
     }
     setErrors(found)
-    return Object.keys(found).length === 0
+    if (Object.keys(found).length > 0) {
+      window.requestAnimationFrame(() => {
+        formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
+      })
+      return false
+    }
+    return true
   }
 
   async function pay(second = false) {
@@ -143,7 +150,7 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
       ) : offer.currency !== 'NGN' && offer.rate_unavailable ? (
         <Alert tone="warning" role="status">Prices in {offer.currency} can&apos;t be paid right now. Try again later.</Alert>
       ) : (
-        <form onSubmit={(event) => { event.preventDefault(); void pay() }} noValidate className="space-y-4">
+        <form ref={formRef} onSubmit={(event) => { event.preventDefault(); void pay() }} noValidate className="space-y-4 pb-24 sm:pb-0">
           <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Your details</h2>
           <Field label="Your name" error={errors.name}><input className={fieldControlClassName} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} /></Field>
           <Field label="Your email" error={errors.email} hint="Your receipt and lesson details are sent here."><input type="email" inputMode="email" className={fieldControlClassName} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
@@ -169,7 +176,7 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
 
           {failure ? <Alert role="alert">{failure}</Alert> : null}
 
-          <div className="fixed inset-x-0 bottom-0 border-t border-dashboard-outline bg-dashboard-page p-4 sm:static sm:border-0 sm:bg-transparent sm:p-0">
+          <div className="fixed inset-x-0 bottom-0 border-t border-dashboard-outline bg-dashboard-page p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:static sm:border-0 sm:bg-transparent sm:p-0">
             <div className="mx-auto max-w-md">
               <button type="submit" disabled={pending} className="dashboard-press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-dashboard-control bg-dashboard-primary px-4 font-medium text-on-primary disabled:opacity-60">
                 <Lock aria-hidden="true" className="size-4" />{pending ? 'Opening Paystack…' : `Pay ${offer.price}`}

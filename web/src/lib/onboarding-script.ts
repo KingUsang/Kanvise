@@ -178,6 +178,7 @@ export function onboardingReducer(state: OnboardingState, event: OnboardingEvent
     }
     case 'back': {
       // Going back keeps the previous answer selected.
+      if (state.step === 'saving') return { ...state, step: isTeam(state.answers) ? 'agency' : QUESTION_ORDER[QUESTION_ORDER.length - 1] }
       if (state.step === 'agency') return { ...state, step: QUESTION_ORDER[QUESTION_ORDER.length - 1] }
       const index = questionNumber(state.step)
       if (index === null || index === 0) return state

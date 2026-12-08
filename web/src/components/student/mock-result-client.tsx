@@ -14,7 +14,7 @@ export function MockResultClient({ data }: { data: ResultData }) {
   const score = Number(attempt.total_score || 0)
   const total = Number(attempt.total_marks || 0)
   const percentage = total > 0 ? Math.round(score / total * 100) : 0
-  const passed = data.mock.pass_mark == null ? null : percentage >= Number(data.mock.pass_mark)
+  const passed = data.theory_grading_pending || data.mock.pass_mark == null ? null : percentage >= Number(data.mock.pass_mark)
 
   return <div className="mx-auto max-w-5xl px-4 py-7 pb-24 sm:px-6 lg:py-10">
     <Link href="/dashboard/student/mocks" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#2e2877]"><ChevronLeft size={17} />Back to quizzes</Link>

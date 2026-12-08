@@ -305,7 +305,7 @@ attendanceRouter.get('/records', async (c) => {
   // Fetch enrolments optimally using the database (PostgREST OR syntax without quotes)
   let enrolmentsQuery = supabase
     .from('enrolments')
-    .select('student_id, course_id, sub_programme_id, programme_id, user_profiles(first_name, last_name)')
+    .select('student_id, course_id, sub_programme_id, programme_id, user_profiles!enrolments_student_id_fkey(first_name, last_name)')
     .eq('school_id', schoolId)
 
   const orConditions = []

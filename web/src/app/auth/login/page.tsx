@@ -100,12 +100,17 @@ function LoginContent() {
   const googleHref = `/api/auth/google?intent=${flow === 'student' ? 'student' : 'login'}${redirectParams ? `&return_to=${encodeURIComponent(redirectParams)}` : ''}${registrationIntent ? `&registration_intent=${encodeURIComponent(registrationIntent)}` : ''}`
   const handleGoogle = async (event: MouseEvent<HTMLAnchorElement>) => {
     if (flow !== 'student' || registrationIntent) return
-    event.preventDefault(); setLoading(true); setError(null)
+    event.preventDefault()
+    if (loading) return
+    setLoading(true); setError(null)
     try {
       if (!redirectParams) throw new Error('Open the class or quiz you want to join, then continue with Google.')
       const intent = await createStudentRegistrationIntent(redirectParams)
       window.location.assign(`/api/auth/google?intent=student&return_to=${encodeURIComponent(redirectParams)}&registration_intent=${encodeURIComponent(intent)}`)
-    } catch { setError("We couldn't start Google sign-in right now. Try again."); setLoading(false) }
+    } catch (reason) {
+      setError(reason instanceof Error && reason.message ? reason.message : "We couldn't start Google sign-in right now. Try again.")
+      setLoading(false)
+    }
   }
 
   return <AuthShell>
@@ -115,8 +120,8 @@ function LoginContent() {
       <GoogleAuthButton href={googleHref} onClick={handleGoogle} label="Continue with Google" />
       <AuthMethodDivider />
       <form onSubmit={handleLogin} className="space-y-5">
-        <div><AuthLabel htmlFor="email">Email address</AuthLabel><div className="relative"><Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b8796]" size={18}/><input id="email" name="email" type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className={`${authInputClass} pl-11`} placeholder="you@example.com" /></div></div>
-        <div><AuthLabel htmlFor="password">Password</AuthLabel><div className="relative"><Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b8796]" size={18}/><input id="password" name="password" type={showPassword ? 'text' : 'password'} required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className={`${authInputClass} pl-11 pr-12`} placeholder="Enter your password"/><button type="button" onClick={() => setShowPassword(value => !value)} className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7] hover:text-[#2e2877]" aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></div>
+        <div><AuthLabel htmlFor="email">Email address</AuthLabel><div className="relative"><Mail aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b8796]" size={18}/><input id="email" name="email" type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className={`${authInputClass} pl-11`} placeholder="you@example.com" /></div></div>
+        <div><AuthLabel htmlFor="password">Password</AuthLabel><div className="relative"><Lock aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b8796]" size={18}/><input id="password" name="password" type={showPassword ? 'text' : 'password'} required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className={`${authInputClass} pl-11 pr-12`} placeholder="Enter your password"/><button type="button" onClick={() => setShowPassword(value => !value)} className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7] hover:text-[#2e2877]" aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></div>
         <button type="submit" disabled={loading} className={authPrimaryButtonClass}>{loading ? <><Loader2 className="animate-spin" size={18}/>Signing in…</> : <>Sign in<ArrowRight size={16}/></>}</button>
       </form>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#e8e5ee] pt-5 text-sm">

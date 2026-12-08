@@ -101,7 +101,7 @@ function Tutor({ state }: { state: string }) {
           </>
         )}
       </div>
-      {mounted && sheet ? <NewBookingLinkSheet open canCharge currency="NGN" savedFeePayer={savedFeePayer} onClose={() => setSheet(false)} onCreate={(next) => { if (next.rememberFeePayer && next.feePayer) setSavedFeePayer(next.feePayer); setLink({ ...next, created: true }); setSheet(false) }} /> : null}
+      {mounted && sheet ? <NewBookingLinkSheet open canCharge onClose={() => setSheet(false)} onCreate={(next) => { setLink({ ...next, created: true }); setSheet(false) }} /> : null}
     </main>
   )
 }

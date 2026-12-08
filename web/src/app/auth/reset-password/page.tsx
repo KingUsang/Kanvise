@@ -72,6 +72,7 @@ export default function ResetPasswordPage() {
     // Imported students already have a roster profile and programme enrolment.
     // Their invitation only creates a login, so record that this profile is now
     // active once they have chosen a password.
+    let hasWarning = false;
     try {
       const { data: { user: currentUser } } = await supabase.auth.getUser();
       const appRole = currentUser?.app_metadata?.kanvise_role || currentUser?.app_metadata?.role;
@@ -90,13 +91,16 @@ export default function ResetPasswordPage() {
         }
       }
     } catch (activationError) {
-      console.error('Could not mark Learner profile active:', activationError);
+      console.error('Could not mark student profile active:', activationError);
+      hasWarning = true;
       setActivationWarning('Your password was changed, but we could not finish activating your profile. Sign in and complete your details if asked.');
     }
 
     setSuccess(true);
     setLoading(false);
-    
+
+    if (hasWarning) return;
+
     // Automatically redirect to appropriate dashboard based on role
     setTimeout(async () => {
       // The updateUser call usually updates the session, but we can explicitly get the user
@@ -127,11 +131,17 @@ export default function ResetPasswordPage() {
         : success ? <div className="text-center">
           <h1 className="text-[1.75rem] font-medium tracking-[-.02em] text-[#1b1c1c]">Password updated</h1>
           <p className="mt-3 text-sm leading-6 text-[#625e6e]">Your password has been changed.</p>
-          {activationWarning ? <p role="alert" className="mt-3 text-sm leading-6 text-[#a33a2b]">{activationWarning}</p> : null}
-          <div className="mt-7 flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#dedce5] text-sm text-[#625e6e]"><Loader2 className="h-4 w-4 animate-spin"/>Opening your account…</div>
+          {activationWarning ? (
+            <>
+              <p role="alert" className="mt-3 text-sm leading-6 text-[#a33a2b]">{activationWarning}</p>
+              <Link href="/auth/login" className={`mt-7 ${authPrimaryButtonClass}`}>Continue to sign in</Link>
+            </>
+          ) : (
+            <div className="mt-7 flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#dedce5] text-sm text-[#625e6e]"><Loader2 className="h-4 w-4 animate-spin"/>Opening your account…</div>
+          )}
         </div> : !recoveryVerified ? <div className="py-6 text-center">
           <h1 className="text-[1.75rem] font-medium tracking-[-.02em] text-[#1b1c1c]">This reset link can’t be used</h1>
-          <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">This password reset link has expired or is no longer valid. Request a new recovery code to continue.</p>
+          <p role="alert" className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{error || 'This password reset link has expired or is no longer valid. Request a new recovery code to continue.'}</p>
           <div className="mt-7 space-y-3"><Link href="/auth/forgot-password" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2e2877] px-5 text-sm font-medium text-white"><KeyRound aria-hidden size={16}/>Request a new code</Link><button type="button" onClick={() => router.push('/auth/login')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d7d5df] px-5 text-sm font-medium text-[#2e2877]"><ArrowLeft aria-hidden size={16}/>Back to sign in</button></div>
         </div> : <>
           <header className="mb-7">
@@ -152,5 +162,5 @@ export default function ResetPasswordPage() {
 }
 
 function PasswordField({ id, label, value, onChange, visible, onToggle }: { id: string; label: string; value: string; onChange: (value: string) => void; visible: boolean; onToggle: () => void }) {
-  return <div><label htmlFor={id} className="mb-2 block text-sm font-medium text-[#302c39]">{label}</label><div className="relative"><input id={id} required autoComplete="new-password" type={visible ? 'text' : 'password'} value={value} onChange={event => onChange(event.target.value)} placeholder="Enter your password" className={`${authInputClass} pr-12`}/><button type="button" onClick={onToggle} aria-label={visible ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7]">{visible ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></div>
+  return <div><label htmlFor={id} className="mb-2 block text-sm font-medium text-[#302c39]">{label}</label><div className="relative"><input id={id} required autoComplete="new-password" type={visible ? 'text' : 'password'} value={value} onChange={event => onChange(event.target.value)} placeholder="Enter your password" className={`${authInputClass} pr-12`}/><button type="button" onClick={onToggle} aria-label={visible ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[#777382] hover:bg-[#f2f0f7]">{visible ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></div>
 }
