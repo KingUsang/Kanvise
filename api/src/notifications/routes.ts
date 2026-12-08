@@ -14,6 +14,7 @@ export const notificationRoutes = {
   learnerLessons: '/dashboard/student/lessons',
   learnerLesson: '/dashboard/student/lessons/:id',
   learnerRecap: '/dashboard/student/classes/:id/recording',
+  lesson: '/dashboard/lessons/:id',
   lessonSummary: '/dashboard/lessons/:id/summary',
   recordings: '/dashboard/recordings',
   course: '/dashboard/courses/:id',

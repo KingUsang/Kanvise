@@ -194,6 +194,8 @@ export type CourseAssignedEmailInput = {
   courseUrl: string
   lessonCount: number
   courseCount?: number
+  /** Set for a one-off lesson, which has a time and a lesson page but no course. */
+  lessonWhen?: string
 }
 
 export type CourseTutorChangedEmailInput = {
