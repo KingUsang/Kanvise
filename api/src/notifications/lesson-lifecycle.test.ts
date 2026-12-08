@@ -54,6 +54,16 @@ describe('lesson lifecycle notifications (NTF-201..206)', () => {
     }))
   })
 
+  it('does not email "Lesson booked" to someone who booked it themselves', async () => {
+    const deliver = vi.fn(async (request: any) => ({ event: request.event, failures: [] }))
+    const job = { event: 'lesson_scheduled' as const, lessonId: 'lesson-1', schoolId: 'school-1', studentId: 'student-1' }
+    await deliverLessonLifecycleJob(job, deliver as any, async () => 'https://kanvise.test/join')
+    expect(deliver.mock.calls[0][0].channels).toBeUndefined()
+    state.enrolments.push({ id: 'booking-1', lesson_id: 'lesson-1', student_id: 'student-1' })
+    await deliverLessonLifecycleJob(job, deliver as any, async () => 'https://kanvise.test/join')
+    expect(deliver.mock.calls[1][0].channels).toEqual({ email: false })
+  })
+
   it('opens series changes in Student Lessons with event-specific copy', async () => {
     const request = await buildLessonLifecycleRequest({
       id: 'held-series', school_id: 'school-1', actor_id: 'actor-1', subject_key: 'lesson-series:series-1',

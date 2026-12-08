@@ -28,9 +28,11 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
   if (!order || order.status !== 'successful') return
 
   const { data: offer, error: offerError } = await db.from('payment_offers')
-    .select('title, tutor_id, created_by').eq('id', order.offer_id).maybeSingle()
+    .select('title, tutor_id, created_by, booking').eq('id', order.offer_id).maybeSingle()
   if (offerError) throw offerError
   if (!offer) return
+  // They picked a time and it is booked: the booking email is their one email, receipt included.
+  const bookedAlready = offer.booking === 'payer_picks' && order.booking_status === 'booked'
   const [{ data: school }, { data: tutor }] = await Promise.all([
     db.from('schools').select('name').eq('id', order.school_id).maybeSingle(),
     db.from('user_profiles').select('first_name, last_name').eq('id', offer.tutor_id).maybeSingle(),
@@ -43,7 +45,8 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
   // so this job retries (the dedupe key makes the queueing safe to repeat).
   let queueError: unknown = null
   try {
-    await durableJobStore.enqueue({
+    // Someone booking a time needs no account: the join link works without one.
+    if (!bookedAlready) await durableJobStore.enqueue({
       jobType: PAYMENT_STUDENT_INVITATION_JOB, dedupeKey: `${PAYMENT_STUDENT_INVITATION_JOB}:${order.id}`,
       payload: { orderId: order.id, schoolId: order.school_id },
     })
@@ -72,7 +75,7 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
   }
 
   const price = formatMinor(Number(order.price_minor), order.price_currency as PriceCurrency)
-  await sendPaymentReceiptEmail({
+  if (!bookedAlready) await sendPaymentReceiptEmail({
     to: order.payer_email,
     idempotencyKey: `payment-receipt:${order.id}`,
     payerName: order.payer_name,
@@ -194,7 +197,7 @@ type BookingContext = Awaited<ReturnType<typeof loadBookingContext>>
 
 async function loadBookingContext(orderId: string, lessonId: string) {
   const { data: order, error } = await db.from('payment_orders')
-    .select('id, school_id, offer_id, payer_name, payer_email, student_id').eq('id', orderId).maybeSingle()
+    .select('id, school_id, offer_id, payer_name, payer_email, student_id, price_minor, price_currency, reference').eq('id', orderId).maybeSingle()
   if (error) throw error
   if (!order) return null
   const [{ data: offer }, { data: lesson }] = await Promise.all([
@@ -228,6 +231,8 @@ export async function handlePaymentBookingConfirmed(orderId: string, lessonId: s
     to: context.order.payer_email, idempotencyKey: `payment-booking:${orderId}:${lessonId}:payer`, kind: 'confirmed', audience: 'payer',
     firstName: context.order.payer_name, title: context.offer.title, tutorName: context.tutorName, otherName: context.order.payer_name,
     whenText: context.whenText, actionUrl: link.url, actionLabel: 'Join your lesson',
+    manageUrl: bookUrl(bookingToken(orderId)),
+    paidText: `${formatMinor(Number(context.order.price_minor), context.order.price_currency as PriceCurrency)} (reference ${context.order.reference})`,
     attachments: [calendarFor(context, context.order.payer_email, link.url, false)],
   })
   if (context.tutor?.email) {

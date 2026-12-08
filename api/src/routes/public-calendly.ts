@@ -5,6 +5,7 @@ import { getEvent } from '../calendly/client'
 import { decryptSecret } from '../calendly/crypto'
 import { validAccessToken, type Connection } from '../calendly/connection'
 import { clientAddress, createIpRateLimiter } from '../lib/ip-rate-limit'
+import { bookFromCalendly, cancelFromCalendly, moveFromCalendly } from '../calendly/inbound'
 
 /*
  * Calendly's webhook (22 payments and booking, section 5). It is the safety net
@@ -24,8 +25,8 @@ type CalendlyWebhook = {
   event?: string
   created_at?: string
   payload?: {
-    uri?: string; email?: string; old_invitee?: string | null
-    scheduled_event?: { uri?: string; event_type?: string; status?: string; start_time?: string; event_memberships?: Array<{ user?: string }> }
+    uri?: string; email?: string; name?: string; old_invitee?: string | null; rescheduled?: boolean
+    scheduled_event?: { uri?: string; name?: string; event_type?: string; status?: string; start_time?: string; event_memberships?: Array<{ user?: string }> }
   }
 }
 
@@ -63,12 +64,15 @@ publicCalendlyRouter.post('/webhook', async (c) => {
     if (!connection) return c.json({ error: 'Invalid signature' }, 401)
 
     const providerEventId = `${body.event}:${body.payload.uri}`
-    const stored = await db.from('calendly_event_inbox').insert({ provider_event_id: providerEventId, event: body.event, payload: body }).select('id').maybeSingle()
+    let stored = await db.from('calendly_event_inbox').insert({ provider_event_id: providerEventId, event: body.event, payload: body }).select('id').maybeSingle()
     if (stored.error) {
-      if (stored.error.code === '23505') return c.json({ received: true, duplicate: true })
-      throw stored.error
+      if (stored.error.code !== '23505') throw stored.error
+      // Seen before. If handling it failed that time, this retry does it.
+      stored = await db.from('calendly_event_inbox').select('id, processed_at').eq('provider_event_id', providerEventId).maybeSingle()
+      if (stored.error) throw stored.error
+      if (!stored.data || stored.data.processed_at) return c.json({ received: true, duplicate: true })
     }
-    const outcome = await process(body, connection)
+    const outcome = await handle(body, connection)
     await db.from('calendly_event_inbox').update({ processed_at: new Date().toISOString(), outcome, attempts: 1 }).eq('id', stored.data?.id)
     return c.json({ received: true })
   } catch (error) {
@@ -78,25 +82,32 @@ publicCalendlyRouter.post('/webhook', async (c) => {
   }
 })
 
-async function process(body: CalendlyWebhook, connection: Connection): Promise<string> {
+async function handle(body: CalendlyWebhook, connection: Connection): Promise<string> {
   const event = body.payload!.scheduled_event
   if (!event?.uri) return 'ignored'
 
   if (body.event === 'invitee.canceled') {
+    const synced = await cancelFromCalendly(event.uri, body.payload!.rescheduled)
+    // Older bookings made through a payment link live on the order instead.
     const { data, error } = await db.rpc('cancel_paid_booking_external', { p_event_uri: event.uri })
     if (error) throw error
-    return data?.outcome ?? 'cancelled'
+    return synced === 'cancelled' ? synced : data?.outcome ?? synced
   }
 
   if (body.event === 'invitee.created') {
-    if (event.event_type !== connection.event_type_uri) return 'other_event_type'
-    // A reschedule: the old booking goes first, so the order is free for the new time.
+    // A reschedule: the old booking goes first, so the time and any order are free for the new one.
     if (body.payload!.old_invitee) {
+      const moved = await moveFromCalendly(connection, eventOfInvitee(body.payload!.old_invitee), event.uri)
+      if (moved) return moved
+      await cancelFromCalendly(eventOfInvitee(body.payload!.old_invitee))
       const { error } = await db.rpc('cancel_paid_booking_external', { p_event_uri: eventOfInvitee(body.payload!.old_invitee) })
       if (error) throw error
     }
     const email = (body.payload!.email || '').toLowerCase()
     if (!email) return 'no_email'
+    const asLesson = () => bookFromCalendly(connection, { eventUri: event.uri!, email, name: body.payload!.name || '', title: event.name || 'Lesson' })
+    // Only the event type an old payment link used can be paying for an order.
+    if (event.event_type !== connection.event_type_uri) return asLesson()
     const { data: orders, error } = await db.from('payment_orders')
       .select('id, payer_email, student_email, offer_id, calendly_event_uri')
       .eq('school_id', connection.school_id).eq('status', 'successful').eq('booking_status', 'awaiting').order('paid_at', { ascending: false }).limit(50)
@@ -113,7 +124,7 @@ async function process(body: CalendlyWebhook, connection: Connection): Promise<s
       if (booked.error && !String(booked.error.message || '').includes('ALREADY_BOOKED')) throw booked.error
       return booked.error ? 'already_booked' : 'booked'
     }
-    return 'no_matching_order'
+    return asLesson()
   }
   return 'ignored'
 }

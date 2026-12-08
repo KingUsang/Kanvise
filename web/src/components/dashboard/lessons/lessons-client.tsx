@@ -88,10 +88,15 @@ export function LessonsClient() {
 
   const wizardOpen = searchParams.get('new') === '1'
   const lockedCourseId = searchParams.get('course') && wizardOpen ? (searchParams.get('course') as string) : undefined
-  const setWizard = (open: boolean) => {
-    const next = withSearchParams(search, open ? { new: '1' } : { new: null, course: null })
+  const view = searchParams.get('view') === 'links' ? 'links' as const : 'lessons' as const
+  const replaceParams = (patch: Record<string, string | null>) => {
+    const next = withSearchParams(search, patch)
     router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false })
   }
+  // From the Booking links tab, New lesson opens on "The student".
+  const setWizard = (open: boolean) => replaceParams(open ? { new: '1', who: view === 'links' ? 'student' : null } : { new: null, course: null, who: null })
+  // People who teach, and agency admins who make links for their tutors.
+  const hasLinks = Boolean(session.data?.capabilities.isTutor || session.data?.view.canTeach || (adminView && session.data?.capabilities.organisationType === 'centre'))
 
   if (session.isPending) return <LessonsListSkeleton />
 
@@ -105,10 +110,12 @@ export function LessonsClient() {
     <>
       <LessonsListView
         state={state}
-        bookingLinks={session.data?.capabilities.isTutor || session.data?.view.canTeach ? <BookingLinks compact /> : null}
+        bookingLinks={hasLinks ? <BookingLinks onNew={() => setWizard(true)} /> : null}
+        view={view}
+        onViewChange={(next) => replaceParams({ view: next === 'links' ? 'links' : null })}
         filters={filters}
         // An admin can always schedule: with no course the wizard opens as a one-off lesson.
-        canSchedule={adminView || Boolean(list.data?.hasCourses)}
+        canSchedule={adminView || Boolean(list.data?.hasCourses) || hasLinks}
         canCreateCourse={adminView}
         showTutors={showTutors}
         tutors={tutors}
@@ -127,6 +134,7 @@ export function LessonsClient() {
         open={wizardOpen}
         onClose={() => setWizard(false)}
         lockedCourseId={lockedCourseId}
+        startWho={searchParams.get('who') === 'student' ? 'student' : 'me'}
         onCreated={(result) => {
           setWizard(false)
           if (result.first_lesson_id) router.push(`/dashboard/lessons/${result.first_lesson_id}`)

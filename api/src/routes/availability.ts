@@ -4,11 +4,15 @@ import { supabase } from '../lib/supabase'
 import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireMembershipRole } from '../middleware/auth'
 import { UUID_PATTERN } from '../lib/product-courses'
 import { DEFAULT_SETTINGS, loadBookingSettings, loadWindows } from '../payments/booking'
+import { refreshHours, saveHoursToCalendly } from '../calendly/availability'
+import { CalendlyError } from '../calendly/client'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
 /*
  * A tutor's weekly hours and booking rules (22 payments and booking, PAY-20).
  * A tutor edits their own. An owner or agency admin may edit any tutor's of the same account.
+ * For a tutor on Calendly, days, hours and time zone live there: they are read from it, and
+ * changes are written to it. The booking rules stay Kanvise's.
  */
 
 export const availabilityRouter = new Hono<{ Variables: TenantVariables }>()
@@ -39,8 +43,13 @@ availabilityRouter.get('/', staff, async (c) => {
     const tutor = await resolveTutor(c, c.req.query('tutor_id'))
     if (tutor === 'forbidden') return c.json({ error: 'You can only change your own hours.', code: 'INSUFFICIENT_ROLE' }, 403)
     if (!tutor) return c.json({ error: 'That tutor is not on this account.', code: 'NOT_FOUND' }, 404)
+    // If Calendly cannot answer just now, the last copy is shown.
+    const calendly = await refreshHours(accountOf(c).id, tutor).catch((error) => {
+      console.error('[availability] calendly refresh failed', { message: (error as any)?.message || 'unknown' })
+      return true
+    })
     const [windows, settings] = await Promise.all([loadWindows(accountOf(c).id, tutor), loadBookingSettings(accountOf(c).id, tutor)])
-    return c.json({ data: { tutor_id: tutor, windows, settings } })
+    return c.json({ data: { tutor_id: tutor, windows, settings, calendly } })
   } catch (error) {
     console.error('[availability] load failed', { message: (error as any)?.message || 'unknown' })
     return c.json({ error: "We couldn't load your hours. Try again.", code: 'AVAILABILITY_UNAVAILABLE' }, 503)
@@ -57,6 +66,8 @@ const saveSchema = z.object({
     horizon_days: z.number().int().min(1).max(120),
     cancel_notice_hours: z.number().int().min(0).max(168),
   }).strict(),
+  /** False when only the rules were edited, so a page left open never writes old hours over Calendly's. */
+  hours_changed: z.boolean().optional(),
 }).strict()
 
 availabilityRouter.put('/', staff, async (c) => {
@@ -74,6 +85,15 @@ availabilityRouter.put('/', staff, async (c) => {
     if (tutor === 'forbidden') return c.json({ error: 'You can only change your own hours.', code: 'INSUFFICIENT_ROLE' }, 403)
     if (!tutor) return c.json({ error: 'That tutor is not on this account.', code: 'NOT_FOUND' }, 404)
     const schoolId = accountOf(c).id
+    if (parsed.data.hours_changed !== false) await saveHoursToCalendly(schoolId, tutor, settings.timezone, windows)
+    if (await refreshHours(schoolId, tutor)) {
+      // Calendly's copy is already in place; only the rules are left to save.
+      const { timezone: _fromCalendly, ...rules } = settings
+      const kept = await db.from('booking_settings').upsert({ school_id: schoolId, tutor_id: tutor, ...rules, updated_at: new Date().toISOString() }, { onConflict: 'school_id,tutor_id' })
+      if (kept.error) throw kept.error
+      const [now, saved] = await Promise.all([loadWindows(schoolId, tutor), loadBookingSettings(schoolId, tutor)])
+      return c.json({ data: { tutor_id: tutor, windows: now, settings: saved, calendly: true } })
+    }
     const removed = await db.from('tutor_availability').delete().eq('school_id', schoolId).eq('tutor_id', tutor)
     if (removed.error) throw removed.error
     if (windows.length) {
@@ -84,7 +104,12 @@ availabilityRouter.put('/', staff, async (c) => {
     if (saved.error) throw saved.error
     return c.json({ data: { tutor_id: tutor, windows, settings } })
   } catch (error) {
-    console.error('[availability] save failed', { message: (error as any)?.message || 'unknown' })
+    console.error('[availability] save failed', { message: (error as any)?.message || 'unknown', status: error instanceof CalendlyError ? error.status : null })
+    if (error instanceof CalendlyError) {
+      return error.status === 403
+        ? c.json({ error: "Calendly didn't let Kanvise change your hours. Connect Calendly again, then save.", code: 'CALENDLY_RECONNECT' }, 409)
+        : c.json({ error: "We couldn't reach Calendly, so nothing was saved. Try again.", code: 'CALENDLY_UNAVAILABLE' }, 503)
+    }
     return c.json({ error: "We couldn't save your hours. Try again.", code: 'AVAILABILITY_UNAVAILABLE' }, 503)
   }
 })

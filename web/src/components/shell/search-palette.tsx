@@ -125,7 +125,8 @@ export function SearchProvider({
   useEffect(() => {
     if (!enabled) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      // Browser autofill sends a keydown with no key.
+      if (event.key?.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
       event.preventDefault()
       if (open) {
         document.querySelector<HTMLInputElement>('[data-search-input]')?.focus()

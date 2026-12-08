@@ -6,13 +6,12 @@ import { useSearchParams } from 'next/navigation'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { fieldControlClassName } from '@/components/ui/field'
 import { useActiveAccountId } from '@/lib/account-preference'
-import { calendlyKeys, chooseCalendlyEventType, disconnectCalendly, fetchCalendlyEventTypes, fetchCalendlyStatus, startCalendlyConnect } from '@/lib/payments-api'
+import { calendlyKeys, disconnectCalendly, fetchCalendlyStatus, startCalendlyConnect } from '@/lib/payments-api'
 import { toast } from '@/lib/toast'
 
 /**
- * Optional: payers pick from the tutor's Calendly instead of their Kanvise hours.
+ * Optional two-way sync with the tutor's Calendly: nothing to choose once connected.
  * When this Kanvise has no Calendly app set up the card says so and offers no button, so nobody meets a dead one.
  */
 export function CalendlyCard() {
@@ -23,7 +22,6 @@ export function CalendlyCard() {
   const key = calendlyKeys.status(accountId)
   const status = useQuery({ queryKey: key, queryFn: fetchCalendlyStatus, retry: false })
   const connected = Boolean(status.data?.connected)
-  const types = useQuery({ queryKey: [...key, 'types'], queryFn: fetchCalendlyEventTypes, enabled: connected, retry: false })
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
 
@@ -47,12 +45,11 @@ export function CalendlyCard() {
     try { await action() } catch (error) { setFailure(error instanceof Error ? error.message : 'Something went wrong. Try again.') } finally { setBusy(false) }
   }
 
-  const current = status.data.event_type
   return (
     <Card className="space-y-4">
       <div className="space-y-1">
         <h3 className="text-dashboard-section-title font-medium text-dashboard-foreground">Calendly</h3>
-        <p className="text-dashboard-muted">Optional. Let payers book from your Calendly instead of the hours above. Each paid lesson gets its own single-use link.</p>
+        <p className="text-dashboard-muted">Optional. Keeps Calendly and Kanvise in step: your Calendly hours and busy times decide when students can book you, and lessons show up in both.</p>
       </div>
       {result === 'failed' ? <Alert role="alert">We couldn&apos;t connect Calendly. Try again.</Alert> : null}
       {failure ? <Alert role="alert">{failure}</Alert> : null}
@@ -61,28 +58,6 @@ export function CalendlyCard() {
       ) : (
         <div className="space-y-4">
           <p className="text-dashboard-foreground">Connected{status.data.email ? ` as ${status.data.email}` : ''}.</p>
-          {types.isError ? <Alert role="alert">{types.error instanceof Error ? types.error.message : "We couldn't load your event types."}</Alert> : null}
-          <div className="space-y-1">
-            <label htmlFor="calendly-event-type" className="text-dashboard-small font-medium text-dashboard-foreground">Event type for paid lessons</label>
-            <select
-              id="calendly-event-type"
-              className={fieldControlClassName}
-              disabled={busy || !types.data}
-              value={current?.uri ?? ''}
-              onChange={(event) => {
-                const picked = types.data?.find((item) => item.uri === event.target.value)
-                if (!picked) return
-                void run(async () => {
-                  await chooseCalendlyEventType({ uri: picked.uri, name: picked.name })
-                  await queryClient.invalidateQueries({ queryKey: key })
-                  toast.success('Event type saved.')
-                })
-              }}
-            >
-              <option value="" disabled>{types.isLoading ? 'Loading…' : 'Choose an event type'}</option>
-              {(types.data ?? []).map((item) => <option key={item.uri} value={item.uri}>{item.name} · {item.duration} min</option>)}
-            </select>
-          </div>
           <Button variant="outline" disabled={busy} onClick={() => void run(async () => { await disconnectCalendly(); await queryClient.invalidateQueries({ queryKey: key }); toast.success('Calendly disconnected.') })}>Disconnect Calendly</Button>
         </div>
       )}

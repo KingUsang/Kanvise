@@ -220,7 +220,7 @@ export function TourProvider({ enabled, children }: { enabled: boolean; children
         />
       ) : null}
       {payoutOpen ? <PayoutAccountDialog open onClose={() => setPayoutOpen(false)} onSaved={() => void refresh()} /> : null}
-      {bookingOpen ? <NewBookingLinkSheet open onClose={() => setBookingOpen(false)} onCreate={(link) => void createBooking(link)} canCharge={false} currency="NGN" pending={booking.pending} failure={booking.failure} /> : null}
+      {bookingOpen ? <NewBookingLinkSheet open onClose={() => setBookingOpen(false)} onCreate={(link) => void createBooking(link)} canCharge={false} pending={booking.pending} failure={booking.failure} /> : null}
     </TourContext.Provider>
   )
 }

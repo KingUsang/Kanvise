@@ -115,7 +115,7 @@ export function PaymentFields({ values, errors, onChange, payout, onAddPayout, o
   )
 }
 
-function PayoutGate({ payout, onAdd, onRetry }: { payout: PayoutState; onAdd: () => void; onRetry: () => void }) {
+export function PayoutGate({ payout, onAdd, onRetry }: { payout: PayoutState; onAdd: () => void; onRetry: () => void }) {
   if (payout.state === 'loading') return <p className="text-dashboard-small text-dashboard-muted" role="status">Checking your bank account…</p>
   if (payout.state === 'error') {
     return (

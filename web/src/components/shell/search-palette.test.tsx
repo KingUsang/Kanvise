@@ -81,6 +81,15 @@ describe('search palette (SH-05, SH-12)', () => {
     expect(field()).toBeInTheDocument()
   })
 
+  it('ignores a keydown with no key, as browser autofill sends', () => {
+    setup()
+    const errors = vi.fn((event: ErrorEvent) => event.preventDefault())
+    window.addEventListener('error', errors)
+    fireEvent(screen.getByRole('textbox', { name: 'Other field' }), new Event('keydown', { bubbles: true }))
+    window.removeEventListener('error', errors)
+    expect(errors).not.toHaveBeenCalled()
+  })
+
   it('closes on Escape and returns focus to the Search field', () => {
     const { trigger } = setup()
     screen.getByRole('textbox', { name: 'Other field' }).focus()
