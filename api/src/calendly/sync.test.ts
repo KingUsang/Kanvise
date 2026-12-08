@@ -6,9 +6,9 @@ vi.mock('../lib/supabase', () => ({
   supabase: { from: (table: string) => mocks.db.from(table), rpc: (name: string, args: unknown) => mocks.db.rpc(name, args) },
 }))
 
-import { calendlyAvailability, clearCalendlyCache } from './availability'
+import { calendlyAvailability, clearCalendlyCache, refreshHours, saveHoursToCalendly } from './availability'
 import { encryptSecret } from './crypto'
-import { bookFromCalendly, cancelFromCalendly } from './inbound'
+import { bookFromCalendly, cancelFromCalendly, moveFromCalendly } from './inbound'
 import { clearCalendlyBackoff, runCalendlySync } from './push'
 
 const SCHOOL = 'school-1'
@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
     calls.push({ url: String(url), method: init.method || 'GET', body: init.body ? JSON.parse(String(init.body)) : null })
     const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-    if (String(url).includes('/user_availability_schedules')) return reply({ collection: [{ default: true, timezone: 'UTC', rules: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ type: 'wday', wday: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][day], intervals: [{ from: '09:00', to: '17:00' }] })) }] })
+    if (String(url).includes('/user_availability_schedules')) return reply({ collection: [{ uri: 'https://api.calendly.com/user_availability_schedules/s1', default: true, timezone: 'UTC', rules: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ type: 'wday', wday: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][day], intervals: [{ from: '09:00', to: '17:00' }] })) }] })
     if (String(url).includes('/user_busy_times')) return reply({ collection: busy })
     if (String(url).endsWith('/one_off_event_types')) return refuse ? reply({}, refuse) : reply({ resource: { uri: 'https://api.calendly.com/event_types/one' } }, 201)
     if (String(url).endsWith('/invitees')) return reply({ resource: { event: 'https://api.calendly.com/scheduled_events/ev1' } }, 201)
@@ -73,6 +73,51 @@ describe('Calendly decides when a connected tutor is free', () => {
 })
 
 // Calendly's free plan allows 50 requests a minute for each tutor.
+describe('hours saved in Kanvise', () => {
+  it('replaces the week in Calendly, every day named', async () => {
+    seed()
+    await saveHoursToCalendly(SCHOOL, TUTOR, 'Africa/Lagos', [{ weekday: 1, start: '14:00', end: '16:00' }, { weekday: 1, start: '09:00', end: '12:00' }])
+    const sent = calls.find((call) => call.method === 'PATCH')!
+    expect(sent.url).toBe('https://api.calendly.com/user_availability_schedules/s1')
+    expect(sent.body.timezone).toBe('Africa/Lagos')
+    expect(sent.body.rules).toHaveLength(7)
+    expect(sent.body.rules[1]).toEqual({ type: 'wday', wday: 'monday', intervals: [{ from: '09:00', to: '12:00' }, { from: '14:00', to: '16:00' }] })
+    expect(sent.body.rules[0]).toEqual({ type: 'wday', wday: 'sunday', intervals: [] })
+  })
+
+  it('reads Calendly again rather than trusting an earlier copy', async () => {
+    seed()
+    await refreshHours(SCHOOL, TUTOR)
+    await refreshHours(SCHOOL, TUTOR)
+    expect(calls.filter((call) => call.url.includes('/user_availability_schedules'))).toHaveLength(2)
+  })
+})
+
+describe('a Kanvise lesson moved inside Calendly', () => {
+  const OLD = 'https://api.calendly.com/scheduled_events/old'
+  const NEW = 'https://api.calendly.com/scheduled_events/theirs'
+  const block = { lesson_id: 'lesson-1', school_id: SCHOOL, tutor_id: TUTOR, event_uri: OLD, starts_at: soon(3), duration_minutes: 45, source: 'kanvise' }
+  const connection = () => mocks.db.tables.calendly_connections[0]
+
+  it('is not cancelled by the first half of the move, and takes the new time from the second', async () => {
+    const db = seed({ live_classes: [lesson()], calendly_blocks: [{ ...block }], schools: [{ id: SCHOOL, timezone: 'Africa/Lagos' }] })
+    const moves: any[] = []
+    db.rpc = async (name: string, args: unknown) => { moves.push([name, args]); return { data: {}, error: null } }
+    expect(await cancelFromCalendly(OLD, true)).toBe('moving')
+    expect(await moveFromCalendly(connection(), OLD, NEW)).toBe('moved')
+    expect(moves).toHaveLength(1)
+    expect(moves[0][0]).toBe('reschedule_lessons_with_lifecycle_outbox')
+    // 10:00 UTC is 11:00 in Lagos, where the lesson is written.
+    expect(moves[0][1]).toMatchObject({ p_lesson_id: 'lesson-1', p_duration_minutes: 30, p_scope: 'this', p_local_start: `${soon(4).slice(0, 10)}T11:00:00` })
+    expect(db.tables.calendly_blocks[0]).toMatchObject({ event_uri: NEW, duration_minutes: 30 })
+  })
+
+  it('leaves a booking made on calendly.com to the usual cancel and rebook', async () => {
+    seed({ calendly_blocks: [{ ...block, source: 'calendly' }] })
+    expect(await moveFromCalendly(connection(), OLD, NEW)).toBeNull()
+  })
+})
+
 describe('many visitors at once', () => {
   const month = () => [new Date(), new Date(Date.now() + 30 * DAY)] as const
 

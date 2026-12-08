@@ -218,7 +218,7 @@ export async function fetchPaidBadge(target: PaymentTarget): Promise<{ paid: boo
 
 export type HoursWindow = { weekday: number; start: string; end: string }
 export type BookingRules = { timezone: string; min_notice_minutes: number; buffer_minutes: number; horizon_days: number; cancel_notice_hours: number }
-export type Availability = { tutor_id: string; windows: HoursWindow[]; settings: BookingRules }
+export type Availability = { tutor_id: string; windows: HoursWindow[]; settings: BookingRules; calendly?: boolean }
 
 export const availabilityKeys = {
   mine: (accountId: string | null | undefined, tutorId?: string) => ['availability', accountId ?? null, tutorId ?? 'me'] as const,
@@ -229,7 +229,7 @@ export async function fetchAvailability(tutorId?: string): Promise<Availability>
   return (await apiRequest<{ data: Availability }>(`${getApiUrl()}/availability${query}`, "We couldn't load your hours.")).data
 }
 
-export async function saveAvailability(input: { tutor_id?: string; windows: HoursWindow[]; settings: BookingRules }): Promise<Availability> {
+export async function saveAvailability(input: { tutor_id?: string; windows: HoursWindow[]; settings: BookingRules; hours_changed?: boolean }): Promise<Availability> {
   return (await apiRequest<{ data: Availability }>(`${getApiUrl()}/availability`, "We couldn't save your hours. Try again.", json('PUT', input))).data
 }
 
