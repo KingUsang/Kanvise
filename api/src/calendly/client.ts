@@ -103,6 +103,52 @@ export async function getInviteeEmails(token: string, eventUri: string, fetchImp
   return (body.collection || []).filter((invitee) => invitee.status !== 'canceled').map((invitee) => invitee.email.toLowerCase())
 }
 
+export type ScheduleRule = { type: string; wday?: string; date?: string; intervals?: Array<{ from: string; to: string }> }
+
+/** The working hours Calendly applies by default, with the time zone they are written in. */
+export async function defaultSchedule(token: string, userUri: string, fetchImpl: Fetch = fetch): Promise<{ timezone: string; rules: ScheduleRule[] } | null> {
+  const body = await request<{ collection: Array<{ default?: boolean; timezone: string; rules?: ScheduleRule[] }> }>(
+    fetchImpl, `${API}/user_availability_schedules?${new URLSearchParams({ user: userUri })}`, authed(token), 'read your hours')
+  const schedule = (body.collection || []).find((item) => item.default) ?? body.collection?.[0]
+  return schedule ? { timezone: schedule.timezone, rules: schedule.rules || [] } : null
+}
+
+const WEEK_MS = 7 * 86_400_000
+
+/** Everything Calendly counts as busy, asked a week at a time (its limit). It refuses a start in the past. */
+export async function busyTimes(token: string, userUri: string, from: Date, to: Date, fetchImpl: Fetch = fetch) {
+  const found: Array<{ start: Date; end: Date }> = []
+  for (let at = Math.max(from.getTime(), Date.now() + 60_000); at < to.getTime(); at += WEEK_MS) {
+    const query = new URLSearchParams({ user: userUri, start_time: new Date(at).toISOString(), end_time: new Date(Math.min(at + WEEK_MS, to.getTime())).toISOString() })
+    const body = await request<{ collection: Array<{ start_time: string; end_time: string; buffered_start_time?: string; buffered_end_time?: string }> }>(
+      fetchImpl, `${API}/user_busy_times?${query}`, authed(token), 'read your busy times')
+    for (const item of body.collection || []) found.push({ start: new Date(item.buffered_start_time ?? item.start_time), end: new Date(item.buffered_end_time ?? item.end_time) })
+  }
+  return found
+}
+
+/** Books one exact time through a one-time event type, so any lesson length works. Returns the scheduled event. */
+export async function bookExactTime(token: string, input: { hostUri: string; title: string; start: Date; durationMinutes: number; inviteeName: string; inviteeEmail: string; timezone: string }, fetchImpl: Fetch = fetch) {
+  const end = new Date(input.start.getTime() + input.durationMinutes * 60_000)
+  const type = await request<{ resource: { uri: string } }>(fetchImpl, `${API}/one_off_event_types`, authed(token, { method: 'POST', body: JSON.stringify({
+    name: input.title, host: input.hostUri, duration: input.durationMinutes,
+    date_setting: { type: 'spots', spots: [{ start_time: input.start.toISOString(), end_time: end.toISOString() }] },
+  }) }), 'make the booking')
+  const invitee = await request<{ resource: { event: string } }>(fetchImpl, `${API}/invitees`, authed(token, { method: 'POST', body: JSON.stringify({
+    event_type: type.resource.uri, start_time: input.start.toISOString(), invitee: { name: input.inviteeName, email: input.inviteeEmail, timezone: input.timezone },
+  }) }), 'book the time')
+  return invitee.resource.event
+}
+
+export async function cancelEvent(token: string, eventUri: string, reason: string, fetchImpl: Fetch = fetch) {
+  try {
+    await request(fetchImpl, `${API}/scheduled_events/${encodeURIComponent(lastSegment(eventUri))}/cancellation`, authed(token, { method: 'POST', body: JSON.stringify({ reason }) }), 'cancel the booking')
+  } catch (error) {
+    // Already cancelled, or gone: that is what was wanted.
+    if (!(error instanceof CalendlyError) || ![403, 404].includes(error.status)) throw error
+  }
+}
+
 export async function createWebhook(token: string, input: { url: string; userUri: string; organizationUri: string; signingKey: string }, fetchImpl: Fetch = fetch) {
   const body = await request<{ resource: { uri: string } }>(
     fetchImpl, `${API}/webhook_subscriptions`,

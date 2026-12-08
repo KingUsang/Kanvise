@@ -1,0 +1,132 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryDb } from '../test/memory-db'
+
+const mocks = vi.hoisted(() => ({ db: null as any }))
+vi.mock('../lib/supabase', () => ({
+  supabase: { from: (table: string) => mocks.db.from(table), rpc: (name: string, args: unknown) => mocks.db.rpc(name, args) },
+}))
+
+import { calendlyAvailability, clearCalendlyCache } from './availability'
+import { encryptSecret } from './crypto'
+import { bookFromCalendly, cancelFromCalendly } from './inbound'
+import { clearCalendlyBackoff, runCalendlySync } from './push'
+
+const SCHOOL = 'school-1'
+const TUTOR = 'tutor-1'
+const DAY = 86_400_000
+const soon = (days: number, hour = 10) => { const at = new Date(Date.now() + days * DAY); at.setUTCHours(hour, 0, 0, 0); return at.toISOString() }
+const calls: Array<{ url: string; method: string; body: any }> = []
+let busy: Array<{ start_time: string; end_time: string }> = []
+let refuse = 0
+
+function seed(over: Record<string, any[]> = {}) {
+  mocks.db = createMemoryDb({
+    calendly_connections: [{ school_id: SCHOOL, tutor_id: TUTOR, calendly_user_uri: 'https://api.calendly.com/users/u1', access_token_enc: encryptSecret('token'), refresh_token_enc: encryptSecret('refresh'), expires_at: soon(1) }],
+    live_classes: [], calendly_blocks: [], lesson_students: [], tutor_availability: [], booking_settings: [], user_profiles: [], account_memberships: [],
+    ...over,
+  }, { unique: { calendly_blocks: [['lesson_id']] } })
+  return mocks.db
+}
+const lesson = (over: Record<string, unknown> = {}) => ({ id: 'lesson-1', school_id: SCHOOL, tutor_id: TUTOR, title: 'Maths', status: 'scheduled', scheduled_at: soon(3), duration_minutes: 45, timezone: 'Africa/Lagos', ...over })
+
+beforeEach(() => {
+  process.env.CALENDLY_CLIENT_ID = 'id'
+  process.env.CALENDLY_CLIENT_SECRET = 'secret'
+  process.env.CALENDLY_TOKEN_KEY = Buffer.alloc(32, 1).toString('base64')
+  process.env.CALENDLY_BOOKINGS_EMAIL = 'bookings@kanvise.test'
+  calls.length = 0
+  busy = []
+  refuse = 0
+  clearCalendlyCache()
+  clearCalendlyBackoff()
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+    calls.push({ url: String(url), method: init.method || 'GET', body: init.body ? JSON.parse(String(init.body)) : null })
+    const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+    if (String(url).includes('/user_availability_schedules')) return reply({ collection: [{ default: true, timezone: 'UTC', rules: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ type: 'wday', wday: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][day], intervals: [{ from: '09:00', to: '17:00' }] })) }] })
+    if (String(url).includes('/user_busy_times')) return reply({ collection: busy })
+    if (String(url).endsWith('/one_off_event_types')) return refuse ? reply({}, refuse) : reply({ resource: { uri: 'https://api.calendly.com/event_types/one' } }, 201)
+    if (String(url).endsWith('/invitees')) return reply({ resource: { event: 'https://api.calendly.com/scheduled_events/ev1' } }, 201)
+    if (String(url).endsWith('/cancellation')) return reply({}, 201)
+    return reply({ resource: { uri: 'https://api.calendly.com/scheduled_events/theirs', status: 'active', start_time: soon(4), end_time: new Date(new Date(soon(4)).getTime() + 30 * 60_000).toISOString(), event_type: 'x' } })
+  }))
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('Calendly decides when a connected tutor is free', () => {
+  it('copies their hours into Kanvise and reports their busy times', async () => {
+    seed()
+    busy = [{ start_time: soon(2, 11), end_time: soon(2, 12) }]
+    const found = await calendlyAvailability(SCHOOL, TUTOR, new Date(), new Date(Date.now() + 10 * DAY))
+    expect(found?.windows).toHaveLength(7)
+    expect(mocks.db.tables.tutor_availability).toHaveLength(7)
+    expect(mocks.db.tables.booking_settings[0]).toMatchObject({ timezone: 'UTC', hours_are_default: false })
+    expect(found?.busy[0]).toMatchObject({ durationMinutes: 60 })
+    // Ten days takes two requests: Calendly answers a week at a time.
+    expect(calls.filter((call) => call.url.includes('/user_busy_times'))).toHaveLength(2)
+  })
+
+  it('stays out of the way for a tutor who has not connected', async () => {
+    seed({ calendly_connections: [] })
+    expect(await calendlyAvailability(SCHOOL, TUTOR, new Date(), new Date(Date.now() + DAY))).toBeNull()
+    expect(calls).toHaveLength(0)
+  })
+})
+
+describe('Kanvise lessons are blocked in Calendly', () => {
+  it('books each lesson once, under Kanvise\'s own address', async () => {
+    seed({ live_classes: [lesson()] })
+    await runCalendlySync()
+    await runCalendlySync()
+    const booked = calls.filter((call) => call.url.endsWith('/invitees'))
+    expect(booked).toHaveLength(1)
+    expect(booked[0].body.invitee.email).toBe('bookings@kanvise.test')
+    expect(mocks.db.tables.calendly_blocks[0]).toMatchObject({ lesson_id: 'lesson-1', event_uri: 'https://api.calendly.com/scheduled_events/ev1', source: 'kanvise' })
+  })
+
+  it('cancels the booking when the lesson is cancelled', async () => {
+    seed({ live_classes: [lesson()] })
+    await runCalendlySync()
+    mocks.db.tables.live_classes[0].status = 'cancelled'
+    await runCalendlySync()
+    expect(calls.some((call) => call.url.endsWith('/scheduled_events/ev1/cancellation'))).toBe(true)
+    expect(mocks.db.tables.calendly_blocks).toHaveLength(0)
+  })
+
+  it('waits after Calendly\'s daily limit instead of asking every minute', async () => {
+    seed({ live_classes: [lesson()] })
+    refuse = 429
+    await runCalendlySync()
+    await runCalendlySync()
+    expect(calls.filter((call) => call.url.endsWith('/one_off_event_types'))).toHaveLength(1)
+    expect(mocks.db.tables.calendly_blocks).toHaveLength(0)
+  })
+
+  it('does nothing until the bookings address is set', async () => {
+    seed({ live_classes: [lesson()] })
+    process.env.CALENDLY_BOOKINGS_EMAIL = ''
+    await runCalendlySync()
+    expect(calls).toHaveLength(0)
+  })
+})
+
+describe('Calendly bookings come into Kanvise', () => {
+  const connection = () => mocks.db.tables.calendly_connections[0]
+  const input = { eventUri: 'https://api.calendly.com/scheduled_events/theirs', email: 'ada@example.com', name: 'Ada Obi', title: 'Trial' }
+
+  it('makes a lesson for someone who booked on Calendly, and ignores Kanvise\'s own bookings', async () => {
+    const db = seed()
+    db.rpcHandlers.import_roster_students = () => ({ data: [{ ok: true, student_profile_id: 'student-1' }] })
+    db.rpcHandlers.book_calendly_lesson = () => ({ data: { lesson_id: 'l1' } })
+    expect(await bookFromCalendly(connection(), { ...input, email: 'bookings@kanvise.test' })).toBe('own_booking')
+    expect(await bookFromCalendly(connection(), input)).toBe('booked')
+    expect(db.rpcCalls.find((call: any) => call.name === 'book_calendly_lesson').args).toMatchObject({ p_student_id: 'student-1', p_duration: 30, p_title: 'Trial' })
+  })
+
+  it('cancels the lesson and tells students when the tutor cancels in Calendly', async () => {
+    const db = seed({ live_classes: [lesson()], calendly_blocks: [{ lesson_id: 'lesson-1', school_id: SCHOOL, tutor_id: TUTOR, event_uri: input.eventUri }] })
+    db.rpcHandlers.cancel_lessons_with_exception_outbox = () => ({ data: {} })
+    expect(await cancelFromCalendly(input.eventUri)).toBe('cancelled')
+    expect(db.rpcCalls[0].args).toMatchObject({ p_lesson_id: 'lesson-1', p_let_students_know: true })
+    expect(await cancelFromCalendly(input.eventUri)).toBe('unknown_event')
+  })
+})

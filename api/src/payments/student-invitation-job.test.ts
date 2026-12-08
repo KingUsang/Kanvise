@@ -126,6 +126,15 @@ describe('payment confirmation is unaffected by the invitation', () => {
     expect(h.sendInvitation).not.toHaveBeenCalled()
   })
 
+  it('sends no receipt or invitation when the picked time is already booked', async () => {
+    const db = seed()
+    tables(db).payment_offers[0].booking = 'payer_picks'
+    tables(db).payment_orders[0].booking_status = 'booked'
+    await handlePaymentOrderConfirmed(ORDER)
+    expect(h.sendReceipt).not.toHaveBeenCalled()
+    expect(h.enqueue).not.toHaveBeenCalled()
+  })
+
   it('still sends the receipt when queueing fails, then retries the job', async () => {
     seed()
     h.enqueue.mockRejectedValueOnce(new Error('queue down'))

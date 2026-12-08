@@ -24,8 +24,9 @@ export function PaymentBookingEmail({ logoUrl, footer, ...input }: PaymentBookin
     <EmailHeading eyebrow="LESSON BOOKED">{payer ? `You're booked, ${input.firstName}.` : `${input.otherName} booked a lesson.`}</EmailHeading>
     <Text style={templateStyles.copy}>{payer ? <><strong>{input.title}</strong> with {input.tutorName} is on the calendar.</> : <><strong>{input.title}</strong> is on your calendar.</>}</Text>
     {input.whenText ? <Text style={templateStyles.detail}><strong>When:</strong> {input.whenText}</Text> : null}
+    {payer && input.paidText ? <Text style={templateStyles.detail}><strong>Paid:</strong> {input.paidText}</Text> : null}
     <EmailButton href={input.actionUrl}>{input.actionLabel}</EmailButton>
-    <Text style={templateStyles.note}>A calendar invite is attached. {payer && !input.free ? 'You can cancel or change the time from the link in your receipt, until the notice window closes.' : ''}</Text>
+    <Text style={templateStyles.note}>A calendar invite is attached.</Text>
     {payer && input.manageUrl ? <Text style={templateStyles.note}><Link href={input.manageUrl}>Change or cancel this lesson</Link></Text> : null}
   </BrandedLayout>
 }

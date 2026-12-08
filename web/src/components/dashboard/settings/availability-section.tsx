@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useActiveAccountId } from '@/lib/account-preference'
 import { bookingPageKeys } from '@/lib/booking-pages-api'
-import { availabilityKeys, fetchAvailability, saveAvailability, type BookingRules, type HoursWindow } from '@/lib/payments-api'
+import { availabilityKeys, calendlyKeys, fetchAvailability, fetchCalendlyStatus, saveAvailability, type BookingRules, type HoursWindow } from '@/lib/payments-api'
 import { toast } from '@/lib/toast'
 import { CalendlyCard } from './calendly-card'
 
@@ -19,6 +19,7 @@ export function AvailabilitySection({ tutorId }: { tutorId?: string }) {
   const key = availabilityKeys.mine(accountId, tutorId)
   const query = useQuery({ queryKey: key, queryFn: () => fetchAvailability(tutorId), refetchOnWindowFocus: false })
   const [failure, setFailure] = useState<string | null>(null)
+  const calendly = useQuery({ queryKey: calendlyKeys.status(accountId), queryFn: fetchCalendlyStatus, retry: false, enabled: !tutorId })
 
   if (query.isError && !query.data) {
     return (
@@ -44,6 +45,7 @@ export function AvailabilitySection({ tutorId }: { tutorId?: string }) {
   return (
     <div className="space-y-4">
       <p className="text-dashboard-muted">Students can book you inside these hours. Your other lessons are left out for you.</p>
+      {!tutorId && calendly.data?.connected ? <Alert role="status">Your days and times come from Calendly, so change them there. Notice and the other rules below still apply.</Alert> : null}
       {failure ? <Alert role="alert">{failure}</Alert> : null}
       <HoursEditor key={tutorId ?? 'me'} initialWindows={query.data.windows} initialRules={query.data.settings} onSave={save} />
       {tutorId ? null : <CalendlyCard />}

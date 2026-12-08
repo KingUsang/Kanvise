@@ -66,18 +66,20 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 - The link is never blocked by setup. A tutor with no weekly hours gets Monday to Saturday, 9am to 6pm in their time zone, marked as defaults until they save their own. A payment link where the payer picks the time does the same.
 - The booker gives a name and an email and becomes a student of the account. Teaching-team emails are refused. At most two upcoming bookings per email per link, plus an IP rate limit. The email is not verified first.
 - `book_free_lesson` and `book_paid_lesson` share `create_booked_lesson`, so both obey the same notice, hours, overlap and horizon rules.
-- Booker and tutor get emails with an `.ics`. The booker's email holds the change-or-cancel link (`/book/[token]`). Turning a link off stops new bookings only.
+- The booker gets one email: the booking with join link, `.ics`, change-or-cancel link and, when paid, the amount and reference (no separate receipt, "Lesson booked" or account invitation). Booker and tutor get emails with an `.ics`. The booker's email holds the change-or-cancel link (`/book/[token]`). Turning a link off stops new bookings only.
 - Booking a free link sends no account invitation; the join link in the email needs no account.
 - A student booked this way has given no recording consent, so recording follows the usual consent rules.
-- Calendly and Google Calendar busy times do not apply to booking links yet.
+- A connected Calendly applies to booking links (see Calendly below). Google Calendar busy times do not yet.
 
 ## Calendly (optional, per tutor)
 
-- OAuth with a signed, 15-minute `state`. Tokens are stored encrypted (AES-256-GCM, `CALENDLY_TOKEN_KEY`).
-- Choosing an event type proves the plan allows single-use scheduling links; otherwise the tutor is told bookings will use Kanvise hours.
-- Each paid order gets its own single-use link. The booking page embeds it prefilled; on `calendly.event_scheduled` the API re-reads the event from Calendly with the tutor's token and checks event type and invitee email before it creates the lesson.
-- A webhook (own signing key per tutor, `Calendly-Webhook-Signature`) is the backstop and handles cancels.
-- If Calendly is disconnected or refuses, that order falls back to Kanvise hours.
+Two-way sync. Connecting is the only step; there is no event type to choose. Students never see a Calendly page.
+
+- **Free times.** The tutor's default Calendly schedule is copied into their Kanvise hours (refreshed at most every five minutes) and their Calendly busy times are removed. A date changed by hand in Calendly can only narrow that day. If Calendly cannot be reached, no times are offered.
+- **Kanvise to Calendly.** Every minute, upcoming lessons (60 days) without a Calendly booking get one (a one-time event type, then an invitee) and cancelled or moved lessons have theirs cancelled (`calendly_blocks`). The invitee is always `CALENDLY_BOOKINGS_EMAIL`, so Calendly never emails the student. Calendly's free plan allows 5 such bookings a day; the rest wait. Nothing is sent while the variable is unset.
+- **Calendly to Kanvise.** A booking on the tutor's own Calendly becomes a lesson with that student (`book_calendly_lesson`). Cancelling any synced booking in Calendly cancels the lesson and tells the students.
+- Setup: `CALENDLY_CLIENT_ID`, `CALENDLY_CLIENT_SECRET`, `CALENDLY_TOKEN_KEY`, `API_PUBLIC_URL`, `CALENDLY_BOOKINGS_EMAIL`. App scopes: users:read, event_types:read, event_types:write, availability:read, scheduled_events:read, scheduled_events:write, webhooks:write.
+- Older payment links that stored `booking_source: calendly` keep their previous flow.
 
 ## Student account invitation
 

@@ -71,8 +71,10 @@ export type PaymentBookingEmailInput = {
   actionLabel: string
   /** Booked through a free booking link: nothing was paid. */
   free?: boolean
-  /** The booker's change-or-cancel link, when there is no receipt that holds it. */
+  /** The booker's change-or-cancel link. */
   manageUrl?: string
+  /** "₦5,000 (reference KPL-…)" for a paid booking: this email is also the receipt. */
+  paidText?: string
 }
 
 export type LiveClassReminderEmailInput = {

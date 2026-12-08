@@ -221,6 +221,24 @@ export function registerLessonLifecycleHeldBuilders() {
   heldMessageBuilders.student_removed_from_lesson = builder
 }
 
+/**
+ * Someone who booked this lesson themselves already has the booking email, with
+ * the join link and calendar invite, so "Lesson booked" is not emailed again.
+ * A parent who paid for a child gets the receipt; the child still gets this one.
+ */
+async function toldByBooking(lessonId: string, studentId: string) {
+  const booked = await db.from('lesson_bookings').select('id').eq('lesson_id', lessonId).eq('student_id', studentId).limit(1)
+  if (booked.error) throw booked.error
+  if (booked.data?.length) return true
+  const paid = await db.from('payment_orders').select('payer_email').eq('lesson_id', lessonId).eq('student_id', studentId).eq('status', 'successful').limit(1)
+  if (paid.error) throw paid.error
+  const payer = paid.data?.[0]?.payer_email
+  if (!payer) return false
+  const profile = await db.from('user_profiles').select('email').eq('id', studentId).maybeSingle()
+  if (profile.error) throw profile.error
+  return String(profile.data?.email ?? '').toLowerCase() === String(payer).toLowerCase()
+}
+
 export async function deliverLessonLifecycleJob(input: LessonLifecycleJob, deliver = deliverNotification, linkFor: JoinLinkFor = personalLink): Promise<NotificationResult | null> {
   const lesson = await readLesson(input.lessonId, input.schoolId)
   if (!lesson || !lesson.course_id) return null
@@ -228,7 +246,8 @@ export async function deliverLessonLifecycleJob(input: LessonLifecycleJob, deliv
   const studentIds = lesson.students_managed ? await currentStudentIds(lesson.id, input.schoolId) : undefined
   if (lesson.students_managed && !studentIds?.length) return null
   if (input.event === 'student_added_to_lesson' && (!input.studentId || !await isCurrentStudent(lesson, input.studentId))) return null
-  return deliver(lifecycleRequest({
+  const quiet = input.event === 'lesson_scheduled' && input.studentId ? await toldByBooking(lesson.id, input.studentId) : false
+  const request = lifecycleRequest({
     event: input.event,
     lesson,
     studentIds,
@@ -236,5 +255,6 @@ export async function deliverLessonLifecycleJob(input: LessonLifecycleJob, deliv
     joinLinks: await joinLinksFor(lesson, input.studentId ? [input.studentId] : studentIds ?? [], linkFor),
     relatedEntityId: input.seriesId && (input.event === 'lesson_scheduled' || input.event === 'lesson_series_changed') ? input.seriesId : lesson.id,
     seriesCount: await seriesSize(input.schoolId, input.seriesId || lesson.series_id),
-  }))
+  })
+  return deliver(quiet ? { ...request, channels: { email: false } } : request)
 }
