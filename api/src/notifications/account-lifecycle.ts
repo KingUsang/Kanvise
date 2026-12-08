@@ -209,6 +209,59 @@ type CourseAssignmentInput = {
   schoolName: string
 }
 
+async function readAssignments(payload: AccountLifecycleJob): Promise<Array<{ id: string; tutor_id: string; course_id: string; assigned_by: string }>> {
+  const assignmentIds = Array.isArray(payload.assignmentIds) ? payload.assignmentIds.filter((id): id is string => typeof id === 'string') : []
+  if (!assignmentIds.length && (!payload.courseId || !payload.tutorId)) return []
+  const query = db.from('tutor_course_assignments').select('id, tutor_id, course_id, assigned_by').eq('school_id', payload.schoolId)
+  const { data, error } = await (assignmentIds.length ? query.in('id', assignmentIds) : query.eq('course_id', payload.courseId).eq('tutor_id', payload.tutorId))
+  if (error) throw error
+  return data || []
+}
+
+/** A student who booked this themselves: the booking has already emailed the tutor. */
+async function wasBooked(lessonId: string) {
+  const found = await Promise.all([
+    db.from('lesson_bookings').select('lesson_id').eq('lesson_id', lessonId).limit(1),
+    db.from('payment_orders').select('lesson_id').eq('lesson_id', lessonId).eq('status', 'successful').limit(1),
+    db.from('calendly_blocks').select('lesson_id').eq('lesson_id', lessonId).eq('source', 'calendly').limit(1),
+  ])
+  for (const result of found) if (result.error) throw result.error
+  return found.some((result) => result.data?.length)
+}
+
+/**
+ * A one-off lesson sits on a hidden course with no page of its own. A tutor someone
+ * else gave it to is told about the lesson instead of a "new course".
+ */
+async function notifyOneOffLessons(payload: AccountLifecycleJob, deliver = deliverNotification) {
+  const given = (await readAssignments(payload)).filter((assignment) => assignment.tutor_id !== assignment.assigned_by)
+  let sent: NotificationResult | null = null
+  for (const assignment of given) {
+    const course = await db.from('courses').select('kind').eq('school_id', payload.schoolId).eq('id', assignment.course_id).maybeSingle()
+    if (course.error) throw course.error
+    if (course.data?.kind !== 'lesson_only') continue
+    const found = await db.from('live_classes').select('id, title, scheduled_at, timezone').eq('school_id', payload.schoolId)
+      .eq('course_id', assignment.course_id).eq('status', 'scheduled').gte('scheduled_at', new Date().toISOString()).order('scheduled_at').limit(1)
+    if (found.error) throw found.error
+    const lesson = found.data?.[0]
+    if (!lesson || await wasBooked(lesson.id)) continue
+    const tutorIds = await activeStaff(payload.schoolId, [assignment.tutor_id])
+    if (!tutorIds.length) continue
+    const zone = lesson.timezone || 'Africa/Lagos'
+    const when = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone }).format(new Date(lesson.scheduled_at))
+    const path = notificationPath('lesson', lesson.id)
+    const title = `New lesson: ${lesson.title}`
+    const body = `${lesson.title} on ${when}.`
+    sent = await deliver({
+      schoolId: payload.schoolId, event: 'course_assigned', recipients: { staffIds: tutorIds },
+      title, body, relatedEntityType: 'lesson', relatedEntityId: lesson.id,
+      emailInput: (recipient: NotificationRecipient) => ({ firstName: recipient.firstName, courseName: lesson.title, courseUrl: `${frontendUrl()}${path}`, lessonCount: 1, lessonWhen: when }),
+      push: { title, body, url: path },
+    })
+  }
+  return sent
+}
+
 async function loadCourseAssignments(payload: AccountLifecycleJob): Promise<CourseAssignmentInput | null> {
   const assignmentIds = Array.isArray((payload as any).assignmentIds)
     ? (payload as any).assignmentIds.filter((id: unknown): id is string => typeof id === 'string')
@@ -234,7 +287,7 @@ async function loadCourseAssignments(payload: AccountLifecycleJob): Promise<Cour
   const { data: courses, error: courseError } = await db.from('courses').select('id, name, kind, status, is_sample')
     .eq('school_id', payload.schoolId).in('id', courseIds)
   if (courseError) throw courseError
-  // A one-off lesson sits on a hidden course with no page of its own: the lesson's own notices cover it.
+  // Hidden one-off courses are handled by notifyOneOffLessons.
   const availableCourses = (courses || []).filter((course: any): course is { id: string; name: string; status?: string; is_sample?: boolean } =>
     typeof course.id === 'string' && typeof course.name === 'string' && course.status !== 'archived' && !course.is_sample && (course as any).kind !== 'lesson_only')
   if (!availableCourses.length) return null
@@ -317,6 +370,8 @@ export async function deliverAccountLifecycleJob(payload: AccountLifecycleJob) {
     return notifyStaffInvitationAccepted({ schoolId: payload.schoolId, invitationId: invitation.id, inviterId, personName: name(profile, 'A team member') })
   }
   if (payload.kind === 'course_assigned') {
+    const oneOff = await notifyOneOffLessons(payload)
+    if (oneOff) return oneOff
     const input = await loadCourseAssignments(payload)
     return input ? notifyCourseAssigned({ schoolId: payload.schoolId, ...input }) : null
   }

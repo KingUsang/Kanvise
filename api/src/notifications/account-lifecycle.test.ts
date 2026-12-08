@@ -256,24 +256,47 @@ describe('NTF-101–111 account lifecycle contracts', () => {
     }))
   })
 
-  it('says nothing about the hidden course behind a one-off lesson', async () => {
-    deliverNotification.mockClear()
-    listCourseLearnerIds.mockResolvedValue(['student-active'])
-    const rows: Record<string, unknown> = {
+  describe('a one-off lesson, whose hidden course has no page', () => {
+    const rows = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
       tutor_course_assignments: [{ id: 'assignment-1', tutor_id: 'tutor-1', course_id: 'course-1', assigned_by: 'admin-1' }],
       account_memberships: [{ person_id: 'tutor-1' }],
       courses: [{ id: 'course-1', name: 'Trial', kind: 'lesson_only', status: 'active', is_sample: false }],
-    }
-    from.mockImplementation((table: string) => {
-      const value: any = {
-        select: () => value, eq: () => value, in: () => value, gte: () => value, maybeSingle: () => value,
-        then: (resolve: (result: unknown) => unknown) => Promise.resolve(resolve({ data: rows[table] ?? [], error: null })),
-      }
-      return value
+      live_classes: [{ id: 'lesson-1', title: 'Trial', scheduled_at: '2027-01-06T09:00:00Z', timezone: 'Africa/Lagos' }],
+      ...over,
     })
-    for (const kind of ['course_assigned', 'course_tutor_changed'] as const) {
-      await deliverAccountLifecycleJob({ kind, schoolId: 'school-1', courseId: 'course-1', tutorId: 'tutor-1' })
+    const run = async (data: Record<string, unknown>) => {
+      deliverNotification.mockReset()
+      deliverNotification.mockResolvedValue({})
+      listCourseLearnerIds.mockResolvedValue(['student-active'])
+      from.mockImplementation((table: string) => {
+        let one = false
+        const value: any = {
+          select: () => value, eq: () => value, in: () => value, gte: () => value, order: () => value, limit: () => value,
+          maybeSingle: () => { one = true; return value },
+          then: (resolve: (result: unknown) => unknown) => {
+            const found = (data[table] ?? []) as unknown[]
+            return Promise.resolve(resolve({ data: one && Array.isArray(found) ? found[0] ?? null : found, error: null }))
+          },
+        }
+        return value
+      })
+      for (const kind of ['course_assigned', 'course_tutor_changed'] as const) {
+        await deliverAccountLifecycleJob({ kind, schoolId: 'school-1', courseId: 'course-1', tutorId: 'tutor-1' })
+      }
     }
-    expect(deliverNotification).not.toHaveBeenCalled()
+
+    it('tells a tutor an admin gave it to about the lesson, and says nothing about a course', async () => {
+      await run(rows())
+      expect(deliverNotification).toHaveBeenCalledTimes(1)
+      expect(deliverNotification).toHaveBeenCalledWith(expect.objectContaining({
+        title: 'New lesson: Trial', relatedEntityType: 'lesson', relatedEntityId: 'lesson-1', recipients: { staffIds: ['tutor-1'] },
+        push: expect.objectContaining({ url: '/dashboard/lessons/lesson-1' }),
+      }))
+    })
+
+    it('stays quiet when a student booked it, since the booking email already told the tutor', async () => {
+      await run(rows({ lesson_bookings: [{ lesson_id: 'lesson-1' }] }))
+      expect(deliverNotification).not.toHaveBeenCalled()
+    })
   })
 })
