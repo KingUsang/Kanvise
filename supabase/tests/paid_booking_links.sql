@@ -2,7 +2,7 @@
 -- the next lesson. Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(4);
+SELECT plan(9);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000dd001', 'Paid A', 'pd-a', 'centre');
@@ -33,6 +33,31 @@ SELECT is(pg_temp.pay(1), 'confirmed', 'the first payment goes through');
 SELECT is(pg_temp.pay(2), 'duplicate_payment', 'paying again before picking a time is flagged');
 UPDATE public.payment_orders SET booking_status = 'booked' WHERE reference = 'pd-ref-1';
 SELECT is(pg_temp.pay(3), 'confirmed', 'once it has a time, they can buy the next lesson');
+
+-- Picking a time before paying.
+INSERT INTO public.user_profiles (id, supabase_auth_id, school_id, role, kanvise_user_id, first_name, last_name, email) VALUES
+  ('00000000-0000-4000-8000-0000000dd102', '00000000-0000-4000-8000-0000000dd202', '00000000-0000-4000-8000-0000000dd001', 'tutor', 'PD-TESS', 'Tess', 'Tutor', 'pd-tess@example.invalid');
+UPDATE public.payment_offers SET tutor_id = '00000000-0000-4000-8000-0000000dd102' WHERE id = '00000000-0000-4000-8000-0000000dd301';
+INSERT INTO public.booking_settings (school_id, tutor_id, timezone, min_notice_minutes, buffer_minutes, horizon_days, cancel_notice_hours)
+VALUES ('00000000-0000-4000-8000-0000000dd001', '00000000-0000-4000-8000-0000000dd102', 'UTC', 60, 0, 30, 24);
+INSERT INTO public.tutor_availability (school_id, tutor_id, weekday, start_local, end_local)
+SELECT '00000000-0000-4000-8000-0000000dd001', '00000000-0000-4000-8000-0000000dd102', day, '00:00', '23:59' FROM generate_series(0, 6) AS day;
+
+CREATE TEMP TABLE slot AS SELECT ((current_date + 3) + time '10:00') AT TIME ZONE 'UTC' AS at;
+CREATE FUNCTION pg_temp.order_for(n integer, email text) RETURNS uuid LANGUAGE sql AS $$
+  INSERT INTO public.payment_orders (id, school_id, offer_id, payer_name, payer_email, price_minor, price_currency, fx_rate, amount_kobo, rate_locked_until, reference, idempotency_key)
+  VALUES (('00000000-0000-4000-8000-0000000dd50' || n)::uuid, '00000000-0000-4000-8000-0000000dd001', '00000000-0000-4000-8000-0000000dd301', 'P', email,
+    500000, 'NGN', 1, 500000, now() + interval '1 hour', 'pd-hold-' || n, gen_random_uuid()) RETURNING id
+$$;
+
+SELECT lives_ok($$ SELECT public.hold_booking_time(pg_temp.order_for(1, 'one@example.invalid'), (SELECT at FROM slot)) $$, 'a free time can be held');
+SELECT throws_ok($$ SELECT public.hold_booking_time(pg_temp.order_for(2, 'two@example.invalid'), (SELECT at FROM slot)) $$, 'P0001', 'SLOT_TAKEN', 'nobody else can hold it meanwhile');
+SELECT lives_ok($$ SELECT public.hold_booking_time(pg_temp.order_for(3, 'one@example.invalid'), (SELECT at FROM slot)) $$, 'the same payer can start again');
+SELECT is(public.confirm_payment_order('pd-hold-3', 'tx-h3', 500000, '00000000-0000-4000-8000-0000000dd110', NULL, NULL) ->> 'booking_status',
+  'booked', 'paying books the held time');
+-- The first try is paid too late: the time is gone, the money stands and they pick another.
+SELECT is(public.confirm_payment_order('pd-hold-1', 'tx-h1', 500000, '00000000-0000-4000-8000-0000000dd110', NULL, NULL) ->> 'booking_status',
+  'awaiting', 'a payment for a time that has gone is kept, waiting for another');
 
 SELECT * FROM finish();
 ROLLBACK;

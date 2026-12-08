@@ -38,6 +38,19 @@ describe('BookingFlow', () => {
     expect(onBook).toHaveBeenCalledWith(slots[0], { name: 'Tunde', email: 'tunde@example.com' })
   })
 
+  it('picks the time first on a paid link, then goes to pay', async () => {
+    const onBook = vi.fn(async (): Promise<BookResult> => ({ ok: true, redirecting: true }))
+    render(<BookingFlow info={info} slots={slots} zone="Africa/Lagos" today={new Date('2037-03-02T08:00:00Z')} onBook={onBook} payFirst={{ price: '£20.00', inNaira: true }} />)
+    fireEvent.click(screen.getByRole('button', { name: '9:00 am' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText(/hold this time for 20 minutes/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Tunde' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'tunde@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Pay £20.00 and book' }))
+    await waitFor(() => expect(onBook).toHaveBeenCalledWith(slots[0], { name: 'Tunde', email: 'tunde@example.com' }))
+    expect(screen.queryByRole('heading', { name: "You're booked" })).toBeNull()
+  })
+
   it('returns to the calendar when the time was just taken', async () => {
     flow(async () => ({ ok: false, taken: true, message: 'Someone just took that time. Pick another.' }))
     fireEvent.click(screen.getByRole('button', { name: '9:00 am' }))

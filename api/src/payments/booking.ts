@@ -53,6 +53,19 @@ export async function loadWindows(schoolId: string, tutorId: string): Promise<Wi
   return ((data || []) as Array<{ weekday: number; start_local: string; end_local: string }>).map((row) => ({ weekday: row.weekday, start: row.start_local.slice(0, 5), end: row.end_local.slice(0, 5) }))
 }
 
+/** Times someone is paying for right now. They count as taken until the hold runs out. */
+async function loadHeldTimes(schoolId: string, tutorId: string, now: Date) {
+  const offers = await db.from('payment_offers').select('id, duration_minutes').eq('school_id', schoolId).eq('tutor_id', tutorId).eq('booking', 'payer_picks')
+  if (offers.error) throw offers.error
+  const lengths = new Map(((offers.data || []) as Array<{ id: string; duration_minutes: number }>).map((offer) => [offer.id, offer.duration_minutes]))
+  if (lengths.size === 0) return []
+  const held = await db.from('payment_orders').select('offer_id, requested_start').eq('school_id', schoolId).in('offer_id', [...lengths.keys()])
+    .eq('status', 'pending').gt('held_until', now.toISOString())
+  if (held.error) throw held.error
+  return ((held.data || []) as Array<{ offer_id: string; requested_start: string }>)
+    .map((row) => ({ startsAt: new Date(row.requested_start), durationMinutes: lengths.get(row.offer_id) as number }))
+}
+
 /** Free times for a tutor between two instants, as the payer would be offered them. */
 export async function loadFreeSlots(input: { schoolId: string; tutorId: string; durationMinutes: number; from: Date; to: Date; now?: Date }) {
   const [settings, windows] = await Promise.all([loadBookingSettings(input.schoolId, input.tutorId), loadWindows(input.schoolId, input.tutorId)])
@@ -62,6 +75,7 @@ export async function loadFreeSlots(input: { schoolId: string; tutorId: string; 
     .lte('scheduled_at', new Date(input.to.getTime() + 86_400_000).toISOString())
   if (error) throw error
   const lessons = ((data || []) as Array<{ scheduled_at: string; duration_minutes: number }>).map((row) => ({ startsAt: new Date(row.scheduled_at), durationMinutes: row.duration_minutes }))
+  lessons.push(...await loadHeldTimes(input.schoolId, input.tutorId, input.now ?? new Date()))
   const slotSettings: SlotSettings = { timezone: settings.timezone, minNoticeMinutes: settings.min_notice_minutes, bufferMinutes: settings.buffer_minutes, horizonDays: settings.horizon_days }
   const slots = freeSlots({ now: input.now ?? new Date(), from: input.from, to: input.to, durationMinutes: input.durationMinutes, windows, lessons, settings: slotSettings })
   return { slots, settings, hasHours: windows.length > 0 }

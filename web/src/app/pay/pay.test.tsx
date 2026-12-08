@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ fetchOffer: vi.fn(), startCheckout: vi.fn(), fetchOrderStatus: vi.fn() }))
+const mocks = vi.hoisted(() => ({ fetchOffer: vi.fn(), startCheckout: vi.fn(), fetchOrderStatus: vi.fn(), bookingPass: vi.fn() }))
 vi.mock('@/lib/public-payments-api', () => mocks)
 
 import PayCheckout from './[token]/PayCheckout'
@@ -90,6 +90,21 @@ describe('Pay checkout', () => {
 })
 
 describe('Pay return', () => {
+  it('confirms the time that was picked before paying', async () => {
+    mocks.fetchOrderStatus.mockResolvedValue({ status: 'successful', title: 'Maths', price: '₦5,000.00', booking_status: 'booked', starts_at: '2037-03-04T09:00:00.000Z' })
+    render(<PayReturn reference="KPL-11111111-1111-4111-8111-111111111111" />)
+    expect(await screen.findByRole('heading', { name: "You're booked" })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Pick a time' })).toBeNull()
+  })
+
+  it('offers another time at once when the picked one was lost', async () => {
+    mocks.fetchOrderStatus.mockResolvedValue({ status: 'successful', title: 'Maths', price: '₦5,000.00', booking_status: 'awaiting', time_lost: true })
+    mocks.bookingPass.mockReturnValue('pass-1')
+    render(<PayReturn reference="KPL-11111111-1111-4111-8111-111111111111" />)
+    expect((await screen.findByRole('link', { name: 'Pick a time' })).getAttribute('href')).toBe('/book/pass-1')
+    expect(screen.getByText(/Your payment is safe/)).toBeTruthy()
+  })
+
   const REF = 'KPL-00000000-0000-0000-0000-000000000000'
 
   it('shows the receipt message once Paystack confirms', async () => {

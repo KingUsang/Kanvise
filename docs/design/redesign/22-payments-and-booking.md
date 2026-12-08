@@ -62,7 +62,7 @@ Enforced in Hono (`requireMembershipRole`), every query scoped to the active acc
 ## Booking links
 
 - Anyone who teaches can make links, each with a lesson name and a length of 15 minutes to 4 hours. Only owners and admins can price one, and only with a payout bank account.
-- A priced link owns one "they pick after paying" payment offer: `/b/[slug]` sends the visitor to the usual checkout, and the email afterwards leads to the calendar. It is bought again for each lesson; only a second payment while the last one still has no time is refused or flagged. Turning the link off also closes its offer.
+- A priced link owns one "they pick after paying" payment offer. On `/b/[slug]` the visitor sees the free times, picks one, gives name and email and pays. The time is held for 20 minutes (`hold_booking_time`) and booked when the payment is confirmed. If it has gone by then the payment stands and they pick another, from the return page or the email. It is bought again for each lesson; only a second payment while the last one still has no time is refused or flagged. Turning the link off also closes its offer.
 - Who pays Paystack's fee is not a setting yet.
 - The link is never blocked by setup. A tutor with no weekly hours gets Monday to Saturday, 9am to 6pm in their time zone, marked as defaults until they save their own. A payment link where the payer picks the time does the same.
 - The booker gives a name and an email and becomes a student of the account. Teaching-team emails are refused. At most two upcoming bookings per email per link, plus an IP rate limit. The email is not verified first.

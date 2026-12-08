@@ -7,6 +7,7 @@ import { confirmPaymentOrder, ConfirmRetryableError } from '../payments/confirm-
 import { FxUnavailableError, getRateToNaira } from '../payments/fx'
 import { formatMinor, toKobo } from '../payments/money'
 import { loadOfferByHash, offerAvailability, type OfferRow } from '../payments/offers'
+import { BOOK_ERRORS } from './public-booking'
 import { bookingToken, hashPaymentToken, PAYMENT_TOKEN_PATTERN, returnUrl } from '../payments/tokens'
 
 /*
@@ -113,7 +114,14 @@ const checkoutSchema = z.object({
   phone: z.string().trim().max(40).optional().or(z.literal('')),
   student_name: z.string().trim().max(120).optional().or(z.literal('')),
   student_email: z.string().trim().toLowerCase().email().max(254).optional().or(z.literal('')),
+  /** A booking link: the time chosen before paying. */
+  starts_at: z.string().datetime().optional(),
 }).strict()
+
+// With a chosen time, the browser that is paying also gets the pass to the booking page, so it can pick another time at
+// once if this one is lost. It is useless until the payment is confirmed, and is never given to the reference alone.
+const checkoutOut = (orderId: string, authorizationUrl: string, reference: string, timed: boolean) =>
+  ({ authorization_url: authorizationUrl, reference, ...(timed ? { booking_token: bookingToken(orderId) } : {}) })
 
 publicPaymentsRouter.post('/:token/checkout', async (c) => {
   const blocked = limited(c, checkoutLimiter)
@@ -140,12 +148,13 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
 
     // The same Idempotency-Key reuses the order: a double click opens the same checkout.
     const { data: existing, error: existingError } = await db.from('payment_orders')
-      .select('id, status, authorization_url, rate_locked_until, reference')
+      .select('id, status, authorization_url, rate_locked_until, reference, requested_start')
       .eq('offer_id', offer.id).eq('idempotency_key', key).maybeSingle()
     if (existingError) throw existingError
     if (existing) {
-      if (existing.status === 'pending' && existing.authorization_url && new Date(existing.rate_locked_until).getTime() > Date.now()) {
-        return c.json({ data: { authorization_url: existing.authorization_url, reference: existing.reference } })
+      const sameTime = new Date(existing.requested_start ?? 0).getTime() === new Date(input.starts_at ?? 0).getTime()
+      if (existing.status === 'pending' && sameTime && existing.authorization_url && new Date(existing.rate_locked_until).getTime() > Date.now()) {
+        return c.json({ data: checkoutOut(existing.id, existing.authorization_url, existing.reference, Boolean(existing.requested_start)) })
       }
       if (existing.status === 'successful') return c.json({ error: 'This payment is already complete.', code: 'ALREADY_PAID', data: { reference: existing.reference } }, 409)
       return c.json({ error: 'Start the payment again.', code: 'RETRY_WITH_NEW_KEY' }, 409)
@@ -155,6 +164,8 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
     // A booking link is bought again for each lesson: it only waits for the last one to get a time.
     const { data: page, error: pageError } = await db.from('booking_pages').select('id').eq('offer_id', offer.id).maybeSingle()
     if (pageError) throw pageError
+    // Only a booking link takes a time with the payment.
+    if (input.starts_at && (!page || offer.booking !== 'payer_picks')) return c.json({ error: 'Check your details and try again.', code: 'VALIDATION_ERROR', details: { field: 'starts_at' } }, 400)
     let earlier = db.from('payment_orders').select('id').eq('offer_id', offer.id).eq('payer_email', input.email).in('status', ['successful'])
     if (page) earlier = earlier.eq('booking_status', 'awaiting')
     const { data: paid, error: paidError } = await earlier.limit(1)
@@ -200,6 +211,17 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
       // A parallel request with the same key won the insert: the caller retries and gets its checkout.
       if (insertError.code === '23505') return c.json({ error: 'Your payment is being set up. Try again in a moment.', code: 'PAYMENT_INITIALIZING' }, 409)
       throw insertError
+    }
+
+    // Held before Paystack is asked, so nobody pays for a time someone else is already paying for.
+    if (input.starts_at) {
+      const { error: holdError } = await db.rpc('hold_booking_time', { p_order_id: orderId, p_start: input.starts_at })
+      if (holdError) {
+        await db.from('payment_orders').update({ status: 'failed', updated_at: new Date().toISOString() }).eq('id', orderId)
+        const known = BOOK_ERRORS.find(([code]) => String(holdError.message || '').includes(code))
+        if (!known) throw holdError
+        return c.json({ error: known[3], code: known[2] }, known[1] as any)
+      }
     }
 
     const { data: subaccount, error: subaccountError } = await db.from('paystack_subaccounts').select('subaccount_code, percentage_charge').eq('school_id', offer.school_id).maybeSingle()
@@ -262,7 +284,7 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
       updated_at: new Date().toISOString(),
     }).eq('id', orderId)
 
-    return c.json({ data: { authorization_url: init.data.authorization_url, reference } })
+    return c.json({ data: checkoutOut(orderId, init.data.authorization_url, reference, Boolean(input.starts_at)) })
   } catch (error) {
     console.error('[public-payments] checkout failed', { message: error instanceof Error ? error.message : (error as any)?.message || 'unknown' })
     return c.json({ error: 'We couldn\'t start your payment. Try again.', code: 'PAYMENTS_UNAVAILABLE' }, 503)
@@ -280,7 +302,7 @@ publicPaymentsRouter.get('/orders/:reference', async (c) => {
   if (!REFERENCE_PATTERN.test(reference)) return c.json({ error: 'Payment not found', code: 'NOT_FOUND' }, 404)
   try {
     let { data: order, error } = await db.from('payment_orders')
-      .select('id, offer_id, status, price_minor, price_currency, amount_kobo, booking_status, lesson_id, created_at').eq('reference', reference).maybeSingle()
+      .select('id, offer_id, status, price_minor, price_currency, amount_kobo, booking_status, lesson_id, requested_start, created_at').eq('reference', reference).maybeSingle()
     if (error) throw error
     if (!order) return c.json({ error: 'Payment not found', code: 'NOT_FOUND' }, 404)
 
@@ -291,15 +313,23 @@ publicPaymentsRouter.get('/orders/:reference', async (c) => {
         if (!(confirmError instanceof ConfirmRetryableError)) throw confirmError
       }
       const refreshed = await db.from('payment_orders')
-        .select('id, offer_id, status, price_minor, price_currency, amount_kobo, booking_status, lesson_id, created_at').eq('reference', reference).maybeSingle()
+        .select('id, offer_id, status, price_minor, price_currency, amount_kobo, booking_status, lesson_id, requested_start, created_at').eq('reference', reference).maybeSingle()
       if (refreshed.error) throw refreshed.error
       order = refreshed.data ?? order
     }
 
     const { data: offer } = await db.from('payment_offers').select('title').eq('id', order.offer_id).maybeSingle()
+    let startsAt: string | null = null
+    if (order.booking_status === 'booked' && order.lesson_id) {
+      const { data: lesson } = await db.from('live_classes').select('scheduled_at').eq('id', order.lesson_id).maybeSingle()
+      startsAt = lesson?.scheduled_at ?? null
+    }
     c.header('Cache-Control', 'no-store')
     return c.json({
       data: {
+        starts_at: startsAt,
+        // They chose a time before paying and it went before the payment landed.
+        time_lost: order.booking_status === 'awaiting' && Boolean(order.requested_start),
         status: order.status,
         title: offer?.title ?? null,
         price: formatMinor(Number(order.price_minor), order.price_currency),

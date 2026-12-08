@@ -5,13 +5,14 @@ import { supabase } from '../lib/supabase'
 import { clientAddress, createIpRateLimiter } from '../lib/ip-rate-limit'
 import { loadBookingSettings, loadFreeSlots } from '../payments/booking'
 import { ensureStudentRecord } from '../payments/confirm-order'
-import { bookUrl, hashPaymentToken, lessonBookingToken, offerToken, payUrl } from '../payments/tokens'
-import { loadOfferById, offerAvailability } from '../payments/offers'
+import { bookUrl, hashPaymentToken, lessonBookingToken, offerToken } from '../payments/tokens'
+import { loadOfferById, offerAvailability, offerPriceDisplay } from '../payments/offers'
 import { BOOK_ERRORS } from './public-booking'
 
 /*
  * The public booking page (/b/:slug). Anyone with the link may take a free time
- * with a name and an email. A priced page sends them to pay first, then to pick. Every rule that matters is enforced again inside
+ * with a name and an email. On a priced page they pick a time, then pay for it
+ * through the payment link's checkout, which holds the time meanwhile. Every rule that matters is enforced again inside
  * book_free_lesson, which also caps upcoming bookings per email.
  */
 
@@ -21,6 +22,8 @@ const db = supabase as any
 const viewLimiter = createIpRateLimiter({ limit: 120, windowMs: 10 * 60_000 })
 const writeLimiter = createIpRateLimiter({ limit: 10, windowMs: 10 * 60_000 })
 const OFF = { error: 'This link is turned off.', code: 'LINK_NOT_FOUND' }
+/** How long hold_booking_time keeps a time while someone pays. */
+const HOLD_MINUTES = 20
 
 function limited(c: any, limiter: { hit: (key: string) => number | null }) {
   const retryAfter = limiter.hit(clientAddress(c))
@@ -38,12 +41,14 @@ async function loadPage(slug: string) {
   return { page, tutorName: [tutor?.first_name, tutor?.last_name].filter(Boolean).join(' ') || 'Your tutor' }
 }
 
-async function freeTimes(page: { school_id: string; tutor_id: string; duration_minutes: number }) {
+/** `leadMinutes` drops times too close to still be bookable after a payment that takes that long. */
+async function freeTimes(page: { school_id: string; tutor_id: string; duration_minutes: number }, leadMinutes = 0) {
   const settings = await loadBookingSettings(page.school_id, page.tutor_id)
   const from = new Date()
   const to = new Date(from.getTime() + settings.horizon_days * 86_400_000)
   const found = await loadFreeSlots({ schoolId: page.school_id, tutorId: page.tutor_id, durationMinutes: page.duration_minutes, from, to })
-  return found.slots.map((slot) => slot.toISOString())
+  const earliest = from.getTime() + (settings.min_notice_minutes + leadMinutes) * 60_000
+  return found.slots.filter((slot) => leadMinutes === 0 || slot.getTime() >= earliest).map((slot) => slot.toISOString())
 }
 
 const unavailable = (c: any, error: unknown, what: string) => {
@@ -61,7 +66,7 @@ publicBookingPagesRouter.get('/:slug', async (c) => {
     if (found.page.offer_id) {
       const offer = await loadOfferById(found.page.school_id, found.page.offer_id)
       if (!offer || !(await offerAvailability(offer)).open) return c.json(OFF, 404)
-      return c.json({ data: { ...info, slots: [], pay_url: payUrl(offerToken(offer.id)) } })
+      return c.json({ data: { ...info, slots: await freeTimes(found.page, HOLD_MINUTES), price: offerPriceDisplay(offer), currency: offer.price_currency, pay_token: offerToken(offer.id) } })
     }
     return c.json({ data: { ...info, slots: await freeTimes(found.page) } })
   } catch (error) {

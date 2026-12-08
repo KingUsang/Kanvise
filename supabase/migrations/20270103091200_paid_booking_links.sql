@@ -1,11 +1,18 @@
 -- Paid booking links (22 payments and booking). A priced booking page owns one "they pick after paying" offer, so
--- payment, receipt and choosing a time are the existing ones.
+-- payment and receipt are the existing ones. On the page the visitor picks a time first: it is held while they pay and
+-- booked by confirm_payment_order. If it is gone by then, they pick another with the existing booking page.
 --
--- Rollback (deploy the previous API first, and turn priced pages off): recreate confirm_payment_order from
--- 20270103090200_payment_links.sql; DROP TRIGGER lesson_bookings_paid_page ON public.lesson_bookings;
--- DROP FUNCTION public.refuse_free_booking_on_paid_page(); ALTER TABLE public.booking_pages DROP COLUMN offer_id.
+-- Rollback (deploy the previous API first, and turn priced pages off): recreate create_booked_lesson from
+-- 20270103090800_booking_pages.sql and confirm_payment_order from 20270103090200_payment_links.sql;
+-- DROP FUNCTION public.hold_booking_time(uuid, timestamptz), public.assert_bookable_time(uuid, uuid, integer, timestamptz, integer);
+-- DROP TRIGGER lesson_bookings_paid_page ON public.lesson_bookings; DROP FUNCTION public.refuse_free_booking_on_paid_page();
+-- ALTER TABLE public.payment_orders DROP COLUMN requested_start, DROP COLUMN held_until;
+-- ALTER TABLE public.booking_pages DROP COLUMN offer_id.
 
 ALTER TABLE public.booking_pages ADD COLUMN offer_id uuid UNIQUE REFERENCES public.payment_offers(id);
+
+ALTER TABLE public.payment_orders ADD COLUMN requested_start timestamptz, ADD COLUMN held_until timestamptz;
+CREATE INDEX payment_orders_held_idx ON public.payment_orders (offer_id, held_until) WHERE status = 'pending' AND held_until IS NOT NULL;
 
 -- A priced page can never be booked for free, whatever calls book_free_lesson.
 CREATE OR REPLACE FUNCTION public.refuse_free_booking_on_paid_page()
@@ -20,9 +27,153 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.refuse_free_booking_on_paid_page() FROM PUBLIC, anon, authenticated;
 CREATE TRIGGER lesson_bookings_paid_page BEFORE INSERT ON public.lesson_bookings
   FOR EACH ROW EXECUTE FUNCTION public.refuse_free_booking_on_paid_page();
+
+-- The rules for a bookable time, in one place. The caller holds the tutor's booking lock.
+CREATE OR REPLACE FUNCTION public.assert_bookable_time(
+  p_school_id uuid, p_tutor_id uuid, p_duration integer, p_start timestamptz, p_extra_notice_minutes integer
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_settings public.booking_settings;
+  v_end timestamptz := p_start + pg_catalog.make_interval(mins => p_duration);
+  v_gap interval;
+  v_local_start timestamp;
+  v_local_end timestamp;
+BEGIN
+  SELECT * INTO v_settings FROM public.booking_settings WHERE school_id = p_school_id AND tutor_id = p_tutor_id;
+  v_gap := pg_catalog.make_interval(mins => COALESCE(v_settings.buffer_minutes, 0));
+  IF p_start < pg_catalog.now() + pg_catalog.make_interval(mins => COALESCE(v_settings.min_notice_minutes, 720) + p_extra_notice_minutes) THEN RAISE EXCEPTION 'TOO_SOON'; END IF;
+  IF p_start > pg_catalog.now() + pg_catalog.make_interval(days => COALESCE(v_settings.horizon_days, 30)) THEN RAISE EXCEPTION 'TOO_FAR'; END IF;
+
+  -- The whole lesson must sit inside one of the tutor's weekly windows, on one day.
+  v_local_start := p_start AT TIME ZONE COALESCE(v_settings.timezone, 'Africa/Lagos');
+  v_local_end := v_end AT TIME ZONE COALESCE(v_settings.timezone, 'Africa/Lagos');
+  IF v_local_start::date <> v_local_end::date OR NOT EXISTS (
+    SELECT 1 FROM public.tutor_availability a
+    WHERE a.school_id = p_school_id AND a.tutor_id = p_tutor_id
+      AND a.weekday = pg_catalog.date_part('dow', v_local_start)::smallint
+      AND a.start_local <= v_local_start::time AND a.end_local >= v_local_end::time
+  ) THEN RAISE EXCEPTION 'OUTSIDE_HOURS'; END IF;
+
+  -- No other lesson of this tutor within the lesson plus the gap.
+  IF EXISTS (
+    SELECT 1 FROM public.live_classes lc
+    WHERE lc.school_id = p_school_id AND lc.tutor_id = p_tutor_id AND lc.status IN ('scheduled', 'live')
+      AND lc.scheduled_at < v_end + v_gap
+      AND lc.scheduled_at + pg_catalog.make_interval(mins => lc.duration_minutes) > p_start - v_gap
+  ) THEN RAISE EXCEPTION 'SLOT_TAKEN'; END IF;
+
+  -- Nor a time someone else is paying for right now.
+  IF EXISTS (
+    SELECT 1 FROM public.payment_orders held
+    JOIN public.payment_offers offer ON offer.id = held.offer_id
+    WHERE held.school_id = p_school_id AND offer.tutor_id = p_tutor_id AND held.status = 'pending'
+      AND held.held_until > pg_catalog.now()
+      AND held.requested_start < v_end + v_gap
+      AND held.requested_start + pg_catalog.make_interval(mins => offer.duration_minutes) > p_start - v_gap
+  ) THEN RAISE EXCEPTION 'SLOT_TAKEN'; END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.create_booked_lesson(
+  p_school_id uuid, p_tutor_id uuid, p_title text, p_duration integer, p_start timestamptz,
+  p_student_id uuid, p_actor_id uuid, p_payment_id uuid, p_reason text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_settings public.booking_settings;
+  v_zone text;
+  v_local_start timestamp;
+  v_course_id uuid;
+  v_lesson_id uuid;
+BEGIN
+  SELECT * INTO v_settings FROM public.booking_settings WHERE school_id = p_school_id AND tutor_id = p_tutor_id;
+  v_zone := COALESCE(v_settings.timezone, 'Africa/Lagos');
+
+  -- One booking at a time per tutor, so two people cannot take the same time.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('book:' || p_tutor_id::text, 0));
+
+  PERFORM public.assert_bookable_time(p_school_id, p_tutor_id, p_duration, p_start, 0);
+  v_local_start := p_start AT TIME ZONE v_zone;
+
+  INSERT INTO public.courses (school_id, kind, name, slug, is_published, price, created_by)
+  VALUES (p_school_id, 'lesson_only', p_title, 'one-off-' || pg_catalog.replace(gen_random_uuid()::text, '-', ''), false, 0, p_actor_id)
+  RETURNING id INTO v_course_id;
+  INSERT INTO public.tutor_course_assignments (school_id, tutor_id, course_id, assigned_by)
+  VALUES (p_school_id, p_tutor_id, v_course_id, p_actor_id);
+  IF p_payment_id IS NULL THEN
+    INSERT INTO public.enrolments (school_id, student_id, course_id, payment_id, source, granted_by, imported_at)
+    VALUES (p_school_id, p_student_id, v_course_id, NULL, 'admin_import', p_actor_id, pg_catalog.now());
+  ELSE
+    INSERT INTO public.enrolments (school_id, student_id, course_id, payment_id, source)
+    VALUES (p_school_id, p_student_id, v_course_id, p_payment_id, 'payment');
+  END IF;
+
+  INSERT INTO public.live_classes
+    (school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, status, created_by, access_mode,
+     timezone, occurrence_date, tutor_overlap_allowed, students_managed)
+  VALUES
+    (p_school_id, v_course_id, p_tutor_id, p_title, p_start, p_duration, 'scheduled', p_actor_id,
+     'enrolled_learners', v_zone, v_local_start::date, false, true)
+  RETURNING id INTO v_lesson_id;
+
+  INSERT INTO public.lesson_students (school_id, lesson_id, student_id, added_by)
+  VALUES (p_school_id, v_lesson_id, p_student_id, p_actor_id);
+  INSERT INTO public.lesson_activity (school_id, lesson_id, event, actor_id, student_id, details)
+  VALUES (p_school_id, v_lesson_id, 'created', NULL, p_student_id,
+          pg_catalog.jsonb_build_object('one_off', true, 'reason', p_reason));
+  PERFORM public.enqueue_lesson_lifecycle_outbox('lesson_scheduled', p_school_id, v_lesson_id, p_student_id, NULL);
+
+  RETURN v_lesson_id;
+EXCEPTION WHEN exclusion_violation THEN
+  RAISE EXCEPTION 'SLOT_TAKEN';
+END;
+$$;
+
+-- Keeps the chosen time for 20 minutes while the payer is on the payment page.
+CREATE OR REPLACE FUNCTION public.hold_booking_time(p_order_id uuid, p_start timestamptz)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_order public.payment_orders;
+  v_offer public.payment_offers;
+BEGIN
+  SELECT * INTO v_order FROM public.payment_orders WHERE id = p_order_id AND status = 'pending';
+  IF NOT FOUND THEN RAISE EXCEPTION 'BOOKING_NOT_FOUND'; END IF;
+  SELECT * INTO v_offer FROM public.payment_offers WHERE id = v_order.offer_id;
+  IF NOT FOUND OR v_offer.booking <> 'payer_picks' THEN RAISE EXCEPTION 'BOOKING_NOT_FOUND'; END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('book:' || v_offer.tutor_id::text, 0));
+
+  -- Someone starting again does not collide with their own earlier try.
+  UPDATE public.payment_orders SET held_until = pg_catalog.now()
+  WHERE id IN (
+    SELECT id FROM public.payment_orders
+    WHERE offer_id = v_order.offer_id AND id <> v_order.id AND status = 'pending' AND held_until > pg_catalog.now()
+      AND pg_catalog.lower(payer_email) = pg_catalog.lower(v_order.payer_email)
+    FOR UPDATE SKIP LOCKED
+  );
+
+  -- The extra notice keeps the time bookable when the payment lands a few minutes from now.
+  PERFORM public.assert_bookable_time(v_order.school_id, v_offer.tutor_id, v_offer.duration_minutes, p_start, 20);
+  UPDATE public.payment_orders
+  SET requested_start = p_start, held_until = pg_catalog.now() + interval '20 minutes', updated_at = pg_catalog.now()
+  WHERE id = v_order.id;
+END;
+$$;
 
 CREATE OR REPLACE FUNCTION public.confirm_payment_order(
   p_reference text,
@@ -48,6 +199,7 @@ DECLARE
   v_taken integer;
   v_already_enrolled boolean := false;
   v_booking_status text := 'not_needed';
+  v_booked jsonb;
 BEGIN
   SELECT * INTO v_order FROM public.payment_orders WHERE reference = p_reference FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'ORDER_NOT_FOUND'; END IF;
@@ -149,6 +301,17 @@ BEGIN
       card_last4 = p_card_last4, updated_at = pg_catalog.now()
   WHERE id = v_order.id;
 
+  -- They chose a time before paying: book it now. If it has gone meanwhile, the payment stands and they pick another.
+  IF v_offer.booking = 'payer_picks' AND v_order.requested_start IS NOT NULL THEN
+    BEGIN
+      v_booked := public.book_paid_lesson(v_order.id, v_order.requested_start);
+      v_lesson_id := (v_booked ->> 'lesson_id')::uuid;
+      v_booking_status := 'booked';
+    EXCEPTION WHEN raise_exception THEN
+      v_booking_status := 'awaiting';
+    END;
+  END IF;
+
   -- Receipt, tutor notification and invitation are sent by a job, so a failure there never undoes the payment.
   INSERT INTO public.durable_jobs (job_type, dedupe_key, payload)
   VALUES ('payment_order_confirmed', 'payment_order_confirmed:' || v_order.id::text,
@@ -161,5 +324,11 @@ BEGIN
   );
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.refuse_free_booking_on_paid_page() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.assert_bookable_time(uuid, uuid, integer, timestamptz, integer) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.create_booked_lesson(uuid, uuid, text, integer, timestamptz, uuid, uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.hold_booking_time(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.hold_booking_time(uuid, timestamptz) TO service_role;
 REVOKE ALL ON FUNCTION public.confirm_payment_order(text, text, bigint, uuid, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.confirm_payment_order(text, text, bigint, uuid, text, text) TO service_role;
