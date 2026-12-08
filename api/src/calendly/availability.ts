@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase'
-import { busyTimes, defaultSchedule, type ScheduleRule } from './client'
+import { busyTimes, CalendlyError, defaultSchedule, type ScheduleRule } from './client'
 import { calendlyConfigured } from './crypto'
 import { loadConnection, validAccessToken, type Connection } from './connection'
 import { wallClock, type Window } from '../payments/slots'
@@ -15,11 +15,52 @@ const db = supabase as any
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 const HOURS_TTL_MS = 5 * 60_000
 const BUSY_TTL_MS = 60_000
+/** How long an earlier answer is still shown while Calendly says "slow down" or is unreachable. */
+const STALE_MS = 15 * 60_000
+const RETRY_AFTER_FAILURE_MS = 10_000
 
 type Hours = { timezone: string; windows: Window[]; dates: Map<string, Array<{ from: string; to: string }>> }
 type Busy = Array<{ start: Date; end: Date }>
-const hoursCache = new Map<string, { at: number; hours: Hours }>()
-const busyCache = new Map<string, { at: number; busy: Busy }>()
+type Entry<T> = { good?: { at: number; value: T }; failed?: { at: number; error: unknown }; pending?: Promise<T> }
+const hoursCache = new Map<string, Entry<Hours | null>>()
+const busyCache = new Map<string, Entry<Busy>>()
+
+const passing = (error: unknown) => error instanceof CalendlyError && (error.status === 0 || error.status === 429 || error.status >= 500)
+
+/*
+ * Calendly allows few requests a minute, and a shared link can bring many
+ * visitors at once. So everyone asking for the same thing waits on one request,
+ * a failure is not asked again straight away, and a passing failure falls back
+ * to a recent answer.
+ */
+function remembered<T>(cache: Map<string, Entry<T>>, key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+  const now = Date.now()
+  let entry = cache.get(key)
+  if (!entry) {
+    // Keys carry the hour asked about, so old ones are cleared out as new ones arrive.
+    for (const [old, item] of cache) if (!item.pending && now - (item.good?.at ?? item.failed?.at ?? 0) > STALE_MS) cache.delete(old)
+    cache.set(key, entry = {})
+  }
+  const found = entry
+  if (found.good && now - found.good.at < ttlMs) return Promise.resolve(found.good.value)
+  if (found.pending) return found.pending
+  const earlier = (error: unknown) => {
+    if (passing(error) && found.good && Date.now() - found.good.at < STALE_MS) return found.good.value
+    throw error
+  }
+  if (found.failed && now - found.failed.at < RETRY_AFTER_FAILURE_MS) return new Promise<T>((resolve) => resolve(earlier(found.failed!.error)))
+  found.pending = load()
+    .then((value) => {
+      found.good = { at: Date.now(), value }
+      found.failed = undefined
+      return value
+    }, (error: unknown) => {
+      found.failed = { at: Date.now(), error }
+      return earlier(error)
+    })
+    .finally(() => { found.pending = undefined })
+  return found.pending
+}
 
 export function clearCalendlyCache() {
   hoursCache.clear()
@@ -61,16 +102,14 @@ async function mirrorHours(schoolId: string, tutorId: string, hours: Hours) {
   if (added.error) throw added.error
 }
 
-async function hoursFor(connection: Connection, token: string): Promise<Hours | null> {
-  const key = `${connection.school_id}:${connection.tutor_id}`
-  const cached = hoursCache.get(key)
-  if (cached && Date.now() - cached.at < HOURS_TTL_MS) return cached.hours
-  const schedule = await defaultSchedule(token, connection.calendly_user_uri)
-  if (!schedule) return null
-  const hours = toHours(schedule.timezone, schedule.rules)
-  await mirrorHours(connection.school_id, connection.tutor_id, hours)
-  hoursCache.set(key, { at: Date.now(), hours })
-  return hours
+function hoursFor(connection: Connection, token: string): Promise<Hours | null> {
+  return remembered(hoursCache, `${connection.school_id}:${connection.tutor_id}`, HOURS_TTL_MS, async () => {
+    const schedule = await defaultSchedule(token, connection.calendly_user_uri)
+    if (!schedule) return null
+    const hours = toHours(schedule.timezone, schedule.rules)
+    await mirrorHours(connection.school_id, connection.tutor_id, hours)
+    return hours
+  })
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -87,8 +126,8 @@ function allowedOn(hours: Hours, start: Date, durationMinutes: number) {
 
 /**
  * Null when this tutor does not use Calendly (or has revoked access there), and
- * Kanvise's own hours apply. A Calendly that cannot be reached is an error:
- * offering times without it could double book.
+ * Kanvise's own hours apply. A Calendly that cannot be reached, with no recent
+ * answer to fall back on, is an error: offering times without it could double book.
  */
 export async function calendlyAvailability(schoolId: string, tutorId: string, from: Date, to: Date) {
   if (!calendlyConfigured()) return null
@@ -100,15 +139,11 @@ export async function calendlyAvailability(schoolId: string, tutorId: string, fr
   if (!hours) return null
   const day = (value: Date) => value.toISOString().slice(0, 13)
   const key = `${schoolId}:${tutorId}:${day(from)}:${day(to)}`
-  let entry = busyCache.get(key)
-  if (!entry || Date.now() - entry.at >= BUSY_TTL_MS) {
-    entry = { at: Date.now(), busy: await busyTimes(token, connection.calendly_user_uri, from, to) }
-    busyCache.set(key, entry)
-  }
+  const busy = await remembered(busyCache, key, BUSY_TTL_MS, () => busyTimes(token, connection.calendly_user_uri, from, to))
   return {
     timezone: hours.timezone,
     windows: hours.windows,
-    busy: entry.busy.map((item) => ({ startsAt: item.start, durationMinutes: Math.round((item.end.getTime() - item.start.getTime()) / 60_000) })),
+    busy: busy.map((item) => ({ startsAt: item.start, durationMinutes: Math.round((item.end.getTime() - item.start.getTime()) / 60_000) })),
     allows: (start: Date, durationMinutes: number) => allowedOn(hours, start, durationMinutes),
   }
 }

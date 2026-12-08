@@ -14,6 +14,7 @@ import { validAccessToken, type Connection } from './connection'
 
 const db = supabase as any
 const AHEAD_DAYS = 60
+/** Attempts, not successes: each costs two requests, and Calendly allows 50 a minute. */
 const PER_RUN = 10
 const RETRY_MS = 60 * 60_000
 /** Lessons (or whole tutors) that Calendly refused, left alone for an hour. */
@@ -76,9 +77,9 @@ async function syncTutor(connection: Connection) {
     }
   }
 
-  let made = 0
+  let tried = 0
   for (const lesson of lessons.values()) {
-    if (made >= PER_RUN) break
+    if (tried >= PER_RUN) break
     if (covered.has(lesson.id) || isWaiting(lesson.id)) continue
     const start = new Date(lesson.scheduled_at)
     const claim = await db.from('calendly_blocks').insert({ lesson_id: lesson.id, school_id: schoolId, tutor_id: tutorId, event_uri: null, starts_at: start.toISOString(), duration_minutes: lesson.duration_minutes, source: 'kanvise', created_at: now.toISOString() })
@@ -86,6 +87,7 @@ async function syncTutor(connection: Connection) {
       if (claim.error.code === '23505') continue
       throw claim.error
     }
+    tried += 1
     try {
       const eventUri = await bookExactTime(token, {
         hostUri: connection.calendly_user_uri, title: lesson.title, start, durationMinutes: lesson.duration_minutes,
@@ -93,7 +95,6 @@ async function syncTutor(connection: Connection) {
       })
       const saved = await db.from('calendly_blocks').update({ event_uri: eventUri }).eq('lesson_id', lesson.id)
       if (saved.error) throw saved.error
-      made += 1
     } catch (error) {
       await db.from('calendly_blocks').delete().eq('lesson_id', lesson.id)
       // The day's limit (Calendly's free plan allows 5) or a refusal: try again later, not every minute.
