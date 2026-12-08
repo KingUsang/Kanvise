@@ -2,16 +2,13 @@
 
 import { PeoplePicker } from '@/components/ui/people-picker'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { CalendarDays, Layers, Link2, Plus, Search, Unlink, Zap } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Toggle } from '../settings/setting-controls'
 import { Button } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
-import { useQuery } from '@tanstack/react-query'
-import { useActiveAccountId } from '@/lib/account-preference'
-import { availabilityKeys, calendlyKeys, fetchAvailability, fetchCalendlyStatus } from '@/lib/payments-api'
 import {
   lessonPersonName, type LessonClash, type LessonOptionCourse, type LessonPlanOptions,
 } from '@/lib/lessons-api'
@@ -376,7 +373,7 @@ function ReviewRow({ label, children, onEdit, editLabel }: { label: string; chil
 }
 
 /** LW-3: the details with Edit links, and what students will and will not get. */
-export function LessonReviewStep({ values, course, tutorName, askTutor, failure, onEdit, count, people, priceText, pickText, onRecord }: {
+export function LessonReviewStep({ values, course, tutorName, askTutor, failure, onEdit, count, people, priceText, onRecord }: {
   values: WizardValues
   course: LessonOptionCourse | undefined
   /** One-off lessons: the students chosen from the whole roster. */
@@ -388,7 +385,6 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
   /** "Free" or the price, shown with an Edit link when the wizard has a Payment step. */
   priceText?: string
   /** Set when the payer picks the time: shown instead of Starts and Ends. */
-  pickText?: string
   /** The number of lessons the repeat makes, when known. */
   count: number | null
   /** Set when the lesson will be joined by a shared link: shows Record this lesson. */
@@ -415,10 +411,9 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
         {askTutor ? <ReviewRow label="Tutor" onEdit={() => onEdit('students')}>{tutorName}</ReviewRow> : null}
         <ReviewRow label="Students" onEdit={() => onEdit('students')}>{names.length === 0 ? (values.payment.paid ? 'Whoever pays' : 'Anyone with the lesson link') : names.length <= 2 ? names.join(' and ') : `${names.length} students`}</ReviewRow>
         {priceText ? <ReviewRow label="Price" onEdit={() => onEdit('price')}>{priceText}</ReviewRow> : null}
-        {pickText ? <ReviewRow label="When" onEdit={() => onEdit('price')}>{pickText}</ReviewRow> : null}
-        {!pickText && startsNow(values) ? <ReviewRow label="When" onEdit={() => onEdit('lesson')}>Now, for {durationLabel(durationOf(values, values.timezone))}</ReviewRow> : null}
-        {pickText || startsNow(values) ? null : <ReviewRow label="Starts" onEdit={() => onEdit('lesson')}>{formatDay(start, values.timezone)}, {formatClock(start, values.timezone)}</ReviewRow>}
-        {pickText || startsNow(values) ? null : <ReviewRow label="Ends" onEdit={() => onEdit('lesson')}>
+        {startsNow(values) ? <ReviewRow label="When" onEdit={() => onEdit('lesson')}>Now, for {durationLabel(durationOf(values, values.timezone))}</ReviewRow> : null}
+        {startsNow(values) ? null : <ReviewRow label="Starts" onEdit={() => onEdit('lesson')}>{formatDay(start, values.timezone)}, {formatClock(start, values.timezone)}</ReviewRow>}
+        {startsNow(values) ? null : <ReviewRow label="Ends" onEdit={() => onEdit('lesson')}>
           {endsDay ? `${formatDay(end, values.timezone)}, ` : ''}{formatClock(end, values.timezone)} <span className="text-dashboard-muted">{durationLabel(durationOf(values, values.timezone))}</span>
           {endsDay ? <span className="block text-dashboard-small text-dashboard-muted">{endsDay}</span> : null}
         </ReviewRow>}
@@ -629,66 +624,6 @@ export function LessonOneOffStep(props: {
         </Field>
       ) : null}
     </div>
-  )
-}
-
-export const PICK_MINUTES = [30, 45, 60, 90] as const
-
-/**
- * Paid one lesson: who sets the time. Never blocked: a tutor with no weekly hours
- * gets the default ones when the link is made, with a way to change them.
- */
-export function PickTimeChoice({ pickTime, minutes, source = 'kanvise', tutorId, onChange }: {
-  pickTime: boolean
-  minutes: number
-  source?: 'kanvise' | 'calendly'
-  tutorId?: string
-  onChange: (patch: { pickTime?: boolean; pickMinutes?: number; pickSource?: 'kanvise' | 'calendly' }) => void
-}) {
-  const accountId = useActiveAccountId()
-  const hours = useQuery({ queryKey: availabilityKeys.mine(accountId, tutorId || undefined), queryFn: () => fetchAvailability(tutorId || undefined), staleTime: 60_000 })
-  const calendly = useQuery({ queryKey: calendlyKeys.status(accountId), queryFn: fetchCalendlyStatus, staleTime: 60_000, retry: false, enabled: !tutorId })
-  const calendlyReady = !tutorId && Boolean(calendly.data?.connected && calendly.data.event_type)
-  const hasHours = hours.data ? hours.data.windows.length > 0 : null
-  const useCalendly = calendlyReady && source === 'calendly'
-  useEffect(() => { if (calendlyReady && hasHours === false && source !== 'calendly') onChange({ pickSource: 'calendly' }) }, [calendlyReady, hasHours, source, onChange])
-  return (
-    <fieldset className="space-y-3">
-      <legend className="text-sm font-medium text-dashboard-foreground">When is the lesson?</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-dashboard-control border p-3 ${!pickTime ? 'border-dashboard-primary' : 'border-dashboard-outline'}`}>
-          <input type="radio" name="pick-time" className="mt-1" checked={!pickTime} onChange={() => onChange({ pickTime: false })} />
-          <span><span className="block text-sm font-medium text-dashboard-foreground">I&apos;ll set the time</span><span className="block text-dashboard-small text-dashboard-muted">The time you chose on the last step.</span></span>
-        </label>
-        <label className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-dashboard-control border p-3 ${pickTime ? 'border-dashboard-primary' : 'border-dashboard-outline'}`}>
-          <input type="radio" name="pick-time" className="mt-1" checked={pickTime} onChange={() => onChange({ pickTime: true })} />
-          <span>
-            <span className="block text-sm font-medium text-dashboard-foreground">Let them pick after paying</span>
-            <span className="block text-dashboard-small text-dashboard-muted">
-              {calendlyReady && hasHours !== true ? 'Booked through your Calendly.' : hasHours === false ? <>They choose from Monday to Saturday, 9am to 6pm. <a href="/dashboard/settings?section=availability" target="_blank" rel="noopener noreferrer" className="underline">Change hours</a></> : 'They choose from your free times.'}
-            </span>
-          </span>
-        </label>
-      </div>
-      {pickTime && calendlyReady ? (
-        <div role="radiogroup" aria-label="Where they pick" className="grid gap-2 sm:grid-cols-2">
-          {(['kanvise', 'calendly'] as const).map((choice) => (
-            <label key={choice} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-dashboard-control border p-3 ${source === choice ? 'border-dashboard-primary' : 'border-dashboard-outline'}`}>
-              <input type="radio" name="pick-source" className="mt-1" checked={source === choice} onChange={() => onChange({ pickSource: choice })} />
-              <span className="text-sm font-medium text-dashboard-foreground">{choice === 'kanvise' ? 'My Kanvise hours' : `Calendly · ${calendly.data?.event_type?.name ?? 'event'}`}</span>
-            </label>
-          ))}
-        </div>
-      ) : null}
-      {pickTime && !useCalendly ? (
-        <div className="space-y-1">
-          <label htmlFor="pick-minutes" className="text-dashboard-small font-medium text-dashboard-foreground">Lesson length</label>
-          <select id="pick-minutes" value={minutes} onChange={(event) => onChange({ pickMinutes: Number(event.target.value) })} className={fieldControlClassName}>
-            {PICK_MINUTES.map((value) => <option key={value} value={value}>{value} minutes</option>)}
-          </select>
-        </div>
-      ) : null}
-    </fieldset>
   )
 }
 
