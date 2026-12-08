@@ -101,6 +101,7 @@ describe('invitation for a person who must sign in to answer (AU-07)', () => {
     const fetchMock = api({ ...base, role: 'tutor' }, { '/auth/invitation/decline': () => ({ body: { data: { status: 'declined' } } }) })
     render(<InvitePage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Decline' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Decline invitation' }))
     expect(await screen.findByText("You've declined this invitation.")).toBeInTheDocument()
     expect(JSON.parse(String(calls(fetchMock, '/auth/invitation/decline')[0][1].body))).toEqual({ token: 'valid-invitation-token' })
   })
