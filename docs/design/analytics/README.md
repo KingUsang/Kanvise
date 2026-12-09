@@ -74,7 +74,7 @@ Added on branch `feat/posthog-consent` (6 December 2026):
 - **Staging:** `NEXT_PUBLIC_POSTHOG_KEY` (web, baked at build) and `POSTHOG_KEY`
   (API) are set on staging only. Production has none, so it sends nothing yet.
   The one PostHog project holds both environments; filter on `environment`.
-- **Onboarding drip email is paused** unless `ONBOARDING_DRIP_ENABLED=true`
+- **Early-access nudge emails are off** unless `EARLY_ACCESS_NUDGES=on`
   (`api/src/jobs/scheduler.ts`). This is unrelated to analytics, and is listed
   here because it was decided in the same piece of work.
 
@@ -120,7 +120,7 @@ person property.
   `/analytics/landing-events`. Events: `landing_view`, `hero_cta_clicked`,
   `product_cta_clicked`, `section_viewed`, `waitlist_cta_clicked`,
   `social_clicked`.
-- Drip emails in `api/src/jobs/onboarding-drip.ts`.
+- Nudge emails in `api/src/jobs/early-access-nudges.ts`.
 - Feedback: `api/src/routes/feedback.ts` (bug or feature, severity,
   screenshot, emailed to `SUPPORT_EMAIL`), the `feature_suggestions` table,
   `web/src/components/shell/share-feedback-dialog.tsx` and

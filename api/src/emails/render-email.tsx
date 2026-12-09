@@ -29,6 +29,7 @@ import {
   KaviChallengeEmail,
   PilotEndingEmail
 } from './templates/lifecycle'
+import { NudgeEmail } from './templates/nudge'
 import type { EmailEventName, EmailTemplateInputs } from './types'
 import { emailClassification } from '../notifications/rows'
 import { unsubscribeHeaders, type EmailFooter, type UnsubscribeLinks } from './footer'
@@ -73,6 +74,7 @@ const linkFields: { [K in EmailEventName]: Array<keyof EmailTemplateInputs[K]> }
   first_week: ['actionUrl'],
   kavi_challenge: ['actionUrl'],
   pilot_ending: ['actionUrl'],
+  early_access_nudge: ['actionUrl'],
 }
 
 function assertAbsoluteWebUrl(field: string, value: unknown): void {
@@ -121,6 +123,7 @@ function buildEmail<K extends EmailEventName>(event: K, input: EmailTemplateInpu
     case 'use_this_thing': return <LetUsUseThisEmail {...input as EmailTemplateInputs['use_this_thing']} logoUrl={logoUrl} footer={footer} />
     case 'first_week': return <FirstWeekEmail {...input as EmailTemplateInputs['first_week']} logoUrl={logoUrl} footer={footer} />
     case 'kavi_challenge': return <KaviChallengeEmail {...input as EmailTemplateInputs['kavi_challenge']} logoUrl={logoUrl} footer={footer} />
+    case 'early_access_nudge': return <NudgeEmail {...input as EmailTemplateInputs['early_access_nudge']} logoUrl={logoUrl} footer={footer} />
     case 'pilot_ending': return <PilotEndingEmail {...input as EmailTemplateInputs['pilot_ending']} logoUrl={logoUrl} footer={footer} />
   }
 }
