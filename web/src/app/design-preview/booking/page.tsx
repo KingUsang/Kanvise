@@ -23,5 +23,5 @@ function one(value: string | string[] | undefined) {
 export default async function BookingPreviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (process.env.NEXT_PUBLIC_ENABLE_DESIGN_PREVIEW !== '1') notFound()
   const params = await searchParams
-  return <BookingPreview state={one(params.state) ?? 'pick'} />
+  return <BookingPreview state={one(params.state) ?? 'pick'} hideNav={one(params.chrome) === '0'} />
 }

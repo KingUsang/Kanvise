@@ -33,10 +33,16 @@ export const gettingStartedPaths: GettingStartedPath[] = [
         appAction: { label: 'Open Students', href: '/dashboard/students' },
       },
       {
-        title: 'Schedule your first lesson',
-        why: 'Start with a single lesson or create a course if you teach the same student every week.',
+        title: 'Schedule your first lesson (or share a booking link)',
+        why: 'Pick the time yourself, or let the student choose from your weekly hours with a free or paid booking link.',
         guideSlug: 'schedule-a-lesson',
         appAction: { label: 'Open Lessons', href: '/dashboard/lessons' },
+      },
+      {
+        title: 'Set your weekly hours and optional Calendly sync',
+        why: 'Keep your booking links and Calendly calendar in two-way sync so students only see real free slots.',
+        guideSlug: 'booking-links-and-calendly',
+        appAction: { label: 'Open Booking links', href: '/dashboard/lessons?view=links' },
       },
       {
         title: 'Check your camera and microphone privately',
@@ -112,14 +118,15 @@ export const gettingStartedPaths: GettingStartedPath[] = [
         guideSlug: 'students-joining',
       },
       {
+        title: 'Hand in homework from your phone or laptop',
+        why: 'Read your instructions, snap clear photos of your notebook working, and tap Hand in.',
+        guideSlug: 'student-homework',
+        appAction: { label: 'Open Homework', href: '/dashboard/student/homework' },
+      },
+      {
         title: 'Check who sees your work and details',
         why: 'Only your tutor and agency admins see your homework and lessons — never other students.',
         guideSlug: 'who-can-see-what',
-      },
-      {
-        title: 'Fix camera or microphone issues quickly',
-        why: 'Bookmark this page in case your browser blocks sound or video right before a lesson.',
-        guideSlug: 'test-your-classroom',
       },
     ],
   },

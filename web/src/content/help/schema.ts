@@ -64,27 +64,39 @@ export type HelpMatrix = {
   }>
 }
 
-/**
- * Product-native visual walkthrough frame. Uses semantic Kanvise UI primitives
- * with crisp HTML callout pins (1, 2, 3) so visuals stay razor-sharp at every
- * screen size, respect reduced motion, and remain translatable.
- */
-export type HelpVisualKind =
-  | 'summary-complete-flow'
-  | 'payout-flow'
-  | 'student-join-flow'
-  | 'browser-permissions'
+export type HelpVisualCallout = {
+  number: number
+  label: string
+  detail: string
+  /** Optional percentage coordinates (0-100) to pin the callout badge onto the screenshot. */
+  x?: number
+  y?: number
+}
 
+/**
+ * Real rendered product screenshot captured via Playwright from Kanvise's UI
+ * using invented demo data, paired with descriptive alt text and optional
+ * numbered callout pins.
+ */
 export type HelpVisual = {
-  kind: HelpVisualKind
+  /** Public path under `web/public`, e.g. `/help/screenshots/lesson-summary.png`. */
+  src: string
+  /** Full descriptive alt text so the guide makes sense without images. */
+  alt: string
+  width: number
+  height: number
   title: string
   caption: string
-  callouts: Array<{ number: number; label: string; detail: string }>
+  /** Use `'mobile'` for phone-sized student screenshots so they sit centered cleanly. */
+  frame?: 'desktop' | 'mobile'
+  callouts?: HelpVisualCallout[]
 }
 
 export type HelpSection = {
   id: string
   heading: string
+  /** Exact navigation trail shown as a compact pill, e.g. 'Settings → Availability'. */
+  uiPath?: string
   /** Explains what the feature is for or when to use it, before any button steps. */
   text?: string
   steps?: HelpStep[]
@@ -109,6 +121,8 @@ export type HelpArticle = {
   summary: string
   /** Colleague-style 1-2 sentence opening explaining why this matters. */
   whyThisMatters: string
+  /** Optional short checklist of what the reader needs before following the guide. */
+  prerequisites?: string[]
   audience: HelpAudience
   collection: HelpCollectionId
   icon: HelpIconName
@@ -116,7 +130,7 @@ export type HelpArticle = {
   owner: string
   /** ISO date YYYY-MM-DD shown to readers. */
   lastVerified: string
-  /** True for the Stage 2 full showcase articles; false/omitted for baseline guides. */
+  /** True for featured articles surfaced prominently on the Help Centre landing page. */
   featured?: boolean
   /** Shows a "Share with a student" Copy/WhatsApp bar at the top of the guide. */
   shareable?: boolean

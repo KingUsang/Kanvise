@@ -20,14 +20,15 @@ describe('Help Centre UI (Stage 2)', () => {
 
     const search = screen.getByRole('searchbox', { name: 'Search help guides' })
     fireEvent.change(search, { target: { value: 'permissions' } })
-    expect(screen.getByText('Privacy and permissions: who can see what')).toBeInTheDocument()
+    expect(screen.getByText('Who can see what in Kanvise')).toBeInTheDocument()
   })
 
-  it('renders a sample article with last verified metadata, share bar, and Was this helpful feedback', () => {
+  it('renders a sample article with last verified metadata, screenshot, share bar, and Was this helpful feedback', () => {
     const studentGuide = findArticle('students-joining')!
     render(<HelpArticleView article={studentGuide} related={[]} sharePath="/help/share/join-your-lesson" />)
     expect(screen.getByRole('heading', { level: 1, name: studentGuide.title })).toBeInTheDocument()
-    expect(screen.getByText(/Last verified 7 Dec 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/Last verified 9 Dec 2026/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Kanvise Student Home/ })).toHaveAttribute('src', '/help/screenshots/student-home-join.png')
     expect(screen.getByRole('button', { name: /Copy link/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /WhatsApp/ })).toBeInTheDocument()
 

@@ -198,6 +198,23 @@ export function HelpArticleView({
             </p>
           </header>
 
+          {/* Before you start prerequisites */}
+          {article.prerequisites && article.prerequisites.length > 0 ? (
+            <div className="mt-6 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4 sm:p-5">
+              <p className="text-xs font-medium uppercase tracking-[0.12em] text-dashboard-muted">
+                Before you start
+              </p>
+              <ul className="mt-2.5 space-y-1.5 text-dashboard-small leading-6 text-dashboard-foreground">
+                {article.prerequisites.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-dashboard-primary" />
+                    <span><HelpRichText text={item} /></span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {/* Shareable student guide bar */}
           {article.shareable ? (
             <div className="mt-6 flex flex-col justify-between gap-3 rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-4 sm:flex-row sm:items-center">
@@ -268,6 +285,11 @@ export function HelpArticleView({
                 <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">
                   {section.heading}
                 </h2>
+                {section.uiPath ? (
+                  <p className="mt-2 inline-flex items-center rounded-full border border-dashboard-outline bg-dashboard-page px-3 py-1 text-xs font-medium text-dashboard-muted">
+                    {section.uiPath}
+                  </p>
+                ) : null}
                 {section.text ? (
                   <p className="mt-2.5 text-base leading-7 text-dashboard-muted">
                     <HelpRichText text={section.text} />

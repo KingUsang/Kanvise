@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 import { Landmark, Link2, Search, Share2, Wallet } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -93,7 +94,15 @@ export function GetPaidIntro({ canEdit, onAddBank }: { canEdit: boolean; onAddBa
           </li>
         ))}
       </ol>
-      {canEdit ? <Button onClick={onAddBank}>Add bank account</Button> : <p className="text-dashboard-small text-dashboard-muted">Ask an admin to add the bank account.</p>}
+      <div className="flex flex-wrap items-center gap-4">
+        {canEdit ? <Button onClick={onAddBank}>Add bank account</Button> : <p className="text-dashboard-small text-dashboard-muted">Ask an admin to add the bank account.</p>}
+        <Link
+          href="/help/get-paid?from=payments"
+          className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary underline-offset-2 hover:underline"
+        >
+          How payments and fees work
+        </Link>
+      </div>
     </Card>
   )
 }

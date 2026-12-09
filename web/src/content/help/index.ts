@@ -4,19 +4,35 @@ export * from './troubleshooting'
 export * from './search'
 
 import type { HelpArticle, HelpCollectionId } from './schema'
-import { lessonSummariesArticle } from './articles/lesson-summaries'
-import { whoCanSeeWhatArticle } from './articles/who-can-see-what'
-import { studentsJoiningArticle } from './articles/students-joining'
+import { scheduleALessonArticle } from './articles/schedule-a-lesson'
+import { bookingLinksAndCalendlyArticle } from './articles/booking-links-and-calendly'
 import { getPaidArticle } from './articles/get-paid'
-import { coreGuides } from './articles/core-guides'
+import { sendAPaymentLinkArticle } from './articles/send-a-payment-link'
+import { lessonSummariesArticle } from './articles/lesson-summaries'
+import { coursesAndPlansArticle } from './articles/courses-and-plans'
+import { addStudentsArticle } from './articles/add-students'
+import { inviteYourTeamArticle } from './articles/invite-your-team'
+import { whoCanSeeWhatArticle } from './articles/who-can-see-what'
+import { testYourClassroomArticle } from './articles/test-your-classroom'
+import { classroomLinksAndEntryArticle } from './articles/classroom-links-and-entry'
+import { studentsJoiningArticle } from './articles/students-joining'
+import { studentHomeworkArticle } from './articles/student-homework'
 import { searchArticles } from './search'
 
 export const helpArticles: HelpArticle[] = [
-  lessonSummariesArticle,
-  whoCanSeeWhatArticle,
-  studentsJoiningArticle,
+  scheduleALessonArticle,
+  bookingLinksAndCalendlyArticle,
   getPaidArticle,
-  ...coreGuides,
+  sendAPaymentLinkArticle,
+  lessonSummariesArticle,
+  coursesAndPlansArticle,
+  addStudentsArticle,
+  inviteYourTeamArticle,
+  whoCanSeeWhatArticle,
+  testYourClassroomArticle,
+  classroomLinksAndEntryArticle,
+  studentsJoiningArticle,
+  studentHomeworkArticle,
 ]
 
 /** Backwards-compatible alias for existing callers and tests. */

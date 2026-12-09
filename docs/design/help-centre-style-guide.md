@@ -96,9 +96,35 @@ export const myNewArticle: HelpArticle = {
 
 ---
 
-## 5. Before Opening Your PR
+## 5. Capturing and Refreshing Real Product Screenshots
 
-1. Run `npm test --workspace=web -- help` — confirms unique slugs, valid links, zero banned vocabulary words, valid `uiRefs` in real files, and search matches.
+Every launch article uses real rendered Kanvise UI screenshots stored under `web/public/help/screenshots/` — captured from `/design-preview/*` with invented demo data (never real customer accounts).
+
+To regenerate all screenshots (or specific ones) after a UI change:
+
+```powershell
+# Terminal 1: start the local Next.js dev server with design previews enabled
+$env:NEXT_PUBLIC_ENABLE_DESIGN_PREVIEW='1'
+$env:NEXT_PUBLIC_SUPABASE_URL='http://127.0.0.1:54321'
+$env:NEXT_PUBLIC_SUPABASE_ANON_KEY='preview-anon-key'
+$env:NEXT_PUBLIC_API_URL='http://127.0.0.1:54321'
+npm run dev --workspace=web -- -p 3105 -H 127.0.0.1
+
+# Terminal 2: capture all screenshots (or pass specific IDs, e.g. `payments-overview`)
+node web/scripts/help-media/capture-screenshots.mjs
+```
+
+Rules for screenshots:
+- Always use `deviceScaleFactor: 2`, reduced motion, and invented demo names.
+- Crop tightly to the relevant dialog, card, or mobile viewport (`frame: 'mobile'` for phone screens).
+- Always pair every screenshot with full descriptive `alt` text and a caption so the guide works completely without images.
+- `help.test.ts` automatically verifies that every screenshot referenced by an article exists on disk.
+
+---
+
+## 6. Before Opening Your PR
+
+1. Run `npm test --workspace=web -- help` — confirms unique slugs, valid links, zero banned vocabulary words, valid `uiRefs` in real files, screenshot existence, and search matches.
 2. Preview `/help` and `/help/<your-slug>` on both a phone width (`390px`) and laptop width (`1280px`).
 3. Update `lastVerified` to today's date (`YYYY-MM-DD`).
 4. Target your PR into `staging` (never `main`).

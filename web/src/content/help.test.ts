@@ -35,9 +35,10 @@ const BANNED_PROSE_TERMS: Array<{ term: string; pattern: RegExp }> = [
 ]
 
 function visibleProse(article: HelpArticle): string {
-  const chunks: string[] = [article.title, article.summary, article.whyThisMatters]
+  const chunks: string[] = [article.title, article.summary, article.whyThisMatters, ...(article.prerequisites ?? [])]
   for (const section of article.sections) {
     chunks.push(section.heading)
+    if (section.uiPath) chunks.push(section.uiPath)
     if (section.text) chunks.push(section.text)
     if (section.tip) chunks.push(section.tip)
     if (section.callout) {
@@ -63,8 +64,8 @@ function visibleProse(article: HelpArticle): string {
       }
     }
     if (section.visual) {
-      chunks.push(section.visual.title, section.visual.caption)
-      for (const c of section.visual.callouts) chunks.push(c.label, c.detail)
+      chunks.push(section.visual.title, section.visual.caption, section.visual.alt)
+      for (const c of section.visual.callouts ?? []) chunks.push(c.label, c.detail)
     }
     if (section.faqs) {
       for (const faq of section.faqs) chunks.push(faq.q, faq.a)
@@ -136,15 +137,32 @@ describe('vocabulary & UI-drift guards', () => {
       }
     }
   })
+
+  it('verifies every launch article includes at least one real product screenshot that exists on disk', () => {
+    for (const article of helpArticles) {
+      const visuals = article.sections.flatMap((section) => (section.visual ? [section.visual] : []))
+      expect(visuals.length, `Article "${article.slug}" must include at least one real screenshot`).toBeGreaterThan(0)
+      for (const visual of visuals) {
+        expect(visual.src.startsWith('/help/screenshots/'), `Screenshot "${visual.src}" in "${article.slug}" must live under /help/screenshots/`).toBe(true)
+        const diskPath = path.join(REPO_ROOT, 'web', 'public', visual.src.replace(/^\//, ''))
+        expect(fs.existsSync(diskPath), `Missing screenshot file "${diskPath}" referenced by "${article.slug}"`).toBe(true)
+        expect(fs.statSync(diskPath).size, `Empty screenshot file "${diskPath}"`).toBeGreaterThan(0)
+        expect(visual.alt.trim().length, `Missing alt text for "${visual.src}"`).toBeGreaterThan(20)
+      }
+    }
+  })
 })
 
 describe('help search (synonyms, typos & sanitization)', () => {
   it('searches titles, steps, synonyms and everyday phrasing', () => {
     expect(searchGuides('camera').map((guide) => guide.slug)).toContain('test-your-classroom')
     expect(searchGuides('bank account').map((guide) => guide.slug)).toContain('get-paid')
+    expect(searchGuides('calendly').map((guide) => guide.slug)).toContain('booking-links-and-calendly')
+    expect(searchGuides('paid booking').map((guide) => guide.slug)).toContain('booking-links-and-calendly')
     expect(searchGuides('mic').map((guide) => guide.slug)).toContain('test-your-classroom')
     expect(searchGuides('csv').map((guide) => guide.slug)).toContain('add-students')
-    expect(searchGuides('assignment').map((guide) => guide.slug)).toContain('students-joining')
+    expect(searchGuides('assignment').map((guide) => guide.slug)).toContain('student-homework')
+    expect(searchGuides('join here instead').map((guide) => guide.slug)).toContain('classroom-links-and-entry')
     expect(searchGuides('permissions').map((guide) => guide.slug)).toContain('who-can-see-what')
     expect(searchGuides('zebra')).toEqual([])
     expect(searchGuides('  ')).toHaveLength(helpGuides.length)
