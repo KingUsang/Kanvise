@@ -1,4 +1,5 @@
 import type { EmailTemplateInputs } from './types'
+import { nudgeCopy } from './templates/nudge'
 
 function subjectValue(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -67,4 +68,5 @@ export const emailSubjects = {
   first_week: () => `So… what happened when you actually used it? 👀`,
   kavi_challenge: () => `You’ve seen the basics. Now try this 👀`,
   pilot_ending: () => `You were here before everyone else 💛`,
+  early_access_nudge: (input: EmailTemplateInputs['early_access_nudge']) => nudgeCopy(input.step, input.angle).subject,
 } satisfies { [K in keyof EmailTemplateInputs]: (input: EmailTemplateInputs[K]) => string }

@@ -94,6 +94,7 @@ export const smokeInputs: { [K in EmailEventName]: EmailTemplateInputs[K] } = {
   first_week: { firstName: 'Ada', actionUrl: `${baseUrl}/dashboard` },
   kavi_challenge: { firstName: 'Ada', actionUrl: `${baseUrl}/dashboard` },
   pilot_ending: { firstName: 'Ada', actionUrl: `${baseUrl}/dashboard` },
+  early_access_nudge: { firstName: 'Ada', step: 'first_lesson', angle: 0, lessonCount: 0, actionUrl: `${baseUrl}/dashboard/lessons?new=1` },
 }
 
 // Smoke emails show the real footer. The token is not stored, so the link
