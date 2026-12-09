@@ -238,6 +238,7 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
   first_week: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
   kavi_challenge: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
   pilot_ending: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
+  early_access_nudge: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
 }
 
 /**

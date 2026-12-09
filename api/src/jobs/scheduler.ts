@@ -12,7 +12,7 @@ import { runPaymentReconciliation } from '../payments/reconcile'
 import { runCalendlySync } from '../calendly/push'
 import { getRateToNaira } from '../payments/fx'
 import { runUploadOrphanSweep } from './storage-cleanup'
-import { runOnboardingDripJob } from './onboarding-drip'
+import { runEarlyAccessNudgeJob } from './early-access-nudges'
 import { createLeasedJob, databaseSchedulerLease } from './scheduler-lease'
 import { workerId } from './durable-jobs'
 import { purgeUnsubscribeTokens } from '../notifications/unsubscribe'
@@ -25,9 +25,9 @@ const createGuardedJob = (name: string, job: () => Promise<unknown>) =>
 
 export function startScheduledJobs() {
   const jobs = [
-    // Onboarding drip is paused. Set ONBOARDING_DRIP_ENABLED=true and restart the API to turn it back on.
-    ...(process.env.ONBOARDING_DRIP_ENABLED === 'true'
-      ? [{ expression: '0 * * * *', guarded: createGuardedJob('onboarding_drip', () => runOnboardingDripJob()) }]
+    // Early-access nudges (23 TOUR-12). EARLY_ACCESS_NUDGES=on sends, dry_run only logs, anything else is off.
+    ...(process.env.EARLY_ACCESS_NUDGES === 'on' || process.env.EARLY_ACCESS_NUDGES === 'dry_run'
+      ? [{ expression: '0 * * * *', guarded: createGuardedJob('early_access_nudges', () => runEarlyAccessNudgeJob({ dryRun: process.env.EARLY_ACCESS_NUDGES !== 'on' })) }]
       : []),
     { expression: '* * * * *', guarded: createGuardedJob('mock_publication', () => runMockPublicationJob()) },
     // Student reminder at the CFG-L time and the tutor's "not started" alert (07 CR-11). Replaces the older 15 minute

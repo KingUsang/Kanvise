@@ -9,9 +9,10 @@ and 21 AU-03 (see "What changes elsewhere").
 | Welcome card for all four roles (TOUR-01) | First-visit tips (TOUR-07) |
 | Getting started card, sidebar pill, finish card (TOUR-04 to TOUR-06) | After and before the first lesson (TOUR-09, TOUR-10) |
 | Walk-through and **Show getting started** (TOUR-02, TOUR-08) | Student touches (TOUR-11) |
-| Lines inside the New lesson wizard (TOUR-03) | Emails that follow progress (TOUR-12) |
+| Lines inside the New lesson wizard (TOUR-03) | |
 | Help guides at `/help` (TOUR-13) | The one-minute video (the link shows once `NEXT_PUBLIC_INTRO_VIDEO_URL` is set) |
 | Tour state on the server, sign-in redirects, analytics events | Funnel dashboard in PostHog (TOUR-14) |
+| Early-access nudge emails (TOUR-12), off until switched on | |
 
 **Who:** independent tutors first; then agency owners, admins invited to an
 agency, and tutors invited to an agency. Students get a light touch only
@@ -241,25 +242,32 @@ once the help site exists (01 SH-04).
 
 ## Emails that follow progress (TOUR-12)
 
-Today the onboarding emails (`api/src/jobs/onboarding-drip.ts`) are sent by age
-alone: the same five to every new admin and tutor, at 1 hour, 2, 3, 7 and 14
-days, all linking to `/dashboard`. They don't know what the person has done.
+Built 9 December 2026 as **early-access nudges**, replacing the five emails that
+were sent by account age. Rules in `api/src/jobs/nudge-rules.ts`, wording in
+`api/src/emails/templates/nudge.tsx`. Off until `EARLY_ACCESS_NUDGES=on`.
 
-Proposed:
+**Who:** account owners and tutors. Other admins get none. An invited tutor is
+never asked to set the account up or to schedule a first lesson.
 
-| Email | Send when | Link |
+Each person gets at most one, for the first thing still missing:
+
+| Step | When | Link |
 |---|---|---|
-| Founder letter | 1 hour, as today | `/dashboard` |
-| **Your first lesson is one step away** (new) | 24 hours, no lesson and no payment link yet | Opens the tour at step 1 (the wizard) |
-| **Test your classroom before {student} joins** (new) | See TOUR-10 | Test classroom |
-| Meet Kavi, Use this thing, First week, Kavi challenge | As today, but an email that asks for something already done is skipped | The step it is about, not `/dashboard` |
+| Setup questions | Owner hasn't answered them | `/onboarding` |
+| First lesson | None held and none coming | New lesson wizard |
+| Classroom check | First lesson coming, classroom never opened | `/class/test` |
+| Next lesson | Has held one, nothing in the next 7 days | New lesson wizard |
+| Your week | Mondays, when none of the above applies and lessons are coming | Lessons |
 
-- Once the core steps and the first summary are done, no more "do this" emails;
-  only the founder letter and Kavi tips remain.
-- **Invited tutors** didn't start the account. They should get only the classroom
-  email and the Kavi tips, never "set up your account" emails. Their current
-  content has not been checked against this.
-- The unsubscribe switch (`kanvise_tips`, 18 NTF-04) covers the new emails.
+- One a day for the first 7 days after a person's first nudge, then at most
+  three a week.
+- 9 am to 5 pm in the person's timezone; none on a day they already got a
+  Kanvise email, or within 20 hours of signing up.
+- A repeated step changes its wording.
+- Setup, first lesson and classroom nudges stop six weeks after the first
+  nudge; Next lesson stops six weeks after the last held lesson.
+- The unsubscribe switch (`kanvise_tips`, 18 NTF-04) covers them. No database
+  change: each send is a row in `email_deliveries`.
 
 ## Help (TOUR-13)
 

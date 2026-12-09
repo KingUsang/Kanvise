@@ -210,6 +210,16 @@ export type LifecycleDripEmailInput = {
   actionUrl: string
 }
 
+/** 23 TOUR-12: one email, many steps and angles (templates/nudge.tsx). */
+export type EarlyAccessNudgeEmailInput = {
+  firstName: string
+  step: import('../jobs/nudge-rules').NudgeStep
+  /** How many times this step was sent before: picks the wording. */
+  angle: number
+  lessonCount: number
+  actionUrl: string
+}
+
 export type EmailTemplateInputs = {
   tutor_invitation: TutorInvitationEmailInput
   student_invitation: StudentInvitationEmailInput
@@ -241,6 +251,7 @@ export type EmailTemplateInputs = {
   first_week: LifecycleDripEmailInput
   kavi_challenge: LifecycleDripEmailInput
   pilot_ending: LifecycleDripEmailInput
+  early_access_nudge: EarlyAccessNudgeEmailInput
 }
 
 export type EmailEventName = keyof EmailTemplateInputs
