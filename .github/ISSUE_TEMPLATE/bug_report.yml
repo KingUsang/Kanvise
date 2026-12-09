@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a bug, regression, or broken UX flow in Kanvise.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - P0-urgent (blocks live lesson or money right now)
+        - P1-high (blocks key workflow or activation)
+        - P2-medium (notable friction or edge-case bug)
+        - P3-low (polish or minor inconsistency)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - classroom
+        - payments
+        - scheduling
+        - courses-and-plans
+        - homework-and-quizzes
+        - student-portal
+        - agency-and-team
+        - kavi
+        - auth-and-onboarding
+        - help-centre
+        - shell-and-navigation
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Affected role
+      options:
+        - Independent Tutor
+        - Agency Admin
+        - Agency Tutor
+        - Student
+        - Signed-out / Public
+        - All roles
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+      placeholder: Expected... Actual...
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+        3. See error ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment, device & browser
+      placeholder: e.g. staging, iPhone Safari / Windows Chrome
+  - type: input
+    id: link
+    attributes:
+      label: Sentry link, PR, or screenshot (optional)
+      placeholder: https://...

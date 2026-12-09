@@ -198,6 +198,12 @@ export function StudentMeView(props: StudentMeViewProps) {
       ) : null}
 
       <SettingsCard id="help" title="Help">
+        <SettingRow id="join-guide" title="How to join a lesson" line="Step-by-step guide to joining lessons and handing in homework.">
+          <Link href="/help/share/join-your-lesson?from=student_me" className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-primary underline">Read guide</Link>
+        </SettingRow>
+        <SettingRow id="classroom-help" title="Camera or microphone not working?" line="Quick fixes for sound, video and join links.">
+          <Link href="/help/classroom-help?from=student_me" className="inline-flex min-h-11 items-center text-sm font-medium text-dashboard-primary underline">Classroom help</Link>
+        </SettingRow>
         <SettingRow id="problem" title="Something not working?" line="Tell the Kanvise team what went wrong.">
           <FeedbackDialog compact />
         </SettingRow>

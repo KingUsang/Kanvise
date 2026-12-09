@@ -1,0 +1,43 @@
+name: Help article or update
+description: Log a user question, zero-result search, or out-of-date guide for the Help Centre.
+title: "[Help]: "
+labels: ["help-content", "triage"]
+body:
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Audience
+      options:
+        - Independent Tutor
+        - Agency Admin
+        - Agency Tutor
+        - Student
+        - All audiences
+    validations:
+      required: true
+  - type: dropdown
+    id: urgency
+    attributes:
+      label: Urgency
+      options:
+        - P0-urgent (live lesson or money blocked — target fix within 24h)
+        - P1-high (asked twice or blocks first week — target fix within 48h)
+        - P2-medium (planned scale article or improvement)
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Real question or search phrase
+      description: Paste the exact phrasing a user emailed, chatted, or searched (strip any personal data).
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Existing article slug or app route (if applicable)
+      placeholder: e.g. /help/classroom-help or /dashboard/payments
+  - type: textarea
+    id: notes
+    attributes:
+      label: What needs to be explained or corrected?

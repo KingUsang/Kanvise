@@ -1,7 +1,18 @@
-import { Banknote, BookOpen, CalendarPlus, ClipboardPen, LogIn, UserPlus, Users, Video } from 'lucide-react'
-import type { HelpGuide } from '@/content/help'
+import {
+  Banknote,
+  BookOpen,
+  CalendarPlus,
+  ClipboardPen,
+  LogIn,
+  ShieldCheck,
+  UserPlus,
+  Users,
+  Video,
+  Wrench,
+} from 'lucide-react'
+import type { HelpAudience, HelpIconName } from '@/content/help'
 
-export const guideIcons: Record<HelpGuide['icon'], typeof BookOpen> = {
+export const guideIcons: Record<HelpIconName, typeof BookOpen> = {
   calendar: CalendarPlus,
   camera: Video,
   money: Banknote,
@@ -10,11 +21,13 @@ export const guideIcons: Record<HelpGuide['icon'], typeof BookOpen> = {
   students: UserPlus,
   team: Users,
   join: LogIn,
+  shield: ShieldCheck,
+  wrench: Wrench,
 }
 
-/** A tint per audience, so the three groups are easy to tell apart. */
-export const guideTints: Record<HelpGuide['audience'], string> = {
-  teaching: 'bg-[#efedfb] text-[#2e2877]',
-  agency: 'bg-[#fdf0e3] text-[#9a4b0b]',
-  student: 'bg-[#e6f5ee] text-[#17603f]',
+/** Semantic audience tints aligned with Kanvise entity tokens. */
+export const guideTints: Record<HelpAudience, string> = {
+  teaching: 'bg-dashboard-entity-lesson-tint text-dashboard-primary',
+  agency: 'bg-dashboard-entity-course-tint text-dashboard-entity-course',
+  student: 'bg-dashboard-entity-student-tint text-dashboard-entity-student',
 }
