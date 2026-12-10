@@ -33,6 +33,8 @@ export const SUPPORT_WIDGET_THEME = {
   agentBubble: '#f0eded',
   fontFamily: 'Poppins, Arial, sans-serif',
   borderRadius: '16px',
+  // The default is a dark drop shadow that reads as a glow around the button.
+  launcherShadow: 'none',
 } as const
 
 export function analyticsEnabled() {
@@ -40,14 +42,20 @@ export function analyticsEnabled() {
 }
 
 /**
- * Two modes. A visitor who is not signed in (the landing page, sign-in pages) is
- * only counted: identity stays in memory, nothing is stored on the device, no
- * sessions are recorded and no surveys show. A signed-in person has agreed to
- * the privacy policy, which describes analytics, so their identity is kept on
- * the device and session replay (trigger-based, set in PostHog) and surveys are on.
+ * Two modes. Both keep the visitor id on the device, so a returning visitor (or
+ * a guest who rejoins a class) is one person, not a new one on every page load.
+ * Keeping the id in memory made every reload a brand-new "user" and inflated
+ * DAU and MAU roughly nine times. A visitor who is not signed in gets no
+ * profile (`person_profiles: 'identified_only'`) and no surveys. Session replay
+ * is on for everyone (owner decision, 10 December 2026; the privacy policy is
+ * to be updated to say so). Inputs stay masked, and which sessions are kept is
+ * set in PostHog (Replay triggers), not here.
  */
-const ANONYMOUS = { persistence: 'memory' as const, disable_session_recording: true, disable_surveys: true }
+const ANONYMOUS = { persistence: 'localStorage+cookie' as const, disable_session_recording: false, disable_surveys: true }
 const SIGNED_IN = { persistence: 'localStorage+cookie' as const, disable_session_recording: false, disable_surveys: false }
+
+/** Sent with every event; `posthog.reset()` wipes them, so they are re-registered after sign-out. */
+let baseProperties: { environment: string; release_sha: string | null } = { environment: 'development', release_sha: null }
 
 /**
  * Next.js puts `NEXT_PUBLIC_*` values into browser code only where each one is
@@ -88,10 +96,11 @@ export function startAnalytics(env: NodeJS.ProcessEnv = publicEnv()) {
   })
 
   // Sent with every event so staging and production share one project.
-  posthog.register({
+  baseProperties = {
     environment: env.NEXT_PUBLIC_POSTHOG_ENVIRONMENT?.trim() || env.NODE_ENV || 'development',
     release_sha: env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() || null,
-  })
+  }
+  posthog.register(baseProperties)
   started = true
 }
 
@@ -104,14 +113,17 @@ export function identifyPerson(profileId: string, properties?: { role?: string; 
   if (!started) return
   posthog.set_config(SIGNED_IN)
   posthog.identify(profileId, properties)
+  posthog.register({ signed_in: true })
   posthog.startSessionRecording()
 }
 
 export function resetPerson() {
   if (!started) return
-  posthog.stopSessionRecording()
   posthog.reset()
+  posthog.register({ ...baseProperties, signed_in: false })
   posthog.set_config(ANONYMOUS)
+  // `reset()` starts a new session, so recording carries on as the next, anonymous person.
+  posthog.startSessionRecording()
   posthog.clearIdentity?.()
 }
 

@@ -61,16 +61,25 @@ Added on branch `feat/posthog-consent` (6 December 2026):
 
 - **No consent banner (removed 6 December 2026).** Two modes instead, set in
   `web/src/lib/analytics/posthog-client.ts`. Visitors who are not signed in
-  (landing page, sign-in pages) are only counted: identity in memory, nothing
-  stored on the device, no replay, no surveys. Signed-in people get a stored
-  identifier, trigger-based replay and surveys, covered by the privacy policy
+  (landing page, sign-in pages) are only counted: no profile, no replay, no
+  surveys. **Changed 10 December 2026:** their visitor id is now kept on the
+  device (it was in memory, so every page load was a new "user" and DAU/MAU
+  ran about nine times too high; 318 reported against 24 signed-in people in
+  30 days). Legal review must cover this stored id for signed-out visitors.
+  Every event carries `signed_in`, and `environment` is re-registered after
+  sign-out (`posthog.reset()` used to drop it). The starter DAU, WAU and
+  monthly-active insights on "Your starter dashboard" now count signed-in
+  people in production only. Signed-in people get trigger-based replay and
+  surveys, covered by the privacy policy
   (analytics row, cookies section and 30-day recording retention), which must
   be live before this goes to production. Pending legal review.
-- **Error-triggered replay:** replay no longer records every session. It starts
-  on an error event or on setup and classroom URLs, keeping about one minute of
-  recording from before the trigger. Console-log capture is off. These are
-  PostHog project settings (Replay, Triggers), not code, so they are not in the
-  repository.
+- **Replay for everyone (10 December 2026, owner decision):** replay records
+  every session, including visitors who are not signed in, with inputs masked
+  and console-log capture off. The old triggers (error events, setup and
+  classroom URLs) were cleared in the PostHog project settings (Replay,
+  Triggers), which are not in the repository. Recordings are kept 30 days. The
+  privacy policy still has to be updated to say this (owner is drafting it);
+  watch the 5,000 recordings a month free allowance.
 - **Staging:** `NEXT_PUBLIC_POSTHOG_KEY` (web, baked at build) and `POSTHOG_KEY`
   (API) are set on staging only. Production has none, so it sends nothing yet.
   The one PostHog project holds both environments; filter on `environment`.
