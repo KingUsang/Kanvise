@@ -216,10 +216,13 @@ export function MockAttemptClient({ data }: { data: AttemptData }) {
     function keyboard(event: KeyboardEvent) {
       const target = event.target as HTMLElement
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable || confirming) return
-      if (event.key.toLowerCase() === 'n' || event.key === 'ArrowRight') setCurrent(value => Math.min(questions.length - 1, value + 1))
-      if (event.key.toLowerCase() === 'p' || event.key === 'ArrowLeft') setCurrent(value => Math.max(0, value - 1))
+      // Browser autofill sends a keydown with no key.
+      if (!event.key) return
+      const key = event.key.toLowerCase()
+      if (key === 'n' || event.key === 'ArrowRight') setCurrent(value => Math.min(questions.length - 1, value + 1))
+      if (key === 'p' || event.key === 'ArrowLeft') setCurrent(value => Math.max(0, value - 1))
       if (event.key === '?') setShortcutsOpen(value => !value)
-      const optionIndex = 'abcdef'.indexOf(event.key.toLowerCase())
+      const optionIndex = key.length === 1 ? 'abcdef'.indexOf(key) : -1
       if (!timedOut && optionIndex >= 0 && active?.question_type === 'mcq' && active.options[optionIndex]) {
         changeAnswer(active.id, { selected_option_version_id: active.options[optionIndex].id })
       }

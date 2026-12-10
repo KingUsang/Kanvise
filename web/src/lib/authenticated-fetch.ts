@@ -18,6 +18,24 @@ function requestPath(input: RequestInfo | URL) {
   }
 }
 
+// A dropped connection fails every request on the page at once, and the page retries.
+// Report one failure per path per minute, and none while the browser knows it is offline.
+const NETWORK_REPORT_INTERVAL_MS = 60_000
+const lastNetworkReport = new Map<string, number>()
+
+export function shouldReportNetworkFailure(path: string, now = Date.now(), online = typeof navigator === 'undefined' || navigator.onLine) {
+  if (!online) return false
+  const last = lastNetworkReport.get(path)
+  if (last !== undefined && now - last < NETWORK_REPORT_INTERVAL_MS) return false
+  lastNetworkReport.set(path, now)
+  return true
+}
+
+/** Test seam: forget what was reported. */
+export function resetNetworkFailureReports() {
+  lastNetworkReport.clear()
+}
+
 function refreshOnce(supabase: SupabaseClient) {
   const existing = refreshes.get(supabase)
   if (existing) return existing
@@ -110,13 +128,16 @@ export async function authenticatedFetch(
       }
       return response
     } catch (error) {
-      Sentry.captureException(error, {
-        tags: {
-          http_method: init.method || 'GET',
-          api_path: requestPath(input),
-          failure_type: 'network',
-        },
-      })
+      const apiPath = requestPath(input)
+      if (shouldReportNetworkFailure(apiPath)) {
+        Sentry.captureException(error, {
+          tags: {
+            http_method: init.method || 'GET',
+            api_path: apiPath,
+            failure_type: 'network',
+          },
+        })
+      }
       throw error
     }
   }

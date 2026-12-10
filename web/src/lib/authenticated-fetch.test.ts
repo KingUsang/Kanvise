@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { accountScopedFetch, authenticatedFetch } from './authenticated-fetch'
+import { accountScopedFetch, authenticatedFetch, resetNetworkFailureReports, shouldReportNetworkFailure } from './authenticated-fetch'
 import { clearActiveAccountId, setActiveAccountId } from './account-preference'
 import { getStoredView, setStoredView } from './view-preference'
 
@@ -225,5 +225,26 @@ describe('authenticatedFetch working view (SH-06)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect((fetchMock.mock.calls[1][1] as RequestInit).headers).not.toHaveProperty('X-Kanvise-View')
     expect(getStoredView(account)).toBeNull()
+  })
+})
+
+describe('shouldReportNetworkFailure', () => {
+  beforeEach(() => resetNetworkFailureReports())
+
+  it('reports the first failure on a path and then stays quiet for a minute', () => {
+    expect(shouldReportNetworkFailure('/dashboard/capabilities', 1_000, true)).toBe(true)
+    expect(shouldReportNetworkFailure('/dashboard/capabilities', 5_000, true)).toBe(false)
+    expect(shouldReportNetworkFailure('/dashboard/capabilities', 60_999, true)).toBe(false)
+    expect(shouldReportNetworkFailure('/dashboard/capabilities', 61_000, true)).toBe(true)
+  })
+
+  it('tracks each path separately', () => {
+    expect(shouldReportNetworkFailure('/a', 1_000, true)).toBe(true)
+    expect(shouldReportNetworkFailure('/b', 1_001, true)).toBe(true)
+  })
+
+  it('does not report while the browser is offline', () => {
+    expect(shouldReportNetworkFailure('/a', 1_000, false)).toBe(false)
+    expect(shouldReportNetworkFailure('/a', 1_001, true)).toBe(true)
   })
 })
