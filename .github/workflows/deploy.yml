@@ -37,6 +37,23 @@ jobs:
       - run: npm ci
       - run: npm test --workspace=api
       - run: npm run build --workspace=api
+      # Stack traces from the API show compiled code unless its source maps are in Sentry.
+      # The maps are uploaded here and then removed, so they are never deployed to the server.
+      - name: Upload API source maps to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_URL: https://de.sentry.io
+          SENTRY_ORG: kanvise
+          SENTRY_PROJECT: kanvise-api
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::warning::SENTRY_AUTH_TOKEN is not set, so API source maps were not uploaded and Sentry stack traces stay compiled."
+          else
+            npx sentry-cli sourcemaps inject api/dist
+            npx sentry-cli sourcemaps upload --release "$GITHUB_SHA" api/dist
+          fi
+      - name: Remove source maps from the deployable build
+        run: find api/dist -name '*.map' -delete
       - name: Upload compiled API
         uses: actions/upload-artifact@v4
         with:

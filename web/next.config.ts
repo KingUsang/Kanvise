@@ -34,9 +34,20 @@ const nextConfig: NextConfig = {
   },
 };
 
+// Source maps are uploaded to Sentry at build time so error stack traces read as source code.
+// Without SENTRY_AUTH_TOKEN the build still succeeds, but nothing is uploaded and every
+// stack trace stays minified, so say so loudly on a deployed build instead of staying silent.
+if (!process.env.SENTRY_AUTH_TOKEN && process.env.VERCEL_ENV === "production") {
+  console.warn("[sentry] SENTRY_AUTH_TOKEN is not set: source maps were NOT uploaded for this production build.");
+}
+
 export default withSentryConfig(nextConfig, {
   org: "kanvise",
   project: "kanvise-web",
+  // The Kanvise organisation lives in Sentry's EU data region.
+  sentryUrl: "https://de.sentry.io",
   silent: !process.env.SENTRY_AUTH_TOKEN,
   widenClientFileUpload: true,
+  // Upload the maps, then remove them from the build so visitors cannot download the source.
+  sourcemaps: { deleteSourcemapsAfterUpload: true },
 });

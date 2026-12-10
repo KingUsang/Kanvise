@@ -10,6 +10,7 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "ignoreDeprecations": "6.0",
+    "sourceMap": true,
     "outDir": "./dist",
     "rootDir": "./src"
   },
