@@ -38,7 +38,7 @@ describe('product analytics client', () => {
     const config = ph.init.mock.calls[0][1]
     expect(config).toMatchObject({ api_host: '/ingest', autocapture: false, capture_exceptions: false })
     expect(config.session_recording).toMatchObject({ maskAllInputs: true, recordBody: false, recordHeaders: false })
-    expect(config).toMatchObject({ persistence: 'memory', disable_session_recording: true, disable_surveys: true })
+    expect(config).toMatchObject({ persistence: 'localStorage+cookie', person_profiles: 'identified_only', disable_session_recording: false, disable_surveys: true })
     expect(ph.register).toHaveBeenCalledWith({ environment: 'staging', release_sha: 'abc123' })
 
     a.track('signed_up', { flow: 'independent' })
@@ -46,11 +46,16 @@ describe('product analytics client', () => {
     a.identifyPerson('user-1', { role: 'tutor', email: 'a@b.test' })
     expect(ph.set_config).toHaveBeenCalledWith({ persistence: 'localStorage+cookie', disable_session_recording: false, disable_surveys: false })
     expect(ph.identify).toHaveBeenCalledWith('user-1', { role: 'tutor', email: 'a@b.test' })
+    expect(ph.register).toHaveBeenLastCalledWith({ signed_in: true })
     expect(ph.startSessionRecording).toHaveBeenCalled()
+    ph.startSessionRecording.mockClear()
     a.resetPerson()
     expect(ph.reset).toHaveBeenCalled()
-    expect(ph.stopSessionRecording).toHaveBeenCalled()
-    expect(ph.set_config).toHaveBeenLastCalledWith({ persistence: 'memory', disable_session_recording: true, disable_surveys: true })
+    // reset() wipes super properties, so environment must be put back.
+    expect(ph.register).toHaveBeenCalledWith({ environment: 'staging', release_sha: 'abc123', signed_in: false })
+    expect(ph.set_config).toHaveBeenLastCalledWith({ persistence: 'localStorage+cookie', disable_session_recording: false, disable_surveys: true })
+    // Recording is on for everyone, so it carries on after sign-out.
+    expect(ph.startSessionRecording).toHaveBeenCalled()
   })
 
   it('themes the Support widget and opens it once PostHog has loaded it', async () => {
