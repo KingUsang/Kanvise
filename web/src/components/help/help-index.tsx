@@ -79,10 +79,7 @@ export function HelpIndex() {
       <section className="border-b border-dashboard-outline bg-dashboard-surface">
         <div className="mx-auto max-w-5xl px-5 py-10 sm:py-14">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium uppercase tracking-[0.14em] text-dashboard-location-text">
-              Kanvise Help Centre
-            </p>
-            <h1 className="mt-2 text-dashboard-page-title font-medium tracking-tight text-dashboard-foreground sm:text-4xl">
+            <h1 className="text-dashboard-page-title font-medium tracking-tight text-dashboard-foreground sm:text-4xl">
               How can we help?
             </h1>
             <p className="mt-3 text-base leading-6 text-dashboard-muted">
