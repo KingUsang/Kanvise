@@ -3,7 +3,8 @@
 import { PeoplePicker } from '@/components/ui/people-picker'
 import Link from 'next/link'
 import { useState } from 'react'
-import { CalendarDays, Layers, Link2, Plus, Search, Unlink, Zap } from 'lucide-react'
+import { CalendarDays, Layers, Link2, Search, Unlink, UserCheck, UserPlus, Zap } from 'lucide-react'
+import { AddRow } from '@/components/ui/add-row'
 import { Alert } from '@/components/ui/alert'
 import { Toggle } from '../settings/setting-controls'
 import { Button } from '@/components/ui/button'
@@ -653,6 +654,17 @@ function OneOffTutorField({ tutors, tutorId, state, error, onChange, onRetry, on
 }) {
   const [adding, setAdding] = useState(false)
   const [addFailure, setAddFailure] = useState<string | null>(null)
+  async function addMe(add: () => Promise<void>) {
+    setAdding(true)
+    setAddFailure(null)
+    try {
+      await add()
+    } catch (cause) {
+      setAddFailure(cause instanceof Error ? cause.message : "We couldn't add you as a tutor. Try again.")
+    } finally {
+      setAdding(false)
+    }
+  }
   if (state === 'loading') {
     return (
       <SkeletonGroup label="Loading your tutors" className="space-y-2">
@@ -675,29 +687,19 @@ function OneOffTutorField({ tutors, tutorId, state, error, onChange, onRetry, on
         <p className="rounded-dashboard-control bg-dashboard-surface-subtle px-3 py-2 text-dashboard-small text-dashboard-foreground">
           Nobody on your team teaches yet. Add yourself as a tutor, or add a tutor, to give this lesson to someone.
         </p>
-        <div className="flex flex-wrap gap-3">
+        <div className="grid gap-2 sm:grid-cols-2">
           {onAddMe ? (
-            <Button
-              variant="primary"
-              icon={false}
+            <AddRow
+              icon={UserCheck}
+              label="Add me as a tutor"
+              hint="You'll teach this lesson."
+              emphasis="primary"
               pending={adding}
               pendingLabel="Adding…"
-              onClick={async () => {
-                setAdding(true)
-                setAddFailure(null)
-                try {
-                  await onAddMe()
-                } catch (cause) {
-                  setAddFailure(cause instanceof Error ? cause.message : "We couldn't add you as a tutor. Try again.")
-                } finally {
-                  setAdding(false)
-                }
-              }}
-            >
-              Add me as a tutor
-            </Button>
+              onClick={() => void addMe(onAddMe)}
+            />
           ) : null}
-          {onAddTutor ? <Button variant="outline" onClick={onAddTutor}>Add tutor</Button> : null}
+          {onAddTutor ? <AddRow icon={UserPlus} label="Add tutor" hint="We'll email them an invite." onClick={onAddTutor} /> : null}
         </div>
         {addFailure ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{addFailure}</p> : null}
         {error ? <p id="lesson-tutor-error" role="alert" className="text-dashboard-small text-dashboard-danger">{error}</p> : null}
@@ -705,12 +707,15 @@ function OneOffTutorField({ tutors, tutorId, state, error, onChange, onRetry, on
     )
   }
   return (
-    <Field label="Tutor" error={error}>
-      <select className={fieldControlClassName} value={tutorId} onChange={(event) => onChange(event.target.value)}>
-        <option value="">Choose a tutor</option>
-        {tutors.map((tutor) => <option key={tutor.id} value={tutor.id}>{lessonPersonName(tutor)}</option>)}
-      </select>
-    </Field>
+    <div className="space-y-2">
+      <Field label="Tutor" error={error}>
+        <select className={fieldControlClassName} value={tutorId} onChange={(event) => onChange(event.target.value)}>
+          <option value="">Choose a tutor</option>
+          {tutors.map((tutor) => <option key={tutor.id} value={tutor.id}>{lessonPersonName(tutor)}</option>)}
+        </select>
+      </Field>
+      {onAddTutor ? <AddRow icon={UserPlus} label="Add tutor" hint="Not on the list? We'll email them an invite." onClick={onAddTutor} /> : null}
+    </div>
   )
 }
 
@@ -746,9 +751,7 @@ export function NewStudentForm({ onCreate }: { onCreate: (input: { first_name: s
 
   if (!adding) {
     return (
-      <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-small font-medium text-dashboard-primary hover:underline">
-        <Plus aria-hidden="true" className="size-4" />New student
-      </button>
+      <AddRow icon={UserPlus} label="New student" hint="Add them by name. Email is optional." onClick={() => setAdding(true)} />
     )
   }
   return (
