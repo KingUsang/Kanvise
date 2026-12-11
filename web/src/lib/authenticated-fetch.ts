@@ -8,6 +8,43 @@ import { clearStoredView, getStoredView, VIEW_HEADER, viewHeadersFor } from './v
 
 const refreshes = new WeakMap<SupabaseClient, Promise<string | null>>()
 
+/** Errors thrown by fetch itself: the request never reached the API. */
+const networkFailures = new WeakSet<object>()
+
+/** True when the request failed before any response came back (no
+ * connection, a phone waking up, a cancelled request). */
+export function isNetworkFailure(error: unknown) {
+  return typeof error === 'object' && error !== null && networkFailures.has(error)
+}
+
+/** At most one Sentry report per tab in this window. One dropped connection
+ * fails every query on the page at once, and each would otherwise be its own
+ * event (KANVISE-WEB-9: 38 events from one phone in 16 minutes). */
+const NETWORK_REPORT_GAP_MS = 60_000
+let lastNetworkReportAt = Number.NEGATIVE_INFINITY
+
+/** Test hook: forget the last report so each test starts clean. */
+export function resetNetworkFailureReports() {
+  lastNetworkReportAt = Number.NEGATIVE_INFINITY
+}
+
+function reportNetworkFailure(error: unknown, tags: Record<string, string>) {
+  Sentry.addBreadcrumb({ category: 'api.network', level: 'warning', message: 'API request did not get a response', data: tags })
+  // Expected on a device: cancelled requests, a hidden tab, or a browser that knows it is offline.
+  if (error instanceof DOMException && error.name === 'AbortError') return
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+  const now = Date.now()
+  if (now - lastNetworkReportAt < NETWORK_REPORT_GAP_MS) return
+  lastNetworkReportAt = now
+  Sentry.captureException(error, {
+    level: 'warning',
+    tags,
+    // One issue for every "could not reach the API" report, whatever the browser's wording.
+    fingerprint: ['api-network-failure'],
+  })
+}
+
 function requestPath(input: RequestInfo | URL) {
   try {
     if (typeof input === 'string') return new URL(input, window.location.origin).pathname
@@ -110,12 +147,11 @@ export async function authenticatedFetch(
       }
       return response
     } catch (error) {
-      Sentry.captureException(error, {
-        tags: {
-          http_method: init.method || 'GET',
-          api_path: requestPath(input),
-          failure_type: 'network',
-        },
+      if (typeof error === 'object' && error !== null) networkFailures.add(error)
+      reportNetworkFailure(error, {
+        http_method: init.method || 'GET',
+        api_path: requestPath(input),
+        failure_type: 'network',
       })
       throw error
     }
