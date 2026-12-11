@@ -60,7 +60,7 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
   // Add tutor needs the courses a new tutor can be put on.
   const courseChoices = useQuery({ queryKey: ['team-roster', accountId, 'courses'], queryFn: fetchCourseChoices, enabled: open && addingTutor && forTutors })
   const teamTutors = forTutors && canOneOff
-    ? (tutors.data?.rows ?? []).filter((row) => row.kind === 'person' && row.status === 'active').map((row) => ({ id: row.id, first_name: row.first_name, last_name: row.last_name }))
+    ? (tutors.data?.rows ?? []).filter((row) => row.kind !== 'invitation' && row.status !== 'removed').map((row) => ({ id: row.id, first_name: row.first_name, last_name: row.last_name }))
     : undefined
   const teamTutorsState = tutors.isError && !tutors.data ? 'error' as const : tutors.data ? 'ready' as const : 'loading' as const
   const refreshTeam = () => {
@@ -153,7 +153,7 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
         open={open && addingTutor}
         courses={courseChoices.data ?? []}
         defaultTimezone={browserTimezone()}
-        agencyName={session.data?.account.name ?? ''}
+        agencyName={session.data?.account?.name ?? ''}
         onClose={() => setAddingTutor(false)}
         onOpenPerson={() => setAddingTutor(false)}
         onAdded={(result) => {
