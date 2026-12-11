@@ -560,3 +560,42 @@ describe('New lesson wizard: one lesson with nobody on it', () => {
     expect(openLink).toHaveBeenCalledWith('l-new')
   })
 })
+
+describe('New lesson wizard: who teaches a one-off lesson in a team', () => {
+  async function toOneOffStudents() {
+    typeTopic('Free taster')
+    fireEvent.click(screen.getByRole('radio', { name: 'Now' }))
+    next()
+    await screen.findByRole('dialog', { name: 'Students' })
+  }
+
+  it('offers Add me as a tutor and Add tutor when nobody on the team teaches, and does not send the lesson', async () => {
+    const createOneOff = vi.fn()
+    const onAddMeAsTutor = vi.fn().mockResolvedValue(undefined)
+    const onAddTutor = vi.fn()
+    setup({ canOneOff: true, askTutor: true, teamTutors: [], createOneOff, onAddMeAsTutor, onAddTutor, data: data({ students: [] }) })
+    await toOneOffStudents()
+    expect(screen.getByText(/Nobody on your team teaches yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Me' })).not.toBeInTheDocument()
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Skip' }))
+    expect(await screen.findByText('Add yourself or a tutor before you schedule this lesson.')).toBeInTheDocument()
+    expect(createOneOff).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Add me as a tutor' }))
+    await waitFor(() => expect(onAddMeAsTutor).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: 'Add tutor' }))
+    expect(onAddTutor).toHaveBeenCalled()
+  })
+
+  it('gives the lesson to the only person on the team who teaches', async () => {
+    const createOneOff = vi.fn().mockResolvedValue({ first_lesson_id: 'l-new', count: 1 })
+    setup({
+      canOneOff: true, askTutor: true, createOneOff, openLink: vi.fn().mockResolvedValue({ url: 'https://kanvise.test/join/lesson/abc' }),
+      teamTutors: [{ id: 't-9', first_name: 'Bola', last_name: 'Ade' }], data: data({ students: [] }),
+    })
+    await toOneOffStudents()
+    expect(screen.getByLabelText('Tutor')).toHaveValue('t-9')
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Skip' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Create lesson' }))
+    await waitFor(() => expect(createOneOff).toHaveBeenCalledWith(expect.objectContaining({ tutor_id: 't-9' })))
+  })
+})

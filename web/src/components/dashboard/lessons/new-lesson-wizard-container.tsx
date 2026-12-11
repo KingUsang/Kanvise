@@ -6,7 +6,10 @@ import { useActiveAccountId } from '@/lib/account-preference'
 import { dashboardQueryKeys, useDashboardSession } from '@/lib/dashboard-session'
 import { fetchLessonOptions, lessonQueryKeys } from '@/lib/lessons-api'
 import { fetchAllStudents } from '@/lib/students-api'
-import { fetchTutors, staffName } from '@/lib/team-api'
+import { addMeAsTutor, fetchCourseChoices, fetchTutors, staffName } from '@/lib/team-api'
+import { AddTutorDialog } from '@/components/dashboard/tutors/tutor-dialogs'
+import { browserTimezone } from '@/lib/student-format'
+import { toast } from '@/lib/toast'
 import { fetchPayoutAccount, maskedAccount, paymentQueryKeys } from '@/lib/payments-api'
 import { PayoutAccountDialog } from '../payments/payout-account-dialog'
 import { onboardingQueryKeys } from '@/lib/onboarding-api'
@@ -39,6 +42,7 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
   const adminView = Boolean(caps?.isAdmin && session.data?.view.active === 'admin')
   const [planCourse, setPlanCourse] = useState('')
   const [payoutOpen, setPayoutOpen] = useState(false)
+  const [addingTutor, setAddingTutor] = useState(false)
 
   const options = useQuery({ queryKey: lessonQueryKeys.options(accountId), queryFn: () => fetchLessonOptions(), enabled: open && session.isSuccess })
   // Only admins schedule a lesson with no course, and only they need the whole student list.
@@ -53,6 +57,18 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
   const forTutors = adminView && caps?.organisationType === 'centre'
   const canBook = teaches || forTutors
   const tutors = useQuery({ queryKey: ['lesson-wizard-tutors', accountId], queryFn: () => fetchTutors({ status: 'active', q: '' }), enabled: open && session.isSuccess && forTutors, retry: false })
+  // Add tutor needs the courses a new tutor can be put on.
+  const courseChoices = useQuery({ queryKey: ['team-roster', accountId, 'courses'], queryFn: fetchCourseChoices, enabled: open && addingTutor && forTutors })
+  const teamTutors = forTutors && canOneOff
+    ? (tutors.data?.rows ?? []).filter((row) => row.kind !== 'invitation' && row.status !== 'removed').map((row) => ({ id: row.id, first_name: row.first_name, last_name: row.last_name }))
+    : undefined
+  const teamTutorsState = tutors.isError && !tutors.data ? 'error' as const : tutors.data ? 'ready' as const : 'loading' as const
+  const refreshTeam = () => {
+    void queryClient.invalidateQueries({ queryKey: ['lesson-wizard-tutors', accountId] })
+    void queryClient.invalidateQueries({ queryKey: ['team-roster', accountId] })
+    void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.setup })
+    void queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.capabilities })
+  }
   const bookingPages = useQuery({ queryKey: bookingPageKeys.list(accountId), queryFn: fetchBookingPages, enabled: open && session.isSuccess && canBook, retry: false, staleTime: 60_000 })
   // Only admins set prices, so only they read the payout account (agency tutors never see it).
   const payoutQuery = useQuery({
@@ -121,7 +137,32 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
       prefill={prefill}
       onCourseChange={setPlanCourse}
       onRetryCourses={() => void options.refetch()}
+      teamTutors={teamTutors}
+      teamTutorsState={teamTutorsState}
+      onRetryTeamTutors={() => void tutors.refetch()}
+      onAddMeAsTutor={forTutors ? async () => {
+        await addMeAsTutor()
+        toast.success("You're now a tutor too.")
+        refreshTeam()
+        await tutors.refetch()
+      } : undefined}
+      onAddTutor={forTutors ? () => setAddingTutor(true) : undefined}
     />
+    {forTutors ? (
+      <AddTutorDialog
+        open={open && addingTutor}
+        courses={courseChoices.data ?? []}
+        defaultTimezone={browserTimezone()}
+        agencyName={session.data?.account?.name ?? ''}
+        onClose={() => setAddingTutor(false)}
+        onOpenPerson={() => setAddingTutor(false)}
+        onAdded={(result) => {
+          refreshTeam()
+          if (result.invited) toast.success('Tutor added and invited. You can give them lessons once they accept.')
+          else toast.success(result.is_self ? "You're now a tutor too." : 'Tutor added.')
+        }}
+      />
+    ) : null}
     <PayoutAccountDialog open={payoutOpen} onClose={() => setPayoutOpen(false)} existing={payoutQuery.data ?? null} />
     </>
   )

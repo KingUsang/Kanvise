@@ -562,8 +562,14 @@ export function LessonOneOffStep(props: {
   onCreateStudent: (input: { first_name: string; last_name: string; email: string }) => Promise<string>
   askTutor: boolean
   tutors: Array<{ id: string; first_name: string; last_name: string }>
+  /** The tutor the lesson goes to now: values.tutorId when they can teach, or the only person who can. */
+  tutorId?: string
+  tutorsState?: 'loading' | 'error' | 'ready'
+  onRetryTutors?: () => void
+  onAddMeAsTutor?: () => Promise<void>
+  onAddTutor?: () => void
 }) {
-  const { values, errors, students, studentsState, onChange, onRetry, onCreateStudent, askTutor, tutors } = props
+  const { values, errors, students, studentsState, onChange, onRetry, onCreateStudent, askTutor, tutors, tutorId = values.tutorId, tutorsState = 'ready', onRetryTutors, onAddMeAsTutor, onAddTutor } = props
 
 
   if (studentsState === 'loading') {
@@ -616,14 +622,95 @@ export function LessonOneOffStep(props: {
       }} />
 
       {askTutor ? (
-        <Field label="Tutor" error={errors.tutor}>
-          <select className={fieldControlClassName} value={values.tutorId} onChange={(event) => onChange({ tutorId: event.target.value })}>
-            <option value="">Choose a tutor</option>
-            {tutors.map((tutor) => <option key={tutor.id} value={tutor.id}>{lessonPersonName(tutor)}</option>)}
-          </select>
-        </Field>
+        <OneOffTutorField
+          tutors={tutors}
+          tutorId={tutorId}
+          state={tutorsState}
+          error={errors.tutor}
+          onChange={(id) => onChange({ tutorId: id })}
+          onRetry={onRetryTutors}
+          onAddMe={onAddMeAsTutor}
+          onAddTutor={onAddTutor}
+        />
       ) : null}
     </div>
+  )
+}
+
+/**
+ * Who teaches a one-off lesson. A new team has nobody who teaches until the owner adds themselves or a tutor
+ * (19 TM-10), so that is offered here instead of a list the lesson could never be given to.
+ */
+function OneOffTutorField({ tutors, tutorId, state, error, onChange, onRetry, onAddMe, onAddTutor }: {
+  tutors: Array<{ id: string; first_name: string; last_name: string }>
+  tutorId: string
+  state: 'loading' | 'error' | 'ready'
+  error?: string
+  onChange: (id: string) => void
+  onRetry?: () => void
+  onAddMe?: () => Promise<void>
+  onAddTutor?: () => void
+}) {
+  const [adding, setAdding] = useState(false)
+  const [addFailure, setAddFailure] = useState<string | null>(null)
+  if (state === 'loading') {
+    return (
+      <SkeletonGroup label="Loading your tutors" className="space-y-2">
+        <Skeleton className="h-11 w-full" />
+      </SkeletonGroup>
+    )
+  }
+  if (state === 'error') {
+    return (
+      <div className="space-y-3">
+        <Alert>We couldn&apos;t load your tutors.</Alert>
+        {onRetry ? <Button variant="outline" onClick={onRetry}>Try again</Button> : null}
+      </div>
+    )
+  }
+  if (tutors.length === 0) {
+    return (
+      <div className="space-y-3" aria-describedby={error ? 'lesson-tutor-error' : undefined}>
+        <p className="text-sm font-medium text-dashboard-foreground">Tutor</p>
+        <p className="rounded-dashboard-control bg-dashboard-surface-subtle px-3 py-2 text-dashboard-small text-dashboard-foreground">
+          Nobody on your team teaches yet. Add yourself as a tutor, or add a tutor, to give this lesson to someone.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          {onAddMe ? (
+            <Button
+              variant="primary"
+              icon={false}
+              pending={adding}
+              pendingLabel="Adding…"
+              onClick={async () => {
+                setAdding(true)
+                setAddFailure(null)
+                try {
+                  await onAddMe()
+                } catch (cause) {
+                  setAddFailure(cause instanceof Error ? cause.message : "We couldn't add you as a tutor. Try again.")
+                } finally {
+                  setAdding(false)
+                }
+              }}
+            >
+              Add me as a tutor
+            </Button>
+          ) : null}
+          {onAddTutor ? <Button variant="outline" onClick={onAddTutor}>Add tutor</Button> : null}
+        </div>
+        {addFailure ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{addFailure}</p> : null}
+        {error ? <p id="lesson-tutor-error" role="alert" className="text-dashboard-small text-dashboard-danger">{error}</p> : null}
+      </div>
+    )
+  }
+  return (
+    <Field label="Tutor" error={error}>
+      <select className={fieldControlClassName} value={tutorId} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Choose a tutor</option>
+        {tutors.map((tutor) => <option key={tutor.id} value={tutor.id}>{lessonPersonName(tutor)}</option>)}
+      </select>
+    </Field>
   )
 }
 

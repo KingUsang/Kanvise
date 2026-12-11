@@ -140,7 +140,7 @@ export const scheduleALessonArticle: HelpArticle = {
         },
         {
           q: 'What if I am an agency Admin scheduling for one of my tutors?',
-          a: 'Agency Admins see a tutor picker in the wizard. Once scheduled, the lesson appears on that tutor’s dashboard and they receive a clear notification for that lesson.',
+          a: 'Agency Admins see a tutor picker in the wizard. Once scheduled, the lesson appears on that tutor’s dashboard and they receive a clear notification for that lesson. If nobody on your team teaches yet, the wizard offers Add me as a tutor and Add tutor so you can choose who teaches it.',
         },
         {
           q: 'Does Kanvise stop me from double-booking by accident?',
