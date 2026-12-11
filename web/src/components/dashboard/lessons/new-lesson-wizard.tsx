@@ -19,7 +19,7 @@ import { viewerZone, weekdayOf } from '@/lib/lessons-format'
 import { useOnline } from '@/lib/offline/use-online'
 import { toast } from '@/lib/toast'
 import {
-  courseDefaults, dayOf, durationOf, emptyWizardValues, prefillValues, startsNow, toClashInput, toNewLessonInput, toOneOffInput, validateStudentStep, validateTimeStep, WIZARD_STEPS, WIZARD_STEPS_WITH_PAYMENT, wizardIsDirty,
+  courseDefaults, dayOf, durationOf, emptyWizardValues, prefillValues, startsNow, toClashInput, toNewLessonInput, toOneOffInput, validateStudentStep, validateTimeStep, WIZARD_MESSAGES, WIZARD_STEPS, WIZARD_STEPS_WITH_PAYMENT, wizardIsDirty,
   type WizardErrors, type WizardPrefill, type WizardValues,
 } from './lesson-wizard-model'
 import { LessonCourseStep, LessonModeCards, LessonOneOffStep, LessonReviewStep, LessonTimeStep, type ClashState, type OneOffStudent } from './lesson-wizard-steps'
@@ -74,6 +74,17 @@ export type NewLessonWizardProps = {
   bookingHours?: BookingPages['hours']
   /** Agency admins: who the link can be for. Empty means it is for yourself. */
   bookingTutors?: Array<{ id: string; name: string }>
+  /**
+   * Agency admins: everyone on the team who can teach (tutors, and admins who added themselves as a tutor), for a
+   * one-off lesson. Left out, the tutors of the courses are offered.
+   */
+  teamTutors?: Array<{ id: string; first_name: string; last_name: string }>
+  teamTutorsState?: 'loading' | 'error' | 'ready'
+  onRetryTeamTutors?: () => void
+  /** Add me as a tutor (TM-10), offered when nobody on the team teaches yet. */
+  onAddMeAsTutor?: () => Promise<void>
+  /** Opens Add tutor over the wizard. */
+  onAddTutor?: () => void
   /** Admins can put a price on a booking link. */
   canChargeBooking?: boolean
   createBooking?: (input: { title: string; duration_minutes: number; price?: number; currency?: string; tutor_id?: string }) => Promise<{ url: string }>
@@ -119,6 +130,7 @@ function WizardBody({
   onClose, onCreated, data, viewerId, askTutor, canCreateCourse, canOneOff = false, canPrice = false, payout = { state: 'none' }, onAddPayout = () => {}, onRetryPayout = () => {}, onRetryStudents = () => {}, onStudentAdded = () => {}, lockedCourseId, slot, prefill, onCourseChange, onRetryCourses,
   openLink = fetchOpenLink, create = async (input) => scheduleLessons(input), createOneOff = async (input) => scheduleOneOffLesson(input), createLink = createPaymentLink, checkClashes = checkLessonClashes, preview,
   canBook = false, startWho = 'me', bookingHours, canChargeBooking = false, bookingTutors = [], createBooking = createBookingPage, onBookingCreated = () => {},
+  teamTutors, teamTutorsState = 'ready', onRetryTeamTutors = () => {}, onAddMeAsTutor, onAddTutor,
   addStudent = async (input) => (await createStudent({ ...input, phone: '', timezone: '', course_id: '', recording_consent: false, invite: false })).id,
 }: NewLessonWizardProps) {
   const online = useOnline() && !preview?.offline
@@ -185,7 +197,11 @@ function WizardBody({
   // A student made inside the wizard is not in the list read when it opened, so keep them here until it is.
   const [added, setAdded] = useState<OneOffStudent[]>([])
   const roster = [...(data.students ?? []), ...added.filter((extra) => !(data.students ?? []).some((student) => student.id === extra.id))]
-  const tutorChoices = [...new Map(data.courses.flatMap((item) => item.tutors).map((tutor) => [tutor.id, tutor])).values()]
+  // Who can teach a one-off lesson: the team, when it was read; never "Me" for an admin who does not teach.
+  const tutorChoices = teamTutors ?? [...new Map(data.courses.flatMap((item) => item.tutors).map((tutor) => [tutor.id, tutor])).values()]
+  // The tutor a one-off lesson goes to: the one chosen if they can teach, else the only person who can.
+  const oneOffTutorId = tutorChoices.some((item) => item.id === values.tutorId) ? values.tutorId : tutorChoices.length === 1 ? tutorChoices[0].id : ''
+  const forSending = (current: WizardValues): WizardValues => (current.mode === 'one_off' && askTutor ? { ...current, tutorId: oneOffTutorId } : current)
 
   // A locked course arrives with its students ticked once the course list is here. Adjusting state while rendering, keyed on `seeded`, avoids an effect.
   const [seeded, setSeeded] = useState(false)
@@ -253,7 +269,8 @@ function WizardBody({
       setPaymentErrors(found)
       if (Object.keys(found).length > 0 || (values.payment.paid && payout.state !== 'ready')) return
     } else {
-      const found = stepName === 'Lesson' ? validateTimeStep(values) : validateStudentStep(values, askTutor)
+      const found = stepName === 'Lesson' ? validateTimeStep(values) : validateStudentStep(forSending(values), askTutor)
+      if (found.tutor && oneOff && tutorChoices.length === 0) found.tutor = WIZARD_MESSAGES.noTutor
       setErrors(found)
       if (Object.keys(found).length > 0) return
     }
@@ -264,7 +281,7 @@ function WizardBody({
     setPending(true)
     setFailure(null)
     try {
-      const created = oneOff ? await createOneOff(toOneOffInput(values, askTutor)) : await create(toNewLessonInput(values, askTutor))
+      const created = oneOff ? await createOneOff(toOneOffInput(forSending(values), askTutor)) : await create(toNewLessonInput(values, askTutor))
       toast.success(created.count === 1 ? 'Lesson scheduled' : `${created.count} lessons scheduled`)
       if (values.payment.paid && created.first_lesson_id) {
         // The lesson exists now. If the link cannot be made, the dialog says so and offers just that step again.
@@ -301,7 +318,7 @@ function WizardBody({
     }
   }
 
-  const tutor = (oneOff ? tutorChoices : course?.tutors ?? []).find((item) => item.id === values.tutorId)
+  const tutor = oneOff ? tutorChoices.find((item) => item.id === oneOffTutorId) : (course?.tutors ?? []).find((item) => item.id === values.tutorId)
   const count = clash.kind === 'ready' ? clash.occurrences : values.repeat === 'none' ? 1 : null
   const paidFlow = values.payment.paid
   const finalLabel = paidFlow ? 'Create and get link' : oneOff ? 'Create lesson' : count && count > 1 ? `Schedule ${count} lessons` : 'Schedule lesson'
@@ -442,7 +459,12 @@ function WizardBody({
                 return id
               }}
               askTutor={askTutor}
-              tutors={tutorChoices.length > 0 ? tutorChoices : [{ id: viewerId, first_name: 'Me', last_name: '' }]}
+              tutors={tutorChoices}
+              tutorId={oneOffTutorId}
+              tutorsState={teamTutors ? teamTutorsState : 'ready'}
+              onRetryTutors={onRetryTeamTutors}
+              onAddMeAsTutor={onAddMeAsTutor}
+              onAddTutor={onAddTutor}
             />
             </div>
           ) : stepName === 'Students' ? (

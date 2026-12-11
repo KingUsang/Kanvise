@@ -65,6 +65,7 @@ export const WIZARD_MESSAGES = {
   course: 'Choose a course.',
   students: 'Choose at least one student.',
   tutor: 'Choose a tutor.',
+  noTutor: 'Add yourself or a tutor before you schedule this lesson.',
   topic: 'Add a lesson topic.',
   endBeforeStart: 'The lesson must end after it starts.',
   past: 'Choose a time in the future.',
