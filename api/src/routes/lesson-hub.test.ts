@@ -751,3 +751,44 @@ describe('changing a lesson', () => {
     expect((await request(`/${CANCELLED}`, { method: 'PATCH', body: { title: 'New' } })).status).toBe(409)
   })
 })
+
+describe('one-off lesson (22 payments and booking)', () => {
+  const body = { title: 'Trial lesson', student_ids: [ALEX], timezone: 'Africa/Lagos', starts_at_local: '2031-03-04T10:00', duration_minutes: 60 }
+
+  it('schedules the lesson', async () => {
+    mocks.db.rpcHandlers.schedule_one_off_lesson = () => ({ data: { lesson_ids: ['l-1'], course_id: 'c-9' } })
+    const { status, body: out } = await request('/one-off', { method: 'POST', body })
+    expect(status).toBe(201)
+    expect(out.data).toMatchObject({ lesson_ids: ['l-1'], first_lesson_id: 'l-1', course_id: 'c-9', count: 1 })
+    expect(mocks.db.rpcCalls[0].args).toMatchObject({ p_tutor_id: ADMIN, p_student_ids: [ALEX] })
+  })
+
+  it('tells an admin whose teaching is off to turn it on, not to try again', async () => {
+    mocks.db.rpcHandlers.schedule_one_off_lesson = () => ({ error: { code: 'P0001', message: 'TUTOR_NOT_ELIGIBLE' } })
+    const { status, body: out } = await request('/one-off', { method: 'POST', body })
+    expect(status).toBe(409)
+    expect(out.code).toBe('TEACHING_OFF')
+  })
+
+  it('says the chosen tutor is not on the team', async () => {
+    mocks.db.rpcHandlers.schedule_one_off_lesson = () => ({ error: { code: 'P0001', message: 'TUTOR_NOT_ELIGIBLE' } })
+    const { status, body: out } = await request('/one-off', { method: 'POST', body: { ...body, tutor_id: TUTOR_2 } })
+    expect(status).toBe(400)
+    expect(out).toMatchObject({ code: 'TUTOR_NOT_FOUND', details: { field: 'tutor_id' } })
+  })
+
+  it('says a student is not in the account', async () => {
+    mocks.db.rpcHandlers.schedule_one_off_lesson = () => ({ error: { code: 'P0001', message: 'STUDENT_NOT_FOUND' } })
+    const { status, body: out } = await request('/one-off', { method: 'POST', body })
+    expect(status).toBe(400)
+    expect(out).toMatchObject({ code: 'STUDENT_NOT_FOUND', details: { field: 'student_ids' } })
+  })
+
+  it('still answers 503 for any other database failure', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.db.rpcHandlers.schedule_one_off_lesson = () => ({ error: { code: 'XX000', message: 'relation secret_table broke' } })
+    const { status, body: out } = await request('/one-off', { method: 'POST', body })
+    expect(status).toBe(503)
+    expect(JSON.stringify(out)).not.toContain('secret_table')
+  })
+})

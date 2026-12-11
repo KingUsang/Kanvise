@@ -32,7 +32,7 @@ import { TourHint } from '@/components/tour/tour-hint'
 const SCHEDULE_OFFLINE = "You're offline. You can schedule this lesson when you're back online."
 
 /** Server answers that explain themselves and are safe to show; everything else gets the one fixed line (LW-3). */
-const SPECIFIC_FAILURES = ['NOT_IN_FUTURE', 'TOO_MANY_LESSONS', 'COURSE_NOT_AVAILABLE', 'COURSE_ARCHIVED', 'SAMPLE_COURSE', 'STUDENT_NOT_ON_COURSE', 'TUTOR_NOT_ON_COURSE', 'TUTOR_TIME_CONFLICT']
+const SPECIFIC_FAILURES = ['NOT_IN_FUTURE', 'TOO_MANY_LESSONS', 'COURSE_NOT_AVAILABLE', 'COURSE_ARCHIVED', 'SAMPLE_COURSE', 'STUDENT_NOT_ON_COURSE', 'TUTOR_NOT_ON_COURSE', 'TUTOR_TIME_CONFLICT', 'TEACHING_OFF', 'TUTOR_NOT_FOUND', 'STUDENT_NOT_FOUND']
 
 const SUBTITLES: Record<string, string> = {
   Lesson: "What's it about, and when?",

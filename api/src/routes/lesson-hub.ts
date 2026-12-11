@@ -618,6 +618,23 @@ const oneOffBodySchema = z.object({
   duration_minutes: timeFields.duration_minutes,
 }).strict()
 
+/**
+ * Refusals only schedule_one_off_lesson raises. With no other tutor chosen the admin is the tutor, so a tutor who is
+ * not eligible means the admin's own teaching is off. Without this they read as a 503 that asks the admin to try again.
+ */
+function oneOffFailure(c: any, error: unknown, otherTutorChosen: boolean) {
+  const code = String((error as any)?.message || '')
+  if (code === 'TUTOR_NOT_ELIGIBLE') {
+    return otherTutorChosen
+      ? c.json({ error: 'That tutor is not on your team.', code: 'TUTOR_NOT_FOUND', details: { field: 'tutor_id' } }, 400)
+      : c.json({ error: 'Turn on teaching for yourself, or choose another tutor, before you schedule this lesson.', code: 'TEACHING_OFF' }, 409)
+  }
+  if (code === 'STUDENT_NOT_FOUND') {
+    return c.json({ error: 'One of those students is not in your account.', code: 'STUDENT_NOT_FOUND', details: { field: 'student_ids' } }, 400)
+  }
+  return null
+}
+
 // Admin only: it can add students to the account's roster, which agency tutors may not do (00 section 14c).
 lessonHubRouter.post('/one-off', adminOnly, async (c) => {
   const parsed = oneOffBodySchema.safeParse(await c.req.json().catch(() => null))
@@ -639,7 +656,7 @@ lessonHubRouter.post('/one-off', adminOnly, async (c) => {
       p_student_ids: studentIds,
       p_allow_empty: Boolean(input.allow_empty),
     })
-    if (error) return answer(c, error, 'schedule the lesson')
+    if (error) return oneOffFailure(c, error, Boolean(input.tutor_id) && input.tutor_id !== user.id) ?? answer(c, error, 'schedule the lesson')
     const ids = ((data as any)?.lesson_ids || []) as string[]
     // The choice is stored on the shared link, so the link is made here. If that fails the lesson is still saved; a
     // link made later is not recorded, and says so.
