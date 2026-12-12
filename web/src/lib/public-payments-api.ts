@@ -1,5 +1,6 @@
 import { getApiUrl } from '@/config/api'
 import { ApiRequestError, parseApiResponse } from '@/lib/api-request'
+import { browserTimezone } from '@/lib/browser-timezone'
 
 /*
  * The payer's side of a payment link (22 payments and booking). No sign-in:
@@ -49,7 +50,7 @@ export async function startCheckout(token: string, input: CheckoutInput, idempot
   return (await call<{ data: { authorization_url: string; reference: string; booking_token?: string } }>(`/${encodeURIComponent(token)}/checkout`, "We couldn't start your payment. Try again.", {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, timezone: browserTimezone() }),
   })).data
 }
 

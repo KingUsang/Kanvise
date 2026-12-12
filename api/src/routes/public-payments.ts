@@ -10,6 +10,7 @@ import { formatMinor, toKobo } from '../payments/money'
 import { loadOfferByHash, offerAvailability, type OfferRow } from '../payments/offers'
 import { BOOK_ERRORS } from './public-booking'
 import { bookingToken, hashPaymentToken, PAYMENT_TOKEN_PATTERN, returnUrl } from '../payments/tokens'
+import { browserTimezoneField } from '../lib/person-timezone'
 
 /*
  * Payment links, the payer side. No account is needed: the unguessable link is
@@ -117,6 +118,8 @@ const checkoutSchema = z.object({
   student_email: z.string().trim().toLowerCase().email().max(254).optional().or(z.literal('')),
   /** A booking link: the time chosen before paying. */
   starts_at: z.string().datetime().optional(),
+  /** The paying browser's time zone, copied to the student once the payment clears. */
+  timezone: browserTimezoneField,
 }).strict()
 
 // With a chosen time, the browser that is paying also gets the pass to the booking page, so it can pick another time at
@@ -207,6 +210,7 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
       status: 'pending',
       booking_status: 'not_needed',
       booking_token_hash: offer.booking === 'payer_picks' ? hashPaymentToken(bookingToken(orderId)) : null,
+      payer_timezone: input.timezone ?? null,
     })
     if (insertError) {
       // A parallel request with the same key won the insert: the caller retries and gets its checkout.

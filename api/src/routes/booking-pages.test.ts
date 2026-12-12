@@ -12,7 +12,9 @@ const mocks = vi.hoisted(() => ({
   db: null as any,
   user: { id: '' } as any,
   account: { id: 'account-1', role: 'tutor' } as any,
+  saveZone: vi.fn(async () => true),
 }))
+vi.mock('../lib/person-timezone', async (original) => ({ ...(await original<typeof import('../lib/person-timezone')>()), saveBrowserTimezone: mocks.saveZone }))
 
 vi.mock('../lib/supabase', () => ({
   supabase: { from: (table: string) => mocks.db.from(table), rpc: (name: string, args: unknown) => mocks.db.rpc(name, args) },
@@ -156,6 +158,12 @@ describe('public booking link', () => {
     expect(res.status).toBe(201)
     expect((await res.json()).data.manage_url).toMatch(/\/book\/[A-Za-z0-9_-]{43}$/)
     expect(mocks.db.rpcCalls.find((call: any) => call.name === 'book_free_lesson').args).toMatchObject({ p_page_id: PAGE, p_student_id: STUDENT, p_email: 'ada@example.com', p_start: startsAt })
+  })
+
+  it('saves the booking browser\'s time zone to the student', async () => {
+    const res = await send(publicBookingPagesRouter, 'POST', '/tess', { starts_at: await firstSlot(), name: 'Ada Obi', email: 'ada@example.com', timezone: 'America/Toronto' })
+    expect(res.status).toBe(201)
+    expect(mocks.saveZone).toHaveBeenCalledWith(STUDENT, 'America/Toronto')
   })
 
   it('adds no student for a time that is not free or a teaching-team email', async () => {

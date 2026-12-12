@@ -1,5 +1,6 @@
 import { getApiUrl } from '@/config/api'
 import { apiRequest, ApiRequestError } from '@/lib/api-request'
+import { browserTimezone } from '@/lib/browser-timezone'
 
 /*
  * The classroom around a lesson (07). Staff screens talk to /lesson-classroom with their account. A student who opens a
@@ -129,10 +130,6 @@ async function publicCall<T>(token: string, path: string, fallback: string, init
 
 export const joinOpenLink = (token: string, name: string, consent = false) => publicCall<{ token: string }>(token, '/join', "We couldn't add you to the lesson.", json('POST', consent ? { name, consent } : { name }))
 export const fetchLinkState = (token: string) => publicCall<StudentLinkState>(token, '', "We couldn't open your link.")
-/** The visitor's own zone, so a student with no account gets lesson times and mails in their time. */
-export function browserTimezone(): string | undefined {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined } catch { return undefined }
-}
 export const sendWaiting = (token: string) => publicCall<{ state: string }>(token, '/waiting', "We couldn't check the lesson.", json('POST', { timezone: browserTimezone() }))
 export const connectWithLink = (token: string, connectionId: string, replace = false) =>
   publicCall<LinkRoom>(token, '/connect', "We couldn't open the classroom.", json('POST', { connection_id: connectionId, ...(replace ? { replace: true } : {}), timezone: browserTimezone() }))

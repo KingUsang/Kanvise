@@ -1,5 +1,6 @@
 import { getApiUrl } from '@/config/api'
 import { ApiRequestError, parseApiResponse } from '@/lib/api-request'
+import { browserTimezone } from '@/lib/browser-timezone'
 
 /** The payer's booking page (22 payments and booking). No sign-in: the link in the receipt is the credential. */
 
@@ -45,7 +46,7 @@ export async function fetchSlots(token: string, from: Date, to: Date) {
 }
 
 export async function bookSlot(token: string, startsAt: string) {
-  return (await call<{ data: { starts_at: string } }>(`/${encodeURIComponent(token)}`, "We couldn't book that time. Try again.", post({ starts_at: startsAt }))).data
+  return (await call<{ data: { starts_at: string } }>(`/${encodeURIComponent(token)}`, "We couldn't book that time. Try again.", post({ starts_at: startsAt, timezone: browserTimezone() }))).data
 }
 
 export async function cancelBooking(token: string) {
@@ -76,5 +77,5 @@ export async function fetchBookingPage(slug: string) {
 }
 
 export async function bookFreeLesson(slug: string, input: { starts_at: string; name: string; email: string }) {
-  return (await callPage<{ data: { starts_at: string; manage_url: string } }>(slug, "We couldn't book that time. Try again.", post(input))).data
+  return (await callPage<{ data: { starts_at: string; manage_url: string } }>(slug, "We couldn't book that time. Try again.", post({ ...input, timezone: browserTimezone() }))).data
 }
