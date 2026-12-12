@@ -180,10 +180,15 @@ function notifyLessonLinkOpenedRequest(lesson: ClassroomLesson, studentName: str
   return { schoolId: lesson.school_id, event: 'lesson_link_opened_elsewhere', recipients: { staffIds: [lesson.tutor_id] }, title: 'A student opened their link elsewhere', body, relatedEntityType: 'live_class', relatedEntityId: `${lesson.id}:${studentId}`, channels: { inApp: true, push: false, email: false }, push: { body, url: lessonAction(lesson.id) } }
 }
 
-export async function enqueueLessonException(input: LessonExceptionJob) {
+/** The one dedupe key per lesson exception. The lesson alerts tick reads it to skip lessons already queued. */
+export function lessonExceptionDedupeKey(input: Pick<LessonExceptionJob, 'kind' | 'schoolId' | 'lessonId' | 'studentId' | 'messageKind'>) {
   const target = input.studentId || 'lesson'
   const suffix = input.messageKind || input.kind
-  return durableJobStore.enqueue({ jobType: LESSON_EXCEPTION_NOTIFY_JOB, dedupeKey: `${LESSON_EXCEPTION_NOTIFY_JOB}:${input.kind}:${input.schoolId}:${input.lessonId}:${target}:${suffix}`, payload: input })
+  return `${LESSON_EXCEPTION_NOTIFY_JOB}:${input.kind}:${input.schoolId}:${input.lessonId}:${target}:${suffix}`
+}
+
+export async function enqueueLessonException(input: LessonExceptionJob) {
+  return durableJobStore.enqueue({ jobType: LESSON_EXCEPTION_NOTIFY_JOB, dedupeKey: lessonExceptionDedupeKey(input), payload: input })
 }
 
 export async function deliverLessonExceptionJob(input: LessonExceptionJob, deliver = deliverNotification): Promise<NotificationResult | null> {

@@ -141,6 +141,32 @@ describe('lesson not held (NTF-214)', () => {
     expect(enqueueException).toHaveBeenCalledWith({ kind: 'lesson_not_held', schoolId: 'a1', lessonId: 'l1' })
   })
 
+  it('does not queue a lesson again once it has a job, so finished jobs are not set back to pending', async () => {
+    const { value } = deps()
+    const enqueueException = vi.fn(async () => 'job-1')
+    value.repository.notHeld = async () => [lesson({ id: 'l1', scheduled_at: minutes(-61) }), lesson({ id: 'l2', scheduled_at: minutes(-90) })]
+    value.repository.notHeldAlreadyQueued = async () => new Set(['l1'])
+    value.enqueueException = enqueueException
+
+    const result = await runLessonAlertsJob(NOW, value)
+
+    expect(enqueueException).toHaveBeenCalledTimes(1)
+    expect(enqueueException).toHaveBeenCalledWith({ kind: 'lesson_not_held', schoolId: 'a1', lessonId: 'l2' })
+    expect(result.notHeld.queued).toBe(1)
+  })
+
+  it('only asks which lessons are queued for lessons that have ended', async () => {
+    const { value } = deps()
+    const asked = vi.fn(async () => new Set<string>())
+    value.repository.notHeld = async () => [lesson({ id: 'l1', scheduled_at: minutes(-61) }), lesson({ id: 'l2', scheduled_at: minutes(-30) })]
+    value.repository.notHeldAlreadyQueued = asked
+    value.enqueueException = vi.fn(async () => 'job-1')
+
+    await runLessonAlertsJob(NOW, value)
+
+    expect(asked.mock.calls[0][0].map((row: AlertLesson) => row.id)).toEqual(['l1'])
+  })
+
   it('does not queue a lesson still inside its scheduled duration', async () => {
     const { value } = deps()
     const enqueueException = vi.fn(async () => 'job-1')
