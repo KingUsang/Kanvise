@@ -11,6 +11,9 @@ import { Checkout } from '@/app/pay/[token]/PayCheckout'
 import { PayResult } from '@/app/pay/return/PayReturn'
 import { Button } from '@/components/ui/button'
 import { CardChargesSetting, type ChargePayer } from '@/components/dashboard/payments/card-charges-setting'
+import { GetPaidIntro, LinksList, NewLinkMenu, OrdersList, OrdersToolbar, PayoutStrip, Tiles } from '@/components/dashboard/payments/payments-view'
+import type { PaymentLink, PaymentOrder, PaymentTotals, PayoutAccount } from '@/lib/payments-api'
+import { ShellPreview } from '../shell/shell-preview'
 
 const ZONE = 'Africa/Lagos'
 const TODAY = new Date('2037-03-02T08:00:00Z')
@@ -28,7 +31,7 @@ const book = async (): Promise<BookResult> => ({ ok: true, manageUrl: '#' })
 const STUDENT = ['pick', 'pick-time', 'details', 'done', 'loading', 'empty-month', 'empty', 'taken', 'offline', 'off']
 /** A paid lesson in order: pay, Paystack, back here, pick the time, done. */
 const PAID = ['pay', 'pay-confirming', 'pay-received', 'pay-pick', 'pay-confirm', 'pay-done', 'pay-failed']
-const TUTOR = ['tutor', 'tutor-own', 'tutor-calendly', 'new', 'hours', 'charges']
+const TUTOR = ['tutor', 'tutor-own', 'tutor-paid', 'tutor-calendly', 'new', 'hours', 'charges', 'payments-intro', 'payments-overview', 'payments-links', 'shell-booking-links', 'shell-hours']
 
 function StateLinks({ state }: { state: string }) {
   return (
@@ -40,6 +43,157 @@ function StateLinks({ state }: { state: string }) {
         </span>
       ))}
     </nav>
+  )
+}
+
+const DEMO_PAYOUT: PayoutAccount = {
+  subaccount_code: 'ACCT_demo123',
+  business_name: 'Ada Okafor Tutoring',
+  bank_code: '058',
+  account_number: '0123454821',
+}
+
+const DEMO_TOTALS: PaymentTotals = {
+  period: 'this_month',
+  collected: { kobo: 11820000, display: '₦118,200', count: 4, also: null },
+  open_links: 3,
+  needs_time: 1,
+  failed_recent: 0,
+}
+
+const DEMO_ORDERS: PaymentOrder[] = [
+  {
+    id: 'ord-1', created_at: '2037-03-01T14:20:00Z', paid_at: '2037-03-01T14:22:00Z', status: 'successful',
+    payer_name: 'Tunde Bello', payer_email: 'tunde.bello@example.com', student_name: 'Kemi Bello',
+    price: { minor: 2500, currency: 'GBP', display: '£25.00' },
+    naira: { kobo: 5120000, display: '₦51,200', rate: 2048 },
+    reference: 'KV-88412', booking_status: 'booked', lesson_id: 'l-1',
+    offer: { id: 'o-1', title: 'GCSE Maths — 1 hour', target: 'lesson', course_id: null },
+  },
+  {
+    id: 'ord-2', created_at: '2037-02-28T09:10:00Z', paid_at: '2037-02-28T09:11:00Z', status: 'successful',
+    payer_name: 'Chisom Eze', payer_email: 'chisom.eze@example.com', student_name: null,
+    price: { minor: 1500000, currency: 'NGN', display: '₦15,000' },
+    naira: { kobo: 1500000, display: '₦15,000', rate: 1 },
+    reference: 'KV-88409', booking_status: 'awaiting', lesson_id: null,
+    offer: { id: 'o-2', title: 'Algebra 1 Revision', target: 'lesson', course_id: null },
+  },
+  {
+    id: 'ord-3', created_at: '2037-02-26T16:40:00Z', paid_at: '2037-02-26T16:42:00Z', status: 'successful',
+    payer_name: 'Ngozi Nwosu', payer_email: 'ngozi.nwosu@example.com', student_name: 'Damilola Nwosu',
+    price: { minor: 5200000, currency: 'NGN', display: '₦52,000' },
+    naira: { kobo: 5200000, display: '₦52,000', rate: 1 },
+    reference: 'KV-88394', booking_status: 'not_needed', lesson_id: null,
+    offer: { id: 'o-3', title: 'WAEC Physics Intensive', target: 'course', course_id: 'c-2' },
+  },
+]
+
+const DEMO_LINKS: PaymentLink[] = [
+  {
+    id: 'pl-1', created_at: '2037-02-20T10:00:00Z', target: 'lesson', course_id: null, lesson_id: 'l-1',
+    title: 'GCSE Maths — 1 hour', price: { minor: 2500, currency: 'GBP', display: '£25.00' },
+    booking: 'fixed', booking_source: 'kanvise', client_name: 'Tunde Bello', client_email: 'tunde.bello@example.com',
+    email_sent_at: '2037-02-20T10:05:00Z', status: 'active', seats_left: null, paid_count: 2, pending_count: 0,
+    url: 'https://kanvise.com/pay/gcse-maths',
+  },
+  {
+    id: 'pl-2', created_at: '2037-02-18T09:00:00Z', target: 'course', course_id: 'c-2', lesson_id: null,
+    title: 'WAEC Physics Intensive', price: { minor: 5200000, currency: 'NGN', display: '₦52,000' },
+    booking: 'fixed', booking_source: null, client_name: null, client_email: null,
+    email_sent_at: null, status: 'active', seats_left: 4, paid_count: 6, pending_count: 1,
+    url: 'https://kanvise.com/pay/waec-physics',
+  },
+]
+
+function ShellWrapped({ path, children }: { path: string; children: React.ReactNode }) {
+  return (
+    <ShellPreview
+      options={{ role: 'admin', rail: false, long: false, read: true, pending: 0, signedOut: false, path, badge: '0' }}
+      content={<div className="space-y-5">{children}</div>}
+    />
+  )
+}
+
+function PaymentsShellPreview({ mode }: { mode: 'intro' | 'overview' | 'links' }) {
+  return (
+    <ShellWrapped path="/dashboard/payments">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-dashboard-page-title font-medium text-dashboard-foreground md:text-dashboard-page-title-desktop">Payments</h1>
+          <p className="mt-1 text-dashboard-small text-dashboard-muted">Track card payments and payment links in one place.</p>
+        </div>
+        {mode !== 'intro' ? <NewLinkMenu /> : null}
+      </div>
+      {mode === 'intro' ? (
+        <GetPaidIntro canEdit onAddBank={() => undefined} />
+      ) : (
+        <>
+          <PayoutStrip account={DEMO_PAYOUT} onChange={() => undefined} />
+          <Tiles totals={DEMO_TOTALS} period="this_month" onPeriod={() => undefined} onFilter={() => undefined} onLinks={() => undefined} />
+          {mode === 'links' ? (
+            <LinksList links={DEMO_LINKS} onCopy={() => undefined} onEmail={() => undefined} onClose={() => undefined} whatsappHref={() => '#'} />
+          ) : (
+            <div className="space-y-3">
+              <OrdersToolbar filter="all" onFilter={() => undefined} search="" onSearch={() => undefined} />
+              <OrdersList orders={DEMO_ORDERS} onOpen={() => undefined} emptyText="No payments yet." />
+            </div>
+          )}
+        </>
+      )}
+    </ShellWrapped>
+  )
+}
+
+function ShellBookingLinksPreview() {
+  return (
+    <ShellWrapped path="/dashboard/lessons">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-dashboard-page-title font-medium text-dashboard-foreground md:text-dashboard-page-title-desktop">Booking links</h1>
+          <p className="mt-1 text-dashboard-small text-dashboard-muted">Share one link and students pick a free time. No account needed.</p>
+        </div>
+        <Button variant="primary">New booking link</Button>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <BookingLinkCard
+          title="GCSE Maths — 1 hour"
+          durationMinutes={60}
+          priceLabel="NGN 8,000"
+          url="https://kanvise.com/b/ada-maths"
+          readiness={{ source: 'own' }}
+          onSetHours={() => undefined}
+          onConnectCalendly={() => undefined}
+        />
+        <BookingLinkCard
+          title="Free trial lesson · Priya Shah"
+          durationMinutes={30}
+          priceLabel={null}
+          url="https://kanvise.com/b/priya-trial"
+          readiness={{ source: 'calendly', eventName: 'Calendly synced' }}
+          onSetHours={() => undefined}
+          onConnectCalendly={() => undefined}
+        />
+      </div>
+    </ShellWrapped>
+  )
+}
+
+function ShellHoursPreview() {
+  return (
+    <ShellWrapped path="/dashboard/settings">
+      <div>
+        <h1 className="text-dashboard-page-title font-medium text-dashboard-foreground md:text-dashboard-page-title-desktop">Availability</h1>
+        <p className="mt-1 text-dashboard-small text-dashboard-muted">Students can book you inside these hours. Your other lessons are left out for you.</p>
+      </div>
+      <div className="max-w-2xl">
+        <HoursEditor
+          initialWindows={[1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '09:00', end: '18:00' }))}
+          initialRules={{ timezone: ZONE, min_notice_minutes: 720, buffer_minutes: 0, horizon_days: 30, cancel_notice_hours: 24 }}
+          onSave={() => undefined}
+          onConnectCalendly={() => undefined}
+        />
+      </div>
+    </ShellWrapped>
   )
 }
 
@@ -157,10 +311,15 @@ function Paid({ state }: { state: string }) {
   )
 }
 
-export function BookingPreview({ state }: { state: string }) {
+export function BookingPreview({ state, hideNav = false }: { state: string; hideNav?: boolean }) {
+  if (state === 'payments-intro') return <PaymentsShellPreview mode="intro" />
+  if (state === 'payments-overview') return <PaymentsShellPreview mode="overview" />
+  if (state === 'payments-links') return <PaymentsShellPreview mode="links" />
+  if (state === 'shell-booking-links') return <ShellBookingLinksPreview />
+  if (state === 'shell-hours') return <ShellHoursPreview />
   return (
     <div className="min-h-dvh bg-dashboard-page">
-      <StateLinks state={state} />
+      {hideNav ? null : <StateLinks state={state} />}
       {state === 'charges' ? <Charges /> : TUTOR.includes(state) ? <Tutor key={state} state={state} /> : PAID.includes(state) ? <Paid key={state} state={state} /> : <Student key={state} state={state} />}
     </div>
   )

@@ -24,6 +24,10 @@ export type AnalyticsEvents = {
   tour_hidden: { kind: string }
   tour_finished: { kind: string }
   tour_replayed: { kind: string }
+  help_searched: { query_sanitized: string; result_count: number; zero_result: boolean }
+  help_article_viewed: { slug: string; collection: string; audience: string; referrer_surface: string; device_class: 'mobile' | 'desktop' }
+  help_feedback_submitted: { slug: string; helpful: boolean; reason?: string; device_class: 'mobile' | 'desktop' }
+  help_action_clicked: { slug: string; action: string }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEvents
