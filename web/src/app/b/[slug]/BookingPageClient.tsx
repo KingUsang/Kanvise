@@ -88,7 +88,7 @@ export default function BookingPageClient({ slug }: { slug: string }) {
   return (
     <BookingFlow
       info={{ tutorName: load.page.tutor_name, title: load.page.title, durationMinutes: load.page.duration_minutes, priceLabel: load.page.price }}
-      payFirst={load.page.pay_token ? { price: load.page.price ?? '', inNaira: load.page.currency !== 'NGN' } : undefined}
+      payFirst={load.page.pay_token ? { price: load.page.price ?? '' } : undefined}
       slots={load.page.slots}
       zone={deviceZone()}
       today={new Date()}
