@@ -73,6 +73,20 @@ describe('Lesson page, planned (LP-01)', () => {
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
   })
 
+  it('offers homework and a quiz for this lesson, one-off lessons included, only while the lesson can change', () => {
+    const onSetHomework = vi.fn()
+    const onMakeQuiz = vi.fn()
+    setup(ready({ course: { id: 'c-h', name: 'Hidden', kind: 'lesson_only' } as any }), { actions: actions({ onSetHomework, onMakeQuiz }) })
+    fireEvent.click(screen.getByRole('button', { name: 'Set homework' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Make a quiz' }))
+    expect(onSetHomework).toHaveBeenCalled()
+    expect(onMakeQuiz).toHaveBeenCalled()
+    cleanup()
+    const closed = fixtureDetail()
+    setup({ kind: 'ready', lesson: { ...closed, permissions: { ...closed.permissions, can_reschedule: false } } }, { actions: actions({ onSetHomework, onMakeQuiz }) })
+    expect(screen.queryByRole('button', { name: 'Set homework' })).toBeNull()
+  })
+
   it('shows the tutor with Change for an admin, and the students with Edit', () => {
     const { handlers } = setup(ready())
     expect(screen.getByText('Priya Shah')).toBeInTheDocument()

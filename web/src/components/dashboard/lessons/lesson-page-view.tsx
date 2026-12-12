@@ -69,6 +69,9 @@ export type LessonPageActions = {
   onChangeTutor: () => void
   onLinkTopic: (topicId: string | null) => Promise<void>
   onRetry: () => void
+  /** Homework and a quiz for this lesson's students, one-off lessons included. Left out, the buttons are not shown. */
+  onSetHomework?: () => void
+  onMakeQuiz?: () => void
 }
 
 /** Skeleton cards shaped like the page (SH-09). */
@@ -302,7 +305,7 @@ export function lessonActionItems(lesson: LessonDetail, actions: Pick<LessonPage
   return items
 }
 
-function BeforeHomeworkCard({ homework, zone }: { homework: LessonDetail['before_homework']; zone: string }) {
+function BeforeHomeworkCard({ homework, zone, onSetHomework, onMakeQuiz }: { homework: LessonDetail['before_homework']; zone: string; onSetHomework?: () => void; onMakeQuiz?: () => void }) {
   return (
     <Card aria-labelledby="lesson-before-homework">
       <SectionTitle id="lesson-before-homework">Before this lesson · Homework</SectionTitle>
@@ -324,6 +327,12 @@ function BeforeHomeworkCard({ homework, zone }: { homework: LessonDetail['before
           ))}
         </ul>
       ) : <p className="text-dashboard-muted">Nothing is due before this lesson.</p>}
+      {onSetHomework || onMakeQuiz ? (
+        <div className="mt-3 flex flex-wrap gap-x-4">
+          {onSetHomework ? <button type="button" onClick={onSetHomework} className={quietButton}>Set homework</button> : null}
+          {onMakeQuiz ? <button type="button" onClick={onMakeQuiz} className={quietButton}>Make a quiz</button> : null}
+        </div>
+      ) : null}
     </Card>
   )
 }
@@ -489,7 +498,14 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
           </TabPanel>
         </div>
         <div className="min-w-0 space-y-4">
-          {beforeHomework ?? <BeforeHomeworkCard homework={lesson.before_homework} zone={zone} />}
+          {beforeHomework ?? (
+            <BeforeHomeworkCard
+              homework={lesson.before_homework}
+              zone={zone}
+              onSetHomework={permissions.can_reschedule ? actions.onSetHomework : undefined}
+              onMakeQuiz={permissions.can_reschedule ? actions.onMakeQuiz : undefined}
+            />
+          )}
           <ActivityCard lesson={lesson} />
           {paymentSlot}
           <Card aria-labelledby="lesson-tutor">

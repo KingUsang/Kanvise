@@ -13,6 +13,7 @@ import { mapSafeRpcError } from '../lib/safe-rpc-error'
 import { canOpenNote, loadActor, NOTE_COLUMNS, type NoteRow } from '../lib/resources'
 import { enqueueKaviSuggestionRefreshSafe } from '../kavi/jobs/maintenance'
 import { trackForProfile } from '../lib/analytics'
+import { lessonIsOnCourse } from '../lib/lesson-target'
 
 /*
  * Homework routes (10 HW-01 to HW-05, 20 DM-12). The DB functions hand_in_homework and mark_homework do the
@@ -363,6 +364,17 @@ homeworkRouter.post('/', async (c) => {
   const deadline = new Date(data.deadline_at)
   if (deadline.getTime() < Date.now()) {
     return c.json({ error: 'The due date has already passed', code: 'DEADLINE_PASSED' }, 400)
+  }
+
+  // Homework set from a lesson must name a lesson on the same course.
+  if (data.lesson_id) {
+    try {
+      if (!(await lessonIsOnCourse(user.school_id, data.lesson_id, data.course_id))) {
+        return c.json({ error: 'That lesson is not on this course', code: 'LESSON_NOT_ON_COURSE' }, 400)
+      }
+    } catch {
+      return c.json({ error: 'Could not check the lesson', code: 'DB_ERROR' }, 503)
+    }
   }
 
   // Validate the course relationship and canonical active account membership

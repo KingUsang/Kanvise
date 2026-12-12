@@ -10,6 +10,7 @@ import type { AccountContext, TenantVariables, TenantUser } from '../types'
 import { tutorCanManageCourse } from '../lib/course-management-access'
 import { filterActiveLearnerIds, listCourseLearnerIds, loadStudentCourseIds, studentHasCourseAccess } from '../lib/student-course-access'
 import { mapSafeRpcError } from '../lib/safe-rpc-error'
+import { lessonIsOnCourse } from '../lib/lesson-target'
 
 /*
  * Quiz routes (11 QZ-01 to QZ-06, 20 DM-13). The DB functions save_quiz_draft, send_quiz, close_quiz,
@@ -74,6 +75,8 @@ const questionSchema = z.object({
 const saveDraftSchema = z.object({
   quiz_id: z.string().uuid().optional().nullable(),
   course_id: z.string().uuid(),
+  /** A new quiz set from a lesson's page names that lesson. */
+  lesson_id: z.string().uuid().optional().nullable(),
   title: z.string().max(120).optional().default(''),
   questions: z.array(questionSchema).max(100).optional().default([]),
 }).strict()
@@ -298,6 +301,11 @@ quizzesRouter.post('/', async (c) => {
     courseId = existing.course_id
   }
   if (!(await canManageQuiz(user, courseId))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  // Only a new quiz takes a lesson; an existing draft keeps the one it was made for.
+  const lessonId = data.quiz_id ? null : data.lesson_id ?? null
+  if (lessonId && !(await lessonIsOnCourse(user.school_id, lessonId, courseId))) {
+    return c.json({ error: 'That lesson is not on this course', code: 'LESSON_NOT_ON_COURSE' }, 400)
+  }
 
   const { data: quizId, error } = await db.rpc('save_quiz_draft', {
     p_school_id: user.school_id,
@@ -310,6 +318,11 @@ quizzesRouter.post('/', async (c) => {
   if (error) {
     const mapped = mapSafeRpcError(error, 'Could not save quiz', { QUIZ_NOT_FOUND: 404, QUIZ_LOCKED: 409 })
     return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
+  }
+  if (lessonId) {
+    const { error: lessonError } = await db.from('quizzes').update({ lesson_id: lessonId }).eq('school_id', user.school_id).eq('id', quizId)
+    // The draft is saved and usable; only its lesson tag is missing, so the tutor is not asked to start again.
+    if (lessonError) console.error('quizzes.lesson_tag_failed', { quiz_id: quizId, code: lessonError.code })
   }
 
   return c.json({ data: { id: quizId } }, data.quiz_id ? 200 : 201)

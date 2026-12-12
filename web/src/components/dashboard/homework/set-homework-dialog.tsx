@@ -51,6 +51,8 @@ type Props = {
   /** Pre-fills the linked lesson when opened from a lesson context. */
   lessonId?: string
   lessonTitle?: string
+  /** Sets the homework for these students only: from a lesson, the people in that lesson. */
+  forStudentIds?: string[]
   /** Kavi's summary draft for that lesson, so the suggestion reads the summary being written (08 SM-02). */
   summaryDraftId?: string
   initialTitle?: string
@@ -68,6 +70,7 @@ export function SetHomeworkDialog({
   courseName,
   lessonId,
   lessonTitle,
+  forStudentIds,
   summaryDraftId,
   initialTitle,
   initialDescription,
@@ -141,6 +144,7 @@ export function SetHomeworkDialog({
       marking_mode: markingMode,
       max_mark: markingMode === 'mark' ? Number(maxMark) || 10 : 10,
       lesson_id: lessonId ?? null,
+      ...(forStudentIds?.length ? { for_student_ids: forStudentIds } : {}),
       resource_ids: files.map((file) => file.id),
       ...(kaviTopicIds.length ? { topic_ids: kaviTopicIds } : {}),
     }
