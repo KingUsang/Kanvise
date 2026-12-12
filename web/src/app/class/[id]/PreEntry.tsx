@@ -92,18 +92,10 @@ export default function PreEntry({ lessonId, lesson, view, busy = null, error = 
             <ActionButton className={lightPrimary} onClick={onStart} disabled={busy !== null}>{busy === 'start' ? 'Starting…' : 'Start lesson'}</ActionButton>
           </div>
         ) : null}
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className="mt-4">
           <Link href={lessonPage} className="inline-flex min-h-11 items-center text-sm font-medium text-[#2e2877] underline-offset-2 hover:underline">
             Back to lesson
           </Link>
-          <a
-            href="/help/classroom-help?from=classroom"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center text-sm font-medium text-[#66616c] underline-offset-2 hover:text-[#2e2877] hover:underline"
-          >
-            Classroom help
-          </a>
         </div>
         <p className="mt-4 text-sm leading-6 text-[#66616c]">
           {view.joinFrom ? `Students can join from ${clock(view.joinFrom, lesson?.timezone)}, or as soon as you start.` : 'Students can join once you start.'}

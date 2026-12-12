@@ -1,7 +1,6 @@
 'use client'
 
 import { useId, useState } from 'react'
-import Link from 'next/link'
 import { ChevronDown, ExternalLink, Gauge, Sparkles, Wrench } from 'lucide-react'
 import { ModalDialog } from '@/components/ui/dialog'
 import { changelogSectionLabels, type ChangelogEntry, type ChangelogSection } from '@/content/changelog'
@@ -58,20 +57,7 @@ function EntryBody({ entry }: { entry: ChangelogEntry }) {
             </h4>
             <ul className="mt-2 list-disc space-y-2 pl-5 text-dashboard-small leading-6 text-dashboard-muted marker:text-dashboard-outline-strong">
               {items.map((item) => (
-                <li key={item.name}>
-                  <strong className="font-medium text-dashboard-foreground">{item.name}</strong> {item.text}
-                  {item.helpSlug ? (
-                    <>
-                      {' '}
-                      <Link
-                        href={`/help/${item.helpSlug}?from=whats-new`}
-                        className="font-medium text-dashboard-primary underline underline-offset-2"
-                      >
-                        Read guide
-                      </Link>
-                    </>
-                  ) : null}
-                </li>
+                <li key={item.name}><strong className="font-medium text-dashboard-foreground">{item.name}</strong> {item.text}</li>
               ))}
             </ul>
           </section>

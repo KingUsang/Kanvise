@@ -24,10 +24,6 @@ export type AnalyticsEvents = {
   tour_hidden: { kind: string }
   tour_finished: { kind: string }
   tour_replayed: { kind: string }
-  help_searched: { query_normalized: string; result_count: number; audience_filter: string; device_class: 'phone' | 'tablet' | 'desktop' }
-  help_article_viewed: { slug: string; collection: string; audience: string; referrer_surface: string; device_class: 'phone' | 'tablet' | 'desktop' }
-  help_feedback_submitted: { slug: string; helpful: boolean; reason?: 'confusing' | 'outdated' | 'missing_info' | 'still_broken'; device_class: 'phone' | 'tablet' | 'desktop' }
-  help_action_clicked: { slug: string; action: 'open_app_cta' | 'share_copy' | 'share_whatsapp' | 'contact_support' | 'symptom_selected' }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEvents

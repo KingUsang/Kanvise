@@ -174,12 +174,7 @@ export function ImportStudentsPanel({ courses, onClose, onImported, initialStep 
             Drop a CSV file here, or{' '}
             <button type="button" className="font-medium text-dashboard-primary underline underline-offset-2" onClick={() => fileRef.current?.click()}>choose a file</button>.
           </p>
-          <p className="text-xs text-dashboard-muted">
-            A .csv file up to 2 MB and 500 rows.{' '}
-            <a href="/help/add-students?from=import" target="_blank" rel="noopener noreferrer" className="font-medium text-dashboard-primary underline underline-offset-2">
-              See import guide
-            </a>
-          </p>
+          <p className="text-xs text-dashboard-muted">A .csv file up to 2 MB and 500 rows.</p>
           <input ref={fileRef} type="file" accept=".csv,text/csv" aria-label="Choose a CSV file" className="sr-only" onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = '' }} />
         </div>
         <div>

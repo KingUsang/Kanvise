@@ -1,12 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useState } from 'react'
 import Link from 'next/link'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ErrorState, PageLoadingState } from '@/components/dashboard/async-states'
-import { StudentHomeworkDetailClient } from '@/components/student/student-homework-detail-client'
-import { studentHomeworkKeys, type StudentHomeworkDetail } from '@/lib/homework-api'
 import { STUDENT_COURSE_NO_FILES, STUDENT_COURSE_NO_PLAN, STUDENT_COURSE_PAGE, STUDENT_COURSES, STUDENT_COURSES_ONE_TUTOR } from '@/components/student/student-courses-fixtures'
 import { StudentCoursesView, type StudentCoursesState } from '@/components/student/student-courses-view'
 import { StudentCourseView, type StudentCourseState } from '@/components/student/student-course-view'
@@ -171,36 +167,6 @@ function meProps(state: string): StudentMeViewProps {
   return base
 }
 
-const DEMO_HOMEWORK: StudentHomeworkDetail = {
-  id: 'hw-demo',
-  course_id: 'c-1',
-  title: 'Simultaneous equations worksheet',
-  description: 'Complete questions 1 to 6 in your notebook. Show every step clearly and upload clear photos of your working.',
-  deadline_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
-  status: 'open',
-  hand_in_mode: 'both',
-  marking_mode: 'mark',
-  max_mark: 10,
-  attachment_file_key: null,
-  attachment_file_name: null,
-  files: [],
-  submission_status: 'not_handed_in',
-  submission: null,
-}
-
-function StudentHomeworkPreview() {
-  const [client] = useState(() => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false, refetchOnWindowFocus: false } } })
-    queryClient.setQueryData(studentHomeworkKeys.detail(null, 'hw-demo'), DEMO_HOMEWORK)
-    return queryClient
-  })
-  return (
-    <QueryClientProvider client={client}>
-      <StudentHomeworkDetailClient homeworkId="hw-demo" />
-    </QueryClientProvider>
-  )
-}
-
 /** Student app states (09), one URL per state ID, for screenshots and tests. */
 export function StudentPreview({ state }: { state: string }) {
   if (state.startsWith('sa-01')) return <Invitation state={state} />
@@ -208,11 +174,7 @@ export function StudentPreview({ state }: { state: string }) {
   let pathname = '/dashboard/student'
   let content: ReactNode
   let unread = 2
-  if (state === 'sa-06-homework') {
-    pathname = '/dashboard/student/homework/hw-demo'
-    content = <StudentHomeworkPreview />
-    unread = 0
-  } else if (state.startsWith('sa-09')) {
+  if (state.startsWith('sa-09')) {
     pathname = '/dashboard/student/notifications'
     content = state === 'sa-09-empty' ? <StudentNotificationsView items={[]} />
       : state === 'sa-09-loading' ? <StudentNotificationsView items={[]} loading />
@@ -245,12 +207,11 @@ export function StudentPreview({ state }: { state: string }) {
     content = <div className="mx-auto max-w-3xl px-dashboard-gutter py-8"><ErrorState message="We couldn't load Home." onRetry={noop} /></div>
   } else {
     const reminder = state === 'sa-03-home-answered' ? null : { onTurnOn: noop, onNotNow: noop }
-    const lessons: StudentHomeLessons = state === 'sa-03-home-live' ? { kind: 'ready', next: { ...UPCOMING[0], status: 'live' }, more: UPCOMING.slice(1, 3) }
-      : state === 'sa-03-home-lessons' ? { kind: 'ready', next: UPCOMING[0], more: UPCOMING.slice(1, 3) }
+    const lessons: StudentHomeLessons = state === 'sa-03-home-lessons' ? { kind: 'ready', next: UPCOMING[0], more: UPCOMING.slice(1, 3) }
       : state === 'sa-03-home-lessons-loading' ? { kind: 'loading' }
         : state === 'sa-03-home-lessons-error' ? { kind: 'error', onRetry: noop }
           : { kind: 'ready', next: null, more: [] }
-    content = <StudentHomeView firstName="Casey" tutor={state === 'sa-03-home-second-account' ? 'Ada' : 'Michael'} today={STUDENT_LESSONS_NOW} timeZone="Africa/Lagos" reminder={state === 'sa-03-home-lessons' || state === 'sa-03-home-live' ? null : reminder} lessons={lessons} />
+    content = <StudentHomeView firstName="Casey" tutor={state === 'sa-03-home-second-account' ? 'Ada' : 'Michael'} today={STUDENT_LESSONS_NOW} timeZone="Africa/Lagos" reminder={state === 'sa-03-home-lessons' ? null : reminder} lessons={lessons} />
     if (state === 'sa-03-home-answered') unread = 0
   }
   return <StudentShellFrame accountName="Chen Maths" personName="Casey Davis" unread={unread} pathname={pathname}>{content}</StudentShellFrame>
