@@ -18,7 +18,7 @@ export type StaffClassroomState = (
   | { state: 'ready'; students_can_join_from: string | null }
 ) & { recording: RecordingLine; waiting: WaitingStudent[]; admin_mode: AdminMode; viewer: 'tutor' | 'admin'; concern_to_admins: boolean; lesson_started_at: string | null; lesson_ended_at: string | null }
 
-export type StudentLinkState = { first_name: string | null; tutor_first_name: string | null; title: string; scheduled_at: string; timezone: string | null; recording: boolean; concern_to_admins: boolean; admins: Array<{ name: string; mode: 'lead' | 'watch' }> } & (
+export type StudentLinkState = { first_name: string | null; tutor_first_name: string | null; title: string; scheduled_at: string; timezone: string | null; recording: boolean; concern_to_admins: boolean; admins: Array<{ name: string; mode: 'lead' | 'watch' }>; analytics_id?: string | null } & (
   | { role: 'student'; state: 'cancelled' | 'ended' | 'go_in' }
   | { role: 'student'; state: 'opens_later'; starts_at: string; opens_at: string }
   | { role: 'student'; state: 'waiting'; running_late: boolean }
@@ -129,9 +129,13 @@ async function publicCall<T>(token: string, path: string, fallback: string, init
 
 export const joinOpenLink = (token: string, name: string, consent = false) => publicCall<{ token: string }>(token, '/join', "We couldn't add you to the lesson.", json('POST', consent ? { name, consent } : { name }))
 export const fetchLinkState = (token: string) => publicCall<StudentLinkState>(token, '', "We couldn't open your link.")
-export const sendWaiting = (token: string) => publicCall<{ state: string }>(token, '/waiting', "We couldn't check the lesson.", json('POST'))
+/** The visitor's own zone, so a student with no account gets lesson times and mails in their time. */
+export function browserTimezone(): string | undefined {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined } catch { return undefined }
+}
+export const sendWaiting = (token: string) => publicCall<{ state: string }>(token, '/waiting', "We couldn't check the lesson.", json('POST', { timezone: browserTimezone() }))
 export const connectWithLink = (token: string, connectionId: string, replace = false) =>
-  publicCall<LinkRoom>(token, '/connect', "We couldn't open the classroom.", json('POST', replace ? { connection_id: connectionId, replace: true } : { connection_id: connectionId }))
+  publicCall<LinkRoom>(token, '/connect', "We couldn't open the classroom.", json('POST', { connection_id: connectionId, ...(replace ? { replace: true } : {}), timezone: browserTimezone() }))
 export const disconnectWithLink = (token: string, connectionId: string) => publicCall<{ released: boolean }>(token, '/disconnect', "We couldn't leave the lesson.", json('POST', { connection_id: connectionId }))
 export const keepConnection = (token: string, connectionId: string) => publicCall<{ held: boolean }>(token, '/keepalive', "We couldn't keep your place in the lesson.", json('POST', { connection_id: connectionId }))
 export const sendLinkConcern = (token: string, input: ConcernInput) => publicCall<{ sent_to: 'admins' | 'support' }>(token, '/concern', "We couldn't send your concern.", json('POST', input))

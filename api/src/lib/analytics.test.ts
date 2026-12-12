@@ -2,9 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const ph = vi.hoisted(() => ({ capture: vi.fn(), shutdown: vi.fn(async () => undefined), on: vi.fn() }))
 vi.mock('posthog-node', () => ({ PostHog: vi.fn(function () { return ph }) }))
-vi.mock('./supabase', () => ({ supabase: {} }))
+const profiles = vi.hoisted(() => ({ authId: null as string | null }))
+vi.mock('./supabase', () => ({
+  supabase: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { supabase_auth_id: profiles.authId } }) }) }) }) },
+}))
 
-import { deleteAnalyticsPerson, eventUuid, resetAnalyticsForTests, trackServerEvent } from './analytics'
+import { analyticsIdForProfile, deleteAnalyticsPerson, eventUuid, resetAnalyticsForTests, trackForProfile, trackServerEvent } from './analytics'
 
 describe('server analytics', () => {
   afterEach(() => {
@@ -46,5 +49,16 @@ describe('server analytics', () => {
     expect(await deleteAnalyticsPerson('u1', env, bad as unknown as typeof fetch)).toBe('failed')
     const boom = vi.fn(async () => { throw new Error('x') })
     expect(await deleteAnalyticsPerson('u1', env, boom as unknown as typeof fetch)).toBe('failed')
+  })
+
+  it('tracks a person with no sign-in by their profile id, and a signed-in person by their auth id', async () => {
+    process.env.POSTHOG_KEY = 'phc_x'
+    profiles.authId = null
+    expect(await analyticsIdForProfile('link-student-1')).toBe('link-student-1')
+    trackForProfile('lesson_joined', 'link-student-1', { account_id: 'a', course_id: null, lesson_id: 'l', role: 'student' })
+    await vi.waitFor(() => expect(ph.capture).toHaveBeenCalledTimes(1))
+    expect(ph.capture.mock.calls[0][0].distinctId).toBe('link-student-1')
+    profiles.authId = 'auth-9'
+    expect(await analyticsIdForProfile('signed-in-1')).toBe('auth-9')
   })
 })
