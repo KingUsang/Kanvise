@@ -295,7 +295,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         ) : null}
         {action.error ? <p role="alert" className="mt-2 text-sm text-[#ba1a1a]">{action.error}</p> : null}
 
-        {readOnly ? null : <LessonLink classId={model.classId} openLink={model.openLink} />}
+        {readOnly ? null : <LessonLink openLink={model.openLink} />}
 
         <div className="mt-3 space-y-1">
           <button type="button" className={row} onClick={() => open('plan')}><span className="material-symbols-outlined text-[#66616c]" aria-hidden="true">menu_book</span><span className="flex-1">Lesson plan</span><span className="material-symbols-outlined text-[#8b8580]" aria-hidden="true">chevron_right</span></button>
@@ -381,13 +381,17 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
   )
 }
 
-/** The link to the lesson itself, for sending to someone while the room is open. */
-function LessonLink({ classId, openLink }: { classId: string; openLink: string | null }) {
-  const url = openLink ?? `${typeof window === 'undefined' ? '' : window.location.origin}/class/${encodeURIComponent(classId)}`
+/**
+ * The link to the lesson itself, for sending to someone while the room is open. Only a free one-off lesson has
+ * one. Otherwise each student joins on their own link, next to their name, which works without an account. The
+ * classroom's own address only works for someone signed in, so it is not offered here.
+ */
+function LessonLink({ openLink }: { openLink: string | null }) {
+  if (!openLink) return <p className="mt-3 text-xs leading-5 text-[#66616c]">To send a student their own link, use Copy next to their name.</p>
   return (
     <div className="mt-3">
-      <CopyLink url={url} label="Copy lesson link" />
-      <p className="mt-1 text-xs leading-5 text-[#66616c]">{openLink ? 'Anyone with this link can join.' : 'Students sign in to use this link.'}</p>
+      <CopyLink url={openLink} label="Copy lesson link" />
+      <p className="mt-1 text-xs leading-5 text-[#66616c]">Anyone with this link can join.</p>
     </div>
   )
 }

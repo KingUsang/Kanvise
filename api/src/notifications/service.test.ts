@@ -89,6 +89,21 @@ describe('deliverNotification', () => {
     }))
   })
 
+  it('sends each occurrence of the same event once, such as a lesson moved twice', async () => {
+    const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada' }])
+    const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+
+    await deliverNotification({ ...request, occurrenceKey: 'move-1' }, { repository, sendEmail, logger: quietLogger })
+    await deliverNotification({ ...request, occurrenceKey: 'move-1' }, { repository, sendEmail, logger: quietLogger })
+    await deliverNotification({ ...request, occurrenceKey: 'move-2' }, { repository, sendEmail, logger: quietLogger })
+
+    expect(sendEmail).toHaveBeenCalledTimes(2)
+    expect(sendEmail.mock.calls.map((call: any[]) => call[1].idempotencyKey)).toEqual([
+      'live_class_reminder:class-1:move-1:student-1',
+      'live_class_reminder:class-1:move-2:student-1',
+    ])
+  })
+
   it('rejects cross-tenant recipients before creating either channel', async () => {
     const repository = fakeRepository([
       { id: 'student-other', schoolId: 'school-2', email: 'other@example.com', firstName: 'Efe' },

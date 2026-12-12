@@ -40,10 +40,11 @@ describe('BookingFlow', () => {
 
   it('picks the time first on a paid link, then goes to pay', async () => {
     const onBook = vi.fn(async (): Promise<BookResult> => ({ ok: true, redirecting: true }))
-    render(<BookingFlow info={info} slots={slots} zone="Africa/Lagos" today={new Date('2037-03-02T08:00:00Z')} onBook={onBook} payFirst={{ price: '£20.00', inNaira: true }} />)
+    render(<BookingFlow info={info} slots={slots} zone="Africa/Lagos" today={new Date('2037-03-02T08:00:00Z')} onBook={onBook} payFirst={{ price: '£20.00' }} />)
     fireEvent.click(screen.getByRole('button', { name: '9:00 am' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByText(/hold this time for 20 minutes/)).toBeTruthy()
+    expect(screen.queryByText(/charged in naira/)).toBeNull()
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Tunde' } })
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'tunde@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Pay £20.00 and book' }))

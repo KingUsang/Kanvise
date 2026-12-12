@@ -7,7 +7,7 @@ import { Alert } from '@/components/ui/alert'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { ApiRequestError } from '@/lib/api-request'
-import { fetchOffer, startCheckout, type PublicOffer } from '@/lib/public-payments-api'
+import { fetchOffer, startCheckout, type PublicOffer, rememberPayBack } from '@/lib/public-payments-api'
 import { PayShell } from '../PayShell'
 
 const NOT_AVAILABLE = 'This payment link is not available. Ask the person who sent it for a new one.'
@@ -115,6 +115,7 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
         name: name.trim(), email: email.trim(), ...(phone.trim() ? { phone: phone.trim() } : {}),
         ...(forOther ? { student_name: studentName.trim(), ...(studentEmail.trim() ? { student_email: studentEmail.trim() } : {}) } : {}),
       }, key.current)
+      rememberPayBack(result.reference, window.location.pathname)
       window.location.assign(result.authorization_url)
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === 'RETRY_WITH_NEW_KEY' && !second) {

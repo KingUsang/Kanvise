@@ -9,7 +9,7 @@ import { FxUnavailableError, getRateToNaira } from '../payments/fx'
 import { formatMinor, toKobo } from '../payments/money'
 import { loadOfferByHash, offerAvailability, type OfferRow } from '../payments/offers'
 import { BOOK_ERRORS } from './public-booking'
-import { bookingToken, hashPaymentToken, PAYMENT_TOKEN_PATTERN, returnUrl } from '../payments/tokens'
+import { bookingToken, cancelUrl, hashPaymentToken, PAYMENT_TOKEN_PATTERN, returnUrl } from '../payments/tokens'
 
 /*
  * Payment links, the payer side. No account is needed: the unguessable link is
@@ -272,7 +272,8 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
           subaccount: subaccount.subaccount_code,
           // Paystack takes its charge from the tutor's share; without this it comes out of Kanvise's account.
           bearer: 'subaccount',
-          metadata: JSON.stringify({ order_id: orderId, offer_id: offer.id, school_id: offer.school_id }),
+          // cancel_action gives Paystack's checkout a Cancel that comes back here, for a declined card or a change of mind.
+          metadata: JSON.stringify({ order_id: orderId, offer_id: offer.id, school_id: offer.school_id, cancel_action: cancelUrl(reference) }),
         }),
       })
       init = await response.json()

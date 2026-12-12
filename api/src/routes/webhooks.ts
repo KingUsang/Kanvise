@@ -257,9 +257,11 @@ webhooksRouter.post('/plugnmeet', async (c) => {
       // for older event payloads, but never overwrite an earlier segment.
       const recordingId = event.recording_info?.record_id || event.recording_info?.recording_id || event.recording_info?.id || null
       if (!recordingId) throw new Error('recording_proceeded did not include record_id')
+      // ignoreDuplicates: the recorder's upload often lands first (staging: 0.2 s before this webhook). Updating the
+      // row here set that uploaded segment back to pending, so the finalize job never found it.
       check(await db.from('live_class_recording_segments').upsert({
         live_class_id: liveClass.id, provider_recording_id: recordingId, status: 'pending', updated_at: new Date().toISOString(),
-      }, { onConflict: 'provider_recording_id' }))
+      }, { onConflict: 'provider_recording_id', ignoreDuplicates: true }))
       const { data: mergeJob } = check(await db.from('live_class_jobs')
         .select('id').eq('job_type', 'recording_finalize').eq('live_class_id', liveClass.id).eq('status', 'waiting').maybeSingle())
       if (mergeJob) {

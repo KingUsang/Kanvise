@@ -4,7 +4,7 @@ import { ensureLessonLink } from '../lib/lesson-links'
 import { formatEmailTime } from '../emails/format-email-time'
 import { NOT_STARTED_ALERT_MINUTES, WAITING_FRESH_MS } from '../lib/classroom-state'
 import { notifyLessonNotStarted, notifyLessonReminder, notifyStudentWaiting, notifyTutorLessonReminder } from '../notifications/triggers'
-import { enqueueLessonException } from '../notifications/lesson-exceptions'
+import { enqueueLessonException, lessonExceptionDedupeKey } from '../notifications/lesson-exceptions'
 
 /*
  * The scheduled lesson alerts (07 CR-11, 18 NTF-207, NTF-208, NTF-212). Runs every minute. "Student is waiting" (NTF-211) and
@@ -46,9 +46,17 @@ export type AlertsRepository = {
   courseName(courseId: string | null): Promise<string>
   tutorInRoom(lessonId: string, tutorId: string): Promise<boolean>
   waitingFirstNames(lessonId: string, since: Date): Promise<string[]>
-  /** Scheduled lessons whose end has passed without a start; the worker rechecks current state. */
+  /** Scheduled lessons whose end has passed without a start, scheduled within NOT_HELD_LOOKBACK_MS; the worker rechecks current state. */
   notHeld?(now: Date): Promise<AlertLesson[]>
+  /** Which of these lessons already have a "didn't take place" job, in any state. */
+  notHeldAlreadyQueued?(lessons: AlertLesson[]): Promise<Set<string>>
 }
+
+/**
+ * How far back the "didn't take place" check looks. Without a limit every past lesson that never started came back
+ * every minute, and enqueue_durable_job sets a finished job back to pending, so those jobs filled the queue for good.
+ */
+export const NOT_HELD_LOOKBACK_MS = 24 * 60 * 60_000
 
 export const UPCOMING_PAGE = 200
 const MAX_UPCOMING_PAGES = 25
@@ -77,7 +85,14 @@ export const alertsRepository: AlertsRepository = {
   async notHeld(now) {
     return (rethrow(await db.from('live_classes').select(LESSON_COLUMNS)
       .eq('status', 'scheduled').is('lesson_started_at', null).not('course_id', 'is', null)
+      .gte('scheduled_at', new Date(now.getTime() - NOT_HELD_LOOKBACK_MS).toISOString())
       .lte('scheduled_at', now.toISOString()).order('scheduled_at', { ascending: true }).limit(200)) as AlertLesson[] | null) || []
+  },
+  async notHeldAlreadyQueued(lessons) {
+    if (lessons.length === 0) return new Set<string>()
+    const keyToLesson = new Map(lessons.map((lesson) => [notHeldKey(lesson), lesson.id]))
+    const rows = rethrow(await db.from('durable_jobs').select('dedupe_key').in('dedupe_key', [...keyToLesson.keys()])) as Array<{ dedupe_key: string }> | null
+    return new Set((rows || []).flatMap((row) => { const id = keyToLesson.get(row.dedupe_key); return id ? [id] : [] }))
   },
   async studentIds(lesson) {
     if (lesson.students_managed) {
@@ -263,11 +278,18 @@ export async function runStudentWaiting(now = new Date(), dependencies: AlertsDe
 }
 
 /** NTF-214: once a scheduled lesson ends without a start, queue the Tutor Page/push notice. */
+function notHeldKey(lesson: AlertLesson) {
+  return lessonExceptionDedupeKey({ kind: 'lesson_not_held', schoolId: lesson.school_id, lessonId: lesson.id })
+}
+
 export async function runLessonNotHeld(now = new Date(), dependencies: AlertsDependencies = defaults) {
-  const lessons = dependencies.repository.notHeld ? await dependencies.repository.notHeld(now) : []
+  const ended = (dependencies.repository.notHeld ? await dependencies.repository.notHeld(now) : [])
+    .filter((lesson) => Date.parse(lesson.scheduled_at) + 60_000 * lesson.duration_minutes <= now.getTime())
+  // A lesson is queued once. Queuing it again would set its finished job back to pending (enqueue_durable_job).
+  const alreadyQueued = dependencies.repository.notHeldAlreadyQueued ? await dependencies.repository.notHeldAlreadyQueued(ended) : new Set<string>()
   let queued = 0
-  for (const lesson of lessons) {
-    if (Date.parse(lesson.scheduled_at) + 60_000 * lesson.duration_minutes > now.getTime()) continue
+  for (const lesson of ended) {
+    if (alreadyQueued.has(lesson.id)) continue
     try {
       await (dependencies.enqueueException || enqueueLessonException)({ kind: 'lesson_not_held', schoolId: lesson.school_id, lessonId: lesson.id })
       queued += 1
