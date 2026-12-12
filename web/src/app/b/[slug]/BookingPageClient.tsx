@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApiRequestError } from '@/lib/api-request'
 import { useOnline } from '@/lib/offline/use-online'
 import { bookFreeLesson, fetchBookingPage, type BookingPageView } from '@/lib/public-booking-api'
-import { rememberBookingPass, startCheckout } from '@/lib/public-payments-api'
+import { rememberBookingPass, startCheckout, rememberPayBack } from '@/lib/public-payments-api'
 
 type Load = { kind: 'loading' } | { kind: 'off' } | { kind: 'error'; message: string } | { kind: 'ready'; page: BookingPageView }
 
@@ -40,6 +40,7 @@ export default function BookingPageClient({ slug }: { slug: string }) {
     try {
       const checkout = await startCheckout(token, { starts_at: slot, ...booker }, attempt.current.key)
       if (checkout.booking_token) rememberBookingPass(checkout.reference, checkout.booking_token)
+      rememberPayBack(checkout.reference, window.location.pathname)
       window.location.assign(checkout.authorization_url)
       return { ok: true, redirecting: true }
     } catch (error) {
