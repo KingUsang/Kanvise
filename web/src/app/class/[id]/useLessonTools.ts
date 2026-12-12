@@ -78,7 +78,7 @@ export function useLessonTools({ classId, role, enabled, onEnded, onRoomClosed }
     void loadLesson()
     void refresh()
     void loadLinks()
-    // Only a free one-off lesson has a shared link. Without one, Copy lesson link gives the classroom's own address.
+    // Only a free one-off lesson has a shared link. Without one, students get their own links from the Students rows.
     void (async () => { try { setOpenLink((await fetchOpenLink(classId)).url) } catch { /* the classroom address still works */ } })()
     try {
       const saved = window.localStorage.getItem(ticksKey)
