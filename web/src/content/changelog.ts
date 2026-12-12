@@ -5,7 +5,7 @@
  */
 export type ChangelogSection = 'features' | 'fixes' | 'speed'
 
-export type ChangelogItem = { name: string; text: string; helpSlug?: string }
+export type ChangelogItem = { name: string; text: string }
 
 export type ChangelogEntry = {
   /** Stable id; the newest id is what "read" means on this device. */
@@ -22,17 +22,6 @@ export const changelogSectionLabels: Record<ChangelogSection, string> = {
 }
 
 export const changelog: ChangelogEntry[] = [
-  {
-    id: '2026-12-09-help-booking-calendly',
-    date: '2026-12-09',
-    sections: {
-      features: [
-        { name: 'Paid booking links', text: 'Let students choose a time from your free hours and pay in one flow — and agency admins can make booking links for any tutor.', helpSlug: 'booking-links-and-calendly' },
-        { name: 'Calendly two-way sync', text: 'Connect Calendly once under Settings → Availability so your hours, busy times, and lessons stay in step both ways.', helpSlug: 'booking-links-and-calendly' },
-        { name: 'Help Centre & Classroom help', text: 'Browse step-by-step guides with real screenshots and a 60-second classroom troubleshooter under Help.', helpSlug: 'classroom-help' },
-      ],
-    },
-  },
   {
     id: '2026-12-07-getting-started',
     date: '2026-12-07',

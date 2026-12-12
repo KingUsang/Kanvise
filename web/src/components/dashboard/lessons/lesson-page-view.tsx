@@ -525,18 +525,6 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
                 })}
               </ul>
             )}
-            {linksShown || openLinkSlot ? (
-              <div className="mt-3 border-t border-dashboard-outline pt-2">
-                <Link
-                  href="/help/share/join-your-lesson?from=lesson-links"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center text-dashboard-small font-medium text-dashboard-primary underline-offset-2 hover:underline"
-                >
-                  Send student join guide
-                </Link>
-              </div>
-            ) : null}
           </Card>
         </div>
       </div>
