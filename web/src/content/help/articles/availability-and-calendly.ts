@@ -41,7 +41,7 @@ export const availabilityAndCalendlyArticle: HelpArticle = {
         width: 1280,
         height: 800,
         highlights: [
-          { x: 62.2, y: 19.1, width: 12.4, height: 5.5, label: 'Optional Calendly sync', labelPosition: 'right' },
+          { x: 62.2, y: 19.1, width: 12.4, height: 5.5, label: 'Optional Calendly sync', labelPosition: 'bottom' },
         ],
         caption: 'Set your weekly hours once — every free and paid booking link follows them automatically.',
       },

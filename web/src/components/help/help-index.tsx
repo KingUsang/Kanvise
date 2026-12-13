@@ -221,7 +221,7 @@ export function HelpIndex() {
                 return (
                   <div
                     key={collection.id}
-                    className="flex flex-col rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-5 shadow-dashboard-card transition hover:border-dashboard-outline-strong"
+                    className="flex min-w-0 flex-col rounded-dashboard-panel border border-dashboard-outline bg-dashboard-surface p-5 shadow-dashboard-card transition hover:border-dashboard-outline-strong"
                   >
                     <Link href={`/help/collections/${collection.id}`} className="group flex items-start gap-3.5">
                       <span

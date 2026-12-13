@@ -10,11 +10,17 @@ function HighlightOverlay({ highlights }: { highlights: HelpMediaHighlight[] }) 
       {highlights.map((item, idx) => {
         const hasBox = typeof item.width === 'number' && typeof item.height === 'number'
         const pos = item.labelPosition ?? 'right'
+        const horizAlign =
+          item.x > 65
+            ? 'right-0'
+            : item.x < 18
+              ? 'left-0'
+              : 'left-1/2 -translate-x-1/2'
         const labelPlacement =
           pos === 'top'
-            ? 'bottom-full left-1/2 mb-2 -translate-x-1/2'
+            ? `bottom-full ${horizAlign} mb-2`
             : pos === 'bottom'
-              ? 'left-1/2 top-full mt-2 -translate-x-1/2'
+              ? `top-full ${horizAlign} mt-2`
               : pos === 'left'
                 ? 'right-full top-1/2 mr-2.5 -translate-y-1/2'
                 : 'left-full top-1/2 ml-2.5 -translate-y-1/2'
