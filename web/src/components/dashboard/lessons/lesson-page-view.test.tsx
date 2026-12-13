@@ -76,7 +76,7 @@ describe('Lesson page, planned (LP-01)', () => {
   it('offers homework and a quiz for this lesson, one-off lessons included, only while the lesson can change', () => {
     const onSetHomework = vi.fn()
     const onMakeQuiz = vi.fn()
-    setup(ready({ course: { id: 'c-h', name: 'Hidden', kind: 'lesson_only' } as any }), { actions: actions({ onSetHomework, onMakeQuiz }) })
+    setup(ready({ course: { ...fixtureDetail().course!, id: 'c-h', kind: 'lesson_only' } }), { actions: actions({ onSetHomework, onMakeQuiz }) })
     fireEvent.click(screen.getByRole('button', { name: 'Set homework' }))
     fireEvent.click(screen.getByRole('button', { name: 'Make a quiz' }))
     expect(onSetHomework).toHaveBeenCalled()

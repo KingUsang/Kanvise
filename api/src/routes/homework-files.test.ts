@@ -124,6 +124,18 @@ describe('homework files (10 HW-01)', () => {
     expect(state.tables.assignment_resources).toHaveLength(0)
   })
 
+  it('takes a lesson only when it is on the same course (one-off lessons have their own)', async () => {
+    const L1 = '66666666-6666-4666-8666-000000000001'
+    const L2 = '66666666-6666-4666-8666-000000000002'
+    state.tables.live_classes = [{ id: L1, school_id: 'school-1', course_id: CA }, { id: L2, school_id: 'school-1', course_id: 'other-course' }]
+    const ok = await homeworkRouter.request('/', post({ ...setBody([]), lesson_id: L1, for_student_ids: [S1] }))
+    expect(ok.status).toBe(201)
+    expect(state.tables.assignments.at(-1)).toMatchObject({ lesson_id: L1, for_student_ids: [S1] })
+    const wrong = await homeworkRouter.request('/', post({ ...setBody([]), lesson_id: L2 }))
+    expect(wrong.status).toBe(400)
+    expect(((await wrong.json()) as any).code).toBe('LESSON_NOT_ON_COURSE')
+  })
+
   it('takes at most 10 files', async () => {
     const ids = Array.from({ length: 11 }, (_, i) => `33333333-3333-4333-8333-0000000000${String(i + 10)}`)
     expect((await homeworkRouter.request('/', post(setBody(ids)))).status).toBe(400)
