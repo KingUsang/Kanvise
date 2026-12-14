@@ -89,6 +89,8 @@ const CLASH = {
 
 const WIZARD_STATES: Record<string, { props: Partial<NewLessonWizardProps>; data?: Partial<LessonWizardData> }> = {
   'lw-1': { props: {} },
+  'lw-who-picks': { props: { canBook: true, canOneOff: true, canPrice: true, canChargeBooking: true, startWho: 'me', bookingHours: 'own' } },
+  'lw-booking-student': { props: { canBook: true, canOneOff: true, canPrice: true, canChargeBooking: true, startWho: 'student', bookingHours: 'own', bookingTutors: TUTORS, payout: { state: 'ready', label: 'Ada Okafor Tutoring ••••4821' } } },
   'lw-1-errors': { props: { preview: { step: 0, errors: { course: 'Choose a course.' } } } },
   'lw-1-locked': { props: { lockedCourseId: 'c-1', preview: { step: 0, values: { courseId: 'c-1', studentIds: ['s-1', 's-2'], tutorId: 't-1' } } } },
   'lw-1-loading': { props: {}, data: { coursesState: 'loading', courses: [], defaults: null } },

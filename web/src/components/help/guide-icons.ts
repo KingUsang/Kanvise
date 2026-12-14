@@ -1,20 +1,35 @@
-import { Banknote, BookOpen, CalendarPlus, ClipboardPen, LogIn, UserPlus, Users, Video } from 'lucide-react'
-import type { HelpGuide } from '@/content/help'
+import type { LucideIcon } from 'lucide-react'
+import {
+  BookOpen,
+  CalendarPlus,
+  Compass,
+  FileText,
+  LogIn,
+  ShieldCheck,
+  UserPlus,
+  Users,
+  Video,
+  Wallet,
+  Wrench,
+} from 'lucide-react'
+import type { HelpAudience, HelpIconName } from '@/content/help'
 
-export const guideIcons: Record<HelpGuide['icon'], typeof BookOpen> = {
+export const guideIcons: Record<HelpIconName, LucideIcon> = {
+  compass: Compass,
   calendar: CalendarPlus,
   camera: Video,
-  money: Banknote,
-  summary: ClipboardPen,
+  money: Wallet,
+  summary: FileText,
   course: BookOpen,
   students: UserPlus,
   team: Users,
   join: LogIn,
+  shield: ShieldCheck,
+  wrench: Wrench,
 }
 
-/** A tint per audience, so the three groups are easy to tell apart. */
-export const guideTints: Record<HelpGuide['audience'], string> = {
-  teaching: 'bg-[#efedfb] text-[#2e2877]',
-  agency: 'bg-[#fdf0e3] text-[#9a4b0b]',
-  student: 'bg-[#e6f5ee] text-[#17603f]',
+export const guideTints: Record<HelpAudience, string> = {
+  teaching: 'bg-dashboard-entity-lesson-tint text-dashboard-entity-lesson',
+  agency: 'bg-dashboard-entity-tutor-tint text-dashboard-entity-tutor',
+  student: 'bg-dashboard-entity-student-tint text-dashboard-entity-student',
 }

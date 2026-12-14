@@ -21,6 +21,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { EntityIcon } from '@/components/ui/entity-icon'
 import { LiveRegion } from '@/components/ui/live-region'
 import { Skeleton } from '@/components/ui/skeleton'
+import { searchGuides } from '@/content/help'
 import { StatusChip } from '@/components/ui/status-chip'
 import { Tooltip } from '@/components/ui/tooltip'
 import {
@@ -392,10 +393,30 @@ export function SearchPalette({
       </div>
     )
   } else if (noResults) {
+    const helpHits = searchGuides(searchedFor).slice(0, 3)
     body = (
-      <div className="px-6 py-10 text-center">
+      <div className="px-6 py-8 text-center">
         <p className="break-words text-dashboard-small font-medium text-dashboard-foreground">No matches for &quot;{searchedFor}&quot;.</p>
         <p className="mt-1 text-dashboard-small text-dashboard-muted">Try a student&apos;s name, a course or a lesson topic.</p>
+        {helpHits.length > 0 ? (
+          <div className="mt-5 border-t border-dashboard-outline pt-4 text-left">
+            <p className="text-xs font-medium uppercase tracking-[0.1em] text-dashboard-muted">Help Centre guides</p>
+            <ul className="mt-2 space-y-1">
+              {helpHits.map((guide) => (
+                <li key={guide.slug}>
+                  <button
+                    type="button"
+                    onClick={() => openHref(`/help/${guide.slug}?from=command-search`)}
+                    className="flex min-h-10 w-full flex-col rounded-lg px-2.5 py-1.5 text-left hover:bg-dashboard-surface-hover"
+                  >
+                    <span className="text-dashboard-small font-medium text-dashboard-primary">{guide.title}</span>
+                    <span className="line-clamp-1 text-xs text-dashboard-muted">{guide.summary}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
     )
   } else {

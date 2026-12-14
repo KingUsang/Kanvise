@@ -1,0 +1,150 @@
+import type { HelpArticle } from '../schema'
+
+export const scheduleALessonArticle: HelpArticle = {
+  slug: 'schedule-a-lesson',
+  title: 'Schedule a lesson or repeating series',
+  summary: 'All the ways to schedule a single lesson, start one right now, or set up repeating course lessons with clash checks.',
+  intro: 'Whether you are running a quick one-off trial or teaching a student every Tuesday at 4pm, Kanvise puts single lessons, recurring course series, and student booking links inside one **New lesson** window.',
+  prerequisites: [
+    'To schedule a single lesson with no course, or to price a lesson, you need an **Independent Tutor** or **Agency Admin** account.',
+    'Agency **Tutors** schedule lessons inside the courses assigned to them.',
+  ],
+  audience: 'teaching',
+  collection: 'lessons',
+  icon: 'calendar',
+  minutes: 4,
+  owner: 'Product & Teaching Ops',
+  lastVerified: '2026-12-13',
+  synonyms: [
+    'book a lesson',
+    'create class',
+    'new lesson',
+    'schedule lesson',
+    'recurring lesson',
+    'repeating class',
+    'one-off lesson',
+    'trial lesson',
+    'start lesson now',
+    'calendar clash',
+    'double booking',
+    'schedule live class',
+    'schedule session',
+  ],
+  uiRefs: [
+    { file: 'web/src/components/dashboard/lessons/new-lesson-wizard.tsx', label: 'New lesson' },
+    { file: 'web/src/components/dashboard/lessons/who-picks.tsx', label: 'Who picks the time?' },
+    { file: 'web/src/components/dashboard/lessons/who-picks.tsx', label: 'I do' },
+    { file: 'web/src/components/dashboard/lessons/who-picks.tsx', label: 'The student' },
+    { file: 'web/src/components/dashboard/lessons/lesson-wizard-steps.tsx', label: 'One lesson' },
+    { file: 'web/src/components/dashboard/lessons/lesson-wizard-steps.tsx', label: 'Part of a course' },
+  ],
+  sections: [
+    {
+      id: 'quick-walkthrough',
+      heading: 'Watch the 7-second walkthrough',
+      text: 'See how to open **Schedule lesson** from your Dashboard, pick **One lesson** or **Part of a course**, add a weekly repeat, and confirm on the Review screen.',
+      media: {
+        kind: 'video',
+        src: '/help/clips/schedule-lesson-walkthrough.webm',
+        poster: '/help/screenshots/v2/lessons-new-who-picks.png',
+        alt: 'Short walkthrough video opening Schedule lesson from Dashboard, viewing Who picks the time?, setting a weekly repeat, and checking the Review step.',
+        width: 1280,
+        height: 800,
+        durationLabel: '7 sec',
+        caption: 'Silent walkthrough: Dashboard → Schedule lesson → Repeat options → Review.',
+      },
+    },
+    {
+      id: 'all-ways-to-start',
+      heading: 'Four places you can start a New lesson',
+      text: 'You can open the exact same **New lesson** window from wherever you are working in Kanvise:',
+      comparison: {
+        caption: 'All entry points for scheduling a lesson',
+        columns: ['Where you start', 'What Kanvise prefills for you'],
+        rows: [
+          ['[Dashboard](/dashboard){external} → **Schedule lesson**', 'Opens fresh so you can pick a time yourself or switch to a booking link.'],
+          ['[Lessons](/dashboard/lessons){external} → **New lesson**', 'Opens fresh alongside your full list of upcoming lessons.'],
+          ['[Calendar](/dashboard/calendar){external} → click any empty slot', 'Prefills that exact date and start time automatically.'],
+          ['Inside a [Course](/dashboard/courses){external} → **Schedule lesson**', 'Locks that course and ticks its enrolled students automatically.'],
+        ],
+      },
+    },
+    {
+      id: 'one-off-vs-course',
+      heading: 'One lesson vs Part of a course',
+      text: 'Inside **New lesson**, leave **Who picks the time?** on **I do** whenever you already agreed a date and time (or switch to **The student** to make a [booking link](/help/booking-links)). Then pick **One lesson** or **Part of a course**.',
+      comparison: {
+        caption: 'Comparing One lesson and Part of a course',
+        columns: ['One lesson', 'Part of a course'],
+        rows: [
+          ['Best for trials, revision drop-ins, or ad-hoc classes', 'Best for ongoing weekly tutoring with a syllabus'],
+          ['No course needed — skip adding a student to get one open share link', 'Connects to your Course plan, homework, quizzes, and resources'],
+          ['Starts at a set time or immediately with **Now**', 'Supports repeating weekly series (up to 52 occurrences)'],
+          ['Can be free or paid (with a verified bank account)', 'Priced at the course level rather than per individual lesson'],
+        ],
+      },
+    },
+    {
+      id: 'step-by-step',
+      heading: 'Schedule a lesson step by step',
+      steps: [
+        {
+          text: 'Click **Schedule lesson** on your [Dashboard](/dashboard){external} (or **New lesson** on [Lessons](/dashboard/lessons){external}), keep **Who picks the time?** on **I do**, and pick **One lesson** or **Part of a course**.',
+          detail: 'Enter a clear **Lesson topic** and choose **Pick a time** or **Now**. Every time is saved in your time zone and shown to each student in theirs.',
+          media: {
+            kind: 'image',
+            src: '/help/screenshots/v2/lessons-new-who-picks.png',
+            alt: 'Full Kanvise Lessons screen with the New lesson modal open showing Who picks the time? set to I do, One lesson and Part of a course cards, Lesson topic, and Pick a time or Now.',
+            width: 1280,
+            height: 800,
+            caption: 'One unified window handles scheduled lessons, instant lessons, recurring series, and booking links.',
+          },
+        },
+        {
+          text: 'For an ongoing course, optionally link a topic from your **Course plan** and turn on a weekly **Repeat** schedule.',
+          detail: 'Kanvise checks both your schedule and your students’ schedules as soon as you pick a time and displays a clear warning if anything clashes.',
+          media: {
+            kind: 'image',
+            src: '/help/screenshots/v2/lessons-repeat-series.png',
+            alt: 'The New lesson modal showing weekly repeat days selected and occurrence count over the Lessons page.',
+            width: 1280,
+            height: 800,
+            caption: 'Schedule up to 52 repeating lessons in one go — you can still reschedule or cancel a single lesson later.',
+          },
+        },
+        {
+          text: 'Choose **Free** or **Paid** (for Independent Tutors and Agency Admins), pick your students (or click **New student** / **Add tutor** inline), then check the **Review** screen and confirm.',
+          detail: 'Adding a student inside New lesson does not force them to create an account — their booking email carries a personal join link and calendar file.',
+          media: {
+            kind: 'image',
+            src: '/help/screenshots/v2/lessons-review.png',
+            alt: 'The Review step of the New lesson wizard showing course, topic, date and time, students, tutor, and the Schedule lesson confirmation button.',
+            width: 1280,
+            height: 800,
+            caption: 'Review the full details — including student time zones when students live abroad — before confirming.',
+          },
+        },
+      ],
+      callout: {
+        tone: 'tip',
+        title: 'Quick free trial with someone whose email you do not have yet?',
+        body: 'Choose **One lesson**, leave the student list empty, and click **Skip**. Kanvise creates one open share link you can send on WhatsApp — the student simply types their name to join. See [Personal join links & open links](/help/classroom-links-and-entry).',
+      },
+    },
+    {
+      id: 'faq',
+      heading: 'Common questions',
+      faqs: [
+        {
+          q: 'Can I reschedule or cancel just one lesson in a repeating series?',
+          a: 'Yes. Open that lesson from Lessons or Calendar and click Reschedule or Cancel — Kanvise lets you update just that single occurrence or all remaining lessons in the series.',
+        },
+        {
+          q: 'What if I connected Calendly?',
+          a: 'Every upcoming lesson you schedule in Kanvise (next 60 days) is pushed to Calendly automatically without Calendly emailing the student. Moving or cancelling it in Kanvise updates Calendly too. Read Weekly hours and Calendly two-way sync for full details.',
+        },
+      ],
+    },
+  ],
+  related: ['booking-links', 'availability-and-calendly', 'lesson-summaries', 'classroom-links-and-entry'],
+}

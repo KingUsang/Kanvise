@@ -134,6 +134,16 @@ export default function StudentWaiting({ lesson, view, dashboardHref = '/dashboa
         {view.runningLate ? <p className="mt-3 text-sm leading-6 text-[#8a5300]">{tutor} is running late. We&apos;ve let them know you&apos;re waiting.</p> : null}
         {lessonCard}
         <p className="mt-4 flex items-center gap-2 text-sm text-[#66616c]"><PulseDot /><span role="status">{view.connecting ? 'Connecting…' : 'Checking every few seconds'}</span></p>
+        <p className="mt-2">
+          <a
+            href="/help/classroom-help?from=student-waiting"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-[#2e2877] underline-offset-2 hover:underline"
+          >
+            Audio or camera help
+          </a>
+        </p>
         {recording}
       </>
       break
