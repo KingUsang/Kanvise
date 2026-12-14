@@ -9,6 +9,7 @@ import { createPresignedUpload, verifyPrivateUpload } from '../storage/r2'
 import { enqueueKaviRecordingPipelineSafe } from '../kavi/jobs/recording-summary'
 import { handleEmailDeliveryWebhook } from './email-delivery-webhook'
 import { eventUuid, trackForProfile } from '../lib/analytics'
+import { isModelLesson, isOneOffLesson, studentOnWork } from '../lib/one-off-lessons'
 
 /**
  * Records the tutor's or an admin's time in the room. An admin's role is the choice they made for this lesson (Lead or
@@ -152,7 +153,7 @@ webhooksRouter.post('/plugnmeet', async (c) => {
     // Only a person has attendance or presence. The recorder and other room bots have their own, non-id identities.
     const isPerson = UUID_PATTERN.test(participantIdentity)
 
-    const columns = 'id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id, started_at, lesson_started_at'
+    const columns = 'id, school_id, status, course_id, students_managed, tutor_id, classroom_provider, provider_room_id, started_at, lesson_started_at'
     let { data: liveClass } = check(await findByRoom(roomId, columns))
     // Anything else from an earlier room is stale and changes nothing.
     if (!liveClass && eventName === 'recording_proceeded') {
@@ -207,9 +208,11 @@ webhooksRouter.post('/plugnmeet', async (c) => {
         }
       }
       // Canonical access: direct, Sub-programme and Programme enrolments of an active Learner (DEV-ATD-008).
-      const enrolled = liveClass.course_id && isPerson
-        ? await studentHasCourseAccess(participantIdentity, liveClass.school_id, liveClass.course_id)
-        : false
+      // A one-off lesson has no course: its learners are the students seated on it.
+      const enrolled = !isPerson ? false
+        : liveClass.course_id ? await studentHasCourseAccess(participantIdentity, liveClass.school_id, liveClass.course_id)
+          : isOneOffLesson(liveClass) ? await studentOnWork(participantIdentity, liveClass.school_id, { course_id: null, lesson_id: liveClass.id })
+            : false
       // attendance_records is deliberately learner-only.
       if (enrolled) {
         // A retried delivery must not add a second open attendance row (DEV-WHK-002).
@@ -327,7 +330,7 @@ webhooksRouter.post('/plugnmeet', async (c) => {
             r2_file_key: uploaded.r2_file_key, status: 'ready', content_type: uploaded.content_type,
             file_size_bytes: uploaded.file_size_bytes, checksum: uploaded.checksum, ended_at: uploaded.ended_at || new Date().toISOString(), updated_at: new Date().toISOString(),
           }).eq('live_class_id', liveClass.id).select('id, recording_version, delete_after').maybeSingle())
-          if (liveClass.course_id && readyRecording?.id) {
+          if (isModelLesson(liveClass) && readyRecording?.id) {
             await enqueueKaviRecordingPipelineSafe({
               schoolId: liveClass.school_id,
               lessonId: liveClass.id,
@@ -392,7 +395,7 @@ webhooksRouter.post('/plugnmeet-recording-upload', async (c) => {
   const contentType = String(input.content_type || 'video/mp4')
   const fileSizeBytes = Number(input.file_size_bytes)
   if (!roomId || !recordingId || !fileKey || !Number.isInteger(fileSizeBytes) || fileSizeBytes <= 0) return c.text('Invalid recording upload payload', 400)
-  const columns = 'id, school_id, course_id, status, classroom_provider'
+  const columns = 'id, school_id, course_id, students_managed, status, classroom_provider'
   const liveClass = (await findByRoom(roomId, columns)).data || (await findByEarlierRoom(roomId, columns)).data
   if (!liveClass || liveClass.classroom_provider !== 'plugnmeet') return c.text('Unknown room', 404)
   const verified = await verifyPrivateUpload({ fileKey, schoolId: liveClass.school_id, entityType: 'live_class_recording', contextId: liveClass.id, contentType, fileSizeBytes })
@@ -409,7 +412,8 @@ webhooksRouter.post('/plugnmeet-recording-upload', async (c) => {
       checksum: verified.checksum, ended_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     }).eq('id', finalRecording.id)
     if (finalError) throw finalError
-    if (liveClass.course_id) {
+    // Every lesson (on a course, or a one-off) gets the recording pipeline; old live classes do not.
+    if (isModelLesson(liveClass)) {
       await enqueueKaviRecordingPipelineSafe({
         schoolId: liveClass.school_id,
         lessonId: liveClass.id,

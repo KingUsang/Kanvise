@@ -3,6 +3,7 @@ import { enqueueKaviRecordingPipelineSafe } from '../kavi/jobs/recording-summary
 import { plugNmeet } from '../plugnmeet/client'
 import { workerId } from './durable-jobs'
 import { eventUuid, trackForProfile } from '../lib/analytics'
+import { isModelLesson } from '../lib/one-off-lessons'
 
 type RecordingJob = {
   id: string
@@ -25,7 +26,7 @@ type RecordingContext = {
 async function loadContext(classId: string): Promise<RecordingContext> {
   const { data, error } = await (supabase as any)
     .from('live_classes')
-    .select('id, school_id, course_id, tutor_id, title, provider_room_id, classroom_provider')
+    .select('id, school_id, course_id, students_managed, tutor_id, title, provider_room_id, classroom_provider')
     .eq('id', classId)
     .maybeSingle()
   if (error || !data) throw error || new Error('Live class not found')
@@ -84,7 +85,8 @@ async function finalizeRecording(job: RecordingJob) {
       size_bytes: typeof segment.file_size_bytes === 'number' ? segment.file_size_bytes : null,
     }, { uuid: eventUuid('recording_saved', liveClass.id) })
 
-    if (liveClass.course_id && savedRecording?.id) {
+    // A lesson on a course or a one-off lesson (which has no course); not an old live class.
+    if (isModelLesson(liveClass) && savedRecording?.id) {
       await enqueueKaviRecordingPipelineSafe({
         schoolId: liveClass.school_id,
         lessonId: liveClass.id,

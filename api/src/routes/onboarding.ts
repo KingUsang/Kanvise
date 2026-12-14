@@ -12,6 +12,7 @@ import { defaultLessonMinutes, onboardingBodySchema, resolveOnboardingAnswers, S
 import type { AccountContext, AppVariables } from '../types'
 import { loadTourState, saveTourState, TOUR_EVENTS, tourEventPatch, tourKind } from '../lib/onboarding-tour'
 import { trackForProfile } from '../lib/analytics'
+import { MODEL_LESSON_FILTER } from '../lib/one-off-lessons'
 
 export const onboardingRouter = new Hono<{ Variables: AppVariables }>()
 
@@ -227,8 +228,8 @@ onboardingRouter.get('/setup', async (c) => {
     countRows('courses', account.id, (q) => q.eq('kind', 'course').eq('is_sample', false)),
     // Courses whose plan is Active with at least one topic (not the sample): the Build the course plan row.
     countCoursePlans(account.id),
-    // A lesson on a course counts once made, even after it was held or cancelled (Schedule your first lesson stays ticked).
-    countRows('live_classes', account.id, (q) => q.not('course_id', 'is', null).neq('status', 'cancelled')),
+    // A lesson (on a course, or a one-off) counts once made, even after it was held or cancelled (Schedule your first lesson stays ticked).
+    countRows('live_classes', account.id, (q) => q.or(MODEL_LESSON_FILTER).neq('status', 'cancelled')),
     // Tutors, and admins who added themselves as a tutor (19 TM-10), so Add a tutor counts as done.
     countTutors(account.id),
     // Check your classroom: the owner opened the test classroom once (CR-10). Unreadable leaves the row unticked.
@@ -300,7 +301,7 @@ onboardingRouter.post('/setup/skip', async (c) => {
 async function nextLesson(schoolId: string) {
   const { data, error } = await db.from('live_classes')
     .select('scheduled_at, timezone')
-    .eq('school_id', schoolId).eq('status', 'scheduled').not('course_id', 'is', null)
+    .eq('school_id', schoolId).eq('status', 'scheduled').or(MODEL_LESSON_FILTER)
     .gte('scheduled_at', new Date().toISOString())
     .order('scheduled_at', { ascending: true }).limit(1).maybeSingle()
   return error ? null : data ?? null
@@ -330,7 +331,7 @@ onboardingRouter.get('/tour', async (c) => {
   if (kind === 'invited_tutor') return c.json({ data: { kind, state, facts: { classroom_checked: classroomChecked } } })
 
   const [lessons, paymentLinks, bookingLinks, tutors, payoutAccount, ownerChecked, upcoming] = await Promise.all([
-    countRows('live_classes', account.id, (q) => q.not('course_id', 'is', null).neq('status', 'cancelled')),
+    countRows('live_classes', account.id, (q) => q.or(MODEL_LESSON_FILTER).neq('status', 'cancelled')),
     countRows('payment_offers', account.id, (q) => q.neq('status', 'revoked')),
     countRows('booking_pages', account.id, (q) => q.eq('active', true)),
     countTutors(account.id),

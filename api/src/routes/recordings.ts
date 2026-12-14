@@ -5,6 +5,7 @@ import { UUID_PATTERN } from '../lib/product-courses'
 import { deleteRecording, loadRecording, loadRecordings, loadRecordingsIncludingDeleted, playbackFor } from '../lib/lesson-recordings'
 import { lessonAttendance, loadClassroomLesson, loadLessonStudentIds, firstNames, CLASSROOM_LESSON_COLUMNS, type ClassroomLesson } from '../lib/lesson-classroom'
 import { missingConsentLine } from '../lib/attendance-rules'
+import { MODEL_LESSON_FILTER } from '../lib/one-off-lessons'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
 /*
@@ -100,7 +101,7 @@ recordingsRouter.get('/', staff, async (c) => {
     }
 
     let query = db.from('live_classes').select(`${CLASSROOM_LESSON_COLUMNS}, courses!live_classes_course_id_fkey(name)`, { count: 'exact' })
-      .eq('school_id', account.id).in('status', ['live', 'ending', 'completed', 'interrupted']).not('course_id', 'is', null)
+      .eq('school_id', account.id).in('status', ['live', 'ending', 'completed', 'interrupted']).or(MODEL_LESSON_FILTER)
       .order('scheduled_at', { ascending: oldest }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
     if (account.role !== 'admin') query = query.eq('tutor_id', userOf(c).id)
     else if (tutorId) query = query.eq('tutor_id', tutorId)
@@ -148,18 +149,23 @@ recordingsRouter.get('/filters', staff, async (c) => {
   try {
     const account = accountOf(c)
     const own = account.role !== 'admin'
-    let lessons = db.from('live_classes').select('course_id, tutor_id').eq('school_id', account.id).in('status', ['live', 'ending', 'completed', 'interrupted']).not('course_id', 'is', null).limit(2000)
+    let lessons = db.from('live_classes').select('id, course_id, tutor_id').eq('school_id', account.id).in('status', ['live', 'ending', 'completed', 'interrupted']).or(MODEL_LESSON_FILTER).limit(2000)
     if (own) lessons = lessons.eq('tutor_id', userOf(c).id)
     const { data: ran, error } = await lessons
     if (error) throw error
-    const courseIds = [...new Set((ran || []).map((row: { course_id: string }) => row.course_id))] as string[]
+    const courseIds = [...new Set((ran || []).flatMap((row: { course_id: string | null }) => row.course_id ? [row.course_id] : []))] as string[]
+    // One-off lessons have no course: their students are the people in them.
+    const oneOffIds = (ran || []).flatMap((row: { id: string; course_id: string | null }) => row.course_id ? [] : [row.id]) as string[]
     const tutorIds = [...new Set((ran || []).map((row: { tutor_id: string }) => row.tutor_id))] as string[]
     const none = ['00000000-0000-0000-0000-000000000000']
-    const [{ data: courses }, { data: enrolments }] = await Promise.all([
+    const [{ data: courses }, { data: enrolments }, { data: seats }] = await Promise.all([
       db.from('courses').select('id, name').eq('school_id', account.id).in('id', courseIds.length ? courseIds : none).order('name'),
       db.from('enrolments').select('student_id').eq('school_id', account.id).in('course_id', courseIds.length ? courseIds : none),
+      oneOffIds.length
+        ? db.from('lesson_students').select('student_id').eq('school_id', account.id).in('lesson_id', oneOffIds)
+        : Promise.resolve({ data: [] }),
     ])
-    const studentIds = [...new Set((enrolments || []).map((row: { student_id: string }) => row.student_id))] as string[]
+    const studentIds = [...new Set([...(enrolments || []), ...(seats || [])].map((row: { student_id: string }) => row.student_id))] as string[]
     const [{ data: students }, { data: tutors }] = await Promise.all([
       db.from('user_profiles').select('id, first_name, last_name').in('id', studentIds.length ? studentIds : none),
       account.role === 'admin' ? db.from('user_profiles').select('id, first_name, last_name').in('id', tutorIds.length ? tutorIds : none) : Promise.resolve({ data: [] }),

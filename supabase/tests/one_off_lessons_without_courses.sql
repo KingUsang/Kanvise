@@ -3,7 +3,7 @@
 -- class. Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(22);
+SELECT plan(24);
 
 INSERT INTO public.schools (id, name, slug, account_type) VALUES
   ('00000000-0000-4000-8000-0000000ee001', 'One-off A', 'oo-a', 'centre');
@@ -24,6 +24,9 @@ SELECT results_eq($$ SELECT course_id IS NULL, students_managed, tutor_id FROM p
 SELECT ok(NOT ((SELECT res FROM oo) ? 'course_id'), 'scheduling it returns no course');
 SELECT is((SELECT count(*)::integer FROM public.courses WHERE school_id = '00000000-0000-4000-8000-0000000ee001'), 0, 'no hidden course is made');
 SELECT is((SELECT count(*)::integer FROM public.tutor_course_assignments WHERE school_id = '00000000-0000-4000-8000-0000000ee001'), 0, 'nor a tutor assignment');
+SELECT is((SELECT count(*)::integer FROM public.durable_jobs WHERE job_type = 'notify_account_lifecycle'
+  AND payload->>'lessonId' = (SELECT lesson FROM one)::text AND payload->>'tutorId' = '00000000-0000-4000-8000-0000000ee102'), 1,
+  'the tutor an admin gave it to is told about the lesson');
 SELECT is((SELECT count(*)::integer FROM public.enrolments WHERE school_id = '00000000-0000-4000-8000-0000000ee001'), 0, 'nor an enrolment');
 SELECT is((SELECT student_id FROM public.lesson_students WHERE lesson_id = (SELECT lesson FROM one) AND removed_at IS NULL),
   '00000000-0000-4000-8000-0000000ee110'::uuid, 'the student has a seat');
@@ -42,6 +45,9 @@ SELECT throws_ok($$ SELECT public.set_lesson_students('00000000-0000-4000-8000-0
 SELECT lives_ok($$ SELECT public.set_lesson_tutor('00000000-0000-4000-8000-0000000ee001', '00000000-0000-4000-8000-0000000ee101',
   ARRAY[(SELECT lesson FROM one)], '00000000-0000-4000-8000-0000000ee103') $$, 'an admin can give it to another tutor of the account');
 SELECT is((SELECT tutor_id FROM public.live_classes WHERE id = (SELECT lesson FROM one)), '00000000-0000-4000-8000-0000000ee103'::uuid, 'who then teaches it');
+SELECT is((SELECT count(*)::integer FROM public.durable_jobs WHERE job_type = 'notify_account_lifecycle'
+  AND payload->>'lessonId' = (SELECT lesson FROM one)::text AND payload->>'tutorId' = '00000000-0000-4000-8000-0000000ee103'), 1,
+  'and the new tutor is told too');
 
 SELECT lives_ok($$ SELECT public.cancel_lessons('00000000-0000-4000-8000-0000000ee001', '00000000-0000-4000-8000-0000000ee101', (SELECT lesson FROM one), 'this', NULL) $$,
   'it can be cancelled');

@@ -94,6 +94,40 @@ const riskThreshold = Number.isFinite(configuredRiskThreshold)
   ? Math.min(100, Math.max(0, configuredRiskThreshold))
   : 70
 
+type ExpectedRow = { student_id: string; course_id: string | null; sub_programme_id: string | null; programme_id: string | null; lesson_id?: string; user_profiles?: unknown }
+
+/**
+ * A one-off lesson has no course, so its students are the ones seated on it,
+ * not a course's enrolments. Rows are shaped like enrolments, keyed by lesson.
+ */
+async function oneOffSeatRows(schoolId: string, classes: Array<{ id: string; course_id: string | null; students_managed?: boolean | null }>, withProfiles: boolean): Promise<ExpectedRow[] | null> {
+  const ids = classes.filter((lc) => !lc.course_id && lc.students_managed).map((lc) => lc.id)
+  if (!ids.length) return []
+  const { data, error } = await supabase.from('lesson_students').select('lesson_id, student_id')
+    .eq('school_id', schoolId).in('lesson_id', ids).is('removed_at', null)
+  if (error) return null
+  const seats = (data || []) as Array<{ lesson_id: string; student_id: string }>
+  const names = new Map<string, unknown>()
+  if (withProfiles && seats.length) {
+    const profiles = await supabase.from('user_profiles').select('id, first_name, last_name').in('id', [...new Set(seats.map((seat) => seat.student_id))])
+    if (profiles.error) return null
+    for (const profile of (profiles.data || []) as Array<{ id: string; first_name: string | null; last_name: string | null }>) names.set(profile.id, profile)
+  }
+  return seats.map((seat) => ({
+    student_id: seat.student_id, course_id: null, sub_programme_id: null, programme_id: null, lesson_id: seat.lesson_id,
+    ...(withProfiles ? { user_profiles: names.get(seat.student_id) ?? null } : {}),
+  }))
+}
+
+/** Whether a student row is expected at a lesson: a one-off by its seats, a course lesson by enrolment. */
+function expectedAt(row: ExpectedRow, lc: { id: string; course_id: string | null }, courseInfo: { sub_programme_id?: string | null; effective_programme_id?: string | null } | undefined) {
+  if (!lc.course_id) return row.lesson_id === lc.id
+  if (row.lesson_id) return false
+  return row.course_id === lc.course_id
+    || Boolean(courseInfo?.sub_programme_id && row.sub_programme_id === courseInfo.sub_programme_id)
+    || Boolean(courseInfo?.effective_programme_id && row.programme_id === courseInfo.effective_programme_id)
+}
+
 // ── GET /attendance/metrics ────────────────────────────────────────────────
 attendanceRouter.get('/metrics', async (c) => {
   const user = c.get('user')
@@ -111,7 +145,7 @@ attendanceRouter.get('/metrics', async (c) => {
   // 1. Fetch relevant live_classes
   let classesQuery = supabase
     .from('live_classes')
-    .select('id, course_id, status, scheduled_at, courses!live_classes_course_id_fkey(id, name)')
+    .select('id, course_id, students_managed, status, scheduled_at, courses!live_classes_course_id_fkey(id, name)')
     .eq('school_id', schoolId)
     .eq('status', 'completed')
 
@@ -170,11 +204,14 @@ attendanceRouter.get('/metrics', async (c) => {
   const { data: allEnrolments, error: enrolmentsError } = await enrolmentsQuery
     
   if (enrolmentsError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
+  const seats = await oneOffSeatRows(schoolId, liveClasses!, false)
+  if (!seats) return c.json(ATTENDANCE_UNAVAILABLE, 500)
   // Revoked or inactive Learners are not part of the expected roster (DEV-ATD-006).
   let enrolments = allEnrolments
   try {
-    const activeIds = new Set(await filterActiveLearnerIds(schoolId, (allEnrolments || []).map(e => e.student_id)))
-    enrolments = (allEnrolments || []).filter(e => activeIds.has(e.student_id))
+    const expected: ExpectedRow[] = [...((allEnrolments || []) as ExpectedRow[]), ...seats]
+    const activeIds = new Set(await filterActiveLearnerIds(schoolId, expected.map(e => e.student_id)))
+    enrolments = expected.filter(e => activeIds.has(e.student_id)) as typeof enrolments
   } catch (membershipError) {
     console.error('attendance.membership_lookup_failed', membershipError instanceof Error ? membershipError.name : 'unknown')
     return c.json(ATTENDANCE_UNAVAILABLE, 500)
@@ -199,11 +236,7 @@ attendanceRouter.get('/metrics', async (c) => {
 
   liveClasses!.forEach(lc => {
      const courseInfo = coursesData?.find(c => c.id === lc.course_id)
-     const courseEnrolments = enrolments?.filter(e => 
-         e.course_id === lc.course_id || 
-         (courseInfo?.sub_programme_id && e.sub_programme_id === courseInfo.sub_programme_id) || 
-         (courseInfo?.effective_programme_id && e.programme_id === courseInfo.effective_programme_id)
-     ) || []
+     const courseEnrolments = enrolments?.filter(e => expectedAt(e as ExpectedRow, lc, courseInfo)) || []
      
      // Deduplicate students (in case they enrolled multiple ways)
      const uniqueStudents = new Set(courseEnrolments.map(e => e.student_id))
@@ -221,12 +254,7 @@ attendanceRouter.get('/metrics', async (c) => {
       for (const sId of studentIds) {
           const expectedClassesCount = liveClasses!.filter(lc => {
               const courseInfo = coursesData?.find(c => c.id === lc.course_id)
-              return enrolments.some(e => 
-                  e.student_id === sId && (
-                  e.course_id === lc.course_id || 
-                  (courseInfo?.sub_programme_id && e.sub_programme_id === courseInfo.sub_programme_id) || 
-                  (courseInfo?.effective_programme_id && e.programme_id === courseInfo.effective_programme_id))
-              )
+              return enrolments.some(e => e.student_id === sId && expectedAt(e as ExpectedRow, lc, courseInfo))
           }).length
           
           if (expectedClassesCount > 0) {
@@ -266,7 +294,7 @@ attendanceRouter.get('/records', async (c) => {
   // 1. Fetch relevant live_classes (limited to 50 most recent to avoid massive memory processing)
   let classesQuery = supabase
     .from('live_classes')
-    .select('id, course_id, status, scheduled_at, title, courses!live_classes_course_id_fkey(id, name, programmes!courses_programme_id_fkey(name))')
+    .select('id, course_id, students_managed, status, scheduled_at, title, courses!live_classes_course_id_fkey(id, name, programmes!courses_programme_id_fkey(name))')
     .eq('school_id', schoolId)
     .eq('status', 'completed')
     .order('scheduled_at', { ascending: false })
@@ -322,11 +350,14 @@ attendanceRouter.get('/records', async (c) => {
   const { data: allEnrolments, error: enrolmentsError } = await enrolmentsQuery
     
   if (enrolmentsError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
+  const seats = await oneOffSeatRows(schoolId, liveClasses, true)
+  if (!seats) return c.json(ATTENDANCE_UNAVAILABLE, 500)
   // Revoked or inactive Learners are not part of the expected roster (DEV-ATD-006).
   let enrolments = allEnrolments
   try {
-    const activeIds = new Set(await filterActiveLearnerIds(schoolId, (allEnrolments || []).map(e => e.student_id)))
-    enrolments = (allEnrolments || []).filter(e => activeIds.has(e.student_id))
+    const expected: ExpectedRow[] = [...((allEnrolments || []) as ExpectedRow[]), ...seats]
+    const activeIds = new Set(await filterActiveLearnerIds(schoolId, expected.map(e => e.student_id)))
+    enrolments = expected.filter(e => activeIds.has(e.student_id)) as typeof enrolments
   } catch (membershipError) {
     console.error('attendance.membership_lookup_failed', membershipError instanceof Error ? membershipError.name : 'unknown')
     return c.json(ATTENDANCE_UNAVAILABLE, 500)
@@ -345,11 +376,7 @@ attendanceRouter.get('/records', async (c) => {
 
   for (const lc of liveClasses) {
       const courseInfo = coursesData?.find(c => c.id === lc.course_id)
-      const classEnrolments = enrolments?.filter(e => 
-          e.course_id === lc.course_id || 
-          (courseInfo?.sub_programme_id && e.sub_programme_id === courseInfo.sub_programme_id) || 
-          (courseInfo?.effective_programme_id && e.programme_id === courseInfo.effective_programme_id)
-      ) || []
+      const classEnrolments = enrolments?.filter(e => expectedAt(e as ExpectedRow, lc, courseInfo)) || []
       const classRecords = records?.filter(r => r.live_class_id === lc.id) || []
       // Rows of a deleted student are shown as "Deleted student" below and are
       // never matched to a person who is enrolled now.
@@ -359,7 +386,7 @@ attendanceRouter.get('/records', async (c) => {
       const uniqueStudentIds = new Set()
       
       const courseObj = lc.courses as any
-      const courseName = courseObj?.name || 'Unknown Subject'
+      const courseName = courseObj?.name || (!lc.course_id && lc.students_managed ? 'One lesson' : 'Unknown Subject')
       const programmeName = courseObj?.programmes?.name || ''
       
       for (const enr of classEnrolments) {

@@ -5,6 +5,7 @@ import { formatEmailTime } from '../emails/format-email-time'
 import { NOT_STARTED_ALERT_MINUTES, WAITING_FRESH_MS } from '../lib/classroom-state'
 import { notifyLessonNotStarted, notifyLessonReminder, notifyStudentWaiting, notifyTutorLessonReminder } from '../notifications/triggers'
 import { enqueueLessonException } from '../notifications/lesson-exceptions'
+import { MODEL_LESSON_FILTER } from '../lib/one-off-lessons'
 
 /*
  * The scheduled lesson alerts (07 CR-11, 18 NTF-207, NTF-208, NTF-212). Runs every minute. "Student is waiting" (NTF-211) and
@@ -64,19 +65,19 @@ export const alertsRepository: AlertsRepository = {
   async upcoming(now, withinMinutes, page = 0) {
     const end = new Date(now.getTime() + withinMinutes * 60_000)
     return (rethrow(await db.from('live_classes').select(LESSON_COLUMNS)
-      .eq('status', 'scheduled').is('lesson_started_at', null).not('course_id', 'is', null)
+      .eq('status', 'scheduled').is('lesson_started_at', null).or(MODEL_LESSON_FILTER)
       .gt('scheduled_at', now.toISOString()).lte('scheduled_at', end.toISOString())
       .order('scheduled_at', { ascending: true }).order('id', { ascending: true }).range(page * UPCOMING_PAGE, (page + 1) * UPCOMING_PAGE - 1)) as AlertLesson[] | null) || []
   },
   async notStarted(from, to) {
     return (rethrow(await db.from('live_classes').select(LESSON_COLUMNS)
-      .in('status', ['scheduled', 'starting', 'ready', 'live']).is('lesson_started_at', null).not('course_id', 'is', null)
+      .in('status', ['scheduled', 'starting', 'ready', 'live']).is('lesson_started_at', null).or(MODEL_LESSON_FILTER)
       .gte('scheduled_at', from.toISOString()).lte('scheduled_at', to.toISOString())
       .order('scheduled_at', { ascending: true }).limit(200)) as AlertLesson[] | null) || []
   },
   async notHeld(now) {
     return (rethrow(await db.from('live_classes').select(LESSON_COLUMNS)
-      .eq('status', 'scheduled').is('lesson_started_at', null).not('course_id', 'is', null)
+      .eq('status', 'scheduled').is('lesson_started_at', null).or(MODEL_LESSON_FILTER)
       .lte('scheduled_at', now.toISOString()).order('scheduled_at', { ascending: true }).limit(200)) as AlertLesson[] | null) || []
   },
   async studentIds(lesson) {
@@ -170,7 +171,8 @@ export async function runLessonReminders(now = new Date(), dependencies: AlertsD
       if (due.length === 0) continue
       const zone = lesson.timezone || settings.timeZone || 'UTC'
       const { time } = lessonWords(lesson.scheduled_at, zone)
-      const courseName = await repository.courseName(lesson.course_id)
+      // A one-off lesson has no course; it is named by its title, as its hidden course used to be.
+      const courseName = lesson.course_id ? await repository.courseName(lesson.course_id) : lesson.title
       // NTF-208 is independent of student enrolment: the assigned tutor is a
       // current account member and must receive their reminder unless already
       // present in the classroom.
@@ -221,7 +223,7 @@ export async function runLessonNotStarted(now = new Date(), dependencies: Alerts
         schoolId: lesson.school_id,
         tutorId: lesson.tutor_id,
         title: lesson.title,
-        courseName: await repository.courseName(lesson.course_id),
+        courseName: lesson.course_id ? await repository.courseName(lesson.course_id) : lesson.title,
         startsAt: lesson.scheduled_at,
         time,
         emailTime: formatEmailTime(lesson.scheduled_at, lesson.timezone || settings.timeZone || 'UTC'),

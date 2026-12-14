@@ -108,3 +108,10 @@ export function workOwnerFilter(courseIds: string[], oneOffLessonIds: string[]):
   ]
   return owners.length ? owners.join(',') : null
 }
+
+/**
+ * PostgREST filter (for .or()) for lessons on the lessons model: course lessons and one-off lessons. Old live
+ * classes (no course, no student list) are left out. Before one-off lessons lost their hidden courses this was
+ * .not('course_id', 'is', null).
+ */
+export const MODEL_LESSON_FILTER = 'course_id.not.is.null,students_managed.is.true'

@@ -111,6 +111,13 @@ BEGIN
     PERFORM public.enqueue_lesson_lifecycle_outbox('lesson_scheduled', p_school_id, v_lesson_id, NULL, NULL);
   END IF;
 
+  -- The tutor hears about a lesson someone else gave them.
+  IF p_tutor_id IS DISTINCT FROM p_actor_id THEN
+    PERFORM public.enqueue_step9_notification('notify_account_lifecycle',
+      'one_off_assigned:' || v_lesson_id::text || ':' || p_tutor_id::text,
+      pg_catalog.jsonb_build_object('schoolId', p_school_id, 'kind', 'course_assigned', 'tutorId', p_tutor_id, 'lessonId', v_lesson_id));
+  END IF;
+
   RETURN pg_catalog.jsonb_build_object('lesson_ids', pg_catalog.jsonb_build_array(v_lesson_id));
 END;
 $$;
@@ -465,6 +472,12 @@ BEGIN
       RAISE EXCEPTION 'TUTOR_NOT_ON_COURSE';
     END IF;
     UPDATE public.live_classes SET tutor_id = p_tutor_id, tutor_overlap_allowed = true WHERE id = v_row.id;
+    -- A one-off lesson has no course assignment to announce it, so its new tutor is told here.
+    IF v_row.course_id IS NULL AND v_row.tutor_id IS DISTINCT FROM p_tutor_id AND p_tutor_id IS DISTINCT FROM p_actor_id THEN
+      PERFORM public.enqueue_step9_notification('notify_account_lifecycle',
+        'one_off_assigned:' || v_row.id::text || ':' || p_tutor_id::text || ':' || pg_catalog.date_part('epoch', pg_catalog.clock_timestamp())::text,
+        pg_catalog.jsonb_build_object('schoolId', p_school_id, 'kind', 'course_assigned', 'tutorId', p_tutor_id, 'lessonId', v_row.id));
+    END IF;
     INSERT INTO public.lesson_activity (school_id, lesson_id, event, actor_id, details)
     VALUES (p_school_id, v_row.id, 'tutor_changed', p_actor_id, pg_catalog.jsonb_build_object('from', v_row.tutor_id, 'to', p_tutor_id));
     v_ids := v_ids || v_row.id;

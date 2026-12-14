@@ -34,10 +34,14 @@ export function createMemoryDb(seed: Record<string, Row[]> = {}, options: { uniq
 
   function parseOr(expression: string): Predicate {
     const parts = expression.split(',').map((part) => part.split('.'))
+    const isValue = (row: Row, column: string, value: string) =>
+      value === 'null' ? row[column] == null : value === 'true' ? row[column] === true : value === 'false' ? row[column] === false : String(row[column]) === value
     const tests = parts.map(([column, operator, ...rest]) => {
       const value = rest.join('.')
-      if (operator !== 'eq') throw new Error(`or() operator not supported: ${operator}`)
-      return (row: Row) => String(row[column]) === value
+      if (operator === 'eq') return (row: Row) => String(row[column]) === value
+      if (operator === 'is') return (row: Row) => isValue(row, column, value)
+      if (operator === 'not' && rest[0] === 'is') return (row: Row) => !isValue(row, column, rest.slice(1).join('.'))
+      throw new Error(`or() operator not supported: ${operator}`)
     })
     return (row) => tests.some((test) => test(row))
   }

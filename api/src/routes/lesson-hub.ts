@@ -40,6 +40,7 @@ import {
 } from '../kavi/jobs/maintenance'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 import { eventUuid, trackForProfile } from '../lib/analytics'
+import { isModelLesson } from '../lib/one-off-lessons'
 
 /*
  * Lessons (05, 03 DB-03, 09). One router for the staff Lessons and Calendar
@@ -747,7 +748,10 @@ async function lessonDetail(c: any, row: LessonRow) {
   ])
   const actors = await loadTutorCards(account.id, [...activity.flatMap((event) => (event.actor_id ? [event.actor_id] : [])), ...(notes?.updated_by ? [notes.updated_by] : [])])
   const now = Date.now()
-  const open = row.status === 'scheduled' && Boolean(row.course_id) && context.courses.get(row.course_id as string)?.status === 'active'
+  // A one-off lesson has no course to be archived, so it stays open while it is scheduled.
+  const open = row.status === 'scheduled' && (row.course_id
+    ? context.courses.get(row.course_id)?.status === 'active'
+    : Boolean(row.students_managed))
   const ends = lessonEndsAt(row).getTime()
   const position = series.findIndex((item) => item.id === row.id)
   const admin = isAdminOf(c)
@@ -823,11 +827,13 @@ lessonHubRouter.patch('/:id', staff, async (c) => {
     if ('error' in found) return found.error
     const { lesson } = found
     const account = accountOf(c)
-    if (!lesson.course_id || lesson.status !== 'scheduled') return c.json({ error: 'This lesson can no longer be changed.', code: 'LESSON_NOT_EDITABLE' }, 409)
+    if (!isModelLesson(lesson) || lesson.status !== 'scheduled') return c.json({ error: 'This lesson can no longer be changed.', code: 'LESSON_NOT_EDITABLE' }, 409)
     const patch: Record<string, unknown> = {}
     if (parsed.data.title !== undefined) patch.title = parsed.data.title
     if (parsed.data.plan_topic_id !== undefined) {
       if (parsed.data.plan_topic_id) {
+        // A one-off lesson has no course plan to link to.
+        if (!lesson.course_id) return invalid(c, 'plan_topic_id', 'That topic is not in this course plan.')
         const topic = rethrow(await db.from('plan_topics').select('id').eq('school_id', account.id).eq('course_id', lesson.course_id).eq('id', parsed.data.plan_topic_id).maybeSingle())
         if (!topic) return invalid(c, 'plan_topic_id', 'That topic is not in this course plan.')
       }

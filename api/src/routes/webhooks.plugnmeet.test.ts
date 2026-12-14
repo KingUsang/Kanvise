@@ -1,8 +1,8 @@
 import { createHmac } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), hasAccess: vi.fn() }))
-vi.mock('../lib/student-course-access', () => ({ studentHasCourseAccess: mocks.hasAccess }))
+const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), hasAccess: vi.fn(), active: vi.fn(async () => true) }))
+vi.mock('../lib/student-course-access', () => ({ studentHasCourseAccess: mocks.hasAccess, hasActiveLearnerMembership: mocks.active, listCourseLearnerIds: vi.fn(async () => []) }))
 vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc } }))
 vi.mock('../plugnmeet/client', () => ({ verifyPlugNmeetWebhook: () => true, lessonIdOfRoom: (roomId: string) => roomId.replace(/-g\d+$/, '') }))
 vi.mock('../storage/r2', () => ({ createPresignedUpload: vi.fn(async () => ({ fileKey: 'key-1', presignedUrl: 'https://r2.example/put', expiresInSeconds: 900 })), verifyPrivateUpload: vi.fn() }))
@@ -74,6 +74,22 @@ describe('PlugNmeet webhook inbox', () => {
     expect(response.status).toBe(200)
     expect(mocks.hasAccess).toHaveBeenCalledWith(STUDENT, 's1', 'c1')
     expect(calls.filter((call) => call.table === 'attendance_records' && call.op === 'insert')).toHaveLength(0)
+  })
+
+  it('records attendance for a student seated on a one-off lesson, which has no course', async () => {
+    const oneOff = { ...liveClass, course_id: null, students_managed: true }
+    for (const [seated, expected] of [[true, 1], [false, 0]] as const) {
+      const calls = install((call) => {
+        if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'upsert') return { data: { id: 'i1', processed_at: null, attempts: 0 } }
+        if (call.table === 'live_classes' && call.op === 'select') return { data: oneOff }
+        if (call.table === 'lesson_students') return { data: seated ? [{ student_id: STUDENT }] : [] }
+        return {}
+      })
+      const response = await post(event('participant_joined', { participant: { user_id: STUDENT } }))
+      expect(response.status).toBe(200)
+      expect(calls.filter((call) => call.table === 'attendance_records' && call.op === 'insert'), `seated ${seated}`).toHaveLength(expected)
+    }
+    expect(mocks.hasAccess).not.toHaveBeenCalled()
   })
 
   it('marks the inbox row processed after every write succeeds', async () => {

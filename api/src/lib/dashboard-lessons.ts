@@ -3,6 +3,7 @@ import { chunks, rethrow } from './product-courses'
 import { loadPlan, loadPlanTree, loadStatusRows } from './course-plan'
 import { loadLessonStudentIds } from './lesson-classroom'
 import { loadSummaryAudience } from './lesson-summary'
+import { MODEL_LESSON_FILTER } from './one-off-lessons'
 import { coursesNothingNextWeek, lessonsWithoutTutor, pickNextTopic, summariseNotHeld } from './dashboard-overview'
 
 /*
@@ -28,7 +29,7 @@ export async function loadLessonAttention(accountId: string, now = new Date()) {
   const since = new Date(now.getTime() - NOT_HELD_DAYS * 86_400_000).toISOString()
   const [past, future] = await Promise.all([
     db.from('live_classes').select('id, title, course_id, scheduled_at, duration_minutes')
-      .eq('school_id', accountId).eq('status', 'scheduled').not('course_id', 'is', null)
+      .eq('school_id', accountId).eq('status', 'scheduled').or(MODEL_LESSON_FILTER)
       .gte('scheduled_at', since).lte('scheduled_at', now.toISOString()).order('scheduled_at', { ascending: false }).limit(MAX_ROWS),
     db.from('live_classes').select('id, course_id, tutor_id')
       .eq('school_id', accountId).eq('status', 'scheduled').not('course_id', 'is', null)
@@ -36,7 +37,7 @@ export async function loadLessonAttention(accountId: string, now = new Date()) {
   ])
   if (past.error) throw past.error
   if (future.error) throw future.error
-  const missed = (past.data || []) as Array<{ id: string; title: string; course_id: string; scheduled_at: string; duration_minutes: number }>
+  const missed = (past.data || []) as Array<{ id: string; title: string; course_id: string | null; scheduled_at: string; duration_minutes: number }>
   const coming = (future.data || []) as Array<{ id: string; course_id: string; tutor_id: string }>
 
   // Who still teaches: an active tutor, or an admin who teaches, who is assigned to the course.
@@ -55,9 +56,9 @@ export async function loadLessonAttention(accountId: string, now = new Date()) {
       if (eligible.has(row.tutor_id)) teaching.add(`${row.course_id}:${row.tutor_id}`)
     }
   }
-  const names = await courseNames(accountId, [...missed.map((lesson) => lesson.course_id), ...coming.map((lesson) => lesson.course_id)])
+  const names = await courseNames(accountId, [...missed.flatMap((lesson) => lesson.course_id ? [lesson.course_id] : []), ...coming.map((lesson) => lesson.course_id)])
   return {
-    lessons_not_started: summariseNotHeld(missed.map((lesson) => ({ ...lesson, course_name: names.get(lesson.course_id) ?? null })), now),
+    lessons_not_started: summariseNotHeld(missed.map((lesson) => ({ ...lesson, course_name: (lesson.course_id && names.get(lesson.course_id)) || null })), now),
     lessons_without_tutor: lessonsWithoutTutor(coming, teaching, names),
   }
 }
@@ -207,7 +208,7 @@ export type SummariesToWrite = { count: number; lesson_id: string | null }
 /** Ended lessons with no summary, no No summary needed and not marked missed, for the lessons with this tutor, oldest first. */
 async function loadAwaitingSummary(accountId: string, tutorId: string | null) {
   let query = db.from('live_classes').select('id, tutor_id, ended_at, scheduled_at, duration_minutes')
-    .eq('school_id', accountId).in('status', ['completed', 'interrupted']).not('course_id', 'is', null)
+    .eq('school_id', accountId).in('status', ['completed', 'interrupted']).or(MODEL_LESSON_FILTER)
   if (tutorId) query = query.eq('tutor_id', tutorId)
   const lessons = (rethrow(await query.order('scheduled_at', { ascending: true }).limit(MAX_ROWS)) as Array<{ id: string; tutor_id: string; ended_at: string | null; scheduled_at: string; duration_minutes: number }> | null) || []
   if (!lessons.length) return []
@@ -267,8 +268,8 @@ export async function loadLinksToSend(accountId: string, tutorId: string, now = 
   const until = new Date(now.getTime() + LINK_DAYS * 86_400_000).toISOString()
   const lessons = (rethrow(await db.from('live_classes')
     .select('id, school_id, course_id, students_managed, scheduled_at')
-    .eq('school_id', accountId).eq('tutor_id', tutorId).eq('status', 'scheduled').not('course_id', 'is', null)
-    .gt('scheduled_at', now.toISOString()).lte('scheduled_at', until).order('scheduled_at', { ascending: true }).limit(100)) as Array<{ id: string; school_id: string; course_id: string; students_managed: boolean; scheduled_at: string }> | null) || []
+    .eq('school_id', accountId).eq('tutor_id', tutorId).eq('status', 'scheduled').or(MODEL_LESSON_FILTER)
+    .gt('scheduled_at', now.toISOString()).lte('scheduled_at', until).order('scheduled_at', { ascending: true }).limit(100)) as Array<{ id: string; school_id: string; course_id: string | null; students_managed: boolean; scheduled_at: string }> | null) || []
   if (!lessons.length) return null
   const byLesson = new Map<string, string[]>()
   for (const lesson of lessons) byLesson.set(lesson.id, await loadLessonStudentIds(lesson))

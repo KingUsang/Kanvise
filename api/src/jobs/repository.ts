@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { listCourseLearnerIds } from '../lib/student-course-access'
-import { workLearnerIds } from '../lib/one-off-lessons'
+import { MODEL_LESSON_FILTER, workLearnerIds } from '../lib/one-off-lessons'
 
 export type DueMock = {
   id: string; schoolId: string; courseId: string | null; programmeId: string | null
@@ -116,18 +116,18 @@ export const jobsRepository: JobsRepository = {
       .select('id, school_id, tutor_id, title, scheduled_at, timezone, course_id, course:courses!live_classes_course_id_fkey(name)')
       .in('status', ['scheduled', 'starting', 'ready', 'live'])
       .is('lesson_started_at', null)
-      .not('course_id', 'is', null)
+      .or(MODEL_LESSON_FILTER)
       .gte('scheduled_at', windowStart.toISOString())
       .lte('scheduled_at', windowEnd.toISOString())
       .order('scheduled_at', { ascending: true }).order('id', { ascending: true })
       .limit(limit)
     if (error) throw error
-    return (data || []).flatMap((item: any) => item.tutor_id && item.course_id ? [{
+    return (data || []).flatMap((item: any) => item.tutor_id ? [{
       id: item.id,
       schoolId: item.school_id,
       tutorId: item.tutor_id,
       title: item.title,
-      courseName: item.course?.name || 'Your course',
+      courseName: item.course?.name || (!item.course_id && item.title) || 'Your course',
       startsAt: item.scheduled_at,
       timezone: item.timezone || null,
     }] : [])

@@ -21,6 +21,7 @@ import { parseOffsetPagination } from '../lib/api-contract'
 import { recordingLifecycle, recordingLifecycleFailure } from '../lib/recording-lifecycle'
 import { LIVE_CLASS_STATUSES, cancelReasonSchema, createIssueCode, createLiveClassSchema, updateIssueCode, updateLiveClassSchema, weekdayOf } from '../lib/live-class-schedule'
 import { eventUuid, trackForProfile } from '../lib/analytics'
+import { isModelLesson } from '../lib/one-off-lessons'
 
 export const liveClassesRouter = new Hono<{ Variables: TenantVariables }>()
 
@@ -517,9 +518,9 @@ liveClassesRouter.patch('/:id', requireRole('admin', 'tutor'), async (c) => {
     return c.json({ error: 'You can only update classes assigned to you', code: 'NOT_CLASS_TUTOR' }, 403)
   }
 
-  // I4: a lesson with a course is changed through the Lessons pages (reschedule_lessons),
+  // I4: a lesson (on a course, or a one-off) is changed through the Lessons pages (reschedule_lessons),
   // which write cancelled_at, the activity list and the lesson's own students notice.
-  if (existing.course_id) return c.json({ error: LESSON_PAGES_MESSAGE, code: 'USE_LESSONS_PAGE' }, 409)
+  if (isModelLesson(existing as any)) return c.json({ error: LESSON_PAGES_MESSAGE, code: 'USE_LESSONS_PAGE' }, 409)
 
   const { title, scheduled_at, duration_minutes } = parsedBody.data
   const isRescheduled = scheduled_at !== undefined && scheduled_at !== new Date(String(existing.scheduled_at)).toISOString()
@@ -567,7 +568,7 @@ liveClassesRouter.delete('/:id', requireRole('admin', 'tutor'), async (c) => {
   if (user.role === 'tutor' && liveClass.tutor_id !== user.id) {
     return c.json({ error: 'You can only cancel classes assigned to you', code: 'NOT_CLASS_TUTOR' }, 403)
   }
-  if (liveClass.course_id) return c.json({ error: LESSON_PAGES_MESSAGE, code: 'USE_LESSONS_PAGE' }, 409)
+  if (isModelLesson(liveClass)) return c.json({ error: LESSON_PAGES_MESSAGE, code: 'USE_LESSONS_PAGE' }, 409)
 
   // The status change and the notification intent commit in one transaction
   // (DEV-LVC-004). Delivery runs later as a durable job, so a delivery failure
@@ -695,7 +696,8 @@ liveClassesRouter.post('/:id/start', requireRole('tutor', 'admin'), async (c) =>
       if (!claimed) return c.json({ data: { id, state: 'preparing', class_title: liveClass.title, course_name: (liveClass.courses as any)?.name || null, is_host: true } }, 202)
       // Recorded only when the account records and every student on the lesson has consent (00 section 14d, 07 CR-01).
       // A lesson with no course (a shared class) keeps the old rule: it has no students to ask.
-      const consent = liveClass.course_id ? await decideRecording(user.school_id, liveClass.id) : null
+      // Every lesson (on a course, or a one-off) checks recording consent; an old live class has none to check.
+      const consent = isModelLesson(liveClass as any) ? await decideRecording(user.school_id, liveClass.id) : null
       await createRoomIdempotent({ roomId, title: liveClass.title, schoolId: user.school_id, courseId: liveClass.course_id, accessMode: liveClass.access_mode, recordingAllowed: consent ? consent.recordingAllowed : true })
       const readyAt = new Date().toISOString()
       const { data: updated, error } = await (supabase as any).from('live_classes').update({ status: 'ready', classroom_provider: 'plugnmeet', provider_room_id: roomId, room_ready_at: readyAt, provider_room_status: 'ready', provider_room_checked_at: readyAt, updated_at: readyAt }).eq('id', liveClass.id).eq('school_id', user.school_id).eq('status', 'starting').select('id, title, course_id, tutor_id, duration_minutes, status, scheduled_at, started_at, classroom_provider, provider_room_id, provider_room_status, provider_room_checked_at').single()

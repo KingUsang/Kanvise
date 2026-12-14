@@ -9,6 +9,7 @@ import { PRESENTATION_LIST_COLUMNS, publicPresentation } from '../slides/present
 import { parseOffsetPagination } from '../lib/api-contract'
 import { clientAddress, createIpRateLimiter } from '../lib/ip-rate-limit'
 import { recordingLifecycle, recordingLifecycleFailure } from '../lib/recording-lifecycle'
+import { isModelLesson, studentOnWork } from '../lib/one-off-lessons'
 
 export const publicLiveClassesRouter = new Hono()
 const db = supabase as any
@@ -35,7 +36,7 @@ async function findClass(identifier: string) {
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier)
   if (!isUUID && !/^[A-Za-z0-9_-]{10,24}$/.test(identifier)) return null
   
-  const query = db.from('live_classes').select('id, school_id, course_id, title, status, scheduled_at, tutor_id, teaching_mode, access_mode, share_link_revoked_at, classroom_provider, provider_room_id, school:schools(name, logo_url)')
+  const query = db.from('live_classes').select('id, school_id, course_id, students_managed, title, status, scheduled_at, tutor_id, teaching_mode, access_mode, share_link_revoked_at, classroom_provider, provider_room_id, school:schools(name, logo_url)')
   const { data, error } = await (isUUID ? query.eq('id', identifier) : query.eq('share_token_hash', tokenHash(identifier))).maybeSingle()
   if (error) throw error
   return data
@@ -93,10 +94,13 @@ async function recognisedMember(c: any, liveClass: any) {
   if (error) throw new MemberLookupError('profile lookup failed')
   if (!data) return null
   if (liveClass.access_mode === 'enrolled_learners') {
-    if (data.role !== 'student' || !liveClass.course_id) return null
+    if (data.role !== 'student' || !isModelLesson(liveClass)) return null
     let hasAccess: boolean
     try {
-      hasAccess = await studentHasCourseAccess(data.id, liveClass.school_id, liveClass.course_id)
+      // A one-off lesson has no course: the student must be in it.
+      hasAccess = liveClass.course_id
+        ? await studentHasCourseAccess(data.id, liveClass.school_id, liveClass.course_id)
+        : await studentOnWork(data.id, liveClass.school_id, { course_id: null, lesson_id: liveClass.id })
     } catch {
       throw new MemberLookupError('enrolment lookup failed')
     }
@@ -108,7 +112,7 @@ async function recognisedMember(c: any, liveClass: any) {
 async function findClassById(classId: string) {
   if (!/^[0-9a-f-]{36}$/.test(classId) && !/^\d+$/.test(classId)) return null
   const { data, error } = await db.from('live_classes')
-    .select('id, school_id, course_id, title, status, scheduled_at, tutor_id, teaching_mode, access_mode, share_token_hash, share_link_revoked_at, school:schools(name, logo_url)')
+    .select('id, school_id, course_id, students_managed, title, status, scheduled_at, tutor_id, teaching_mode, access_mode, share_token_hash, share_link_revoked_at, school:schools(name, logo_url)')
     .eq('id', classId).maybeSingle()
   if (error) throw error
   return data
