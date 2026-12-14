@@ -164,6 +164,9 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
                 id={listId}
                 role="listbox"
                 aria-label="Banks"
+                // The dialog's scrim sits at z-[99999] and marks other <body> children inert.
+                // Like Menu, the list must sit above it and stay interactive, or a tap can't reach it.
+                data-keep-interactive=""
                 style={{
                   position: 'fixed',
                   top: listPosition?.top ?? 0,
@@ -172,7 +175,7 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
                   maxHeight: listPosition ? Math.min(224, Math.max(120, listPosition.maxHeight)) : 224,
                   visibility: listPosition ? 'visible' : 'hidden',
                 }}
-                className="z-[70] overflow-y-auto rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface py-1 shadow-lg"
+                className="z-[100001] overflow-y-auto rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface py-1 shadow-lg"
               >
                 {shown.length > 0 ? shown.map((item, index) => (
                   <li

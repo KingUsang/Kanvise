@@ -71,6 +71,30 @@ describe('Payout account dialog', () => {
     expect(screen.getByLabelText('Account number')).toHaveValue('0123456789')
   })
 
+  it('opens the bank list above the dialog, so a tap can reach it', async () => {
+    renderDialog()
+    const bank = await screen.findByRole('combobox')
+    await waitFor(() => expect(bank).not.toBeDisabled())
+    fireEvent.focus(bank)
+    const list = await screen.findByRole('listbox', { name: 'Banks' })
+    const zIndex = (element: Element | null) => Number(/(?:^|\s)z-\[(\d+)\]/.exec(element?.className ?? '')?.[1] ?? 0)
+    const scrim = screen.getByRole('dialog').parentElement
+    expect(zIndex(list)).toBeGreaterThan(zIndex(scrim))
+    expect(list).toHaveAttribute('data-keep-interactive')
+    expect(list.closest('[inert]')).toBeNull()
+  })
+
+  it('closes only the bank list on Escape, not the dialog', async () => {
+    const { onClose } = renderDialog()
+    const bank = await screen.findByRole('combobox')
+    await waitFor(() => expect(bank).not.toBeDisabled())
+    fireEvent.focus(bank)
+    await screen.findByRole('listbox', { name: 'Banks' })
+    fireEvent.keyDown(bank, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Banks' })).toBeNull())
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it('names the current account when changing it', async () => {
     renderDialog({ existing: { subaccount_code: 'ACCT_1', business_name: 'ADA OBI', bank_code: '058', account_number: '0123456789' } })
     expect(await screen.findByText(/Payments already made are not affected/)).toBeInTheDocument()
