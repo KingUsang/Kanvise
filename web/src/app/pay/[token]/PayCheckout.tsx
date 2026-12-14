@@ -74,9 +74,6 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
   const [name, setName] = useState(offer.client_name ?? '')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [forOther, setForOther] = useState(false)
-  const [studentName, setStudentName] = useState('')
-  const [studentEmail, setStudentEmail] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -91,10 +88,6 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
     const found: Record<string, string> = {}
     if (!name.trim()) found.name = 'Enter your name.'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) found.email = 'Enter a valid email address.'
-    if (forOther) {
-      if (!studentName.trim()) found.studentName = "Enter the student's name."
-      if (studentEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail.trim())) found.studentEmail = 'Enter a valid email address.'
-    }
     setErrors(found)
     if (Object.keys(found).length > 0) {
       window.requestAnimationFrame(() => {
@@ -113,7 +106,6 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
     try {
       const result = await startCheckout(token, {
         name: name.trim(), email: email.trim(), ...(phone.trim() ? { phone: phone.trim() } : {}),
-        ...(forOther ? { student_name: studentName.trim(), ...(studentEmail.trim() ? { student_email: studentEmail.trim() } : {}) } : {}),
       }, key.current)
       window.location.assign(result.authorization_url)
     } catch (error) {
@@ -155,24 +147,6 @@ export function Checkout({ token, offer }: { token: string; offer: PublicOffer }
           <Field label="Your name" error={errors.name}><input className={fieldControlClassName} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} /></Field>
           <Field label="Your email" error={errors.email} hint="Your receipt and lesson details are sent here."><input type="email" inputMode="email" className={fieldControlClassName} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
           <Field label="Phone (optional)"><input type="tel" inputMode="tel" className={fieldControlClassName} autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /></Field>
-
-          <fieldset>
-            <legend className="text-sm font-medium text-dashboard-foreground">Who is this for?</legend>
-            <div role="radiogroup" aria-label="Who is this for?" className="mt-2 inline-flex rounded-dashboard-control border border-dashboard-outline p-0.5">
-              {[false, true].map((other) => (
-                <label key={String(other)} className={`relative inline-flex min-h-11 min-w-28 cursor-pointer items-center justify-center rounded-[6px] px-4 font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-dashboard-focus ${forOther === other ? 'bg-dashboard-entity-lesson-tint text-dashboard-primary' : 'text-dashboard-foreground hover:bg-dashboard-surface-subtle'}`}>
-                  <input type="radio" name="who" className="sr-only" checked={forOther === other} onChange={() => setForOther(other)} />
-                  {other ? 'Someone else' : 'Me'}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {forOther ? (
-            <div className="animate-dashboard-chip-in space-y-4">
-              <Field label="Student's name" error={errors.studentName}><input className={fieldControlClassName} autoComplete="off" value={studentName} onChange={(event) => setStudentName(event.target.value)} /></Field>
-              <Field label="Student's email (optional)" error={errors.studentEmail} hint="Their join link goes here. If you leave it empty, it comes to you."><input type="email" inputMode="email" className={fieldControlClassName} autoComplete="off" value={studentEmail} onChange={(event) => setStudentEmail(event.target.value)} /></Field>
-            </div>
-          ) : null}
 
           {failure ? <Alert role="alert">{failure}</Alert> : null}
 

@@ -27,7 +27,7 @@ export type PublicOffer = {
   timezone: string | null
 }
 
-export type CheckoutInput = { name: string; email: string; phone?: string; student_name?: string; student_email?: string; starts_at?: string }
+export type CheckoutInput = { name: string; email: string; phone?: string; starts_at?: string }
 export type OrderStatus = { status: string; title: string | null; price: string; booking_status: string; starts_at?: string | null; time_lost?: boolean }
 
 const base = () => `${getApiUrl()}/public/pay`

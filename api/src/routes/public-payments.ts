@@ -114,8 +114,9 @@ const checkoutSchema = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().toLowerCase().email().max(254),
   phone: z.string().trim().max(40).optional().or(z.literal('')),
-  student_name: z.string().trim().max(120).optional().or(z.literal('')),
-  student_email: z.string().trim().toLowerCase().email().max(254).optional().or(z.literal('')),
+  // Whoever pays is the student. A page opened before "Someone else" was removed may still send these; they are ignored.
+  student_name: z.string().optional(),
+  student_email: z.string().optional(),
   /** A booking link: the time chosen before paying. */
   starts_at: z.string().datetime().optional(),
   /** The paying browser's time zone, copied to the student once the payment clears. */
@@ -198,8 +199,8 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
       payer_name: input.name,
       payer_email: input.email,
       payer_phone: input.phone || null,
-      student_name: input.student_name || null,
-      student_email: input.student_email || null,
+      student_name: null,
+      student_email: null,
       price_minor: offer.price_minor,
       price_currency: offer.price_currency,
       fx_rate: rate,
