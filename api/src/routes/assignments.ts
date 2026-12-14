@@ -293,7 +293,8 @@ assignmentsRouter.post('/:id{[0-9a-fA-F-]{36}}/publish', requireMembershipRole('
   const { data: assignment, error: assignmentError } = await supabase.from('assignments').select('*')
     .eq('id', id).eq('school_id', user.school_id).maybeSingle()
   if (assignmentError) return safeReadFailure(c, 'ASSIGNMENT_LOOKUP_FAILED', assignmentError)
-  if (!assignment) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
+  // Homework for a one-off lesson has no course and is served by the homework routes.
+  if (!assignment || !assignment.course_id) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
   const access = await tutorCanManageCourse(user, assignment.course_id)
   if (access.error) return dependencyFailure(c, 'ASSIGNMENT_ACCESS_FAILED', access.error)
   if (!access.allowed) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
@@ -309,7 +310,8 @@ assignmentsRouter.get('/:id{[0-9a-fA-F-]{36}}', async (c) => {
   const { data: assignment, error: assignmentError } = await supabase.from('assignments').select('*, course:courses!assignments_course_id_fkey(id, name)')
     .eq('id', id).eq('school_id', user.school_id).maybeSingle()
   if (assignmentError) return safeReadFailure(c, 'ASSIGNMENT_LOOKUP_FAILED', assignmentError)
-  if (!assignment) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
+  // Homework for a one-off lesson has no course and is served by the homework routes.
+  if (!assignment || !assignment.course_id) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
   const access = user.role === 'student'
     ? assignment.is_published ? await studentCanAccessCourse(user, assignment.course_id) : { allowed: false }
     : await tutorCanManageCourse(user, assignment.course_id)
@@ -327,7 +329,8 @@ assignmentsRouter.patch('/:id{[0-9a-fA-F-]{36}}', requireMembershipRole('tutor',
   const { data: assignment, error: assignmentError } = await supabase.from('assignments').select('*')
     .eq('id', id).eq('school_id', user.school_id).maybeSingle()
   if (assignmentError) return safeReadFailure(c, 'ASSIGNMENT_LOOKUP_FAILED', assignmentError)
-  if (!assignment) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
+  // Homework for a one-off lesson has no course and is served by the homework routes.
+  if (!assignment || !assignment.course_id) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
   const access = await tutorCanManageCourse(user, assignment.course_id)
   if (access.error) return dependencyFailure(c, 'ASSIGNMENT_ACCESS_FAILED', access.error)
   if (!access.allowed) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
@@ -360,7 +363,8 @@ assignmentsRouter.delete('/:id{[0-9a-fA-F-]{36}}', requireMembershipRole('tutor'
   const { data: assignment, error: assignmentError } = await supabase.from('assignments').select('*')
     .eq('id', id).eq('school_id', user.school_id).maybeSingle()
   if (assignmentError) return safeReadFailure(c, 'ASSIGNMENT_LOOKUP_FAILED', assignmentError)
-  if (!assignment) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
+  // Homework for a one-off lesson has no course and is served by the homework routes.
+  if (!assignment || !assignment.course_id) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
   const access = await tutorCanManageCourse(user, assignment.course_id)
   if (access.error) return dependencyFailure(c, 'ASSIGNMENT_ACCESS_FAILED', access.error)
   if (!access.allowed) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
@@ -423,7 +427,8 @@ assignmentsRouter.post('/:assignmentId/submit', requireMembershipRole('learner')
   const { data: assignment, error: assignmentError } = await supabase.from('assignments').select('*')
     .eq('id', assignmentId).eq('school_id', user.school_id).eq('is_published', true).maybeSingle()
   if (assignmentError) return safeReadFailure(c, 'ASSIGNMENT_LOOKUP_FAILED', assignmentError)
-  if (!assignment) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
+  // Homework for a one-off lesson has no course and is served by the homework routes.
+  if (!assignment || !assignment.course_id) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
   const access = await studentCanAccessCourse(user, assignment.course_id)
   if (access.error) return dependencyFailure(c, 'ASSIGNMENT_ACCESS_FAILED', access.error)
   if (!access.allowed) return c.json({ error: 'Not enrolled', code: 'NOT_ENROLLED' }, 403)
@@ -487,7 +492,8 @@ assignmentsRouter.get('/:assignmentId/submissions', requireMembershipRole('tutor
   const { data: assignment, error: assignmentError } = await supabase.from('assignments').select('*')
     .eq('id', assignmentId).eq('school_id', user.school_id).maybeSingle()
   if (assignmentError) return safeReadFailure(c, 'ASSIGNMENT_LOOKUP_FAILED', assignmentError)
-  if (!assignment) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
+  // Homework for a one-off lesson has no course and is served by the homework routes.
+  if (!assignment || !assignment.course_id) return c.json({ error: 'Assignment not found', code: 'NOT_FOUND' }, 404)
   const access = await tutorCanManageCourse(user, assignment.course_id)
   if (access.error) return dependencyFailure(c, 'ASSIGNMENT_ACCESS_FAILED', access.error)
   if (!access.allowed) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)

@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { listCourseLearnerIds } from '../lib/student-course-access'
+import { workLearnerIds } from '../lib/one-off-lessons'
 
 export type DueMock = {
   id: string; schoolId: string; courseId: string | null; programmeId: string | null
@@ -15,7 +16,7 @@ export type DueTutorLessonStart = {
   startsAt: string
   timezone: string | null
 }
-export type DueAssignment = { id: string; schoolId: string; courseId: string; title: string; courseName: string; deadlineAt: string; recipientIds: string[] }
+export type DueAssignment = { id: string; schoolId: string; courseId: string | null; title: string; courseName: string; deadlineAt: string; recipientIds: string[] }
 export type DueSummaryToWrite = { id: string; schoolId: string }
 
 export type JobsRepository = {
@@ -134,7 +135,7 @@ export const jobsRepository: JobsRepository = {
 
   async findDueAssignments(windowStart, windowEnd, limit) {
     const { data, error } = await supabase.from('assignments')
-      .select('id, school_id, course_id, title, deadline_at, course:courses!assignments_course_id_fkey(name)')
+      .select('id, school_id, course_id, lesson_id, title, deadline_at, course:courses!assignments_course_id_fkey(name)')
       .eq('is_published', true)
       .gte('deadline_at', windowStart.toISOString())
       .lt('deadline_at', windowEnd.toISOString())
@@ -142,10 +143,19 @@ export const jobsRepository: JobsRepository = {
       .limit(limit)
     if (error) throw error
 
+    // Homework for a one-off lesson has no course; it is named by its lesson.
+    const lessonIds = [...new Set((data || []).flatMap((item) => !item.course_id && item.lesson_id ? [item.lesson_id] : []))]
+    const lessonTitles = new Map<string, string>()
+    if (lessonIds.length) {
+      const { data: lessons, error: lessonError } = await supabase.from('live_classes').select('id, title').in('id', lessonIds)
+      if (lessonError) throw lessonError
+      for (const lesson of lessons || []) lessonTitles.set(lesson.id, lesson.title)
+    }
+
     const results: DueAssignment[] = []
     for (const assignment of data || []) {
       const [learnerIds, { data: submissions, error: submissionError }] = await Promise.all([
-        listCourseLearnerIds(assignment.school_id, assignment.course_id),
+        workLearnerIds(assignment.school_id, assignment),
         supabase.from('submissions').select('student_id').eq('school_id', assignment.school_id).eq('assignment_id', assignment.id),
       ])
       if (submissionError) throw submissionError
@@ -153,7 +163,8 @@ export const jobsRepository: JobsRepository = {
       const recipientIds = learnerIds.filter((id) => !submitted.has(id))
       results.push({
         id: assignment.id, schoolId: assignment.school_id, courseId: assignment.course_id,
-        title: assignment.title, courseName: (assignment.course as any)?.name || 'Your course',
+        title: assignment.title,
+        courseName: (assignment.course as any)?.name || (assignment.lesson_id && lessonTitles.get(assignment.lesson_id)) || 'Your course',
         deadlineAt: assignment.deadline_at, recipientIds,
       })
     }

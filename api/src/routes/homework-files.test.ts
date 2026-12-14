@@ -25,6 +25,7 @@ vi.mock('../lib/student-course-access', () => ({
   listCourseLearnerIds: async () => state.learners,
   loadStudentCourseIds: async () => state.studentCourses,
   studentHasCourseAccess: async () => true,
+  hasActiveLearnerMembership: async () => true,
 }))
 vi.mock('../kavi/jobs/maintenance', () => ({ enqueueKaviSuggestionRefreshSafe: vi.fn() }))
 
@@ -163,5 +164,43 @@ describe('homework files (10 HW-01)', () => {
     state.studentCourses = [CA]
     const page = await (await homeworkRouter.request(`/${data.id}`)).json() as any
     expect(page.data.files.map((f: any) => f.title)).toEqual(['File 1'])
+  })
+
+  describe('for a one-off lesson (no course)', () => {
+    const ONE_OFF = '66666666-6666-4666-8666-000000000010'
+    const NOT_MINE = '66666666-6666-4666-8666-000000000011'
+    const S2 = '44444444-4444-4444-8444-000000000002'
+    const oneOffBody = (lessonId: string, extra: Row = {}) => ({ lesson_id: lessonId, title: 'Fractions', deadline_at: '2037-03-05T17:00:00.000Z', resource_ids: [], ...extra })
+
+    beforeEach(() => {
+      state.manageable = new Set()
+      state.tables.live_classes = [
+        { id: ONE_OFF, school_id: 'school-1', course_id: null, students_managed: true, tutor_id: 'tutor-1', title: 'Maths help', scheduled_at: '2037-03-01T10:00:00Z' },
+        { id: NOT_MINE, school_id: 'school-1', course_id: null, students_managed: true, tutor_id: 'tutor-2', title: 'Physics help', scheduled_at: '2037-03-01T10:00:00Z' },
+      ]
+      state.tables.lesson_students = [{ school_id: 'school-1', lesson_id: ONE_OFF, student_id: S1, removed_at: null }]
+    })
+
+    it('lets the tutor teaching it set homework, with no course', async () => {
+      const response = await homeworkRouter.request('/', post(oneOffBody(ONE_OFF)))
+      expect(response.status).toBe(201)
+      expect(state.tables.assignments.at(-1)).toMatchObject({ course_id: null, lesson_id: ONE_OFF })
+    })
+
+    it('refuses another tutor, and students who are not in the lesson', async () => {
+      expect((await homeworkRouter.request('/', post(oneOffBody(NOT_MINE)))).status).toBe(403)
+      const outsider = await homeworkRouter.request('/', post(oneOffBody(ONE_OFF, { for_student_ids: [S2] })))
+      expect(outsider.status).toBe(400)
+      expect(state.tables.assignments).toHaveLength(0)
+    })
+
+    it('shows the homework to a student in the lesson and to nobody else', async () => {
+      const { data } = await (await homeworkRouter.request('/', post(oneOffBody(ONE_OFF)))).json() as any
+      state.role = 'learner'
+      state.user = { id: S1 }
+      expect((await homeworkRouter.request(`/${data.id}`)).status).toBe(200)
+      state.user = { id: S2 }
+      expect((await homeworkRouter.request(`/${data.id}`)).status).toBe(404)
+    })
   })
 })

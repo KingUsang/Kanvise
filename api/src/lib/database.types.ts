@@ -128,14 +128,14 @@ isOneToOne: false
                   ]
       },"assignments": {
                   Row: {
-                    "attachment_file_key": string | null,"attachment_file_name": string | null,"course_id": string,"created_at": string,"deadline_at": string,"description": string,"id": string,"is_published": boolean,"school_id": string,"title": string,"tutor_id": string,"updated_at": string
+                    "attachment_file_key": string | null,"attachment_file_name": string | null,"course_id": string | null,"created_at": string,"deadline_at": string,"description": string,"id": string,"is_published": boolean,"lesson_id": string | null,"school_id": string,"title": string,"tutor_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attachment_file_key"?: string | null,"attachment_file_name"?: string | null,"course_id": string,"created_at"?: string,"deadline_at": string,"description": string,"id"?: string,"is_published"?: boolean,"school_id": string,"title": string,"tutor_id": string,"updated_at"?: string
+                    "attachment_file_key"?: string | null,"attachment_file_name"?: string | null,"course_id"?: string | null,"created_at"?: string,"deadline_at": string,"description": string,"id"?: string,"is_published"?: boolean,"lesson_id"?: string | null,"school_id": string,"title": string,"tutor_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "attachment_file_key"?: string | null,"attachment_file_name"?: string | null,"course_id"?: string,"created_at"?: string,"deadline_at"?: string,"description"?: string,"id"?: string,"is_published"?: boolean,"school_id"?: string,"title"?: string,"tutor_id"?: string,"updated_at"?: string
+                    "attachment_file_key"?: string | null,"attachment_file_name"?: string | null,"course_id"?: string | null,"created_at"?: string,"deadline_at"?: string,"description"?: string,"id"?: string,"is_published"?: boolean,"lesson_id"?: string | null,"school_id"?: string,"title"?: string,"tutor_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

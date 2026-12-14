@@ -479,14 +479,14 @@ dashboardRouter.get("/student", async (c) => {
     .slice(0, 4)
     .map((item) => ({
       ...item,
-      course_name: courseNames.get(item.course_id) || "Course",
+      course_name: (item.course_id && courseNames.get(item.course_id)) || "Course",
     }));
   const recentUpdates = [
     ...(assignments || []).map((item) => ({
       id: item.id,
       type: "assignment",
       title: item.title,
-      course_name: courseNames.get(item.course_id) || "Course",
+      course_name: (item.course_id && courseNames.get(item.course_id)) || "Course",
       occurred_at: item.created_at,
       href: `/dashboard/student/assignments`,
     })),
@@ -494,7 +494,7 @@ dashboardRouter.get("/student", async (c) => {
       id: item.id,
       type: "material",
       title: item.title,
-      course_name: courseNames.get(item.course_id) || "Course",
+      course_name: (item.course_id && courseNames.get(item.course_id)) || "Course",
       occurred_at: item.created_at,
       href: `/dashboard/student/materials`,
     })),
@@ -693,7 +693,7 @@ dashboardRouter.get("/student/progress", async (c) => {
         courses: courses || [],
         classes: (classes || []).flatMap((item) => item.course_id ? [{ id: item.id, course_id: item.course_id }] : []),
         attendance: attendance || [],
-        assignments: assignments || [],
+        assignments: (assignments || []).flatMap((item) => item.course_id ? [{ id: item.id, course_id: item.course_id }] : []),
         submissions: submissions || [],
         mocks: [
           ...(mocks || []).filter((mock) =>
