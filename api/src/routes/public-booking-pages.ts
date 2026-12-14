@@ -8,6 +8,7 @@ import { ensureStudentRecord } from '../payments/confirm-order'
 import { bookUrl, hashPaymentToken, lessonBookingToken, offerToken } from '../payments/tokens'
 import { loadOfferById, offerAvailability, offerPriceDisplay } from '../payments/offers'
 import { BOOK_ERRORS } from './public-booking'
+import { browserTimezoneField, saveBrowserTimezone } from '../lib/person-timezone'
 
 /*
  * The public booking page (/b/:slug). Anyone with the link may take a free time
@@ -78,6 +79,7 @@ const bookSchema = z.object({
   starts_at: z.string().datetime(),
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().toLowerCase().email().max(254),
+  timezone: browserTimezoneField,
 }).strict()
 
 publicBookingPagesRouter.post('/:slug', async (c) => {
@@ -94,6 +96,7 @@ publicBookingPagesRouter.post('/:slug', async (c) => {
     if (!(await freeTimes(found.page)).includes(start)) return c.json({ error: 'Someone just took that time. Pick another.', code: 'SLOT_TAKEN' }, 409)
     const student = await ensureStudentRecord({ schoolId: found.page.school_id, invitedBy: found.page.created_by, name: parsed.data.name, email: parsed.data.email, phone: null })
     if ('refused' in student) return c.json({ error: "That email belongs to the teaching team. Use the student's email.", code: 'STAFF_EMAIL' }, 409)
+    await saveBrowserTimezone(student.studentId, parsed.data.timezone)
     const id = randomUUID()
     const token = lessonBookingToken(id)
     const { error } = await db.rpc('book_free_lesson', {

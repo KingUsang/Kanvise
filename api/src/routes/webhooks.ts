@@ -57,6 +57,36 @@ const findByEarlierRoom = async (roomId: string, columns: string) => {
   return (supabase as any).from('live_classes').select(columns).eq('id', lessonId).maybeSingle()
 }
 
+// A person's identity in a room: their profile id, or `guest_<id>` for an open-link guest. The recorder is neither.
+const GUEST_IDENTITY = /^guest_[0-9a-f-]{36}$/i
+const isPersonIdentity = (identity: unknown) => typeof identity === 'string' && (UUID_PATTERN.test(identity) || GUEST_IDENTITY.test(identity))
+const identityOf = (payload: any) => payload?.participant?.user_id || payload?.participant?.identity
+
+/**
+ * PlugNmeet's End meeting closes the room at once: everyone in it leaves and room_finished follows within a second
+ * (staging, 12 Dec: people left at 10:14:39.7 to 10:14:40.5, room_finished at 10:14:40.8). A room that closes on its
+ * own only does so after it has stood empty for a while (on 12 Dec a room left empty for 29 s was still open), so a
+ * person leaving in the last few seconds before room_finished means someone closed the room from inside.
+ */
+export const CLOSED_FROM_ROOM_WINDOW_MS = 10_000
+
+async function roomWasClosedFromInside(db: any, roomId: string, finishedAt: Date) {
+  const { data, error } = await db.from('plugnmeet_webhook_inbox').select('payload')
+    .eq('room_id', roomId).eq('event_name', 'participant_left')
+    .gte('received_at', new Date(finishedAt.getTime() - CLOSED_FROM_ROOM_WINDOW_MS).toISOString())
+    .lte('received_at', finishedAt.toISOString()).limit(50)
+  if (error) throw error
+  return (data || []).some((row: any) => isPersonIdentity(identityOf(row.payload)))
+}
+
+// Whether any person ever joined any room of the lesson. Rooms are named `<lesson id>-gN`.
+async function anyoneEverJoined(db: any, lessonId: string) {
+  const { data, error } = await db.from('plugnmeet_webhook_inbox').select('payload')
+    .like('room_id', `${lessonId}%`).eq('event_name', 'participant_joined').limit(200)
+  if (error) throw error
+  return (data || []).some((row: any) => isPersonIdentity(identityOf(row.payload)))
+}
+
 export const webhooksRouter = new Hono()
 
 function validRecorderSignature(body: string, supplied: string | null | undefined) {
@@ -91,7 +121,7 @@ webhooksRouter.post('/plugnmeet', async (c) => {
     event_name: eventName,
     room_id: roomId,
     payload: event,
-  }, { onConflict: 'provider_event_id', ignoreDuplicates: true }).select('id, processed_at, attempts').maybeSingle()
+  }, { onConflict: 'provider_event_id', ignoreDuplicates: true }).select('id, processed_at, attempts, received_at').maybeSingle()
   if (inboxError) {
     console.error('[webhook/plugnmeet] inbox insert failed:', inboxError)
     return c.text('Retry', 500)
@@ -99,7 +129,7 @@ webhooksRouter.post('/plugnmeet', async (c) => {
   // Retried delivery must re-run an event which was persisted but not fully
   // processed; otherwise a temporary database failure loses the event forever.
   const inbox = inserted || (await (supabase as any).from('plugnmeet_webhook_inbox')
-    .select('id, processed_at, attempts').eq('provider_event_id', eventId).maybeSingle()).data
+    .select('id, processed_at, attempts, received_at').eq('provider_event_id', eventId).maybeSingle()).data
   if (inbox?.processed_at) return c.text('OK', 200)
 
   const db = supabase as any
@@ -122,7 +152,7 @@ webhooksRouter.post('/plugnmeet', async (c) => {
     // Only a person has attendance or presence. The recorder and other room bots have their own, non-id identities.
     const isPerson = UUID_PATTERN.test(participantIdentity)
 
-    const columns = 'id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id, started_at'
+    const columns = 'id, school_id, status, course_id, tutor_id, classroom_provider, provider_room_id, started_at, lesson_started_at'
     let { data: liveClass } = check(await findByRoom(roomId, columns))
     // Anything else from an earlier room is stale and changes nothing.
     if (!liveClass && eventName === 'recording_proceeded') {
@@ -209,6 +239,21 @@ webhooksRouter.post('/plugnmeet', async (c) => {
       const { data: record } = check(await db.from('attendance_records').select('id, joined_at').eq('live_class_id', liveClass.id).eq('student_id', participantIdentity).is('left_at', null).order('joined_at', { ascending: false }).limit(1).maybeSingle())
       if (record) check(await db.from('attendance_records').update({ left_at: leftAt.toISOString(), duration_seconds: Math.max(0, Math.round((leftAt.getTime() - new Date(record.joined_at).getTime()) / 1000)) }).eq('id', record.id))
     }
+    // End meeting pressed inside PlugNmeet closes the room of a started lesson. That ends the lesson, as Kanvise's own
+    // End lesson would, instead of treating it as a lost connection and putting the lesson back to scheduled (item 8).
+    // It ends as an automatic end, so the tutor can still restart it for 60 minutes if it was a mistake.
+    if (eventName === 'room_finished' && ['ready', 'live'].includes(liveClass.status) && liveClass.lesson_started_at
+        && liveClass.provider_room_id === roomId) {
+      const finishedAt = inbox?.received_at ? new Date(inbox.received_at) : new Date()
+      if (await roomWasClosedFromInside(db, roomId, finishedAt)) {
+        const { error: endError } = await db.rpc('end_lesson', {
+          p_school_id: liveClass.school_id, p_actor_id: null, p_lesson_id: liveClass.id, p_automatic: true,
+        })
+        if (endError) throw endError
+        console.info('live_class.plugnmeet_room_closed_from_inside', { event_id: eventId, room_id: roomId, class_id: liveClass.id })
+        liveClass = { ...liveClass, status: 'ending' }
+      }
+    }
     if (eventName === 'room_finished' && liveClass.status === 'ending') {
       const endedAt = new Date().toISOString()
       check(await db.from('live_classes').update({
@@ -241,6 +286,13 @@ webhooksRouter.post('/plugnmeet', async (c) => {
       console.warn('live_class.plugnmeet_webhook_recovery_prepared', {
         event_id: eventId, room_id: roomId, class_id: liveClass.id, previous_status: liveClass.status,
       })
+      // Start lesson was pressed but nobody ever got into a room, so the lesson never began. Forget that start, so
+      // "Running" and the recordings list count from the real start once someone is in (item 9).
+      if (liveClass.lesson_started_at && !(await anyoneEverJoined(db, liveClass.id))) {
+        check(await db.from('live_classes').update({ lesson_started_at: null, lesson_started_by: null, started_at: null })
+          .eq('id', liveClass.id).eq('status', 'scheduled').is('provider_room_id', null))
+        console.info('live_class.plugnmeet_unused_start_cleared', { event_id: eventId, room_id: roomId, class_id: liveClass.id })
+      }
     }
     if (eventName === 'room_finished') {
       const endedAt = new Date()

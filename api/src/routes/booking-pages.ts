@@ -7,12 +7,14 @@ import { UUID_PATTERN } from '../lib/product-courses'
 import { ensureDefaultHours, hoursSource } from '../payments/booking'
 import { hashPaymentToken, offerToken, pageUrl } from '../payments/tokens'
 import { formatMinor, MAX_PRICE_MINOR, PRICE_CURRENCIES, toMinor } from '../payments/money'
+import { addStudentsRefusal, canAddStudents } from '../lib/student-intake'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
 /*
  * Booking links, the tutor side (22 payments and booking, Booking links).
- * A tutor makes and turns off their own. An admin sees every link of the account
- * and can make one for any tutor in it.
+ * Whoever books through one becomes a student, so only the roles in
+ * ROLES_THAT_ADD_STUDENTS make one (admins today); an admin can make one for any
+ * tutor in the account. A tutor sees and turns off the links made for them.
  * Only owners and admins put a price on one, as with payment links.
  */
 
@@ -57,7 +59,11 @@ bookingPagesRouter.get('/', staff, async (c) => {
       if (profiles.error) throw profiles.error
       for (const row of profiles.data || []) names.set(row.id, [row.first_name, row.last_name].filter(Boolean).join(' '))
     }
-    return c.json({ data: { pages: rows.map((page) => pageOut(page, priced.get(page.offer_id ?? '') ?? null, names.get(page.tutor_id) ?? null)), hours: await hoursSource(accountOf(c).id, userOf(c).id) } })
+    return c.json({ data: {
+      pages: rows.map((page) => pageOut(page, priced.get(page.offer_id ?? '') ?? null, names.get(page.tutor_id) ?? null)),
+      hours: await hoursSource(accountOf(c).id, userOf(c).id),
+      can_create: canAddStudents(accountOf(c).role),
+    } })
   } catch (error) {
     return failed(c, error, 'load your booking links')
   }
@@ -88,6 +94,7 @@ bookingPagesRouter.post('/', staff, async (c) => {
   const { price, currency = 'NGN' } = parsed.data
   const priceMinor = price === undefined ? null : toMinor(price)
   if (price !== undefined && (priceMinor === null || priceMinor > MAX_PRICE_MINOR)) return c.json({ error: 'Enter a price greater than zero.', code: 'VALIDATION_ERROR', details: { field: 'price' } }, 400)
+  if (!canAddStudents(accountOf(c).role)) return c.json(addStudentsRefusal(accountOf(c).membershipRole, 'make a booking link'), 403)
   if (priceMinor !== null && accountOf(c).role !== 'admin') return c.json({ error: 'Ask an admin to make a paid link.', code: 'FORBIDDEN' }, 403)
   try {
     const account = accountOf(c)

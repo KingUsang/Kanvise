@@ -4,8 +4,11 @@ import { apiRequest } from '@/lib/api-request'
 /** The tutor's own booking links (22 payments and booking, Free booking links). */
 
 export type BookingPage = { id: string; tutor_id: string; tutor_name?: string | null; title: string; duration_minutes: number; active: boolean; url: string; price?: string | null }
-/** `hours` says whether the times are the defaults or the tutor's own. */
-export type BookingPages = { pages: BookingPage[]; hours: 'default' | 'own' }
+/**
+ * `hours` says whether the times are the defaults or the tutor's own.
+ * `can_create` says whether this person may make a link (admins only today).
+ */
+export type BookingPages = { pages: BookingPage[]; hours: 'default' | 'own'; can_create?: boolean }
 
 export const bookingPageKeys = { all: ['booking-pages'] as const, list: (accountId: string | null | undefined) => ['booking-pages', accountId ?? null] as const }
 

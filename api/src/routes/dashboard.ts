@@ -23,6 +23,7 @@ import { countHomeworkToMark, countHomeworkWaitingOver3Days } from "./homework";
 import { isHeldInvitation } from "../lib/account-invitations";
 import { loadWaitingInvitations } from "../lib/waiting-students";
 import { loadAttachedNotes } from "../lib/resources";
+import { canAddStudents } from "../lib/student-intake";
 
 export const dashboardRouter = new Hono<{ Variables: Variables }>();
 
@@ -774,6 +775,8 @@ dashboardRouter.get("/capabilities", async (c) => {
       // Switch role (19 TM-10, 20 DM-01): the view this request acts in and
       // the views the person may ask for.
       can_teach: canTeach,
+      // Booking links and Calendly add students; who may set them up (lib/student-intake).
+      can_add_students: canAddStudents(activeRole),
       active_view: user.role === "admin" || user.role === "tutor" ? user.role : "student",
       available_views:
         account?.membershipRole === "admin"

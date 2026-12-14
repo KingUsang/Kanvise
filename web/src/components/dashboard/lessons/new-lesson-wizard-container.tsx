@@ -53,9 +53,10 @@ export function NewLessonWizardContainer({ open, onClose, onCreated, lockedCours
     enabled: open && session.isSuccess && canOneOff,
   })
   // People who teach make booking links for their own time; agency admins also for their tutors.
+  // Whoever books becomes a student, so only those who may add students make one (admins today).
   const teaches = Boolean(caps?.isTutor || session.data?.view.canTeach)
   const forTutors = adminView && caps?.organisationType === 'centre'
-  const canBook = teaches || forTutors
+  const canBook = (teaches || forTutors) && caps?.canAddStudents !== false
   const tutors = useQuery({ queryKey: ['lesson-wizard-tutors', accountId], queryFn: () => fetchTutors({ status: 'active', q: '' }), enabled: open && session.isSuccess && forTutors, retry: false })
   // Add tutor needs the courses a new tutor can be put on.
   const courseChoices = useQuery({ queryKey: ['team-roster', accountId, 'courses'], queryFn: fetchCourseChoices, enabled: open && addingTutor && forTutors })

@@ -523,6 +523,12 @@ settingsRouter.post('/data/students/:id/delete', adminOnly, async (c) => {
     // keep pointing at this one. The tutor sees the same answer either way.
     await syncSignInHint('settings', student.supabase_auth_id, data.remaining_school_id ?? null)
   }
+  // A student with no sign-in is known to analytics by their profile id (a link student or booking guest). Once nothing
+  // else keeps their profile, that person goes too.
+  if (!student.supabase_auth_id && !data.remaining_school_id) {
+    const analyticsResult = await deleteAnalyticsPerson(student.id)
+    if (analyticsResult === 'failed') console.error('settings.student_analytics_delete_failed', { person_id: student.id })
+  }
   // The avatar belongs to the shared profile, and an older database function counted it only when the profile was cleared.
   // Leaving it out keeps every value in the answer the same whether or not the person is in another account.
   const counts = Object.fromEntries(Object.entries(data.counts as Record<string, number>).filter(([table]) => table !== 'avatar_configs'))

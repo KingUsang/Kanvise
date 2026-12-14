@@ -115,6 +115,7 @@ describe('dashboard account policy', () => {
         is_admin: true,
         is_tutor: true,
         can_teach: false,
+        can_add_students: true,
         active_view: 'admin',
         available_views: ['admin'],
         organisation_type: 'centre',
@@ -142,7 +143,7 @@ describe('dashboard account policy', () => {
 
     const response = await dashboardRouter.request('/capabilities')
 
-    expect(await response.json()).toMatchObject({ data: { is_admin: true, can_teach: true, active_view: 'admin', available_views: ['admin', 'tutor'] } })
+    expect(await response.json()).toMatchObject({ data: { is_admin: true, can_teach: true, can_add_students: true, active_view: 'admin', available_views: ['admin', 'tutor'] } })
   })
 
   it('reports the tutor view as the active view and no admin capability after Switch role', async () => {
@@ -152,7 +153,7 @@ describe('dashboard account policy', () => {
 
     const response = await dashboardRouter.request('/capabilities')
 
-    expect(await response.json()).toMatchObject({ data: { is_admin: false, is_tutor: true, can_teach: true, active_view: 'tutor', available_views: ['admin', 'tutor'] } })
+    expect(await response.json()).toMatchObject({ data: { is_admin: false, is_tutor: true, can_teach: true, can_add_students: false, active_view: 'tutor', available_views: ['admin', 'tutor'] } })
   })
 
   it('offers a tutor only the tutor view', async () => {
@@ -162,7 +163,7 @@ describe('dashboard account policy', () => {
 
     const response = await dashboardRouter.request('/capabilities')
 
-    expect(await response.json()).toMatchObject({ data: { is_admin: false, can_teach: false, active_view: 'tutor', available_views: ['tutor'] } })
+    expect(await response.json()).toMatchObject({ data: { is_admin: false, can_teach: false, can_add_students: false, active_view: 'tutor', available_views: ['tutor'] } })
   })
 
   it('still answers when the profile photo cannot be read', async () => {

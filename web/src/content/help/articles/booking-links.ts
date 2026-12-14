@@ -6,7 +6,7 @@ export const bookingLinksArticle: HelpArticle = {
   summary: 'Create shareable booking links where students pick a free slot (and pay via Paystack on paid links) with no account required.',
   intro: 'Stop going back and forth on WhatsApp trying to find a free hour. Share one Kanvise booking link so students pick from your real open slots in their own time zone — and on paid links, pay before locking in the lesson.',
   prerequisites: [
-    'Anyone who teaches can create **free** booking links for themselves. Agency Admins can create booking links for **any tutor** in the agency.',
+    'Whoever books through a link becomes your student, so only **Admins** create booking links: an **Independent Tutor** for themselves, and an **Agency Admin** for themselves or **any tutor** in the agency. An agency Tutor sees the links made for them and can turn them off.',
     'To create a **Paid** booking link, you need an **Independent Tutor** or **Agency Admin** account with a verified payout bank account under [Payments](/dashboard/payments){external}.',
   ],
   audience: 'teaching',
@@ -14,7 +14,7 @@ export const bookingLinksArticle: HelpArticle = {
   icon: 'calendar',
   minutes: 4,
   owner: 'Payments & Scheduling',
-  lastVerified: '2026-12-13',
+  lastVerified: '2026-12-14',
   synonyms: [
     'booking link',
     'booking page',

@@ -12,7 +12,7 @@ import { webhooksRouter } from './webhooks'
 
 const STUDENT = '11111111-1111-4111-8111-111111111111'
 
-type Call = { table: string; op: string; payload?: any }
+type Call = { table: string; op: string; payload?: any; eq?: Record<string, unknown> }
 
 // Minimal chainable query fake. `respond` decides each awaited result.
 function install(respond: (call: Call) => { data?: any; error?: any }) {
@@ -29,6 +29,7 @@ function install(respond: (call: Call) => { data?: any; error?: any }) {
         }
         return (...args: any[]) => {
           if (['insert', 'update', 'upsert'].includes(prop)) call = { ...call, op: prop, payload: args[0] }
+          if (prop === 'eq') call = { ...call, eq: { ...call.eq, [args[0]]: args[1] } }
           return builder
         }
       },
@@ -227,5 +228,55 @@ describe('PlugNmeet webhook inbox', () => {
     const done = calls.filter((call) => call.table === 'plugnmeet_webhook_inbox' && call.op === 'update')
     expect(done[0].payload).toMatchObject({ outcome: 'ignored_no_room' })
     expect(done[0].payload.processed_at).toBeTruthy()
+  })
+})
+
+describe('PlugNmeet room closing (items 8 and 9)', () => {
+  beforeEach(() => { mocks.from.mockReset(); mocks.rpc.mockReset(); mocks.hasAccess.mockReset(); mocks.rpc.mockResolvedValue({ data: null, error: null }) })
+
+  const ROOM = 'room-1'
+  const started = { ...liveClass, lesson_started_at: '2026-12-12T09:37:00Z' }
+  const finished = () => post(JSON.stringify({ id: 'evt-9', event: 'room_finished', room: { room_id: ROOM } }))
+  const left = (identity: string) => ({ payload: { participant: { user_id: identity } } })
+  const respond = (lesson: any, inbox: { left?: any[]; joined?: any[] }) => install((call) => {
+    if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'upsert') return { data: { id: 'i1', processed_at: null, attempts: 0, received_at: '2026-12-12T10:14:40.811Z' } }
+    if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'select' && call.eq?.event_name === 'participant_left') return { data: inbox.left || [] }
+    if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'select' && call.eq?.event_name === 'participant_joined') return { data: inbox.joined || [] }
+    if (call.table === 'live_classes' && call.op === 'select') return { data: lesson }
+    return {}
+  })
+
+  it('ends a started lesson when End meeting closes the room with people in it', async () => {
+    const calls = respond(started, { left: [left('RECORDER_BOT'), left('t1-0000'), left(STUDENT)] })
+    expect((await finished()).status).toBe(200)
+    expect(mocks.rpc).toHaveBeenCalledWith('end_lesson', { p_school_id: 's1', p_actor_id: null, p_lesson_id: 'class-1', p_automatic: true })
+    expect(mocks.rpc).not.toHaveBeenCalledWith('prepare_live_class_provider_recovery', expect.anything())
+    const completed = calls.filter((call) => call.table === 'live_classes' && call.op === 'update' && call.payload?.status === 'completed')
+    expect(completed).toHaveLength(1)
+  })
+
+  it('still reopens the room when it closed after standing empty', async () => {
+    const calls = respond(started, { left: [left('RECORDER_BOT')], joined: [left(STUDENT)] })
+    expect((await finished()).status).toBe(200)
+    expect(mocks.rpc).not.toHaveBeenCalledWith('end_lesson', expect.anything())
+    expect(mocks.rpc).toHaveBeenCalledWith('prepare_live_class_provider_recovery', { p_live_class_id: 'class-1', p_provider_room_id: ROOM })
+    // Someone was taught, so the real start is kept.
+    expect(calls.filter((call) => call.table === 'live_classes' && call.op === 'update' && 'lesson_started_at' in (call.payload || {}))).toHaveLength(0)
+  })
+
+  it('does not end a lesson that was never started when its room closes', async () => {
+    respond({ ...liveClass, lesson_started_at: null }, { left: [left(STUDENT)] })
+    expect((await finished()).status).toBe(200)
+    expect(mocks.rpc).not.toHaveBeenCalledWith('end_lesson', expect.anything())
+    expect(mocks.rpc).toHaveBeenCalledWith('prepare_live_class_provider_recovery', expect.anything())
+  })
+
+  it('forgets a start when nobody ever got into any room of the lesson', async () => {
+    const calls = respond({ ...started, status: 'ready' }, { left: [], joined: [left('RECORDER_BOT')] })
+    expect((await finished()).status).toBe(200)
+    const cleared = calls.filter((call) => call.table === 'live_classes' && call.op === 'update' && 'lesson_started_at' in (call.payload || {}))
+    expect(cleared).toHaveLength(1)
+    expect(cleared[0].payload).toEqual({ lesson_started_at: null, lesson_started_by: null, started_at: null })
+    expect(cleared[0].eq).toMatchObject({ id: 'class-1', status: 'scheduled' })
   })
 })

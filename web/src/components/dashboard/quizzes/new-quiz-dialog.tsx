@@ -56,12 +56,16 @@ type Props = {
   /** Pre-fills and locks the course when opened from a course context. */
   courseId?: string
   courseName?: string
+  /** The lesson the quiz is set from, kept on the new quiz. */
+  lessonId?: string
+  /** Kavi writes questions from course plan topics, so a one-off lesson (no plan) leaves it out. */
+  allowKavi?: boolean
 }
 
-export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }: Props) {
+export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName, lessonId, allowKavi = true }: Props) {
   const courses = useCourses()
   const kavi = useKaviAvailability(open)
-  const canGenerateQuiz = Boolean(kavi.data?.features.quiz_questions)
+  const canGenerateQuiz = Boolean(allowKavi && kavi.data?.features.quiz_questions)
 
   const [step, setStep] = useState<'start' | 'kavi-config' | 'build'>('start')
   const [selectedCourse, setSelectedCourse] = useState(courseId ?? '')
@@ -89,6 +93,7 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
     try {
       const result = await saveQuizDraft({
         course_id: targetCourseId,
+        ...(lessonId ? { lesson_id: lessonId } : {}),
         title: '',
         questions: [{
           body: '',
@@ -118,6 +123,7 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
     try {
       const result = await saveQuizDraft({
         course_id: targetCourseId,
+        ...(lessonId ? { lesson_id: lessonId } : {}),
         title: '',
         questions: [],
       })

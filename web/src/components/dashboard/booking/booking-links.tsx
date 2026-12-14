@@ -34,6 +34,9 @@ export function BookingLinks({ compact = false, onNew }: { compact?: boolean; on
   if (!query.data?.pages) return null
   // An admin's list holds the whole account's links. Home is about their own.
   const mine = compact ? query.data.pages.filter((page) => page.tutor_id === userId) : query.data.pages
+  // Only those who may add students make a link (admins today). Others still see and turn off the ones made for them.
+  const canCreate = query.data.can_create !== false
+  if (!canCreate && mine.length === 0) return null
   const refresh = () => queryClient.invalidateQueries({ queryKey: bookingPageKeys.all })
 
   async function toggle(page: BookingPage) {
@@ -53,7 +56,7 @@ export function BookingLinks({ compact = false, onNew }: { compact?: boolean; on
         <CalendarPlus aria-hidden="true" className="size-4 shrink-0 text-dashboard-entity-lesson" />
         <p className="min-w-0 flex-1 text-sm text-dashboard-foreground">Let students book a lesson with you</p>
         {mine.length > 0 ? <LinkButton href={LINKS_HREF} variant="quiet">See booking links</LinkButton> : null}
-        <LinkButton href={NEW_LINK_HREF} variant="outline">New booking link</LinkButton>
+        {canCreate ? <LinkButton href={NEW_LINK_HREF} variant="outline">New booking link</LinkButton> : null}
       </div>
     )
   }
@@ -73,7 +76,7 @@ export function BookingLinks({ compact = false, onNew }: { compact?: boolean; on
         <>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Booking links</h2>
-          <Button variant="outline" icon={<Plus aria-hidden="true" className="size-4" />} onClick={onNew}>New booking link</Button>
+          {canCreate ? <Button variant="outline" icon={<Plus aria-hidden="true" className="size-4" />} onClick={onNew}>New booking link</Button> : null}
         </div>
         <div className="grid items-start gap-3 lg:grid-cols-2">
           {mine.map((page, at) => (

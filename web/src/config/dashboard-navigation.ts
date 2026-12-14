@@ -1,6 +1,8 @@
 export type DashboardCapabilities = {
   isAdmin: boolean
   isTutor: boolean
+  /** May make booking links or connect Calendly, which add students (API lib/student-intake). */
+  canAddStudents?: boolean
   setupRequired?: boolean
   organisationType?: 'centre' | 'independent'
 }
