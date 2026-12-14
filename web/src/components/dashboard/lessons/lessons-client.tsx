@@ -115,7 +115,7 @@ export function LessonsClient() {
         onViewChange={(next) => replaceParams({ view: next === 'links' ? 'links' : null })}
         filters={filters}
         // An admin can always schedule: with no course the wizard opens as a one-off lesson.
-        canSchedule={adminView || Boolean(list.data?.hasCourses) || hasLinks}
+        canSchedule={adminView || Boolean(list.data?.hasCourses) || (hasLinks && caps?.canAddStudents !== false)}
         canCreateCourse={adminView}
         showTutors={showTutors}
         tutors={tutors}

@@ -10,7 +10,7 @@ export const whoCanSeeWhatArticle: HelpArticle = {
   icon: 'shield',
   minutes: 3,
   owner: 'Security & Tenancy',
-  lastVerified: '2026-12-12',
+  lastVerified: '2026-12-14',
   synonyms: [
     'permissions',
     'roles',
@@ -66,7 +66,7 @@ export const whoCanSeeWhatArticle: HelpArticle = {
             values: [
               { state: 'yes', label: 'Free & paid' },
               { state: 'yes', label: 'For any tutor' },
-              { state: 'own', label: 'Own free links & hours' },
+              { state: 'own', label: 'Links made for them & own hours' },
               { state: 'no', label: 'Books only' },
             ],
           },
@@ -158,11 +158,11 @@ export const whoCanSeeWhatArticle: HelpArticle = {
       faqs: [
         {
           q: 'Can an agency Tutor connect their own Calendly?',
-          a: 'Yes. Every person who teaches — Independent Tutor, teaching Admin, or agency Tutor — connects and manages their own Calendly under Settings → Availability.',
+          a: 'No. Anyone who books on a connected Calendly becomes a student, and only Admins add students. An Independent Tutor or a teaching Admin connects their own under Settings → Availability.',
         },
         {
           q: 'Can an agency Tutor create a paid booking link?',
-          a: 'No. Agency Tutors can create free booking links for themselves. Only agency Admins (with a verified payout bank account) can create paid booking links — and they can create them on behalf of any tutor in the agency.',
+          a: 'No. Agency Tutors do not create booking links, because whoever books becomes a student. Agency Admins create free or paid links (paid ones need a verified payout bank account) for any tutor in the agency.',
         },
       ],
     },

@@ -10,7 +10,7 @@ export const availabilityAndCalendlyArticle: HelpArticle = {
   icon: 'calendar',
   minutes: 3,
   owner: 'Payments & Scheduling',
-  lastVerified: '2026-12-13',
+  lastVerified: '2026-12-14',
   synonyms: [
     'availability',
     'weekly hours',
@@ -99,8 +99,8 @@ export const availabilityAndCalendlyArticle: HelpArticle = {
           a: 'Not directly yet. Every Kanvise lesson and booking email includes a standard calendar invite file you can add to Google Calendar in one tap, and Calendly two-way sync is live today.',
         },
         {
-          q: 'In an agency, does connecting Calendly affect other tutors?',
-          a: 'No. Calendly is connected per tutor — each tutor connects and manages their own Calendly under Settings → Availability.',
+          q: 'In an agency, can every tutor connect Calendly?',
+          a: 'No. Anyone who books on a connected Calendly becomes a student, so only Admins connect one. Each connection is your own and does not affect other tutors.',
         },
       ],
     },

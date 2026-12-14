@@ -60,6 +60,8 @@ beforeEach(() => {
 
 describe('booking links, tutor side', () => {
   it('makes a link for a tutor with no hours, with a second address when the first is taken', async () => {
+    // An independent tutor is the admin of their own account.
+    mocks.account = { id: A, role: 'admin', membershipRole: 'admin' }
     const first = await send(bookingPagesRouter, 'POST', '/', { title: 'Trial lesson', duration_minutes: 60 })
     expect(first.status).toBe(201)
     expect((await first.json()).data.url).toMatch(/\/b\/tess$/)
@@ -69,6 +71,7 @@ describe('booking links, tutor side', () => {
     const list = await (await bookingPagesRouter.request('/')).json()
     expect(list.data.hours).toBe('default')
     expect(list.data.pages).toHaveLength(2)
+    expect(list.data.can_create).toBe(true)
   })
 
   it('lets an admin make a link for another tutor, but not a tutor', async () => {
@@ -94,9 +97,29 @@ describe('booking links, tutor side', () => {
   })
 
   it('refuses someone who does not teach, and a length outside 15 minutes to 4 hours', async () => {
+    mocks.account = { id: A, role: 'admin', membershipRole: 'admin' }
     expect((await send(bookingPagesRouter, 'POST', '/', { title: 'X', duration_minutes: 10 })).status).toBe(400)
     mocks.db.rpcHandlers.course_tutor_is_eligible = () => ({ data: false })
     expect((await send(bookingPagesRouter, 'POST', '/', { title: 'X', duration_minutes: 60 })).status).toBe(409)
+  })
+
+  it('leaves making a link to admins, since whoever books becomes a student', async () => {
+    mocks.account = { id: A, role: 'tutor', membershipRole: 'tutor' }
+    const refused = await send(bookingPagesRouter, 'POST', '/', { title: 'Trial lesson', duration_minutes: 60 })
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toMatchObject({ code: 'FORBIDDEN', error: 'Ask an admin to make a booking link.' })
+    expect(mocks.db.tables.booking_pages).toHaveLength(0)
+    expect((await (await bookingPagesRouter.request('/')).json()).data.can_create).toBe(false)
+    // An admin working in the Tutor view is told to switch.
+    mocks.account = { id: A, role: 'tutor', membershipRole: 'admin' }
+    expect(await (await send(bookingPagesRouter, 'POST', '/', { title: 'Trial lesson', duration_minutes: 60 })).json()).toMatchObject({ code: 'SWITCH_TO_ADMIN' })
+  })
+
+  it('still lets a tutor see and turn off a link an admin made for them', async () => {
+    mocks.db = seed({ booking_pages: [{ ...page, created_by: ADMIN }] })
+    mocks.account = { id: A, role: 'tutor', membershipRole: 'tutor' }
+    expect((await (await bookingPagesRouter.request('/')).json()).data.pages).toHaveLength(1)
+    expect((await send(bookingPagesRouter, 'PATCH', `/${PAGE}`, { active: false })).status).toBe(200)
   })
 })
 
