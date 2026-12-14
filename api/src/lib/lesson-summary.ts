@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { chunks, loadStudentCards, rethrow } from './product-courses'
 import { loadLessonStudentIds } from './lesson-classroom'
+import { isModelLesson } from './one-off-lessons'
 
 /*
  * Lesson summaries as the routes read them (08, 09 SA-05, 20 DM-10). Every change is a database function
@@ -147,7 +148,7 @@ export async function loadStaffSummary(lesson: SummaryLesson & { title: string }
   if (tickRows.error) throw tickRows.error
   const ticked = new Set<string>((tickRows.data || []).map((row: { objective_id: string }) => row.objective_id))
   const ended = lesson.status === 'completed' || lesson.status === 'interrupted'
-  const state: SummaryState = !ended || !lesson.course_id ? 'unavailable'
+  const state: SummaryState = !ended || !isModelLesson(lesson) ? 'unavailable'
     : recap?.missed_at ? 'missed'
       : recap?.closed_without_summary ? 'closed'
         : summary?.status === 'complete' ? 'complete' : 'awaiting'

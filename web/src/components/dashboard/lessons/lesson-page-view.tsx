@@ -69,6 +69,9 @@ export type LessonPageActions = {
   onChangeTutor: () => void
   onLinkTopic: (topicId: string | null) => Promise<void>
   onRetry: () => void
+  /** Homework and a quiz for this lesson's students, one-off lessons included. Left out, the buttons are not shown. */
+  onSetHomework?: () => void
+  onMakeQuiz?: () => void
 }
 
 /** Skeleton cards shaped like the page (SH-09). */
@@ -209,7 +212,7 @@ function PlanTab({ lesson, plan, canLink, onLinkTopic }: {
   const [failed, setFailed] = useState(false)
   const topics = plan?.status === 'active' ? plan.topics : []
   // A one-off lesson has no course page and no plan to link to.
-  const oneOff = lesson.course?.kind === 'lesson_only'
+  const oneOff = !lesson.course
   const courseHref = lesson.course && !oneOff ? `/dashboard/courses/${lesson.course.id}?tab=plan` : null
 
   async function link(topicId: string | null) {
@@ -297,12 +300,12 @@ function ActivityCard({ lesson }: { lesson: LessonDetail }) {
 export function lessonActionItems(lesson: LessonDetail, actions: Pick<LessonPageActions, 'onCancel' | 'onDuplicate'>): MenuItem[] {
   const items: MenuItem[] = []
   // Duplicate opens the New lesson wizard prefilled (LP-01). It needs a course to schedule on.
-  if (lesson.course && lesson.course.kind !== 'lesson_only') items.push({ label: 'Duplicate', onSelect: actions.onDuplicate })
+  if (lesson.course) items.push({ label: 'Duplicate', onSelect: actions.onDuplicate })
   if (lesson.permissions.can_cancel) items.push({ label: lesson.status === 'not_held' ? 'Mark as cancelled' : 'Cancel lesson', tone: 'danger', onSelect: actions.onCancel })
   return items
 }
 
-function BeforeHomeworkCard({ homework, zone }: { homework: LessonDetail['before_homework']; zone: string }) {
+function BeforeHomeworkCard({ homework, zone, onSetHomework, onMakeQuiz }: { homework: LessonDetail['before_homework']; zone: string; onSetHomework?: () => void; onMakeQuiz?: () => void }) {
   return (
     <Card aria-labelledby="lesson-before-homework">
       <SectionTitle id="lesson-before-homework">Before this lesson · Homework</SectionTitle>
@@ -324,6 +327,12 @@ function BeforeHomeworkCard({ homework, zone }: { homework: LessonDetail['before
           ))}
         </ul>
       ) : <p className="text-dashboard-muted">Nothing is due before this lesson.</p>}
+      {onSetHomework || onMakeQuiz ? (
+        <div className="mt-3 flex flex-wrap gap-x-4">
+          {onSetHomework ? <button type="button" onClick={onSetHomework} className={quietButton}>Set homework</button> : null}
+          {onMakeQuiz ? <button type="button" onClick={onMakeQuiz} className={quietButton}>Make a quiz</button> : null}
+        </div>
+      ) : null}
     </Card>
   )
 }
@@ -391,8 +400,8 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   const facts: ReactNode[] = [
     <span key="date">{formatDay(lesson.scheduled_at, own)}</span>,
     <span key="time">{lessonTimeFact(lesson, zone)}</span>,
-    ...(lesson.course?.kind === 'lesson_only' ? [<span key="course" className="inline-flex min-h-11 items-center text-dashboard-foreground">One lesson</span>] : []),
-    ...(lesson.course && lesson.course.kind !== 'lesson_only' ? [(
+    ...(!lesson.course ? [<span key="course" className="inline-flex min-h-11 items-center text-dashboard-foreground">One lesson</span>] : []),
+    ...(lesson.course ? [(
       <Link key="course" href={`/dashboard/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-foreground hover:underline">
         <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} />
         {lesson.course.name}
@@ -401,7 +410,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
     ...(lesson.series ? [<span key="series">Lesson {lesson.series.position} of {lesson.series.total}</span>] : []),
   ]
   const cancelledOn = lesson.cancelled_at ? formatShortDay(lesson.cancelled_at, own) : null
-  const replacementHref = lesson.course && lesson.course.kind !== 'lesson_only' ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
+  const replacementHref = lesson.course ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
   // Join classroom is the primary action while a lesson is coming or running (05 LP-01). Reschedule then moves beside it.
   const canJoin = lesson.status === 'planned' || lesson.status === 'live'
   const primary = canJoin
@@ -489,7 +498,14 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
           </TabPanel>
         </div>
         <div className="min-w-0 space-y-4">
-          {beforeHomework ?? <BeforeHomeworkCard homework={lesson.before_homework} zone={zone} />}
+          {beforeHomework ?? (
+            <BeforeHomeworkCard
+              homework={lesson.before_homework}
+              zone={zone}
+              onSetHomework={permissions.can_reschedule ? actions.onSetHomework : undefined}
+              onMakeQuiz={permissions.can_reschedule ? actions.onMakeQuiz : undefined}
+            />
+          )}
           <ActivityCard lesson={lesson} />
           {paymentSlot}
           <Card aria-labelledby="lesson-tutor">

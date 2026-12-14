@@ -306,7 +306,7 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
           </ul>
         ) : null}
       </div>,
-      quiz.course_id,
+      quiz.course_id ?? undefined,
     )
   }
 
@@ -454,7 +454,7 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
           </p>
         </ModalDialog>
       </div>,
-      quiz.course_id,
+      quiz.course_id ?? undefined,
     )
   }
 
@@ -496,6 +496,6 @@ export function StudentQuizClient({ quizId }: { quizId: string }) {
         </div>
       )}
     </Card>,
-    quiz.course_id,
+    quiz.course_id ?? undefined,
   )
 }

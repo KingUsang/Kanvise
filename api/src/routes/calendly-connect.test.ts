@@ -5,13 +5,13 @@ import { createMemoryDb } from '../test/memory-db'
 
 const SCHOOL = '00000000-0000-4000-8000-000000000001'
 const TUTOR = '00000000-0000-4000-8000-000000000002'
-const mocks = vi.hoisted(() => ({ db: null as any, signedIn: true }))
+const mocks = vi.hoisted(() => ({ db: null as any, signedIn: true, role: 'admin', membershipRole: 'admin' }))
 
 vi.mock('../lib/supabase', () => ({ supabase: { from: (table: string) => mocks.db.from(table) } }))
 vi.mock('../middleware/auth', () => ({
   jwtVerificationMiddleware: async (c: any, next: () => Promise<void>) => { if (!mocks.signedIn) return c.json({ error: 'Unauthorized' }, 401); await next() },
   profileResolutionMiddleware: async (c: any, next: () => Promise<void>) => { c.set('user', { id: '00000000-0000-4000-8000-000000000002' }); await next() },
-  accountContextMiddleware: async (c: any, next: () => Promise<void>) => { c.set('account', { id: '00000000-0000-4000-8000-000000000001', role: 'tutor' }); await next() },
+  accountContextMiddleware: async (c: any, next: () => Promise<void>) => { c.set('account', { id: '00000000-0000-4000-8000-000000000001', role: mocks.role, membershipRole: mocks.membershipRole }); await next() },
   requireMembershipRole: () => async (_c: any, next: () => Promise<void>) => { await next() },
 }))
 
@@ -35,11 +35,24 @@ beforeEach(() => {
   process.env.API_PUBLIC_URL = 'https://api.test'
   process.env.FRONTEND_URL = 'https://web.test'
   mocks.signedIn = true
+  mocks.role = 'admin'
+  mocks.membershipRole = 'admin'
   mocks.db = createMemoryDb({ calendly_connections: [] })
 })
 afterEach(() => vi.restoreAllMocks())
 
 describe('Connect Calendly', () => {
+  it('leaves connecting to admins, since whoever books on it becomes a student', async () => {
+    mocks.role = 'tutor'
+    mocks.membershipRole = 'tutor'
+    const refused = await app.request('/calendly/connect', { method: 'POST' })
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toMatchObject({ code: 'FORBIDDEN', error: 'Ask an admin to connect Calendly.' })
+    expect((await (await app.request('/calendly/status')).json()).data.can_connect).toBe(false)
+    mocks.membershipRole = 'admin'
+    expect(await (await app.request('/calendly/connect', { method: 'POST' })).json()).toMatchObject({ code: 'SWITCH_TO_ADMIN' })
+  })
+
   it('goes from the button to a saved connection, with PKCE both times', async () => {
     const started = await app.request('/calendly/connect', { method: 'POST' })
     const url = new URL((await started.json()).data.url)

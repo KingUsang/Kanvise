@@ -7,6 +7,7 @@ import { DEFAULT_ACCOUNT_TIME_ZONE } from '../emails/format-email-time'
 import { issueUnsubscribeToken } from '../notifications/unsubscribe'
 import { holdSentClaim, retryWrite } from '../lib/retry-write'
 import { decideNudge, localTime, NUDGE_STEPS, type NudgeStep, type SentNudge, type TutorFacts } from './nudge-rules'
+import { MODEL_LESSON_FILTER } from '../lib/one-off-lessons'
 
 const db = supabase as any
 const MAX_ATTEMPTS = 5
@@ -47,7 +48,7 @@ async function loadFacts(membership: Membership, now: Date): Promise<TutorFacts>
   const { school_id: schoolId, person_id: personId } = membership
   const owner = membership.role === 'admin'
   const lessons = () => {
-    const query = db.from('live_classes').select('scheduled_at').eq('school_id', schoolId).not('course_id', 'is', null)
+    const query = db.from('live_classes').select('scheduled_at').eq('school_id', schoolId).or(MODEL_LESSON_FILTER)
     return owner ? query : query.eq('tutor_id', personId)
   }
   const [upcoming, held, answers, tour, presence] = await Promise.all([

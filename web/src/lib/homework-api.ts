@@ -10,7 +10,7 @@ export type HomeworkStatus = 'open' | 'past_due' | 'closed'
 
 export type HomeworkListItem = {
   id: string
-  course_id: string
+  course_id: string | null
   title: string
   deadline_at: string
   status: HomeworkStatus
@@ -23,7 +23,7 @@ export type HomeworkResourceFile = { id: string; title: string; file_name: strin
 
 export type HomeworkDetail = {
   id: string
-  course_id: string
+  course_id: string | null
   title: string
   description: string | null
   deadline_at: string
@@ -52,7 +52,7 @@ export type HomeworkDetail = {
 }
 
 export type SetHomeworkBody = {
-  course_id: string
+  course_id: string | null
   title: string
   deadline_at: string
   description?: string | null
@@ -204,7 +204,7 @@ export type StudentSubmissionStatus = 'not_handed_in' | 'handed_in' | 'marked' |
 
 export type StudentHomeworkListItem = {
   id: string
-  course_id: string
+  course_id: string | null
   course_name: string
   course_colour: string | null
   title: string
@@ -230,7 +230,7 @@ export type StudentSubmissionFile = {
 
 export type StudentHomeworkDetail = {
   id: string
-  course_id: string
+  course_id: string | null
   title: string
   description: string | null
   deadline_at: string

@@ -6,7 +6,9 @@ const h = vi.hoisted(() => ({
   sendInvitation: vi.fn(),
   sendReceipt: vi.fn(),
   enqueue: vi.fn(),
+  saveZone: vi.fn(async () => true),
 }))
+vi.mock('../lib/person-timezone', () => ({ saveBrowserTimezone: h.saveZone }))
 vi.mock('../lib/supabase', () => ({ supabase: { from: (...args: any[]) => h.db.from(...args), rpc: (...args: any[]) => h.db.rpc(...args) } }))
 vi.mock('../lib/analytics', () => ({ trackForProfile: vi.fn(), trackServerEvent: vi.fn() }))
 vi.mock('../jobs/durable-jobs', () => ({ durableJobStore: { enqueue: h.enqueue } }))
@@ -124,6 +126,17 @@ describe('payment confirmation is unaffected by the invitation', () => {
     expect(h.sendReceipt).toHaveBeenCalledOnce()
     expect(h.enqueue).toHaveBeenCalledWith(expect.objectContaining({ jobType: PAYMENT_STUDENT_INVITATION_JOB, dedupeKey: `${PAYMENT_STUDENT_INVITATION_JOB}:${ORDER}` }))
     expect(h.sendInvitation).not.toHaveBeenCalled()
+  })
+
+  it('gives the student the paying browser\'s time zone, unless the payer named someone else', async () => {
+    const db = seed()
+    tables(db).payment_orders[0].payer_timezone = 'Europe/London'
+    await handlePaymentOrderConfirmed(ORDER)
+    expect(h.saveZone).toHaveBeenCalledWith(STUDENT, 'Europe/London')
+    h.saveZone.mockClear()
+    tables(db).payment_orders[0].student_email = 'child@example.test'
+    await handlePaymentOrderConfirmed(ORDER)
+    expect(h.saveZone).not.toHaveBeenCalled()
   })
 
   it('sends no receipt or invitation when the picked time is already booked', async () => {

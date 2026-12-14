@@ -121,7 +121,10 @@ export async function loadTutorLessonStart(payload: TutorLessonStartPayload): Pr
   if (presence) return null
 
   const [course, school] = await Promise.all([
-    db.from('courses').select('name').eq('school_id', payload.schoolId).eq('id', lesson.course_id).maybeSingle(),
+    // A one-off lesson has no course; it is named by its own title, as its hidden course used to be.
+    lesson.course_id
+      ? db.from('courses').select('name').eq('school_id', payload.schoolId).eq('id', lesson.course_id).maybeSingle()
+      : Promise.resolve({ data: { name: lesson.title }, error: null }),
     db.from('schools').select('timezone').eq('id', payload.schoolId).maybeSingle(),
   ])
   if (course.error) throw course.error

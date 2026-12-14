@@ -178,6 +178,14 @@ describe('payment links (payer side)', () => {
     fetchSpy.mockRestore()
   })
 
+  it('makes whoever pays the student, ignoring a student name or email from an older page', async () => {
+    const token = await offerWithToken()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ status: true, data: { authorization_url: 'https://checkout.paystack.com/x', access_code: 'ac' } }), { status: 200 }))
+    const response = await post(publicPaymentsRouter, `/${token}/checkout`, { ...payer, student_name: 'Kid', student_email: 'kid@example.com' }, { 'Idempotency-Key': KEY })
+    expect(response.status).toBe(200)
+    expect(mocks.db.rows('payment_orders')[0]).toMatchObject({ payer_email: 'chidi@example.com', student_name: null, student_email: null })
+  })
+
   it('holds the chosen time before asking Paystack, and hands that browser its booking pass', async () => {
     const start = '2037-03-04T09:00:00.000Z'
     const picks = { lesson_id: null, course_id: null, booking: 'payer_picks', booking_source: 'kanvise', duration_minutes: 60, price_currency: 'NGN' }

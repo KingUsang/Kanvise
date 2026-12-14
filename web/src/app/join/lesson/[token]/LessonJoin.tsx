@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiRequestError } from '@/lib/api-request'
+import { identifyLinkVisitor } from '@/lib/analytics/posthog-client'
 import { connectWithLink, disconnectWithLink, fetchLinkState, joinOpenLink, keepConnection, sendLinkConcern, sendWaiting, type LinkRoom, type StudentLinkState } from '@/lib/classroom-api'
 import { StudentLessonEnded } from '@/app/class/[id]/LessonEnded'
 import PlugNmeetClassroom from '@/app/class/[id]/PlugNmeetClassroom'
@@ -91,6 +92,7 @@ export default function LessonJoin({ token }: { token: string | null }) {
         if (stopped) return
         setProblem(null)
         setState(current)
+        if (current.analytics_id) identifyLinkVisitor(current.analytics_id)
         if (current.state === 'name_needed') {
           let own: string | null = null
           try { own = window.localStorage.getItem(joinedKey(token)) } catch { /* private mode */ }

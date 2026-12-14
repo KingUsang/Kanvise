@@ -63,6 +63,8 @@ export function useDashboardSession(enabled = true) {
         capabilities: {
           isAdmin: Boolean(data.is_admin),
           isTutor: Boolean(data.is_tutor),
+          // An older API without the field: admins only, as the API decides today.
+          canAddStudents: typeof data.can_add_students === "boolean" ? data.can_add_students : Boolean(data.is_admin),
           organisationType:
             data.organisation_type === "independent" ? "independent" : "centre",
         },

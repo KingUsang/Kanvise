@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ api: {} as Record<string, any> }))
+const m = vi.hoisted(() => ({ api: {} as Record<string, any>, identify: vi.fn() }))
+vi.mock('@/lib/analytics/posthog-client', async (original) => ({ ...(await original<typeof import('@/lib/analytics/posthog-client')>()), identifyLinkVisitor: m.identify }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }))
 vi.mock('@/lib/classroom-api', async (original) => {
   const real = await original<typeof import('@/lib/classroom-api')>()
@@ -33,6 +34,11 @@ describe('personal link page', () => {
     expect(await screen.findByText("Michael hasn't started yet.")).toBeInTheDocument()
     await waitFor(() => expect(m.api.sendWaiting).toHaveBeenCalledWith(TOKEN))
     expect(screen.queryByRole('link', { name: 'Back to my dashboard' })).toBeNull()
+  })
+  it('names the link student in analytics with the id the link gives (item 11)', async () => {
+    m.api.fetchLinkState = vi.fn(async () => ({ ...base, state: 'waiting', running_late: false, analytics_id: 'person-1' }))
+    render(<LessonJoin token={TOKEN} />)
+    await waitFor(() => expect(m.identify).toHaveBeenCalledWith('person-1'))
   })
   it('goes in once the lesson has started, as a student with the bar and no tools', async () => {
     m.api.fetchLinkState = vi.fn(async () => ({ ...base, state: 'go_in' }))

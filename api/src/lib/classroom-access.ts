@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { loadStudentCourseIds } from './student-course-access'
+import { isOneOffLesson, studentOnWork } from './one-off-lessons'
 
 /**
  * The one policy boundary for an already-created live class.
@@ -57,8 +58,19 @@ export async function resolveClassroomAccess(
   const liveClass = data as ClassroomRecord
 
   if (user.role === 'student' && liveClass.access_mode !== 'anyone_with_link') {
-    const courseIds = await loadStudentCourseIds(user.id, user.school_id)
-    if (!liveClass.course_id || !courseIds.includes(liveClass.course_id)) return { reason: 'not_enrolled' }
+    if (liveClass.course_id) {
+      const courseIds = await loadStudentCourseIds(user.id, user.school_id)
+      if (!courseIds.includes(liveClass.course_id)) return { reason: 'not_enrolled' }
+    } else {
+      // A one-off lesson has no course: the student must be in it.
+      let seated: boolean
+      try {
+        seated = isOneOffLesson(liveClass as any) && await studentOnWork(user.id, user.school_id, { course_id: null, lesson_id: liveClass.id })
+      } catch {
+        return { reason: 'lookup_failed' }
+      }
+      if (!seated) return { reason: 'not_enrolled' }
+    }
   }
 
   const isHost = liveClass.tutor_id === user.id && (user.role === 'admin' || user.role === 'tutor')

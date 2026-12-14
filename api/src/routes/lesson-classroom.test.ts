@@ -23,7 +23,9 @@ const mocks = vi.hoisted(() => ({
   testRoom: vi.fn(async () => ({ providerRoomId: 'x' })),
   endRoom: vi.fn(async () => undefined),
   sendEmail: vi.fn(async () => ({ ok: true })),
+  saveZone: vi.fn(async () => true),
 }))
+vi.mock('../lib/person-timezone', async (original) => ({ ...(await original<typeof import('../lib/person-timezone')>()), saveBrowserTimezone: mocks.saveZone }))
 
 vi.mock('../lib/supabase', () => ({
   supabase: { from: (table: string) => mocks.db.from(table), rpc: (name: string, args: unknown) => mocks.db.rpc(name, args) },
@@ -315,6 +317,19 @@ describe('the link a student opens', () => {
     expect(mocks.db.tables.lesson_waiting).toHaveLength(1)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(mocks.waiting).toHaveBeenCalledWith(expect.objectContaining({ tutorId: TUTOR, studentFirstName: 'Casey' }))
+  })
+  it('gives the page an analytics id for a student with no sign-in (item 11)', async () => {
+    expect((await link(`/${TOKEN}`)).body.data.analytics_id).toBe(CASEY)
+  })
+  it('saves the browser time zone the waiting page and the room ask send, and ignores a made-up one', async () => {
+    await link(`/${TOKEN}/waiting`, { method: 'POST', body: { timezone: 'Europe/London' } })
+    expect(mocks.saveZone).toHaveBeenLastCalledWith(CASEY, 'Europe/London')
+    await link(`/${TOKEN}/waiting`, { method: 'POST', body: { timezone: 'Mars/Olympus' } })
+    expect(mocks.saveZone).toHaveBeenLastCalledWith(CASEY, undefined)
+    mocks.db.tables.live_classes[0].lesson_started_at = new Date().toISOString()
+    mocks.db.tables.live_classes[0].status = 'live'
+    await link(`/${TOKEN}/connect`, { method: 'POST', body: { connection_id: '40000000-0000-4000-8000-000000000009', timezone: 'Asia/Tokyo' } })
+    expect(mocks.saveZone).toHaveBeenLastCalledWith(CASEY, 'Asia/Tokyo')
   })
   it('does not alert the tutor before the start time', async () => {
     mocks.db.tables.live_classes[0].scheduled_at = new Date(Date.now() + 5 * 60_000).toISOString()

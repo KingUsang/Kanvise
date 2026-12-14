@@ -80,7 +80,7 @@ function NextLesson({ lessons, tutor, today, timeZone }: { lessons: StudentHomeL
 export type StudentHomeTodoItem = {
   kind: 'homework' | 'quiz'
   id: string
-  courseId: string
+  courseId: string | null
   courseName: string
   courseColour: string | null
   title: string

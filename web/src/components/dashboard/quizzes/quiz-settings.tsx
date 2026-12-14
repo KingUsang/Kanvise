@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import { authenticatedApiFetch } from '@/lib/authenticated-fetch'
 import { getApiUrl } from '@/config/api'
 import { useActiveAccountId } from '@/lib/account-preference'
+import { fetchLesson } from '@/lib/lessons-api'
 
 /*
  * QZ-03 / QZ-04 · Settings and Send (11 QZ-03, QZ-04). Side panel over the builder.
@@ -18,11 +19,17 @@ import { useActiveAccountId } from '@/lib/account-preference'
 
 type StudentOption = { id: string; first_name: string; last_name: string; has_email: boolean }
 
-function useCourseStudents(courseId: string) {
+/** The course's students, or for a one-off lesson (no course) the students in that lesson. */
+function useCourseStudents(courseId: string | null, lessonId: string | null) {
   const accountId = useActiveAccountId()
   return useQuery<StudentOption[]>({
-    queryKey: ['quiz-students', accountId ?? null, courseId],
+    queryKey: ['quiz-students', accountId ?? null, courseId, lessonId],
     queryFn: async () => {
+      if (!courseId) {
+        if (!lessonId) return []
+        const lesson = await fetchLesson(lessonId)
+        return lesson.students.items.map((s) => ({ id: s.id, first_name: s.first_name ?? '', last_name: s.last_name ?? '', has_email: s.has_email }))
+      }
       const response = await authenticatedApiFetch(`${getApiUrl()}/courses/${encodeURIComponent(courseId)}/students`)
       if (!response.ok) return []
       const body = await response.json()
@@ -39,13 +46,15 @@ function useCourseStudents(courseId: string) {
 
 type Props = {
   quizId: string
-  courseId: string
+  courseId: string | null
+  /** The one-off lesson a quiz with no course is for. */
+  lessonId?: string | null
   onBack: () => void
   onSent: (id: string) => void
 }
 
-export function QuizSettings({ quizId, courseId, onBack, onSent }: Props) {
-  const students = useCourseStudents(courseId)
+export function QuizSettings({ quizId, courseId, lessonId = null, onBack, onSent }: Props) {
+  const students = useCourseStudents(courseId, lessonId)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [dueAt, setDueAt] = useState('')
   const [showAnswers, setShowAnswers] = useState(true)
@@ -80,7 +89,7 @@ export function QuizSettings({ quizId, courseId, onBack, onSent }: Props) {
       const msg = (err as Error).message
       setError(
         msg === 'QUIZ_INCOMPLETE' ? 'Some questions are still missing information. Go back to fix them.' :
-        msg === 'NO_STUDENTS' ? 'At least one student must be on the course.' :
+        msg === 'NO_STUDENTS' ? (courseId ? 'At least one student must be on the course.' : 'At least one student must be in the lesson.') :
         'We couldn\'t send the quiz. It\'s saved as a draft. Try again.',
       )
     } finally {

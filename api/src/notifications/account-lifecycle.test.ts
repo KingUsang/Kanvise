@@ -256,18 +256,16 @@ describe('NTF-101–111 account lifecycle contracts', () => {
     }))
   })
 
-  describe('a one-off lesson, whose hidden course has no page', () => {
+  describe('a one-off lesson someone else gave a tutor', () => {
+    const lesson = { id: 'lesson-1', title: 'Trial', scheduled_at: '2099-01-06T09:00:00Z', timezone: 'Africa/Lagos', tutor_id: 'tutor-1', course_id: null, students_managed: true, status: 'scheduled' }
     const rows = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
-      tutor_course_assignments: [{ id: 'assignment-1', tutor_id: 'tutor-1', course_id: 'course-1', assigned_by: 'admin-1' }],
       account_memberships: [{ person_id: 'tutor-1' }],
-      courses: [{ id: 'course-1', name: 'Trial', kind: 'lesson_only', status: 'active', is_sample: false }],
-      live_classes: [{ id: 'lesson-1', title: 'Trial', scheduled_at: '2027-01-06T09:00:00Z', timezone: 'Africa/Lagos' }],
+      live_classes: [lesson],
       ...over,
     })
     const run = async (data: Record<string, unknown>) => {
       deliverNotification.mockReset()
       deliverNotification.mockResolvedValue({})
-      listCourseLearnerIds.mockResolvedValue(['student-active'])
       from.mockImplementation((table: string) => {
         let one = false
         const value: any = {
@@ -280,9 +278,7 @@ describe('NTF-101–111 account lifecycle contracts', () => {
         }
         return value
       })
-      for (const kind of ['course_assigned', 'course_tutor_changed'] as const) {
-        await deliverAccountLifecycleJob({ kind, schoolId: 'school-1', courseId: 'course-1', tutorId: 'tutor-1' })
-      }
+      await deliverAccountLifecycleJob({ kind: 'course_assigned', schoolId: 'school-1', tutorId: 'tutor-1', lessonId: 'lesson-1' })
     }
 
     it('tells a tutor an admin gave it to about the lesson, and says nothing about a course', async () => {
@@ -296,6 +292,11 @@ describe('NTF-101–111 account lifecycle contracts', () => {
 
     it('stays quiet when a student booked it, since the booking email already told the tutor', async () => {
       await run(rows({ lesson_bookings: [{ lesson_id: 'lesson-1' }] }))
+      expect(deliverNotification).not.toHaveBeenCalled()
+    })
+
+    it('stays quiet when the lesson has since gone to another tutor', async () => {
+      await run(rows({ live_classes: [{ ...lesson, tutor_id: 'tutor-2' }] }))
       expect(deliverNotification).not.toHaveBeenCalled()
     })
   })

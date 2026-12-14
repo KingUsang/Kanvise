@@ -7,9 +7,13 @@ import {
   profileResolutionMiddleware,
 } from '../middleware/auth'
 import type { AccountContext, TenantVariables, TenantUser } from '../types'
-import { tutorCanManageCourse } from '../lib/course-management-access'
-import { filterActiveLearnerIds, listCourseLearnerIds, loadStudentCourseIds, studentHasCourseAccess } from '../lib/student-course-access'
+import { filterActiveLearnerIds, hasActiveLearnerMembership, loadStudentCourseIds } from '../lib/student-course-access'
 import { mapSafeRpcError } from '../lib/safe-rpc-error'
+import { lessonIsOnCourse } from '../lib/lesson-target'
+import {
+  canManageOneOffLesson, canManageWork, loadOneOffLesson, oneOffLessonIdsForStudent, oneOffLessonIdsForTutor,
+  studentOnWork, workLearnerIds, workOwnerFilter, type WorkOwner,
+} from '../lib/one-off-lessons'
 
 /*
  * Quiz routes (11 QZ-01 to QZ-06, 20 DM-13). The DB functions save_quiz_draft, send_quiz, close_quiz,
@@ -73,7 +77,10 @@ const questionSchema = z.object({
 
 const saveDraftSchema = z.object({
   quiz_id: z.string().uuid().optional().nullable(),
-  course_id: z.string().uuid(),
+  /** A quiz belongs to a course, or to a one-off lesson (lesson_id, no course). */
+  course_id: z.string().uuid().optional().nullable(),
+  /** A new quiz set from a lesson's page names that lesson. */
+  lesson_id: z.string().uuid().optional().nullable(),
   title: z.string().max(120).optional().default(''),
   questions: z.array(questionSchema).max(100).optional().default([]),
 }).strict()
@@ -103,25 +110,25 @@ const saveAnswerSchema = z.object({
 // Helpers
 // ----------------------------------------------------------------------------
 
-async function canManageQuiz(user: TenantUser, courseId: string): Promise<boolean> {
-  if (user.role !== 'admin' && user.role !== 'tutor') return false
-  return (await tutorCanManageCourse(user, courseId)).allowed
+/** A quiz belongs to a course, or to a one-off lesson when it has no course. */
+async function canManageQuiz(user: TenantUser, quiz: WorkOwner): Promise<boolean> {
+  return canManageWork(user, quiz)
 }
 
-async function studentCanUseQuiz(user: TenantUser, courseId: string) {
-  return studentHasCourseAccess(user.id, user.school_id, courseId).catch(() => false)
+async function studentCanUseQuiz(user: TenantUser, quiz: WorkOwner) {
+  return studentOnWork(user.id, user.school_id, quiz).catch(() => false)
 }
 
 async function quizRow(schoolId: string, id: string) {
   const { data, error } = await db.from('quizzes')
-    .select('id, school_id, course_id, created_by, title, status, due_at, show_answers, shuffle_options, sent_at, closed_at, created_at, updated_at')
+    .select('id, school_id, course_id, lesson_id, created_by, title, status, due_at, show_answers, shuffle_options, sent_at, closed_at, created_at, updated_at')
     .eq('id', id).eq('school_id', schoolId).maybeSingle()
   if (error) throw error
   return data as QuizRow | null
 }
 
 type QuizRow = {
-  id: string; school_id: string; course_id: string; created_by: string | null; title: string
+  id: string; school_id: string; course_id: string | null; lesson_id: string | null; created_by: string | null; title: string
   status: 'draft' | 'sent' | 'closed'; due_at: string | null; show_answers: boolean
   shuffle_options: boolean; sent_at: string | null; closed_at: string | null
   created_at: string; updated_at: string
@@ -176,46 +183,61 @@ quizzesRouter.get('/', async (c) => {
 
   if (user.role === 'student') {
     const enrolledCourseIds = await loadStudentCourseIds(user.id, user.school_id)
-    if (!enrolledCourseIds.length) return c.json({ data: [] })
     const targetCourseIds = courseId
       ? (enrolledCourseIds.includes(courseId) ? [courseId] : [])
       : enrolledCourseIds
-    if (!targetCourseIds.length) return c.json({ data: [] })
+    // Quizzes for a one-off lesson they are in have no course.
+    let oneOffIds: string[] = []
+    if (!courseId) {
+      try {
+        oneOffIds = (await hasActiveLearnerMembership(user.id, user.school_id)) ? await oneOffLessonIdsForStudent(user.school_id, user.id) : []
+      } catch {
+        return c.json({ error: 'Failed to load quizzes', code: 'DB_ERROR' }, 503)
+      }
+    }
+    const owners = workOwnerFilter(targetCourseIds, oneOffIds)
+    if (!owners) return c.json({ data: [] })
 
     const { data: assigned } = await db.from('quiz_students').select('quiz_id').eq('student_id', user.id)
     const assignedIds = (assigned || []).map((r: any) => r.quiz_id).filter(Boolean)
     if (!assignedIds.length) return c.json({ data: [] })
 
     const { data: quizRows, error } = await db.from('quizzes')
-      .select('id, course_id, title, status, due_at, sent_at, closed_at, created_at, show_answers')
+      .select('id, course_id, lesson_id, title, status, due_at, sent_at, closed_at, created_at, show_answers')
       .eq('school_id', user.school_id)
       .in('id', assignedIds)
-      .in('course_id', targetCourseIds)
+      .or(owners)
       .in('status', ['sent', 'closed'])
       .order('due_at', { ascending: true })
       .limit(200)
     if (error) return c.json({ error: 'Failed to load quizzes', code: 'DB_ERROR' }, 503)
 
     const visibleIds = (quizRows || []).map((q: any) => q.id)
-    const courseIds = [...new Set((quizRows || []).map((q: any) => q.course_id))]
-    const [{ data: attempts }, { data: courseRows }] = await Promise.all([
+    const courseIds = [...new Set((quizRows || []).flatMap((q: any) => q.course_id ? [q.course_id] : []))]
+    const lessonIds = [...new Set((quizRows || []).flatMap((q: any) => !q.course_id && q.lesson_id ? [q.lesson_id] : []))]
+    const [{ data: attempts }, { data: courseRows }, { data: lessonRows }] = await Promise.all([
       visibleIds.length
         ? db.from('quiz_attempts').select('quiz_id, started_at, finished_at, score, total, is_late').eq('student_id', user.id).in('quiz_id', visibleIds)
         : Promise.resolve({ data: [] }),
       courseIds.length
         ? db.from('courses').select('id, name, colour').eq('school_id', user.school_id).in('id', courseIds)
         : Promise.resolve({ data: [] }),
+      lessonIds.length
+        ? db.from('live_classes').select('id, title').eq('school_id', user.school_id).in('id', lessonIds)
+        : Promise.resolve({ data: [] }),
     ])
+    const lessonTitles = new Map<string, string>((lessonRows || []).map((r: any) => [r.id, r.title]))
     const attemptMap = new Map<string, any>((attempts || []).map((a: any) => [a.quiz_id, a]))
     const courseMap = new Map<string, any>((courseRows || []).map((r: any) => [r.id, r]))
 
     const mapped = (quizRows || []).map((quiz: any) => {
       const attempt = attemptMap.get(quiz.id) ?? null
-      const course = courseMap.get(quiz.course_id)
+      const course = quiz.course_id ? courseMap.get(quiz.course_id) : undefined
       return {
         id: quiz.id,
         course_id: quiz.course_id,
-        course_name: course?.name ?? '',
+        // A one-off lesson's quiz is named by the lesson.
+        course_name: course?.name ?? (quiz.lesson_id ? lessonTitles.get(quiz.lesson_id) ?? '' : ''),
         course_colour: course?.colour ?? null,
         title: quiz.title,
         status: quiz.status,
@@ -240,7 +262,7 @@ quizzesRouter.get('/', async (c) => {
 
   if (user.role !== 'admin' && user.role !== 'tutor') return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 
-  let query = db.from('quizzes').select('id, course_id, title, status, due_at, sent_at, closed_at, created_at')
+  let query = db.from('quizzes').select('id, course_id, lesson_id, title, status, due_at, sent_at, closed_at, created_at')
     .eq('school_id', user.school_id).order('created_at', { ascending: false }).limit(200)
 
   if (tab === 'sent') query = query.eq('status', 'sent')
@@ -252,8 +274,15 @@ quizzesRouter.get('/', async (c) => {
   if (user.role === 'tutor') {
     const { data: courses } = await db.from('tutor_course_assignments').select('course_id').eq('school_id', user.school_id).eq('tutor_id', user.id)
     const ids = (courses || []).map((r: any) => r.course_id)
-    if (!ids.length) return c.json({ data: [] })
-    query = query.in('course_id', ids)
+    let oneOffIds: string[]
+    try {
+      oneOffIds = courseId ? [] : await oneOffLessonIdsForTutor(user.school_id, user.id)
+    } catch {
+      return c.json({ error: 'Failed to load quizzes', code: 'DB_ERROR' }, 503)
+    }
+    const owners = workOwnerFilter(ids, oneOffIds)
+    if (!owners) return c.json({ data: [] })
+    query = query.or(owners)
   }
 
   const { data, error } = await query
@@ -291,13 +320,31 @@ quizzesRouter.post('/', async (c) => {
   if (!parsed.success) return c.json({ error: 'Invalid request', code: 'VALIDATION_ERROR' }, 400)
   const { data } = parsed
 
-  let courseId = data.course_id
+  let courseId = data.course_id ?? null
+  // Only a new quiz takes a lesson; an existing draft keeps the one it was made for.
+  const lessonId = data.quiz_id ? null : data.lesson_id ?? null
   if (data.quiz_id) {
     const existing = await quizRow(user.school_id, data.quiz_id)
     if (!existing) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+    if (!(await canManageQuiz(user, existing))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
     courseId = existing.course_id
+  } else if (courseId) {
+    if (!(await canManageQuiz(user, { course_id: courseId, lesson_id: null }))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+    if (lessonId && !(await lessonIsOnCourse(user.school_id, lessonId, courseId))) {
+      return c.json({ error: 'That lesson is not on this course', code: 'LESSON_NOT_ON_COURSE' }, 400)
+    }
+  } else {
+    // No course: the quiz is for a one-off lesson.
+    if (!lessonId) return c.json({ error: 'Invalid request', code: 'VALIDATION_ERROR' }, 400)
+    let lesson
+    try {
+      lesson = await loadOneOffLesson(user.school_id, lessonId)
+    } catch {
+      return c.json({ error: 'Could not save quiz', code: 'DB_ERROR' }, 503)
+    }
+    if (!lesson) return c.json({ error: 'Lesson not found', code: 'NOT_FOUND' }, 404)
+    if (!(await canManageOneOffLesson(user, lessonId).catch(() => false))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
   }
-  if (!(await canManageQuiz(user, courseId))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 
   const { data: quizId, error } = await db.rpc('save_quiz_draft', {
     p_school_id: user.school_id,
@@ -305,6 +352,7 @@ quizzesRouter.post('/', async (c) => {
     p_course_id: courseId,
     p_quiz_id: data.quiz_id ?? null,
     p_body: JSON.stringify({ title: data.title, questions: data.questions }),
+    p_lesson_id: lessonId,
   })
 
   if (error) {
@@ -329,7 +377,7 @@ quizzesRouter.get('/:id', async (c) => {
 
   const isStaff = user.role === 'admin' || user.role === 'tutor'
   if (isStaff) {
-    if (!(await canManageQuiz(user, quiz.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+    if (!(await canManageQuiz(user, quiz))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
     const questions = await quizQuestions(user.school_id, id)
 
     // Load students and their attempt status
@@ -411,8 +459,7 @@ quizzesRouter.get('/:id', async (c) => {
   }
 
   // Student: take screen
-  const studentCourseIds = await loadStudentCourseIds(user.id, user.school_id)
-  if (!studentCourseIds.includes(quiz.course_id)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+  if (!(await studentCanUseQuiz(user, quiz))) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   if (quiz.status === 'draft') return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   const { data: enrolled } = await db.from('quiz_students').select('student_id').eq('quiz_id', id).eq('student_id', user.id).maybeSingle()
   if (!enrolled) return c.json({ error: 'Not on this quiz', code: 'NOT_ON_QUIZ' }, 403)
@@ -455,7 +502,7 @@ quizzesRouter.post('/:id/send', async (c) => {
   const id = c.req.param('id')
   const quiz = await quizRow(user.school_id, id)
   if (!quiz) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
-  if (!(await canManageQuiz(user, quiz.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!(await canManageQuiz(user, quiz))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 
   const body = await c.req.json().catch(() => null)
   const parsed = sendSchema.safeParse(body)
@@ -463,7 +510,7 @@ quizzesRouter.post('/:id/send', async (c) => {
   const { data } = parsed
 
   const requestedStudentIds = [...new Set(data.student_ids)]
-  const allowedStudentIds = await listCourseLearnerIds(user.school_id, quiz.course_id).catch(() => null)
+  const allowedStudentIds = await workLearnerIds(user.school_id, quiz).catch(() => null)
   if (!allowedStudentIds) return c.json({ error: 'Could not resolve course students', code: 'DB_ERROR' }, 503)
   if (requestedStudentIds.some((studentId) => !allowedStudentIds.includes(studentId))) {
     return c.json({ error: 'One or more selected students are not on this course', code: 'STUDENT_NOT_ON_COURSE' }, 400)
@@ -496,7 +543,7 @@ quizzesRouter.post('/:id/close', async (c) => {
   const id = c.req.param('id')
   const quiz = await quizRow(user.school_id, id)
   if (!quiz) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
-  if (!(await canManageQuiz(user, quiz.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!(await canManageQuiz(user, quiz))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 
   const { error } = await db.rpc('close_quiz', { p_school_id: user.school_id, p_quiz_id: id })
   if (error) {
@@ -516,7 +563,7 @@ quizzesRouter.post('/:id/wording', async (c) => {
   const id = c.req.param('id')
   const quiz = await quizRow(user.school_id, id)
   if (!quiz) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
-  if (!(await canManageQuiz(user, quiz.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!(await canManageQuiz(user, quiz))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 
   const body = await c.req.json().catch(() => null)
   const parsed = wordingSchema.safeParse(body)
@@ -539,7 +586,7 @@ quizzesRouter.post('/:id/start', async (c) => {
   const id = c.req.param('id')
   const quiz = await quizRow(user.school_id, id)
   if (!quiz || quiz.status === 'draft') return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
-  if (!await studentCanUseQuiz(user, quiz.course_id)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+  if (!await studentCanUseQuiz(user, quiz)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
 
   const { data: result, error } = await db.rpc('quiz_start', { p_school_id: user.school_id, p_student_id: user.id, p_quiz_id: id })
   if (error) {
@@ -584,7 +631,7 @@ quizzesRouter.put('/:id/answer/:questionId', async (c) => {
   const id = c.req.param('id')
   const questionId = c.req.param('questionId')
   const quiz = await quizRow(user.school_id, id)
-  if (!quiz || !await studentCanUseQuiz(user, quiz.course_id)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+  if (!quiz || !await studentCanUseQuiz(user, quiz)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   const body = await c.req.json().catch(() => null)
   const parsed = saveAnswerSchema.safeParse(body)
   if (!parsed.success) return c.json({ error: 'Invalid request', code: 'VALIDATION_ERROR' }, 400)
@@ -613,7 +660,7 @@ quizzesRouter.post('/:id/finish', async (c) => {
   const user = c.get('user')
   const id = c.req.param('id')
   const quiz = await quizRow(user.school_id, id)
-  if (!quiz || !await studentCanUseQuiz(user, quiz.course_id)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+  if (!quiz || !await studentCanUseQuiz(user, quiz)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
 
   const { data: result, error } = await db.rpc('quiz_finish', { p_school_id: user.school_id, p_student_id: user.id, p_quiz_id: id })
   if (error) {
@@ -692,7 +739,7 @@ courseQuizzesRouter.get('/:courseId/quizzes', async (c) => {
   }
 
   if (user.role !== 'admin' && user.role !== 'tutor') return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
-  if (!(await canManageQuiz(user, courseId))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!(await canManageQuiz(user, { course_id: courseId, lesson_id: null }))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 
   const { data, error } = await db.from('quizzes')
     .select('id, course_id, title, status, due_at, sent_at, closed_at, created_at')

@@ -56,12 +56,18 @@ type Props = {
   /** Pre-fills and locks the course when opened from a course context. */
   courseId?: string
   courseName?: string
+  /** The lesson the quiz is set from, kept on the new quiz. */
+  lessonId?: string
+  /** Kavi writes questions from course plan topics, so a one-off lesson (no plan) leaves it out. */
+  allowKavi?: boolean
+  /** A one-off lesson: no course to pick, the quiz goes to the students in that lesson (lessonId). */
+  oneOff?: boolean
 }
 
-export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }: Props) {
+export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName, lessonId, allowKavi = true, oneOff = false }: Props) {
   const courses = useCourses()
   const kavi = useKaviAvailability(open)
-  const canGenerateQuiz = Boolean(kavi.data?.features.quiz_questions)
+  const canGenerateQuiz = Boolean(allowKavi && !oneOff && kavi.data?.features.quiz_questions)
 
   const [step, setStep] = useState<'start' | 'kavi-config' | 'build'>('start')
   const [selectedCourse, setSelectedCourse] = useState(courseId ?? '')
@@ -84,11 +90,12 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
 
   async function handleWriteMyOwn() {
     setError(null)
-    if (!targetCourseId) { setError('Choose a course.'); return }
+    if (!oneOff && !targetCourseId) { setError('Choose a course.'); return }
     setBusy(true)
     try {
       const result = await saveQuizDraft({
-        course_id: targetCourseId,
+        course_id: oneOff ? null : targetCourseId,
+        ...(lessonId ? { lesson_id: lessonId } : {}),
         title: '',
         questions: [{
           body: '',
@@ -118,6 +125,7 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
     try {
       const result = await saveQuizDraft({
         course_id: targetCourseId,
+        ...(lessonId ? { lesson_id: lessonId } : {}),
         title: '',
         questions: [],
       })
@@ -135,11 +143,12 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
     }
   }
 
-  if (step === 'build' && quizId && targetCourseId) {
+  if (step === 'build' && quizId && (oneOff || targetCourseId)) {
     return (
       <QuizBuilder
         quizId={quizId}
-        courseId={targetCourseId}
+        courseId={oneOff ? null : targetCourseId}
+        lessonId={oneOff ? lessonId ?? null : null}
         courseName={course?.name ?? courseName ?? ''}
         initialKaviGenerate={initialKaviGenerate ?? undefined}
         onDone={(id) => onCreated(id)}
@@ -160,7 +169,9 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
       subtitle={
         step === 'kavi-config'
           ? 'Pick topics from the course plan and Kavi drafts the questions. You check every one before sending.'
-          : course
+          : oneOff && courseName
+            ? `A short multiple-choice check for the students in ${courseName}.`
+            : course
             ? `A short multiple-choice check for ${course.name}.`
             : 'A short multiple-choice check.'
       }
@@ -262,7 +273,7 @@ export function NewQuizDialog({ open, onClose, onCreated, courseId, courseName }
         </div>
       ) : (
         <div className="space-y-4">
-          {!courseId ? (
+          {!courseId && !oneOff ? (
             <div className="space-y-1">
               <label htmlFor="quiz-course" className="block text-dashboard-small font-medium text-dashboard-foreground">Course</label>
               <select

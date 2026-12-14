@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   updateUser: vi.fn(),
   signOut: vi.fn(),
   notice: vi.fn(),
+  forget: vi.fn(async () => 'ok'),
   user: { id: '', school_id: 'account-1' } as any,
   account: { id: 'account-1', membershipId: 'm-1', role: 'admin' } as any,
   recorded: [] as Array<{ table: string; calls: Call[] }>,
@@ -26,6 +27,7 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({ auth: { signInWithPassword: mocks.signIn, updateUser: mocks.updateUser, signOut: mocks.signOut } }),
 }))
 vi.mock('../lib/account-hint', () => ({ syncSignInHint: mocks.hint }))
+vi.mock('../lib/analytics', async (original) => ({ ...(await original<typeof import('../lib/analytics')>()), deleteAnalyticsPerson: mocks.forget }))
 vi.mock('../emails/send-email-change-notice', () => ({ sendEmailChangeNotice: mocks.notice }))
 vi.mock('../middleware/auth', () => ({
   jwtVerificationMiddleware: async (_c: any, next: () => Promise<void>) => { await next() },
@@ -293,6 +295,17 @@ describe('settings API', () => {
       expect(done).toMatchObject({ status: 200, body: { data: { deleted: true } } })
       expect(mocks.rpc).toHaveBeenCalledWith('erase_student_data', { p_school_id: 'account-1', p_student_id: STUDENT, p_deleted_by: ADMIN })
       expect(mocks.deleteUser).toHaveBeenCalledWith('auth-1')
+    })
+
+    it('forgets the analytics person: by sign-in id, or by profile id for a student with no sign-in (item 11)', async () => {
+      await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(mocks.forget).toHaveBeenLastCalledWith('auth-1')
+      mocks.forget.mockClear()
+      mocks.rows.user_profiles = () => ({ id: STUDENT, first_name: 'Casey', last_name: 'Lee', email: null, supabase_auth_id: null, school_id: 'account-1', role: 'student' })
+      mocks.rpc.mockResolvedValueOnce({ data: { found: true, supabase_auth_id: null, counts: {} }, error: null })
+      const done = await request(`/data/students/${STUDENT}/delete`, { method: 'POST', body: { confirm_name: 'Casey Lee' } })
+      expect(done.status).toBe(200)
+      expect(mocks.forget).toHaveBeenCalledWith(STUDENT)
     })
 
     it('also erases the student\'s course plan statuses, history and proposals', async () => {

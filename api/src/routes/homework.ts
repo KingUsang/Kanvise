@@ -8,11 +8,15 @@ import {
 } from '../middleware/auth'
 import type { AccountContext, TenantVariables, TenantUser } from '../types'
 import { tutorCanManageCourse } from '../lib/course-management-access'
-import { listCourseLearnerIds, loadStudentCourseIds, studentHasCourseAccess } from '../lib/student-course-access'
+import { hasActiveLearnerMembership, loadStudentCourseIds } from '../lib/student-course-access'
 import { mapSafeRpcError } from '../lib/safe-rpc-error'
 import { canOpenNote, loadActor, NOTE_COLUMNS, type NoteRow } from '../lib/resources'
 import { enqueueKaviSuggestionRefreshSafe } from '../kavi/jobs/maintenance'
 import { trackForProfile } from '../lib/analytics'
+import { lessonIsOnCourse } from '../lib/lesson-target'
+import {
+  canManageWork, oneOffLessonIdsForStudent, oneOffLessonIdsForTutor, studentOnWork, workLearnerIds, workOwnerFilter, type WorkOwner,
+} from '../lib/one-off-lessons'
 
 /*
  * Homework routes (10 HW-01 to HW-05, 20 DM-12). The DB functions hand_in_homework and mark_homework do the
@@ -58,7 +62,8 @@ for (const router of [homeworkRouter, courseHomeworkRouter]) {
 // ----------------------------------------------------------------------------
 
 const setHomeworkSchema = z.object({
-  course_id: z.string().uuid(),
+  // A one-off lesson has no course: its homework names the lesson alone.
+  course_id: z.string().uuid().optional().nullable(),
   title: z.string().trim().min(2).max(120),
   deadline_at: z.string().datetime({ offset: true }),
   description: z.string().trim().max(10_000).optional().nullable(),
@@ -165,7 +170,7 @@ async function homeworkRow(schoolId: string, id: string) {
 }
 
 type HomeworkRow = {
-  id: string; school_id: string; course_id: string; title: string; description: string | null
+  id: string; school_id: string; course_id: string | null; title: string; description: string | null
   deadline_at: string; is_published: boolean; hand_in_mode: string; marking_mode: string
   max_mark: number; lesson_id: string | null; topic_ids: string[]; from_suggestion: boolean
   closed_at: string | null; for_student_ids: string[] | null; attachment_file_key: string | null; attachment_file_name: string | null
@@ -207,26 +212,36 @@ homeworkRouter.get('/', async (c) => {
 
   if (user.role === 'student') {
     const enrolledCourseIds = await loadStudentCourseIds(user.id, user.school_id)
-    if (!enrolledCourseIds.length) return c.json({ data: [] })
     const targetCourseIds = courseId
       ? (enrolledCourseIds.includes(courseId) ? [courseId] : [])
       : enrolledCourseIds
-    if (!targetCourseIds.length) return c.json({ data: [] })
+    // Homework for a one-off lesson they are in has no course.
+    let oneOffIds: string[] = []
+    if (!courseId) {
+      try {
+        oneOffIds = (await hasActiveLearnerMembership(user.id, user.school_id)) ? await oneOffLessonIdsForStudent(user.school_id, user.id) : []
+      } catch {
+        return c.json({ error: 'Failed to load homework', code: 'DB_ERROR' }, 503)
+      }
+    }
+    const owners = workOwnerFilter(targetCourseIds, oneOffIds)
+    if (!owners) return c.json({ data: [] })
 
     const { data, error } = await db.from('assignments')
-      .select('id, course_id, title, deadline_at, hand_in_mode, marking_mode, max_mark, closed_at, for_student_ids, is_published')
+      .select('id, course_id, lesson_id, title, deadline_at, hand_in_mode, marking_mode, max_mark, closed_at, for_student_ids, is_published')
       .eq('school_id', user.school_id)
       .eq('is_published', true)
-      .in('course_id', targetCourseIds)
+      .or(owners)
       .order('deadline_at', { ascending: true })
       .limit(200)
     if (error) return c.json({ error: 'Failed to load homework', code: 'DB_ERROR' }, 503)
 
     const visible = (data || []).filter((hw: HomeworkRow) => !hw.for_student_ids || hw.for_student_ids.includes(user.id))
     const ids = visible.map((hw: HomeworkRow) => hw.id)
-    const courseIds = [...new Set(visible.map((hw: HomeworkRow) => hw.course_id))]
+    const courseIds = [...new Set(visible.flatMap((hw: HomeworkRow) => hw.course_id ? [hw.course_id] : []))]
+    const lessonIds = [...new Set(visible.flatMap((hw: HomeworkRow) => hw.course_id || !hw.lesson_id ? [] : [hw.lesson_id]))]
 
-    const [{ data: subs }, { data: courseRows }] = await Promise.all([
+    const [{ data: subs }, { data: courseRows }, { data: lessonRows }] = await Promise.all([
       ids.length
         ? db.from('submissions')
           .select('assignment_id, submitted_at, is_late, score, reviewed_at, redo_asked_at')
@@ -237,20 +252,25 @@ homeworkRouter.get('/', async (c) => {
       courseIds.length
         ? db.from('courses').select('id, name, colour').eq('school_id', user.school_id).in('id', courseIds)
         : Promise.resolve({ data: [] }),
+      lessonIds.length
+        ? db.from('live_classes').select('id, title').eq('school_id', user.school_id).in('id', lessonIds)
+        : Promise.resolve({ data: [] }),
     ])
 
     const subMap = new Map<string, any>((subs || []).map((s: any) => [s.assignment_id, s]))
     const courseMap = new Map<string, { id: string; name: string; colour: string | null }>((courseRows || []).map((r: any) => [r.id, r]))
+    const lessonTitles = new Map<string, string>((lessonRows || []).map((r: any) => [r.id, r.title]))
 
     const mapped = visible.map((hw: HomeworkRow) => {
       const sub = subMap.get(hw.id) ?? null
       const subStatus = submissionStatus(sub)
       const status = homeworkStatus(hw)
-      const course = courseMap.get(hw.course_id)
+      const course = hw.course_id ? courseMap.get(hw.course_id) : undefined
       return {
         id: hw.id,
         course_id: hw.course_id,
-        course_name: course?.name ?? '',
+        // A one-off lesson's homework is named by the lesson.
+        course_name: course?.name ?? (hw.lesson_id ? lessonTitles.get(hw.lesson_id) ?? '' : ''),
         course_colour: course?.colour ?? null,
         title: hw.title,
         deadline_at: hw.deadline_at,
@@ -305,8 +325,15 @@ homeworkRouter.get('/', async (c) => {
 
   if (user.role === 'tutor') {
     const courseIds = (await db.from('tutor_course_assignments').select('course_id').eq('school_id', user.school_id).eq('tutor_id', user.id)).data?.map((r: any) => r.course_id) ?? []
-    if (!courseIds.length) return c.json({ data: [] })
-    query = query.in('course_id', courseIds)
+    let oneOffIds: string[]
+    try {
+      oneOffIds = courseId ? [] : await oneOffLessonIdsForTutor(user.school_id, user.id)
+    } catch {
+      return c.json({ error: 'Failed to load homework', code: 'DB_ERROR' }, 503)
+    }
+    const owners = workOwnerFilter(courseIds, oneOffIds)
+    if (!owners) return c.json({ data: [] })
+    query = query.or(owners)
   }
 
   const { data, error } = await query
@@ -356,7 +383,9 @@ homeworkRouter.post('/', async (c) => {
   if (!parsed.success) return c.json({ error: 'Invalid request', code: 'VALIDATION_ERROR' }, 400)
   const { data } = parsed
 
-  if (!(await canManageHomework(user, data.course_id))) {
+  const owner: WorkOwner = { course_id: data.course_id ?? null, lesson_id: data.lesson_id ?? null }
+  if (!owner.course_id && !owner.lesson_id) return c.json({ error: 'Invalid request', code: 'VALIDATION_ERROR' }, 400)
+  if (!(await canManageWork(user, owner))) {
     return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
   }
 
@@ -365,12 +394,23 @@ homeworkRouter.post('/', async (c) => {
     return c.json({ error: 'The due date has already passed', code: 'DEADLINE_PASSED' }, 400)
   }
 
+  // Homework set from a lesson must name a lesson on the same course.
+  if (data.lesson_id && data.course_id) {
+    try {
+      if (!(await lessonIsOnCourse(user.school_id, data.lesson_id, data.course_id))) {
+        return c.json({ error: 'That lesson is not on this course', code: 'LESSON_NOT_ON_COURSE' }, 400)
+      }
+    } catch {
+      return c.json({ error: 'Could not check the lesson', code: 'DB_ERROR' }, 503)
+    }
+  }
+
   // Validate the course relationship and canonical active account membership
   // before creating participant-scoped homework.
   const studentIds = data.for_student_ids ?? null
   let courseStudentIds: string[]
   try {
-    courseStudentIds = await listCourseLearnerIds(user.school_id, data.course_id)
+    courseStudentIds = await workLearnerIds(user.school_id, owner)
   } catch {
     return c.json({ error: 'Could not resolve course students', code: 'DB_ERROR' }, 503)
   }
@@ -393,7 +433,7 @@ homeworkRouter.post('/', async (c) => {
 
   const { data: hw, error } = await db.from('assignments').insert({
     school_id: user.school_id,
-    course_id: data.course_id,
+    course_id: owner.course_id,
     title: data.title,
     description: data.description ?? '',
     deadline_at: data.deadline_at,
@@ -443,13 +483,13 @@ homeworkRouter.get('/:id', async (c) => {
 
   const isStaff = user.role === 'admin' || user.role === 'tutor'
   if (isStaff) {
-    if (!(await canManageHomework(user, hw.course_id))) {
+    if (!(await canManageWork(user, hw))) {
       return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
     }
     const subs = await submissionRows(user.school_id, id)
     // Enrolment supplies the course relationship; active account membership
     // is the authority for participant reads.
-    const courseStudentIds = await listCourseLearnerIds(user.school_id, hw.course_id)
+    const courseStudentIds = await workLearnerIds(user.school_id, hw)
     const allIds = courseStudentIds.filter((sid: string) => !hw.for_student_ids || hw.for_student_ids.includes(sid))
     const { data: profiles } = await db.from('user_profiles').select('id, first_name, last_name').in('id', allIds)
     const profileMap = new Map((profiles || []).map((p: any) => [p.id, p]))
@@ -493,7 +533,9 @@ homeworkRouter.get('/:id', async (c) => {
 
   // Student view
   if (!hw.is_published) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
-  if (!(await loadStudentCourseIds(user.id, user.school_id)).includes(hw.course_id)) {
+  if (!(hw.course_id
+    ? (await loadStudentCourseIds(user.id, user.school_id)).includes(hw.course_id)
+    : await studentOnWork(user.id, user.school_id, hw).catch(() => false))) {
     return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
   }
   if (hw.for_student_ids && !hw.for_student_ids.includes(user.id)) {
@@ -533,7 +575,7 @@ homeworkRouter.patch('/:id', async (c) => {
   const id = c.req.param('id')
   const hw = await homeworkRow(user.school_id, id)
   if (!hw) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
-  if (!(await canManageHomework(user, hw.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!(await canManageWork(user, hw))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 
   const body = await c.req.json().catch(() => null)
   const parsed = editHomeworkSchema.safeParse(body)
@@ -583,7 +625,7 @@ homeworkRouter.post('/:id/close', async (c) => {
   const id = c.req.param('id')
   const hw = await homeworkRow(user.school_id, id)
   if (!hw) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
-  if (!(await canManageHomework(user, hw.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!(await canManageWork(user, hw))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
 
   const { error } = await db.from('assignments').update({ closed_at: new Date().toISOString() }).eq('id', id).eq('school_id', user.school_id).is('closed_at', null)
   if (error) return c.json({ error: 'Failed to close', code: 'DB_ERROR' }, 503)
@@ -601,8 +643,8 @@ homeworkRouter.post('/:id/remind/:studentId', async (c) => {
   const studentId = c.req.param('studentId')
   const hw = await homeworkRow(user.school_id, id)
   if (!hw) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
-  if (!(await canManageHomework(user, hw.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
-  if (!await studentHasCourseAccess(studentId, user.school_id, hw.course_id).catch(() => false)) {
+  if (!(await canManageWork(user, hw))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!await studentOnWork(studentId, user.school_id, hw).catch(() => false)) {
     return c.json({ error: 'Student is not on this homework', code: 'NOT_FOUND' }, 404)
   }
   if (hw.for_student_ids && !hw.for_student_ids.includes(studentId)) return c.json({ error: 'Student is not on this homework', code: 'NOT_FOUND' }, 404)
@@ -668,8 +710,8 @@ homeworkRouter.post('/:id/mark/:studentId', async (c) => {
 
   const hw = await homeworkRow(user.school_id, id)
   if (!hw) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
-  if (!(await canManageHomework(user, hw.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
-  if (!await studentHasCourseAccess(studentId, user.school_id, hw.course_id).catch(() => false)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+  if (!(await canManageWork(user, hw))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!await studentOnWork(studentId, user.school_id, hw).catch(() => false)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
 
   const body = await c.req.json().catch(() => null)
   const parsed = markSchema.safeParse(body)
@@ -695,7 +737,7 @@ homeworkRouter.post('/:id/mark/:studentId', async (c) => {
     return c.json({ error: mapped.error, code: mapped.code }, mapped.status as any)
   }
 
-  if (!data.redo) {
+  if (!data.redo && hw.course_id) {
     await enqueueKaviSuggestionRefreshSafe({
       schoolId: user.school_id,
       courseId: hw.course_id,
@@ -720,8 +762,8 @@ homeworkRouter.get('/:id/submission/:studentId', async (c) => {
 
   const hw = await homeworkRow(user.school_id, id)
   if (!hw) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
-  if (!(await canManageHomework(user, hw.course_id))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
-  if (!await studentHasCourseAccess(studentId, user.school_id, hw.course_id).catch(() => false)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+  if (!(await canManageWork(user, hw))) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403)
+  if (!await studentOnWork(studentId, user.school_id, hw).catch(() => false)) return c.json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
 
   const { data: sub, error } = await db.from('submissions')
     .select('id, student_id, submitted_at, is_late, score, feedback, reviewed_at, redo_asked_at, answer_text, version, changed_at')
@@ -798,8 +840,9 @@ export async function countHomeworkToMark(schoolId: string, tutorId: string | nu
   if (tutorId) {
     const { data: courseIds } = await db.from('tutor_course_assignments').select('course_id').eq('school_id', schoolId).eq('tutor_id', tutorId)
     const ids = (courseIds || []).map((r: any) => r.course_id)
-    if (!ids.length) return { count: 0, oldest_days: null }
-    courseQuery = courseQuery.in('course_id', ids)
+    const owners = workOwnerFilter(ids, await oneOffLessonIdsForTutor(schoolId, tutorId).catch(() => []))
+    if (!owners) return { count: 0, oldest_days: null }
+    courseQuery = courseQuery.or(owners)
   }
   const { data: assignmentIds } = await courseQuery
   if (!assignmentIds?.length) return { count: 0, oldest_days: null }

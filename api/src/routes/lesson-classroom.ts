@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { isModelLesson } from '../lib/one-off-lessons'
 import { z } from 'zod'
 import { supabase } from '../lib/supabase'
 import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireMembershipRole } from '../middleware/auth'
@@ -34,7 +35,8 @@ import {
 } from '../kavi/jobs/maintenance'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 import { saveTourState } from '../lib/onboarding-tour'
-import { trackForProfile } from '../lib/analytics'
+import { analyticsIdForProfile, trackForProfile } from '../lib/analytics'
+import { browserTimezoneField, saveBrowserTimezone } from '../lib/person-timezone'
 
 /*
  * The classroom around a lesson (07, 08 SM-07, 17). Two routers:
@@ -88,7 +90,7 @@ const studentMessageSchema = z.object({ kind: z.enum(['running_late', 'cant_make
 async function settleRecording(lesson: ClassroomLesson) {
   if (!lesson.provider_room_id) return { reopen: false as const, recording: await decideRecording(lesson.school_id, lesson.id) }
   const roomMayRecord = lesson.recording_decision !== 'consent_missing' && lesson.recording_decision !== 'recording_off'
-  if (roomMayRecord && lesson.course_id && !(await currentRecordingAllowed(lesson.school_id, lesson.id))) {
+  if (roomMayRecord && isModelLesson(lesson) && !(await currentRecordingAllowed(lesson.school_id, lesson.id))) {
     const { plugNmeet } = await import('../plugnmeet/client')
     await plugNmeet.endRoom(lesson.provider_room_id)
     const { data: reset, error } = await db.from('live_classes').update({
@@ -653,7 +655,9 @@ publicLessonLinksRouter.get('/:token', async (c) => {
     const names = await firstNames([state.person_id as string, lesson.tutor_id])
     const base = { recording: lesson.recording_decision === 'recorded', concern_to_admins: (await concernAdmins(lesson.school_id, [lesson.tutor_id])).length > 0, first_name: names.get(state.person_id as string) ?? null, tutor_first_name: names.get(lesson.tutor_id) ?? null, title: lesson.title, scheduled_at: lesson.scheduled_at, timezone: lesson.timezone }
     if (state.role !== 'student') return c.json({ data: { ...base, role: state.role, state: 'sign_in' } })
-    return c.json({ data: { ...base, role: 'student', admins: await adminsInRoom(lesson.id), ...(await studentState(lesson)) } })
+    // The page identifies the visitor in analytics with this id, so a link student is no longer anonymous (item 11).
+    const analyticsId = await analyticsIdForProfile(state.person_id as string)
+    return c.json({ data: { ...base, role: 'student', analytics_id: analyticsId, admins: await adminsInRoom(lesson.id), ...(await studentState(lesson)) } })
   } catch (error) {
     return failed(c, error, 'open this link')
   }
@@ -662,10 +666,12 @@ publicLessonLinksRouter.get('/:token', async (c) => {
 // POST /public/lesson-links/:token/waiting: the waiting screen's heartbeat (CR-02). The first one alerts the tutor (NTF-211).
 publicLessonLinksRouter.post('/:token/waiting', async (c) => {
   try {
+    const timezone = browserTimezoneField.safeParse(((await c.req.json().catch(() => null)) as any)?.timezone)
     const opened = await openLink(c)
     if ('response' in opened) return opened.response
     const { state, lesson } = opened
     if (state.role !== 'student') return c.json({ error: 'Only students wait.', code: 'NOT_ALLOWED' }, 403)
+    if (timezone.success) await saveBrowserTimezone(state.person_id, timezone.data)
     const current = await studentState(lesson)
     if (current.state !== 'waiting' && current.state !== 'go_in') return c.json({ data: current })
     if (current.state === 'waiting') {
@@ -722,7 +728,7 @@ publicLessonLinksRouter.post('/:token/message', async (c) => {
   }
 })
 
-const connectSchema = z.object({ connection_id: z.string().uuid(), replace: z.boolean().optional() }).strict()
+const connectSchema = z.object({ connection_id: z.string().uuid(), replace: z.boolean().optional(), timezone: browserTimezoneField }).strict()
 
 // POST /public/lesson-links/:token/connect: one device at a time (CR-05), then the room token once the lesson has started.
 publicLessonLinksRouter.post('/:token/connect', async (c) => {
@@ -733,6 +739,7 @@ publicLessonLinksRouter.post('/:token/connect', async (c) => {
     if ('response' in opened) return opened.response
     const { state, lesson } = opened
     if (state.role !== 'student') return c.json({ error: 'Sign in to join this lesson.', code: 'SIGN_IN_REQUIRED' }, 403)
+    await saveBrowserTimezone(state.person_id, parsed.data.timezone)
     const current = await studentState(lesson)
     if (current.state !== 'go_in') return c.json({ data: current }, 409)
     const claim = await claimConnection(state.link_id as string, parsed.data.connection_id, Boolean(parsed.data.replace))

@@ -36,15 +36,14 @@ export async function reachProductCourse(c: any, id: string): Promise<CourseRow 
 }
 
 /**
- * Like reachProductCourse, but also accepts the hidden course of a one-off lesson.
- * Lesson routes use this; course pages keep reachProductCourse so a one-off
- * lesson's course can never be opened, edited or listed as a course.
+ * The course a lesson route names. One-off lessons no longer have a course of their own (they used to sit on a hidden
+ * 'lesson_only' course), so this is a product course the user can reach.
  */
 export async function reachLessonCourse(c: any, id: string): Promise<CourseRow | null> {
   const account = c.get('account') as AccountContext
   if (!UUID_PATTERN.test(id)) return null
   const course = rethrow(await db.from('courses').select(COURSE_COLUMNS)
-    .eq('school_id', account.id).eq('id', id).in('kind', ['course', 'lesson_only']).maybeSingle()) as CourseRow | null
+    .eq('school_id', account.id).eq('id', id).eq('kind', 'course').maybeSingle()) as CourseRow | null
   if (!course) return null
   if (account.role !== 'admin') {
     if (course.is_sample) return null

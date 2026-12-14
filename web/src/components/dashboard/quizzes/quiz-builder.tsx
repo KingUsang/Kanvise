@@ -22,7 +22,7 @@ import { useActiveAccountId } from '@/lib/account-preference'
 /*
  * QZ-02 · Quiz builder (11 QZ-02). Full-page, inline title editing, left question list,
  * right question card editor. Each question must have text, >= 2 options, one correct
- * and a topic. Amber dots on incomplete questions.
+ * and, on a course quiz, a topic (a one-off lesson has no course plan). Amber dots on incomplete questions.
  */
 
 type OptionDraft = { id?: string; body: string; is_correct: boolean }
@@ -68,12 +68,13 @@ function fromKaviQuestion(q: QuizQuestionDraft): QuestionDraft {
 
 type TopicOption = { id: string; title: string; module_title: string }
 
-function useTopics(courseId: string) {
+function useTopics(courseId: string | null) {
   const accountId = useActiveAccountId()
   return useQuery<TopicOption[]>({
+    enabled: Boolean(courseId),
     queryKey: ['quiz-topics', accountId ?? null, courseId],
     queryFn: async () => {
-      const response = await authenticatedApiFetch(`${getApiUrl()}/course-hub/${encodeURIComponent(courseId)}/plan-topics`)
+      const response = await authenticatedApiFetch(`${getApiUrl()}/course-hub/${encodeURIComponent(courseId ?? '')}/plan-topics`)
       if (!response.ok) return []
       const body = await response.json()
       return (body.data ?? []).map((t: any) => ({ id: t.id, title: t.title, module_title: t.module_title ?? '' }))
@@ -100,7 +101,10 @@ function fromSavedQuestion(q: QuizQuestion): QuestionDraft {
 
 type Props = {
   quizId: string
-  courseId: string
+  /** Null for a quiz on a one-off lesson: no course plan, so no topics and no Kavi questions. */
+  courseId: string | null
+  /** The one-off lesson the quiz is for, when there is no course. */
+  lessonId?: string | null
   courseName: string
   initialTitle?: string
   initialQuestions?: QuizQuestion[]
@@ -113,10 +117,11 @@ type Props = {
   onCancel: () => void
 }
 
-export function QuizBuilder({ quizId, courseId, courseName, initialTitle, initialQuestions, initialKaviGenerate, onDone, onCancel }: Props) {
+export function QuizBuilder({ quizId, courseId, lessonId = null, courseName, initialTitle, initialQuestions, initialKaviGenerate, onDone, onCancel }: Props) {
   const topics = useTopics(courseId)
   const kavi = useKaviAvailability()
-  const canUseKavi = Boolean(kavi.data?.features.quiz_questions)
+  const hasCourse = Boolean(courseId)
+  const canUseKavi = hasCourse && Boolean(kavi.data?.features.quiz_questions)
   const kaviStream = useKaviStream<QuizQuestionsDraft, QuizQuestionDraft | SkippedTopic>('quiz_questions')
   const canPortal = useSyncExternalStore(subscribeNothing, () => true, () => false)
 
@@ -143,7 +148,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialTitle, initia
     try {
       await saveQuizDraft({
         quiz_id: quizId,
-        course_id: courseId,
+        course_id: courseId || null,
         title: nextTitle,
         questions: nextQuestions.map((q) => ({
           id: q.id,
@@ -327,7 +332,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialTitle, initia
 
   async function handleContinue() {
     setSaveError(null)
-    const errors = validateQuizQuestions(questions)
+    const errors = validateQuizQuestions(questions, { topicsRequired: hasCourse })
     if (errors.length) {
       setValidationErrors(errors)
       setSelectedIndex(errors[0].question_index)
@@ -357,7 +362,8 @@ export function QuizBuilder({ quizId, courseId, courseName, initialTitle, initia
       <div className="mx-auto w-full max-w-2xl px-4 py-6">
         <QuizSettings
           quizId={quizId}
-          courseId={courseId}
+          courseId={courseId || null}
+          lessonId={lessonId}
           onBack={() => setStep('build')}
           onSent={(id) => {
             if (kaviDraftId) {
@@ -627,6 +633,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialTitle, initia
                 ) : null}
               </fieldset>
 
+              {hasCourse ? (
               <div className="space-y-1">
                 <label htmlFor={`q-topic-${selectedIndex}`} className="block text-dashboard-small font-medium text-dashboard-foreground">Topic</label>
                 <select
@@ -643,6 +650,7 @@ export function QuizBuilder({ quizId, courseId, courseName, initialTitle, initia
                 {validationErrors.some((e) => e.question_index === selectedIndex && e.kind === 'missing_topic')
                   ? <p className="text-dashboard-small text-dashboard-danger">Choose a topic for this question.</p> : null}
               </div>
+              ) : null}
 
               <div className="space-y-1">
                 <label htmlFor={`q-explanation-${selectedIndex}`} className="block text-dashboard-small font-medium text-dashboard-foreground">Explanation <span className="font-normal text-dashboard-muted">(optional)</span></label>

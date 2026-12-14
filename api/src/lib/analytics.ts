@@ -165,8 +165,17 @@ async function authIdForProfile(profileId: string): Promise<string | null> {
 }
 
 /**
- * Like `trackServerEvent` for a person known by profile id. Resolves the auth id
- * in the background; does nothing when analytics is off, and never throws.
+ * The PostHog id of a person: their auth id once they can sign in, the profile id until then. A link student or
+ * booking guest has no auth id, and their events used to be dropped (item 11 of the redesign review). The join page
+ * identifies the browser with this same id, so their visit and the server's events land on one person.
+ */
+export async function analyticsIdForProfile(profileId: string): Promise<string> {
+  return (await authIdForProfile(profileId)) ?? profileId
+}
+
+/**
+ * Like `trackServerEvent` for a person known by profile id. Resolves the PostHog
+ * id in the background; does nothing when analytics is off, and never throws.
  */
 export function trackForProfile<E extends ServerEventName>(
   event: E,
@@ -175,7 +184,7 @@ export function trackForProfile<E extends ServerEventName>(
   options: { uuid?: string } = {},
 ) {
   if (!profileId || !process.env.POSTHOG_KEY?.trim()) return
-  void authIdForProfile(profileId)
-    .then((authId) => trackServerEvent(event, authId, properties, options))
+  void analyticsIdForProfile(profileId)
+    .then((distinctId) => trackServerEvent(event, distinctId, properties, options))
     .catch(() => undefined)
 }

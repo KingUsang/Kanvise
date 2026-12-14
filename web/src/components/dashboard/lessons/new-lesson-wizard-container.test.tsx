@@ -269,6 +269,14 @@ describe('New lesson, when the student picks the time', () => {
     await waitFor(() => expect(mocks.createBookingPage).toHaveBeenCalledWith({ title: 'Maths', duration_minutes: 60, tutor_id: 't-9' }))
   })
 
+  it('is not offered to an agency tutor, since whoever books becomes a student and only admins add students', async () => {
+    mocks.session = session({ isAdmin: false, isTutor: true, canAddStudents: false, organisationType: 'centre' }, 'tutor')
+    renderContainer()
+    expect(await screen.findByLabelText('Course')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'The student' })).not.toBeInTheDocument()
+    expect(mocks.fetchBookingPages).not.toHaveBeenCalled()
+  })
+
   it('is not offered to someone who does not teach, or from a calendar slot', async () => {
     mocks.session = session({ isAdmin: true, isTutor: false, organisationType: 'independent' })
     renderContainer()

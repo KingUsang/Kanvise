@@ -233,7 +233,7 @@ export async function saveAvailability(input: { tutor_id?: string; windows: Hour
   return (await apiRequest<{ data: Availability }>(`${getApiUrl()}/availability`, "We couldn't save your hours. Try again.", json('PUT', input))).data
 }
 
-export type CalendlyStatus = { configured: boolean; connected: boolean; email: string | null; event_type: { uri: string; name: string | null } | null }
+export type CalendlyStatus = { configured: boolean; can_connect?: boolean; connected: boolean; email: string | null; event_type: { uri: string; name: string | null } | null }
 export const calendlyKeys = { status: (accountId: string | null | undefined) => ['calendly', accountId ?? null, 'status'] as const }
 
 export async function fetchCalendlyStatus(): Promise<CalendlyStatus> {
