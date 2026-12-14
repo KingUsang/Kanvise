@@ -29,7 +29,7 @@ ALTER TABLE public.live_classes DROP CONSTRAINT IF EXISTS live_classes_enrolled_
 ALTER TABLE public.live_classes ADD CONSTRAINT live_classes_enrolled_requires_course
   CHECK (access_mode <> 'enrolled_learners' OR course_id IS NOT NULL OR students_managed);
 
--- 2. Functions.
+-- 2. Functions. Homework and quizzes for a one-off lesson go to the people in it.
 
 CREATE OR REPLACE FUNCTION public.schedule_one_off_lesson(
   p_school_id uuid,
@@ -1109,6 +1109,207 @@ BEGIN
   RETURN jsonb_build_object('checked_in', v_checkin_id IS NOT NULL, 'student_id', v_identity.user_id);
 END;
 $$;
+
+CREATE OR REPLACE FUNCTION public.hand_in_homework(p_school_id uuid, p_student_id uuid, p_assignment_id uuid, p_answer text, p_files jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_hw public.assignments%ROWTYPE;
+  v_sub public.submissions%ROWTYPE;
+  v_answer text := NULLIF(pg_catalog.btrim(COALESCE(p_answer, '')), '');
+  v_files jsonb := COALESCE(p_files, '[]'::jsonb);
+  v_count integer;
+  v_file jsonb;
+  v_pos integer := 0;
+BEGIN
+  SELECT * INTO v_hw FROM public.assignments
+  WHERE id = p_assignment_id AND school_id = p_school_id AND is_published FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'NOT_FOUND'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.account_memberships
+    WHERE school_id = p_school_id AND person_id = p_student_id
+      AND role = 'learner' AND status = 'active'
+  ) THEN RAISE EXCEPTION 'NOT_ON_HOMEWORK'; END IF;
+  IF v_hw.for_student_ids IS NOT NULL AND NOT (p_student_id = ANY (v_hw.for_student_ids)) THEN RAISE EXCEPTION 'NOT_ON_HOMEWORK'; END IF;
+  -- Course homework goes to the course's students; homework for a one-off lesson goes to the people in that lesson.
+  IF NOT (CASE WHEN v_hw.course_id IS NOT NULL
+    THEN EXISTS (SELECT 1 FROM public.enrolments WHERE school_id = p_school_id AND student_id = p_student_id AND course_id = v_hw.course_id)
+    ELSE EXISTS (SELECT 1 FROM public.lesson_students seat WHERE seat.school_id = p_school_id AND seat.lesson_id = v_hw.lesson_id
+                   AND seat.student_id = p_student_id AND seat.removed_at IS NULL)
+  END) THEN
+    RAISE EXCEPTION 'NOT_ON_HOMEWORK';
+  END IF;
+  IF pg_catalog.jsonb_typeof(v_files) <> 'array' THEN RAISE EXCEPTION 'NOTHING_TO_HAND_IN'; END IF;
+  v_count := pg_catalog.jsonb_array_length(v_files);
+  IF v_count > 10 THEN RAISE EXCEPTION 'TOO_MANY_FILES'; END IF;
+  IF v_hw.hand_in_mode = 'files' AND v_answer IS NOT NULL THEN RAISE EXCEPTION 'WRONG_HAND_IN_MODE'; END IF;
+  IF v_hw.hand_in_mode = 'text' AND v_count > 0 THEN RAISE EXCEPTION 'WRONG_HAND_IN_MODE'; END IF;
+  IF v_count = 0 AND v_answer IS NULL THEN RAISE EXCEPTION 'NOTHING_TO_HAND_IN'; END IF;
+
+  SELECT * INTO v_sub FROM public.submissions WHERE assignment_id = p_assignment_id AND student_id = p_student_id FOR UPDATE;
+  IF FOUND THEN
+    -- Closed stops new hand-ins; a student who already handed in may still open their own work but not change it.
+    IF v_hw.closed_at IS NOT NULL THEN RAISE EXCEPTION 'HOMEWORK_CLOSED'; END IF;
+    IF v_sub.reviewed_at IS NOT NULL AND v_sub.redo_asked_at IS NULL THEN RAISE EXCEPTION 'ALREADY_MARKED'; END IF;
+    DELETE FROM public.submission_files WHERE submission_id = v_sub.id;
+    UPDATE public.submissions
+    SET answer_text = v_answer, version = v_sub.version + 1, changed_at = pg_catalog.now(),
+        file_key = v_files -> 0 ->> 'file_key', file_name = v_files -> 0 ->> 'file_name',
+        redo_asked_at = NULL, redo_note = NULL, reviewed_at = NULL, reviewed_by = NULL, score = NULL, feedback = NULL
+    WHERE id = v_sub.id;
+  ELSE
+    IF v_hw.closed_at IS NOT NULL THEN RAISE EXCEPTION 'HOMEWORK_CLOSED'; END IF;
+    INSERT INTO public.submissions (school_id, assignment_id, student_id, answer_text, file_key, file_name, is_late)
+    VALUES (p_school_id, p_assignment_id, p_student_id, v_answer, v_files -> 0 ->> 'file_key', v_files -> 0 ->> 'file_name',
+      pg_catalog.now() > v_hw.deadline_at)
+    RETURNING * INTO v_sub;
+  END IF;
+
+  FOR v_file IN SELECT pg_catalog.jsonb_array_elements(v_files) LOOP
+    v_pos := v_pos + 1;
+    INSERT INTO public.submission_files (school_id, submission_id, position, file_key, file_name, content_type, size_bytes)
+    VALUES (p_school_id, v_sub.id, v_pos, v_file ->> 'file_key', v_file ->> 'file_name', v_file ->> 'content_type',
+      NULLIF(v_file ->> 'size_bytes', '')::bigint);
+  END LOOP;
+  SELECT version INTO v_sub.version FROM public.submissions WHERE id = v_sub.id;
+  RETURN pg_catalog.jsonb_build_object('status', 'ok', 'submission_id', v_sub.id, 'version', v_sub.version, 'is_late', v_sub.is_late);
+END;
+$function$
+
+;
+
+CREATE OR REPLACE FUNCTION public.send_quiz(p_school_id uuid, p_quiz_id uuid, p_student_ids uuid[], p_due_at timestamp with time zone, p_show_answers boolean, p_shuffle boolean)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_quiz public.quizzes%ROWTYPE;
+  v_ids uuid[];
+  v_count integer;
+BEGIN
+  SELECT * INTO v_quiz FROM public.quizzes WHERE id = p_quiz_id AND school_id = p_school_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'QUIZ_NOT_FOUND'; END IF;
+  IF v_quiz.status <> 'draft' THEN RAISE EXCEPTION 'QUIZ_LOCKED'; END IF;
+  IF char_length(pg_catalog.btrim(v_quiz.title)) = 0 THEN RAISE EXCEPTION 'QUIZ_INCOMPLETE'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.quiz_questions WHERE quiz_id = p_quiz_id) THEN RAISE EXCEPTION 'QUIZ_INCOMPLETE'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.quiz_questions q
+    WHERE q.quiz_id = p_quiz_id AND (
+      -- A one-off lesson has no plan, so its questions have no topic.
+      char_length(pg_catalog.btrim(q.body)) = 0 OR (q.topic_id IS NULL AND v_quiz.course_id IS NOT NULL)
+      OR (SELECT pg_catalog.count(*) FROM public.quiz_options o WHERE o.question_id = q.id AND char_length(pg_catalog.btrim(o.body)) > 0) < 2
+      OR EXISTS (SELECT 1 FROM public.quiz_options o WHERE o.question_id = q.id AND char_length(pg_catalog.btrim(o.body)) = 0)
+      OR (SELECT pg_catalog.count(*) FROM public.quiz_options o WHERE o.question_id = q.id AND o.is_correct) <> 1)
+  ) THEN RAISE EXCEPTION 'QUIZ_INCOMPLETE'; END IF;
+
+  SELECT pg_catalog.array_agg(DISTINCT e.student_id) INTO v_ids
+  FROM (
+    SELECT enrolment.student_id FROM public.enrolments enrolment
+    WHERE v_quiz.course_id IS NOT NULL AND enrolment.school_id = p_school_id AND enrolment.course_id = v_quiz.course_id
+    UNION
+    -- A quiz for a one-off lesson goes to the people in that lesson.
+    SELECT seat.student_id FROM public.lesson_students seat
+    WHERE v_quiz.course_id IS NULL AND seat.school_id = p_school_id AND seat.lesson_id = v_quiz.lesson_id AND seat.removed_at IS NULL
+  ) e
+  WHERE e.student_id = ANY (COALESCE(p_student_ids, '{}'::uuid[]))
+    AND EXISTS (
+      SELECT 1 FROM public.account_memberships m
+      WHERE m.school_id = p_school_id AND m.person_id = e.student_id
+        AND m.role = 'learner' AND m.status = 'active'
+    );
+  v_count := COALESCE(pg_catalog.cardinality(v_ids), 0);
+  IF v_count = 0 THEN RAISE EXCEPTION 'NO_STUDENTS'; END IF;
+  IF v_count <> pg_catalog.cardinality(ARRAY(SELECT DISTINCT unnest(p_student_ids))) THEN RAISE EXCEPTION 'STUDENT_NOT_ON_COURSE'; END IF;
+
+  INSERT INTO public.quiz_students (quiz_id, student_id, school_id)
+  SELECT p_quiz_id, unnest(v_ids), p_school_id;
+  UPDATE public.quizzes
+  SET status = 'sent', sent_at = pg_catalog.now(), due_at = p_due_at, show_answers = COALESCE(p_show_answers, true),
+      shuffle_options = COALESCE(p_shuffle, true), updated_at = pg_catalog.now()
+  WHERE id = p_quiz_id;
+  RETURN v_count;
+END;
+$function$
+
+;
+
+DROP FUNCTION IF EXISTS public.save_quiz_draft(uuid, uuid, uuid, uuid, jsonb);
+CREATE OR REPLACE FUNCTION public.save_quiz_draft(p_school_id uuid, p_actor_id uuid, p_course_id uuid, p_quiz_id uuid, p_body jsonb, p_lesson_id uuid DEFAULT NULL)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_quiz public.quizzes%ROWTYPE;
+  v_id uuid;
+  v_q jsonb;
+  v_o jsonb;
+  v_qid uuid;
+  v_qpos integer := 0;
+  v_opos integer;
+  v_topic uuid;
+  v_course_id uuid;
+BEGIN
+  IF p_quiz_id IS NULL THEN
+    IF p_course_id IS NOT NULL THEN
+      IF NOT EXISTS (SELECT 1 FROM public.courses WHERE id = p_course_id AND school_id = p_school_id) THEN RAISE EXCEPTION 'QUIZ_NOT_FOUND'; END IF;
+    -- Without a course, a quiz belongs to a one-off lesson: one with no course that lists its students.
+    ELSIF p_lesson_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.live_classes WHERE id = p_lesson_id AND school_id = p_school_id
+                                             AND course_id IS NULL AND students_managed) THEN
+      RAISE EXCEPTION 'QUIZ_NOT_FOUND';
+    END IF;
+    v_course_id := p_course_id;
+    INSERT INTO public.quizzes (school_id, course_id, lesson_id, created_by, title)
+    VALUES (p_school_id, p_course_id, p_lesson_id, p_actor_id, pg_catalog.left(COALESCE(pg_catalog.btrim(p_body ->> 'title'), ''), 120))
+    RETURNING id INTO v_id;
+  ELSE
+    SELECT * INTO v_quiz FROM public.quizzes WHERE id = p_quiz_id AND school_id = p_school_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'QUIZ_NOT_FOUND'; END IF;
+    IF v_quiz.status = 'closed' OR EXISTS (SELECT 1 FROM public.quiz_attempts WHERE quiz_id = p_quiz_id) THEN RAISE EXCEPTION 'QUIZ_LOCKED'; END IF;
+    v_id := p_quiz_id;
+    v_course_id := v_quiz.course_id;
+    UPDATE public.quizzes SET title = pg_catalog.left(COALESCE(pg_catalog.btrim(p_body ->> 'title'), ''), 120), updated_at = pg_catalog.now() WHERE id = v_id;
+    DELETE FROM public.quiz_questions WHERE quiz_id = v_id;
+  END IF;
+
+  IF p_body ? 'questions' AND pg_catalog.jsonb_typeof(p_body -> 'questions') = 'array' THEN
+    IF pg_catalog.jsonb_array_length(p_body -> 'questions') > 100 THEN RAISE EXCEPTION 'QUIZ_INCOMPLETE'; END IF;
+    FOR v_q IN SELECT pg_catalog.jsonb_array_elements(p_body -> 'questions') LOOP
+      v_qpos := v_qpos + 1;
+      v_topic := NULLIF(v_q ->> 'topic_id', '')::uuid;
+      IF v_topic IS NOT NULL AND (v_course_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.plan_topics WHERE id = v_topic AND course_id = v_course_id AND school_id = p_school_id)) THEN
+        RAISE EXCEPTION 'TOPIC_NOT_FOUND';
+      END IF;
+      INSERT INTO public.quiz_questions (quiz_id, school_id, position, body, topic_id, explanation, kavi_drafted, checked)
+      VALUES (v_id, p_school_id, v_qpos, pg_catalog.left(COALESCE(v_q ->> 'body', ''), 3000), v_topic,
+        pg_catalog.left(COALESCE(v_q ->> 'explanation', ''), 2000),
+        COALESCE((v_q ->> 'kavi_drafted')::boolean, false), COALESCE((v_q ->> 'checked')::boolean, false))
+      RETURNING id INTO v_qid;
+      v_opos := 0;
+      IF v_q ? 'options' AND pg_catalog.jsonb_typeof(v_q -> 'options') = 'array' THEN
+        IF pg_catalog.jsonb_array_length(v_q -> 'options') > 6 THEN RAISE EXCEPTION 'QUIZ_INCOMPLETE'; END IF;
+        FOR v_o IN SELECT pg_catalog.jsonb_array_elements(v_q -> 'options') LOOP
+          v_opos := v_opos + 1;
+          INSERT INTO public.quiz_options (school_id, question_id, position, body, is_correct)
+          VALUES (p_school_id, v_qid, v_opos, pg_catalog.left(COALESCE(v_o ->> 'body', ''), 500), COALESCE((v_o ->> 'is_correct')::boolean, false));
+        END LOOP;
+      END IF;
+    END LOOP;
+  END IF;
+  RETURN v_id;
+END;
+$function$
+
+;
+
+REVOKE ALL ON FUNCTION public.save_quiz_draft(uuid, uuid, uuid, uuid, jsonb, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_quiz_draft(uuid, uuid, uuid, uuid, jsonb, uuid) TO service_role;
 
 -- 3. Move every existing one-off off its hidden course.
 DO $$
