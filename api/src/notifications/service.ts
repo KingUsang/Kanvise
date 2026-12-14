@@ -134,8 +134,9 @@ export async function deliverNotification<K extends NotificationEvent>(
     }
 
     await Promise.all(batch.map(async (recipient) => {
+      const ledgerEntityId = request.occurrenceKey ? `${request.relatedEntityId}:${request.occurrenceKey}` : request.relatedEntityId
       const channelKey = (channel: 'in_app' | 'push' | 'email') => ({
-        schoolId: request.schoolId, event: request.event, relatedEntityId: request.relatedEntityId, recipientId: recipient.id, channel,
+        schoolId: request.schoolId, event: request.event, relatedEntityId: ledgerEntityId, recipientId: recipient.id, channel,
       })
       let pushDelivered = false
       // Channel state is bookkeeping only: a failure to read or write it must
@@ -160,6 +161,7 @@ export async function deliverNotification<K extends NotificationEvent>(
           body: request.body,
           relatedEntityType: request.relatedEntityType,
           relatedEntityId: request.relatedEntityId,
+          ...(request.occurrenceKey ? { refresh: true } : {}),
         })
         if (created) result.inAppCreated += 1
         await record('in_app', 'sent')
@@ -180,7 +182,7 @@ export async function deliverNotification<K extends NotificationEvent>(
           userId: recipient.id,
           schoolId: request.schoolId,
           event: request.event,
-          relatedEntityId: request.relatedEntityId,
+          relatedEntityId: ledgerEntityId,
           payload: {
             title: request.push.title ?? request.title,
             body: request.push.body,
@@ -226,7 +228,7 @@ export async function deliverNotification<K extends NotificationEvent>(
         return
       }
 
-      const key = `${request.event}:${request.relatedEntityId}:${recipient.id}`
+      const key = `${request.event}:${ledgerEntityId}:${recipient.id}`
       let providerAccepted = false
       try {
         await dependencies.repository.createDelivery(key, request.event, recipient.email)

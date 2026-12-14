@@ -110,6 +110,13 @@ export type NotificationRequest<K extends NotificationEvent> = EmailInputFor<K> 
   channels?: Partial<{ inApp: boolean; push: boolean; email: boolean }>
   /** For person-sent lesson chips, email is the fallback only when push was not delivered. */
   emailOnlyWithoutPush?: boolean
+  /**
+   * Tells apart two occurrences of the same event about the same thing, such as a
+   * lesson moved twice. Without it, delivery is once per event, thing and person
+   * for good, so the second move was never sent. The Bell keeps one row per thing
+   * and refreshes it with the newer message.
+   */
+  occurrenceKey?: string
 }
 
 export type NotificationFailure = {

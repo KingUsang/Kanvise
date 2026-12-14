@@ -19,6 +19,8 @@ export type NotificationRepository = {
     body: string
     relatedEntityType: string
     relatedEntityId: string
+    /** A newer occurrence of the same message: update the Bell row instead of keeping the old one. */
+    refresh?: boolean
   }): Promise<boolean>
   createDelivery(key: string, event: NotificationEvent, recipientEmail: string): Promise<void>
   getDelivery(key: string): Promise<DeliveryRecord>
@@ -183,9 +185,10 @@ export const notificationRepository: NotificationRepository = {
       body: input.body,
       related_entity_type: input.relatedEntityType,
       related_entity_id: input.relatedEntityId,
+      ...(input.refresh ? { is_read: false, created_at: new Date().toISOString() } : {}),
     }, {
       onConflict: 'user_id,type,related_entity_type,related_entity_id',
-      ignoreDuplicates: true,
+      ignoreDuplicates: !input.refresh,
     }).select('id')
     if (error) throw error
     return Boolean(data?.length)

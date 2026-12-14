@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Check, Loader2, X } from 'lucide-react'
 import { actionControlClassName } from '@/components/ui/button'
 import { longMoment, zoneCity } from '@/components/booking/format'
-import { bookingPass, fetchOrderStatus, type OrderStatus } from '@/lib/public-payments-api'
+import { bookingPass, fetchOrderStatus, payBack, type OrderStatus } from '@/lib/public-payments-api'
 import { PayShell } from '../PayShell'
 
 const POLL_MS = 4_000
@@ -13,9 +13,9 @@ const MAX_POLLS = 30
 
 const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone } catch { return 'UTC' } }
 
-type View = { kind: 'checking' } | { kind: 'paid'; order: OrderStatus; pass?: string | null } | { kind: 'failed' } | { kind: 'review' } | { kind: 'slow' } | { kind: 'unknown' }
+type View = { kind: 'checking' } | { kind: 'paid'; order: OrderStatus; pass?: string | null } | { kind: 'failed' } | { kind: 'review' } | { kind: 'slow' } | { kind: 'unknown' } | { kind: 'cancelled'; back: string | null }
 
-export default function PayReturn({ reference }: { reference: string | null }) {
+export default function PayReturn({ reference, cancelled = false }: { reference: string | null; cancelled?: boolean }) {
   const [view, setView] = useState<View>(reference ? { kind: 'checking' } : { kind: 'unknown' })
 
   useEffect(() => {
@@ -32,6 +32,8 @@ export default function PayReturn({ reference }: { reference: string | null }) {
         if (order.status === 'successful') { setView({ kind: 'paid', order, pass: bookingPass(reference) }); return }
         if (order.status === 'failed' || order.status === 'expired') { setView({ kind: 'failed' }); return }
         if (['needs_review', 'no_seat', 'duplicate_payment'].includes(order.status)) { setView({ kind: 'review' }); return }
+        // They pressed Cancel on Paystack and nothing was paid: say so now instead of waiting two minutes.
+        if (cancelled) { setView({ kind: 'cancelled', back: payBack(reference) }); return }
       } catch {
         // A blip while checking is not a failed payment: keep trying until the limit.
       }
@@ -40,7 +42,7 @@ export default function PayReturn({ reference }: { reference: string | null }) {
     }
     void tick()
     return () => { stopped = true; window.clearTimeout(timer) }
-  }, [reference])
+  }, [reference, cancelled])
 
   return <PayResult view={view} />
 }
@@ -75,6 +77,12 @@ export function PayResult({ view }: { view: View }) {
             <span aria-hidden="true" className="animate-dashboard-pop flex size-14 items-center justify-center rounded-full bg-dashboard-danger-surface text-dashboard-danger"><X className="size-7" /></span>
             <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">Your payment didn&apos;t go through</h1>
             <p className="text-dashboard-muted">You haven&apos;t been charged. Go back to the link you were sent and try again.</p>
+          </>
+        ) : view.kind === 'cancelled' ? (
+          <>
+            <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">You cancelled the payment</h1>
+            <p className="text-dashboard-muted">You haven&apos;t been charged.{view.back ? '' : ' Open the payment link you were sent to try again.'}</p>
+            {view.back ? <a href={view.back} className={actionControlClassName({ className: 'w-full' })}>Try again</a> : null}
           </>
         ) : view.kind === 'review' ? (
           <>

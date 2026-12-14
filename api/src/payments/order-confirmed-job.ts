@@ -146,10 +146,10 @@ export async function inviteStudent(input: {
   if (!student || !email) return
   if (student.supabase_auth_id || student.onboarding_status === 'active') return
 
-  const { data: memberships, error: membershipError } = await db.from('account_memberships')
-    .select('id').eq('school_id', input.schoolId).eq('person_id', student.id).eq('status', 'active').limit(1)
-  if (membershipError) throw membershipError
-  if ((memberships || []).length > 0) return
+  // No membership check here: adding a paid-for student to the school gives
+  // them an active learner membership before this job runs, so a membership
+  // says nothing about whether they can sign in. The sign-in and onboarding
+  // checks above are what tell us they already have an account.
 
   const { data: earlier, error: earlierError } = await db.from('account_invitations')
     .select('id, metadata').eq('school_id', input.schoolId).eq('student_profile_id', student.id).eq('role', 'student')

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ fetchOffer: vi.fn(), startCheckout: vi.fn(), fetchOrderStatus: vi.fn(), bookingPass: vi.fn() }))
+const mocks = vi.hoisted(() => ({ fetchOffer: vi.fn(), startCheckout: vi.fn(), fetchOrderStatus: vi.fn(), bookingPass: vi.fn(), rememberPayBack: vi.fn(), payBack: vi.fn() }))
 vi.mock('@/lib/public-payments-api', () => mocks)
 
 import PayCheckout from './[token]/PayCheckout'
@@ -127,6 +127,21 @@ describe('Pay return', () => {
     for (let i = 0; i < 31; i += 1) await act(async () => { await vi.advanceTimersByTimeAsync(4_000) })
     expect(screen.getByText('This is taking longer than usual')).toBeInTheDocument()
     expect(mocks.fetchOrderStatus).toHaveBeenCalledTimes(30)
+  })
+
+  it('after Cancel on Paystack, says nothing was charged and offers the page they paid from', async () => {
+    mocks.fetchOrderStatus.mockResolvedValue({ status: 'pending', title: null, price: '£20.00', booking_status: 'not_needed' })
+    mocks.payBack.mockReturnValue('/pay/' + TOKEN)
+    render(<PayReturn reference={REF} cancelled />)
+    expect(await screen.findByRole('heading', { name: 'You cancelled the payment' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe('/pay/' + TOKEN)
+    expect(mocks.fetchOrderStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('after Cancel, still shows a payment that went through', async () => {
+    mocks.fetchOrderStatus.mockResolvedValue({ status: 'successful', title: 'Trial lesson', price: '£20.00', booking_status: 'awaiting' })
+    render(<PayReturn reference={REF} cancelled />)
+    expect(await screen.findByText('Payment received')).toBeInTheDocument()
   })
 
   it('keeps trying through a network blip, and handles a missing reference', async () => {

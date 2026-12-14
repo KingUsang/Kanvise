@@ -53,6 +53,19 @@ export async function startCheckout(token: string, input: CheckoutInput, idempot
   })).data
 }
 
+/** The page the payer paid from stays in the tab, so Cancel on Paystack can offer it again. */
+const backKey = (reference: string) => `kanvise.pay-back.${reference}`
+export function rememberPayBack(reference: string, path: string) {
+  try { window.sessionStorage.setItem(backKey(reference), path) } catch { /* private window: they open their link again */ }
+}
+export function payBack(reference: string) {
+  try {
+    const path = window.sessionStorage.getItem(backKey(reference))
+    // Only a page on this site: a path, never another address.
+    return path && path.startsWith('/') && !path.startsWith('//') ? path : null
+  } catch { return null }
+}
+
 /** The pass to the booking page stays in the tab that paid, for the return from Paystack. */
 const passKey = (reference: string) => `kanvise.booking.${reference}`
 export function rememberBookingPass(reference: string, token: string) {
