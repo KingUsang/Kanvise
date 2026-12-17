@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { supabase } from "../lib/supabase";
+import { PAYOUT_COUNTRIES, parsePayoutCountry } from "../payments/payout-countries";
 import {
   accountContextMiddleware,
   jwtVerificationMiddleware,
@@ -421,12 +422,15 @@ paymentsRouter.get("/", enforceAdmin, async (c) => {
   }
 });
 
-// GET /payments/banks — Fetch supported Nigerian banks from Paystack
+// GET /payments/banks?country=nigeria|south_africa — Fetch the banks Paystack lists for a country
 paymentsRouter.get("/banks", enforceAdmin, async (c) => {
   try {
+    const country = parsePayoutCountry(c.req.query("country"));
+    if (!country) return c.json({ error: "That country is not supported for payouts yet", code: "UNSUPPORTED_PAYOUT_COUNTRY" }, 400);
     const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
     if (!paystackSecret) return c.json({ error: "Payments are not configured" }, 503);
-    const response = await fetch("https://api.paystack.co/bank?country=nigeria", {
+    const query = new URLSearchParams({ country: PAYOUT_COUNTRIES[country].paystackCountry });
+    const response = await fetch(`https://api.paystack.co/bank?${query}`, {
       headers: { Authorization: `Bearer ${paystackSecret}` },
       signal: AbortSignal.timeout(15_000),
     });
@@ -445,9 +449,15 @@ paymentsRouter.get("/banks", enforceAdmin, async (c) => {
 // POST /payments/subaccount/resolve — Resolve account number with Paystack
 paymentsRouter.post("/subaccount/resolve", enforceAdmin, async (c) => {
   try {
-    const { account_number, bank_code } = await c.req.json();
+    const { account_number, bank_code, country: requestedCountry } = await c.req.json();
 
-    if (!/^\d{10}$/.test(account_number || "") || !/^\d{2,10}$/.test(bank_code || "")) {
+    const country = parsePayoutCountry(requestedCountry);
+    if (!country) return c.json({ error: "That country is not supported for payouts yet", code: "UNSUPPORTED_PAYOUT_COUNTRY" }, 400);
+    // Paystack can only look up the account holder for Nigerian accounts.
+    if (!PAYOUT_COUNTRIES[country].checksName) {
+      return c.json({ error: "Account names can't be checked automatically for this country", code: "NAME_CHECK_UNAVAILABLE" }, 400);
+    }
+    if (!PAYOUT_COUNTRIES[country].accountNumber.test(account_number || "") || !/^\d{2,10}$/.test(bank_code || "")) {
       return c.json({ error: "A valid account number and bank code are required" }, 400);
     }
     const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
@@ -475,10 +485,12 @@ paymentsRouter.post("/subaccount/resolve", enforceAdmin, async (c) => {
 paymentsRouter.post("/subaccount", enforceAdmin, async (c) => {
   try {
     const profile = c.get("user");
-    const { business_name, bank_code, account_number } = await c.req.json();
+    const { business_name, bank_code, account_number, country: requestedCountry } = await c.req.json();
 
+    const country = parsePayoutCountry(requestedCountry);
+    if (!country) return c.json({ error: "That country is not supported for payouts yet", code: "UNSUPPORTED_PAYOUT_COUNTRY" }, 400);
     if (typeof business_name !== "string" || business_name.trim().length < 2 ||
-        !/^\d{2,10}$/.test(bank_code || "") || !/^\d{10}$/.test(account_number || "")) {
+        !/^\d{2,10}$/.test(bank_code || "") || !PAYOUT_COUNTRIES[country].accountNumber.test(account_number || "")) {
       return c.json({ error: "Valid business, bank, and account details are required" }, 400);
     }
 

@@ -11,14 +11,16 @@ import { ModalDialog } from '@/components/ui/dialog'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { useActiveAccountId } from '@/lib/account-preference'
 import { ApiRequestError } from '@/lib/api-request'
-import { fetchBanks, paymentQueryKeys, resolveBankAccount, savePayoutAccount, type Bank, type PayoutAccount } from '@/lib/payments-api'
+import { fetchBanks, PAYOUT_COUNTRIES, paymentQueryKeys, resolveBankAccount, savePayoutAccount, type Bank, type PayoutAccount, type PayoutCountry } from '@/lib/payments-api'
 import { toast } from '@/lib/toast'
 
 /*
  * One dialog for the payout bank account, opened in place from every screen
  * that needs it (wizards, Payments page, setup, lesson and course pages). It
- * stacks over a wizard without losing the wizard's state. Nigerian bank
- * accounts only: Paystack checks the account name before anything is saved.
+ * stacks over a wizard without losing the wizard's state. The tutor picks a
+ * country first and the bank list follows it. For Nigeria, Paystack checks the
+ * account name before anything is saved; for South Africa it cannot, so the
+ * tutor types the account holder's name.
  */
 
 type Resolved = { state: 'idle' } | { state: 'checking' } | { state: 'found'; name: string } | { state: 'error'; message: string }
@@ -33,8 +35,11 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
 }) {
   const accountId = useActiveAccountId()
   const queryClient = useQueryClient()
-  const banks = useQuery({ queryKey: paymentQueryKeys.banks, queryFn: fetchBanks, enabled: open, staleTime: 60 * 60_000 })
+  const [countryId, setCountryId] = useState<PayoutCountry>('nigeria')
+  const country = PAYOUT_COUNTRIES.find((item) => item.id === countryId) ?? PAYOUT_COUNTRIES[0]
+  const banks = useQuery({ queryKey: paymentQueryKeys.banks(countryId), queryFn: () => fetchBanks(countryId), enabled: open, staleTime: 60 * 60_000 })
   const listId = useId()
+  const [holder, setHolder] = useState('')
 
   const [query, setQuery] = useState('')
   const [bank, setBank] = useState<Bank | null>(null)
@@ -59,11 +64,11 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
   // Resolving the name happens on its own once there are 10 digits and a bank. A newer
   // attempt cancels the older one, so a slow answer for an old number is never shown.
   useEffect(() => {
-    if (number.length !== 10 || !bank) { request.current += 1; setResolved({ state: 'idle' }); return }
+    if (!country.checksName || number.length !== country.minDigits || !bank) { request.current += 1; setResolved({ state: 'idle' }); return }
     const mine = ++request.current
     const controller = new AbortController()
     setResolved({ state: 'checking' })
-    resolveBankAccount({ account_number: number, bank_code: bank.code }, controller.signal)
+    resolveBankAccount({ account_number: number, bank_code: bank.code, country: countryId }, controller.signal)
       .then((result) => { if (mine === request.current) setResolved({ state: 'found', name: result.account_name }) })
       .catch((error) => {
         if (mine !== request.current || controller.signal.aborted) return
@@ -73,19 +78,23 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
         setResolved({ state: 'error', message })
       })
     return () => controller.abort()
-  }, [number, bank])
+  }, [number, bank, country, countryId])
 
   if (!open) return null
 
+  const changeCountry = (next: PayoutCountry) => {
+    setCountryId(next); setBank(null); setQuery(''); setNumber(''); setHolder(''); setResolved({ state: 'idle' }); setFailure(null); setMenuOpen(false)
+  }
   const pick = (item: Bank) => { setBank(item); setQuery(item.name); setMenuOpen(false); setFailure(null) }
   const changing = Boolean(existing)
 
   async function save() {
-    if (resolved.state !== 'found' || !bank) return
+    const name = country.checksName ? (resolved.state === 'found' ? resolved.name : '') : holder.trim()
+    if (!name || !bank) return
     setSaving(true)
     setFailure(null)
     try {
-      const saved = await savePayoutAccount({ business_name: resolved.name, account_number: number, bank_code: bank.code })
+      const saved = await savePayoutAccount({ business_name: name, account_number: number, bank_code: bank.code, country: countryId })
       await queryClient.invalidateQueries({ queryKey: paymentQueryKeys.payout(accountId) })
       toast.success(changing ? 'Bank account changed.' : 'Bank account saved. You can now create paid lessons.')
       onSaved?.(saved)
@@ -97,8 +106,11 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
     }
   }
 
-  const canSave = resolved.state === 'found' && Boolean(bank) && !saving
-  const reason = !bank ? 'Choose your bank.' : number.length !== 10 ? 'Enter your 10-digit account number.' : resolved.state === 'checking' ? 'Checking the account name…' : resolved.state === 'error' ? resolved.message : ''
+  const numberOk = number.length >= country.minDigits && number.length <= country.maxDigits
+  const nameOk = country.checksName ? resolved.state === 'found' : holder.trim().length >= 2
+  const canSave = nameOk && numberOk && Boolean(bank) && !saving
+  const digitsText = country.minDigits === country.maxDigits ? `${country.minDigits}-digit` : `${country.minDigits} to ${country.maxDigits}-digit`
+  const reason = !bank ? 'Choose your bank.' : !numberOk ? `Enter your ${digitsText} account number.` : !country.checksName && !nameOk ? "Enter the account holder's name." : resolved.state === 'checking' ? 'Checking the account name…' : resolved.state === 'error' ? resolved.message : ''
 
   return (
     <ModalDialog
@@ -129,6 +141,18 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
             New payments go to the new account. Payments already made are not affected. Now: {existing.business_name}, ••••{existing.account_number.slice(-4)}.
           </p>
         ) : null}
+
+        <Field label="Country">
+          <select
+            className={fieldControlClassName}
+            value={countryId}
+            disabled={saving}
+            onChange={(event) => changeCountry(event.target.value as PayoutCountry)}
+          >
+            {PAYOUT_COUNTRIES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            <option disabled>India (not available yet)</option>
+          </select>
+        </Field>
 
         <div className="space-y-1.5">
           <label htmlFor={`${listId}-input`} className="block text-sm font-normal text-dashboard-foreground">Bank</label>
@@ -202,13 +226,19 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
             className={fieldControlClassName}
             inputMode="numeric"
             autoComplete="off"
-            maxLength={10}
-            placeholder="0123456789"
+            maxLength={country.maxDigits}
+            placeholder={country.example}
             disabled={saving}
             value={number}
             onChange={(event) => { setNumber(event.target.value.replace(/\D/g, '')); setFailure(null) }}
           />
         </Field>
+
+        {!country.checksName ? (
+          <Field label="Account holder name" hint="Exactly as your bank shows it.">
+            <input className={fieldControlClassName} autoComplete="off" disabled={saving} value={holder} onChange={(event) => { setHolder(event.target.value); setFailure(null) }} />
+          </Field>
+        ) : null}
 
         <div aria-live="polite" className="min-h-6">
           {resolved.state === 'checking' ? (
@@ -224,7 +254,12 @@ export function PayoutAccountDialog({ open, onClose, onSaved, existing }: {
         </div>
 
         {!canSave && reason && resolved.state !== 'error' ? <p id="payout-reason" className="text-dashboard-small text-dashboard-muted">{reason}</p> : null}
-        <p className="text-dashboard-small text-dashboard-muted">Nigerian bank accounts only for now. We check the name with Paystack so your money goes to the right place.</p>
+        <p className="text-dashboard-small text-dashboard-muted">
+          {country.checksName
+            ? 'We check the name with Paystack so your money goes to the right place.'
+            : 'We can\'t check the name automatically for this country, so make sure the details match your bank exactly.'}
+          {' '}Nigeria and South Africa only for now. Other countries are coming.
+        </p>
       </div>
     </ModalDialog>
   )
