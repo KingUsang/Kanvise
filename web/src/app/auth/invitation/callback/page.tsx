@@ -2,7 +2,9 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react"
+import { ArrowLeft, ArrowRight } from "lucide-react"
+import { AuthShell } from "@/components/auth/auth-ui"
+import { InviteLoading } from "@/components/auth/invite-frame"
 import { useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { readInvitationSessionFragment } from "@/lib/invitation-session"
@@ -86,16 +88,13 @@ function InvitationCallbackContent() {
     return () => { live = false }
   }, [params, supabase, token])
 
-  return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
-    <section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12">
-      <Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-11 w-auto object-contain" /></Link>
+  return <AuthShell>
       {error ? <div className="py-6 text-center">
         <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Invitation unavailable</h1>
         <p role="alert" className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{error}</p>
         <Link href={token ? `/invite?token=${encodeURIComponent(token)}` : "/auth/login"} className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-6 text-sm font-medium text-white">{token ? <>Return to invitation<ArrowRight aria-hidden size={16}/></> : <><ArrowLeft aria-hidden size={16}/>Back to sign in</>}</Link>
-      </div> : <div className="flex min-h-64 items-center justify-center gap-3 text-sm text-[#625e6e]"><Loader2 className="animate-spin" size={19}/>Opening your account…</div>}
-    </section>
-  </main>
+      </div> : <InviteLoading />}
+  </AuthShell>
 }
 
 export default function InvitationCallbackPage() {

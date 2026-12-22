@@ -6,7 +6,8 @@ import { ArrowRight, Check, Eye, EyeOff, Loader2 } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { meetsPasswordPolicy, PASSWORD_REQUIREMENTS, passwordChecks } from "@/lib/password-policy"
-import { AuthAlert, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { AuthAlert, AuthShell, authInputClass, authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { InviteLoading } from '@/components/auth/invite-frame'
 import { passwordUpdateErrorMessage } from '@/lib/auth-error-message'
 import { StudentSetPassword, StudentWelcome } from '@/components/student/student-invitation-flow'
 import { inviterFirstName, splitFullName, studentExpiredMessage, type StudentInviteMetadata } from '@/lib/student-invitation'
@@ -108,8 +109,8 @@ function CompleteInvitationContent() {
     }
   }
 
-  return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8"><section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12"><Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-11 w-auto object-contain" /></Link>
-    {loading ? <div className="flex justify-center gap-3 py-16"><Loader2 className="animate-spin"/>Checking invitation…</div>
+  return <AuthShell>
+    {loading ? <InviteLoading />
       : welcome ? <StudentWelcome firstName={welcome.firstName} tutor={welcome.tutor} onContinue={goHome} />
       : !invitation ? <div className="py-6 text-center"><h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mt-3 text-sm leading-6 text-[#625e6e]">{error}</p><Link href={token ? `/invite?token=${encodeURIComponent(token)}` : '/auth/login'} className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#2e2877] px-6 text-sm font-medium text-white hover:bg-[#241f60]">{token ? 'Return to invitation' : 'Back to sign in'}</Link></div>
       : isStudent ? <StudentSetPassword email={invitation.email} fullName={fullName} onFullName={setFullName} password={password} onPassword={setPassword} error={error} saving={saving} valid={Boolean(valid)} onSubmit={complete} />
@@ -141,7 +142,7 @@ function CompleteInvitationContent() {
         </div>
         <button type="submit" disabled={saving} className={authPrimaryButtonClass}>{saving ? <><Loader2 className="animate-spin" size={18}/>Completing account…</> : <>Complete account<ArrowRight size={16}/></>}</button>
       </form></>}
-  </section></main>
+  </AuthShell>
 }
 
 function Field({ label, value, onChange, onBlur, error, errorId }: { label: string; value: string; onChange: (value: string) => void; onBlur?: () => void; error?: string; errorId?: string }) {

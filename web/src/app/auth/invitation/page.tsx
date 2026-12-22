@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
+import { InviteLoading } from "@/components/auth/invite-frame"
 import { ArrowLeft, ArrowRight, KeyRound, Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { authPrimaryButtonClass, AuthShell } from '@/components/auth/auth-ui'
 
 const INVALID_INVITATION = "This invitation link has expired or was already used. Ask your tutor to invite you again."
 
@@ -57,10 +58,8 @@ export default function InvitationPage() {
     router.refresh()
   }
 
-  return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
-      <section className="w-full max-w-[500px] rounded-[20px] border border-[#e1e0e6] bg-white px-5 py-8 sm:rounded-[24px] sm:px-10 sm:py-11 lg:px-12">
-        <Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-11 w-auto object-contain" /></Link>
-        {checking ? <div className="flex min-h-56 items-center justify-center gap-3 text-sm text-[#625e6e]"><Loader2 className="h-5 w-5 animate-spin" />Opening your invitation…</div> : error ? <>
+  return <AuthShell>
+        {checking ? <InviteLoading /> : error ? <>
           <header className="text-center">
             <h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">This link can’t be used</h1>
             <p role="alert" className="mt-3 text-sm leading-6 text-[#625e6e]">{error}</p>
@@ -78,6 +77,5 @@ export default function InvitationPage() {
             {verifying ? <><Loader2 className="h-5 w-5 animate-spin" />Confirming invitation…</> : <>Continue<ArrowRight size={16}/></>}
           </button>
         </>}
-      </section>
-  </main>
+  </AuthShell>
 }

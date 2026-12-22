@@ -28,16 +28,21 @@ export function AuthLabel({ htmlFor, children }: { htmlFor: string; children: Re
 
 
 /**
- * Shared auth layout: a photo panel on the left (large screens) and the form on a
- * warm background on the right. On small screens only the form shows.
+ * Shared auth layout: a navy panel on the left (large screens) and the form on a
+ * warm background on the right. On small screens only the form shows. Sign-in,
+ * sign-up, password and every invitation screen use it, so moving between them
+ * never changes the page (redesign Phase 3). `panel` replaces the panel's words,
+ * for an invitation's details.
  */
-export function AuthShell({ children }: { children: ReactNode }) {
+export function AuthShell({ children, panel }: { children: ReactNode; panel?: ReactNode }) {
   return <main className="grid min-h-screen bg-[#f7f5f2] text-[#1b1c1c] lg:grid-cols-[1.05fr_1fr]">
-    <aside aria-hidden className="relative hidden overflow-hidden bg-[#2e2877] lg:sticky lg:top-0 lg:block lg:h-screen lg:self-start">
+    <aside aria-hidden={panel ? undefined : true} className="relative hidden overflow-hidden bg-[#2e2877] lg:sticky lg:top-0 lg:block lg:h-screen lg:self-start">
       <div className="absolute inset-0 bg-gradient-to-br from-[#2e2877] via-[#211969] to-[#171250]" />
       <div className="absolute inset-x-0 bottom-0 p-12 text-white">
-        <p className="max-w-md text-4xl font-medium leading-[1.1] tracking-[-.02em]">Run your tutoring without the busywork.</p>
-        <p className="mt-4 max-w-md text-base leading-6 text-white/80">Courses, lessons and homework in one place.</p>
+        {panel ?? <>
+          <p className="max-w-md text-4xl font-medium leading-[1.1] tracking-[-.02em]">Run your tutoring without the busywork.</p>
+          <p className="mt-4 max-w-md text-base leading-6 text-white/80">Courses, lessons and homework in one place.</p>
+        </>}
       </div>
     </aside>
     <div className="flex items-center justify-center px-5 py-10 sm:px-10">
