@@ -116,6 +116,13 @@ export type NotificationRequest<K extends NotificationEvent> = EmailInputFor<K> 
   emailOnlyWithoutPush?: boolean
   /** Only these recipients get the email (the others still get the bell): an email whose page they can't open is left out. */
   emailOnlyFor?: string[]
+  /**
+   * Tells apart two occurrences of the same event about the same thing, such as a
+   * lesson moved twice. Without it, delivery is once per event, thing and person
+   * for good, so the second move was never sent. The Bell keeps one row per thing
+   * and refreshes it with the newer message.
+   */
+  occurrenceKey?: string
 }
 
 export type NotificationFailure = {
