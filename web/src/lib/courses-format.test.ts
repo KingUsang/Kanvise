@@ -32,7 +32,7 @@ describe('course wording', () => {
   })
 
   it('shows only Invite not accepted on a student, until the starting check ships', () => {
-    expect(studentStatusLine({ state: 'invite_not_accepted' })).toBe('Invite not accepted')
+    expect(studentStatusLine({ state: 'invite_not_accepted' })).toBe('Invited')
     expect(studentStatusLine({ state: 'enrolled' })).toBeNull()
   })
 

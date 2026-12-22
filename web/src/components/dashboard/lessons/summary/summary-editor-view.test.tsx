@@ -77,7 +77,7 @@ describe('the sections (08 SM-01)', () => {
     render(<Harness data={oneToOne()} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Lesson summary' })).toBeInTheDocument()
     for (const name of ['What we covered', 'What went well', 'What to work on', 'Lesson notes']) expect(screen.getByRole('heading', { name })).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/Casey set up both equations without help/)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/Set up both equations without help/)).toBeInTheDocument()
     expect(screen.getByPlaceholderText(/Mixing up signs when subtracting/)).toBeInTheDocument()
     expect(screen.getByText('Specific examples help most.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Add something else we covered/ })).toBeInTheDocument()

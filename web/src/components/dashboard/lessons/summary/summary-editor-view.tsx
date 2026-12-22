@@ -130,7 +130,7 @@ export function AddCoveredDialog({ open, topics, onClose, onTopic, onText }: {
   const [text, setText] = useState('')
   const shown = topics.filter((topic) => `${topic.title} ${topic.module_title}`.toLowerCase().includes(query.trim().toLowerCase()))
   return (
-    <ModalDialog open={open} onClose={onClose} size="sm" title="Add something else we covered" subtitle="Pick a topic from the course plan, or write your own." footer={<Button variant="outline" onClick={onClose}>Done</Button>}>
+    <ModalDialog open={open} onClose={onClose} size="sm" title="Add something else we covered" subtitle={topics.length > 0 ? 'Pick a topic from the course plan, or write your own.' : 'Write what else you covered.'} footer={<Button variant="outline" onClick={onClose}>Done</Button>}>
       <div className="space-y-4">
         {topics.length > 0 ? (
           <div className="space-y-2">

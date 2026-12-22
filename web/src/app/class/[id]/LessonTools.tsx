@@ -169,7 +169,7 @@ function LastPanel({ model, onBack }: { model: LessonToolsModel; onBack: () => v
     <Panel title="Last lesson" onBack={onBack}>
       {lastLesson.status === 'loading' || lastLesson.status === 'idle' ? <p role="status" className="text-sm text-[#66616c]">Loading the last lesson…</p> : null}
       {lastLesson.status === 'error' ? <ErrorLine text={lastLesson.error} onRetry={model.loadLast} /> : null}
-      {lastLesson.status === 'ready' && data && !data.lesson ? <p className="text-sm leading-6 text-[#66616c]">There is no earlier lesson on this course yet.</p> : null}
+      {lastLesson.status === 'ready' && data && !data.lesson ? <p className="text-sm leading-6 text-[#66616c]">There is no earlier lesson yet.</p> : null}
       {lastLesson.status === 'ready' && data?.lesson ? (
         <div>
           <p className="text-sm font-medium text-[#27242d]">{data.lesson.title}</p>
@@ -306,7 +306,7 @@ export default function LessonTools({ model, preview }: { model: LessonToolsMode
         {!readOnly && running ? (
           confirmEnd ? (
             <div className="mt-3 rounded-lg border border-[#e5b4b4] bg-[#fff8f8] p-3">
-              <p className="text-sm leading-6 text-[#27242d]">End the lesson for everyone? Students leave the classroom and the recording stops.</p>
+              <p className="text-sm leading-6 text-[#27242d]">{recording?.decision === 'recorded' ? 'End the lesson for everyone? Students leave the classroom and the recording stops.' : 'End the lesson for everyone? Students leave the classroom.'}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => void model.end()} disabled={action.busy === 'end'} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#ba1a1a] px-4 text-sm font-medium text-white hover:bg-[#9d1616] disabled:opacity-60">{action.busy === 'end' ? 'Ending…' : 'End lesson'}</button>
                 <button type="button" onClick={() => setConfirmEnd(false)} className={lightSecondary}>Cancel</button>
@@ -387,7 +387,7 @@ function LessonLink({ classId, openLink }: { classId: string; openLink: string |
   return (
     <div className="mt-3">
       <CopyLink url={url} label="Copy lesson link" />
-      <p className="mt-1 text-xs leading-5 text-[#66616c]">{openLink ? 'Anyone with this link can join.' : 'Students sign in to use this link.'}</p>
+      <p className="mt-1 text-xs leading-5 text-[#66616c]">{openLink ? 'Anyone with this link can join.' : 'For students with a Kanvise account. Each student also has their own join link on the lesson page.'}</p>
     </div>
   )
 }

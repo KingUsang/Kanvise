@@ -92,7 +92,7 @@ describe('New lesson wizard: LW-1 the lesson and its students', () => {
     const pending = screen.getByRole('checkbox', { name: /Dana Lee/ })
     expect(pending).toBeDisabled()
     expect(pending).not.toBeChecked()
-    expect(screen.getByText(/Invite not accepted/)).toBeInTheDocument()
+    expect(screen.getByText(/^Invited\. They can join a lesson once they accept\./)).toBeInTheDocument()
   })
 
   it('unticks one student and Clear unticks everyone', () => {

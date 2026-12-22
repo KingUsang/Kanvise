@@ -35,7 +35,7 @@ describe('Team (TM-07)', () => {
     const table = within(screen.getByRole('table', { name: 'Team' }))
     expect(table.getByText('You')).toBeInTheDocument()
     expect(table.getByText('Teaches too')).toBeInTheDocument()
-    expect(table.getByText('Invite not accepted')).toBeInTheDocument()
+    expect(table.getByText('Invited')).toBeInTheDocument()
     expect(table.queryByRole('button', { name: 'Remove Michael Chen' })).not.toBeInTheDocument()
     fireEvent.click(table.getByRole('button', { name: 'Remove Ada Obi' }))
     expect(onAction).toHaveBeenCalledWith('remove', expect.objectContaining({ id: 'a-2' }))

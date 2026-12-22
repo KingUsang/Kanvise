@@ -33,7 +33,7 @@ describe('Lessons list (LL-01)', () => {
   it('has the header, New lesson, search and Filter', () => {
     const { onNew } = setup()
     expect(screen.getByRole('heading', { level: 1, name: 'Lessons' })).toBeInTheDocument()
-    expect(screen.getByText('Every lesson across all your courses.')).toBeInTheDocument()
+    expect(screen.getByText('All your lessons, in a course or on their own.')).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: /New lesson/ })[0])
     expect(onNew).toHaveBeenCalled()
     expect(screen.getByRole('searchbox', { name: 'Search lessons' })).toHaveAttribute('placeholder', 'Search lessons…')

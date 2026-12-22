@@ -151,7 +151,7 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
     <>
     <PageHeader
       title="Lessons"
-      description="Every lesson across all your courses."
+      description="All your lessons, in a course or on their own."
       primaryAction={newAction}
       phonePrimary="full-width"
     />

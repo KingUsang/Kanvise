@@ -120,7 +120,7 @@ export function LessonCourseStep(props: {
                   id: student.id,
                   name: lessonPersonName(student),
                   disabled: student.state !== 'enrolled',
-                  detail: student.state !== 'enrolled' ? 'Invite not accepted. They can join a lesson once they accept.' : undefined,
+                  detail: student.state !== 'enrolled' ? 'Invited. They can join a lesson once they accept.' : undefined,
                 }))}
               />
             </div>

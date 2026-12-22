@@ -281,6 +281,18 @@ export function activityText(event: string, details: { from?: string | null; to?
       return bits.length ? `Students changed: ${bits.join(', ')}` : 'Students changed'
     }
     case 'tutor_changed': return 'Tutor changed'
+    case 'started': return 'Lesson started'
+    case 'restarted': return 'Lesson started again'
+    case 'joined': return 'Joined'
+    case 'left': return 'Left'
+    case 'ended': return 'Lesson ended'
+    case 'ended_automatically': return 'Lesson ended when everyone left'
+    case 'link_replaced': return 'Join link replaced'
+    case 'link_opened_elsewhere': return 'Join link opened on another device'
+    case 'summary_completed': return 'Summary sent'
+    case 'summary_reopened': return 'Summary reopened'
+    case 'summary_closed': return 'Closed without a summary'
+    case 'marked_missed': return 'Marked as missed'
     default: return 'Lesson updated'
   }
 }

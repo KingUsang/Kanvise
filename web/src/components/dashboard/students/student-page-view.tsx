@@ -134,7 +134,7 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
       <PageHeader
         title={name}
         leading={<Avatar name={name} size="lg" decorative />}
-        status={student.status === 'invited' ? <Badge tone="warning">Invite not accepted</Badge> : student.status === 'no_email' ? <Badge>No email</Badge> : undefined}
+        status={student.status === 'invited' ? <Badge tone="warning">Invited</Badge> : student.status === 'no_email' ? <Badge>No email</Badge> : undefined}
         facts={facts}
         primaryAction={manage ? <Button variant="primary" onClick={() => actions.onEdit()}>Edit</Button> : undefined}
         phonePrimary="full-width"

@@ -80,7 +80,7 @@ export function GetPaidIntro({ canEdit, onAddBank }: { canEdit: boolean; onAddBa
         <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-dashboard-control bg-dashboard-surface-subtle text-dashboard-muted"><Wallet className="size-5" /></span>
         <div>
           <h2 className="text-dashboard-section-title font-medium text-dashboard-foreground">Get paid through Kanvise</h2>
-          <p className="mt-1 text-dashboard-small text-dashboard-muted">Students and parents pay by card from anywhere. The money goes to your bank.</p>
+          <p className="mt-1 text-dashboard-small text-dashboard-muted">Students pay through Paystack, and the money goes to your bank account.</p>
         </div>
       </div>
       <ol className="grid gap-3 md:grid-cols-3">

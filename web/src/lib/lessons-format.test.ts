@@ -132,3 +132,12 @@ describe('lesson words', () => {
     }
   })
 })
+
+describe('activity wording (redesign Phase 3)', () => {
+  it('names a lesson ending and a summary being sent, never "Lesson updated"', () => {
+    expect(activityText('ended', {}, 'UTC')).toBe('Lesson ended')
+    expect(activityText('summary_completed', {}, 'UTC')).toBe('Summary sent')
+    expect(activityText('started', {}, 'UTC')).toBe('Lesson started')
+    expect(activityText('restarted', {}, 'UTC')).toBe('Lesson started again')
+  })
+})
