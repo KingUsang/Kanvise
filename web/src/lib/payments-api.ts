@@ -16,24 +16,12 @@ export type PayoutAccount = {
 
 export type Bank = { id: number; name: string; code: string }
 
-/**
- * Countries a tutor can pick for payouts. Keep in step with
- * `api/src/payments/payout-countries.ts`. Nigeria is the only one run end to
- * end; South Africa has no automatic account-name check, so the tutor types
- * the holder's name. India is not offered: Paystack does not operate there.
- */
-export const PAYOUT_COUNTRIES = [
-  { id: 'nigeria', label: 'Nigeria', minDigits: 10, maxDigits: 10, checksName: true, example: '0123456789' },
-  { id: 'south_africa', label: 'South Africa', minDigits: 7, maxDigits: 13, checksName: false, example: '1234567890' },
-] as const
-export type PayoutCountry = (typeof PAYOUT_COUNTRIES)[number]['id']
-
 const payments = (path: string) => `${getApiUrl()}/payments${path}`
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 export const paymentQueryKeys = {
   payout: (accountId: string | null | undefined) => ['payments', accountId ?? null, 'payout'] as const,
-  banks: (country: PayoutCountry) => ['payments', 'banks', country] as const,
+  banks: ['payments', 'banks'] as const,
 }
 
 export async function fetchPayoutAccount(): Promise<PayoutAccount | null> {
@@ -41,15 +29,15 @@ export async function fetchPayoutAccount(): Promise<PayoutAccount | null> {
   return body.data.subaccount ?? null
 }
 
-export async function fetchBanks(country: PayoutCountry = 'nigeria'): Promise<Bank[]> {
-  return (await apiRequest<{ data: Bank[] }>(payments(`/banks?country=${country}`), "We couldn't load the list of banks.")).data
+export async function fetchBanks(): Promise<Bank[]> {
+  return (await apiRequest<{ data: Bank[] }>(payments('/banks'), "We couldn't load the list of banks.")).data
 }
 
-export async function resolveBankAccount(input: { account_number: string; bank_code: string; country?: PayoutCountry }, signal?: AbortSignal) {
+export async function resolveBankAccount(input: { account_number: string; bank_code: string }, signal?: AbortSignal) {
   return (await apiRequest<{ data: { account_name: string } }>(payments('/subaccount/resolve'), "We couldn't check that account. Try again in a minute.", { ...json('POST', input), signal })).data
 }
 
-export async function savePayoutAccount(input: { business_name: string; account_number: string; bank_code: string; country?: PayoutCountry }) {
+export async function savePayoutAccount(input: { business_name: string; account_number: string; bank_code: string }) {
   return (await apiRequest<{ data: PayoutAccount }>(payments('/subaccount'), "We couldn't save your bank account. Try again.", json('POST', input))).data
 }
 

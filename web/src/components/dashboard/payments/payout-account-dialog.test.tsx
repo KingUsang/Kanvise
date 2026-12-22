@@ -22,7 +22,7 @@ function renderDialog(props: Partial<React.ComponentProps<typeof PayoutAccountDi
 }
 
 async function fill() {
-  const bank = await screen.findByRole('combobox', { name: 'Bank' })
+  const bank = await screen.findByRole('combobox')
   await waitFor(() => expect(bank).not.toBeDisabled())
   fireEvent.focus(bank)
   fireEvent.click(await screen.findByRole('option', { name: 'GTBank' }))
@@ -44,35 +44,11 @@ describe('Payout account dialog', () => {
     await fill()
     expect(await screen.findByText('ADEBOWALE EZEKIEL')).toBeInTheDocument()
     expect(screen.getByText('Is this your account?')).toBeInTheDocument()
-    expect(mocks.resolveBankAccount).toHaveBeenCalledWith({ account_number: '0123456789', bank_code: '058', country: 'nigeria' }, expect.anything())
+    expect(mocks.resolveBankAccount).toHaveBeenCalledWith({ account_number: '0123456789', bank_code: '058' }, expect.anything())
     fireEvent.click(screen.getByRole('button', { name: 'Save bank account' }))
-    await waitFor(() => expect(mocks.savePayoutAccount).toHaveBeenCalledWith({ business_name: 'ADEBOWALE EZEKIEL', account_number: '0123456789', bank_code: '058', country: 'nigeria' }))
+    await waitFor(() => expect(mocks.savePayoutAccount).toHaveBeenCalledWith({ business_name: 'ADEBOWALE EZEKIEL', account_number: '0123456789', bank_code: '058' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(onClose).toHaveBeenCalled()
-  })
-
-  it('loads South African banks and takes the holder name by hand, with no name check', async () => {
-    mocks.fetchBanks.mockImplementation(async (country: string) => country === 'south_africa' ? [{ id: 9, name: 'Capitec Bank', code: '470010' }] : [{ id: 1, name: 'GTBank', code: '058' }])
-    mocks.savePayoutAccount.mockResolvedValue({ subaccount_code: 'ACCT_ZA', business_name: 'THANDI DLAMINI', bank_code: '470010', account_number: '1234567890' })
-    const { onSaved } = renderDialog()
-    fireEvent.change(screen.getByLabelText('Country'), { target: { value: 'south_africa' } })
-    await waitFor(() => expect(mocks.fetchBanks).toHaveBeenCalledWith('south_africa'))
-    const bank = await screen.findByRole('combobox', { name: 'Bank' })
-    await waitFor(() => expect(bank).not.toBeDisabled())
-    fireEvent.focus(bank)
-    fireEvent.click(await screen.findByRole('option', { name: 'Capitec Bank' }))
-    fireEvent.change(screen.getByLabelText('Account number'), { target: { value: '1234567890' } })
-    expect(screen.getByRole('button', { name: 'Save bank account' })).toBeDisabled()
-    fireEvent.change(screen.getByLabelText('Account holder name'), { target: { value: 'THANDI DLAMINI' } })
-    expect(mocks.resolveBankAccount).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Save bank account' }))
-    await waitFor(() => expect(mocks.savePayoutAccount).toHaveBeenCalledWith({ business_name: 'THANDI DLAMINI', account_number: '1234567890', bank_code: '470010', country: 'south_africa' }))
-    await waitFor(() => expect(onSaved).toHaveBeenCalled())
-  })
-
-  it('lists India as not available yet and does not let it be chosen', async () => {
-    renderDialog()
-    expect(await screen.findByRole('option', { name: 'India (not available yet)' })).toBeDisabled()
   })
 
   it('says so when the account is not found, and never enables Save', async () => {
@@ -97,7 +73,7 @@ describe('Payout account dialog', () => {
 
   it('opens the bank list above the dialog, so a tap can reach it', async () => {
     renderDialog()
-    const bank = await screen.findByRole('combobox', { name: 'Bank' })
+    const bank = await screen.findByRole('combobox')
     await waitFor(() => expect(bank).not.toBeDisabled())
     fireEvent.focus(bank)
     const list = await screen.findByRole('listbox', { name: 'Banks' })
@@ -110,7 +86,7 @@ describe('Payout account dialog', () => {
 
   it('closes only the bank list on Escape, not the dialog', async () => {
     const { onClose } = renderDialog()
-    const bank = await screen.findByRole('combobox', { name: 'Bank' })
+    const bank = await screen.findByRole('combobox')
     await waitFor(() => expect(bank).not.toBeDisabled())
     fireEvent.focus(bank)
     await screen.findByRole('listbox', { name: 'Banks' })
