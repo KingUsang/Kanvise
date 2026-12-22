@@ -1,6 +1,6 @@
 /*
  * Attendance rules (17 "Attendance rules"). Statuses are worked out when attendance is read, from the sessions
- * PlugNMeet reported (attendance_records for students, lesson_presence for the tutor and admins) and the lesson's
+ * PlugNMeet reported (lesson_presence, one record for students, the tutor and admins) and the lesson's
  * students, so a deleted student, a student added after the lesson, or a restart never leaves a stale status.
  *
  * One lesson has one row per person, even when the room ran twice (07 CR-06). A link opened on a second device and the
@@ -37,7 +37,7 @@ export type AttendanceInput = {
   /** Admins who were in the room, with the role they chose. */
   admins: Array<{ id: string; name: string; role: 'admin_lead' | 'admin_watch'; sessions: Session[] }>
   students: AttendanceStudent[]
-  /** Student sessions by student id. Rows of an erased student (student_anonymised_at set) come in `erased`. */
+  /** Student sessions by student id. Rows of an erased student (anonymised_at set) come in `erased`. */
   studentSessions: Map<string, Session[]>
   erased?: Session[][]
 }

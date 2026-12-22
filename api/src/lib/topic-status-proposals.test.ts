@@ -83,10 +83,12 @@ describe('planDismissal', () => {
 describe('absent students (04 Groups and absence)', () => {
   beforeEach(() => {
     mocks.db = createMemoryDb({
-      attendance_records: [
-        { school_id: A, live_class_id: 'lesson-1', student_id: 'alex' },
-        { school_id: A, live_class_id: 'lesson-1', student_id: 'alex' },
-        { school_id: 'other', live_class_id: 'lesson-2', student_id: 'alex' },
+      lesson_presence: [
+        { school_id: A, lesson_id: 'lesson-1', person_id: 'alex', role: 'student' },
+        { school_id: A, lesson_id: 'lesson-1', person_id: 'alex', role: 'student' },
+        { school_id: 'other', lesson_id: 'lesson-2', person_id: 'alex', role: 'student' },
+        // The tutor's stay is not a student's attendance.
+        { school_id: A, lesson_id: 'lesson-1', person_id: 'tutor-1', role: 'tutor' },
       ],
     })
   })
@@ -253,7 +255,7 @@ describe('accepting and dismissing against the database', () => {
       topic_status_proposals: [
         { id: 'summary', school_id: A, course_id: COURSE, topic_id: 't2', student_id: 'casey', proposed_status: 'taught', source: 'lesson_summary', source_id: 'lesson-1', state: 'pending', created_at: day(1) },
       ],
-      attendance_records: [{ school_id: A, live_class_id: 'lesson-1', student_id: 'alex' }],
+      lesson_presence: [{ school_id: A, lesson_id: 'lesson-1', person_id: 'alex', role: 'student' }],
     })
     const result = await acceptProposals(A, COURSE, ADMIN, ['summary'])
     expect(result).toEqual({ accepted: 0, skipped: [{ id: 'summary', reason: 'absent' }] })

@@ -211,11 +211,13 @@ Kavi.
   Lead, admin Watch; New), first joined at, last left at, seconds connected,
   rejoin count (New), status (**Attended**, **Late**, **Left early**,
   **Missed**, **Tutor didn't join**; New, set when the lesson ends),
-  deleted-student flag (New, 06 STU-11; built as `student_anonymised_at`, set
-  on this account's rows on every delete).
+  deleted-student flag (New, 06 STU-11; built as `anonymised_at`, set
+  on this account's student rows on every delete).
 - **Owning spec:** 17; shown in 05 LP-02, 06 STU-05, 19 TM-04.
-- **Staging:** `attendance_records` (`joined_at`, `left_at`,
-  `duration_seconds`), `guest_live_class_attendance` (retired with guests),
+- **Staging:** `lesson_presence` holds everyone in the room, students
+  (role `student`), the tutor and admins (`joined_at`, `left_at`,
+  `duration_seconds` worked out from the two; `attendance_records` was folded
+  into it in 20270106090000), `guest_live_class_attendance` (retired with guests),
   `telegram_attendance_checkins` (retired with the Telegram layer).
 - **New or existing:** Existing, extended. Missed rows are written for
   students on the lesson who never joined.

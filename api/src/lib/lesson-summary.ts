@@ -43,10 +43,10 @@ export type HomeworkSummaryItem = { id: string; title: string; deadline_at: stri
 export async function loadSummaryAudience(lesson: SummaryLesson, overrides: StudentRow[]) {
   const [ids, attendance] = await Promise.all([
     loadLessonStudentIds({ id: lesson.id, school_id: lesson.school_id, course_id: lesson.course_id, students_managed: lesson.students_managed }),
-    db.from('attendance_records').select('student_id').eq('live_class_id', lesson.id),
+    db.from('lesson_presence').select('person_id').eq('lesson_id', lesson.id).eq('role', 'student'),
   ])
   if (attendance.error) throw attendance.error
-  const came = new Set((attendance.data || []).map((row: { student_id: string }) => row.student_id))
+  const came = new Set((attendance.data || []).map((row: { person_id: string }) => row.person_id))
   const include = new Set(overrides.filter((row) => row.include_anyway).map((row) => row.student_id))
   const cards = await loadStudentCards(lesson.school_id, ids)
   return {

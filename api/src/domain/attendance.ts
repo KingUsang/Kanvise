@@ -42,3 +42,25 @@ export function summariseStudentEvents(events: AttendanceEvent[]) {
     ),
   }
 }
+
+/** The columns of a student's stay in lesson_presence, the one attendance record. Read with `.eq('role', 'student')`. */
+export const STUDENT_STAY_COLUMNS = 'id, person_id, lesson_id, joined_at, left_at, duration_seconds, source, anonymised_at'
+
+type StudentStayRow = {
+  id: string; person_id: string; lesson_id: string; joined_at: string; left_at: string | null
+  duration_seconds: number | null; source?: string; anonymised_at: string | null
+}
+
+/** A student's stays in lesson_presence, in the shape attendance reports use (student_id, live_class_id). */
+export function studentStays(rows: StudentStayRow[] | null | undefined) {
+  return (rows || []).map((row) => ({
+    id: row.id,
+    student_id: row.person_id,
+    live_class_id: row.lesson_id,
+    joined_at: row.joined_at,
+    left_at: row.left_at,
+    duration_seconds: row.duration_seconds,
+    source: row.source ?? 'livekit',
+    student_anonymised_at: row.anonymised_at,
+  }))
+}

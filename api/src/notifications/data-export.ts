@@ -13,7 +13,7 @@ const EXPORT_TABLES: Array<{ table: string; column: string; columns?: string }> 
   { table: 'enrolments', column: 'student_id' },
   { table: 'submissions', column: 'student_id' },
   { table: 'mock_attempts', column: 'student_id' },
-  { table: 'attendance_records', column: 'student_id' },
+  { table: 'lesson_presence', column: 'person_id' },
   { table: 'reviews', column: 'student_id' },
   { table: 'mock_attempt_grants', column: 'student_id' },
   { table: 'telegram_identities', column: 'user_id' },

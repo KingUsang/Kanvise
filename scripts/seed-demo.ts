@@ -197,8 +197,8 @@ async function run() {
   }).select('id').single();
   assertNoError(sessionError, 'Creating upcoming Physics session');
   if (upcomingSession) {
-    const { error: attendanceError } = await supabase.from('attendance_records').insert({
-      school_id: school.id, live_class_id: upcomingSession.id, student_id: createdUsers['Ada'].id,
+    const { error: attendanceError } = await supabase.from('lesson_presence').insert({
+      school_id: school.id, lesson_id: upcomingSession.id, person_id: createdUsers['Ada'].id, role: 'student',
       joined_at: new Date().toISOString(), source: 'manual',
     });
     assertNoError(attendanceError, 'Creating attendance signal');

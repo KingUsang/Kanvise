@@ -122,7 +122,7 @@ function seed(over: Record<string, any[]> = {}) {
     ],
     pending_student_enrolments: [{ school_id: A, student_profile_id: WAITING, course_id: COURSE }],
     live_classes: [],
-    attendance_records: [],
+    lesson_presence: [],
     account_onboarding_answers: [{ school_id: A, has_students: true, sample_dismissed_at: null }],
     course_plans: [], plan_modules: [], plan_topics: [], plan_objectives: [],
     topic_statuses: [], topic_status_events: [], topic_status_proposals: [],
@@ -998,7 +998,7 @@ describe('Review changes (CRS-08)', () => {
   it('leaves out a student who was absent from the lesson when attendance was recorded', async () => {
     withPlan({
       topic_status_proposals: [proposal(P1, T1, ALEX, 'taught', { source: 'lesson_summary', source_id: id(8, 1) }), proposal(P2, T1, CASEY, 'taught', { source: 'lesson_summary', source_id: id(8, 1) }), proposal(P3, T2, CASEY, 'taught', { source: 'lesson_summary', source_id: id(8, 2) })],
-      attendance_records: [{ school_id: A, live_class_id: id(8, 1), student_id: ALEX }],
+      lesson_presence: [{ school_id: A, lesson_id: id(8, 1), person_id: ALEX, role: 'student' }],
     })
     const body = await list()
     expect(body.data.map((row: any) => row.id).sort()).toEqual([P1, P3].sort())
@@ -1076,7 +1076,7 @@ describe('Review changes (CRS-08)', () => {
     it('never changes a student who was absent, and reports it', async () => {
       withPlan({
         topic_status_proposals: [proposal(P1, T1, ALEX, 'taught', { source: 'lesson_summary', source_id: id(8, 1) }), proposal(P2, T1, CASEY, 'taught', { source: 'lesson_summary', source_id: id(8, 1) })],
-        attendance_records: [{ school_id: A, live_class_id: id(8, 1), student_id: ALEX }],
+        lesson_presence: [{ school_id: A, lesson_id: id(8, 1), person_id: ALEX, role: 'student' }],
       })
       const { body } = await request(`/${COURSE}/proposals/accept`, { method: 'POST', body: { ids: [P1, P2] } })
       expect(body.data).toEqual({ accepted: 1, skipped: [{ id: P2, reason: 'absent' }] })

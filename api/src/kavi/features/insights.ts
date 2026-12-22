@@ -1252,17 +1252,18 @@ export class SupabaseInsightsDataSource implements InsightsDataSource {
     let attendance: AttendanceEvidence[] = []
     if (courseByLesson.size > 0) {
       const { data: attendanceRaw } = await this.db
-        .from('attendance_records')
-        .select('id, live_class_id, joined_at')
+        .from('lesson_presence')
+        .select('id, lesson_id, joined_at')
         .eq('school_id', actor.schoolId)
-        .eq('student_id', studentId)
-        .in('live_class_id', Array.from(courseByLesson.keys()))
+        .eq('person_id', studentId)
+        .eq('role', 'student')
+        .in('lesson_id', Array.from(courseByLesson.keys()))
         .order('joined_at', { ascending: false })
         .limit(20)
       attendance = (Array.isArray(attendanceRaw) ? attendanceRaw : []).map((a: any) => ({
         id: String(a.id),
-        courseId: courseByLesson.get(String(a.live_class_id)) ?? visibleCourseIds[0],
-        lessonId: String(a.live_class_id),
+        courseId: courseByLesson.get(String(a.lesson_id)) ?? visibleCourseIds[0],
+        lessonId: String(a.lesson_id),
         status: 'attended' as const,
         occurredAt: String(a.joined_at ?? new Date().toISOString()),
       }))

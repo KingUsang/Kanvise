@@ -679,12 +679,13 @@ dashboardRouter.get("/student/progress", async (c) => {
       await Promise.all([
         classIds.length
           ? await supabase
-              .from("attendance_records")
-              .select("live_class_id")
+              .from("lesson_presence")
+              .select("lesson_id")
               .eq("school_id", user.school_id)
-              .eq("student_id", user.id)
-              .is("student_anonymised_at", null)
-              .in("live_class_id", classIds)
+              .eq("person_id", user.id)
+              .eq("role", "student")
+              .is("anonymised_at", null)
+              .in("lesson_id", classIds)
           : Promise.resolve({ data: [], error: null }),
         loadStandaloneMockProgress(),
       ]);
@@ -693,7 +694,7 @@ dashboardRouter.get("/student/progress", async (c) => {
       data: buildStudentProgress({
         courses: courses || [],
         classes: (classes || []).flatMap((item) => item.course_id ? [{ id: item.id, course_id: item.course_id }] : []),
-        attendance: attendance || [],
+        attendance: (attendance || []).map((row: { lesson_id: string }) => ({ live_class_id: row.lesson_id })),
         assignments: (assignments || []).flatMap((item) => item.course_id ? [{ id: item.id, course_id: item.course_id }] : []),
         submissions: submissions || [],
         mocks: [

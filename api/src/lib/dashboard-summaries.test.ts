@@ -63,7 +63,7 @@ describe('Needs work twice (DB-06)', () => {
   const base = (extra: Record<string, any[]> = {}) => seed({
     live_classes: lessons(),
     lesson_students: ['l1', 'l2'].flatMap((id) => [CASEY, AMA].map((student) => ({ school_id: A, lesson_id: id, student_id: student, removed_at: null }))),
-    attendance_records: ['l1', 'l2'].flatMap((id) => [CASEY, AMA].map((student) => ({ live_class_id: id, student_id: student }))),
+    lesson_presence: ['l1', 'l2'].flatMap((id) => [CASEY, AMA].map((student) => ({ lesson_id: id, person_id: student, role: 'student' }))),
     lesson_summaries: [summary('l1'), summary('l2')],
     lesson_summary_students: [],
     plan_topics: [{ id: T_FACTOR, school_id: A, title: 'Factorising' }, { id: T_GRAPHS, school_id: A, title: 'Graphs' }],
@@ -101,7 +101,7 @@ describe('Needs work twice (DB-06)', () => {
     expect(await findNeedsWorkTwice(A, COURSE)).toBeNull()
     base({ lesson_summaries: [summary('l1'), { lesson_id: 'l2', school_id: A, status: 'draft' }] })
     expect(await findNeedsWorkTwice(A, COURSE)).toBeNull()
-    base({ attendance_records: [{ live_class_id: 'l1', student_id: CASEY }, { live_class_id: 'l1', student_id: AMA }, { live_class_id: 'l2', student_id: AMA }] })
+    base({ lesson_presence: [{ lesson_id: 'l1', person_id: CASEY, role: 'student' }, { lesson_id: 'l1', person_id: AMA, role: 'student' }, { lesson_id: 'l2', person_id: AMA, role: 'student' }] })
     expect(await findNeedsWorkTwice(A, COURSE)).toBeNull()
   })
 
