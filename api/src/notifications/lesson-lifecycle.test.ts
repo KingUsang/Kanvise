@@ -80,6 +80,19 @@ describe('lesson lifecycle notifications (NTF-201..206)', () => {
     })
   })
 
+  it('keys each held move separately, so a lesson moved twice is told twice', async () => {
+    const first = await buildLessonLifecycleRequest({
+      id: 'held-move-1', school_id: 'school-1', actor_id: 'actor-1', subject_key: 'lesson:lesson-1',
+      event: 'lesson_rescheduled', params: { lessonId: 'lesson-1', previousScheduledAt: '2031-03-03T10:00:00Z' }, status: 'held', release_at: '2031-01-01', attempts: 0,
+    })
+    const second = await buildLessonLifecycleRequest({
+      id: 'held-move-2', school_id: 'school-1', actor_id: 'actor-1', subject_key: 'lesson:lesson-1',
+      event: 'lesson_rescheduled', params: { lessonId: 'lesson-1', previousScheduledAt: '2031-03-04T10:00:00Z' }, status: 'held', release_at: '2031-01-01', attempts: 0,
+    })
+    expect(first).toMatchObject({ relatedEntityId: 'lesson-1', occurrenceKey: 'held-move-1' })
+    expect(second).toMatchObject({ relatedEntityId: 'lesson-1', occurrenceKey: 'held-move-2' })
+  })
+
   it('drops a held reschedule when the lesson belongs to another account', async () => {
     const request = await buildLessonLifecycleRequest({
       id: 'held-1', school_id: 'school-2', actor_id: 'actor-2', subject_key: 'lesson:lesson-1',
