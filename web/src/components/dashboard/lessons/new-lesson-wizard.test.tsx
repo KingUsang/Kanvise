@@ -1,6 +1,8 @@
 import { findPickers, openPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+const viewer = vi.hoisted(() => ({ zone: 'Africa/Lagos' }))
+vi.mock('@/lib/time-zone', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/time-zone')>()), viewerZone: () => viewer.zone, browserZone: () => viewer.zone }))
 import { ApiRequestError } from '@/lib/api-request'
 
 const mocks = vi.hoisted(() => ({ online: true, success: vi.fn(), info: vi.fn() }))
@@ -90,7 +92,7 @@ describe('New lesson wizard: LW-1 the lesson and its students', () => {
     const pending = screen.getByRole('checkbox', { name: /Dana Lee/ })
     expect(pending).toBeDisabled()
     expect(pending).not.toBeChecked()
-    expect(screen.getByText(/Invite not accepted/)).toBeInTheDocument()
+    expect(screen.getByText(/^Invited\. They can join a lesson once they accept\./)).toBeInTheDocument()
   })
 
   it('unticks one student and Clear unticks everyone', () => {
@@ -364,7 +366,7 @@ describe('New lesson wizard: LW-3 Review and schedule', () => {
     expect(handlers.create).toHaveBeenCalledWith(expect.objectContaining({ starts_at_local: '2037-03-02T23:00', duration_minutes: 120, timezone: 'Africa/Lagos' }))
   })
 
-  it('names the time in a student\'s own zone when it differs', async () => {
+  it("shows no Their time row for a student in another zone (Phase 3)", async () => {
     const course = fixtureCourse({ students: [
       { id: 's-1', first_name: 'Alex', last_name: 'Thompson', state: 'enrolled', timezone: null },
       { id: 's-2', first_name: 'Casey', last_name: 'Davis', state: 'enrolled', timezone: 'Europe/London' },
@@ -375,7 +377,8 @@ describe('New lesson wizard: LW-3 Review and schedule', () => {
     fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-24T16:00' } })
     fireEvent.change(screen.getByLabelText('Lesson topic'), { target: { value: 'Revision' } })
     await onToReview()
-    expect(within(dialog()).getByText('Casey: 3:00 PM London time.')).toBeInTheDocument()
+    expect(within(dialog()).queryByText('Their time')).not.toBeInTheDocument()
+    expect(within(dialog()).queryByText(/London time/)).not.toBeInTheDocument()
     expect(within(dialog()).queryByText(/clocks change/)).not.toBeInTheDocument()
   })
 

@@ -7,17 +7,21 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 export const SUPPORT_HREF = 'mailto:hello@kanvise.com'
 
-export function clock(iso: string | null | undefined, timeZone?: string | null) {
+/**
+ * Times in the classroom are in the device's own zone, with no label
+ * (redesign, Phase 3). The lesson's zone is accepted and not used.
+ */
+export function clock(iso: string | null | undefined, _timeZone?: string | null) {
   if (!iso) return ''
   try {
-    return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: timeZone || undefined }).format(new Date(iso))
+    return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso))
   } catch {
     return ''
   }
 }
 
-export function dayWord(iso: string, timeZone?: string | null, now = new Date()) {
-  const zone = timeZone || undefined
+export function dayWord(iso: string, _timeZone?: string | null, now = new Date()) {
+  const zone = undefined
   const key = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(date)
   if (key(new Date(iso)) === key(now)) return 'Today'
   if (key(new Date(iso)) === key(new Date(now.getTime() + 86_400_000))) return 'Tomorrow'

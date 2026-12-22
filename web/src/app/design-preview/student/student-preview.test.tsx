@@ -33,7 +33,7 @@ describe('student design preview', () => {
     ['sa-04-offline-error', "You're offline. Connect to see your lessons."],
     ['sa-04-offline', "You're offline. You're seeing what was loaded before."],
     ['sa-05-upcoming', 'Factorising'],
-    ['sa-05-other-zone', /Michael's time/],
+    ['sa-05-other-zone', /Michael/],
     ['sa-05-not-held', "This lesson didn't go ahead."],
     ['sa-05-cancelled', 'This lesson was cancelled.'],
     ['sa-05-missed', 'You missed this lesson.'],

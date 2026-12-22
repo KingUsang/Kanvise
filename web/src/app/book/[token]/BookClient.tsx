@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Check, Loader2 } from 'lucide-react'
 import { BookingFlow, type BookResult } from '@/components/booking/booking-flow'
-import { longMoment, lengthLabel, zoneCity } from '@/components/booking/format'
+import { longMoment, lengthLabel } from '@/components/booking/format'
 import { PublicFrame } from '@/components/booking/frame'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -154,7 +154,7 @@ export default function BookClient({ token }: { token: string | null }) {
             <p className="text-dashboard-muted">Your lesson link is in your email. It can take a minute to arrive.</p>
           </div>
           <dl className="divide-y divide-dashboard-outline rounded-dashboard-panel border border-dashboard-outline text-left text-sm">
-            {[['Lesson', `${booking.title} with ${booking.tutor_name}`], ['When', `${longMoment(booking.lesson.starts_at, zone)} (${zoneCity(zone)} time)`], ['Length', lengthLabel(booking.duration_minutes)]].map(([term, value]) => (
+            {[['Lesson', `${booking.title} with ${booking.tutor_name}`], ['When', longMoment(booking.lesson.starts_at, zone)], ['Length', lengthLabel(booking.duration_minutes)]].map(([term, value]) => (
               <div key={term} className="flex gap-4 px-4 py-3">
                 <dt className="w-16 shrink-0 text-dashboard-muted">{term}</dt>
                 <dd className="min-w-0 text-dashboard-foreground">{value}</dd>

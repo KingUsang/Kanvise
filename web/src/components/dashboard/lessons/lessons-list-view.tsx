@@ -14,7 +14,7 @@ import { StatusChip } from '@/components/ui/status-chip'
 import { TabPanel, UnderlineTabs } from '@/components/ui/tabs'
 import { EmptyState, ErrorState, StaleDataNotice } from '@/components/dashboard/async-states'
 import { lessonPersonName, type LessonFilters, type LessonList, type LessonRow, type LessonSort, type LessonTab } from '@/lib/lessons-api'
-import { chipStatus, emptyTabText, formatDay, LESSON_TABS, lessonTimeAndLength } from '@/lib/lessons-format'
+import { chipStatus, emptyTabText, formatDay, LESSON_TABS, lessonTimeAndLength, viewerZone } from '@/lib/lessons-format'
 
 export type LessonsListState =
   | { kind: 'loading' }
@@ -52,7 +52,7 @@ function LessonCell({ row }: { row: LessonRow }) {
 function DateCell({ row }: { row: LessonRow }) {
   return (
     <span className="block">
-      <span className="block">{formatDay(row.scheduled_at, row.timezone)}</span>
+      <span className="block">{formatDay(row.scheduled_at, viewerZone())}</span>
       <span className="block text-dashboard-secondary text-dashboard-muted">{lessonTimeAndLength(row)}</span>
     </span>
   )
@@ -151,7 +151,7 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
     <>
     <PageHeader
       title="Lessons"
-      description="Every lesson across all your courses."
+      description="All your lessons, in a course or on their own."
       primaryAction={newAction}
       phonePrimary="full-width"
     />
@@ -317,7 +317,7 @@ export function LessonsListView({ state, filters, canSchedule, canCreateCourse, 
               ),
               details: (row) => [
                 [row.course?.name ?? 'One lesson', showTutors && row.tutor ? lessonPersonName(row.tutor) : null].filter(Boolean).join(' · '),
-                `${formatDay(row.scheduled_at, row.timezone)}, ${lessonTimeAndLength(row)}`,
+                `${formatDay(row.scheduled_at, viewerZone())}, ${lessonTimeAndLength(row)}`,
               ],
               status: (row) => <StatusChip status={chipStatus(row)} />,
             }}

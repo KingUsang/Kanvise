@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Loader2, X } from 'lucide-react'
 import { actionControlClassName } from '@/components/ui/button'
-import { longMoment, zoneCity } from '@/components/booking/format'
+import { longMoment } from '@/components/booking/format'
 import { bookingPass, fetchOrderStatus, payBack, type OrderStatus } from '@/lib/public-payments-api'
 import { PayShell } from '../PayShell'
 
@@ -62,7 +62,7 @@ export function PayResult({ view }: { view: View }) {
             <span aria-hidden="true" className="animate-dashboard-pop flex size-14 items-center justify-center rounded-full bg-dashboard-success-surface text-dashboard-success"><Check className="size-7" /></span>
             <h1 className="text-dashboard-section-title font-medium text-dashboard-foreground">{view.order.starts_at ? "You're booked" : 'Payment received'}</h1>
             <p className="text-dashboard-foreground">{view.order.price}{view.order.title ? ` for ${view.order.title}` : ''}</p>
-            {view.order.starts_at ? <p className="font-medium text-dashboard-foreground">{longMoment(view.order.starts_at, deviceZone())} ({zoneCity(deviceZone())} time)</p> : null}
+            {view.order.starts_at ? <p className="font-medium text-dashboard-foreground">{longMoment(view.order.starts_at, deviceZone())}</p> : null}
             <p className="text-dashboard-muted">
               {view.order.time_lost
                 ? 'That time was taken while you were paying. Your payment is safe: pick another.'

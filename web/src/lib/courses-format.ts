@@ -27,9 +27,9 @@ export function tutorsLabel(tutors: Array<{ first_name: string; last_name: strin
   return tutors.length === 1 ? first : `${first} +${tutors.length - 1}`
 }
 
-/** The one Students-card status line: only Invite not accepted until the starting check ships (04 CRS-03). */
+/** The one Students-card status line: Invited until they accept (04 CRS-03; redesign Phase 3 wording). */
 export function studentStatusLine(student: Pick<CourseStudent, 'state' | 'is_demo'>) {
-  return student.state === 'invite_not_accepted' ? 'Invite not accepted' : null
+  return student.state === 'invite_not_accepted' ? 'Invited' : null
 }
 
 /**

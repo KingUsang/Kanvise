@@ -37,7 +37,7 @@ describe('Tutors list (TM-01)', () => {
     ]
     render(<TutorsListView {...props({ state: { kind: 'ready', list: list(rows) } })} />)
     const table = within(screen.getByRole('table', { name: 'Tutors' }))
-    expect(table.getByText('Invite not accepted')).toBeInTheDocument()
+    expect(table.getByText('Invited')).toBeInTheDocument()
     expect(table.getByText('Invite declined')).toBeInTheDocument()
     expect(table.getByText('Removed')).toBeInTheDocument()
     expect(table.getByText('You')).toBeInTheDocument()

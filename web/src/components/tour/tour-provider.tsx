@@ -28,7 +28,7 @@ const videoUrl = process.env.NEXT_PUBLIC_INTRO_VIDEO_URL || undefined
 
 /** What the finish card offers next (23 TOUR-06), at most three. */
 export function finishIdeas(data: TourData, sampleCourseId: string | null): FinishIdea[] {
-  const course: FinishIdea = { id: 'course', title: 'Create a course', detail: 'A plan, homework and progress for a regular student.', href: '/dashboard/courses?new=1' }
+  const course: FinishIdea = { id: 'course', title: 'Teach someone every week?', detail: 'A course keeps their plan, homework and progress together. It is optional.', href: '/dashboard/courses?new=1' }
   if (data.kind === 'agency_owner') return [
     course,
     { id: 'admin', title: 'Invite an admin', detail: 'Share the work of running the agency.', href: '/dashboard/team' },

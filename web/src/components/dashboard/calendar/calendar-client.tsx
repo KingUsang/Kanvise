@@ -169,8 +169,9 @@ export function CalendarClient() {
 
   /** A lesson dropped (or moved by keyboard) on a new time: open Reschedule with that time filled in. */
   const onMove = (lesson: CalendarLesson, target: MoveTarget) => {
-    const start = wallLocal(instantFromWall(targetWall(target), zone), lesson.timezone)
-    setActing({ kind: 'reschedule', id: lesson.id, initial: { start, end: wallAfter(start, lesson.duration_minutes, lesson.timezone) } })
+    // Reschedule's boxes are in the viewer's zone, which the calendar is drawn in.
+    const start = targetWall(target)
+    setActing({ kind: 'reschedule', id: lesson.id, initial: { start, end: wallAfter(start, lesson.duration_minutes, zone) } })
   }
 
   const detailLesson = acting && detail.data && detail.data.id === acting.id ? detail.data : null
@@ -237,6 +238,7 @@ export function CalendarClient() {
           lesson={detailLesson}
           viewerId={userId}
           initial={acting.initial}
+          zone={zone}
           onClose={() => setActing(null)}
           onMoved={(next, scope, skipped) => {
             const before = { local: wallLocal(detailLesson.scheduled_at, detailLesson.timezone), minutes: detailLesson.duration_minutes }

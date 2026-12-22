@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+const viewer = vi.hoisted(() => ({ zone: 'Africa/Lagos' }))
+vi.mock('@/lib/time-zone', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/time-zone')>()), viewerZone: () => viewer.zone, browserZone: () => viewer.zone }))
 import { emptyLessonFilters, type LessonFilters } from '@/lib/lessons-api'
 import { fixtureLesson, fixtureList } from './lesson-fixtures'
 import { LessonsListSkeleton, LessonsListView, type LessonsListViewProps } from './lessons-list-view'
@@ -31,7 +33,7 @@ describe('Lessons list (LL-01)', () => {
   it('has the header, New lesson, search and Filter', () => {
     const { onNew } = setup()
     expect(screen.getByRole('heading', { level: 1, name: 'Lessons' })).toBeInTheDocument()
-    expect(screen.getByText('Every lesson across all your courses.')).toBeInTheDocument()
+    expect(screen.getByText('All your lessons, in a course or on their own.')).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: /New lesson/ })[0])
     expect(onNew).toHaveBeenCalled()
     expect(screen.getByRole('searchbox', { name: 'Search lessons' })).toHaveAttribute('placeholder', 'Search lessons…')

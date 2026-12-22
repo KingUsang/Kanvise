@@ -1,5 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+const viewer = vi.hoisted(() => ({ zone: 'Africa/Lagos' }))
+vi.mock('@/lib/time-zone', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/time-zone')>()), viewerZone: () => viewer.zone, browserZone: () => viewer.zone }))
 
 const mocks = vi.hoisted(() => ({ online: true }))
 vi.mock('@/lib/offline/use-online', () => ({ useOnline: () => mocks.online }))
@@ -35,9 +37,10 @@ describe('Lesson page, planned (LP-01)', () => {
     expect(within(facts).getByRole('link', { name: 'Algebra 1' })).toHaveAttribute('href', '/dashboard/courses/c-1')
   })
 
-  it('shows both zones when the viewer is elsewhere, and the series position', () => {
+  it("shows the time in the viewer's browser zone with no zone label, and the series position", () => {
     render(<LessonPageView state={ready({ series: { id: 'sr', position: 3, total: 10, following: 7 } })} actions={actions()} tab="plan" onTab={vi.fn()} plan={null} viewerIsAdmin zone="Europe/London" />)
-    expect(screen.getByText('4:00 to 5:00 PM Lagos · 3:00 to 4:00 PM your time')).toBeInTheDocument()
+    expect(screen.getByText('3:00 to 4:00 PM')).toBeInTheDocument()
+    expect(screen.queryByText(/your time|Lagos/)).not.toBeInTheDocument()
     expect(screen.getByText('Lesson 3 of 10')).toBeInTheDocument()
   })
 
@@ -103,9 +106,9 @@ describe('Lesson page, planned (LP-01)', () => {
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
   })
 
-  it('shows a student\'s own time when their zone differs', () => {
+  it("does not label a student's own zone (Phase 3)", () => {
     setup(ready())
-    expect(screen.getByText('3:00 PM London time')).toBeInTheDocument()
+    expect(screen.queryByText(/London time/)).not.toBeInTheDocument()
   })
 
   it('lists activity oldest first, with the person, and collapses a long history', () => {

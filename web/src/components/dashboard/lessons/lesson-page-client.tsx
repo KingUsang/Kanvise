@@ -10,7 +10,7 @@ import { useDashboardSession } from '@/lib/dashboard-session'
 import {
   fetchLesson, fetchLessonOptions, lessonQueryKeys, rescheduleLesson, restoreLessons, setLessonTopic, type LessonDetail,
 } from '@/lib/lessons-api'
-import { wallLocal } from '@/lib/lessons-format'
+import { viewerZone, wallLocal } from '@/lib/lessons-format'
 import { toast } from '@/lib/toast'
 import { withSearchParams } from '@/lib/use-url-state'
 import { CancelLessonDialog, movedToastText, RescheduleDialog, skippedText } from './lesson-dialogs'
@@ -349,8 +349,8 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
                 tutorId: lesson.tutor?.id ?? '',
                 topic: lesson.title,
                 planTopicId: lesson.topic?.id ?? null,
-                timezone: lesson.timezone,
-                start: duplicateStart(lesson.scheduled_at, lesson.timezone),
+                timezone: viewerZone(),
+                start: duplicateStart(lesson.scheduled_at, viewerZone()),
                 minutes: lesson.duration_minutes,
               }}
             />

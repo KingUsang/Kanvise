@@ -16,12 +16,10 @@ describe('lesson times', () => {
     expect(formatDay(START, 'Africa/Lagos')).toBe('2 Mar 2037')
   })
 
-  it('shows both zones only when the viewer is elsewhere (05 Timezones)', () => {
+  it("shows a lesson in the viewer's browser time only, with no zone label (Phase 3)", () => {
     expect(lessonClockText(START, 'Africa/Lagos', 'Africa/Lagos')).toBe('4:00 PM')
-    expect(lessonClockText(START, 'Africa/Lagos', 'Europe/London')).toBe('4:00 PM Lagos · 3:00 PM your time')
-    // Two zone names with the same clock at that moment read as one time.
-    expect(lessonClockText(START, 'Africa/Lagos', 'Africa/Algiers')).toBe('4:00 PM')
-    expect(lessonTimeFact({ scheduled_at: START, ends_at: END, timezone: 'Africa/Lagos' }, 'Europe/London')).toBe('4:00 to 5:00 PM Lagos · 3:00 to 4:00 PM your time')
+    expect(lessonClockText(START, 'Africa/Lagos', 'Europe/London')).toBe('3:00 PM')
+    expect(lessonTimeFact({ scheduled_at: START, ends_at: END, timezone: 'Africa/Lagos' }, 'Europe/London')).toBe('3:00 to 4:00 PM')
     expect(lessonTimeFact({ scheduled_at: START, ends_at: END, timezone: 'Africa/Lagos' }, 'Africa/Lagos')).toBe('4:00 to 5:00 PM')
   })
 
@@ -79,8 +77,8 @@ describe('lesson times', () => {
     // The same instants can fall on one day in another zone.
     expect(crossesMidnight(late, after, 'Africa/Lagos')).toBe(false)
     expect(lessonRangeText(late, after, 'UTC')).toBe('Mon 11:00 PM to Tue 1:00 AM')
-    expect(lessonTimeAndLength({ scheduled_at: late, ends_at: after, timezone: 'UTC', duration_minutes: 120 })).toBe('Mon 11:00 PM to Tue 1:00 AM · 2 hours')
-    expect(lessonTimeAndLength({ scheduled_at: START, ends_at: END, timezone: 'Africa/Lagos', duration_minutes: 60 })).toBe('4:00 PM · 1 hour')
+    expect(lessonTimeAndLength({ scheduled_at: late, ends_at: after, duration_minutes: 120 }, 'UTC')).toBe('Mon 11:00 PM to Tue 1:00 AM · 2 hours')
+    expect(lessonTimeAndLength({ scheduled_at: START, ends_at: END, duration_minutes: 60 }, 'Africa/Lagos')).toBe('4:00 PM · 1 hour')
     expect(lessonTimeFact({ scheduled_at: late, ends_at: after, timezone: 'UTC' }, 'UTC')).toBe('Mon 11:00 PM to Tue 1:00 AM')
   })
 
@@ -132,5 +130,14 @@ describe('lesson words', () => {
     for (const event of ['created', 'rescheduled', 'cancelled', 'restored', 'students_changed', 'tutor_changed', 'joined']) {
       expect(activityText(event, {}, 'UTC')).not.toMatch(/class|session/i)
     }
+  })
+})
+
+describe('activity wording (redesign Phase 3)', () => {
+  it('names a lesson ending and a summary being sent, never "Lesson updated"', () => {
+    expect(activityText('ended', {}, 'UTC')).toBe('Lesson ended')
+    expect(activityText('summary_completed', {}, 'UTC')).toBe('Summary sent')
+    expect(activityText('started', {}, 'UTC')).toBe('Lesson started')
+    expect(activityText('restarted', {}, 'UTC')).toBe('Lesson started again')
   })
 })

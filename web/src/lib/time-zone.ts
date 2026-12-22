@@ -1,6 +1,6 @@
 /*
- * The time zone times are shown in: the one saved in the person's settings,
- * else the browser's. A saved "UTC" is an old default, not a choice.
+ * Screens show times in the browser's zone. The zone saved in a person's
+ * settings is what their emails use. A saved "UTC" is an old default, not a choice.
  */
 
 const KEY = 'kanvise.timezone'
@@ -25,15 +25,10 @@ export function rememberZone(zone: string | null | undefined) {
   }
 }
 
+/**
+ * Screens show every time in the browser's own zone, with no zone label
+ * (redesign, Phase 3). The saved zone is only for emails.
+ */
 export function viewerZone() {
-  try {
-    const saved = window.localStorage.getItem(KEY)
-    if (saved) {
-      new Intl.DateTimeFormat('en-US', { timeZone: saved })
-      return saved
-    }
-  } catch {
-    // No storage, or a zone this browser does not know.
-  }
   return browserZone() || 'UTC'
 }

@@ -19,7 +19,7 @@ import type { FieldState } from '@/lib/offline/save-queue'
 import { lessonPersonName, type LessonDetail } from '@/lib/lessons-api'
 import type { HomeworkSummaryItem, StaffSummary, SummaryMark, SummaryStudent } from '@/lib/lesson-summary-api'
 import type { LessonSummaryDraft } from '@/lib/kavi/types'
-import { formatDay } from '@/lib/lessons-format'
+import { formatDay, viewerZone } from '@/lib/lessons-format'
 import {
   editedText, MARK_LABEL, markKey, SUMMARY_HOMEWORK_ENABLED, viewFor, WENT_WELL_PLACEHOLDER, WORK_ON_PLACEHOLDER,
   type Draft, type StudentNote,
@@ -130,7 +130,7 @@ export function AddCoveredDialog({ open, topics, onClose, onTopic, onText }: {
   const [text, setText] = useState('')
   const shown = topics.filter((topic) => `${topic.title} ${topic.module_title}`.toLowerCase().includes(query.trim().toLowerCase()))
   return (
-    <ModalDialog open={open} onClose={onClose} size="sm" title="Add something else we covered" subtitle="Pick a topic from the course plan, or write your own." footer={<Button variant="outline" onClick={onClose}>Done</Button>}>
+    <ModalDialog open={open} onClose={onClose} size="sm" title="Add something else we covered" subtitle={topics.length > 0 ? 'Pick a topic from the course plan, or write your own.' : 'Write what else you covered.'} footer={<Button variant="outline" onClick={onClose}>Done</Button>}>
       <div className="space-y-4">
         {topics.length > 0 ? (
           <div className="space-y-2">
@@ -314,7 +314,7 @@ function EditorReady({
   const markRows: SummaryStudent[] = group && draft.perStudent ? included.filter((student) => student.id === activeId) : included
   const done = (studentId: string) => Boolean(note(studentId).went_well.trim() || note(studentId).work_on.trim())
   const title = lesson.topic?.title || lesson.title
-  const dateText = formatDay(lesson.scheduled_at, lesson.timezone)
+  const dateText = formatDay(lesson.scheduled_at, viewerZone())
   const previewStudentId = group ? (activeId || included[0]?.id || null) : (included[0]?.id ?? null)
   const absent = data.students.filter((student) => !student.joined && !data.nobody_came)
 
@@ -342,7 +342,7 @@ function EditorReady({
 
       <div className="flex min-h-6 flex-wrap items-center gap-3">
         <SaveStatus state={saveState} savedAt={savedAt} onRetry={onRetrySave} />
-        {complete && data.summary?.edited_at ? <span className="text-dashboard-small text-dashboard-muted">{editedText(data.summary.edited_at, lesson.timezone)}</span> : null}
+        {complete && data.summary?.edited_at ? <span className="text-dashboard-small text-dashboard-muted">{editedText(data.summary.edited_at, viewerZone())}</span> : null}
         {!online ? <span className="text-dashboard-small text-dashboard-muted">{SUMMARY_OFFLINE_NOTE}</span> : null}
       </div>
 

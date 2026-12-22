@@ -229,7 +229,7 @@ describe('CR-03 Lesson tools', () => {
     ['cr-03-plan', 'Lesson plan', 'Factorising quadratics'],
     ['cr-03-plan-empty', 'Lesson plan', 'No lesson plan for this lesson.'],
     ['cr-03-last', 'Last lesson', /Still mixing up signs/],
-    ['cr-03-last-empty', 'Last lesson', 'There is no earlier lesson on this course yet.'],
+    ['cr-03-last-empty', 'Last lesson', 'There is no earlier lesson yet.'],
     ['cr-03-last-no-summary', 'Last lesson', 'There is no summary for that lesson yet.'],
     ['cr-03-last-loading', 'Last lesson', 'Loading the last lesson…'],
     ['cr-03-last-error', 'Last lesson', /We couldn't load the last lesson\./],

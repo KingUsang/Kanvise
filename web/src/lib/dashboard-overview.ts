@@ -149,7 +149,7 @@ export function studentsNotJoinedLabel(count: number) {
 /** DB-05 second line: "Invited 3 days ago", or "all caught up" at zero. */
 export function studentsNotJoinedDetail(count: number, oldestInvitedAt: string | null, now: Date) {
   if (count === 0) return 'all caught up'
-  if (!oldestInvitedAt) return 'No invitation sent yet'
+  if (!oldestInvitedAt) return 'Not invited to Kanvise yet'
   const days = Math.max(0, Math.floor((now.getTime() - new Date(oldestInvitedAt).getTime()) / 86_400_000))
   const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`
   return count === 1 ? `Invited ${when}` : `The longest wait was invited ${when}`

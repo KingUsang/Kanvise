@@ -1,6 +1,8 @@
 import { openPickers } from '@/test/open-pickers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+const viewer = vi.hoisted(() => ({ zone: 'Africa/Lagos' }))
+vi.mock('@/lib/time-zone', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/time-zone')>()), viewerZone: () => viewer.zone, browserZone: () => viewer.zone }))
 import { ApiRequestError } from '@/lib/api-request'
 
 const mocks = vi.hoisted(() => ({ online: true }))
@@ -11,7 +13,7 @@ import { CancelLessonDialog, movedToastText, RescheduleDialog, skippedText, wasT
 import { ChangeLessonTutorDialog, EditLessonStudentsDialog } from './lesson-people-dialogs'
 
 afterEach(cleanup)
-beforeEach(() => { mocks.online = true })
+beforeEach(() => { mocks.online = true; viewer.zone = 'Africa/Lagos' })
 
 const series = { id: 'sr-1', position: 2, total: 6, following: 4 }
 
@@ -47,6 +49,17 @@ describe('Reschedule lesson (LP-03)', () => {
     expect(move).toHaveBeenCalledWith('l-1', { starts_at_local: '2037-03-03T10:00', duration_minutes: 60, scope: 'this' })
     expect(onMoved.mock.calls[0][1]).toBe('this')
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it("shows the boxes in the viewer's browser time and moves the lesson by its own zone (Phase 3)", async () => {
+    viewer.zone = 'Europe/London'
+    const { reschedule: move, onMoved } = reschedule()
+    // The fixture lesson is 16:00 Lagos, which is 15:00 in London in March.
+    expect(screen.getByLabelText('Starts')).toHaveValue('2037-03-02T15:00')
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2037-03-03T09:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
+    await waitFor(() => expect(onMoved).toHaveBeenCalled())
+    expect(move).toHaveBeenCalledWith('l-1', { starts_at_local: '2037-03-03T10:00', duration_minutes: 60, scope: 'this' })
   })
 
   it('refuses an end before the start and a time in the past', async () => {

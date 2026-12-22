@@ -8,7 +8,7 @@ import { staffName, type StaffRow } from '@/lib/team-api'
 export function StaffChips({ row, page }: { row: StaffRow; page: 'tutors' | 'team' }) {
   return (
     <>
-      {row.status === 'invited' ? <Badge tone="warning">Invite not accepted</Badge> : null}
+      {row.status === 'invited' ? <Badge tone="warning">Invited</Badge> : null}
       {row.status === 'declined' ? <Badge tone="warning">Invite declined</Badge> : null}
       {row.status === 'removed' ? <Badge>Removed</Badge> : null}
       {row.is_you ? <Badge tone="info">You</Badge> : null}

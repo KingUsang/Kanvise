@@ -7,7 +7,7 @@ import type { StaffSummary, StudentSummary, SummaryInput, SummaryMark } from '@/
  */
 export const SUMMARY_HOMEWORK_ENABLED = true
 
-export const WENT_WELL_PLACEHOLDER = 'e.g. Casey set up both equations without help and checked her answers by substituting back.'
+export const WENT_WELL_PLACEHOLDER = 'e.g. Set up both equations without help and checked the answers by substituting back.'
 export const WORK_ON_PLACEHOLDER = 'e.g. Mixing up signs when subtracting one equation from another (questions 3 and 5). Slow down on that step.'
 export const COMPLETE_PROBLEM = 'Add what you covered and at least one comment before completing.'
 

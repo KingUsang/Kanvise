@@ -15,7 +15,7 @@ describe('Tutor page (TM-04)', () => {
     const onAction = vi.fn()
     render(<TutorPageView state={{ kind: 'ready', row: row() }} onAction={onAction} onRetry={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Michael Chen' })).toBeInTheDocument()
-    expect(screen.getAllByText('Invite not accepted').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Invited').length).toBeGreaterThan(0)
     expect(screen.getByText('No courses yet.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'michael@example.com' })).toHaveAttribute('href', 'mailto:michael@example.com')
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])

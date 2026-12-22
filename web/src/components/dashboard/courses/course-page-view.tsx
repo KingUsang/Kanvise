@@ -245,7 +245,7 @@ export function CoursePageView({ state, actions, tab, onTab, viewerIsAdmin, inde
                 <p className="text-dashboard-foreground">
                   <span className="block text-dashboard-small text-dashboard-muted">Next lesson</span>
                   <Link href={`/dashboard/lessons/${course.next_lesson.id}`} className="inline-flex min-h-11 items-center font-medium hover:underline">{course.next_lesson.title}</Link>
-                  <span className="block text-dashboard-small text-dashboard-muted">{formatMoment(course.next_lesson.scheduled_at, course.next_lesson.timezone || viewerZone())}</span>
+                  <span className="block text-dashboard-small text-dashboard-muted">{formatMoment(course.next_lesson.scheduled_at, viewerZone())}</span>
                 </p>
               ) : <p className="text-dashboard-muted">No lesson scheduled.</p>}
               <div className="mt-3 flex flex-wrap gap-2">

@@ -60,8 +60,9 @@ describe('StudentHome', () => {
     expect(await screen.findByText('Bello Academy will add your next one.')).toBeInTheDocument()
   })
 
-  it('shows lesson times in the time zone saved in Me (I23)', async () => {
-    mocks.dashboard = { ...mocks.dashboard, timezone: 'Asia/Tokyo' }
+  it("shows lesson times in the device's zone, not the one saved in Me (Phase 3)", async () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Asia/Tokyo' } as Intl.ResolvedDateTimeFormatOptions)
+    mocks.dashboard = { ...mocks.dashboard, timezone: 'Europe/London' }
     mocks.lessons = [{ id: 'l1', title: 'Algebra', scheduled_at: '2030-03-04T10:00:00Z', ends_at: '2030-03-04T11:00:00Z', duration_minutes: 60, timezone: 'Europe/London', status: 'planned', starting_soon: false, topic: null, course: { id: 'c1', name: 'Algebra', subject: null, colour: null }, tutor: { id: 't1', first_name: 'Michael', last_name: 'Chen' }, account: { id: 's1', name: 'Chen Maths' } }]
     mount()
     expect(await screen.findByText(/7:00/)).toBeInTheDocument()

@@ -40,7 +40,7 @@ const states: Array<[string, RegExp | { status: string }]> = [
   ['cw-3-offline', /You're offline\. You can create this course when you're back online\./],
   ['cw-discard', /Discard this course\?/],
   // Course page
-  ['crs-03', /Invite not accepted/],
+  ['crs-03', /^Invited$/],
   ['crs-03-trial', /Trial: Casey Davis/],
   ['crs-03-archived', /This course is archived\./],
   ['crs-03-sample', /This is a sample course with made-up students\./],

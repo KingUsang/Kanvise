@@ -16,7 +16,7 @@ import {
 import { DAY_LABELS, dayName, durationLabel, endsDayNote, formatClock, formatDay, instantFromWall, lessonRangeText, repeatText, wallAfter } from '@/lib/lessons-format'
 import { LessonTimeFields } from './lesson-time-fields'
 import {
-  clockChangeNotices, dayOf, durationOf, moveStart, studentTimeRows, nextTopicsLine, repeatOf, selectedLabel, TITLE_MAX, MAX_SERIES, tickableStudents, NOW_LENGTHS, startsNow,
+  clockChangeNotices, dayOf, durationOf, moveStart, nextTopicsLine, repeatOf, selectedLabel, TITLE_MAX, MAX_SERIES, tickableStudents, NOW_LENGTHS, startsNow,
   type RepeatKind, type WizardErrors, type WizardValues,
 } from './lesson-wizard-model'
 
@@ -120,7 +120,7 @@ export function LessonCourseStep(props: {
                   id: student.id,
                   name: lessonPersonName(student),
                   disabled: student.state !== 'enrolled',
-                  detail: student.state !== 'enrolled' ? 'Invite not accepted. They can join a lesson once they accept.' : undefined,
+                  detail: student.state !== 'enrolled' ? 'Invited. They can join a lesson once they accept.' : undefined,
                 }))}
               />
             </div>
@@ -397,7 +397,6 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
   const start = instantFromWall(values.start, values.timezone).toISOString()
   const end = instantFromWall(values.end, values.timezone).toISOString()
   const endsDay = endsDayNote(values.start, values.end)
-  const zoneRows = studentTimeRows(values, pool)
   const notices = clockChangeNotices(values, pool)
   const repeat = repeatText(repeatOf(values))
   return (
@@ -418,11 +417,6 @@ export function LessonReviewStep({ values, course, tutorName, askTutor, failure,
           {endsDay ? `${formatDay(end, values.timezone)}, ` : ''}{formatClock(end, values.timezone)} <span className="text-dashboard-muted">{durationLabel(durationOf(values, values.timezone))}</span>
           {endsDay ? <span className="block text-dashboard-small text-dashboard-muted">{endsDay}</span> : null}
         </ReviewRow>}
-        {zoneRows.length > 0 ? (
-          <ReviewRow label="Their time">
-            <span className="block space-y-0.5">{zoneRows.map((row) => <span key={row} className="block">{row}</span>)}</span>
-          </ReviewRow>
-        ) : null}
         {oneOff ? null : <ReviewRow label="Repeats" onEdit={() => onEdit('lesson')}>{repeat || "Doesn't repeat"}{count && count > 1 ? <span className="block text-dashboard-small text-dashboard-muted">{count} lessons</span> : null}</ReviewRow>}
       </dl>
       {notices.length > 0 ? (

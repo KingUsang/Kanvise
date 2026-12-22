@@ -14,9 +14,9 @@ import { useStudentDashboard } from './student-shell'
 /** SA-04 at /dashboard/student/lessons. Tab and page are in the URL (?tab=past&page=2). */
 export function StudentLessonsClient() {
   const online = useOnline()
-  // I23: times follow the zone the student saved in Me; without one they follow the device.
+  // Times follow the device, with no zone label (redesign, Phase 3). The zone saved in Me is for emails.
   const dashboard = useStudentDashboard().data
-  const zone = dashboard?.timezone ?? undefined
+  const zone = viewerZone()
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -48,7 +48,7 @@ export function StudentLessonsClient() {
 /** SA-05 at /dashboard/student/lessons/:id. */
 export function StudentLessonClient({ lessonId }: { lessonId: string }) {
   const online = useOnline()
-  const zone = useStudentDashboard().data?.timezone ?? undefined
+  const zone = viewerZone()
   const query = useQuery({
     queryKey: studentLessonKeys.detail(lessonId),
     queryFn: () => fetchStudentLesson(lessonId),

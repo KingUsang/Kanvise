@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+const viewer = vi.hoisted(() => ({ zone: 'Africa/Lagos' }))
+vi.mock('@/lib/time-zone', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/time-zone')>()), viewerZone: () => viewer.zone, browserZone: () => viewer.zone }))
 import { courseActionItems, CoursePageLoading, CoursePageView, DELETE_BLOCKED_REASON, parseCourseTab, type CoursePageActions, type CourseTab } from './course-page-view'
 import type { CourseDetail } from '@/lib/courses-api'
 
@@ -166,7 +168,7 @@ describe('Summary tab (CRS-03)', () => {
     const { actions } = setup()
     const card = screen.getByRole('heading', { name: 'Students' }).closest('[aria-labelledby]') as HTMLElement
     expect(within(card).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(card).getAllByText('Invite not accepted')).toHaveLength(1)
+    expect(within(card).getAllByText('Invited')).toHaveLength(1)
     expect(within(card).queryByText(/Starting check/)).not.toBeInTheDocument()
     fireEvent.click(within(card).getByRole('button', { name: 'Add students' }))
     expect(actions.onAddStudents).toHaveBeenCalled()
@@ -184,7 +186,7 @@ describe('Summary tab (CRS-03)', () => {
     // An agency tutor cannot open a student who has not joined, so the name is text.
     expect(screen.queryByRole('link', { name: 'Casey Davis' })).not.toBeInTheDocument()
     expect(screen.getByText('Casey Davis')).toBeInTheDocument()
-    expect(screen.getByText('Invite not accepted')).toBeInTheDocument()
+    expect(screen.getByText('Invited')).toBeInTheDocument()
   })
 
   it('shows no add or remove controls to someone who cannot manage people', () => {

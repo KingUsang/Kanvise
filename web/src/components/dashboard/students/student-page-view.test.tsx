@@ -80,7 +80,7 @@ describe('Student page (STU-05)', () => {
 
   it('shows the invite chip, Edit, and a menu with Resend invite and Remove student', () => {
     const handlers = setup(ready(student({ status: 'invited', invited_at: '2026-11-20T10:00:00Z' })))
-    expect(screen.getByText('Invite not accepted')).toBeInTheDocument()
+    expect(screen.getByText('Invited')).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
     expect(handlers.onEdit).toHaveBeenCalled()
     fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
