@@ -28,6 +28,9 @@ export function CalendlyCard() {
   useEffect(() => { if (result === 'connected') void queryClient.invalidateQueries({ queryKey: key }) }, [result, queryClient, key])
 
   if (status.isLoading) return null
+  // Whoever books on a connected Calendly becomes a student, so only admins connect one today.
+  // A connection made earlier can still be disconnected.
+  if (status.data && !status.data.connected && status.data.can_connect === false) return null
   if (status.isError || !status.data?.configured) {
     return (
       <Card className="space-y-2">

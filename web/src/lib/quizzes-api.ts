@@ -59,6 +59,7 @@ export type QuizDetail = {
 export type SaveQuizDraftBody = {
   quiz_id?: string | null
   course_id: string
+  lesson_id?: string | null
   title?: string
   questions?: Array<{
     id?: string

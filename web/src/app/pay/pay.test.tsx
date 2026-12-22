@@ -51,14 +51,16 @@ describe('Pay checkout', () => {
     expect(mocks.startCheckout).not.toHaveBeenCalled()
   })
 
-  it('asks for the student when paying for someone else', async () => {
+  it('takes the person paying as the student, with no choice of someone else', async () => {
     mocks.fetchOffer.mockResolvedValue(offer())
     render(<PayCheckout token={TOKEN} />)
     await screen.findByText('£20.00')
-    fireEvent.click(screen.getByRole('radio', { name: 'Someone else' }))
+    expect(screen.queryByRole('radio', { name: 'Someone else' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Student's name/)).not.toBeInTheDocument()
     fillForm()
     fireEvent.click(screen.getByRole('button', { name: /Pay £20.00/ }))
-    expect(await screen.findByText("Enter the student's name.")).toBeInTheDocument()
+    await waitFor(() => expect(mocks.startCheckout).toHaveBeenCalled())
+    expect(mocks.startCheckout.mock.calls[0][1]).not.toHaveProperty('student_name')
   })
 
   it('says why a closed or full link cannot be paid and offers no form', async () => {

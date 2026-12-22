@@ -10,6 +10,7 @@ import { deliverNotification } from '../notifications/service'
 import { durableJobStore } from '../jobs/durable-jobs'
 import { createAccountInvitation } from '../lib/account-invitations'
 import { sendStudentInvitation } from '../emails/send-student-invitation'
+import { saveBrowserTimezone } from '../lib/person-timezone'
 
 /**
  * Runs after a payment link order is confirmed (queued by confirm_payment_order).
@@ -22,10 +23,14 @@ const db = supabase as any
 
 export async function handlePaymentOrderConfirmed(orderId: string) {
   const { data: order, error } = await db.from('payment_orders')
-    .select('id, school_id, offer_id, reference, status, payer_name, payer_email, student_id, lesson_id, booking_status, price_minor, price_currency, amount_kobo, paid_at')
+    .select('id, school_id, offer_id, reference, status, payer_name, payer_email, payer_timezone, student_email, student_id, lesson_id, booking_status, price_minor, price_currency, amount_kobo, paid_at')
     .eq('id', orderId).maybeSingle()
   if (error) throw error
   if (!order || order.status !== 'successful') return
+  // The paying browser's zone becomes the student's, unless the payer named someone else to take the lesson.
+  if (order.student_id && (!order.student_email || order.student_email === order.payer_email)) {
+    await saveBrowserTimezone(order.student_id, order.payer_timezone)
+  }
 
   const { data: offer, error: offerError } = await db.from('payment_offers')
     .select('title, tutor_id, created_by, booking').eq('id', order.offer_id).maybeSingle()

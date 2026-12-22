@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { supabase } from '../lib/supabase'
 import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireMembershipRole } from '../middleware/auth'
+import { addStudentsRefusal, canAddStudents } from '../lib/student-intake'
 import { UUID_PATTERN } from '../lib/product-courses'
 import { authorizeUrl, CalendlyError, createSingleUseLink, createWebhook, currentUser, deleteWebhook, exchangeCode, listEventTypes } from '../calendly/client'
 import { calendlyConfigured, decryptSecret, encryptSecret, readState, signState, pkceChallenge, pkceVerifier } from '../calendly/crypto'
@@ -38,6 +39,8 @@ calendlyRouter.get('/status', staff, async (c) => {
     const connection = calendlyConfigured() ? await loadConnection(accountOf(c).id, userOf(c).id) : null
     return c.json({ data: {
       configured: calendlyConfigured(),
+      // Whoever books on a connected Calendly becomes a student (lib/student-intake).
+      can_connect: canAddStudents(accountOf(c).role),
       connected: Boolean(connection),
       email: connection?.email ?? null,
       event_type: connection?.event_type_uri ? { uri: connection.event_type_uri, name: connection.event_type_name } : null,
@@ -48,6 +51,7 @@ calendlyRouter.get('/status', staff, async (c) => {
 })
 
 calendlyRouter.post('/connect', staff, async (c) => {
+  if (!canAddStudents(accountOf(c).role)) return c.json(addStudentsRefusal(accountOf(c).membershipRole, 'connect Calendly'), 403)
   if (!calendlyConfigured() || !apiBase()) return c.json({ error: 'Calendly is not set up on this Kanvise yet.', code: 'CALENDLY_NOT_CONFIGURED' }, 409)
   const state = signState(accountOf(c).id, userOf(c).id)
   return c.json({ data: { url: authorizeUrl(state, redirectUri(), pkceChallenge(pkceVerifier(state))) } })

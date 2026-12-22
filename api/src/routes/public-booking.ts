@@ -6,6 +6,7 @@ import { loadBookingSettings, loadFreeSlots } from '../payments/booking'
 import { hashPaymentToken, PAYMENT_TOKEN_PATTERN } from '../payments/tokens'
 import { CalendlyError, createSingleUseLink, getEvent, getInviteeEmails } from '../calendly/client'
 import { loadConnection, validAccessToken } from '../calendly/connection'
+import { browserTimezoneField, saveBrowserTimezone } from '../lib/person-timezone'
 
 /*
  * Payer picks a time (22 payments and booking, section 4). The booking link in
@@ -34,7 +35,7 @@ async function loadBooking(token: string) {
   if (!PAYMENT_TOKEN_PATTERN.test(token)) return null
   const hash = hashPaymentToken(token)
   const { data: order, error } = await db.from('payment_orders')
-    .select('id, school_id, offer_id, status, booking_status, lesson_id, payer_name, payer_email, student_email, calendly_link')
+    .select('id, school_id, offer_id, status, booking_status, lesson_id, payer_name, payer_email, student_email, student_id, calendly_link')
     .eq('booking_token_hash', hash).maybeSingle()
   if (error) throw error
   if (!order) return loadFreeBooking(hash)
@@ -62,7 +63,7 @@ async function loadFreeBooking(hash: string) {
   if (!page) return null
   return {
     free: { pageId: booking.page_id as string, studentId: booking.student_id as string },
-    order: { id: booking.id, school_id: booking.school_id, booking_status: booking.status, lesson_id: booking.lesson_id, payer_name: booking.booker_name, payer_email: booking.booker_email, student_email: null as string | null, calendly_link: null as string | null },
+    order: { id: booking.id, school_id: booking.school_id, booking_status: booking.status, lesson_id: booking.lesson_id, payer_name: booking.booker_name, payer_email: booking.booker_email, student_email: null as string | null, student_id: booking.student_id as string | null, calendly_link: null as string | null },
     offer: { title: page.title, tutor_id: page.tutor_id, duration_minutes: page.duration_minutes, booking_source: 'kanvise' },
     tutorName: await tutorNameOf(page.tutor_id),
   }
@@ -162,11 +163,15 @@ export const BOOK_ERRORS: Array<[string, number, string, string]> = [
 publicBookingRouter.post('/:token', async (c) => {
   const blocked = limited(c, writeLimiter)
   if (blocked) return blocked
-  const parsed = z.object({ starts_at: z.string().datetime() }).strict().safeParse(await c.req.json().catch(() => null))
+  const parsed = z.object({ starts_at: z.string().datetime(), timezone: browserTimezoneField }).strict().safeParse(await c.req.json().catch(() => null))
   if (!parsed.success) return c.json({ error: 'Choose a time.', code: 'VALIDATION_ERROR', details: { field: 'starts_at' } }, 400)
   try {
     const booking = await loadBooking(c.req.param('token') ?? '')
     if (!booking) return c.json(NOT_FOUND, 404)
+    // Whoever picks the time is the student, unless the payer named someone else to take the lesson.
+    if (!booking.order.student_email || booking.order.student_email === booking.order.payer_email) {
+      await saveBrowserTimezone(booking.order.student_id, parsed.data.timezone)
+    }
     if (await calendlyPage(booking)) return c.json({ error: 'This lesson is booked through Calendly.', code: 'USE_CALENDLY' }, 409)
     const { data, error } = booking.free
       ? await db.rpc('book_free_lesson', {

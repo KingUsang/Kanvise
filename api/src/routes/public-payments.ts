@@ -10,6 +10,7 @@ import { formatMinor, toKobo } from '../payments/money'
 import { loadOfferByHash, offerAvailability, type OfferRow } from '../payments/offers'
 import { BOOK_ERRORS } from './public-booking'
 import { bookingToken, cancelUrl, hashPaymentToken, PAYMENT_TOKEN_PATTERN, returnUrl } from '../payments/tokens'
+import { browserTimezoneField } from '../lib/person-timezone'
 
 /*
  * Payment links, the payer side. No account is needed: the unguessable link is
@@ -113,10 +114,13 @@ const checkoutSchema = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().toLowerCase().email().max(254),
   phone: z.string().trim().max(40).optional().or(z.literal('')),
-  student_name: z.string().trim().max(120).optional().or(z.literal('')),
-  student_email: z.string().trim().toLowerCase().email().max(254).optional().or(z.literal('')),
+  // Whoever pays is the student. A page opened before "Someone else" was removed may still send these; they are ignored.
+  student_name: z.string().optional(),
+  student_email: z.string().optional(),
   /** A booking link: the time chosen before paying. */
   starts_at: z.string().datetime().optional(),
+  /** The paying browser's time zone, copied to the student once the payment clears. */
+  timezone: browserTimezoneField,
 }).strict()
 
 // With a chosen time, the browser that is paying also gets the pass to the booking page, so it can pick another time at
@@ -195,8 +199,8 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
       payer_name: input.name,
       payer_email: input.email,
       payer_phone: input.phone || null,
-      student_name: input.student_name || null,
-      student_email: input.student_email || null,
+      student_name: null,
+      student_email: null,
       price_minor: offer.price_minor,
       price_currency: offer.price_currency,
       fx_rate: rate,
@@ -207,6 +211,7 @@ publicPaymentsRouter.post('/:token/checkout', async (c) => {
       status: 'pending',
       booking_status: 'not_needed',
       booking_token_hash: offer.booking === 'payer_picks' ? hashPaymentToken(bookingToken(orderId)) : null,
+      payer_timezone: input.timezone ?? null,
     })
     if (insertError) {
       // A parallel request with the same key won the insert: the caller retries and gets its checkout.

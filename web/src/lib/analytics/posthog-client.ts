@@ -117,6 +117,21 @@ export function identifyPerson(profileId: string, properties?: { role?: string; 
   posthog.startSessionRecording()
 }
 
+/**
+ * A student who opened a lesson link has no sign-in, so the page names them with the id the API
+ * gives for that link (item 11). When this browser is already signed in as someone else, it keeps
+ * that person and only tags the events, so two people are never merged into one.
+ */
+export function identifyLinkVisitor(analyticsId: string) {
+  if (!started || !analyticsId) return
+  posthog.register({ link_person_id: analyticsId })
+  if (posthog.get_property('$user_state') === 'identified') return
+  posthog.set_config(SIGNED_IN)
+  posthog.identify(analyticsId, { role: 'student' })
+  posthog.register({ signed_in: false, via_lesson_link: true })
+  posthog.startSessionRecording()
+}
+
 export function resetPerson() {
   if (!started) return
   posthog.reset()
