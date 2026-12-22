@@ -168,7 +168,7 @@ describe('SetHomeworkDialog (10 HW-01)', () => {
     expect(screen.getByText("From Kavi's suggestion")).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Graphing quadratics (edited)' } })
-    fireEvent.change(screen.getByLabelText('Due'), { target: { value: '2026-12-20T18:00' } })
+    fireEvent.change(screen.getByLabelText('Due'), { target: { value: '2037-12-20T18:00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Set homework' }))
 
     await waitFor(() => expect(mocks.setHomework).toHaveBeenCalledTimes(1))
