@@ -22,6 +22,7 @@ import PreEntry, { type PreEntryLesson, type PreEntryView } from "./PreEntry";
 import StudentWaiting, { type StudentWaitingView } from "./StudentWaiting";
 import { useLessonTools, type ToolsRole } from "./useLessonTools";
 import { track } from "@/lib/analytics/posthog-client";
+import { lessonLinkFor } from "@/lib/lesson-link-return";
 
 const RETRY_MS = 4_000;
 const STUDENT_POLL_MS = 5_000;
@@ -95,6 +96,14 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
     }
     throw new Error("The classroom is taking a little longer to open. Try again in a moment.");
   }, [requestToken]);
+
+  // A student who came in on their own lesson link and left the room lands here, on PlugNMeet's one leave address.
+  // Send them back to their link, which works without an account.
+  useEffect(() => {
+    if (searchParams.get("left") !== "1") return;
+    const token = lessonLinkFor(classId);
+    if (token) window.location.replace(`/join/lesson/${encodeURIComponent(token)}?left=1`);
+  }, [classId, searchParams]);
 
   // ── First look: who is this, and what is the lesson doing? ────────────────
   useEffect(() => {
@@ -255,7 +264,9 @@ export default function ClassroomEntry({ classId, classTitle }: { classId: strin
   const tools = useLessonTools({ classId, role, enabled: who === "staff" && Boolean(ready) && !ended, onEnded, onRoomClosed });
 
   // ── What to show ──────────────────────────────────────────────────────────
-  if (outOfRoom && !ended) {
+  // Only while the first look is running: a visitor it couldn't place (signed out, offline) falls through to the
+  // normal screens below instead of "Loading lesson…" for good.
+  if (outOfRoom && !ended && !(who === "unknown" && load !== "loading")) {
     if (who === "unknown") {
       return (
         <main className="flex min-h-screen items-center justify-center bg-[#fbf9f8] px-6 font-sans text-[#27242d]" aria-live="polite">

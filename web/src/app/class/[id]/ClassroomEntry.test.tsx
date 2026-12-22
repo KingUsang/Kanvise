@@ -102,6 +102,27 @@ describe('ClassroomEntry by role', () => {
     expect(await screen.findByTestId('room')).toBeInTheDocument()
   })
 
+  it('back from the room (?left=1) on a lesson link: goes back to that link, which needs no account', async () => {
+    m.search = 'left=1'
+    window.sessionStorage.setItem('kanvise.left-link.l-1', 'T'.repeat(43))
+    const replace = vi.fn()
+    const original = window.location
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, replace } })
+    try {
+      open()
+      await waitFor(() => expect(replace).toHaveBeenCalledWith(`/join/lesson/${'T'.repeat(43)}?left=1`))
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original })
+      window.sessionStorage.clear()
+    }
+  })
+  it('back from the room (?left=1) signed out: shows why instead of Loading lesson… for good', async () => {
+    m.search = 'left=1'
+    m.api.fetchClassroomState = vi.fn(async () => { throw new ApiRequestError(401, 'Your session has ended. Please sign in again.') })
+    open()
+    await waitFor(() => expect(m.api.fetchClassroomState).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByText('Loading lesson…')).toBeNull())
+  })
   it('shows a start error and stays on the card', async () => {
     m.api.startLesson = vi.fn(async () => { throw new ApiRequestError(409, 'Open the classroom first, then start the lesson.') })
     open()
