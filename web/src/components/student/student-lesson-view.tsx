@@ -13,7 +13,7 @@ import { EmptyState, ErrorState, StaleDataNotice } from '@/components/dashboard/
 import { chipStatus } from '@/lib/lessons-format'
 import { StudentSummaryBody } from '@/components/dashboard/lessons/summary/summary-preview'
 import { editedText, viewFromStudent } from '@/components/dashboard/lessons/summary/summary-model'
-import { longDay, OFFLINE_LESSON, studentTimeRange, tutorTimeLine, tutorFirst, tutorFullName, type StudentLessonDetail } from '@/lib/student-lessons'
+import { longDay, OFFLINE_LESSON, studentTimeRange, tutorFirst, tutorFullName, type StudentLessonDetail } from '@/lib/student-lessons'
 import { ClassroomLinkButton } from '@/components/classroom/classroom-link'
 
 export type StudentLessonState =
@@ -74,7 +74,6 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
   const { lesson } = state
   const note = notice(lesson)
   const tutor = tutorFullName(lesson.tutor)
-  const theirTime = tutorTimeLine(lesson, zone)
   const cancelled = lesson.status === 'cancelled'
   return frame(
     <>
@@ -100,7 +99,7 @@ export function StudentLessonView({ state, onRetry, online = true, zone, recordi
           <Card padding="none" className="px-4">
             <dl className="divide-y divide-dashboard-outline">
               <Fact label="Date"><span className="inline-flex items-center gap-2"><CalendarDays aria-hidden="true" className="size-4 text-dashboard-muted" />{longDay(lesson.scheduled_at, zone)}</span></Fact>
-              <Fact label="Time">{studentTimeRange(lesson, zone)}{theirTime ? ' your time' : ''}{theirTime ? <span className="block text-dashboard-small text-dashboard-muted">{theirTime}</span> : null}</Fact>
+              <Fact label="Time">{studentTimeRange(lesson, zone)}</Fact>
               {lesson.course ? <Fact label="Course"><Link href={`/dashboard/student/courses/${lesson.course.id}`} className="inline-flex items-center gap-2 font-medium text-dashboard-primary hover:underline focus-visible:outline-2 focus-visible:outline-dashboard-focus"><CourseSwatch color={courseColorOf(lesson.course)} />{lesson.course.name}</Link></Fact> : null}
               {tutor ? <Fact label="Tutor"><span className="inline-flex items-center gap-2"><Avatar name={tutor} size="sm" />{tutor}</span></Fact> : null}
             </dl>

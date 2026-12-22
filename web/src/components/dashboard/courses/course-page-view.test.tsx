@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+const viewer = vi.hoisted(() => ({ zone: 'Africa/Lagos' }))
+vi.mock('@/lib/time-zone', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/time-zone')>()), viewerZone: () => viewer.zone, browserZone: () => viewer.zone }))
 import { courseActionItems, CoursePageLoading, CoursePageView, DELETE_BLOCKED_REASON, parseCourseTab, type CoursePageActions, type CourseTab } from './course-page-view'
 import type { CourseDetail } from '@/lib/courses-api'
 

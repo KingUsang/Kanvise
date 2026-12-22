@@ -266,7 +266,7 @@ describe('CalendarClient', () => {
       expect(dialog).toHaveAttribute('data-end', '2037-03-30T01:00')
     })
 
-    it('turns a time in the calendar zone into the lesson zone before filling it in', async () => {
+    it('fills Reschedule in the zone the calendar is drawn in', async () => {
       mocks.search = 'view=week&day=2037-03-04&tz=Europe%2FLondon'
       const lesson = lessonOn({ timezone: 'Africa/Lagos' })
       mocks.fetchCalendar.mockImplementation(async ({ day }: { day: string }) => ({ timezone: 'Europe/London', lessons: [lesson], days: {}, selectedDay: { date: day, lessons: [lesson] }, truncated: false }))
@@ -277,8 +277,8 @@ describe('CalendarClient', () => {
       fireEvent.keyDown(chip, { key: 'm' })
       fireEvent.keyDown(chip, { key: 'ArrowDown' })
       fireEvent.keyDown(chip, { key: 'Enter' })
-      // London is 09:00 and Lagos 10:00 in March; 9:15 in London is 10:15 in Lagos.
-      expect(await screen.findByRole('dialog', { name: 'Reschedule lesson' })).toHaveAttribute('data-start', '2037-03-04T10:15')
+      // The lesson is at 09:00 London; one step down is 9:15 London, and the boxes are in London time too.
+      expect(await screen.findByRole('dialog', { name: 'Reschedule lesson' })).toHaveAttribute('data-start', '2037-03-04T09:15')
     })
 
     it('opens Reschedule from the popover with the lesson as it is', async () => {

@@ -2,7 +2,7 @@ import type { StudentSummary } from '@/lib/lesson-summary-api'
 import { getApiUrl } from '@/config/api'
 import { apiRequest } from '@/lib/api-request'
 import type { LessonStatus } from '@/lib/lessons-api'
-import { formatClock, lessonRangeText, viewerZone, wallParts, zoneCity } from '@/lib/lessons-format'
+import { lessonRangeText, viewerZone, wallParts } from '@/lib/lessons-format'
 
 /*
  * The student's side of lessons (09 SA-04, SA-05). The API sends a student
@@ -123,15 +123,6 @@ export const studentTimeRange = (lesson: Pick<StudentLesson, 'scheduled_at' | 'e
 /** "Today · 4:00 to 5:00 PM" for the Next lesson card. */
 export const nextLessonWhen = (lesson: StudentLesson, now: Date, zone: string = viewerZone()) =>
   `${dayHeading(lesson.scheduled_at, now, zone)} · ${studentTimeRange(lesson, zone)}`
-
-/** "3:00 PM Michael's time" when the lesson's zone shows a different time from the student's, else null (SA-05). */
-export function tutorTimeLine(lesson: Pick<StudentLesson, 'scheduled_at' | 'timezone' | 'tutor'>, zone: string = viewerZone()) {
-  if (!zone || zone === lesson.timezone) return null
-  const mine = wallParts(lesson.scheduled_at, zone)
-  const theirs = wallParts(lesson.scheduled_at, lesson.timezone)
-  if (mine.date === theirs.date && mine.time === theirs.time) return null
-  return `${formatClock(lesson.scheduled_at, lesson.timezone)} ${tutorFirst(lesson.tutor, zoneCity(lesson.timezone))}'s time`
-}
 
 /** "Tuesday 1 December 2026" in the student's zone. */
 export function longDay(instant: string, zone: string = viewerZone()) {

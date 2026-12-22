@@ -6,7 +6,7 @@ import { StudentLessonView, type StudentLessonState } from './student-lesson-vie
 import { StudentHomeView } from './student-home-view'
 import { StudentShellFrame } from './student-shell-frame'
 import { detailOf, listOf, PAST, STUDENT_LESSONS_NOW, UPCOMING } from './student-lessons-fixtures'
-import { dayHeading, pastLabel, tutorTimeLine, upcomingLabel } from '@/lib/student-lessons'
+import { dayHeading, pastLabel, upcomingLabel } from '@/lib/student-lessons'
 
 vi.mock('@/lib/offline/use-online', () => ({ useOnline: () => true }))
 
@@ -91,10 +91,10 @@ describe('student lesson page (SA-05)', () => {
     assertNothingHidden(container)
   })
 
-  it('shows both times when the tutor is in another zone', () => {
+  it("shows one time with no zone label when the tutor is in another zone (Phase 3)", () => {
     view({ kind: 'ready', lesson: detailOf({ ...UPCOMING[0], timezone: 'America/New_York' }) })
-    expect(screen.getByText(/your time/)).toBeInTheDocument()
-    expect(screen.getByText(/Michael's time/)).toBeInTheDocument()
+    expect(screen.queryByText(/your time/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Michael's time/)).not.toBeInTheDocument()
   })
 
   it.each([
@@ -159,10 +159,6 @@ describe('student lesson words', () => {
   it('names Today and Tomorrow in the student zone', () => {
     expect(dayHeading('2026-12-02T23:30:00Z', STUDENT_LESSONS_NOW, ZONE)).toBe('Tomorrow')
     expect(dayHeading('2026-12-02T15:00:00Z', STUDENT_LESSONS_NOW, ZONE)).toBe('Today')
-  })
-  it('gives the tutor time only when it differs', () => {
-    expect(tutorTimeLine(UPCOMING[0], ZONE)).toBeNull()
-    expect(tutorTimeLine({ ...UPCOMING[0], timezone: 'Europe/London' }, ZONE)).toBe("3:00 PM Michael's time")
   })
 })
 

@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ dashboard: { student: { first_name: 'Casey', last_name: 'Davis' }, school: { id: 's2', name: 'Okoro Tutoring' }, timezone: 'Asia/Tokyo' } as any }))
+const mocks = vi.hoisted(() => ({ dashboard: { student: { first_name: 'Casey', last_name: 'Davis' }, school: { id: 's2', name: 'Okoro Tutoring' }, timezone: 'Europe/London' } as any }))
 vi.mock('next/navigation', () => ({ usePathname: () => '/dashboard/student/lessons', useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }))
 vi.mock('@/config/api', () => ({ getApiUrl: () => 'https://api.test' }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({}) }))
@@ -20,13 +20,16 @@ import { StudentLessonClient, StudentLessonsClient } from './student-lessons-cli
 
 const mount = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
 
-describe('student lessons use the time zone saved in Me (I23)', () => {
-  it('shows the list in the saved zone', async () => {
+describe("student lessons use the device's zone, not the one saved in Me (Phase 3)", () => {
+  beforeEach(() => { vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Asia/Tokyo' } as Intl.ResolvedDateTimeFormatOptions) })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('shows the list in the device zone', async () => {
     mount(<StudentLessonsClient />)
     expect((await screen.findAllByText(/7:00/)).length).toBeGreaterThan(0)
   })
 
-  it('shows one lesson in the saved zone', async () => {
+  it('shows one lesson in the device zone', async () => {
     mount(<StudentLessonClient lessonId="l1" />)
     expect(await screen.findByText(/7:00/)).toBeInTheDocument()
   })

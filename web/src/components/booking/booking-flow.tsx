@@ -1,13 +1,13 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { Clock, CreditCard, Check, CalendarDays, Globe } from 'lucide-react'
+import { Clock, CreditCard, Check, CalendarDays } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button, actionControlClassName } from '@/components/ui/button'
 import { Field, fieldControlClassName } from '@/components/ui/field'
 import { BackButton } from './back-button'
 import { Fact, PublicFrame, Summary } from './frame'
-import { calendarFile, lengthLabel, longMoment, zoneCity } from './format'
+import { calendarFile, lengthLabel, longMoment } from './format'
 import { TimePicker } from './time-picker'
 
 /** `paid`: money already changed hands but the amount is not shown (the change-your-time page). */
@@ -85,7 +85,7 @@ export function BookingFlow({ info, slots, zone: startZone, today, online = true
             <p className="text-dashboard-muted">We&apos;ve emailed your lesson link{booker.email ? <> to <span className="text-dashboard-foreground">{booker.email}</span></> : null}.</p>
           </div>
           <dl className="divide-y divide-dashboard-outline rounded-dashboard-panel border border-dashboard-outline text-left text-sm">
-            {[['Lesson', `${info.title} with ${info.tutorName}`], ['When', `${longMoment(slot, zone)} (${zoneCity(zone)} time)`], ['Length', lengthLabel(info.durationMinutes)], ...(paidBy && info.priceLabel ? [['Paid', info.priceLabel]] : [])].map(([term, value]) => (
+            {[['Lesson', `${info.title} with ${info.tutorName}`], ['When', longMoment(slot, zone)], ['Length', lengthLabel(info.durationMinutes)], ...(paidBy && info.priceLabel ? [['Paid', info.priceLabel]] : [])].map(([term, value]) => (
               <div key={term} className="flex gap-4 px-4 py-3">
                 <dt className="w-16 shrink-0 text-dashboard-muted">{term}</dt>
                 <dd className="min-w-0 text-dashboard-foreground">{value}</dd>
@@ -106,10 +106,7 @@ export function BookingFlow({ info, slots, zone: startZone, today, online = true
       <Fact icon={Clock}>{lengthLabel(info.durationMinutes)}</Fact>
       <Fact icon={CreditCard}>{info.priceLabel ? `${info.priceLabel}${paidBy ? ' · Paid' : ''}` : info.paid ? 'Paid' : 'Free'}</Fact>
       {step === 'details' && slot ? (
-        <>
-          <Fact icon={CalendarDays}><span className="font-medium">{longMoment(slot, zone)}</span></Fact>
-          <Fact icon={Globe}>{zoneCity(zone)} time</Fact>
-        </>
+        <Fact icon={CalendarDays}><span className="font-medium">{longMoment(slot, zone)}</span></Fact>
       ) : null}
     </Summary>
   )

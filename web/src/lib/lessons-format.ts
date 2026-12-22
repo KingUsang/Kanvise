@@ -139,21 +139,14 @@ export function zoneAbbreviation(zone: string, at: Date = new Date()) {
   }
 }
 
-/**
- * The time of a lesson with both zones when they differ (05 Timezones and
- * series): "4:00 PM Lagos · 3:00 PM your time".
- */
-export function lessonClockText(instant: string, zone: string, viewer: string = viewerZone()) {
-  const own = formatClock(instant, zone)
-  if (!viewer || viewer === zone || wallLocal(instant, viewer) === wallLocal(instant, zone)) return own
-  return `${own} ${zoneCity(zone)} · ${formatClock(instant, viewer)} your time`
+/** A lesson's start in the viewer's browser time, with no zone label: "3:00 PM". */
+export function lessonClockText(instant: string, _zone?: string, viewer: string = viewerZone()) {
+  return formatClock(instant, viewer)
 }
 
-/** "4:00 to 5:00 PM Lagos · 3:00 to 4:00 PM your time" for the lesson page facts strip. */
-export function lessonTimeFact(lesson: Pick<LessonRow, 'scheduled_at' | 'ends_at' | 'timezone'>, viewer: string = viewerZone()) {
-  const own = lessonRangeText(lesson.scheduled_at, lesson.ends_at, lesson.timezone)
-  if (!viewer || viewer === lesson.timezone || wallLocal(lesson.scheduled_at, viewer) === wallLocal(lesson.scheduled_at, lesson.timezone)) return own
-  return `${own} ${zoneCity(lesson.timezone)} · ${lessonRangeText(lesson.scheduled_at, lesson.ends_at, viewer)} your time`
+/** "3:00 to 4:00 PM" in the viewer's browser time, for the lesson page facts strip. */
+export function lessonTimeFact(lesson: Pick<LessonRow, 'scheduled_at' | 'ends_at'> & { timezone?: string }, viewer: string = viewerZone()) {
+  return lessonRangeText(lesson.scheduled_at, lesson.ends_at, viewer)
 }
 
 /** True when a lesson ends on a later calendar day than it starts, in the given zone. */
@@ -162,10 +155,10 @@ export function crossesMidnight(startIso: string, endIso: string, zone: string) 
 }
 
 /** "2:00 AM · 1 hour" under the date in the list. A lesson that crosses midnight reads "Mon 11:00 PM to Tue 1:00 AM · 2 hours". */
-export function lessonTimeAndLength(lesson: Pick<LessonRow, 'scheduled_at' | 'ends_at' | 'timezone' | 'duration_minutes'>) {
-  const when = crossesMidnight(lesson.scheduled_at, lesson.ends_at, lesson.timezone)
-    ? lessonRangeText(lesson.scheduled_at, lesson.ends_at, lesson.timezone)
-    : formatClock(lesson.scheduled_at, lesson.timezone)
+export function lessonTimeAndLength(lesson: Pick<LessonRow, 'scheduled_at' | 'ends_at' | 'duration_minutes'> & { timezone?: string }, zone: string = viewerZone()) {
+  const when = crossesMidnight(lesson.scheduled_at, lesson.ends_at, zone)
+    ? lessonRangeText(lesson.scheduled_at, lesson.ends_at, zone)
+    : formatClock(lesson.scheduled_at, zone)
   return `${when} · ${durationLabel(lesson.duration_minutes)}`
 }
 

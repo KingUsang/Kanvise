@@ -140,7 +140,7 @@ function WizardBody({
   const defaults = data.defaults ?? { timezone: viewerZone(), duration_minutes: 60, tutor_id: viewerId, independent: false }
   const [start] = useState<WizardValues>(() => {
     // The course is fixed when the wizard opens from a course or from a course lesson; anywhere else a lesson stands alone.
-    const opening = emptyWizardValues({ zone: defaults.timezone, minutes: defaults.duration_minutes, courseId: lockedCourseId, tutorId: defaults.tutor_id, date: slot?.date, start: slot?.start, mode: canOneOff && !lockedCourseId && !prefill ? 'one_off' : 'course' })
+    const opening = emptyWizardValues({ zone: viewerZone(), minutes: defaults.duration_minutes, courseId: lockedCourseId, tutorId: defaults.tutor_id, date: slot?.date, start: slot?.start, mode: canOneOff && !lockedCourseId && !prefill ? 'one_off' : 'course' })
     return prefill ? { ...opening, ...prefillValues(prefill) } : opening
   })
   const [values, setValues] = useState<WizardValues>(() => ({ ...start, ...preview?.values }))

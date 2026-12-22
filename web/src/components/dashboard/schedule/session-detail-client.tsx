@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { authenticatedApiFetch } from "@/lib/authenticated-fetch";
-import { instantTimeZoneLabel } from '@/lib/viewer-timezone'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
 import { QueryErrorState, RefreshWarning } from '@/components/common/query-error-state'
 
@@ -274,7 +273,7 @@ function Details({
         <DetailRow
           icon={<Clock3 size={18} />}
           label="Time"
-          value={`${time.format(starts)} – ${time.format(ends)}${session.duration_minutes ? ` (${session.duration_minutes} min)` : ""} · ${instantTimeZoneLabel(session.timezone, starts)}`}
+          value={`${time.format(starts)} – ${time.format(ends)}${session.duration_minutes ? ` (${session.duration_minutes} min)` : ""}`}
         />
         <div className="mt-5 border-t border-dashboard-outline pt-4">
           <p className="text-xs font-medium uppercase tracking-[.12em] text-[#625e69]">

@@ -11,7 +11,7 @@ import {
   cancelLesson, checkLessonClashes, rescheduleLesson,
   type ClashInput, type LessonClash, type LessonDetail,
 } from '@/lib/lessons-api'
-import { crossesMidnight, formatMoment, formatShortDay, lessonRangeText, wallLocal } from '@/lib/lessons-format'
+import { crossesMidnight, formatMoment, formatShortDay, instantFromWall, lessonRangeText, wallLocal, viewerZone } from '@/lib/lessons-format'
 import { useOnline } from '@/lib/offline/use-online'
 import { LessonTimeFields } from './lesson-time-fields'
 import { durationOf, moveStart, WIZARD_MESSAGES } from './lesson-wizard-model'
@@ -53,6 +53,8 @@ export type RescheduleDialogProps = {
   viewerId: string
   /** A time to open on instead of the lesson's own, as wall strings in the lesson's zone (a lesson dropped on a new slot in the calendar). */
   initial?: { start: string; end: string }
+  /** The zone the boxes are in: the browser's, or the zone the calendar is drawn in. */
+  zone?: string
   onClose: () => void
   /** Called after the lesson moved, with the changed lesson. */
   onMoved: (lesson: LessonDetail | null, scope: 'this' | 'following', skipped: number) => void
@@ -66,10 +68,12 @@ export function RescheduleDialog(props: RescheduleDialogProps) {
   return props.open ? <RescheduleForm {...props} /> : null
 }
 
-function RescheduleForm({ lesson, viewerId, initial, onClose, onMoved, reschedule = rescheduleLesson, checkClashes = checkLessonClashes, preview }: RescheduleDialogProps) {
+function RescheduleForm({ lesson, viewerId, initial, zone = viewerZone(), onClose, onMoved, reschedule = rescheduleLesson, checkClashes = checkLessonClashes, preview }: RescheduleDialogProps) {
   const online = useOnline() && !preview?.offline
-  const zone = lesson.timezone
+  // The boxes are in the viewer's browser time, like every other time on screen.
+  // The server moves a lesson by its own zone's wall time, so the start is converted on the way out.
   const [values, setValues] = useState(initial ?? { start: wallLocal(lesson.scheduled_at, zone), end: wallLocal(lesson.ends_at, zone) })
+  const lessonStart = values.start ? wallLocal(instantFromWall(values.start, zone), lesson.timezone) : ''
   const [scope, setScope] = useState<'this' | 'following'>('this')
   const [error, setError] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(preview?.failure ? RESCHEDULE_FAILED : null)
@@ -85,8 +89,8 @@ function RescheduleForm({ lesson, viewerId, initial, onClose, onMoved, reschedul
       student_ids: lesson.students.items.map((student) => student.id),
       // 'This and following' checks every later lesson the move changes, each at its own new start.
       reschedule: { lesson_id: lesson.id, scope },
-      timezone: zone,
-      starts_at_local: values.start,
+      timezone: lesson.timezone,
+      starts_at_local: lessonStart,
       duration_minutes: length,
     }),
   )
@@ -108,7 +112,7 @@ function RescheduleForm({ lesson, viewerId, initial, onClose, onMoved, reschedul
     if (problem) return
     setPending(true)
     try {
-      const result = await reschedule(lesson.id, { starts_at_local: values.start, duration_minutes: length, scope })
+      const result = await reschedule(lesson.id, { starts_at_local: lessonStart, duration_minutes: length, scope })
       onMoved(result.lesson, scope, result.skipped ?? 0)
       onClose()
     } catch (caught) {
@@ -195,7 +199,7 @@ function CancelForm({ lesson, onClose, onCancelled, cancel = cancelLesson, previ
       busy={pending}
       size="sm"
       title={notHeld ? 'Mark as cancelled?' : 'Cancel this lesson?'}
-      subtitle={`${lesson.title}, ${formatMoment(lesson.scheduled_at, lesson.timezone)}`}
+      subtitle={`${lesson.title}, ${formatMoment(lesson.scheduled_at, viewerZone())}`}
       footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Keep lesson</Button><OnlineOnlyButton offlineReason={`You're offline. You can ${notHeld ? 'mark this lesson as cancelled' : 'cancel this lesson'} when you're back online.`} variant="danger" pending={pending} onClick={() => void submit()}>{notHeld ? 'Mark as cancelled' : 'Cancel lesson'}</OnlineOnlyButton></>}
     >
       <div className="space-y-4">
@@ -221,7 +225,7 @@ function CancelForm({ lesson, onClose, onCancelled, cancel = cancelLesson, previ
 /** Where a time reads in the toast after a move: "Lesson moved to Tue 2 Dec, 10:00 AM." */
 export function movedToastText(lesson: Pick<LessonDetail, 'scheduled_at' | 'timezone'> | null, scope: 'this' | 'following', skipped = 0) {
   if (!lesson || scope === 'following') return `Lessons moved.${skippedText(skipped)}`
-  return `Lesson moved to ${formatMoment(lesson.scheduled_at, lesson.timezone)}.`
+  return `Lesson moved to ${formatMoment(lesson.scheduled_at, viewerZone())}.`
 }
 
 /** Said after "this and following" when a tutor's later lessons that belong to another tutor were left alone. */

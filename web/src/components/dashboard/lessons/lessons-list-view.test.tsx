@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+const viewer = vi.hoisted(() => ({ zone: 'Africa/Lagos' }))
+vi.mock('@/lib/time-zone', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/time-zone')>()), viewerZone: () => viewer.zone, browserZone: () => viewer.zone }))
 import { emptyLessonFilters, type LessonFilters } from '@/lib/lessons-api'
 import { fixtureLesson, fixtureList } from './lesson-fixtures'
 import { LessonsListSkeleton, LessonsListView, type LessonsListViewProps } from './lessons-list-view'

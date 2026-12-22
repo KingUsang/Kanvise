@@ -1,3 +1,4 @@
+import { viewerZone } from '@/lib/time-zone'
 import Link from 'next/link'
 import { ArrowUpRight, BellRing, CalendarDays, ChevronRight, ClipboardCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -38,7 +39,7 @@ function NextLesson({ lessons, tutor, today, timeZone }: { lessons: StudentHomeL
     )
   }
   const word = upcomingLabel(next)
-  const zone = timeZone ?? next.timezone
+  const zone = timeZone ?? viewerZone()
   const day = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: zone }).format(new Date(next.scheduled_at))
   const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: zone }).format(new Date(next.scheduled_at))
   const month = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: zone }).format(new Date(next.scheduled_at))

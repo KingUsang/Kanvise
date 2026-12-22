@@ -20,7 +20,7 @@ import type { FieldState } from '@/lib/offline/save-queue'
 import { useOnline } from '@/lib/offline/use-online'
 import { lessonPersonName, saveLessonNotes, type LessonDetail, type LessonPlanOptions } from '@/lib/lessons-api'
 import { StudentLinkBlock, type StudentLinksState } from './student-links'
-import { activityText, chipStatus, formatClock, formatDay, formatShortDay, lessonTimeFact, viewerZone, zoneCity } from '@/lib/lessons-format'
+import { activityText, chipStatus, formatClock, formatDay, formatShortDay, lessonTimeFact, viewerZone } from '@/lib/lessons-format'
 import { ClassroomLinkButton } from '@/components/classroom/classroom-link'
 
 export type LessonPageState =
@@ -282,9 +282,9 @@ function ActivityCard({ lesson }: { lesson: LessonDetail }) {
           <ol className="space-y-3">
             {shown.map((event) => (
               <li key={event.id} className="text-dashboard-small">
-                <p className="text-dashboard-foreground">{activityText(event.event, event.details, lesson.timezone)}</p>
+                <p className="text-dashboard-foreground">{activityText(event.event, event.details, viewerZone())}</p>
                 <p className="text-dashboard-muted">
-                  {formatShortDay(event.at, lesson.timezone)}, {formatClock(event.at, lesson.timezone)}
+                  {formatShortDay(event.at, viewerZone())}, {formatClock(event.at, viewerZone())}
                   {event.actor ? ` · ${lessonPersonName(event.actor)}` : ''}
                 </p>
                 {event.event === 'cancelled' && event.details.reason ? <p className="mt-0.5 break-words text-dashboard-muted">&ldquo;{event.details.reason}&rdquo;</p> : null}
@@ -355,7 +355,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   /** The shared link of a one-off lesson, above its students. */
   openLinkSlot?: ReactNode
   paidChip?: ReactNode
-  /** The viewer's own zone, for the "your time" part of the Time fact. */
+  /** The viewer's browser zone, which every time on the page uses. */
   zone?: string
   /** Each student's personal link (05 LP-05). Left out, the Students card shows names only. */
   links?: StudentLinksState
@@ -396,9 +396,8 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   const { lesson } = state
   const { permissions } = lesson
   const items = lessonActionItems(lesson, actions)
-  const own = lesson.timezone
   const facts: ReactNode[] = [
-    <span key="date">{formatDay(lesson.scheduled_at, own)}</span>,
+    <span key="date">{formatDay(lesson.scheduled_at, zone)}</span>,
     <span key="time">{lessonTimeFact(lesson, zone)}</span>,
     ...(!lesson.course ? [<span key="course" className="inline-flex min-h-11 items-center text-dashboard-foreground">One lesson</span>] : []),
     ...(lesson.course ? [(
@@ -409,7 +408,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
     )] : []),
     ...(lesson.series ? [<span key="series">Lesson {lesson.series.position} of {lesson.series.total}</span>] : []),
   ]
-  const cancelledOn = lesson.cancelled_at ? formatShortDay(lesson.cancelled_at, own) : null
+  const cancelledOn = lesson.cancelled_at ? formatShortDay(lesson.cancelled_at, zone) : null
   const replacementHref = lesson.course ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
   // Join classroom is the primary action while a lesson is coming or running (05 LP-01). Reschedule then moves beside it.
   const canJoin = lesson.status === 'planned' || lesson.status === 'live'
@@ -452,7 +451,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
       ) : null}
       {lesson.status === 'not_held' ? (
         <Alert tone="info">
-          <p>This lesson didn&apos;t take place. It was due at {formatClock(lesson.scheduled_at, own)} and wasn&apos;t started.</p>
+          <p>This lesson didn&apos;t take place. It was due at {formatClock(lesson.scheduled_at, zone)} and wasn&apos;t started.</p>
           {permissions.can_reschedule || permissions.can_cancel ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {permissions.can_reschedule ? <Button variant="outline" onClick={actions.onReschedule}>Reschedule</Button> : null}
@@ -527,13 +526,11 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
             {lesson.students.items.length === 0 ? <p className="text-dashboard-muted">No students on this lesson{openLinkSlot ? ' yet' : ''}.</p> : (
               <ul>
                 {lesson.students.items.map((student) => {
-                  const differs = student.timezone && student.timezone !== own
                   return (
                     <li key={student.id} className="flex items-start gap-3 py-1.5">
                       <span className="mt-1.5"><Avatar name={lessonPersonName(student)} size="sm" /></span>
                       <span className="min-w-0 flex-1">
                         <Link href={`/dashboard/students/${student.id}`} className="flex min-h-11 min-w-0 items-center font-medium text-dashboard-foreground hover:underline"><span className="truncate">{lessonPersonName(student)}</span></Link>
-                        {differs ? <span className="block text-dashboard-secondary text-dashboard-muted">{formatClock(lesson.scheduled_at, student.timezone as string)} {zoneCity(student.timezone as string)} time</span> : null}
                         {linksShown && links ? <StudentLinkBlock studentId={student.id} firstName={student.first_name || lessonPersonName(student)} links={links} /> : null}
                       </span>
                     </li>

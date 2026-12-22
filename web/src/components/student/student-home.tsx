@@ -1,5 +1,6 @@
 'use client'
 
+import { viewerZone } from '@/lib/time-zone'
 import { useEffect, useState } from 'react'
 import { ErrorState, PageLoadingState } from '@/components/dashboard/async-states'
 import { enableBrowserPush, getBrowserPushState } from '@/lib/push-notifications'
@@ -129,5 +130,5 @@ export function StudentHome() {
               }
             : undefined,
         }
-  return <StudentHomeView firstName={dashboard.data.student.first_name} tutor={tutor} today={new Date()} timeZone={dashboard.data.timezone} reminder={reminder} lessons={view} todos={todos} />
+  return <StudentHomeView firstName={dashboard.data.student.first_name} tutor={tutor} today={new Date()} timeZone={viewerZone()} reminder={reminder} lessons={view} todos={todos} />
 }

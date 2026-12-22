@@ -13,11 +13,12 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 const browser = (zone: string) => vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: zone } as Intl.ResolvedDateTimeFormatOptions)
 
 describe('TimeZoneSync', () => {
-  it('shows times in the saved zone and does not change it', async () => {
+  it('shows times in the browser zone, and leaves a saved zone (for emails) as it is (Phase 3)', async () => {
     browser('Africa/Lagos')
     m.fetchMyProfile.mockResolvedValue({ timezone: 'Europe/London' })
     render(<TimeZoneSync />)
-    await waitFor(() => expect(viewerZone()).toBe('Europe/London'))
+    await waitFor(() => expect(m.fetchMyProfile).toHaveBeenCalled())
+    expect(viewerZone()).toBe('Africa/Lagos')
     expect(m.saveMyProfile).not.toHaveBeenCalled()
   })
   it.each([null, 'UTC'])('saves the browser zone when the saved one is %s', async (timezone) => {

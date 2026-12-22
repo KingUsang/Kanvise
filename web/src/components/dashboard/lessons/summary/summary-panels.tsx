@@ -13,7 +13,7 @@ import { ErrorState } from '@/components/dashboard/async-states'
 import { TopicChip } from '@/components/dashboard/courses/plan/plan-parts'
 import { lessonPersonName, type LessonDetail } from '@/lib/lessons-api'
 import type { StaffSummary } from '@/lib/lesson-summary-api'
-import { formatDay } from '@/lib/lessons-format'
+import { formatDay, viewerZone } from '@/lib/lessons-format'
 import { StudentSummaryBody } from './summary-preview'
 import { draftFrom, editedText, outcomeFor, pendingChangeCount, summaryAsText, viewFor } from './summary-model'
 import { CLOSE_REASONS } from './close-without-summary-dialog'
@@ -168,7 +168,7 @@ export function SummaryTabContent({ lesson, summary, onRetry, onReview, onCopy, 
 
   const active = differs ? (included.some((student) => student.id === picked) ? picked : included[0]?.id ?? null) : (included.length === 1 ? included[0].id : null)
   const title = lesson.topic?.title || lesson.title
-  const dateText = formatDay(lesson.scheduled_at, lesson.timezone)
+  const dateText = formatDay(lesson.scheduled_at, viewerZone())
   const view = viewFor(draft, summary.data, active, title, dateText)
   const text = summaryAsText(view)
   const topics = view.covered.length + view.extra.length
@@ -215,7 +215,7 @@ export function SummaryTabContent({ lesson, summary, onRetry, onReview, onCopy, 
       </Card>
       <div className="flex flex-wrap items-center gap-3">
         <LinkButton href={`/dashboard/lessons/${lesson.id}/summary`} variant="outline">Edit summary</LinkButton>
-        {summary.data.summary?.edited_at ? <span className="text-dashboard-small text-dashboard-muted">{editedText(summary.data.summary.edited_at, lesson.timezone)}</span> : null}
+        {summary.data.summary?.edited_at ? <span className="text-dashboard-small text-dashboard-muted">{editedText(summary.data.summary.edited_at, viewerZone())}</span> : null}
       </div>
     </div>
   )
