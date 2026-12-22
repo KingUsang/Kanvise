@@ -263,6 +263,10 @@ describe('payment links (payer side)', () => {
     expect(urls[1]).toContain('/transaction/initialize')
     // The tutor pays Paystack's charge.
     expect(JSON.parse(String((fetchSpy.mock.calls[1][1] as any).body))).toMatchObject({ subaccount: 'ACCT_1', bearer: 'subaccount' })
+    // Paystack's Cancel comes back to the return page for this order, so a declined card is not a dead end.
+    const sent = JSON.parse(String((fetchSpy.mock.calls[1][1] as any).body))
+    const metadata = JSON.parse(sent.metadata)
+    expect(metadata.cancel_action).toBe(`${sent.callback_url}?reference=${encodeURIComponent(sent.reference)}&cancelled=1`)
     fetchSpy.mockRestore()
   })
 

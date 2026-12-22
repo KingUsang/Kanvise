@@ -7,6 +7,7 @@ import { StudentLessonEnded } from '@/app/class/[id]/LessonEnded'
 import PlugNmeetClassroom from '@/app/class/[id]/PlugNmeetClassroom'
 import StudentWaiting, { type StudentWaitingView } from '@/app/class/[id]/StudentWaiting'
 import { getApiUrl } from '@/config/api'
+import { rememberLessonLink } from '@/lib/lesson-link-return'
 
 const POLL_MS = 5_000
 const ENDED_POLL_MS = 20_000
@@ -68,7 +69,11 @@ export default function LessonJoin({ token }: { token: string | null }) {
       connection.current = connection.current ?? connectionIdFor(token)
       const result = await connectWithLink(token, connection.current, replace)
       if (result.state === 'open_elsewhere') { setElsewhere(true); return }
-      if (result.join_token && result.server_url && result.client_files) { setElsewhere(false); setRoom(result) }
+      if (result.join_token && result.server_url && result.client_files) {
+        if (result.room_id) rememberLessonLink(result.room_id, token)
+        setElsewhere(false)
+        setRoom(result)
+      }
     } catch (cause) {
       setProblem({ message: cause instanceof ApiRequestError ? cause.message : "We couldn't open the classroom. Try again.", retry: true })
     } finally {
@@ -76,6 +81,11 @@ export default function LessonJoin({ token }: { token: string | null }) {
       setConnecting(false)
     }
   }, [token])
+
+  // Sent back here after leaving the room (see lesson-link-return): show "You left", don't go straight back in.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('left') === '1') setLeft(true)
+  }, [])
 
   // Before the room: check the link, then keep telling Kanvise this person is waiting.
   useEffect(() => {

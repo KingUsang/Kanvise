@@ -100,13 +100,19 @@ describe('payment student invitation job', () => {
   it.each([
     ['a student who already has a sign-in', { student: { supabase_auth_id: 'auth-1' } }],
     ['a student who already finished onboarding', { student: { onboarding_status: 'active' } }],
-    ['a student with a membership in this school', { memberships: [{ id: 'm1', school_id: SCHOOL, person_id: STUDENT, status: 'active', role: 'learner' }] }],
     ['a student with no email', { student: { email: null } }],
   ])('skips %s', async (_label, over) => {
     const db = seed(over as any)
     await handlePaymentStudentInvitation(ORDER)
     expect(h.sendInvitation).not.toHaveBeenCalled()
     expect(tables(db).account_invitations).toHaveLength(0)
+  })
+
+  it('invites a student whose only tie to the school is the learner membership the payment added', async () => {
+    const db = seed({ memberships: [{ id: 'm1', school_id: SCHOOL, person_id: STUDENT, status: 'active', role: 'learner' }] })
+    await handlePaymentStudentInvitation(ORDER)
+    expect(h.sendInvitation).toHaveBeenCalledOnce()
+    expect(tables(db).account_invitations).toHaveLength(1)
   })
 
   it('does nothing for an order that is not paid', async () => {

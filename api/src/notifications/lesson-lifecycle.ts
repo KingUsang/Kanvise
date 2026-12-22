@@ -203,7 +203,7 @@ export async function buildLessonLifecycleRequest(row: HeldMessageRow): Promise<
   }
   const studentIds = lesson.students_managed ? await currentStudentIds(lesson.id, row.school_id) : undefined
   if (lesson.students_managed && !studentIds?.length) return null
-  return lifecycleRequest({
+  const request = lifecycleRequest({
     event,
     lesson,
     studentIds,
@@ -212,6 +212,9 @@ export async function buildLessonLifecycleRequest(row: HeldMessageRow): Promise<
     seriesCount: await seriesSize(row.school_id, lesson.series_id),
     previousScheduledAt: typeof row.params.previousScheduledAt === 'string' ? row.params.previousScheduledAt : undefined,
   }) as NotificationRequest<NotificationEvent>
+  // Each move is its own held message. Keying delivery by it lets a lesson's
+  // second move go out; a retry of the same move still sends once.
+  return event === 'lesson_rescheduled' ? { ...request, occurrenceKey: row.id } : request
 }
 
 export function registerLessonLifecycleHeldBuilders() {

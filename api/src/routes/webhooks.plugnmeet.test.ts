@@ -12,7 +12,7 @@ import { webhooksRouter } from './webhooks'
 
 const STUDENT = '11111111-1111-4111-8111-111111111111'
 
-type Call = { table: string; op: string; payload?: any }
+type Call = { table: string; op: string; payload?: any; options?: any }
 
 // Minimal chainable query fake. `respond` decides each awaited result.
 function install(respond: (call: Call) => { data?: any; error?: any }) {
@@ -28,7 +28,7 @@ function install(respond: (call: Call) => { data?: any; error?: any }) {
           }
         }
         return (...args: any[]) => {
-          if (['insert', 'update', 'upsert'].includes(prop)) call = { ...call, op: prop, payload: args[0] }
+          if (['insert', 'update', 'upsert'].includes(prop)) call = { ...call, op: prop, payload: args[0], options: args[1] }
           return builder
         }
       },
@@ -73,6 +73,18 @@ describe('PlugNmeet webhook inbox', () => {
     expect(response.status).toBe(200)
     expect(mocks.hasAccess).toHaveBeenCalledWith(STUDENT, 's1', 'c1')
     expect(calls.filter((call) => call.table === 'attendance_records' && call.op === 'insert')).toHaveLength(0)
+  })
+
+  it('never sets an uploaded recording segment back to pending when recording_proceeded arrives after the upload', async () => {
+    const calls = install((call) => {
+      if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'upsert') return { data: { id: 'i1', processed_at: null, attempts: 0 } }
+      if (call.table === 'live_classes' && call.op === 'select') return { data: liveClass }
+      return {}
+    })
+    const response = await post(event('recording_proceeded', { recording_info: { record_id: 'rec-1' } }))
+    expect(response.status).toBe(200)
+    const segment = calls.find((call) => call.table === 'live_class_recording_segments' && call.op === 'upsert')
+    expect(segment?.options).toMatchObject({ onConflict: 'provider_recording_id', ignoreDuplicates: true })
   })
 
   it('marks the inbox row processed after every write succeeds', async () => {
