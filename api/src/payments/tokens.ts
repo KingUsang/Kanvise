@@ -41,3 +41,5 @@ export const payUrl = (token: string) => `${origin()}/pay/${encodeURIComponent(t
 export const bookUrl = (token: string) => `${origin()}/book/${encodeURIComponent(token)}`
 export const pageUrl = (slug: string) => `${origin()}/b/${slug}`
 export const returnUrl = () => `${origin()}/pay/return`
+/** Where Paystack's Cancel sends the payer (metadata.cancel_action), so a declined or abandoned payment has a way back. */
+export const cancelUrl = (reference: string) => `${returnUrl()}?reference=${encodeURIComponent(reference)}&cancelled=1`

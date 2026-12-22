@@ -39,7 +39,7 @@ export function BookingFlow({ info, slots, zone: startZone, today, online = true
   today: Date
   online?: boolean
   paidBy?: Booker
-  payFirst?: { price: string; inNaira: boolean }
+  payFirst?: { price: string }
   onBook: (slot: string, booker: Booker) => Promise<BookResult>
   initial?: { day?: string; slot?: string; step?: 'pick' | 'details' | 'done'; failure?: string; manageUrl?: string }
 }) {
@@ -137,7 +137,7 @@ export function BookingFlow({ info, slots, zone: startZone, today, online = true
               </>
             )}
             <Button type="submit" className="w-full" icon={false} pending={busy} pendingLabel={payFirst ? 'Opening payment…' : 'Booking…'} disabled={!online}>{payFirst ? `Pay ${payFirst.price} and book` : 'Book lesson'}</Button>
-            {payFirst ? <p className="text-center text-dashboard-small text-dashboard-muted">We hold this time for 20 minutes while you pay.{payFirst.inNaira ? " You'll be charged in naira." : ''}</p> : null}
+            {payFirst ? <p className="text-center text-dashboard-small text-dashboard-muted">We hold this time for 20 minutes while you pay.</p> : null}
           </form>
         )}
       </div>
