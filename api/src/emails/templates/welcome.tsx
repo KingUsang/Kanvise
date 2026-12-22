@@ -7,9 +7,11 @@ export type WelcomeEmailProps = {
   dashboardUrl: string
   logoUrl: string
   footer: EmailFooter
+  role?: string
 }
 
-export function WelcomeEmail({ firstName, dashboardUrl, logoUrl, footer }: WelcomeEmailProps) {
+export function WelcomeEmail({ firstName, dashboardUrl, logoUrl, footer, role }: WelcomeEmailProps) {
+  const staff = role === 'admin' || role === 'tutor'
   return (
     <BrandedLayout
       preview="Your Kanvise account is ready. 👀"
@@ -21,7 +23,9 @@ export function WelcomeEmail({ firstName, dashboardUrl, logoUrl, footer }: Welco
         Kavi here. Your Kanvise account is fully set up and ready to go.
       </Text>
       <Text style={styles.copy}>
-        You can now jump in to access your classes, assignments, and everything else you need.
+        {staff
+          ? 'You can now jump in to see the lessons and students you teach, and everything else you need.'
+          : 'You can now jump in to see your lessons, homework and everything else you need.'}
       </Text>
       <Button href={dashboardUrl} style={styles.button}>Open Kanvise →</Button>
       <Text style={styles.copy}>See you inside. 👀</Text>

@@ -9,6 +9,7 @@ import {
   type HeldMessageRow,
 } from './held-messages'
 import type { NotificationEvent, NotificationRecipient, NotificationRequest, NotificationResult } from './types'
+import type { LessonLifecycleKind } from '../emails/types'
 
 /** NTF-201..206 are account-scoped lesson lifecycle events. */
 export type LessonLifecycleEvent =
@@ -99,6 +100,14 @@ function lifecycleCopy(input: {
   return { title: 'Lesson change', body, subject: 'You are no longer on this lesson', action: 'lessons' as const, actionLabel: 'See your lessons' }
 }
 
+const LIFECYCLE_KIND: Record<LessonLifecycleEvent, (series: boolean) => LessonLifecycleKind> = {
+  lesson_scheduled: (series) => (series ? 'series_scheduled' : 'scheduled'),
+  lesson_rescheduled: () => 'rescheduled',
+  lesson_series_changed: () => 'series_changed',
+  student_added_to_lesson: () => 'added',
+  student_removed_from_lesson: () => 'removed',
+}
+
 function lifecycleRequest(input: {
   event: LessonLifecycleEvent
   lesson: LessonSnapshot
@@ -128,17 +137,25 @@ function lifecycleRequest(input: {
     body: copy.body,
     relatedEntityType: lesson.series_id && event === 'lesson_series_changed' ? 'lesson_series' : 'live_class',
     relatedEntityId: input.relatedEntityId || lesson.id,
-    emailInput: (recipient: NotificationRecipient) => ({
-      firstName: recipient.firstName,
-      classTitle: lesson.title,
-      // A one-off lesson has no course; it is named by its title, as its hidden course used to be.
-      courseName: lesson.course?.name || (!lesson.course_id && lesson.title) || 'Your course',
-      startsAt: lesson.scheduled_at,
-      actionUrl: (copy.action === 'classroom' && input.joinLinks?.get(recipient.id)) || `${frontendBase}${actionPath}`,
-      actionLabel: copy.actionLabel,
-      subject: copy.subject,
-      message: copy.body,
-    }),
+    emailInput: (recipient: NotificationRecipient) => {
+      const joinLink = input.joinLinks?.get(recipient.id)
+      // A student who has never signed in can't open the lessons page: their personal link is the way in, or no button.
+      const actionUrl = copy.action === 'classroom'
+        ? joinLink || `${frontendBase}${actionPath}`
+        : recipient.hasAccount === false ? joinLink : `${frontendBase}${actionPath}`
+      return {
+        firstName: recipient.firstName,
+        classTitle: lesson.title,
+        // A one-off lesson has no course: the email leaves the course out.
+        courseName: lesson.course?.name || '',
+        startsAt: lesson.scheduled_at,
+        kind: LIFECYCLE_KIND[event](Boolean(input.seriesCount && input.seriesCount > 1)),
+        ...(input.previousScheduledAt ? { previousStartsAt: input.previousScheduledAt } : {}),
+        seriesCount: input.seriesCount ?? null,
+        ...(actionUrl ? { actionUrl } : {}),
+        actionLabel: actionUrl === joinLink && copy.action !== 'classroom' ? 'Open your lesson' : copy.actionLabel,
+      }
+    },
     push: { body: copy.body, url: actionPath },
   } as NotificationRequest<LessonLifecycleEvent>
 }

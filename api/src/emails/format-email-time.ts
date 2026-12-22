@@ -1,25 +1,43 @@
+import { supabase } from '../lib/supabase'
+
 /**
- * Times in emails (18 NTF-04, NTF-09): the account's timezone with the zone
- * named, plus the student's own time when it is different.
+ * Times in emails (18 NTF-04, NTF-09): written in the reader's own zone, with the zone named once.
  *
- *   formatEmailTime(start, 'Africa/Lagos')                    -> '4:00 PM WAT'
- *   formatEmailTime(start, 'Africa/Lagos', 'Africa/Accra')    -> '4:00 PM WAT (3:00 PM your time)'
- *   formatEmailDateTime(start, 'Africa/Lagos')                -> 'Mon 1 Dec, 4:00 PM WAT'
- *   formatEmailDay(start, 'Africa/Lagos', now)                -> 'today' | 'tomorrow' | 'Mon 1 Dec'
+ *   formatEmailTime(start, 'Africa/Lagos')        -> '4:00 PM WAT'
+ *   formatEmailDateTime(start, 'Africa/Lagos')    -> 'Mon 1 Dec, 4:00 PM WAT'
+ *   formatEmailDay(start, 'Africa/Lagos', now)    -> 'today' | 'tomorrow' | 'Mon 1 Dec'
  *
- * "Today", "tomorrow" and day names are worked out in the same zone as the
- * time beside them.
+ * The reader's zone is the one saved from their browser (user_profiles.timezone), else the account's
+ * (schools.timezone), else Lagos. "Today", "tomorrow" and day names are worked out in the same zone as the time
+ * beside them.
  */
 
 export const DEFAULT_ACCOUNT_TIME_ZONE = 'Africa/Lagos'
 
-/**
- * Accounts have no timezone setting yet (20 DM-14; 12 CFG-A ships in step 9),
- * so every account uses Kanvise's launch timezone. When the setting exists,
- * read it here; every email already goes through this function.
- */
-export async function resolveAccountTimeZone(_schoolId: string): Promise<string> {
-  return DEFAULT_ACCOUNT_TIME_ZONE
+/** A zone Intl knows, or null. */
+export function validTimeZone(timeZone: string | null | undefined): string | null {
+  if (!timeZone) return null
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone }).format(0)
+    return timeZone
+  } catch {
+    return null
+  }
+}
+
+/** The account's zone (schools.timezone), else Lagos. A failed read falls back to Lagos. */
+export async function resolveAccountTimeZone(schoolId: string): Promise<string> {
+  try {
+    const { data } = await (supabase as any).from('schools').select('timezone').eq('id', schoolId).maybeSingle()
+    return validTimeZone(data?.timezone) ?? DEFAULT_ACCOUNT_TIME_ZONE
+  } catch {
+    return DEFAULT_ACCOUNT_TIME_ZONE
+  }
+}
+
+/** The zone an email to this person is written in: theirs, else the account's. */
+export function readerTimeZone(personTimeZone: string | null | undefined, accountTimeZone: string): string {
+  return validTimeZone(personTimeZone) ?? validTimeZone(accountTimeZone) ?? DEFAULT_ACCOUNT_TIME_ZONE
 }
 
 // Zones where Intl only offers 'GMT+1' style names. The names are the ones
@@ -56,13 +74,7 @@ const zoneNameOverrides: Record<string, string> = {
 }
 
 function safeZone(timeZone: string | null | undefined): string {
-  if (!timeZone) return DEFAULT_ACCOUNT_TIME_ZONE
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone }).format(0)
-    return timeZone
-  } catch {
-    return DEFAULT_ACCOUNT_TIME_ZONE
-  }
+  return validTimeZone(timeZone) ?? DEFAULT_ACCOUNT_TIME_ZONE
 }
 
 function shortZoneName(instant: Date, timeZone: string, locale: string): string {
@@ -123,26 +135,14 @@ export function formatEmailDay(value: Date | string, timeZone: string, now: Date
   return formatEmailDate(instant, zone)
 }
 
-/**
- * '4:00 PM WAT', or '4:00 PM WAT (3:00 PM your time)' when the student's clock
- * shows a different time. When the student's day is different too, it is
- * named: '11:00 PM WAT (Tue 2 Dec, 12:00 AM your time)'.
- */
-export function formatEmailTime(value: Date | string, accountTimeZone: string, studentTimeZone?: string | null): string {
+/** '4:00 PM WAT' in the reader's zone, the zone named once. */
+export function formatEmailTime(value: Date | string, timeZone: string): string {
   const instant = toDate(value)
-  const zone = safeZone(accountTimeZone)
-  const main = `${clockTime(instant, zone)} ${zoneName(instant, zone)}`
-  if (!studentTimeZone) return main
-  const studentZone = safeZone(studentTimeZone)
-  const theirs = clockTime(instant, studentZone)
-  const sameDay = calendarDay(instant, zone) === calendarDay(instant, studentZone)
-  if (theirs === clockTime(instant, zone) && sameDay) return main
-  return sameDay
-    ? `${main} (${theirs} your time)`
-    : `${main} (${formatEmailDate(instant, studentZone)}, ${theirs} your time)`
+  const zone = safeZone(timeZone)
+  return `${clockTime(instant, zone)} ${zoneName(instant, zone)}`
 }
 
-/** 'Mon 1 Dec, 4:00 PM WAT', with the student's time added as in formatEmailTime. */
-export function formatEmailDateTime(value: Date | string, accountTimeZone: string, studentTimeZone?: string | null): string {
-  return `${formatEmailDate(value, accountTimeZone)}, ${formatEmailTime(value, accountTimeZone, studentTimeZone)}`
+/** 'Mon 1 Dec, 4:00 PM WAT' in the reader's zone. The one way a time is written in an email. */
+export function formatEmailDateTime(value: Date | string, timeZone: string): string {
+  return `${formatEmailDate(value, timeZone)}, ${formatEmailTime(value, timeZone)}`
 }

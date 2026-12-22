@@ -1,3 +1,4 @@
+import { DEFAULT_ACCOUNT_TIME_ZONE, formatEmailTime } from '../emails/format-email-time'
 import { deliverNotification } from './service'
 import type { NotificationRecipient, NotificationResult } from './types'
 import { notificationPath } from './routes'
@@ -98,7 +99,7 @@ export function notifyClassCancelled(input: {
     event: 'class_cancelled',
     recipients: input.studentIds ? { recipientIds: input.studentIds } : { enrolment: { type: 'course', id: input.courseId } },
     title: 'Lesson cancelled',
-    body: `${input.title} on ${input.scheduledAt} has been cancelled.`,
+    body: `${input.title} has been cancelled.`,
     relatedEntityType: 'live_class',
     relatedEntityId: input.id,
     emailInput: (recipient: NotificationRecipient) => ({
@@ -106,7 +107,7 @@ export function notifyClassCancelled(input: {
       classTitle: input.title,
       scheduledAt: input.scheduledAt,
       schoolName: input.schoolName,
-      dashboardUrl: `${frontendUrl()}${notificationPath('learnerClasses')}`,
+      dashboardUrl: recipient.hasAccount === false ? undefined : `${frontendUrl()}${notificationPath('learnerClasses')}`,
       reason: input.reason,
     }),
     push: { body: `${input.title} has been cancelled.`, url: notificationPath('learnerClasses') },
@@ -251,9 +252,15 @@ export function notifyTutorLessonStartReminder(input: {
   })
 }
 
-/** NTF-209: the tutor pressed Start lesson. Never emailed. */
+/**
+ * NTF-209: the tutor pressed Start lesson. Emailed too (doc item 6): a student who has never signed in sees no bell, so
+ * the email with their personal link is how they hear. Someone with an account opens the classroom.
+ */
 export function notifyLessonStarted(input: {
   id: string; schoolId: string; studentIds: string[]; tutorFirstName: string
+  lessonTitle?: string; startsAt?: string
+  /** Each student's personal join link, which needs no account. */
+  joinLinks?: Record<string, string>
 }, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
   const body = `${input.tutorFirstName} has started your lesson. Join now.`
   return deliver({
@@ -264,6 +271,13 @@ export function notifyLessonStarted(input: {
     body,
     relatedEntityType: 'live_class',
     relatedEntityId: input.id,
+    emailInput: (recipient: NotificationRecipient) => {
+      const link = input.joinLinks?.[recipient.id] || (recipient.hasAccount === false ? undefined : `${frontendUrl()}${notificationPath('classroom', input.id)}`)
+      return {
+        kind: 'lesson_started', firstName: recipient.firstName, lessonTitle: input.lessonTitle || 'Your lesson', tutorName: input.tutorFirstName,
+        startsAt: input.startsAt || new Date().toISOString(), ...(link ? { actionUrl: link, actionLabel: 'Join the lesson' } : {}),
+      }
+    },
     push: { body, url: notificationPath('classroom', input.id) },
   })
 }
@@ -305,7 +319,7 @@ export function notifyStudentWaiting(input: {
 /** NTF-212: 10 minutes after the start time, not started. */
 export function notifyLessonNotStarted(input: {
   id: string; schoolId: string; tutorId: string; title: string; courseName: string; startsAt: string
-  time: string; emailTime: string; waitingFirstNames: string[]
+  time: string; waitingFirstNames: string[]
 }, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
   const names = input.waitingFirstNames
   const pushBody = names.length === 0 ? 'Students can join once you start.'
@@ -325,7 +339,8 @@ export function notifyLessonNotStarted(input: {
       classTitle: input.title,
       courseName: input.courseName,
       startsAt: input.startsAt,
-      time: input.emailTime,
+      // In the tutor's own zone, as the rest of the email.
+      time: formatEmailTime(input.startsAt, recipient.timeZone || DEFAULT_ACCOUNT_TIME_ZONE),
       classroomUrl: `${frontendUrl()}${notificationPath('classroom', input.id)}`,
     }),
     push: { body: pushBody, url: notificationPath('classroom', input.id) },

@@ -17,7 +17,7 @@ export const notificationEmailEvents = {
   lesson_reminder: 'live_class_reminder',
   lesson_reminder_day: 'live_class_reminder',
   lesson_start_reminder: null,
-  lesson_started: null,
+  lesson_started: 'lesson_news',
   // NTF-201..206 lifecycle events keep distinct ledger keys while reusing the
   // established lesson email renderer.
   lesson_scheduled: 'lesson_lifecycle',
@@ -41,18 +41,18 @@ export const notificationEmailEvents = {
   student_invitation_accepted: null,
   staff_invitation_accepted: null,
   // A payer paid a payment link: bell and push to the tutor and admins; no email template.
-  payment_received: null,
+  payment_received: 'payment_received',
   account_access_removed: 'account_access_removed',
   course_assigned: 'course_assigned',
   course_tutor_changed: 'course_tutor_changed',
   // Step 9 summary and recording notifications. These are separate ledger
   // events so an edited summary or recording failure cannot suppress another
   // channel or lifecycle transition for the same lesson.
-  lesson_summary_completed: null,
+  lesson_summary_completed: 'lesson_news',
   lesson_summary_edited: null,
-  lesson_missed: null,
+  lesson_missed: 'lesson_news',
   summary_to_write: 'summary_to_write',
-  recording_ready: null,
+  recording_ready: 'lesson_news',
   recording_failed: null,
   // Step 9 Homework and Quiz events (NTF-401..408). Only Homework set has
   // an email contract; the remaining events are Bell/Push or staff Page/Push.
@@ -79,6 +79,10 @@ export type NotificationRecipient = {
   schoolId: string
   email: string | null
   firstName: string
+  /** The person's own zone, saved from their browser. Emails are written in it, else in the account's (resolved before emailInput). */
+  timeZone?: string | null
+  /** False for a student who has never signed in (a link or booking student): dashboard links don't open for them. */
+  hasAccount?: boolean
 }
 
 export type RecipientSelector =
@@ -110,6 +114,8 @@ export type NotificationRequest<K extends NotificationEvent> = EmailInputFor<K> 
   channels?: Partial<{ inApp: boolean; push: boolean; email: boolean }>
   /** For person-sent lesson chips, email is the fallback only when push was not delivered. */
   emailOnlyWithoutPush?: boolean
+  /** Only these recipients get the email (the others still get the bell): an email whose page they can't open is left out. */
+  emailOnlyFor?: string[]
 }
 
 export type NotificationFailure = {

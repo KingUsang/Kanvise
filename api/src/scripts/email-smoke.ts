@@ -22,16 +22,16 @@ export const smokeInputs: { [K in EmailEventName]: EmailTemplateInputs[K] } = {
   },
   payment_link: {
     clientName: 'Ada', tutorName: 'Emmanuel Usang', schoolName: 'Kanvise Demo School', title: 'Algebra trial lesson',
-    price: '£20.00', whenText: null, payUrl: `${baseUrl}/pay/SMOKE`,
+    price: '£20.00', startsAt: null, payUrl: `${baseUrl}/pay/SMOKE`,
   },
   payment_receipt: {
     payerName: 'Ada', tutorName: 'Emmanuel Usang', schoolName: 'Kanvise Demo School', title: 'Algebra trial lesson',
     price: '£20.00', paymentReference: 'KPL-SMOKE-001', paidAt: '2026-12-06T12:00:00Z',
-    actionUrl: `${baseUrl}/book/SMOKE`, actionLabel: 'Pick your time', whenText: null,
+    actionUrl: `${baseUrl}/book/SMOKE`, actionLabel: 'Pick your time', startsAt: null,
   },
   payment_booking: {
     kind: 'confirmed', audience: 'payer', firstName: 'Ada', title: 'Algebra trial lesson', tutorName: 'Emmanuel Usang', otherName: 'Ada Obi',
-    whenText: 'Tuesday 9 December at 4:00 pm (Africa/Lagos)', actionUrl: `${baseUrl}/join/SMOKE`, actionLabel: 'Join your lesson',
+    startsAt: '2026-12-09T15:00:00Z', actionUrl: `${baseUrl}/join/SMOKE`, actionLabel: 'Join your lesson',
   },
   live_class_reminder: {
     firstName: 'Ada', classTitle: 'Physics Revision', courseName: 'Physics',
@@ -44,7 +44,7 @@ export const smokeInputs: { [K in EmailEventName]: EmailTemplateInputs[K] } = {
   lesson_lifecycle: {
     firstName: 'Ada', classTitle: 'Physics Revision', courseName: 'Physics',
     startsAt: '2026-07-20T15:00:00Z', actionUrl: `${baseUrl}/dashboard/schedule/smoke-lesson`,
-    actionLabel: 'View lesson', subject: 'Lesson rescheduled', message: 'Your Physics lesson has been rescheduled.',
+    actionLabel: 'View lesson', kind: 'rescheduled', previousStartsAt: '2026-07-19T15:00:00Z',
   },
   class_cancellation: {
     firstName: 'Ada', classTitle: 'Physics Revision', scheduledAt: '2026-07-20T15:00:00Z',
@@ -95,6 +95,14 @@ export const smokeInputs: { [K in EmailEventName]: EmailTemplateInputs[K] } = {
   kavi_challenge: { firstName: 'Ada', actionUrl: `${baseUrl}/dashboard` },
   pilot_ending: { firstName: 'Ada', actionUrl: `${baseUrl}/dashboard` },
   early_access_nudge: { firstName: 'Ada', step: 'first_lesson', angle: 0, lessonCount: 0, actionUrl: `${baseUrl}/dashboard/lessons?new=1` },
+  lesson_news: {
+    kind: 'summary_ready', firstName: 'Ada', lessonTitle: 'Physics Revision', tutorName: 'Emmanuel', startsAt: '2026-07-20T15:00:00Z',
+    wentWell: 'Forces and free-body diagrams.', workOn: 'Units in the final answer.', actionUrl: `${baseUrl}/dashboard/student/lessons/smoke`,
+  },
+  payment_received: {
+    firstName: 'Emmanuel', payerName: 'Ada Obi', title: 'Algebra trial lesson', price: '£20.00', paidAt: '2026-12-06T12:00:00Z',
+    reference: 'KPL-SMOKE-001', paymentsUrl: `${baseUrl}/dashboard/payments`,
+  },
 }
 
 // Smoke emails show the real footer. The token is not stored, so the link

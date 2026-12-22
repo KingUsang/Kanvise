@@ -30,6 +30,8 @@ import {
   PilotEndingEmail
 } from './templates/lifecycle'
 import { NudgeEmail } from './templates/nudge'
+import { LessonNewsEmail } from './templates/lesson-news'
+import { PaymentReceivedEmail } from './templates/payment-received'
 import type { EmailEventName, EmailTemplateInputs } from './types'
 import { emailClassification } from '../notifications/rows'
 import { unsubscribeHeaders, type EmailFooter, type UnsubscribeLinks } from './footer'
@@ -75,7 +77,12 @@ const linkFields: { [K in EmailEventName]: Array<keyof EmailTemplateInputs[K]> }
   kavi_challenge: ['actionUrl'],
   pilot_ending: ['actionUrl'],
   early_access_nudge: ['actionUrl'],
+  lesson_news: ['actionUrl'],
+  payment_received: ['paymentsUrl'],
 }
+
+/** Links an email may leave out (its button is then not shown). */
+const optionalLinkFields = new Set(['class_cancellation.dashboardUrl', 'lesson_lifecycle.actionUrl', 'payment_receipt.actionUrl', 'lesson_news.actionUrl'])
 
 function assertAbsoluteWebUrl(field: string, value: unknown): void {
   try {
@@ -93,7 +100,7 @@ function buildEmail<K extends EmailEventName>(event: K, input: EmailTemplateInpu
     case 'student_invitation': return <StudentInvitationEmail {...input as EmailTemplateInputs['student_invitation']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'welcome': {
       const w = input as EmailTemplateInputs['welcome']
-      return w.role === 'admin' || w.role === 'tutor'
+      return (w.role === 'admin' || w.role === 'tutor') && !w.invited
         ? <WelcomePilotEmail firstName={w.firstName} actionUrl={w.dashboardUrl} logoUrl={logoUrl} footer={footer} />
         : <WelcomeEmail {...w} logoUrl={logoUrl} footer={footer} />
     }
@@ -124,6 +131,8 @@ function buildEmail<K extends EmailEventName>(event: K, input: EmailTemplateInpu
     case 'first_week': return <FirstWeekEmail {...input as EmailTemplateInputs['first_week']} logoUrl={logoUrl} footer={footer} />
     case 'kavi_challenge': return <KaviChallengeEmail {...input as EmailTemplateInputs['kavi_challenge']} logoUrl={logoUrl} footer={footer} />
     case 'early_access_nudge': return <NudgeEmail {...input as EmailTemplateInputs['early_access_nudge']} logoUrl={logoUrl} footer={footer} />
+    case 'lesson_news': return <LessonNewsEmail {...input as EmailTemplateInputs['lesson_news']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
+    case 'payment_received': return <PaymentReceivedEmail {...input as EmailTemplateInputs['payment_received']} logoUrl={logoUrl} footer={footer} timeZone={timeZone} />
     case 'pilot_ending': return <PilotEndingEmail {...input as EmailTemplateInputs['pilot_ending']} logoUrl={logoUrl} footer={footer} />
   }
 }
@@ -156,6 +165,8 @@ export async function renderEmail<K extends EmailEventName>(
 ) {
   assertAbsoluteWebUrl('logoUrl', logoUrl)
   for (const field of linkFields[event]) {
+    // A button that would open a page the reader can't use is left out (a student with no account), never sent broken.
+    if (optionalLinkFields.has(`${event}.${String(field)}`) && (input[field] === undefined || input[field] === null)) continue
     assertAbsoluteWebUrl(String(field), input[field])
   }
   const manageUrl = (input as { manageUrl?: string }).manageUrl

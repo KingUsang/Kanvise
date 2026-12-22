@@ -1,13 +1,14 @@
 import { Text } from '@react-email/components'
 import type { SummaryToWriteEmailInput } from '../types'
 import { BrandedLayout } from './branded-layout'
-import { EmailButton, EmailHeading, formatEmailDateTime, templateStyles, type EmailChrome } from './shared'
+import { EmailButton, EmailCard, EmailHeading, KaviSignOff, courseRow, formatEmailDateTime, templateStyles, type EmailChrome } from './shared'
 
 export function SummaryToWriteEmail({ logoUrl, footer, timeZone, ...input }: SummaryToWriteEmailInput & EmailChrome) {
-  return <BrandedLayout preview={`${input.lessonTitle} summary is still waiting.`} logoUrl={logoUrl} footer={footer}>
-    <EmailHeading eyebrow="SUMMARY REMINDER">Summary still to write</EmailHeading>
-    <Text style={templateStyles.copy}>Hi {input.firstName}, <strong>{input.lessonTitle}</strong> for {input.courseName} is still waiting for its summary.</Text>
-    <Text style={templateStyles.detail}><strong>Lesson ended:</strong> {formatEmailDateTime(input.endedAt, timeZone)}</Text>
-    <EmailButton href={input.summaryUrl}>Write summary</EmailButton>
+  return <BrandedLayout preview={`The summary of ${input.lessonTitle} is still waiting.`} logoUrl={logoUrl} footer={footer}>
+    <EmailHeading>One summary still to write.</EmailHeading>
+    <Text style={templateStyles.copy}>Hey {input.firstName}, your students are waiting to hear how <strong>{input.lessonTitle}</strong> went. A few lines is enough, and I can draft it with you.</Text>
+    <EmailCard title={input.lessonTitle} rows={[{ label: 'Lesson ended', value: formatEmailDateTime(input.endedAt, timeZone) }, ...courseRow(input.courseName, input.lessonTitle)]} />
+    <EmailButton href={input.summaryUrl}>Write the summary</EmailButton>
+    <KaviSignOff />
   </BrandedLayout>
 }

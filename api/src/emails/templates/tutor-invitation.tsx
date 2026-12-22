@@ -24,21 +24,21 @@ export function TutorInvitationEmail({
 
   return (
     <BrandedLayout
-      preview={`${invitedByName} added you to ${schoolName} on Kanvise. 👀`}
+      preview={`${invitedByName} invited you to ${schoolName} on Kanvise. 👀`}
       logoUrl={logoUrl}
       footer={footer}
     >
       <Text style={styles.copy}>Hey!</Text>
       <Text style={styles.copy}>
-        Kavi here. {invitedByName} just added you to <strong>{schoolName}</strong> on Kanvise.
+        Kavi here. {invitedByName} has invited you to {role === 'admin' ? 'help run' : 'teach at'} <strong>{schoolName}</strong> on Kanvise.
       </Text>
       <Text style={styles.copy}>
         {role === 'admin'
-          ? "You'll be able to manage the agency's courses, lessons, tutors and students."
-          : "We've set up your space so you can access your classes, students, and teaching tools."}
+          ? "Once you accept, you'll be able to manage the agency's courses, lessons, tutors and students."
+          : "Once you accept, you'll see the lessons and students you teach there, and your teaching tools."}
       </Text>
       <Text style={styles.copy}>
-        Hit the button below to get in.
+        Hit the button below to accept.
       </Text>
       <Button href={inviteUrl} style={styles.button}>Accept invitation →</Button>
       <Text style={styles.expiry}>This link expires on {expiry}.</Text>

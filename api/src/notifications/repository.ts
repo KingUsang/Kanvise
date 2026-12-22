@@ -81,10 +81,10 @@ export const notificationRepository: NotificationRepository = {
       recipientIds = [...new Set((data || []).map((row) => row.person_id as string))]
       if (recipientIds.length === 0) return []
       const { data: staff, error: staffError } = await supabase.from('user_profiles')
-        .select('id, school_id, email, first_name').eq('school_id', schoolId).in('id', recipientIds)
+        .select('id, school_id, email, first_name, timezone, supabase_auth_id').eq('school_id', schoolId).in('id', recipientIds)
       if (staffError) throw staffError
       return uniqueRecipients((staff || []).map((row) => ({
-        id: row.id as string, schoolId: row.school_id as string, email: row.email as string | null, firstName: row.first_name as string,
+        id: row.id as string, schoolId: row.school_id as string, email: row.email as string | null, firstName: row.first_name as string, timeZone: (row as { timezone?: string | null }).timezone ?? null, hasAccount: Boolean((row as { supabase_auth_id?: string | null }).supabase_auth_id),
       })))
     } else if ('formerStaffIds' in selector) {
       const ids = [...new Set(selector.formerStaffIds)]
@@ -95,10 +95,10 @@ export const notificationRepository: NotificationRepository = {
       const allowed = [...new Set((memberships || []).map((row) => row.person_id as string))]
       if (!allowed.length) return []
       const { data: staff, error: staffError } = await supabase.from('user_profiles')
-        .select('id, email, first_name').in('id', allowed)
+        .select('id, email, first_name, timezone, supabase_auth_id').in('id', allowed)
       if (staffError) throw staffError
       return uniqueRecipients((staff || []).map((row) => ({
-        id: row.id as string, schoolId, email: row.email as string | null, firstName: row.first_name as string,
+        id: row.id as string, schoolId, email: row.email as string | null, firstName: row.first_name as string, timeZone: (row as { timezone?: string | null }).timezone ?? null, hasAccount: Boolean((row as { supabase_auth_id?: string | null }).supabase_auth_id),
       })))
     } else if ('school' in selector) {
       const { data, error } = await supabase.from('user_profiles').select('id')
@@ -160,7 +160,7 @@ export const notificationRepository: NotificationRepository = {
     const recipients: NotificationRecipient[] = []
     for (let offset = 0; offset < recipientIds.length; offset += 100) {
       const { data, error } = await supabase.from('user_profiles')
-        .select('id, school_id, email, first_name')
+        .select('id, school_id, email, first_name, timezone, supabase_auth_id')
         .eq('school_id', schoolId)
         .in('id', recipientIds.slice(offset, offset + 100))
       if (error) throw error
@@ -169,6 +169,7 @@ export const notificationRepository: NotificationRepository = {
         schoolId: row.school_id as string,
         email: row.email as string | null,
         firstName: row.first_name as string,
+        timeZone: (row as { timezone?: string | null }).timezone ?? null, hasAccount: Boolean((row as { supabase_auth_id?: string | null }).supabase_auth_id),
       })))
     }
     return uniqueRecipients(recipients)

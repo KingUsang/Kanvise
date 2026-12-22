@@ -15,6 +15,7 @@ import { hashPaymentToken, offerToken, payUrl } from '../payments/tokens'
 import { ensureDefaultHours } from '../payments/booking'
 import { loadOfferById, offerAvailability, OFFER_COLUMNS, type OfferRow } from '../payments/offers'
 import { sendPaymentLinkEmail } from '../emails/send-payment-link'
+import { resolveAccountTimeZone } from '../emails/format-email-time'
 import type { AccountContext, TenantUser, TenantVariables } from '../types'
 
 /*
@@ -58,12 +59,6 @@ const createSchema = z.object({
   booking_source: z.enum(['kanvise', 'calendly']).optional(),
   duration_minutes: z.number().int().min(15).max(240).optional(),
 }).strict()
-
-function whenWords(startsAt: string | null, timezone: string | null) {
-  if (!startsAt) return null
-  const zone = timezone || 'Africa/Lagos'
-  return `${new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: 'short' }).format(new Date(startsAt))}`
-}
 
 /** What the tutor sees for one link: its state, price and the link itself (derived from the id, never stored). */
 export async function linkOut(offer: OfferRow) {
@@ -208,8 +203,11 @@ async function emailLink(offer: OfferRow, account: AccountContext, user: TenantU
       schoolName: school?.name || '',
       title: offer.title,
       price: formatMinor(offer.price_minor, offer.price_currency),
-      whenText: availability.open ? whenWords(availability.startsAt, availability.timezone) : null,
+      startsAt: availability.open ? availability.startsAt ?? null : null,
       payUrl: payUrl(offerToken(offer.id)),
+      // The client hasn't opened Kanvise yet, so their zone isn't known: the account's zone, named.
+      timeZone: await resolveAccountTimeZone(offer.school_id),
+      senderName: school?.name || null,
     })
     await db.from('payment_offers').update({ email_sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', offer.id)
     return true

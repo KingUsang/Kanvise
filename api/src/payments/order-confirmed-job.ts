@@ -2,7 +2,6 @@ import { supabase } from '../lib/supabase'
 import { sendPaymentBookingEmail, sendPaymentReceiptEmail } from '../emails/send-payment-link'
 import { buildIcs } from '../emails/ics'
 import { ensureLessonLink } from '../lib/lesson-links'
-import { lessonWords } from '../lib/join-links'
 import type { DurableJobHandlers } from '../jobs/durable-jobs'
 import { formatMinor, type PriceCurrency } from './money'
 import { bookUrl, bookingToken } from './tokens'
@@ -11,6 +10,7 @@ import { durableJobStore } from '../jobs/durable-jobs'
 import { createAccountInvitation } from '../lib/account-invitations'
 import { sendStudentInvitation } from '../emails/send-student-invitation'
 import { saveBrowserTimezone } from '../lib/person-timezone'
+import { readerTimeZone, resolveAccountTimeZone } from '../emails/format-email-time'
 
 /**
  * Runs after a payment link order is confirmed (queued by confirm_payment_order).
@@ -38,9 +38,11 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
   if (!offer) return
   // They picked a time and it is booked: the booking email is their one email, receipt included.
   const bookedAlready = offer.booking === 'payer_picks' && order.booking_status === 'booked'
-  const [{ data: school }, { data: tutor }] = await Promise.all([
+  const [{ data: school }, { data: tutor }, { data: student }, accountZone] = await Promise.all([
     db.from('schools').select('name').eq('id', order.school_id).maybeSingle(),
     db.from('user_profiles').select('first_name, last_name').eq('id', offer.tutor_id).maybeSingle(),
+    order.student_id ? db.from('user_profiles').select('supabase_auth_id').eq('id', order.student_id).maybeSingle() : Promise.resolve({ data: null }),
+    resolveAccountTimeZone(order.school_id),
   ])
   const tutorName = [tutor?.first_name, tutor?.last_name].filter(Boolean).join(' ') || 'Your tutor'
   const frontend = (process.env.FRONTEND_URL || '').replace(/\/$/, '')
@@ -59,9 +61,11 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
     queueError = error
   }
 
-  let actionUrl = `${frontend}/dashboard`
-  let actionLabel = 'Open Kanvise'
-  let whenText: string | null = null
+  // Kanvise's dashboard only opens for someone with an account; a payer without one gets no button rather than a page
+  // they can't open.
+  let actionUrl: string | undefined = student?.supabase_auth_id ? `${frontend}/dashboard` : undefined
+  let actionLabel: string | undefined = actionUrl ? 'Open Kanvise' : undefined
+  let startsAt: string | null = null
 
   if (order.booking_status === 'awaiting') {
     actionUrl = bookUrl(bookingToken(order.id))
@@ -72,11 +76,7 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
     const link = await ensureLessonLink({ schoolId: order.school_id, actorId: offer.created_by, lessonId: order.lesson_id, personId: order.student_id, role: 'student' })
     actionUrl = link.url
     actionLabel = 'Join your lesson'
-    if (lesson) {
-      const words = lessonWords(lesson.scheduled_at, lesson.timezone || 'UTC')
-      const city = (lesson.timezone || 'UTC').split('/').pop()!.replace(/_/g, ' ')
-      whenText = `${words.weekday} at ${words.time} (${city} time)`
-    }
+    if (lesson) startsAt = lesson.scheduled_at
   }
 
   const price = formatMinor(Number(order.price_minor), order.price_currency as PriceCurrency)
@@ -90,19 +90,25 @@ export async function handlePaymentOrderConfirmed(orderId: string) {
     price,
     paymentReference: order.reference,
     paidAt: order.paid_at,
-    actionUrl,
-    actionLabel,
-    whenText,
+    ...(actionUrl ? { actionUrl, actionLabel } : {}),
+    startsAt,
+    timeZone: readerTimeZone(order.payer_timezone, accountZone),
+    senderName: school?.name || null,
   })
 
   // Tell the tutor and the account's admins. A failure here must not fail the receipt, so it is logged only.
   try {
     const staffIds = [...new Set<string>([offer.tutor_id, offer.created_by].filter(Boolean))]
     const body = `${order.payer_name} paid ${price} for ${offer.title}.`
+    // Emailed too (doc: nobody on the teaching side was emailed when money came in).
     await deliverNotification({
       schoolId: order.school_id, event: 'payment_received', recipients: { staffIds },
       title: 'Payment received', body, relatedEntityType: 'payment_order', relatedEntityId: order.id,
-      channels: { email: false }, push: { body, url: '/dashboard/payments' },
+      emailInput: (recipient) => ({
+        firstName: recipient.firstName, payerName: order.payer_name, title: offer.title, price,
+        paidAt: order.paid_at, reference: order.reference, paymentsUrl: `${frontend}/dashboard/payments`,
+      }),
+      push: { body, url: '/dashboard/payments' },
     })
   } catch (error) {
     console.error('[payments] Could not notify the tutor of a payment', { orderId: order.id, message: error instanceof Error ? error.message : 'unknown' })
@@ -202,7 +208,7 @@ type BookingContext = Awaited<ReturnType<typeof loadBookingContext>>
 
 async function loadBookingContext(orderId: string, lessonId: string) {
   const { data: order, error } = await db.from('payment_orders')
-    .select('id, school_id, offer_id, payer_name, payer_email, student_id, price_minor, price_currency, reference').eq('id', orderId).maybeSingle()
+    .select('id, school_id, offer_id, payer_name, payer_email, payer_timezone, student_id, price_minor, price_currency, reference').eq('id', orderId).maybeSingle()
   if (error) throw error
   if (!order) return null
   const [{ data: offer }, { data: lesson }] = await Promise.all([
@@ -210,11 +216,16 @@ async function loadBookingContext(orderId: string, lessonId: string) {
     db.from('live_classes').select('id, scheduled_at, duration_minutes, timezone').eq('id', lessonId).eq('school_id', order.school_id).maybeSingle(),
   ])
   if (!offer || !lesson) return null
-  const { data: tutor } = await db.from('user_profiles').select('first_name, last_name, email').eq('id', offer.tutor_id).maybeSingle()
+  const [{ data: tutor }, { data: school }, accountZone] = await Promise.all([
+    db.from('user_profiles').select('first_name, last_name, email, timezone').eq('id', offer.tutor_id).maybeSingle(),
+    db.from('schools').select('name').eq('id', order.school_id).maybeSingle(),
+    resolveAccountTimeZone(order.school_id),
+  ])
   const tutorName = [tutor?.first_name, tutor?.last_name].filter(Boolean).join(' ') || 'Your tutor'
-  const zone = lesson.timezone || 'UTC'
-  const words = lessonWords(lesson.scheduled_at, zone)
-  return { order, offer, lesson, tutor, tutorName, whenText: `${words.weekday} at ${words.time} (${zone})` }
+  return {
+    order, offer, lesson, tutor, tutorName, startsAt: lesson.scheduled_at as string, senderName: (school?.name as string) || null,
+    payerZone: readerTimeZone(order.payer_timezone, accountZone), tutorZone: readerTimeZone(tutor?.timezone, accountZone),
+  }
 }
 
 export function calendarFor(context: { lesson: { id: string; scheduled_at: string; duration_minutes: number }; offer: { title: string }; tutorName: string }, attendeeEmail: string, url: string, cancel: boolean) {
@@ -235,7 +246,7 @@ export async function handlePaymentBookingConfirmed(orderId: string, lessonId: s
   await sendPaymentBookingEmail({
     to: context.order.payer_email, idempotencyKey: `payment-booking:${orderId}:${lessonId}:payer`, kind: 'confirmed', audience: 'payer',
     firstName: context.order.payer_name, title: context.offer.title, tutorName: context.tutorName, otherName: context.order.payer_name,
-    whenText: context.whenText, actionUrl: link.url, actionLabel: 'Join your lesson',
+    startsAt: context.startsAt, timeZone: context.payerZone, senderName: context.senderName, actionUrl: link.url, actionLabel: 'Join your lesson',
     manageUrl: bookUrl(bookingToken(orderId)),
     paidText: `${formatMinor(Number(context.order.price_minor), context.order.price_currency as PriceCurrency)} (reference ${context.order.reference})`,
     attachments: [calendarFor(context, context.order.payer_email, link.url, false)],
@@ -245,7 +256,7 @@ export async function handlePaymentBookingConfirmed(orderId: string, lessonId: s
     await sendPaymentBookingEmail({
       to: context.tutor.email, idempotencyKey: `payment-booking:${orderId}:${lessonId}:tutor`, kind: 'confirmed', audience: 'tutor',
       firstName: context.tutorName, title: context.offer.title, tutorName: context.tutorName, otherName: context.order.payer_name,
-      whenText: context.whenText, actionUrl: url, actionLabel: 'Open lesson', attachments: [calendarFor(context, context.tutor.email, url, false)],
+      startsAt: context.startsAt, timeZone: context.tutorZone, senderName: context.senderName, actionUrl: url, actionLabel: 'Open the lesson', attachments: [calendarFor(context, context.tutor.email, url, false)],
     })
   }
 }
@@ -258,13 +269,13 @@ export async function handlePaymentBookingCancelled(orderId: string, lessonId: s
   await sendPaymentBookingEmail({
     to: context.order.payer_email, idempotencyKey: `payment-booking-cancelled:${orderId}:${lessonId}:payer`, kind: 'cancelled', audience: 'payer',
     firstName: context.order.payer_name, title: context.offer.title, tutorName: context.tutorName, otherName: context.order.payer_name,
-    whenText: context.whenText, actionUrl: book, actionLabel: 'Pick a new time', attachments: [calendarFor(context, context.order.payer_email, book, true)],
+    startsAt: context.startsAt, timeZone: context.payerZone, senderName: context.senderName, actionUrl: book, actionLabel: 'Pick a new time', attachments: [calendarFor(context, context.order.payer_email, book, true)],
   })
   if (context.tutor?.email) {
     await sendPaymentBookingEmail({
       to: context.tutor.email, idempotencyKey: `payment-booking-cancelled:${orderId}:${lessonId}:tutor`, kind: 'cancelled', audience: 'tutor',
       firstName: context.tutorName, title: context.offer.title, tutorName: context.tutorName, otherName: context.order.payer_name,
-      whenText: context.whenText, actionUrl: `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/dashboard/payments`, actionLabel: 'Open Payments',
+      startsAt: context.startsAt, timeZone: context.tutorZone, senderName: context.senderName, actionUrl: `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/dashboard/payments`, actionLabel: 'Open Payments',
       attachments: [calendarFor(context, context.tutor.email, book, true)],
     })
   }
@@ -273,17 +284,19 @@ export async function handlePaymentBookingCancelled(orderId: string, lessonId: s
 /** Paid but no time picked after 24 hours: one reminder, once. */
 export async function runBookingReminders(now = new Date()) {
   const { data, error } = await db.from('payment_orders')
-    .select('id, offer_id, payer_name, payer_email').eq('status', 'successful').eq('booking_status', 'awaiting')
+    .select('id, school_id, offer_id, payer_name, payer_email').eq('status', 'successful').eq('booking_status', 'awaiting')
     .is('booking_reminder_sent_at', null).lt('paid_at', new Date(now.getTime() - 24 * 3_600_000).toISOString()).limit(50)
   if (error) throw error
-  for (const order of (data || []) as Array<{ id: string; offer_id: string; payer_name: string; payer_email: string }>) {
+  for (const order of (data || []) as Array<{ id: string; school_id: string; offer_id: string; payer_name: string; payer_email: string }>) {
     const { data: offer } = await db.from('payment_offers').select('title, tutor_id').eq('id', order.offer_id).maybeSingle()
     if (!offer) continue
     const { data: tutor } = await db.from('user_profiles').select('first_name, last_name').eq('id', offer.tutor_id).maybeSingle()
     const tutorName = [tutor?.first_name, tutor?.last_name].filter(Boolean).join(' ') || 'your tutor'
+    const { data: school } = await db.from('schools').select('name').eq('id', order.school_id).maybeSingle()
     await sendPaymentBookingEmail({
+      senderName: school?.name || null,
       to: order.payer_email, idempotencyKey: `payment-booking-reminder:${order.id}`, kind: 'pick_reminder', audience: 'payer',
-      firstName: order.payer_name, title: offer.title, tutorName, otherName: order.payer_name, whenText: null,
+      firstName: order.payer_name, title: offer.title, tutorName, otherName: order.payer_name, startsAt: null,
       actionUrl: bookUrl(bookingToken(order.id)), actionLabel: 'Pick your time',
     })
     await db.from('payment_orders').update({ booking_reminder_sent_at: now.toISOString() }).eq('id', order.id)

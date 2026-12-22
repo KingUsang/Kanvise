@@ -83,7 +83,7 @@ describe('route notification triggers', () => {
     await notifyClassCancelled({ id: 'class-1', schoolId: 'school-1', schoolName: 'K School', courseId: 'course-1', title: 'Revision', scheduledAt: '2026-07-21T10:00:00Z' }, deliver as any)
     const request = (deliver.mock.calls as any)[0][0]
     expect(request.title).toBe('Lesson cancelled')
-    expect(request.body).toBe('Revision on 2026-07-21T10:00:00Z has been cancelled.')
+    expect(request.body).toBe('Revision has been cancelled.')
     expect(JSON.stringify([request.title, request.body, request.push.body])).not.toMatch(/class/i)
   })
 
@@ -157,7 +157,22 @@ describe('lesson alerts (07 CR-11, 18 NTF-207 to NTF-212)', () => {
     await notifyLessonStarted({ id: 'l1', schoolId: 's1', studentIds: ['a'], tutorFirstName: 'Michael' }, deliver as any)
     const request = (deliver.mock.calls[0] as any[])[0]
     expect(request).toMatchObject({ event: 'lesson_started', title: 'Your lesson has started', body: 'Michael has started your lesson. Join now.' })
-    expect(request.emailInput).toBeUndefined()
+    expect(request.emailInput({ id: 'a', firstName: 'Kemi', hasAccount: true })).toMatchObject({
+      kind: 'lesson_started', firstName: 'Kemi', tutorName: 'Michael', actionLabel: 'Join the lesson',
+    })
+    expect(request.emailInput({ id: 'a', firstName: 'Kemi', hasAccount: true }).actionUrl).toMatch(/\/class\/l1$/)
+  })
+
+  it('lesson started: a student with no account gets their own join link, or no button', async () => {
+    await notifyLessonStarted({
+      id: 'l1', schoolId: 's1', studentIds: ['a', 'b'], tutorFirstName: 'Michael', lessonTitle: 'Algebra',
+      startsAt: '2026-12-01T15:00:00Z', joinLinks: { a: 'https://kanvise.com/join/lesson/tok-a' },
+    }, deliver as any)
+    const request = (deliver.mock.calls[0] as any[])[0]
+    expect(request.emailInput({ id: 'a', firstName: 'Sade', hasAccount: false }).actionUrl).toBe('https://kanvise.com/join/lesson/tok-a')
+    const noLink = request.emailInput({ id: 'b', firstName: 'Tayo', hasAccount: false })
+    expect(noLink.actionUrl).toBeUndefined()
+    expect(noLink.actionLabel).toBeUndefined()
   })
 
   it('a student is waiting: goes to the tutor only', async () => {

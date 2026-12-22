@@ -23,21 +23,41 @@ function personName(row: { first_name?: string | null; last_name?: string | null
   return [row?.first_name, row?.last_name].filter(Boolean).join(' ') || fallback
 }
 
-function lessonSummaryCompletedRequest(input: {
+type SummaryNotes = { wentWell: string | null; workOn: string | null }
+type SummaryInput = {
   id: string; schoolId: string; studentIds: string[]; tutorName: string; lessonDay: string
-}): NotificationRequest<'lesson_summary_completed'> {
+  lessonTitle?: string; startsAt?: string
+  /** The summary itself, so the email carries it to a student with no account. */
+  summary?: SummaryNotes
+  /** A student's own notes, when the tutor wrote one per student. */
+  studentNotes?: Record<string, SummaryNotes>
+}
+
+/** A student who has never signed in can't open the lesson page, so their email has no button; the summary is in it. */
+function learnerLink(recipient: NotificationRecipient, path: string, label: string) {
+  return recipient.hasAccount === false ? {} : { actionUrl: `${frontendUrl()}${path}`, actionLabel: label }
+}
+
+function lessonSummaryCompletedRequest(input: SummaryInput): NotificationRequest<'lesson_summary_completed'> {
   const body = `${input.tutorName} added a summary of ${input.lessonDay}'s lesson.`
   return {
     schoolId: input.schoolId, event: 'lesson_summary_completed',
     recipients: { recipientIds: input.studentIds }, title: `${input.tutorName} added a summary of ${input.lessonDay}'s lesson.`, body,
     relatedEntityType: 'lesson_summary', relatedEntityId: input.id,
+    emailInput: (recipient: NotificationRecipient) => {
+      const own = input.studentNotes?.[recipient.id]
+      return {
+        kind: 'summary_ready', firstName: recipient.firstName, lessonTitle: input.lessonTitle || 'Your lesson', tutorName: input.tutorName,
+        startsAt: input.startsAt || new Date().toISOString(),
+        wentWell: own?.wentWell || input.summary?.wentWell || null, workOn: own?.workOn || input.summary?.workOn || null,
+        ...learnerLink(recipient, notificationPath('learnerLesson', input.id), 'Read the summary'),
+      }
+    },
     push: { title: 'Lesson summary ready', body, url: notificationPath('learnerLesson', input.id) },
   }
 }
 
-export function notifyLessonSummaryCompleted(input: {
-  id: string; schoolId: string; studentIds: string[]; tutorName: string; lessonDay: string
-}, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
+export function notifyLessonSummaryCompleted(input: SummaryInput, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
   return deliver(lessonSummaryCompletedRequest(input))
 }
 
@@ -54,12 +74,16 @@ export function notifyLessonSummaryEdited(input: {
 }
 
 export function notifyLessonMissed(input: {
-  id: string; schoolId: string; studentIds: string[]; tutorName: string
+  id: string; schoolId: string; studentIds: string[]; tutorName: string; lessonTitle?: string; startsAt?: string
 }, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
   const body = `You missed today's lesson. ${input.tutorName} will be in touch about the next one.`
   return deliver({
     schoolId: input.schoolId, event: 'lesson_missed', recipients: { recipientIds: input.studentIds },
     title: 'You missed this lesson', body, relatedEntityType: 'live_class', relatedEntityId: input.id,
+    emailInput: (recipient: NotificationRecipient) => ({
+      kind: 'missed', firstName: recipient.firstName, lessonTitle: input.lessonTitle || 'Your lesson', tutorName: input.tutorName,
+      startsAt: input.startsAt || new Date().toISOString(),
+    }),
     channels: { push: false }, push: { body, url: notificationPath('learnerLessons') },
   })
 }
@@ -87,18 +111,33 @@ export function notifyRecordingReadyTutor(input: {
     title: 'Recording ready', body: `The recording of ${input.title} is ready to view.`,
     relatedEntityType: 'live_class_recording', relatedEntityId: input.id,
     channels: { push: false, email: false },
+    // The tutor's copy is bell only; the email shape is the students'.
+    emailInput: (recipient: NotificationRecipient) => ({
+      kind: 'recording_ready', firstName: recipient.firstName, lessonTitle: input.title, tutorName: recipient.firstName, startsAt: new Date().toISOString(),
+    }),
     push: { body: `The recording of ${input.title} is ready to view.`, url: notificationPath('recordings') },
   })
 }
 
 export function notifyRecordingReadyStudentBatch(input: {
   id: string; lessonId: string; schoolId: string; studentIds: string[]; lessonDay: string
+  title?: string; startsAt?: string; tutorName?: string
+  /** Students who have signed in: only they can open the recording, so only they are emailed. */
+  accountStudentIds?: string[]
 }, deliver: Deliver = deliverNotification): Promise<NotificationResult> {
   const body = `The recording of ${input.lessonDay}'s lesson is ready to watch.`
+  const emailIds = new Set(input.accountStudentIds ?? [])
   return deliver({
     schoolId: input.schoolId, event: 'recording_ready', recipients: { recipientIds: input.studentIds },
     title: 'Recording ready to watch', body, relatedEntityType: 'live_class_recording', relatedEntityId: input.id,
-    channels: { push: false, email: false }, push: { body, url: notificationPath('learnerRecap', input.lessonId) },
+    channels: { push: false, email: emailIds.size > 0 },
+    emailOnlyFor: [...emailIds],
+    emailInput: (recipient: NotificationRecipient) => ({
+      kind: 'recording_ready', firstName: recipient.firstName, lessonTitle: input.title || 'Your lesson', tutorName: input.tutorName || 'Your tutor',
+      startsAt: input.startsAt || new Date().toISOString(),
+      actionUrl: `${frontendUrl()}${notificationPath('learnerRecap', input.lessonId)}`, actionLabel: 'Watch the recording',
+    }),
+    push: { body, url: notificationPath('learnerRecap', input.lessonId) },
   })
 }
 
@@ -132,6 +171,24 @@ async function audience(schoolId: string, lessonId: string): Promise<string[]> {
   return (data || []).filter((row: any) => row.included).map((row: any) => row.student_id).filter(Boolean)
 }
 
+/** The finished summary, and each student's own notes when the tutor wrote them per student. */
+async function summaryNotes(schoolId: string, lessonId: string, studentIds: string[]) {
+  const { data: summary, error } = await db.from('lesson_summaries').select('went_well, work_on, per_student')
+    .eq('school_id', schoolId).eq('lesson_id', lessonId).maybeSingle()
+  if (error) throw error
+  if (!summary) return {}
+  const studentNotes: Record<string, SummaryNotes> = {}
+  if (summary.per_student && studentIds.length) {
+    const { data: rows, error: rowsError } = await db.from('lesson_summary_students').select('student_id, went_well, work_on')
+      .eq('school_id', schoolId).eq('lesson_id', lessonId).in('student_id', studentIds)
+    if (rowsError) throw rowsError
+    for (const row of (rows || []) as Array<{ student_id: string; went_well: string | null; work_on: string | null }>) {
+      studentNotes[row.student_id] = { wentWell: row.went_well, workOn: row.work_on }
+    }
+  }
+  return { summary: { wentWell: summary.went_well ?? null, workOn: summary.work_on ?? null }, studentNotes }
+}
+
 export async function loadLessonSummaryNotification(payload: LessonPayload) {
   const lesson = await lessonContext(payload.schoolId, payload.lessonId)
   if (!lesson || !['completed', 'interrupted'].includes(lesson.status)) return null
@@ -148,8 +205,10 @@ export async function loadLessonSummaryNotification(payload: LessonPayload) {
   const studentIds = await audience(payload.schoolId, payload.lessonId)
   if (!studentIds.length) return null
   const tutor = personName(lesson.tutor, 'Your tutor')
-  if (payload.kind === 'missed') return { id: payload.lessonId, schoolId: payload.schoolId, studentIds, tutorName: tutor, kind: payload.kind }
-  return { id: payload.lessonId, schoolId: payload.schoolId, studentIds, tutorName: tutor, lessonDay: lessonDay(lesson.scheduled_at, lesson.timezone), kind: payload.kind }
+  const about = { lessonTitle: lesson.title as string, startsAt: lesson.scheduled_at as string }
+  if (payload.kind === 'missed') return { id: payload.lessonId, schoolId: payload.schoolId, studentIds, tutorName: tutor, kind: payload.kind, ...about }
+  const notes = payload.kind === 'completed' ? await summaryNotes(payload.schoolId, payload.lessonId, studentIds) : {}
+  return { id: payload.lessonId, schoolId: payload.schoolId, studentIds, tutorName: tutor, lessonDay: lessonDay(lesson.scheduled_at, lesson.timezone), kind: payload.kind, ...about, ...notes }
 }
 
 /**
@@ -200,6 +259,7 @@ export async function loadRecordingNotification(payload: RecordingPayload) {
   const result = {
     id: recording.id, lessonId: lesson.id, schoolId: lesson.school_id, tutorId: lesson.tutor_id,
     title: lesson.title, courseId: lesson.course_id, lessonDay: lessonDay(lesson.scheduled_at, lesson.timezone), status: payload.status as RecordingPayload['status'],
+    startsAt: lesson.scheduled_at as string, tutorName: personName(lesson.tutor, 'Your tutor'),
   }
   if (payload.status === 'failed') return result
   const [{ data: school, error: schoolError }, learnerIds] = await Promise.all([
@@ -213,7 +273,15 @@ export async function loadRecordingNotification(payload: RecordingPayload) {
     .eq('school_id', payload.schoolId).in('student_id', learnerIds)
   if (detailsError) throw detailsError
   const blocked = new Set((details || []).filter((row: any) => row.can_watch_recordings === false).map((row: any) => row.student_id))
-  return { ...result, studentIds: learnerIds.filter((id) => !blocked.has(id)) }
+  const studentIds = learnerIds.filter((id) => !blocked.has(id))
+  // The recording page needs an account: a student who has never signed in gets the bell only, not an email they can't use.
+  let accountStudentIds: string[] = []
+  if (studentIds.length) {
+    const { data: people, error: peopleError } = await db.from('user_profiles').select('id, supabase_auth_id').in('id', studentIds)
+    if (peopleError) throw peopleError
+    accountStudentIds = ((people || []) as Array<{ id: string; supabase_auth_id: string | null }>).filter((row) => row.supabase_auth_id).map((row) => row.id)
+  }
+  return { ...result, studentIds, accountStudentIds }
 }
 
 export type { LessonPayload, SummaryToWritePayload, RecordingPayload }
