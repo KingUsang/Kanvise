@@ -446,7 +446,19 @@ async function alertStudentsStarted(lesson: ClassroomLesson) {
   const recipients = studentIds.filter((id) => !skip.has(id))
   if (recipients.length === 0) return
   const names = await firstNames([lesson.tutor_id])
-  await notifyLessonStarted({ id: lesson.id, schoolId: lesson.school_id, studentIds: recipients, tutorFirstName: names.get(lesson.tutor_id) || 'Your tutor' })
+  // Each student's own link opens the room without an account. A link that can't be made leaves that student the classroom address.
+  const joinLinks: Record<string, string> = {}
+  for (const studentId of recipients) {
+    try {
+      joinLinks[studentId] = (await ensureLessonLink({ schoolId: lesson.school_id, actorId: lesson.tutor_id, lessonId: lesson.id, personId: studentId, role: 'student' })).url
+    } catch (error) {
+      console.error('[lesson-classroom] join link failed', { lessonId: lesson.id, message: error instanceof Error ? error.message : 'unknown' })
+    }
+  }
+  await notifyLessonStarted({
+    id: lesson.id, schoolId: lesson.school_id, studentIds: recipients, tutorFirstName: names.get(lesson.tutor_id) || 'Your tutor',
+    lessonTitle: lesson.title, startsAt: lesson.scheduled_at, joinLinks,
+  })
 }
 
 // POST /lesson-classroom/:id/remind/:studentId: Remind a student who is not here yet (NTF-210).

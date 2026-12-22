@@ -71,6 +71,7 @@ type EnsureWelcomeInput = {
   firstName: string
   dashboardUrl: string
   role: string
+  invited?: boolean
 }
 
 type WelcomeDependencies = {
@@ -99,6 +100,7 @@ export async function ensureWelcomeEmail(
       firstName: input.firstName,
       dashboardUrl: input.dashboardUrl,
       role: input.role,
+      ...(input.invited ? { invited: true } : {}),
       idempotencyKey,
     })
     providerAccepted = true

@@ -178,8 +178,8 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
   payment_booking: {
     kind: 'always', ntf: null,
     reason: (input) => input.audience === 'tutor'
-      ? `You're getting this because a lesson you teach was booked or changed through a Kanvise payment link.`
-      : `You're getting this because you paid for a lesson through Kanvise.`,
+      ? `You're getting this because a lesson you teach was booked or changed through ${input.free ? 'your booking link' : 'a Kanvise payment link'}.`
+      : input.free ? `You're getting this because you booked a lesson through Kanvise.` : `You're getting this because you paid for a lesson through Kanvise.`,
   },
   payment_receipt: {
     kind: 'always', ntf: null,
@@ -239,6 +239,9 @@ export const emailClassification: { [K in EmailEventName]: EmailClassification<K
   kavi_challenge: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
   pilot_ending: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
   early_access_nudge: { kind: 'switchable', ntf: null, row: 'kanvise_tips' },
+  // Lesson started, summary ready, recording ready and missed lesson: email Always for students (doc item 6).
+  lesson_news: { kind: 'always', ntf: null, reason: () => "You're getting this because you're a student on this lesson." },
+  payment_received: { kind: 'always', ntf: null, reason: () => "You're getting this because someone paid you through Kanvise." },
 }
 
 /**

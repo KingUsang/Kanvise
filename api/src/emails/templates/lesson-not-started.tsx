@@ -1,14 +1,15 @@
 import { Text } from '@react-email/components'
 import type { LessonNotStartedEmailInput } from '../types'
 import { BrandedLayout } from './branded-layout'
-import { EmailButton, EmailHeading, formatEmailDateTime, templateStyles, type EmailChrome } from './shared'
+import { EmailButton, EmailCard, EmailHeading, KaviSignOff, courseRow, formatEmailDateTime, templateStyles, type EmailChrome } from './shared'
 
+/** NTF-212: 10 minutes after the start time, the lesson has not started. */
 export function LessonNotStartedEmail({ logoUrl, footer, timeZone, ...input }: LessonNotStartedEmailInput & EmailChrome) {
-  return <BrandedLayout preview={`${input.time} lesson hasn't started.`} logoUrl={logoUrl} footer={footer}>
-    <EmailHeading eyebrow="LESSON ALERT">Your lesson hasn't started on time.</EmailHeading>
-    <Text style={templateStyles.copy}>Hi {input.firstName}, <strong>{input.classTitle}</strong> for {input.courseName} hasn't started yet.</Text>
-    <Text style={templateStyles.detail}><strong>Scheduled:</strong> {formatEmailDateTime(input.startsAt, timeZone)}</Text>
-    <EmailButton href={input.classroomUrl}>Open classroom</EmailButton>
-    <Text style={templateStyles.note}>Open the classroom when you are ready to start.</Text>
+  return <BrandedLayout preview={`Your ${input.time} lesson hasn't started.`} logoUrl={logoUrl} footer={footer}>
+    <EmailHeading>Your lesson hasn&apos;t started yet.</EmailHeading>
+    <Text style={templateStyles.copy}>Hey {input.firstName}, <strong>{input.classTitle}</strong> was due to start at {input.time}, and the room isn&apos;t open yet. Your students can only come in once you start it.</Text>
+    <EmailCard title={input.classTitle} rows={[{ label: 'Was due to start', value: formatEmailDateTime(input.startsAt, timeZone) }, ...courseRow(input.courseName, input.classTitle)]} />
+    <EmailButton href={input.classroomUrl}>Open the classroom</EmailButton>
+    <KaviSignOff heart={false} />
   </BrandedLayout>
 }

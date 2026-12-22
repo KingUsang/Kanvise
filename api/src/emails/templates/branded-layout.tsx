@@ -30,10 +30,11 @@ export function BrandedLayout({ preview, logoUrl, footer, children }: BrandedLay
         <Container style={styles.container}>
           <Section style={styles.header}>
             <Img src={logoUrl} width="54" height="49" alt="Kanvise" style={styles.logo} />
-            <Text style={styles.wordmark}>KANVISE</Text>
+            <Text style={styles.wordmark}>Kanvise</Text>
           </Section>
           <Section style={styles.content}>{children}</Section>
           <Hr style={styles.rule} />
+          <Text style={styles.help}>Need help? <Link href="mailto:hello@kanvise.com" style={styles.footerLink}>hello@kanvise.com</Link></Text>
           {footer.kind === 'essential'
             ? <Text style={styles.footer}>{footer.reason}</Text>
             : <Text style={styles.footer}>
@@ -69,20 +70,27 @@ const styles = {
   wordmark: {
     color: '#322B7A',
     display: 'inline-block',
-    fontSize: '18px',
+    fontSize: '20px',
     fontWeight: 700,
-    letterSpacing: '3px',
-    margin: '0 0 0 14px',
+    margin: '0 0 0 12px',
     verticalAlign: 'middle',
   },
   content: { padding: '38px 36px 28px' },
   rule: { borderColor: '#E3DED5', margin: '0 36px' },
+  help: {
+    color: '#5F5964',
+    fontSize: '13px',
+    lineHeight: '20px',
+    margin: 0,
+    padding: '22px 36px 0',
+    textAlign: 'center' as const,
+  },
   footer: {
     color: '#77727F',
     fontSize: '12px',
     lineHeight: '18px',
     margin: 0,
-    padding: '22px 36px 28px',
+    padding: '10px 36px 28px',
     textAlign: 'center' as const,
   },
   footerLink: { color: '#77727F', textDecoration: 'underline' },

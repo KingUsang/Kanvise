@@ -41,7 +41,7 @@ describe('notification recipient resolution', () => {
     await expect(notificationRepository.resolveRecipients('school-1', {
       enrolment: { type: 'course', id: 'course-1' },
     })).resolves.toEqual([{
-      id: 'student-1', schoolId: 'school-1', email: 'student@example.com', firstName: 'Ada',
+      id: 'student-1', schoolId: 'school-1', email: 'student@example.com', firstName: 'Ada', timeZone: null, hasAccount: false,
     }])
     expect(enrolmentOr).toHaveBeenCalledWith('course_id.eq.course-1,programme_id.eq.programme-1')
   })
@@ -72,7 +72,7 @@ describe('notification recipient resolution', () => {
     await expect(notificationRepository.resolveRecipients('school-1', {
       pendingStudentInvitation: { invitationId: 'invite-1', studentId: 'student-pending' },
     })).resolves.toEqual([{
-      id: 'student-pending', schoolId: 'school-1', email: 'pending@example.com', firstName: 'Ada',
+      id: 'student-pending', schoolId: 'school-1', email: 'pending@example.com', firstName: 'Ada', timeZone: null, hasAccount: false,
     }])
   })
 

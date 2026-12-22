@@ -1,5 +1,7 @@
 import type { EmailTemplateInputs } from './types'
 import { nudgeCopy } from './templates/nudge'
+import { lessonLifecycleSubject } from './templates/lesson-lifecycle'
+import { lessonNewsSubject } from './templates/lesson-news'
 
 function subjectValue(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -13,8 +15,8 @@ export const emailSubjects = {
   student_invitation: (input: EmailTemplateInputs['student_invitation']) =>
     `${subjectValue(input.invitedByName)} has invited you to Kanvise`,
   welcome: (input: EmailTemplateInputs['welcome']) =>
-    input.role === 'admin' || input.role === 'tutor' 
-      ? 'Welcome to Kanvise 👋' 
+    (input.role === 'admin' || input.role === 'tutor') && !input.invited
+      ? 'Welcome to Kanvise 👋'
       : `Welcome to Kanvise, ${subjectValue(input.firstName)}`,
   payment_confirmed: (input: EmailTemplateInputs['payment_confirmed']) =>
     `Payment confirmed — ${subjectValue(input.programmeName)}`,
@@ -32,7 +34,7 @@ export const emailSubjects = {
     `Class reminder: ${subjectValue(input.classTitle)}`,
   lesson_not_started: (input: EmailTemplateInputs['lesson_not_started']) =>
     `Your ${subjectValue(input.time)} lesson hasn't started`,
-  lesson_lifecycle: (input: EmailTemplateInputs['lesson_lifecycle']) => input.subject,
+  lesson_lifecycle: (input: EmailTemplateInputs['lesson_lifecycle']) => lessonLifecycleSubject(input),
   class_cancellation: (input: EmailTemplateInputs['class_cancellation']) =>
     `Lesson cancelled: ${subjectValue(input.classTitle)}`,
   assignment_deadline: (input: EmailTemplateInputs['assignment_deadline']) =>
@@ -69,4 +71,6 @@ export const emailSubjects = {
   kavi_challenge: () => `You’ve seen the basics. Now try this 👀`,
   pilot_ending: () => `You were here before everyone else 💛`,
   early_access_nudge: (input: EmailTemplateInputs['early_access_nudge']) => nudgeCopy(input.step, input.angle).subject,
+  lesson_news: (input: EmailTemplateInputs['lesson_news']) => lessonNewsSubject(input),
+  payment_received: (input: EmailTemplateInputs['payment_received']) => `Payment received from ${subjectValue(input.payerName)} 💰`,
 } satisfies { [K in keyof EmailTemplateInputs]: (input: EmailTemplateInputs[K]) => string }

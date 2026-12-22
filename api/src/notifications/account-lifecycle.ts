@@ -1,3 +1,4 @@
+import { formatEmailDateTime } from '../emails/format-email-time'
 import { supabase } from '../lib/supabase'
 import { listCourseLearnerIds } from '../lib/student-course-access'
 import { createInvitationToken, invitationTokenHash, INVITATION_TTL_MS } from '../lib/account-invitations'
@@ -246,7 +247,7 @@ async function notifyOneOffLesson(payload: AccountLifecycleJob, deliver = delive
   return deliver({
     schoolId: payload.schoolId, event: 'course_assigned', recipients: { staffIds: tutorIds },
     title, body, relatedEntityType: 'lesson', relatedEntityId: lesson.id,
-    emailInput: (recipient: NotificationRecipient) => ({ firstName: recipient.firstName, courseName: lesson.title, courseUrl: `${frontendUrl()}${path}`, lessonCount: 1, lessonWhen: when }),
+    emailInput: (recipient: NotificationRecipient) => ({ firstName: recipient.firstName, courseName: lesson.title, courseUrl: `${frontendUrl()}${path}`, lessonCount: 1, lessonWhen: formatEmailDateTime(lesson.scheduled_at, recipient.timeZone || zone) }),
     push: { title, body, url: path },
   })
 }

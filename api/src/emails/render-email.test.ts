@@ -42,13 +42,13 @@ const cases: Array<{
   {
     event: 'live_class_reminder',
     input: { firstName: 'Chidi', classTitle: 'Newton’s Laws', courseName: 'Physics', startsAt: '2026-07-20T15:00:00Z', joinUrl: 'https://kanvise.com/class/class-1' },
-    expected: ['Newton’s Laws', 'Physics', 'CLASS REMINDER'],
+    expected: ['Newton’s Laws', 'Physics', 'See you in class.', 'Join lesson'],
     link: 'https://kanvise.com/class/class-1',
   },
   {
     event: 'lesson_not_started',
     input: { firstName: 'Chidi', classTitle: 'Newton’s Laws', courseName: 'Physics', startsAt: '2026-07-20T15:00:00Z', time: '4:00 PM WAT', classroomUrl: 'https://kanvise.com/class/class-1' },
-    expected: ['Newton’s Laws', 'Physics', 'LESSON ALERT', 'Open classroom'],
+    expected: ['Newton’s Laws', 'Physics', 'Open the classroom'],
     link: 'https://kanvise.com/class/class-1',
   },
   {
@@ -60,7 +60,7 @@ const cases: Array<{
   {
     event: 'assignment_deadline',
     input: { firstName: 'Chidi', assignmentTitle: 'Essay One', courseName: 'English', deadlineAt: '2026-07-20T15:00:00Z', assignmentUrl: 'https://kanvise.com/assignments/1' },
-    expected: ['Essay One', 'English', 'DEADLINE REMINDER'],
+    expected: ['Essay One', 'English', 'The clock is ticking.', 'Open the assignment'],
     link: 'https://kanvise.com/assignments/1',
   },
   {
@@ -72,13 +72,13 @@ const cases: Array<{
   {
     event: 'mock_published',
     input: { firstName: 'Chidi', mockTitle: 'WAEC Mock 1', courseName: 'Physics', closesAt: '2026-07-27T15:00:00Z', mockUrl: 'https://kanvise.com/mocks/1' },
-    expected: ['WAEC Mock 1', 'Physics', 'NEW MOCK'],
+    expected: ['WAEC Mock 1', 'Physics', 'Your mock is ready.', 'Take the mock'],
     link: 'https://kanvise.com/mocks/1',
   },
   {
     event: 'mock_fully_graded',
     input: { firstName: 'Chidi', mockTitle: 'WAEC Mock 1', score: '84/100', resultsUrl: 'https://kanvise.com/mocks/1/results' },
-    expected: ['WAEC Mock 1', '84/100', 'MOCK GRADED'],
+    expected: ['WAEC Mock 1', '84/100', 'See your results'],
     link: 'https://kanvise.com/mocks/1/results',
   },
   {
@@ -113,8 +113,8 @@ describe('initial email templates', () => {
       expect(`${result.html}\n${result.text}`).toContain(value)
     }
     if (event === 'lesson_not_started') {
-      expect(result.html).toContain('hasn&#x27;t started on time')
-      expect(result.text).toContain("YOUR LESSON HASN'T STARTED ON TIME.")
+      expect(result.html).toContain('hasn&#x27;t started yet')
+      expect(result.text).toContain('was due to start at 4:00 PM WAT')
     }
   })
 
@@ -158,7 +158,7 @@ describe('initial email templates', () => {
     const input = cases.find((item) => item.event === 'lesson_not_started')!.input
     expect(emailSubjects.lesson_not_started(input as never)).toBe("Your 4:00 PM WAT lesson hasn't started")
     const result = await renderEmail('lesson_not_started', input as never, logoUrl, { unsubscribe })
-    expect(result.text).toContain('Open classroom')
+    expect(result.text).toContain('Open the classroom')
     expect(result.text).toContain('https://kanvise.com/class/class-1')
   })
 
@@ -166,7 +166,8 @@ describe('initial email templates', () => {
     const input = cases.find((item) => item.event === 'class_cancellation')!.input
     expect(emailSubjects.class_cancellation(input as never)).toBe('Lesson cancelled: Organic Chemistry')
     const result = await renderEmail('class_cancellation', input as never, logoUrl)
-    expect(result.text.toLowerCase()).toContain('this lesson has been cancelled.')
+    expect(result.text).toContain('Organic Chemistry has been cancelled by Bright Minds.')
+    expect(result.text).toContain('new lesson')
     expect(result.text).not.toMatch(/\bclass\b/i)
   })
 
@@ -225,5 +226,58 @@ describe('initial email templates', () => {
     expect(lagos.text).toContain('Mon 20 Jul, 4:00 PM WAT')
     const nairobi = await renderEmail('live_class_reminder', input as never, logoUrl, { unsubscribe, timeZone: 'Africa/Nairobi' })
     expect(nairobi.text).toContain('Mon 20 Jul, 6:00 PM EAT')
+  })
+})
+
+describe('Phase 3 lesson and payment emails', () => {
+  const ny = 'America/New_York'
+
+  it('writes a lesson time in the reader zone, named once', async () => {
+    const result = await renderEmail('live_class_reminder', {
+      firstName: 'Kemi', classTitle: 'Algebra', courseName: '', startsAt: '2026-12-01T15:00:00Z', joinUrl: 'https://kanvise.com/class/l1',
+    } as never, logoUrl, { unsubscribe, timeZone: ny } as never)
+    expect(result.text).toContain('Tue 1 Dec, 10:00 AM EST')
+    expect(result.text).not.toContain('WAT')
+    expect(result.text).not.toMatch(/your time/i)
+  })
+
+  it('carries the summary itself, so a student with no account can read it', async () => {
+    const result = await renderEmail('lesson_news', {
+      kind: 'summary_ready', firstName: 'Sade', lessonTitle: 'Algebra', tutorName: 'Ada', startsAt: '2026-12-01T15:00:00Z',
+      wentWell: 'Factorising quickly', workOn: 'Signs when expanding',
+    } as never, logoUrl, { unsubscribe } as never)
+    expect(result.text).toContain('Factorising quickly')
+    expect(result.text).toContain('Signs when expanding')
+    expect(result.html).not.toContain('<a href="https://kanvise.com/dashboard')
+  })
+
+  it.each(['lesson_started', 'recording_ready', 'missed'] as const)('renders the %s lesson email with its button', async (kind) => {
+    const result = await renderEmail('lesson_news', {
+      kind, firstName: 'Kemi', lessonTitle: 'Algebra', tutorName: 'Ada', startsAt: '2026-12-01T15:00:00Z',
+      actionUrl: 'https://kanvise.com/class/l1', actionLabel: 'Open it',
+    } as never, logoUrl, { unsubscribe } as never)
+    expect(result.subject).not.toBe('')
+    expect(result.text).toContain('Algebra')
+    expect(result.text).toContain('Open it https://kanvise.com/class/l1')
+    expect(result.text).toContain('Kavi')
+  })
+
+  it('tells staff a payment came in', async () => {
+    const result = await renderEmail('payment_received', {
+      firstName: 'Ada', payerName: 'Tayo', title: 'Algebra lesson', price: '₦10,000.00', paidAt: '2026-12-01T15:00:00Z',
+      reference: 'REF-1', paymentsUrl: 'https://kanvise.com/dashboard/payments',
+    } as never, logoUrl, { unsubscribe } as never)
+    expect(result.subject).toBe('Payment received from Tayo 💰')
+    expect(result.text).toContain('₦10,000.00')
+    expect(result.text).toContain('REF-1')
+  })
+
+  it('shows the old and new time when a lesson moves', async () => {
+    const result = await renderEmail('lesson_lifecycle', {
+      kind: 'rescheduled', firstName: 'Kemi', classTitle: 'Algebra', courseName: '', startsAt: '2026-12-02T15:00:00Z',
+      previousStartsAt: '2026-12-01T15:00:00Z', actionUrl: 'https://kanvise.com/class/l1',
+    } as never, logoUrl, { unsubscribe } as never)
+    expect(result.text).toContain('Tue 1 Dec, 4:00 PM WAT')
+    expect(result.text).toContain('Wed 2 Dec, 4:00 PM WAT')
   })
 })

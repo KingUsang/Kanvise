@@ -10,7 +10,7 @@ import {
 import { sendWebPushNotification } from '../push/service'
 import { holdSentClaim, retryWrite } from '../lib/retry-write'
 import { buildUnsubscribeLinks } from '../emails/footer'
-import { resolveAccountTimeZone } from '../emails/format-email-time'
+import { readerTimeZone, resolveAccountTimeZone } from '../emails/format-email-time'
 import { notificationChannelRows, rowDefault, type ChannelRule } from './rows'
 import { issueUnsubscribeToken } from './unsubscribe'
 
@@ -209,6 +209,10 @@ export async function deliverNotification<K extends NotificationEvent>(
         await record('email', 'skipped', 'Not requested for this notification')
         return
       }
+      if (request.emailOnlyFor && !request.emailOnlyFor.includes(recipient.id)) {
+        await record('email', 'skipped', 'The email is only for some recipients of this notification')
+        return
+      }
       if (!recipient.email) {
         result.skippedNoEmail += 1
         await record('email', 'skipped', 'Recipient has no email address')
@@ -244,7 +248,9 @@ export async function deliverNotification<K extends NotificationEvent>(
           result.emailsAlreadySent += 1
           return
         }
-        const { senderName, timeZone } = await loadEmailContext()
+        const { senderName, timeZone: accountTimeZone } = await loadEmailContext()
+        // Every time in the email is in the reader's own zone, else the account's.
+        const timeZone = readerTimeZone(recipient.timeZone, accountTimeZone)
         // A switchable email always carries its own unsubscribe link (18 NTF-04).
         const emailRule = channelRules.email
         const unsubscribe = emailRule !== 'always'
@@ -253,7 +259,7 @@ export async function deliverNotification<K extends NotificationEvent>(
           }))
           : undefined
         const sent = await dependencies.sendEmail(emailEvent, {
-          ...request.emailInput(recipient),
+          ...request.emailInput({ ...recipient, timeZone }),
           to: recipient.email,
           idempotencyKey: key,
           senderName,

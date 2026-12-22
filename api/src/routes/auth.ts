@@ -273,7 +273,7 @@ authRouter.post('/invitation/start', async (c) => {
   return c.json({ data: { action_url: generated.properties.action_link } })
 })
 
-async function deliverWelcome(profile: any, email: string) {
+async function deliverWelcome(profile: any, email: string, invited = false) {
   try {
     const frontendUrl = process.env.FRONTEND_URL
     if (!frontendUrl) throw new Error('FRONTEND_URL is required for welcome email delivery')
@@ -285,6 +285,7 @@ async function deliverWelcome(profile: any, email: string) {
       firstName: profile.first_name,
       dashboardUrl,
       role: profile.role,
+      invited,
     })
   } catch (error) {
     console.error('[auth/profile/init] Welcome email failed:', error)
@@ -447,7 +448,7 @@ authRouter.post('/profile/init', async (c) => {
         return c.json(failure.body, failure.status)
       }
     }
-    const welcome = await deliverWelcome(existingProfile, email)
+    const welcome = await deliverWelcome(existingProfile, email, Boolean(accountInvitation))
     return c.json({
       profile: existingProfile,
       created: false,
@@ -478,7 +479,7 @@ authRouter.post('/profile/init', async (c) => {
       user_metadata: { first_name, last_name },
       app_metadata: { ...(jwtPayload.app_metadata || {}), role: 'student', kanvise_role: 'student', school_id: rosterProfile.school_id, kanvise_user_id: rosterProfile.kanvise_user_id, profile_id: rosterProfile.id },
     })
-    const welcome = await deliverWelcome(rosterProfile, email)
+    const welcome = await deliverWelcome(rosterProfile, email, true)
     return c.json({ profile: rosterProfile, created: false, welcome_email_sent: welcome.sent, welcome_email_id: welcome.id, welcome_email_already_sent: welcome.alreadySent })
   }
 
@@ -514,7 +515,7 @@ authRouter.post('/profile/init', async (c) => {
             return c.json(failure.body, failure.status)
           }
         }
-        const welcome = await deliverWelcome(existing.data, email)
+        const welcome = await deliverWelcome(existing.data, email, Boolean(accountInvitation))
         return c.json({
           profile: existing.data,
           created: false,
@@ -559,7 +560,7 @@ authRouter.post('/profile/init', async (c) => {
     }
   })
 
-  const welcome = await deliverWelcome(profile, email)
+  const welcome = await deliverWelcome(profile, email, Boolean(accountInvitation))
 
   return c.json({
     profile,

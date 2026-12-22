@@ -89,6 +89,33 @@ describe('deliverNotification', () => {
     }))
   })
 
+  it("writes each email in the reader's own zone, else the account's (Phase 3)", async () => {
+    const repository = fakeRepository([
+      { id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada', timeZone: 'America/New_York' },
+      { id: 'student-2', schoolId: 'school-1', email: 'two@example.com', firstName: 'Tobi', timeZone: null },
+      { id: 'student-3', schoolId: 'school-1', email: 'three@example.com', firstName: 'Kemi', timeZone: 'Not/AZone' },
+    ])
+    const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+    await deliverNotification(request, {
+      repository, sendEmail, logger: quietLogger, resolveTimeZone: async () => 'Europe/London',
+    } as never)
+    const zones = Object.fromEntries((sendEmail.mock.calls as any[]).map(([, input]) => [input.to, input.timeZone]))
+    expect(zones).toEqual({ 'one@example.com': 'America/New_York', 'two@example.com': 'Europe/London', 'three@example.com': 'Europe/London' })
+  })
+
+  it('sends the email only to the people named in emailOnlyFor, and the Bell to everyone', async () => {
+    const repository = fakeRepository([
+      { id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada' },
+      { id: 'student-2', schoolId: 'school-1', email: 'two@example.com', firstName: 'Tobi' },
+    ])
+    const sendEmail = vi.fn(async () => ({ id: 'email-1' }))
+    const result = await deliverNotification({ ...request, emailOnlyFor: ['student-1'] }, {
+      repository, sendEmail, logger: quietLogger, resolveTimeZone: async () => 'Africa/Lagos',
+    } as never)
+    expect(result).toMatchObject({ inAppCreated: 2, emailsSent: 1 })
+    expect(sendEmail).toHaveBeenCalledWith('live_class_reminder', expect.objectContaining({ to: 'one@example.com' }))
+  })
+
   it('sends each occurrence of the same event once, such as a lesson moved twice', async () => {
     const repository = fakeRepository([{ id: 'student-1', schoolId: 'school-1', email: 'one@example.com', firstName: 'Ada' }])
     const sendEmail = vi.fn(async () => ({ id: 'email-1' }))

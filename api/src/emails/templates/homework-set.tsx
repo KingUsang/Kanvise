@@ -1,14 +1,15 @@
 import { Text } from '@react-email/components'
 import type { HomeworkSetEmailInput } from '../types'
 import { BrandedLayout } from './branded-layout'
-import { EmailButton, EmailHeading, formatEmailDateTime, templateStyles, type EmailChrome } from './shared'
+import { EmailButton, EmailCard, EmailHeading, KaviSignOff, courseRow, formatEmailDateTime, templateStyles, type EmailChrome } from './shared'
 
-/** NTF-401 is an essential email: it carries the due date and cannot be switched off. */
+/** NTF-401 (archived email spec 4, New assignment). Essential: it carries the due date and cannot be switched off. */
 export function HomeworkSetEmail({ logoUrl, footer, timeZone, ...input }: HomeworkSetEmailInput & EmailChrome) {
   return <BrandedLayout preview={`New homework: ${input.homeworkTitle}`} logoUrl={logoUrl} footer={footer}>
-    <EmailHeading eyebrow="NEW HOMEWORK">Your tutor set some homework.</EmailHeading>
-    <Text style={templateStyles.copy}>Hi {input.firstName}, {input.tutorName} set <strong>{input.homeworkTitle}</strong> for {input.courseName}.</Text>
-    <Text style={templateStyles.detail}><strong>Due:</strong> {formatEmailDateTime(input.deadlineAt, timeZone)}</Text>
-    <EmailButton href={input.homeworkUrl}>Open homework</EmailButton>
+    <EmailHeading>Your next homework is ready.</EmailHeading>
+    <Text style={templateStyles.copy}>Hey {input.firstName}! {input.tutorName} just set some new homework.</Text>
+    <EmailCard title={input.homeworkTitle} rows={[{ label: 'Due', value: formatEmailDateTime(input.deadlineAt, timeZone) }, ...courseRow(input.courseName, input.homeworkTitle)]} />
+    <EmailButton href={input.homeworkUrl}>Open the homework</EmailButton>
+    <KaviSignOff line="Don&apos;t leave it till the last minute. 👀" heart={false} />
   </BrandedLayout>
 }

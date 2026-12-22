@@ -15,6 +15,8 @@ export type WelcomeEmailInput = {
   firstName: string
   dashboardUrl: string
   role?: string
+  /** Joined from someone's invitation: the pilot welcome is for people who signed up themselves. */
+  invited?: boolean
 }
 
 export type PaymentConfirmedEmailInput = {
@@ -35,8 +37,8 @@ export type PaymentLinkEmailInput = {
   title: string
   /** Price as the tutor set it, e.g. "£20.00". */
   price: string
-  /** When the lesson is, already written in the payer's words, or null when they pick after paying. */
-  whenText: string | null
+  /** When the lesson starts, or null when they pick a time after paying. Written in the reader's zone. */
+  startsAt: string | null
   payUrl: string
 }
 
@@ -49,10 +51,11 @@ export type PaymentReceiptEmailInput = {
   price: string
   paymentReference: string
   paidAt: string
-  /** The one thing to do next: join the lesson, or pick a time. Always an absolute link. */
-  actionUrl: string
-  actionLabel: string
-  whenText: string | null
+  /** The one thing to do next: join the lesson, pick a time, or open Kanvise. Left out when the payer has no page to open yet. */
+  actionUrl?: string
+  actionLabel?: string
+  /** When the lesson starts, or null when they still pick a time. Written in the reader's zone. */
+  startsAt: string | null
 }
 
 /** One template for the three booking emails: booked, cancelled by the payer, and "you have not picked a time yet". */
@@ -64,8 +67,8 @@ export type PaymentBookingEmailInput = {
   title: string
   tutorName: string
   otherName: string
-  /** "Tuesday 9 December at 4:00 pm (Africa/Lagos)", written for the reader's zone. Null for a reminder. */
-  whenText: string | null
+  /** When the lesson starts (written in the reader's zone). Null for a reminder. */
+  startsAt: string | null
   /** Join link (confirmed), booking link (cancelled, reminder) or the lesson page (tutor). Always absolute. */
   actionUrl: string
   actionLabel: string
@@ -94,15 +97,26 @@ export type LessonNotStartedEmailInput = {
   classroomUrl: string
 }
 
+/** What changed on a lesson. 'message' is a note between the tutor and a student, with its own subject and text. */
+export type LessonLifecycleKind = 'scheduled' | 'series_scheduled' | 'rescheduled' | 'series_changed' | 'added' | 'removed' | 'message'
+
 export type LessonLifecycleEmailInput = {
   firstName: string
   classTitle: string
   courseName: string
   startsAt: string
-  actionUrl: string
+  /** Defaults to 'message', which uses subject and message as written. */
+  kind?: LessonLifecycleKind
+  /** The time before a move. */
+  previousStartsAt?: string
+  /** How many lessons a new or moved series has. */
+  seriesCount?: number | null
+  tutorName?: string
+  /** Left out for a student with no account when no personal link could be made. */
+  actionUrl?: string
   actionLabel?: string
-  subject: string
-  message: string
+  subject?: string
+  message?: string
 }
 
 export type ClassCancellationEmailInput = {
@@ -110,7 +124,9 @@ export type ClassCancellationEmailInput = {
   classTitle: string
   scheduledAt: string
   schoolName: string
-  dashboardUrl: string
+  /** Left out for a student with no account, who has no lessons page to open. */
+  dashboardUrl?: string
+  actionLabel?: string
   reason?: string
 }
 
@@ -252,6 +268,35 @@ export type EmailTemplateInputs = {
   kavi_challenge: LifecycleDripEmailInput
   pilot_ending: LifecycleDripEmailInput
   early_access_nudge: EarlyAccessNudgeEmailInput
+  lesson_news: LessonNewsEmailInput
+  payment_received: PaymentReceivedEmailInput
 }
 
 export type EmailEventName = keyof EmailTemplateInputs
+
+/** A student hears about their lesson: it started, its summary or recording is ready, or they missed it (doc item 6). */
+export type LessonNewsEmailInput = {
+  kind: 'lesson_started' | 'summary_ready' | 'recording_ready' | 'missed'
+  firstName: string
+  lessonTitle: string
+  tutorName: string
+  startsAt: string
+  /** The summary in the email itself, so a student with no account reads it too. */
+  wentWell?: string | null
+  workOn?: string | null
+  /** Left out when the student has no page to open (no account and no personal link). */
+  actionUrl?: string
+  actionLabel?: string
+}
+
+/** The tutor and admins hear that a payer paid (archived email spec 14). */
+export type PaymentReceivedEmailInput = {
+  firstName: string
+  payerName: string
+  title: string
+  price: string
+  paidAt: string
+  reference: string
+  paymentsUrl: string
+}
+
