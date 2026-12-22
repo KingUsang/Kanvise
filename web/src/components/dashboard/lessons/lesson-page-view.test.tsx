@@ -412,11 +412,17 @@ describe('Join links on the lesson page (LP-05)', () => {
     expect(screen.getByText('Anyone with this link joins as Alex, so send it only to Alex.')).toBeInTheDocument()
   })
 
-  it('hides WhatsApp without a phone number and Email without an address', () => {
+  it("gives a student with no email Copy message and WhatsApp's share screen, and no Email (Phase 3)", () => {
     render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={linksState({}, { message: "Hi Alex, here's your lesson link.", whatsapp_url: null, email_url: null })} />)
-    expect(screen.queryByRole('link', { name: 'WhatsApp' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', `https://wa.me/?text=${encodeURIComponent("Hi Alex, here's your lesson link.")}`)
     expect(screen.queryByRole('link', { name: 'Email' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy message' })).toBeInTheDocument()
+  })
+
+  it('shows no WhatsApp share for a student with an email and no phone number', () => {
+    render(<StudentLinkBlock studentId="s-1" firstName="Alex" links={linksState({}, { whatsapp_url: null })} />)
+    expect(screen.queryByRole('link', { name: 'WhatsApp' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Email' })).toBeInTheDocument()
   })
 
   it('copies the prepared message for a no-email Student', async () => {

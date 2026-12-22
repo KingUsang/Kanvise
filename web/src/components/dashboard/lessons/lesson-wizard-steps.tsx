@@ -752,7 +752,7 @@ export function NewStudentForm({ onCreate }: { onCreate: (input: { first_name: s
     <div className="animate-dashboard-expand-in space-y-3 rounded-dashboard-control border border-dashboard-outline bg-dashboard-surface p-3">
       <p className="font-medium text-dashboard-foreground">New student</p>
       <Field label="Name"><input className={fieldControlClassName} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} data-autofocus="" /></Field>
-      <Field label="Email (optional)" hint="We'll email their join link. No account needed."><input type="email" inputMode="email" className={fieldControlClassName} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
+      <Field label="Email (optional)" hint="We'll email their join link. With no email, you can copy the link or send it on WhatsApp from the lesson page."><input type="email" inputMode="email" className={fieldControlClassName} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
       {error ? <p role="alert" className="text-dashboard-small text-dashboard-danger">{error}</p> : null}
       <div className="flex gap-2">
         <Button onClick={() => void add()} disabled={saving}>{saving ? 'Adding…' : 'Add student'}</Button>

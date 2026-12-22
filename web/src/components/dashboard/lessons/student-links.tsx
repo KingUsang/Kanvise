@@ -28,7 +28,7 @@ const actionClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 ro
 
 /**
  * One student's personal link (05 LP-05): the link, Copy, WhatsApp and Email, the honest line about who can use it,
- * and Get a new link. WhatsApp and Email show only when the student has a phone number or an email.
+ * and Get a new link. Email shows when the student has an email; a student without one always gets WhatsApp.
  */
 export function StudentLinkBlock({ studentId, firstName, links }: { studentId: string; firstName: string; links: StudentLinksState }) {
   const [renewing, setRenewing] = useState(false)
@@ -46,6 +46,9 @@ export function StudentLinkBlock({ studentId, firstName, links }: { studentId: s
   }
   const link = links.items[studentId]
   if (!link) return null
+  // A student with no email always gets a WhatsApp button: their own chat when the phone
+  // number is known, otherwise WhatsApp's share screen to pick them (redesign Phase 3).
+  const whatsapp = link.whatsapp_url || (link.email_url ? null : `https://wa.me/?text=${encodeURIComponent(link.message || link.url)}`)
   const copy = async () => {
     const text = link.email_url ? link.url : (link.message || link.url)
     try {
@@ -77,10 +80,10 @@ export function StudentLinkBlock({ studentId, firstName, links }: { studentId: s
           ]}
         />
       </div>
-      {link.whatsapp_url || link.email_url ? (
+      {whatsapp || link.email_url ? (
         <div className="flex flex-wrap items-center gap-2">
-        {link.whatsapp_url ? (
-            <a href={link.whatsapp_url} target="_blank" rel="noopener noreferrer" onClick={() => links.onShared(studentId)} className={actionClass}><MessageCircle aria-hidden="true" className="size-4" />WhatsApp</a>
+        {whatsapp ? (
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => links.onShared(studentId)} className={actionClass}><MessageCircle aria-hidden="true" className="size-4" />WhatsApp</a>
           ) : null}
           {link.email_url ? (
             <a href={link.email_url} onClick={() => links.onShared(studentId)} className={actionClass}><Mail aria-hidden="true" className="size-4" />Email</a>

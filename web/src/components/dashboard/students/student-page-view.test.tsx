@@ -107,8 +107,8 @@ describe('Student page (STU-05)', () => {
   it('explains a student with no email and offers to add one', () => {
     const handlers = setup(ready(student({ first_name: 'Alex', status: 'no_email', email: null })))
     expect(screen.getByText('No email', { selector: 'span.rounded-full, span[class*="rounded"]' })).toBeInTheDocument()
-    expect(screen.getByText("Alex has no email, so they join lessons from the links you send and can't see homework, quizzes or summaries in Kanvise.")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Add an email to give them homework, quizzes and summaries' }))
+    expect(screen.getByText("Alex has no email, so they join lessons from the links you send. Add one and we'll invite them to Kanvise, with their lessons and records kept.")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add an email' }))
     expect(handlers.onEdit).toHaveBeenCalledWith('email')
   })
 

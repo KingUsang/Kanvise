@@ -101,7 +101,7 @@ describe('Edit student (STU-07)', () => {
     render(<EditStudentDialog open student={student({ email: null, status: 'no_email', first_name: 'Alex' })} focusEmail onClose={vi.fn()} onSaved={vi.fn()} />)
     expect(screen.queryByText(/We'll email Alex/)).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'alex@example.com' } })
-    expect(screen.getByText("We'll email Alex an invite to set a password and sign in. Lesson emails reach them once they accept.")).toBeInTheDocument()
+    expect(screen.getByText("We'll email Alex an invite to set a password and sign in. Their lessons, attendance and summaries stay with them.")).toBeInTheDocument()
   })
 
   describe('a joined student keeps their own details', () => {

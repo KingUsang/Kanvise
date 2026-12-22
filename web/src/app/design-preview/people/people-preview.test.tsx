@@ -117,7 +117,7 @@ describe('design preview: people', () => {
     it('stu-07-edit-add-email: an address added to a student with none keeps its own line', () => {
       render(<PeoplePreview role="admin" state="stu-07-edit-add-email" />, withQueries)
       const box = within(dialog())
-      expect(box.getByText("We'll email Alex an invite to set a password and sign in. Lesson emails reach them once they accept.")).toBeInTheDocument()
+      expect(box.getByText("We'll email Alex an invite to set a password and sign in. Their lessons, attendance and summaries stay with them.")).toBeInTheDocument()
       expect(box.queryByText(/new invite at this address/)).not.toBeInTheDocument()
     })
   })

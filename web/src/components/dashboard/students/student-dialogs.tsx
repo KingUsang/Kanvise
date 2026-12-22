@@ -90,7 +90,7 @@ export function EditStudentDialog({ open, student, focusEmail, initialEmail, onC
           emailLocked={joined ? `${lockedName} signs in with this email. They can change it in their own settings.` : undefined}
           emailHint={joined ? undefined : emailHint}
         />
-        {adding ? <p className="text-sm text-dashboard-muted">We&apos;ll email {first} an invite to set a password and sign in. Lesson emails reach them once they accept.</p> : null}
+        {adding ? <p className="text-sm text-dashboard-muted">We&apos;ll email {first} an invite to set a password and sign in. Their lessons, attendance and summaries stay with them.</p> : null}
         {joined ? null : <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Save changes</button>}
       </form>
     </ModalDialog>

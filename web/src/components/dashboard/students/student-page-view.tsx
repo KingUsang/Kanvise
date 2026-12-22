@@ -144,8 +144,8 @@ export function StudentPageView({ state, actions, resendBlockedUntil, insightsSl
 
       {student.status === 'no_email' ? (
         <Alert tone="info" className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span>{first} has no email, so they join lessons from the links you send and can&apos;t see homework, quizzes or summaries in Kanvise.</span>
-          {manage ? <button type="button" className={linkButton} onClick={() => actions.onEdit('email')}>Add an email to give them homework, quizzes and summaries</button> : null}
+          <span>{first} has no email, so they join lessons from the links you send. Add one and we&apos;ll invite them to Kanvise, with their lessons and records kept.</span>
+          {manage ? <button type="button" className={linkButton} onClick={() => actions.onEdit('email')}>Add an email</button> : null}
         </Alert>
       ) : null}
 
