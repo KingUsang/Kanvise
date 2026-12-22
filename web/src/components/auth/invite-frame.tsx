@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { authPrimaryButtonClass } from '@/components/auth/auth-ui'
+import { AuthShell, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { inviterFirstName, studentExpiredMessage, type StudentInviteMetadata } from '@/lib/student-invitation'
 
 /*
@@ -54,20 +54,27 @@ export function Recovery({ message, canRetry = false, onRetry, noAction = false,
   return <div className="py-5 text-center"><h1 className="text-[1.75rem] font-medium tracking-[-.03em] text-[#211969]">Invitation unavailable</h1><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#625e6e]">{message}</p>{canRetry && onRetry ? <button type="button" onClick={onRetry} className={`${authPrimaryButtonClass} mt-7`}>Try again<ArrowRight size={16}/></button> : signedIn ? null : <Link href="/auth/login" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#994704] px-6 text-sm font-medium text-white">Sign in<ArrowRight size={16}/></Link>}</div>
 }
 
-/** `invitation` is shown in the side panel; pass null (or `unavailable`) for the narrow card. */
+/** The invitation's details for the sign-in layout's navy panel. */
+export function InvitePanel({ invitation }: { invitation: InviteSummary }) {
+  return <div>
+    <p className="text-sm font-medium text-white/75">You’re invited to</p>
+    <h2 className="mt-2 max-w-md text-4xl font-medium leading-[1.1] tracking-[-.02em]">{invitation.metadata?.programme_name || invitation.school_name}</h2>
+    {invitation.metadata?.programme_name ? <p className="mt-3 text-base text-white/80">{invitation.school_name}</p> : null}
+    <dl className="mt-8 max-w-md space-y-5 border-t border-white/20 pt-6 text-sm"><div><dt className="text-white/70">Joining as</dt><dd className="mt-1 font-medium">{roleLabel(invitation.role)}</dd></div><div><dt className="text-white/70">Invited email</dt><dd className="mt-1 break-words font-medium">{invitation.email}</dd></div></dl>
+  </div>
+}
+
+/**
+ * Every /invite screen sits in the same layout as the sign-in pages (redesign
+ * Phase 3). With an invitation that can still be used, the navy panel shows its
+ * details; otherwise it shows the usual words.
+ */
 export function InviteFrame({ invitation, unavailable = false, children }: { invitation: InviteSummary | null; unavailable?: boolean; children: ReactNode }) {
   const wide = Boolean(invitation) && !unavailable
-  return <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 text-[#1b1c1c] sm:bg-[#f7f7f9] sm:px-8 sm:py-8">
-    <section className={`grid w-full overflow-hidden rounded-[20px] border border-[#e1e0e6] bg-white sm:rounded-[24px] ${wide ? 'max-w-[1040px] lg:grid-cols-[.9fr_1.1fr]' : 'max-w-[500px]'}`}>
-      {invitation && wide ? <aside className="hidden border-r border-[#dedbec] bg-[#f4f3fa] p-10 lg:flex lg:flex-col lg:justify-center">
-        <p className="text-sm font-medium text-[#625e6e]">You’re invited to</p>
-        <h2 className="mt-2 text-2xl font-medium tracking-[-.025em] text-[#211969]">{invitation.metadata?.programme_name || invitation.school_name}</h2>
-        {invitation.metadata?.programme_name ? <p className="mt-2 text-sm text-[#625e6e]">{invitation.school_name}</p> : null}
-        <dl className="mt-8 space-y-5 border-t border-[#dedbec] pt-6 text-sm"><div><dt className="text-[#777382]">Joining as</dt><dd className="mt-1 font-medium text-[#302c39]">{roleLabel(invitation.role)}</dd></div><div><dt className="text-[#777382]">Invited email</dt><dd className="mt-1 break-words font-medium text-[#302c39]">{invitation.email}</dd></div></dl>
-      </aside> : null}
-      <div className="px-5 py-8 sm:px-10 sm:py-11 lg:px-12"><Link href="/" aria-label="Kanvise home" className="mx-auto mb-9 flex w-fit items-center justify-center"><img src="/brand/kanvise-symbol-indigo.svg" alt="" className="h-11 w-auto object-contain" /></Link>
-      <div className="mx-auto max-w-[430px]">{children}</div>
-      </div>
-    </section>
-  </main>
+  return <AuthShell panel={invitation && wide ? <InvitePanel invitation={invitation} /> : undefined}>{children}</AuthShell>
+}
+
+/** The one line shown while an invitation screen loads, so the steps after Continue read as one. */
+export function InviteLoading() {
+  return <div role="status" className="flex min-h-56 items-center justify-center gap-3 text-sm text-[#625e6e]"><span className="size-5 animate-spin rounded-full border-2 border-[#dedbec] border-t-[#2e2877]" aria-hidden="true" />Opening your invitation…</div>
 }

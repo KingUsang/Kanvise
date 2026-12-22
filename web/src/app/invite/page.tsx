@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client"
 import { AuthMethodDivider, GoogleAuthButton } from '@/components/auth/google-auth-button'
 import { AuthAlert, AuthHeading, authPrimaryButtonClass } from '@/components/auth/auth-ui'
 import { AlertDialog } from '@/components/ui/dialog'
-import { InviteFrame, Recovery, acceptFailureMessage, invitationStatusMessage, roleLabel } from '@/components/auth/invite-frame'
+import { InviteFrame, InviteLoading, Recovery, acceptFailureMessage, invitationStatusMessage, roleLabel } from '@/components/auth/invite-frame'
 import { SignInInvitation, signInInvitationTitle, type InvitationViewer } from '@/components/auth/sign-in-invitation'
 import { inviterFirstName, studentExpiredMessage, studentInvitationLine, type StudentInviteMetadata } from '@/lib/student-invitation'
 import { loginHref } from '@/lib/auth-continuation'
@@ -207,7 +207,7 @@ function InviteContent() {
   const staff = invitation ? invitation.role !== 'student' : false
   const unavailable = declined || Boolean(failure) || (invitation && invitation.status !== 'pending')
   return <InviteFrame invitation={invitation} unavailable={Boolean(unavailable)}>
-      {loading ? <div className="flex min-h-64 items-center justify-center gap-3"><Loader2 className="animate-spin" />Opening your invitation…</div>
+      {loading ? <InviteLoading />
         : error && !invitation ? <Recovery message={error} canRetry={canRetry} onRetry={() => { setError(''); setCanRetry(false); setLoading(true); setRetryCount(value => value + 1) }} />
         : declined ? <Recovery message="You've declined this invitation." noAction />
         : failure ? <Recovery message={failure} signedIn={viewer.kind !== 'signed-out'} />
