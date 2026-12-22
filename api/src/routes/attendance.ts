@@ -12,9 +12,11 @@ import { accountUserProjection } from '../middleware/account-projection'
 import type { AppVariables } from '../types'
 import {
   DELETED_STUDENT_NAME,
+  STUDENT_STAY_COLUMNS,
   attendancePairKey,
   isAnonymisedAttendance,
   summariseStudentEvents,
+  studentStays,
   uniqueAttendancePairCount,
 } from '../domain/attendance'
 
@@ -218,12 +220,14 @@ attendanceRouter.get('/metrics', async (c) => {
   }
 
   // 3. Fetch actual attendance records
-  const { data: records, error: recordsError } = await supabase
-    .from('attendance_records')
-    .select('student_id, live_class_id, student_anonymised_at')
+  const { data: stayRows, error: recordsError } = await supabase
+    .from('lesson_presence')
+    .select(STUDENT_STAY_COLUMNS)
     .eq('school_id', schoolId)
-    .in('live_class_id', classIds)
+    .eq('role', 'student')
+    .in('lesson_id', classIds)
   if (recordsError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
+  const records = studentStays(stayRows as any)
 
   // Calculate Metrics
   let totalExpectedAttendees = 0
@@ -364,12 +368,14 @@ attendanceRouter.get('/records', async (c) => {
   }
     
   // 3. Fetch actual attendance
-  const { data: records, error: recordsError } = await supabase
-    .from('attendance_records')
-    .select('*')
+  const { data: stayRows, error: recordsError } = await supabase
+    .from('lesson_presence')
+    .select(STUDENT_STAY_COLUMNS)
     .eq('school_id', schoolId)
-    .in('live_class_id', classIds)
+    .eq('role', 'student')
+    .in('lesson_id', classIds)
   if (recordsError) return c.json(ATTENDANCE_UNAVAILABLE, 500)
+  const records = studentStays(stayRows as any)
 
   // 4. Build complete roster (Attendees + Absentees)
   let roster = []

@@ -250,7 +250,7 @@ const SCHEMA_COLUMNS: Record<string, ReadonlySet<string>> = {
   ]),
   quizzes: new Set(['id', 'school_id', 'course_id', 'title', 'status']),
   quiz_attempts: new Set(['id', 'quiz_id', 'student_id', 'school_id', 'score', 'total', 'finished_at']),
-  attendance_records: new Set(['id', 'school_id', 'live_class_id', 'student_id', 'joined_at']),
+  lesson_presence: new Set(['id', 'school_id', 'lesson_id', 'person_id', 'role', 'joined_at']),
   enrolments: new Set(['id', 'school_id', 'student_id', 'course_id']),
   student_details: new Set(['school_id', 'student_id', 'goal', 'recording_consent']),
   user_profiles: new Set(['id', 'school_id', 'first_name', 'last_name']),
@@ -668,12 +668,13 @@ function createPopulatedDb() {
         finished_at: '2026-11-29T12:00:00.000Z',
       },
     ],
-    attendance_records: [
+    lesson_presence: [
       {
         id: 'att-1',
         school_id: SCHOOL,
-        live_class_id: LESSON_1,
-        student_id: STUDENT,
+        lesson_id: LESSON_1,
+        person_id: STUDENT,
+        role: 'student',
         joined_at: '2026-11-28T10:01:00.000Z',
       },
     ],

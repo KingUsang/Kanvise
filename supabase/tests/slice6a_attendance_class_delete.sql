@@ -2,13 +2,13 @@
 -- deletion. Runs with `supabase test db` in CI.
 BEGIN;
 
-SELECT plan(18);
+SELECT plan(15);
 
 SELECT ok(
   EXISTS (
     SELECT 1 FROM pg_indexes
     WHERE schemaname = 'public'
-      AND indexname = 'uq_attendance_records_open_class_student'
+      AND indexname = 'lesson_presence_one_open'
       AND indexdef ILIKE '%UNIQUE%'
       AND indexdef ILIKE '%left_at IS NULL%'
   ),
@@ -103,69 +103,30 @@ SELECT is(
   'a Subject-level enrolment blocks the delete'
 );
 
--- Duplicate open attendance rows: repair, then the unique index rejects a second one.
--- The repair statement below mirrors migration 20261120091000 so the data
--- behaviour can be checked against an existing duplicate.
+-- One open attendance row per Learner and Session.
 INSERT INTO public.live_classes (id, school_id, course_id, tutor_id, title, scheduled_at, duration_minutes, created_by)
 VALUES (
   '00000000-0000-4000-8000-000000006a60', '00000000-0000-4000-8000-000000006a01',
   '00000000-0000-4000-8000-000000006a32', '00000000-0000-4000-8000-000000006a10',
   'Slice 6A session', '2026-01-01T10:00:00Z', 60, '00000000-0000-4000-8000-000000006a10'
 );
-DROP INDEX public.uq_attendance_records_open_class_student;
-INSERT INTO public.attendance_records (id, school_id, live_class_id, student_id, joined_at)
-VALUES
-  ('00000000-0000-4000-8000-000000006a73', '00000000-0000-4000-8000-000000006a01',
-   '00000000-0000-4000-8000-000000006a60', '00000000-0000-4000-8000-000000006a50', '2026-01-01T10:03:00Z'),
-  ('00000000-0000-4000-8000-000000006a71', '00000000-0000-4000-8000-000000006a01',
-   '00000000-0000-4000-8000-000000006a60', '00000000-0000-4000-8000-000000006a50', '2026-01-01T10:01:00Z'),
-  ('00000000-0000-4000-8000-000000006a72', '00000000-0000-4000-8000-000000006a01',
-   '00000000-0000-4000-8000-000000006a60', '00000000-0000-4000-8000-000000006a50', '2026-01-01T10:02:00Z');
-WITH ranked AS (
-  SELECT id,
-         row_number() OVER (PARTITION BY live_class_id, student_id ORDER BY joined_at ASC, id ASC) AS rn
-  FROM public.attendance_records
-  WHERE left_at IS NULL
-)
-UPDATE public.attendance_records ar
-SET left_at = ar.joined_at, duration_seconds = 0
-FROM ranked
-WHERE ar.id = ranked.id AND ranked.rn > 1;
-CREATE UNIQUE INDEX uq_attendance_records_open_class_student
-  ON public.attendance_records (live_class_id, student_id)
-  WHERE left_at IS NULL;
-
-SELECT is(
-  (SELECT count(*)::int FROM public.attendance_records
-   WHERE live_class_id = '00000000-0000-4000-8000-000000006a60' AND left_at IS NULL),
-  1,
-  'repair leaves one open row per Learner and Session'
-);
-SELECT is(
-  (SELECT id FROM public.attendance_records
-   WHERE live_class_id = '00000000-0000-4000-8000-000000006a60' AND left_at IS NULL),
-  '00000000-0000-4000-8000-000000006a71'::uuid,
-  'repair keeps the earliest open row'
-);
-SELECT is(
-  (SELECT count(*)::int FROM public.attendance_records
-   WHERE live_class_id = '00000000-0000-4000-8000-000000006a60'
-     AND left_at = joined_at AND duration_seconds = 0),
-  2,
-  'repair closes the extra rows with their own joined_at and zero duration'
-);
-SELECT is(
-  (SELECT count(*)::int FROM public.attendance_records
-   WHERE live_class_id = '00000000-0000-4000-8000-000000006a60'),
-  3,
-  'repair deletes no attendance rows'
-);
+-- The one attendance record keeps one open stay per person and lesson; the repair of older duplicates ran in
+-- 20261120091000, before the student rows moved to lesson_presence.
+INSERT INTO public.lesson_presence (id, school_id, lesson_id, person_id, role, joined_at)
+VALUES ('00000000-0000-4000-8000-000000006a71', '00000000-0000-4000-8000-000000006a01',
+        '00000000-0000-4000-8000-000000006a60', '00000000-0000-4000-8000-000000006a50', 'student', '2026-01-01T10:01:00Z');
 SELECT throws_ok(
-  $$INSERT INTO public.attendance_records (school_id, live_class_id, student_id, joined_at)
+  $$INSERT INTO public.lesson_presence (school_id, lesson_id, person_id, role, joined_at)
     VALUES ('00000000-0000-4000-8000-000000006a01', '00000000-0000-4000-8000-000000006a60',
-            '00000000-0000-4000-8000-000000006a50', '2026-01-01T10:05:00Z')$$,
+            '00000000-0000-4000-8000-000000006a50', 'student', '2026-01-01T10:05:00Z')$$,
   '23505', NULL,
   'a second open attendance row for the same Learner and Session is rejected'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.lesson_presence
+   WHERE lesson_id = '00000000-0000-4000-8000-000000006a60' AND left_at IS NULL),
+  1,
+  'one open row per Learner and Session'
 );
 
 -- Invitation email must match the Learner profile it binds.

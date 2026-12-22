@@ -158,74 +158,7 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },attendance_records: {
-        Row: {
-          created_at: string
-          duration_seconds: number | null
-          id: string
-          joined_at: string
-          left_at: string | null
-          live_class_id: string
-          school_id: string
-          source: string
-          student_anonymised_at: string | null
-          student_id: string
-        }
-        Insert: {
-          created_at?: string
-          duration_seconds?: number | null
-          id?: string
-          joined_at: string
-          left_at?: string | null
-          live_class_id: string
-          school_id: string
-          source?: string
-          student_anonymised_at?: string | null
-          student_id: string
-        }
-        Update: {
-          created_at?: string
-          duration_seconds?: number | null
-          id?: string
-          joined_at?: string
-          left_at?: string | null
-          live_class_id?: string
-          school_id?: string
-          source?: string
-          student_anonymised_at?: string | null
-          student_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "attendance_records_live_class_id_fkey"
-            columns: ["live_class_id"]
-            isOneToOne: false
-            referencedRelation: "live_classes"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "attendance_records_school_id_fkey"
-            columns: ["school_id"]
-            isOneToOne: false
-            referencedRelation: "schools"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "attendance_records_school_live_class_fkey"
-            columns: ["school_id", "live_class_id"]
-            isOneToOne: false
-            referencedRelation: "live_classes"
-            referencedColumns: ["school_id", "id"]
-          },
-          {
-            foreignKeyName: "attendance_records_student_id_fkey"
-            columns: ["student_id"]
-            isOneToOne: false
-            referencedRelation: "user_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      },"avatar_configs": {
+                },"avatar_configs": {
                   Row: {
                     "accessory": string | null,"created_at": string,"face_shape": string,"hair_colour": string,"hair_style": string,"headwear": string | null,"id": string,"outfit_colour": string,"school_id": string,"skin_tone": string,"updated_at": string,"user_id": string
                   }

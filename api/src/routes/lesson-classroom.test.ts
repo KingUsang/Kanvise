@@ -77,7 +77,7 @@ function seed(over: Record<string, any[]> = {}) {
     ],
     live_classes: [lesson()],
     lesson_students: [{ school_id: A, lesson_id: LESSON, student_id: CASEY, removed_at: null }],
-    lesson_join_links: [], lesson_waiting: [], lesson_presence: [], attendance_records: [],
+    lesson_join_links: [], lesson_waiting: [], lesson_presence: [],
     ...over,
   })
   db.rpcHandlers.issue_lesson_join_link = (args) => {
@@ -467,7 +467,7 @@ describe('Remind (NTF-210)', () => {
     as('tutor', TUTOR)
     expect((await staff(`/${LESSON}/remind/${CASEY}`, { method: 'POST' })).status).toBe(409)
     running()
-    mocks.db.tables.attendance_records.push({ live_class_id: LESSON, student_id: CASEY, joined_at: new Date().toISOString(), left_at: null })
+    mocks.db.tables.lesson_presence.push({ lesson_id: LESSON, person_id: CASEY, role: 'student', joined_at: new Date().toISOString(), left_at: null })
     expect((await staff(`/${LESSON}/remind/${CASEY}`, { method: 'POST' })).body.code).toBe('ALREADY_HERE')
     expect(mocks.remind).not.toHaveBeenCalled()
   })
@@ -529,7 +529,6 @@ describe('Test classroom (CR-10)', () => {
     expect(mocks.testRoom.mock.calls[0][0].roomId).toMatch(/^check-/)
     expect(JSON.stringify(mocks.db.tables.live_classes)).toBe(lessonsBefore)
     expect(mocks.db.tables.lesson_presence).toEqual([])
-    expect(mocks.db.tables.attendance_records).toEqual([])
     expect(mocks.started).not.toHaveBeenCalled()
     const ticked = mocks.db.tables.account_onboarding_answers[0].classroom_checked_at
     expect(ticked).toEqual(expect.any(String))

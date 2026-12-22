@@ -86,7 +86,7 @@ describe('attendance reports', () => {
       live_classes: { data: [{ id: 'lc1', course_id: 'c1', scheduled_at: '2026-01-01T09:00:00Z' }] },
       courses: { data: [{ id: 'c1', sub_programme_id: null, programme_id: PROGRAMME }] },
       enrolments: { data: [{ student_id: 'u1', programme_id: PROGRAMME }] },
-      attendance_records: { error: { message: 'timeout' } },
+      lesson_presence: { error: { message: 'timeout' } },
     })
     const response = await attendanceRouter.request('/records')
     expect(response.status).toBe(500)
@@ -99,7 +99,7 @@ describe('attendance reports', () => {
       sub_programmes: { data: [{ id: SUB, programme_id: PROGRAMME }] },
       enrolments: { data: [{ student_id: 'u1', course_id: null, sub_programme_id: null, programme_id: PROGRAMME, user_profiles: { first_name: 'Ada', last_name: 'L' } }] },
       account_memberships: { data: [{ person_id: 'u1' }] },
-      attendance_records: { data: [] },
+      lesson_presence: { data: [] },
     })
     const response = await attendanceRouter.request('/records')
     expect(response.status).toBe(200)
@@ -116,7 +116,7 @@ describe('attendance reports', () => {
       courses: { data: [{ id: 'c1', sub_programme_id: null, programme_id: null }] },
       enrolments: { data: [{ student_id: 'gone', course_id: 'c1', sub_programme_id: null, programme_id: null, user_profiles: { first_name: 'X', last_name: 'Y' } }] },
       account_memberships: { data: [] },
-      attendance_records: { data: [] },
+      lesson_presence: { data: [] },
     })
     const response = await attendanceRouter.request('/records')
     expect(response.status).toBe(200)
@@ -156,12 +156,12 @@ describe('attendance reports', () => {
     // One person kept a profile (another account), one had it cleared. The
     // stored rows look the same: marked, never joined to a name.
     const anonymised = [
-      { id: 'rec-kept', student_id: 'kept-person', live_class_id: 'lc1', joined_at: '2026-01-01T09:05:00Z', duration_seconds: 1800, student_anonymised_at: '2026-02-01T00:00:00Z' },
-      { id: 'rec-cleared', student_id: 'cleared-person', live_class_id: 'lc1', joined_at: '2026-01-01T09:30:00Z', duration_seconds: 600, student_anonymised_at: '2026-02-01T00:00:00Z' },
+      { role: 'student', id: 'rec-kept', person_id: 'kept-person', lesson_id: 'lc1', joined_at: '2026-01-01T09:05:00Z', duration_seconds: 1800, anonymised_at: '2026-02-01T00:00:00Z' },
+      { role: 'student', id: 'rec-cleared', person_id: 'cleared-person', lesson_id: 'lc1', joined_at: '2026-01-01T09:30:00Z', duration_seconds: 600, anonymised_at: '2026-02-01T00:00:00Z' },
     ]
 
     it('lists both kinds of deleted student as "Deleted student", with the same shape and no person id', async () => {
-      install({ ...base, attendance_records: { data: anonymised } })
+      install({ ...base, lesson_presence: { data: anonymised } })
       const response = await attendanceRouter.request('/records')
       expect(response.status).toBe(200)
       const rows = (await response.json()).data
@@ -180,7 +180,7 @@ describe('attendance reports', () => {
         ...base,
         enrolments: { data: [{ student_id: 'kept-person', course_id: 'c1', sub_programme_id: null, programme_id: null, user_profiles: { first_name: 'Pia', last_name: 'Prior' } }] },
         account_memberships: { data: [{ person_id: 'kept-person' }] },
-        attendance_records: { data: [anonymised[0]] },
+        lesson_presence: { data: [anonymised[0]] },
       })
       const rows = (await (await attendanceRouter.request('/records')).json()).data
       expect(rows).toHaveLength(2)
@@ -193,7 +193,7 @@ describe('attendance reports', () => {
         ...base,
         enrolments: { data: [{ student_id: 'kept-person', course_id: 'c1', sub_programme_id: null, programme_id: null }] },
         account_memberships: { data: [{ person_id: 'kept-person' }] },
-        attendance_records: { data: [anonymised[0]] },
+        lesson_presence: { data: [anonymised[0]] },
       })
       const body = await (await attendanceRouter.request('/metrics')).json()
       // The enrolled person attended nothing in this account since the delete.
@@ -211,7 +211,7 @@ describe('attendance reports', () => {
       lesson_students: { data: [{ lesson_id: 'lc1', student_id: 'u1' }, { lesson_id: 'lc1', student_id: 'u2' }] },
       user_profiles: { data: [{ id: 'u1', first_name: 'Ade', last_name: 'One' }, { id: 'u2', first_name: 'Bisi', last_name: 'Two' }] },
       account_memberships: { data: [{ person_id: 'u1' }, { person_id: 'u2' }, { person_id: 'u9' }] },
-      attendance_records: { data: [{ id: 'r1', live_class_id: 'lc1', student_id: 'u1', joined_at: '2026-01-01T09:01:00Z', left_at: '2026-01-01T09:31:00Z' }] },
+      lesson_presence: { data: [{ role: 'student', id: 'r1', lesson_id: 'lc1', person_id: 'u1', joined_at: '2026-01-01T09:01:00Z', left_at: '2026-01-01T09:31:00Z' }] },
     })
 
     it('expects the students seated on it, not anyone enrolled elsewhere', async () => {

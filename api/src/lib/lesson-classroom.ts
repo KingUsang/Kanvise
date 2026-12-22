@@ -149,20 +149,20 @@ export async function currentRecordingLine(lesson: ClassroomLesson) {
 
 /** Attendance for one lesson (17). Statuses come from the rules, not from a stored column. */
 export async function lessonAttendance(lesson: ClassroomLesson, now = new Date()) {
-  const [studentIds, sessionsRes, presenceRes] = await Promise.all([
+  const [studentIds, presenceRes] = await Promise.all([
     loadLessonStudentIds(lesson),
-    db.from('attendance_records').select('student_id, joined_at, left_at').eq('live_class_id', lesson.id),
     db.from('lesson_presence').select('person_id, role, joined_at, left_at').eq('lesson_id', lesson.id),
   ])
-  if (sessionsRes.error) throw sessionsRes.error
   if (presenceRes.error) throw presenceRes.error
-  const allIds = [...new Set([lesson.tutor_id, ...studentIds, ...(presenceRes.data || []).map((row: { person_id: string }) => row.person_id)])] as string[]
+  const everyone = (presenceRes.data || []) as Array<{ person_id: string; role: 'student' | 'tutor' | 'admin_lead' | 'admin_watch'; joined_at: string; left_at: string | null }>
+  const staffIds = everyone.filter((row) => row.role !== 'student').map((row) => row.person_id)
+  const allIds = [...new Set([lesson.tutor_id, ...studentIds, ...staffIds])] as string[]
   const names = await firstNames(allIds)
   const studentSessions = new Map<string, Session[]>()
-  for (const row of sessionsRes.data || []) {
-    studentSessions.set(row.student_id, [...(studentSessions.get(row.student_id) || []), { joined_at: row.joined_at, left_at: row.left_at }])
+  for (const row of everyone.filter((item) => item.role === 'student')) {
+    studentSessions.set(row.person_id, [...(studentSessions.get(row.person_id) || []), { joined_at: row.joined_at, left_at: row.left_at }])
   }
-  const presence = (presenceRes.data || []) as Array<{ person_id: string; role: 'tutor' | 'admin_lead' | 'admin_watch'; joined_at: string; left_at: string | null }>
+  const presence = everyone.filter((row) => row.role !== 'student') as Array<{ person_id: string; role: 'tutor' | 'admin_lead' | 'admin_watch'; joined_at: string; left_at: string | null }>
   const tutorSessions = presence.filter((row) => row.person_id === lesson.tutor_id && row.role === 'tutor').map(({ joined_at, left_at }) => ({ joined_at, left_at }))
   const admins = [...new Set(presence.filter((row) => row.role !== 'tutor').map((row) => row.person_id))].map((id) => {
     const rows = presence.filter((row) => row.person_id === id && row.role !== 'tutor')

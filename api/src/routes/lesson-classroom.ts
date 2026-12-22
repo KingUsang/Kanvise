@@ -440,9 +440,9 @@ async function alertStudentsStarted(lesson: ClassroomLesson) {
   const [studentIds, waiting, present] = await Promise.all([
     loadLessonStudentIds(lesson),
     loadWaitingStudents(lesson.id),
-    db.from('attendance_records').select('student_id').eq('live_class_id', lesson.id).is('left_at', null),
+    db.from('lesson_presence').select('person_id').eq('lesson_id', lesson.id).eq('role', 'student').is('left_at', null),
   ])
-  const skip = new Set([...waiting.map((row) => row.student_id), ...((present.data || []) as Array<{ student_id: string }>).map((row) => row.student_id)])
+  const skip = new Set([...waiting.map((row) => row.student_id), ...((present.data || []) as Array<{ person_id: string }>).map((row) => row.person_id)])
   const recipients = studentIds.filter((id) => !skip.has(id))
   if (recipients.length === 0) return
   const names = await firstNames([lesson.tutor_id])
@@ -460,7 +460,7 @@ lessonClassroomRouter.post('/:id/remind/:studentId', staff, async (c) => {
     if (accountOf(c).role === 'admin' && lesson.tutor_id !== userOf(c).id && await adminMode(lesson.id, userOf(c).id) === 'watch') return watching(c)
     if (!lesson.lesson_started_at || !['live', 'ready', 'starting'].includes(lesson.status)) return c.json({ error: 'Start the lesson first.', code: 'LESSON_NOT_RUNNING' }, 409)
     if (!(await loadLessonStudentIds(lesson)).includes(studentId)) return c.json({ error: 'That person is not on this lesson.', code: 'LINK_PERSON_NOT_ON_LESSON' }, 400)
-    const { data: here, error } = await db.from('attendance_records').select('student_id').eq('live_class_id', lesson.id).eq('student_id', studentId).is('left_at', null).limit(1)
+    const { data: here, error } = await db.from('lesson_presence').select('person_id').eq('lesson_id', lesson.id).eq('person_id', studentId).eq('role', 'student').is('left_at', null).limit(1)
     if (error) throw error
     if ((here || []).length > 0) return c.json({ error: 'They are already in the lesson.', code: 'ALREADY_HERE' }, 409)
     const names = await firstNames([lesson.tutor_id])

@@ -44,7 +44,7 @@ SELECT ok(
      AND conname IN (
        'sub_programmes_school_programme_fkey', 'courses_school_programme_fkey',
        'courses_school_sub_programme_fkey', 'tutor_course_assignments_school_course_fkey',
-       'live_classes_school_course_fkey', 'attendance_records_school_live_class_fkey',
+       'live_classes_school_course_fkey', 'lesson_presence_school_lesson_fkey',
        'enrolments_school_programme_fkey', 'enrolments_school_sub_programme_fkey',
        'enrolments_school_course_fkey')),
   'all nine composite foreign keys exist and are validated'
@@ -226,11 +226,10 @@ SELECT is(
         ('user_profiles', 'Users can update their own profile'),
         ('enrolments', 'Users can view their own enrolments or admins view all school e'),
         ('payments', 'Users can view their own payments or admins view school payment'),
-        ('attendance_records', 'Students view attendance, admins/tutors manage'),
         ('mock_attempts', 'Students view and create their own attempts'),
         ('notifications', 'Users view and manage their own notifications'))
       AND qual LIKE '%supabase_auth_id%'),
-  6,
+  5,
   'self-row policies compare the Auth ID through supabase_auth_id'
 );
 

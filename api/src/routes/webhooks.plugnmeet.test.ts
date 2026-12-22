@@ -52,7 +52,7 @@ describe('PlugNmeet webhook inbox', () => {
       if (call.table === 'live_classes' && call.op === 'select') return { data: liveClass }
       if (call.table === 'enrolments') return { data: { student_id: STUDENT } }
       if (call.table === 'live_classes' && call.op === 'update') return {}
-      if (call.table === 'attendance_records' && call.op === 'insert') return { error: { message: 'insert failed' } }
+      if (call.table === 'lesson_presence' && call.op === 'insert') return { error: { message: 'insert failed' } }
       return {}
     })
     const response = await post(event('participant_joined', { participant: { user_id: STUDENT } }))
@@ -73,7 +73,7 @@ describe('PlugNmeet webhook inbox', () => {
     const response = await post(event('participant_joined', { participant: { user_id: STUDENT } }))
     expect(response.status).toBe(200)
     expect(mocks.hasAccess).toHaveBeenCalledWith(STUDENT, 's1', 'c1')
-    expect(calls.filter((call) => call.table === 'attendance_records' && call.op === 'insert')).toHaveLength(0)
+    expect(calls.filter((call) => call.table === 'lesson_presence' && call.op === 'insert' && call.payload?.role === 'student')).toHaveLength(0)
   })
 
   it('records attendance for a student seated on a one-off lesson, which has no course', async () => {
@@ -87,7 +87,7 @@ describe('PlugNmeet webhook inbox', () => {
       })
       const response = await post(event('participant_joined', { participant: { user_id: STUDENT } }))
       expect(response.status).toBe(200)
-      expect(calls.filter((call) => call.table === 'attendance_records' && call.op === 'insert'), `seated ${seated}`).toHaveLength(expected)
+      expect(calls.filter((call) => call.table === 'lesson_presence' && call.op === 'insert' && call.payload?.role === 'student'), `seated ${seated}`).toHaveLength(expected)
     }
     expect(mocks.hasAccess).not.toHaveBeenCalled()
   })
@@ -101,7 +101,7 @@ describe('PlugNmeet webhook inbox', () => {
     })
     const response = await post(event('participant_joined', { participant: { user_id: STUDENT } }))
     expect(response.status).toBe(200)
-    expect(calls.filter((call) => call.table === 'attendance_records' && call.op === 'insert')).toHaveLength(1)
+    expect(calls.filter((call) => call.table === 'lesson_presence' && call.op === 'insert' && call.payload?.role === 'student')).toHaveLength(1)
     const done = calls.filter((call) => call.table === 'plugnmeet_webhook_inbox' && call.op === 'update')
     expect(done[0].payload).toMatchObject({ outcome: 'processed', last_error: null })
     expect(done[0].payload.processed_at).toBeTruthy()
@@ -112,11 +112,11 @@ describe('PlugNmeet webhook inbox', () => {
       if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'upsert') return { data: { id: 'i1', processed_at: null, attempts: 1 } }
       if (call.table === 'live_classes' && call.op === 'select') return { data: liveClass }
       if (call.table === 'enrolments') return { data: { student_id: STUDENT } }
-      if (call.table === 'attendance_records' && call.op === 'select') return { data: { id: 'open-row' } }
+      if (call.table === 'lesson_presence' && call.op === 'select') return { data: { id: 'open-row' } }
       return {}
     })
     expect((await post(event('participant_joined', { participant: { user_id: STUDENT } }))).status).toBe(200)
-    expect(calls.filter((call) => call.table === 'attendance_records' && call.op === 'insert')).toHaveLength(0)
+    expect(calls.filter((call) => call.table === 'lesson_presence' && call.op === 'insert' && call.payload?.role === 'student')).toHaveLength(0)
   })
 
   it('treats a unique-violation on the open attendance row as already open', async () => {
@@ -124,7 +124,7 @@ describe('PlugNmeet webhook inbox', () => {
       if (call.table === 'plugnmeet_webhook_inbox' && call.op === 'upsert') return { data: { id: 'i1', processed_at: null, attempts: 0 } }
       if (call.table === 'live_classes' && call.op === 'select') return { data: liveClass }
       if (call.table === 'enrolments') return { data: { student_id: STUDENT } }
-      if (call.table === 'attendance_records' && call.op === 'insert') return { error: { code: '23505', message: 'duplicate key' } }
+      if (call.table === 'lesson_presence' && call.op === 'insert') return { error: { code: '23505', message: 'duplicate key' } }
       return {}
     })
     expect((await post(event('participant_joined', { participant: { user_id: STUDENT } }))).status).toBe(200)
@@ -150,7 +150,7 @@ describe('PlugNmeet webhook inbox', () => {
               if (op !== 'select' && table !== 'plugnmeet_webhook_inbox') writes.push(`${table}.${op}`)
               const data = table === 'plugnmeet_webhook_inbox' && op === 'upsert' ? { id: 'i1', processed_at: null, attempts: 0 }
                 : table === 'plugnmeet_webhook_inbox' && op === 'select' && rejoined ? { id: 'i2' }
-                : table === 'attendance_records' && op === 'select' ? { id: 'a1', joined_at: new Date().toISOString() }
+                : table === 'lesson_presence' && op === 'select' ? { id: 'a1', joined_at: new Date().toISOString() }
                 : table === 'live_classes' && found ? { ...liveClass, provider_room_id: current } : null
               return Promise.resolve({ data, error }).then(resolve, reject)
             }
@@ -207,7 +207,7 @@ describe('PlugNmeet webhook inbox', () => {
   it.each([null, `${LESSON}-g2`])('closes attendance when someone leaves an earlier room (current room %s)', async (current) => {
     const { writes, inboxUpdates } = roomLookup(current)
     expect((await leftEarlierRoom()).status).toBe(200)
-    expect(writes).toContain('attendance_records.update')
+    expect(writes).toContain('lesson_presence.update')
     expect(inboxUpdates[0]).toMatchObject({ outcome: 'processed' })
   })
 

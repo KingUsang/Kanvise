@@ -41,8 +41,10 @@ CREATE FUNCTION pg_temp.lesson(p_title text, p_day integer, p_hour integer) RETU
 -- An ended lesson that Sam attended and Sue did not.
 CREATE TEMP TABLE ls_l AS SELECT pg_temp.lesson('Lesson one', 5, 10) AS id;
 UPDATE public.live_classes SET status = 'completed', lesson_started_at = now() - interval '2 hours', ended_at = now() - interval '1 hour' WHERE id = (SELECT id FROM ls_l);
-INSERT INTO public.attendance_records (school_id, live_class_id, student_id, joined_at)
-VALUES ('00000000-0000-4000-8000-0000000fa001', (SELECT id FROM ls_l), '00000000-0000-4000-8000-0000000fa110', now() - interval '2 hours');
+-- The tutor was in the room too; a tutor's stay never counts as a student joining.
+INSERT INTO public.lesson_presence (school_id, lesson_id, person_id, role, joined_at)
+VALUES ('00000000-0000-4000-8000-0000000fa001', (SELECT id FROM ls_l), '00000000-0000-4000-8000-0000000fa110', 'student', now() - interval '2 hours'),
+       ('00000000-0000-4000-8000-0000000fa001', (SELECT id FROM ls_l), '00000000-0000-4000-8000-0000000fa103', 'tutor', now() - interval '2 hours');
 
 -- Locked down like every table.
 SELECT ok(
@@ -147,7 +149,10 @@ SELECT throws_ok($$ SELECT public.reopen_lesson_summary('00000000-0000-4000-8000
 -- Mark as missed: only when nobody came.
 CREATE TEMP TABLE ls_m AS SELECT pg_temp.lesson('Lesson two', 6, 10) AS id;
 UPDATE public.live_classes SET status = 'completed', lesson_started_at = now() - interval '2 hours', ended_at = now() - interval '1 hour' WHERE id = (SELECT id FROM ls_m);
-SELECT lives_ok($$ SELECT public.mark_lesson_missed('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa103', (SELECT id FROM ls_m), true) $$, 'a lesson nobody came to is marked missed');
+-- Only the tutor was in the room: no student came.
+INSERT INTO public.lesson_presence (school_id, lesson_id, person_id, role, joined_at, left_at)
+VALUES ('00000000-0000-4000-8000-0000000fa001', (SELECT id FROM ls_m), '00000000-0000-4000-8000-0000000fa103', 'tutor', now() - interval '2 hours', now() - interval '1 hour');
+SELECT lives_ok($$ SELECT public.mark_lesson_missed('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa103', (SELECT id FROM ls_m), true) $$, 'a lesson no student came to is marked missed, even with the tutor there');
 SELECT throws_ok($$ SELECT public.mark_lesson_missed('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa103', (SELECT id FROM ls_l), false) $$, 'P0001', 'SUMMARY_NOT_AVAILABLE', 'a lesson with a summary cannot be marked missed');
 SELECT throws_ok($$ SELECT public.save_lesson_summary('00000000-0000-4000-8000-0000000fa001', '00000000-0000-4000-8000-0000000fa103', (SELECT id FROM ls_m), '{}'::jsonb) $$, 'P0001', 'SUMMARY_NOT_AVAILABLE', 'Missed is final');
 SELECT is((SELECT (public.lesson_hub_list('00000000-0000-4000-8000-0000000fa001', NULL, NULL, NULL, NULL, NULL, 'missed', NULL, NULL, 1, 50) -> 'counts' ->> 'missed')::int), 1, 'the Missed tab counts it');

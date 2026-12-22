@@ -13,8 +13,11 @@ function setup(options: { school?: Record<string, unknown>; attendance?: any[]; 
   const db = createMemoryDb({
     live_classes: [{ id: 'l1', school_id: 'a1', tutor_id: 't1', status: 'live', lesson_started_at: at('16:00'), provider_room_id: 'room-1' }],
     schools: [{ id: 'a1', end_lessons_automatically: true, auto_end_minutes: 10, ...options.school }],
-    attendance_records: options.attendance ?? [{ live_class_id: 'l1', joined_at: at('16:00'), left_at: at('17:00') }],
-    lesson_presence: options.presence ?? [{ lesson_id: 'l1', person_id: 't1', joined_at: at('15:58'), left_at: at('17:05') }],
+    // One attendance record: the tutor's stays and the students' (role 'student').
+    lesson_presence: [
+      ...(options.presence ?? [{ lesson_id: 'l1', person_id: 't1', role: 'tutor', joined_at: at('15:58'), left_at: at('17:05') }]),
+      ...(options.attendance ?? [{ lesson_id: 'l1', person_id: 's1', role: 'student', joined_at: at('16:00'), left_at: at('17:00') }]),
+    ],
   })
   db.rpcHandlers.end_lesson = () => ({ data: { ending: true } })
   const endRoom = vi.fn(async () => undefined)
@@ -36,6 +39,14 @@ describe('end lessons automatically (CR-06)', () => {
   })
   it('does not end the lesson on a student-only presence row either', async () => {
     const { deps } = setup({ presence: [{ lesson_id: 'l1', person_id: 'someone-else', joined_at: at('15:58'), left_at: at('17:05') }] })
+    expect((await runLessonAutoEnd(NOW, deps)).ended).toBe(0)
+  })
+  it('waits while a student is still in the room, though the tutor has left', async () => {
+    const { deps } = setup({ attendance: [{ lesson_id: 'l1', person_id: 's1', role: 'student', joined_at: at('16:00'), left_at: null }] })
+    expect((await runLessonAutoEnd(NOW, deps)).ended).toBe(0)
+  })
+  it('does not take a student for the tutor when the tutor has no stay of their own', async () => {
+    const { deps } = setup({ presence: [], attendance: [{ lesson_id: 'l1', person_id: 't1', role: 'student', joined_at: at('16:00'), left_at: at('17:00') }] })
     expect((await runLessonAutoEnd(NOW, deps)).ended).toBe(0)
   })
   it('waits while someone is still in the room', async () => {

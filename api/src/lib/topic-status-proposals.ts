@@ -106,10 +106,10 @@ export async function absentProposalIds(accountId: string, rows: ProposalRow[]):
   if (!lessonIds.length) return new Set()
   const present = new Map<string, Set<string>>()
   for (const part of chunks(lessonIds, 100)) {
-    const records = await selectAll<{ live_class_id: string; student_id: string }>((from, to) => db.from('attendance_records')
-      .select('live_class_id, student_id').eq('school_id', accountId).in('live_class_id', part)
+    const records = await selectAll<{ lesson_id: string; person_id: string }>((from, to) => db.from('lesson_presence')
+      .select('lesson_id, person_id').eq('school_id', accountId).eq('role', 'student').in('lesson_id', part)
       .order('id', { ascending: true }).range(from, to))
-    for (const record of records) present.set(record.live_class_id, (present.get(record.live_class_id) || new Set()).add(record.student_id))
+    for (const record of records) present.set(record.lesson_id, (present.get(record.lesson_id) || new Set()).add(record.person_id))
   }
   return new Set(rows.filter((row) => {
     if (row.source !== 'lesson_summary' || !row.source_id) return false

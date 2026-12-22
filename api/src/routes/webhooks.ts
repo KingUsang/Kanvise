@@ -34,7 +34,7 @@ export async function recordStaffPresence(db: any, liveClass: { id: string; scho
     const inserted = await db.from('lesson_presence').insert({ school_id: liveClass.school_id, lesson_id: liveClass.id, person_id: personId, role, joined_at: now })
     if (inserted.error && inserted.error.code !== '23505') throw inserted.error
   } else {
-    const { error } = await db.from('lesson_presence').update({ left_at: now }).eq('lesson_id', liveClass.id).eq('person_id', personId).is('left_at', null)
+    const { error } = await db.from('lesson_presence').update({ left_at: now }).eq('lesson_id', liveClass.id).eq('person_id', personId).eq('role', role).is('left_at', null)
     if (error) throw error
   }
   return role
@@ -213,21 +213,21 @@ webhooksRouter.post('/plugnmeet', async (c) => {
         : liveClass.course_id ? await studentHasCourseAccess(participantIdentity, liveClass.school_id, liveClass.course_id)
           : isOneOffLesson(liveClass) ? await studentOnWork(participantIdentity, liveClass.school_id, { course_id: null, lesson_id: liveClass.id })
             : false
-      // attendance_records is deliberately learner-only.
+      // A student's stay is in the one attendance record, lesson_presence, with role 'student'.
       if (enrolled) {
         // A retried delivery must not add a second open attendance row (DEV-WHK-002).
-        const { data: openRecord } = check(await db.from('attendance_records').select('id')
-          .eq('live_class_id', liveClass.id).eq('student_id', participantIdentity).is('left_at', null).limit(1).maybeSingle())
+        const { data: openRecord } = check(await db.from('lesson_presence').select('id')
+          .eq('lesson_id', liveClass.id).eq('person_id', participantIdentity).eq('role', 'student').is('left_at', null).limit(1).maybeSingle())
         if (!openRecord) {
           // A concurrent delivery may win the race; the partial unique index on open
           // rows (DEV-ATT-003) rejects the loser with 23505, which means "already open".
-          const inserted = await db.from('attendance_records').insert({ school_id: liveClass.school_id, live_class_id: liveClass.id, student_id: participantIdentity, joined_at: new Date().toISOString() })
+          const inserted = await db.from('lesson_presence').insert({ school_id: liveClass.school_id, lesson_id: liveClass.id, person_id: participantIdentity, role: 'student', joined_at: new Date().toISOString() })
           if (inserted.error && inserted.error.code !== '23505') throw inserted.error
         }
       }
     }
     if ((eventName === 'participant_joined' || eventName === 'participant_left') && isPerson) {
-      // The tutor and admins are not in attendance_records (learner-only). Their time in the room is lesson_presence (17).
+      // The tutor's and admins' time in the room is in the same record, with their own role (17).
       await recordStaffPresence(db, liveClass, participantIdentity, eventName === 'participant_joined' ? 'joined' : 'left')
     }
     if (eventName === 'participant_left' && (isPerson || guestMatch)) {
@@ -239,8 +239,9 @@ webhooksRouter.post('/plugnmeet', async (c) => {
           left_at: leftAt.toISOString(), duration_seconds: Math.max(0, Math.round((leftAt.getTime() - new Date(guestRecord.joined_at).getTime()) / 1000)),
         }).eq('id', guestRecord.id))
       }
-      const { data: record } = check(await db.from('attendance_records').select('id, joined_at').eq('live_class_id', liveClass.id).eq('student_id', participantIdentity).is('left_at', null).order('joined_at', { ascending: false }).limit(1).maybeSingle())
-      if (record) check(await db.from('attendance_records').update({ left_at: leftAt.toISOString(), duration_seconds: Math.max(0, Math.round((leftAt.getTime() - new Date(record.joined_at).getTime()) / 1000)) }).eq('id', record.id))
+      // duration_seconds is worked out by the database from the two times.
+      const { data: record } = check(await db.from('lesson_presence').select('id').eq('lesson_id', liveClass.id).eq('person_id', participantIdentity).eq('role', 'student').is('left_at', null).order('joined_at', { ascending: false }).limit(1).maybeSingle())
+      if (record) check(await db.from('lesson_presence').update({ left_at: leftAt.toISOString() }).eq('id', record.id))
     }
     // End meeting pressed inside PlugNmeet closes the room of a started lesson. That ends the lesson, as Kanvise's own
     // End lesson would, instead of treating it as a lost connection and putting the lesson back to scheduled (item 8).

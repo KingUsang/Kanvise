@@ -233,7 +233,7 @@ describe('class insights authorization scope', () => {
       if (table === 'mock_exams') return query({ data: [{ id: 'subject-assessment', title: 'Physics quiz', course_id: 'subject-1' }], error: null })
       if (table === 'live_classes') return query({ data: [{ id: 'session-1', course_id: 'subject-1' }], error: null })
       if (table === 'user_profiles') return query({ data: [{ id: 'subject-learner', first_name: 'Subject', last_name: 'Learner' }], error: null })
-      if (table === 'mock_attempts' || table === 'attendance_records') return query({ data: [], error: null })
+      if (table === 'mock_attempts' || table === 'lesson_presence') return query({ data: [], error: null })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -263,9 +263,9 @@ describe('class insights roster and attendance (DEV-CLS-017, DEV-CLS-006)', () =
       if (table === 'account_memberships') return query({ data: [{ person_id: 'l1' }], error: null })
       if (table === 'user_profiles') return query({ data: [{ id: 'l1', first_name: 'A', last_name: 'B' }], error: null })
       if (table === 'live_classes') return query({ data: [{ id: 's1', course_id: 'subject-1' }], error: null })
-      if (table === 'attendance_records') return query({ data: attendance ?? [
-        { student_id: 'l1', live_class_id: 's1', joined_at: '2026-01-01T10:00:00Z' },
-        { student_id: 'l1', live_class_id: 's1', joined_at: '2026-01-01T10:20:00Z' },
+      if (table === 'lesson_presence') return query({ data: attendance ?? [
+        { person_id: 'l1', lesson_id: 's1', role: 'student', joined_at: '2026-01-01T10:00:00Z' },
+        { person_id: 'l1', lesson_id: 's1', role: 'student', joined_at: '2026-01-01T10:20:00Z' },
       ], error: null })
       return query({ data: [], error: null })
     })
@@ -283,7 +283,7 @@ describe('class insights roster and attendance (DEV-CLS-017, DEV-CLS-006)', () =
   })
 
   it('does not count a deleted student\'s old attendance for a person enrolled again', async () => {
-    install('admin', [], [{ student_id: 'l1', live_class_id: 's1', joined_at: '2026-01-01T10:00:00Z', student_anonymised_at: '2026-02-01T00:00:00Z' }])
+    install('admin', [], [{ person_id: 'l1', lesson_id: 's1', role: 'student', joined_at: '2026-01-01T10:00:00Z', anonymised_at: '2026-02-01T00:00:00Z' }])
     const body = await (await programmesRouter.request('/programme-1/insights')).json() as any
     expect(body.data.learners[0]).toMatchObject({ attended: 0, attendance_rate: 0 })
   })

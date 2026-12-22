@@ -69,7 +69,7 @@ function seed(over: Record<string, any[]> = {}) {
     plan_objectives: [{ id: OBJECTIVE, school_id: A, topic_id: T_FACTOR, text: 'Take out a common factor', position: 1 }],
     live_classes: [lesson(ENDED), lesson(EMPTY, { title: 'Graphs lesson', plan_topic_id: T_GRAPHS }), lesson(PLANNED, { status: 'scheduled', scheduled_at: hours(48), ended_at: null, started_at: null })],
     lesson_students: [ENDED, EMPTY, PLANNED].flatMap((id) => [SAM, SUE].map((student) => ({ school_id: A, lesson_id: id, student_id: student, removed_at: null }))),
-    attendance_records: [{ school_id: A, live_class_id: ENDED, student_id: SAM, joined_at: hours(-3) }],
+    lesson_presence: [{ school_id: A, lesson_id: ENDED, person_id: SAM, role: 'student', joined_at: hours(-3) }],
     live_class_recaps: [],
     lesson_summaries: [], lesson_summary_topics: [], lesson_summary_marks: [], lesson_summary_students: [],
     lesson_objective_ticks: [{ school_id: A, lesson_id: ENDED, objective_id: OBJECTIVE }],
@@ -148,14 +148,14 @@ describe('GET /lesson-hub/:id/summary', () => {
   })
 
   it('includes everyone when nobody joined (Write a summary anyway)', async () => {
-    mocks.db = seed({ attendance_records: [] })
+    mocks.db = seed({ lesson_presence: [] })
     const { body: result } = await staff(`/${ENDED}/summary`)
     expect(result.data.nobody_came).toBe(true)
     expect(result.data.students.every((row: any) => row.included)).toBe(true)
   })
 
   it('returns linked published homework and filters student-targeted work', async () => {
-    mocks.db = seed({ live_class_recaps: [{ live_class_id: ENDED, school_id: A, published_at: hours(-1), missed_at: null, closed_without_summary: false }], lesson_summaries: [{ lesson_id: ENDED, school_id: A, status: 'complete', went_well: 'Set up both equations.', work_on: 'Signs when subtracting.', extra_covered: ['Checking by substitution'], per_student: true, no_homework: false, completed_at: hours(-1), edited_at: null }], lesson_summary_topics: [{ lesson_id: ENDED, topic_id: T_FACTOR, school_id: A }], lesson_summary_marks: [{ lesson_id: ENDED, topic_id: T_FACTOR, student_id: SAM, mark: 'needs_more_work' }], lesson_summary_students: [{ lesson_id: ENDED, student_id: SAM, went_well: null, work_on: 'Sam: slow down on step 2.', include_anyway: false }], attendance_records: [{ school_id: A, live_class_id: ENDED, student_id: SAM, joined_at: hours(-3) }, { school_id: A, live_class_id: ENDED, student_id: SUE, joined_at: hours(-3) }], assignments: [
+    mocks.db = seed({ live_class_recaps: [{ live_class_id: ENDED, school_id: A, published_at: hours(-1), missed_at: null, closed_without_summary: false }], lesson_summaries: [{ lesson_id: ENDED, school_id: A, status: 'complete', went_well: 'Set up both equations.', work_on: 'Signs when subtracting.', extra_covered: ['Checking by substitution'], per_student: true, no_homework: false, completed_at: hours(-1), edited_at: null }], lesson_summary_topics: [{ lesson_id: ENDED, topic_id: T_FACTOR, school_id: A }], lesson_summary_marks: [{ lesson_id: ENDED, topic_id: T_FACTOR, student_id: SAM, mark: 'needs_more_work' }], lesson_summary_students: [{ lesson_id: ENDED, student_id: SAM, went_well: null, work_on: 'Sam: slow down on step 2.', include_anyway: false }], lesson_presence: [{ school_id: A, lesson_id: ENDED, person_id: SAM, role: 'student', joined_at: hours(-3) }, { school_id: A, lesson_id: ENDED, person_id: SUE, role: 'student', joined_at: hours(-3) }], assignments: [
       { id: HOMEWORK, school_id: A, course_id: COURSE, lesson_id: ENDED, title: 'Factorising practice', deadline_at: hours(24), closed_at: null, is_published: true, for_student_ids: [SUE] },
     ] })
     expect((await staff(`/${ENDED}/summary`)).body.data.homework).toEqual([expect.objectContaining({ id: HOMEWORK, title: 'Factorising practice', status: 'open' })])

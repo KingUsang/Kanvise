@@ -49,8 +49,10 @@ function seed() {
     lesson_students: [{ school_id: A, lesson_id: L1, student_id: CASEY, removed_at: null }, { school_id: A, lesson_id: L2, student_id: SAM, removed_at: null }],
     live_class_recordings: [{ id: R1, live_class_id: L1, status: 'ready', r2_file_key: 'k.mp4', version: 2, duration_seconds: 3500, delete_after: '2027-03-01T00:00:00Z', deleted_at: null, created_at: '2026-12-01T16:10:00Z', live_classes: { school_id: A } }],
     student_details: [{ school_id: A, student_id: CASEY, can_watch_recordings: true }],
-    attendance_records: [{ live_class_id: L1, student_id: CASEY, joined_at: '2026-12-01T15:01:00Z', left_at: '2026-12-01T16:00:00Z' }],
-    lesson_presence: [{ lesson_id: L1, person_id: TUTOR, role: 'tutor', joined_at: '2026-12-01T14:58:00Z', left_at: '2026-12-01T16:00:00Z' }],
+    lesson_presence: [
+      { lesson_id: L1, person_id: CASEY, role: 'student', joined_at: '2026-12-01T15:01:00Z', left_at: '2026-12-01T16:00:00Z' },
+      { lesson_id: L1, person_id: TUTOR, role: 'tutor', joined_at: '2026-12-01T14:58:00Z', left_at: '2026-12-01T16:00:00Z' },
+    ],
   })
 }
 
