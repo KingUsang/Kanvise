@@ -202,4 +202,34 @@ describe('attendance reports', () => {
       expect(body.data.average_attendance).toBe(100)
     })
   })
+
+  describe('a one-off lesson, which has no course', () => {
+    const tables = () => ({
+      live_classes: { data: [{ id: 'lc1', course_id: null, students_managed: true, title: 'Trial', scheduled_at: '2026-01-01T09:00:00Z' }] },
+      courses: { data: [] },
+      enrolments: { data: [{ student_id: 'u9', course_id: null, sub_programme_id: null, programme_id: PROGRAMME }] },
+      lesson_students: { data: [{ lesson_id: 'lc1', student_id: 'u1' }, { lesson_id: 'lc1', student_id: 'u2' }] },
+      user_profiles: { data: [{ id: 'u1', first_name: 'Ade', last_name: 'One' }, { id: 'u2', first_name: 'Bisi', last_name: 'Two' }] },
+      account_memberships: { data: [{ person_id: 'u1' }, { person_id: 'u2' }, { person_id: 'u9' }] },
+      attendance_records: { data: [{ id: 'r1', live_class_id: 'lc1', student_id: 'u1', joined_at: '2026-01-01T09:01:00Z', left_at: '2026-01-01T09:31:00Z' }] },
+    })
+
+    it('expects the students seated on it, not anyone enrolled elsewhere', async () => {
+      install(tables())
+      const response = await attendanceRouter.request('/metrics')
+      expect(response.status).toBe(200)
+      const body = await response.json()
+      expect(body.data.average_attendance).toBe(50)
+    })
+
+    it('lists its students as One lesson', async () => {
+      install(tables())
+      const response = await attendanceRouter.request('/records')
+      expect(response.status).toBe(200)
+      const body = await response.json()
+      const rows = body.data.map((row: any) => [row.student_id, row.course_name, row.status])
+      expect(rows).toEqual(expect.arrayContaining([['u1', 'One lesson', 'Present'], ['u2', 'One lesson', 'Absent']]))
+      expect(rows.some((row: any[]) => row[0] === 'u9')).toBe(false)
+    })
+  })
 })

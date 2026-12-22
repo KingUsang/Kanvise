@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase'
 import { ensureLessonLink } from '../lib/lesson-links'
 import { notificationPath } from './routes'
 import { deliverNotification } from './service'
+import { isModelLesson } from '../lib/one-off-lessons'
 import {
   heldMessageBuilders,
   type HeldMessageBuilder,
@@ -130,7 +131,8 @@ function lifecycleRequest(input: {
     emailInput: (recipient: NotificationRecipient) => ({
       firstName: recipient.firstName,
       classTitle: lesson.title,
-      courseName: lesson.course?.name || 'Your course',
+      // A one-off lesson has no course; it is named by its title, as its hidden course used to be.
+      courseName: lesson.course?.name || (!lesson.course_id && lesson.title) || 'Your course',
       startsAt: lesson.scheduled_at,
       actionUrl: (copy.action === 'classroom' && input.joinLinks?.get(recipient.id)) || `${frontendBase}${actionPath}`,
       actionLabel: copy.actionLabel,
@@ -176,10 +178,13 @@ async function currentStudentIds(lessonId: string, schoolId: string): Promise<st
 
 async function isCurrentStudent(lesson: LessonSnapshot, studentId: string) {
   const roster = await currentStudentIds(lesson.id, lesson.school_id)
-  if (!roster.includes(studentId) || !lesson.course_id) return false
+  if (!roster.includes(studentId) || !isModelLesson(lesson)) return false
   const [{ data: memberships, error: membershipError }, { data: enrolments, error: enrolmentError }] = await Promise.all([
     db.from('account_memberships').select('person_id').eq('school_id', lesson.school_id).eq('person_id', studentId).eq('role', 'learner').eq('status', 'active').limit(1),
-    db.from('enrolments').select('id').eq('school_id', lesson.school_id).eq('student_id', studentId).eq('course_id', lesson.course_id).limit(1),
+    // A one-off lesson has no course: being in it is enough.
+    lesson.course_id
+      ? db.from('enrolments').select('id').eq('school_id', lesson.school_id).eq('student_id', studentId).eq('course_id', lesson.course_id).limit(1)
+      : Promise.resolve({ data: [{ id: 'one-off' }], error: null }),
   ])
   if (membershipError) throw membershipError
   if (enrolmentError) throw enrolmentError
@@ -191,7 +196,7 @@ export async function buildLessonLifecycleRequest(row: HeldMessageRow): Promise<
   const lessonId = typeof row.params.lessonId === 'string' ? row.params.lessonId : null
   if (!lessonId || !['lesson_rescheduled', 'lesson_series_changed', 'student_removed_from_lesson'].includes(event)) return null
   const lesson = await readLesson(lessonId, row.school_id)
-  if (!lesson || !lesson.course_id) return null
+  if (!lesson || !isModelLesson(lesson)) return null
   if ((event === 'lesson_rescheduled' || event === 'lesson_series_changed') && lesson.status !== 'scheduled') return null
   const studentId = typeof row.params.studentId === 'string' ? row.params.studentId : undefined
   if (event === 'student_removed_from_lesson') {
@@ -244,7 +249,7 @@ async function toldByBooking(lessonId: string, studentId: string) {
 
 export async function deliverLessonLifecycleJob(input: LessonLifecycleJob, deliver = deliverNotification, linkFor: JoinLinkFor = personalLink): Promise<NotificationResult | null> {
   const lesson = await readLesson(input.lessonId, input.schoolId)
-  if (!lesson || !lesson.course_id) return null
+  if (!lesson || !isModelLesson(lesson)) return null
   if (lesson.status !== 'scheduled') return null
   const studentIds = lesson.students_managed ? await currentStudentIds(lesson.id, input.schoolId) : undefined
   if (lesson.students_managed && !studentIds?.length) return null

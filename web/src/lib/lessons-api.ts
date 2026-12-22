@@ -24,7 +24,7 @@ export type LessonRow = {
   status: LessonStatus
   starting_soon: boolean
   cancelled_at: string | null
-  /** kind is 'lesson_only' for a one-off lesson: show "One lesson" and no course link. */
+  /** Null for a one-off lesson: show "One lesson" and no course link. */
   course: { id: string; name: string; subject: string | null; colour: string | null; kind?: string } | null
   tutor: LessonPerson | null
   students: { count: number; items: LessonPerson[] }

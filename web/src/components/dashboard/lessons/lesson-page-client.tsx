@@ -58,7 +58,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
   })
   const lesson = lessonQuery.data
   // A one-off lesson's hidden course has no plan, students list or tutors to read.
-  const courseId = lesson?.course && lesson.course.kind !== 'lesson_only' ? lesson.course.id : ''
+  const courseId = lesson?.course?.id ?? ''
 
   const hasSummary = Boolean(lesson && ['awaiting_summary', 'complete', 'missed'].includes(lesson.status))
   const summaryKey = summaryQueryKeys.detail(accountId, lessonId)
@@ -96,7 +96,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
   const optionState = options.isError && !options.data ? 'error' as const : options.data ? 'ready' as const : 'loading' as const
 
   // A one-off lesson has no course roster, so an admin picks from every student of the account.
-  const oneOff = lesson?.course?.kind === 'lesson_only'
+  const oneOff = Boolean(lesson) && !lesson?.course
   const roster = useQuery({ queryKey: ['lesson-wizard-students', accountId], queryFn: () => fetchAllStudents(), enabled: editingStudents && oneOff && viewerIsAdmin })
   const anyStudent = oneOff && viewerIsAdmin
 
@@ -167,7 +167,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reviewRequested, summaryQuery.data])
 
-  const replacementHref = lesson?.course && lesson.course.kind !== 'lesson_only' ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
+  const replacementHref = lesson?.course ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
   const studentNames = lesson ? lesson.students.items.map((student) => student.first_name).filter(Boolean).join(' and ') || 'your student' : ''
 
   async function copySummary(text: string) {
@@ -209,7 +209,7 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
             onReview={() => setReviewing(true)}
             onCopy={(text) => void copySummary(text)}
             onExportPdf={setPrintText}
-            topicHref={(topicId) => (lesson.course && lesson.course.kind !== 'lesson_only' ? `/dashboard/courses/${lesson.course.id}?tab=plan#topic-${topicId}` : null)}
+            topicHref={(topicId) => (lesson.course ? `/dashboard/courses/${lesson.course.id}?tab=plan#topic-${topicId}` : null)}
           />
         ) : undefined}
         session={lesson && tab === 'session' ? <LessonSessionTab lessonId={lesson.id} title={lesson.title} courseName={lesson.course?.name ?? null} scheduledAt={lesson.scheduled_at} zone={lesson.timezone} /> : undefined}
@@ -268,11 +268,11 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
               refreshSummary()
             }}
           />
-          {lesson.course && lesson.course.kind !== 'lesson_only' ? (
+          {lesson.course ? (
             <LessonReviewChanges open={reviewing && summaryQuery.data?.state === 'complete'} courseId={lesson.course.id} lessonId={lessonId} group={lesson.students.count > 1} onClose={() => setReviewing(false)} />
           ) : null}
           {printText ? <SummaryPrint text={printText} onDone={() => setPrintText(null)} /> : null}
-          {settingHomework && lesson.course ? (
+          {settingHomework ? (
             <SetHomeworkDialog
               open
               onClose={() => setSettingHomework(false)}
@@ -281,22 +281,24 @@ export function LessonPageClient({ lessonId }: { lessonId: string }) {
                 toast.success('Homework set.')
                 setLesson(null)
               }}
-              courseId={lesson.course.id}
-              courseName={oneOff ? lesson.title : lesson.course.name}
+              courseId={lesson.course?.id}
+              courseName={lesson.course?.name ?? lesson.title}
               lessonId={lesson.id}
               lessonTitle={lesson.title}
+              oneOff={oneOff}
               forStudentIds={lesson.students.items.map((student) => student.id)}
             />
           ) : null}
-          {makingQuiz && lesson.course ? (
+          {makingQuiz ? (
             <NewQuizDialog
               open
               onClose={() => setMakingQuiz(false)}
               onCreated={(id) => { setMakingQuiz(false); router.push(`/dashboard/quizzes/${id}`) }}
-              courseId={lesson.course.id}
-              courseName={oneOff ? lesson.title : lesson.course.name}
+              courseId={lesson.course?.id}
+              courseName={lesson.course?.name ?? lesson.title}
               lessonId={lesson.id}
               allowKavi={!oneOff}
+              oneOff={oneOff}
             />
           ) : null}
           <RescheduleDialog

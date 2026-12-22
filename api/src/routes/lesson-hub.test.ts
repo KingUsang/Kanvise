@@ -587,6 +587,15 @@ describe('one lesson (LP-01, LP-02)', () => {
     expect(body.data.status).toBe('not_held')
     expect(body.data.permissions).toEqual({ can_reschedule: true, can_cancel: true, can_edit_students: true, can_change_tutor: true, can_undo: false })
   })
+
+  it('lets a one-off lesson, which has no course, be moved, cancelled and given other students or a tutor', async () => {
+    const row = mocks.db.rows('live_classes').find((item: any) => item.id === MINE)
+    Object.assign(row, { course_id: null, students_managed: true, plan_topic_id: null })
+    const { status, body } = await request(`/${MINE}`)
+    expect(status).toBe(200)
+    expect(body.data.course).toBeNull()
+    expect(body.data.permissions).toEqual({ can_reschedule: true, can_cancel: true, can_edit_students: true, can_change_tutor: true, can_undo: false })
+  })
 })
 
 describe('changing a lesson', () => {

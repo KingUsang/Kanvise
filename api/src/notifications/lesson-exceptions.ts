@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase'
 import { firstNames, loadClassroomLesson, loadLessonStudentIds, type ClassroomLesson } from '../lib/lesson-classroom'
 import { joinUrl, linkToken } from '../lib/join-links'
 import { durableJobStore } from '../jobs/durable-jobs'
+import { isModelLesson } from '../lib/one-off-lessons'
 import { deliverNotification } from './service'
 import { notificationPath } from './routes'
 import { heldMessageBuilders, type HeldMessageBuilder, type HeldMessageRow } from './held-messages'
@@ -113,7 +114,8 @@ export function notifyLessonLinkOpenedElsewhere(input: { id: string; schoolId: s
 }
 
 async function courseName(lesson: ClassroomLesson) {
-  if (!lesson.course_id) return 'your lesson'
+  // A one-off lesson has no course; it is named by its title, as its hidden course used to be.
+  if (!lesson.course_id) return lesson.students_managed ? lesson.title : 'your lesson'
   const { data, error } = await db.from('courses').select('name').eq('school_id', lesson.school_id).eq('id', lesson.course_id).maybeSingle()
   if (error) throw error
   return data?.name || lesson.title
@@ -204,7 +206,7 @@ export async function buildLessonCancelledNotHeldRequest(row: HeldMessageRow): P
   if (error) throw error
   if (!activity?.details?.not_held) return null
   const studentIds = await loadLessonStudentIds(lesson)
-  if (!studentIds.length || !lesson.course_id) return null
+  if (!studentIds.length || !isModelLesson(lesson)) return null
   const { data: school, error: schoolError } = await db.from('schools').select('name').eq('id', lesson.school_id).maybeSingle()
   if (schoolError) throw schoolError
   const body = `${lesson.title} on ${lesson.scheduled_at} didn't go ahead and has been cancelled.`
@@ -219,7 +221,7 @@ export async function buildLessonCancelledNotHeldRequest(row: HeldMessageRow): P
 export async function buildLessonCancelledRequest(row: HeldMessageRow): Promise<NotificationRequest<'class_cancelled'> | null> {
   if (row.event !== 'lesson_cancelled') return null
   const lesson = await loadClassroomLesson(row.school_id, String(row.params.lessonId || ''))
-  if (!lesson || lesson.status !== 'cancelled' || !lesson.course_id) return null
+  if (!lesson || lesson.status !== 'cancelled' || !isModelLesson(lesson)) return null
   const { data: activity, error } = await db.from('lesson_activity').select('details').eq('school_id', row.school_id).eq('lesson_id', lesson.id).eq('event', 'cancelled').order('created_at', { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
   const { data: school, error: schoolError } = await db.from('schools').select('name').eq('id', lesson.school_id).maybeSingle()
@@ -229,7 +231,7 @@ export async function buildLessonCancelledRequest(row: HeldMessageRow): Promise<
   const body = `${lesson.title} on ${lesson.scheduled_at} has been cancelled.`
   return {
     schoolId: lesson.school_id, event: 'class_cancelled',
-    recipients: lesson.students_managed ? { recipientIds: studentIds } : { enrolment: { type: 'course', id: lesson.course_id } },
+    recipients: lesson.students_managed ? { recipientIds: studentIds } : { enrolment: { type: 'course', id: lesson.course_id as string } },
     title: 'Lesson cancelled', body, relatedEntityType: 'live_class', relatedEntityId: lesson.id,
     emailInput: (recipient) => ({ firstName: recipient.firstName, classTitle: lesson.title, scheduledAt: lesson.scheduled_at, schoolName: school?.name || 'Your school', dashboardUrl: `${frontendUrl()}${notificationPath('learnerClasses')}`, reason: activity?.details?.reason || undefined }),
     push: { body, url: lessonAction(lesson.id) },

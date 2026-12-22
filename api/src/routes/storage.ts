@@ -17,6 +17,7 @@ import {
 import { z } from 'zod'
 import { loadStudentCourseIds } from '../lib/student-course-access'
 import { tutorCanManageCourse } from '../lib/course-management-access'
+import { canManageOneOffLesson, oneOffLessonOf, studentOnWork } from '../lib/one-off-lessons'
 import { canOpenNote, loadActor, NOTE_COLUMNS } from '../lib/resources'
 import type { TablesUpdate } from '../lib/database.types'
 import { consumeUploadIntent, recordUploadIntent, releaseUploadIntent } from '../storage/upload-intents'
@@ -70,7 +71,7 @@ async function canUploadToCourse(user: AppVariables['user'], courseId: string) {
 async function canSubmitAssignment(user: AppVariables['user'], assignmentId: string) {
   if (!user.school_id || user.role !== 'student') return false
   const { data: assignment, error } = await supabase.from('assignments')
-    .select('course_id')
+    .select('course_id, lesson_id')
     .eq('id', assignmentId)
     .eq('school_id', user.school_id)
     .eq('is_published', true)
@@ -79,6 +80,8 @@ async function canSubmitAssignment(user: AppVariables['user'], assignmentId: str
   if (!assignment) return false
 
   try {
+    // Homework for a one-off lesson has no course: the student must be in the lesson.
+    if (!assignment.course_id) return await studentOnWork(user.id, user.school_id, assignment)
     return (await loadStudentCourseIds(user.id, user.school_id)).includes(assignment.course_id)
   } catch (lookupError) {
     return lookupFailed(lookupError)
@@ -192,6 +195,26 @@ async function authorizePrivateDownload(user: AppVariables['user'], fileKey: str
     if (access.error) lookupFailed(access.error)
     return access.allowed
   }
+  // Homework belongs to a course, or to a one-off lesson when it has no course.
+  const managesWork = async (work: { course_id: string | null; lesson_id: string | null }) => {
+    if (work.course_id) return manages(work.course_id)
+    const lessonId = oneOffLessonOf(work)
+    if (!lessonId) return false
+    try {
+      return await canManageOneOffLesson(user as any, lessonId)
+    } catch (lookupError) {
+      return lookupFailed(lookupError)
+    }
+  }
+  const onWork = async (work: { course_id: string | null; lesson_id: string | null }) => {
+    if (user.role !== 'student') return false
+    if (work.course_id) return enrolled(work.course_id)
+    try {
+      return await studentOnWork(user.id, schoolId, work)
+    } catch (lookupError) {
+      return lookupFailed(lookupError)
+    }
+  }
 
   if (entityType === 'question_media') {
     return (await canUploadQuestionMedia(user, contextId)) ? 'allowed' : 'denied'
@@ -211,12 +234,12 @@ async function authorizePrivateDownload(user: AppVariables['user'], fileKey: str
     }
   }
   if (entityType === 'assignment_attachment') {
-    const { data, error } = await supabase.from('assignments').select('course_id, is_published')
+    const { data, error } = await supabase.from('assignments').select('course_id, lesson_id, is_published')
       .eq('school_id', schoolId).eq('attachment_file_key', fileKey).maybeSingle()
     if (error) lookupFailed(error)
     if (!data) return 'not_found'
-    if (await manages(data.course_id)) return 'allowed'
-    return data.is_published && await enrolled(data.course_id) ? 'allowed' : 'denied'
+    if (await managesWork(data)) return 'allowed'
+    return data.is_published && await onWork(data) ? 'allowed' : 'denied'
   }
   if (entityType === 'submission') {
     const { data, error } = await supabase.from('submissions').select('student_id, assignment_id')
@@ -224,10 +247,10 @@ async function authorizePrivateDownload(user: AppVariables['user'], fileKey: str
     if (error) lookupFailed(error)
     if (!data) return 'not_found'
     if (data.student_id === user.id) return 'allowed'
-    const { data: assignment, error: assignmentError } = await supabase.from('assignments').select('course_id')
+    const { data: assignment, error: assignmentError } = await supabase.from('assignments').select('course_id, lesson_id')
       .eq('school_id', schoolId).eq('id', data.assignment_id).maybeSingle()
     if (assignmentError) lookupFailed(assignmentError)
-    return assignment && await manages(assignment.course_id) ? 'allowed' : 'denied'
+    return assignment && await managesWork(assignment) ? 'allowed' : 'denied'
   }
   return 'denied'
 }

@@ -4,6 +4,7 @@ import { heldMessageBuilders, type HeldMessageBuilder, type HeldMessageRow } fro
 import { deliverNotification } from './service'
 import { notificationPath } from './routes'
 import type { NotificationRecipient, NotificationRequest, NotificationResult } from './types'
+import { isModelLesson, oneOffLearnerIds } from '../lib/one-off-lessons'
 
 type Deliver = typeof deliverNotification
 const db = supabase as any
@@ -119,7 +120,7 @@ type RecordingPayload = { schoolId: string; recordingId: string; status: 'ready'
 
 async function lessonContext(schoolId: string, lessonId: string) {
   const { data, error } = await db.from('live_classes')
-    .select('id, school_id, course_id, title, tutor_id, scheduled_at, ended_at, status, timezone, course:courses!live_classes_course_id_fkey(name), tutor:user_profiles!live_classes_tutor_id_fkey(first_name, last_name)')
+    .select('id, school_id, course_id, students_managed, title, tutor_id, scheduled_at, ended_at, status, timezone, course:courses!live_classes_course_id_fkey(name), tutor:user_profiles!live_classes_tutor_id_fkey(first_name, last_name)')
     .eq('school_id', schoolId).eq('id', lessonId).maybeSingle()
   if (error) throw error
   return data as any
@@ -185,7 +186,7 @@ export async function loadSummaryToWrite(payload: SummaryToWritePayload) {
   if (summary?.status === 'complete' || recap?.missed_at || recap?.closed_without_summary || !lesson.tutor_id) return null
   return {
     id: payload.lessonId, schoolId: payload.schoolId, tutorId: lesson.tutor_id,
-    title: lesson.title, courseName: lesson.course?.name || 'Your course', endedAt: lesson.ended_at,
+    title: lesson.title, courseName: lesson.course?.name || (!lesson.course_id && lesson.title) || 'Your course', endedAt: lesson.ended_at,
   }
 }
 
@@ -195,7 +196,7 @@ export async function loadRecordingNotification(payload: RecordingPayload) {
   if (recordingError) throw recordingError
   if (!recording || recording.status !== payload.status) return null
   const lesson = await lessonContext(payload.schoolId, recording.live_class_id)
-  if (!lesson || !lesson.course_id || !lesson.tutor_id) return null
+  if (!lesson || !isModelLesson(lesson) || !lesson.tutor_id) return null
   const result = {
     id: recording.id, lessonId: lesson.id, schoolId: lesson.school_id, tutorId: lesson.tutor_id,
     title: lesson.title, courseId: lesson.course_id, lessonDay: lessonDay(lesson.scheduled_at, lesson.timezone), status: payload.status as RecordingPayload['status'],
@@ -203,7 +204,8 @@ export async function loadRecordingNotification(payload: RecordingPayload) {
   if (payload.status === 'failed') return result
   const [{ data: school, error: schoolError }, learnerIds] = await Promise.all([
     db.from('schools').select('students_can_watch_recordings').eq('id', payload.schoolId).maybeSingle(),
-    listCourseLearnerIds(payload.schoolId, lesson.course_id),
+    // A one-off lesson has no course: its students are the people in it.
+    lesson.course_id ? listCourseLearnerIds(payload.schoolId, lesson.course_id) : oneOffLearnerIds(payload.schoolId, lesson.id),
   ])
   if (schoolError) throw schoolError
   if (school?.students_can_watch_recordings === false) return { ...result, studentIds: [] }

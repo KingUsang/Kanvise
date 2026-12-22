@@ -38,13 +38,14 @@ describe('Lesson summaries to write and Summaries overdue', () => {
   it('counts a tutor\'s ended lessons that have neither a summary, No summary needed nor Missed', async () => {
     seed({ live_classes: [
       ended('done', MICHAEL, 30), ended('closed', MICHAEL, 30), ended('missed', MICHAEL, 30), ended('open1', MICHAEL, 5), ended('open2', MICHAEL, 80),
-      ended('theirs', PRIYA, 80), ended('planned', MICHAEL, 0, { status: 'scheduled' }), ended('nocourse', MICHAEL, 80, { course_id: null }),
+      ended('theirs', PRIYA, 80), ended('planned', MICHAEL, 0, { status: 'scheduled' }), ended('nocourse', MICHAEL, 80, { course_id: null, students_managed: false }), ended('oneoff', MICHAEL, 60, { course_id: null }),
     ], live_class_recaps: [
       { live_class_id: 'done', school_id: A, published_at: ago(20), missed_at: null },
       { live_class_id: 'closed', school_id: A, published_at: ago(20), missed_at: null, closed_without_summary: true },
       { live_class_id: 'missed', school_id: A, published_at: null, missed_at: ago(20) },
     ] })
-    expect(await loadSummariesToWrite(A, MICHAEL)).toEqual({ count: 2, lesson_id: 'open2' })
+    // An old live class has no summary to write; a one-off lesson (no course) does.
+    expect(await loadSummariesToWrite(A, MICHAEL)).toEqual({ count: 3, lesson_id: 'open2' })
     expect(await loadSummariesToWrite(A, '00000000-0000-4000-8000-0000000000ff')).toEqual({ count: 0, lesson_id: null })
   })
 

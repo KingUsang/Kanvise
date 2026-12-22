@@ -23,6 +23,7 @@ import { countHomeworkToMark, countHomeworkWaitingOver3Days } from "./homework";
 import { isHeldInvitation } from "../lib/account-invitations";
 import { loadWaitingInvitations } from "../lib/waiting-students";
 import { loadAttachedNotes } from "../lib/resources";
+import { isOneOffLesson } from "../lib/one-off-lessons";
 import { canAddStudents } from "../lib/student-intake";
 
 export const dashboardRouter = new Hono<{ Variables: Variables }>();
@@ -479,14 +480,14 @@ dashboardRouter.get("/student", async (c) => {
     .slice(0, 4)
     .map((item) => ({
       ...item,
-      course_name: courseNames.get(item.course_id) || "Course",
+      course_name: (item.course_id && courseNames.get(item.course_id)) || "Course",
     }));
   const recentUpdates = [
     ...(assignments || []).map((item) => ({
       id: item.id,
       type: "assignment",
       title: item.title,
-      course_name: courseNames.get(item.course_id) || "Course",
+      course_name: (item.course_id && courseNames.get(item.course_id)) || "Course",
       occurred_at: item.created_at,
       href: `/dashboard/student/assignments`,
     })),
@@ -494,7 +495,7 @@ dashboardRouter.get("/student", async (c) => {
       id: item.id,
       type: "material",
       title: item.title,
-      course_name: courseNames.get(item.course_id) || "Course",
+      course_name: (item.course_id && courseNames.get(item.course_id)) || "Course",
       occurred_at: item.created_at,
       href: `/dashboard/student/materials`,
     })),
@@ -693,7 +694,7 @@ dashboardRouter.get("/student/progress", async (c) => {
         courses: courses || [],
         classes: (classes || []).flatMap((item) => item.course_id ? [{ id: item.id, course_id: item.course_id }] : []),
         attendance: attendance || [],
-        assignments: assignments || [],
+        assignments: (assignments || []).flatMap((item) => item.course_id ? [{ id: item.id, course_id: item.course_id }] : []),
         submissions: submissions || [],
         mocks: [
           ...(mocks || []).filter((mock) =>
@@ -1022,7 +1023,7 @@ dashboardRouter.get("/stats", async (c) => {
 // frame. Independent tutors and agency tutors see their own lessons; agency
 // admins see every tutor's lessons unless `mine=1`.
 const LESSON_COLUMNS =
-  "id, title, scheduled_at, duration_minutes, status, course_id, tutor_id, courses!live_classes_course_id_fkey(name)";
+  "id, title, scheduled_at, duration_minutes, status, course_id, students_managed, tutor_id, courses!live_classes_course_id_fkey(name)";
 
 dashboardRouter.get("/overview", async (c) => {
   const user = c.get("user");
@@ -1144,6 +1145,15 @@ dashboardRouter.get("/overview", async (c) => {
     ]),
   );
   const counts = new Map(studentCounts);
+  // A one-off lesson has no course: its count is the students seated on it.
+  const seatCounts = new Map<string, number>();
+  const oneOffIds = [...new Set(all.filter((lesson) => isOneOffLesson(lesson)).map((lesson) => lesson.id as string))];
+  if (oneOffIds.length) {
+    const { data: seats, error: seatError } = await supabase.from("lesson_students").select("lesson_id")
+      .eq("school_id", schoolId).in("lesson_id", oneOffIds).is("removed_at", null);
+    if (seatError) console.error("dashboard.student_count_failed", { code: seatError.code });
+    else for (const seat of (seats || []) as Array<{ lesson_id: string }>) seatCounts.set(seat.lesson_id, (seatCounts.get(seat.lesson_id) || 0) + 1);
+  }
   // Ended lessons say Awaiting summary, Missed or Complete from their recap row (03 DB-03). If the read fails they read Complete, as before.
   let recapStates = new Map<string, "complete" | "missed" | "none">();
   try {
@@ -1160,7 +1170,7 @@ dashboardRouter.get("/overview", async (c) => {
     status: lessonDisplayStatus(lesson, now, classroomOpensMinutes, recapStates.get(lesson.id)),
     course_id: lesson.course_id,
     course_name: lesson.courses?.name ?? null,
-    student_count: counts.get(lesson.course_id) ?? null,
+    student_count: lesson.course_id ? (counts.get(lesson.course_id) ?? null) : isOneOffLesson(lesson) ? (seatCounts.get(lesson.id) ?? 0) : null,
     tutor_id: lesson.tutor_id,
     tutor_name: scopeAll ? (tutorNames.get(lesson.tutor_id) ?? null) : null,
   });

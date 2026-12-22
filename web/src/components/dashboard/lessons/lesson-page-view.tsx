@@ -212,7 +212,7 @@ function PlanTab({ lesson, plan, canLink, onLinkTopic }: {
   const [failed, setFailed] = useState(false)
   const topics = plan?.status === 'active' ? plan.topics : []
   // A one-off lesson has no course page and no plan to link to.
-  const oneOff = lesson.course?.kind === 'lesson_only'
+  const oneOff = !lesson.course
   const courseHref = lesson.course && !oneOff ? `/dashboard/courses/${lesson.course.id}?tab=plan` : null
 
   async function link(topicId: string | null) {
@@ -300,7 +300,7 @@ function ActivityCard({ lesson }: { lesson: LessonDetail }) {
 export function lessonActionItems(lesson: LessonDetail, actions: Pick<LessonPageActions, 'onCancel' | 'onDuplicate'>): MenuItem[] {
   const items: MenuItem[] = []
   // Duplicate opens the New lesson wizard prefilled (LP-01). It needs a course to schedule on.
-  if (lesson.course && lesson.course.kind !== 'lesson_only') items.push({ label: 'Duplicate', onSelect: actions.onDuplicate })
+  if (lesson.course) items.push({ label: 'Duplicate', onSelect: actions.onDuplicate })
   if (lesson.permissions.can_cancel) items.push({ label: lesson.status === 'not_held' ? 'Mark as cancelled' : 'Cancel lesson', tone: 'danger', onSelect: actions.onCancel })
   return items
 }
@@ -400,8 +400,8 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
   const facts: ReactNode[] = [
     <span key="date">{formatDay(lesson.scheduled_at, own)}</span>,
     <span key="time">{lessonTimeFact(lesson, zone)}</span>,
-    ...(lesson.course?.kind === 'lesson_only' ? [<span key="course" className="inline-flex min-h-11 items-center text-dashboard-foreground">One lesson</span>] : []),
-    ...(lesson.course && lesson.course.kind !== 'lesson_only' ? [(
+    ...(!lesson.course ? [<span key="course" className="inline-flex min-h-11 items-center text-dashboard-foreground">One lesson</span>] : []),
+    ...(lesson.course ? [(
       <Link key="course" href={`/dashboard/courses/${lesson.course.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-dashboard-foreground hover:underline">
         <CourseSwatch color={courseColorOf({ id: lesson.course.id, colour: lesson.course.colour })} />
         {lesson.course.name}
@@ -410,7 +410,7 @@ export function LessonPageView({ state, actions, tab, onTab, plan, viewerIsAdmin
     ...(lesson.series ? [<span key="series">Lesson {lesson.series.position} of {lesson.series.total}</span>] : []),
   ]
   const cancelledOn = lesson.cancelled_at ? formatShortDay(lesson.cancelled_at, own) : null
-  const replacementHref = lesson.course && lesson.course.kind !== 'lesson_only' ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
+  const replacementHref = lesson.course ? `/dashboard/lessons?new=1&course=${lesson.course.id}` : '/dashboard/lessons?new=1'
   // Join classroom is the primary action while a lesson is coming or running (05 LP-01). Reschedule then moves beside it.
   const canJoin = lesson.status === 'planned' || lesson.status === 'live'
   const primary = canJoin

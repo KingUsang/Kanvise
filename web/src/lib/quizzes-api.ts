@@ -9,7 +9,7 @@ export type QuizStatus = 'draft' | 'sent' | 'closed'
 
 export type QuizListItem = {
   id: string
-  course_id: string
+  course_id: string | null
   title: string
   status: QuizStatus
   due_at: string | null
@@ -32,7 +32,9 @@ export type QuizQuestion = {
 
 export type QuizDetail = {
   id: string
-  course_id: string
+  course_id: string | null
+  /** A quiz with no course belongs to this one-off lesson. */
+  lesson_id?: string | null
   title: string
   status: QuizStatus
   due_at: string | null
@@ -58,7 +60,7 @@ export type QuizDetail = {
 
 export type SaveQuizDraftBody = {
   quiz_id?: string | null
-  course_id: string
+  course_id: string | null
   lesson_id?: string | null
   title?: string
   questions?: Array<{
@@ -146,7 +148,11 @@ export function quizStatusLabel(status: QuizStatus): string {
 /** Validation: missing body / options / correct / topic */
 export type QuizValidationError = { question_index: number; kind: 'missing_body' | 'missing_options' | 'missing_correct' | 'missing_topic' }
 
-export function validateQuizQuestions(questions: SaveQuizDraftBody['questions'] = []): QuizValidationError[] {
+/** A topic is needed only on a course quiz; a one-off lesson has no course plan to pick from. */
+export function validateQuizQuestions(
+  questions: SaveQuizDraftBody['questions'] = [],
+  { topicsRequired = true }: { topicsRequired?: boolean } = {},
+): QuizValidationError[] {
   const errors: QuizValidationError[] = []
   for (let i = 0; i < questions.length; i++) {
     const q = questions[i]
@@ -154,14 +160,14 @@ export function validateQuizQuestions(questions: SaveQuizDraftBody['questions'] 
     const opts = (q.options ?? []).filter((o) => o.body?.trim())
     if (opts.length < 2) errors.push({ question_index: i, kind: 'missing_options' })
     if (!opts.some((o) => o.is_correct)) errors.push({ question_index: i, kind: 'missing_correct' })
-    if (!q.topic_id) errors.push({ question_index: i, kind: 'missing_topic' })
+    if (topicsRequired && !q.topic_id) errors.push({ question_index: i, kind: 'missing_topic' })
   }
   return errors
 }
 
 export type StudentQuizListItem = {
   id: string
-  course_id: string
+  course_id: string | null
   course_name?: string
   course_colour?: string | null
   title: string
@@ -190,7 +196,7 @@ export type StudentQuizReviewQuestion = {
 
 export type StudentQuizDetail = {
   id: string
-  course_id: string
+  course_id: string | null
   title: string
   status: QuizStatus
   due_at: string | null

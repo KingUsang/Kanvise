@@ -71,12 +71,13 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
   const isClosed = quiz.status === 'closed'
   const totalStudents = quiz.students.length
   const doneStudents = quiz.students.filter((s) => s.status === 'done').length
-  const weakTopic = quiz.by_topic.find(
+  // A one-off lesson quiz has no course plan, so there is no topic to move to Next.
+  const weakTopic = !quiz.course_id ? undefined : quiz.by_topic.find(
     (topic) => topic.total > 0 && topic.correct / topic.total <= 0.5 && !dismissedTopics.has(topic.topic_id),
   )
 
   async function handleMakeTopicNext(topicId: string) {
-    if (makingNext) return
+    if (makingNext || !quiz.course_id) return
     setMakingNext(true)
     try {
       await setTopicStatus(quiz.course_id, topicId, {
@@ -124,6 +125,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
         <QuizBuilder
           quizId={quiz.id}
           courseId={quiz.course_id}
+          lessonId={quiz.lesson_id ?? null}
           courseName=""
           initialTitle={quiz.title}
           initialQuestions={quiz.questions}
@@ -142,7 +144,7 @@ function QuizPageReady({ quiz, onRefetch }: { quiz: QuizDetail; onRefetch: () =>
         />
         {sending ? (
           <Card>
-            <QuizSettings quizId={quiz.id} courseId={quiz.course_id} onBack={() => setSending(false)} onSent={() => { setSending(false); onRefetch() }} />
+            <QuizSettings quizId={quiz.id} courseId={quiz.course_id} lessonId={quiz.lesson_id ?? null} onBack={() => setSending(false)} onSent={() => { setSending(false); onRefetch() }} />
           </Card>
         ) : (
           <Card aria-labelledby="quiz-draft-questions">

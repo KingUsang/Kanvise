@@ -60,6 +60,8 @@ type Props = {
   fromKaviSuggestion?: boolean
   /** Opens as a side sheet over the classroom when in Lesson tools (CR-03). */
   asSheet?: boolean
+  /** A one-off lesson: no course to pick, the homework goes to the students in that lesson (lessonId). */
+  oneOff?: boolean
 }
 
 export function SetHomeworkDialog({
@@ -75,6 +77,7 @@ export function SetHomeworkDialog({
   initialTitle,
   initialDescription,
   fromKaviSuggestion = false,
+  oneOff = false,
 }: Props) {
   const courses = useCourses()
   const kaviAvailability = useKaviAvailability(open)
@@ -133,11 +136,11 @@ export function SetHomeworkDialog({
     if (!title.trim()) { setError('Add a title.'); return }
     if (!deadline) { setError('Choose a due date.'); return }
     if (new Date(deadline) < new Date()) { setError('The due date has already passed.'); return }
-    const course = selectedCourse || courseId
-    if (!course) { setError('Choose a course.'); return }
+    const course = oneOff ? null : selectedCourse || courseId
+    if (!oneOff && !course) { setError('Choose a course.'); return }
 
     const data: SetHomeworkBody = {
-      course_id: course,
+      course_id: course || null,
       title: title.trim(),
       deadline_at: new Date(deadline).toISOString(),
       description: description.trim() || null,
@@ -160,7 +163,7 @@ export function SetHomeworkDialog({
       const msg = (err as Error).message
       setError(
         msg === 'DEADLINE_PASSED' ? 'The due date has already passed.' :
-        msg === 'STUDENT_NOT_ON_COURSE' ? 'One or more students are not on this course.' :
+        msg === 'STUDENT_NOT_ON_COURSE' ? (oneOff ? 'One or more students are not in this lesson.' : 'One or more students are not on this course.') :
         msg === 'RESOURCE_NOT_ALLOWED' ? "One of those files isn't in your library any more. Remove it and choose it again." :
         'We couldn\'t set the homework. Try again.',
       )
@@ -176,7 +179,9 @@ export function SetHomeworkDialog({
       open={open}
       onClose={onClose}
       title="Set homework"
-      subtitle={course ? `For everyone on ${course.name}. Only the course's tutors and your admins see what they hand in.` : undefined}
+      subtitle={oneOff
+        ? `For the students in ${lessonTitle || courseName || 'this lesson'}. Only the lesson's tutor and your admins see what they hand in.`
+        : course ? `For everyone on ${course.name}. Only the course's tutors and your admins see what they hand in.` : undefined}
       size="md"
       footer={
         <div className="flex items-center justify-end gap-2">
@@ -207,7 +212,7 @@ export function SetHomeworkDialog({
           />
         ) : null}
 
-        {!courseId ? (
+        {!courseId && !oneOff ? (
           <div className="space-y-1">
             <label htmlFor="hw-course" className="block text-dashboard-small font-medium text-dashboard-foreground">Course</label>
             <select

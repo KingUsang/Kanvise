@@ -141,7 +141,7 @@ export type LessonOut = {
   status: LessonStatus
   starting_soon: boolean
   cancelled_at: string | null
-  /** kind is 'lesson_only' for a one-off lesson's hidden course: the web shows "One lesson" and no course link. */
+  /** null for a one-off lesson, which has no course: the web shows "One lesson" and no course link. */
   course: { id: string; name: string; subject: string | null; colour: string | null; kind: string } | null
   tutor: PersonOut | null
   students: { count: number; items: PersonOut[] }

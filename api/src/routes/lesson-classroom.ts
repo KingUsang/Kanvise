@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { isModelLesson } from '../lib/one-off-lessons'
 import { z } from 'zod'
 import { supabase } from '../lib/supabase'
 import { accountContextMiddleware, jwtVerificationMiddleware, profileResolutionMiddleware, requireMembershipRole } from '../middleware/auth'
@@ -89,7 +90,7 @@ const studentMessageSchema = z.object({ kind: z.enum(['running_late', 'cant_make
 async function settleRecording(lesson: ClassroomLesson) {
   if (!lesson.provider_room_id) return { reopen: false as const, recording: await decideRecording(lesson.school_id, lesson.id) }
   const roomMayRecord = lesson.recording_decision !== 'consent_missing' && lesson.recording_decision !== 'recording_off'
-  if (roomMayRecord && lesson.course_id && !(await currentRecordingAllowed(lesson.school_id, lesson.id))) {
+  if (roomMayRecord && isModelLesson(lesson) && !(await currentRecordingAllowed(lesson.school_id, lesson.id))) {
     const { plugNmeet } = await import('../plugnmeet/client')
     await plugNmeet.endRoom(lesson.provider_room_id)
     const { data: reset, error } = await db.from('live_classes').update({
