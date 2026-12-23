@@ -41,6 +41,9 @@ describe('classroom opens (CFG-L, 10-build-status)', () => {
     expect(lessonChipStatus(lesson, now)).toBe('planned')
     expect(lessonChipStatus(lesson, now, 30)).toBe('starting-soon')
     expect(lessonChipStatus({ ...lesson, scheduled_at: '2026-11-28T10:10:00Z' }, now, 5)).toBe('planned')
+    // A started lesson whose room is opening or waiting to reopen reads Live, as on the lesson page.
+    expect(lessonChipStatus({ ...lesson, status: 'ready' }, now)).toBe('live')
+    expect(lessonChipStatus({ ...lesson, scheduled_at: '2026-11-28T09:50:00Z', lesson_started_at: '2026-11-28T09:51:00Z' }, now)).toBe('live')
   })
 })
 

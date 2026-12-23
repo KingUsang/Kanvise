@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { DEFAULT_CLASSROOM_OPENS_MINUTES } from './dashboard-overview'
 import { loadClassroomOpensMinutes } from './account-settings'
+import { lessonStatusOf } from './lesson-status'
 
 /*
  * Global search for the staff app shell (01-app-shell SH-05). Only entity
@@ -307,27 +308,24 @@ type LessonRow = {
   status: string
   classroom_provider?: string | null
   provider_room_status?: string | null
+  lesson_started_at?: string | null
   course?: { name: string | null } | Array<{ name: string | null }> | null
 }
 
 /**
- * The status chip for a lesson (SH-15). A stale "live" row is not shown as
- * Live unless its room is verified, matching GET /live-classes.
+ * The status chip for a lesson (SH-15), from lessonStatusOf: the same rule as the lesson pages and the dashboard.
+ * Every ended lesson reads Complete here.
  */
 export function lessonChipStatus(
-  row: Pick<LessonRow, 'status' | 'scheduled_at' | 'classroom_provider' | 'provider_room_status'> & { duration_minutes?: number | null },
+  row: Pick<LessonRow, 'status' | 'scheduled_at' | 'lesson_started_at'> & { duration_minutes?: number | null },
   now: Date,
   opensMinutes = DEFAULT_CLASSROOM_OPENS_MINUTES,
 ): SearchLessonStatus {
-  if (row.status === 'live') {
-    const verified = row.classroom_provider !== 'plugnmeet' || row.provider_room_status === 'active'
-    if (verified) return 'live'
-  }
-  if (['completed', 'ending', 'interrupted'].includes(row.status)) return 'complete'
-  // Starting soon: the classroom has opened and the lesson time has not run out.
-  const startsIn = Date.parse(row.scheduled_at) - now.getTime()
-  const lasts = (row.duration_minutes || 60) * 60_000
-  return startsIn <= opensMinutes * 60_000 && startsIn > -lasts ? 'starting-soon' : 'planned'
+  const { status, starting_soon } = lessonStatusOf({ ...row, duration_minutes: row.duration_minutes || 60 }, now, opensMinutes)
+  if (status === 'live') return 'live'
+  if (status === 'planned') return starting_soon ? 'starting-soon' : 'planned'
+  if (status === 'awaiting_summary' || status === 'complete' || status === 'missed') return 'complete'
+  return 'planned'
 }
 
 function lessonDate(iso: string, timezone: string) {
@@ -339,7 +337,7 @@ async function searchLessons(caller: SearchCaller, term: string, now: Date): Pro
   const opensMinutes = await loadClassroomOpensMinutes(caller.accountId)
   const base = () => {
     let query = supabase.from('live_classes')
-      .select('id, title, scheduled_at, duration_minutes, status, classroom_provider, provider_room_status, course:courses!live_classes_course_id_fkey(name)')
+      .select('id, title, scheduled_at, duration_minutes, status, lesson_started_at, course:courses!live_classes_course_id_fkey(name)')
       .eq('school_id', caller.accountId)
       .neq('status', 'cancelled')
       .ilike('title', containsPattern(term))

@@ -1,5 +1,7 @@
 // Pure helpers for GET /dashboard/overview (03-dashboard DB-03, DB-04).
 
+import { lessonStatusOf } from './lesson-status'
+
 /** 12 CFG-L default (10-build-status "Classroom opens"): used until the account chooses another. */
 export const DEFAULT_CLASSROOM_OPENS_MINUTES = 15
 
@@ -13,12 +15,12 @@ export type LessonDisplayStatus =
   | 'not-held'
   | 'cancelled'
 
-type LessonTiming = { status: string; scheduled_at: string; duration_minutes: number }
+type LessonTiming = { status: string; scheduled_at: string; duration_minutes: number; lesson_started_at?: string | null }
 
 /**
- * Maps a stored lesson state to the chip words of DB-03. The classroom opens
- * for students `opensMinutes` before the start; that moment turns Planned into
- * Starting soon. A scheduled lesson whose end has passed was never held.
+ * The chip words of DB-03. The state itself comes from lessonStatusOf, the one rule the lesson pages use, so the
+ * dashboard never says Starting soon while the lesson page says Live (a lesson the tutor has started whose room is
+ * still opening, or whose room closed and waits to reopen).
  */
 export function lessonDisplayStatus(
   lesson: LessonTiming,
@@ -27,23 +29,17 @@ export function lessonDisplayStatus(
   /** What the lesson's recap row says: Complete (summary done or No summary needed), Missed, or none yet. Unknown reads as Complete. */
   recap: 'complete' | 'missed' | 'none' = 'complete',
 ): LessonDisplayStatus {
-  switch (lesson.status) {
-    case 'cancelled':
-      return 'cancelled'
-    case 'live':
-    case 'ending':
-      return 'live'
-    case 'starting':
-    case 'ready':
-      return 'starting-soon'
-    case 'completed':
-    case 'interrupted':
-      return recap === 'none' ? 'awaiting-summary' : recap === 'missed' ? 'missed' : 'complete'
+  const { status, starting_soon } = lessonStatusOf(lesson, now, opensMinutes, recap !== 'none', recap === 'missed')
+  switch (status) {
+    case 'planned':
+      return starting_soon ? 'starting-soon' : 'planned'
+    case 'awaiting_summary':
+      return 'awaiting-summary'
+    case 'not_held':
+      return 'not-held'
+    default:
+      return status
   }
-  const start = new Date(lesson.scheduled_at).getTime()
-  const end = start + lesson.duration_minutes * 60_000
-  if (now.getTime() >= end) return 'not-held'
-  return now.getTime() >= start - opensMinutes * 60_000 ? 'starting-soon' : 'planned'
 }
 
 export type UnjoinedStudents = {
