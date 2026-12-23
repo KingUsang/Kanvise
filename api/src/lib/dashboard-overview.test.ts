@@ -5,6 +5,11 @@ import { weekPeriods } from './reporting-period'
 const lesson = (status: string, at = '2026-11-27T10:00:00Z') => ({ status, scheduled_at: at, duration_minutes: 60 })
 
 describe('lessonDisplayStatus (DB-03 chips)', () => {
+  it('agrees with the lesson page while a started lesson waits for its room to reopen', () => {
+    const started = { ...lesson('scheduled'), lesson_started_at: '2026-11-27T10:02:00Z' }
+    expect(lessonDisplayStatus(started, at('10:10:00'))).toBe('live')
+  })
+
   const at = (time: string) => new Date(`2026-11-27T${time}Z`)
 
   it('is Planned until the classroom opens, then Starting soon', () => {
@@ -25,7 +30,8 @@ describe('lessonDisplayStatus (DB-03 chips)', () => {
   it('maps stored lifecycle states', () => {
     expect(lessonDisplayStatus(lesson('live'), at('10:10:00'))).toBe('live')
     expect(lessonDisplayStatus(lesson('ending'), at('10:10:00'))).toBe('live')
-    expect(lessonDisplayStatus(lesson('ready'), at('09:50:00'))).toBe('starting-soon')
+    expect(lessonDisplayStatus(lesson('ready'), at('09:50:00'))).toBe('live')
+    expect(lessonDisplayStatus(lesson('starting'), at('09:50:00'))).toBe('live')
     expect(lessonDisplayStatus(lesson('completed'), at('12:00:00'))).toBe('complete')
     expect(lessonDisplayStatus(lesson('cancelled'), at('09:00:00'))).toBe('cancelled')
   })

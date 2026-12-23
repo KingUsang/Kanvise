@@ -1024,7 +1024,7 @@ dashboardRouter.get("/stats", async (c) => {
 // frame. Independent tutors and agency tutors see their own lessons; agency
 // admins see every tutor's lessons unless `mine=1`.
 const LESSON_COLUMNS =
-  "id, title, scheduled_at, duration_minutes, status, course_id, students_managed, tutor_id, courses!live_classes_course_id_fkey(name)";
+  "id, title, scheduled_at, duration_minutes, status, lesson_started_at, course_id, students_managed, tutor_id, courses!live_classes_course_id_fkey(name)";
 
 dashboardRouter.get("/overview", async (c) => {
   const user = c.get("user");

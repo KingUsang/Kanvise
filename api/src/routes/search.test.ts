@@ -271,8 +271,9 @@ describe('search helpers', () => {
     const now = new Date('2026-11-28T10:00:00Z')
     expect(lessonChipStatus({ status: 'scheduled', scheduled_at: '2026-11-28T12:00:00Z' }, now)).toBe('planned')
     expect(lessonChipStatus({ status: 'scheduled', scheduled_at: '2026-11-28T10:10:00Z' }, now)).toBe('starting-soon')
-    expect(lessonChipStatus({ status: 'live', scheduled_at: '2026-11-28T09:50:00Z', classroom_provider: 'plugnmeet', provider_room_status: 'active' }, now)).toBe('live')
-    expect(lessonChipStatus({ status: 'live', scheduled_at: '2026-11-28T09:50:00Z', classroom_provider: 'plugnmeet', provider_room_status: 'pending' }, now)).toBe('starting-soon')
+    expect(lessonChipStatus({ status: 'live', scheduled_at: '2026-11-28T09:50:00Z' }, now)).toBe('live')
+    // Same as the lesson page: a lesson the tutor started reads Live while its room is still opening.
+    expect(lessonChipStatus({ status: 'ready', scheduled_at: '2026-11-28T09:50:00Z' }, now)).toBe('live')
     expect(lessonChipStatus({ status: 'completed', scheduled_at: '2026-11-27T10:00:00Z' }, now)).toBe('complete')
   })
 })
