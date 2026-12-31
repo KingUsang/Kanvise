@@ -1,10 +1,73 @@
 # Kanvise
 
-Kanvise is a tutoring workspace for Tutors, Learners, and tutoring accounts.
-Tutoring accounts manage Classes, Subjects, assignments, live sessions, learner
-progress, and account operations from one product.
+**An AI teaching platform that shows a tutor which student is falling behind, on which topic, and what to teach next.**
 
-**Website:** [kanvise.com](https://kanvise.com)
+[Live site](https://kanvise.com) · [Architecture](#how-it-fits-together) · [Run it locally](#prerequisites-and-setup)
+
+![Recordings page showing who joined each lesson, who was late and who missed it](docs/design/screenshots/05-classroom/admin-rec-open-1280.png)
+
+## Why it exists
+
+We spoke to more than 50 tutors before building. Tutors needed to know which
+student was falling behind and what to teach next. Kanvise keeps teaching, exams,
+homework and records in one place, then uses those records to point the tutor to
+the student who needs help.
+
+It started as a hackathon project and had 35 sign-ups in its first three weeks.
+
+## What it does
+
+- **Kavi, the AI assistant.** Reads a student's lesson summaries, quizzes and
+  homework, finds the topic they keep getting stuck on, and shows the records
+  behind it. It also turns a lesson recording into a summary and drafts course
+  plans, quizzes and homework feedback. The tutor approves before a student sees
+  anything.
+- **Live classes on our own servers.** Video, chat, screen sharing, whiteboard and
+  recording through PlugNMeet, for under €10 a month.
+- **Timed mock exams.** JAMB-style papers with a question bank and automatic
+  marking. The exam submits itself if a student leaves the window for two minutes.
+- **Many schools, one system.** Tutors, students and schools have separate accounts,
+  and access checks stop one school from seeing another's data.
+- **Everything around the lesson.** Booking links, attendance, homework, reminders by
+  email and push, and Paystack payments for supported enrolments.
+
+![Student home page with the next lesson, upcoming lessons and work to do](docs/design/screenshots/04b-fixes/student-sa-03-home-lessons-1280.png)
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  U[Tutor or student] --> W[Next.js web app<br/>Vercel]
+  W --> A[Hono API<br/>Oracle Cloud]
+  A --> D[(Supabase<br/>Auth + PostgreSQL)]
+  A --> R[(Cloudflare R2<br/>files)]
+  A --> P[PlugNMeet<br/>live classes]
+  A --> K[Kavi<br/>AI jobs]
+  A --> Y[Paystack]
+```
+
+**Stack:** TypeScript, Next.js, React, Tailwind CSS, Hono, Node.js, PostgreSQL,
+Supabase, PlugNMeet, Paystack, PostHog and Sentry.
+
+Good places to start reading:
+
+| Area | Where |
+| --- | --- |
+| What Kavi is allowed to send to an AI model | [api/src/kavi/privacy-guard.ts](api/src/kavi/privacy-guard.ts) |
+| How Kavi's answers are tested | [api/src/kavi/eval](api/src/kavi/eval) |
+| Exam rules when a student leaves the page | [anti-cheat-wrapper.tsx](web/src/components/student/anti-cheat-wrapper.tsx) |
+| Tests that keep schools apart | [api/src/routes/account-tenancy.test.ts](api/src/routes/account-tenancy.test.ts) |
+| Database changes and access rules | [supabase/migrations](supabase/migrations) |
+
+## Who built it
+
+[Emmanuel Usang](https://github.com/KingUsang), co-founder and technical lead, led the
+build from the first commit, including the live classes, exams, bookings and
+multi-school setup. Kavi was built with another engineer.
+
+---
+
+# For developers
 
 ## Repository layout
 
